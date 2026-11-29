@@ -1,80 +1,55 @@
 {
-  "version": "0.4.53",
-  "previousVersion": "0.4.52",
-  "date": "2026-11-28",
+  "version": "0.4.54",
+  "previousVersion": "0.4.53",
+  "date": "2026-11-29",
   "contractChanges": {},
   "proseChanges": [
     {
       "document": "CHANGELOG.md",
       "change": "changed",
-      "date": "2026-11-28",
-      "summary": "Records dispatch of application HTTP to Durable Objects, Worker CPU measurements and update and rollback steps.",
-      "was": "On live v0.4.52, ticket status updates, widget settings, Webhooks and the sitemap reached 31–39 ms of Worker CPU.",
-      "now": "The Worker dispatches application HTTP to stateless ConversationSocket instances and forwards upgrades directly on hosts other than configured help hosts. Scratch first-request and warm maximum Worker CPU fell from 124/80 ms to 4/9 ms. The update uses the existing Durable Object class and binding and adds no migration.",
-      "ownerAction": "Update from v0.4.52 without resetting. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. The existing Wrangler migration `v1` already provisions `ConversationSocket` on v0.4.52. Keep that migration and the `CONVERSATIONS` binding in the deployment. The update adds no Wrangler or D1 migrations. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, redeploy v0.4.52 (the restore point for the measured installation is Worker version `9b6ba461`)."
+      "date": "2026-11-29",
+      "summary": "Records the D1 rows bound for a chat ticket, the before and after measurements, migrations 342 to 349 and the backup-based rollback.",
+      "was": "On v0.4.53 one chat ticket (first message, follow-up, team reply, solve) wrote 1,154 D1 rows and read 4,355; 100 tickets a day exceeded the Workers Free 100,000 daily rows written.",
+      "now": "The same ticket writes 319 rows and reads 1,194 on a disposable hosted copy, 31,900 a day at 100 tickets. Migrations 342 to 349 change only derived data. Rollback needs the pre-upgrade D1 backup and a redeploy of v0.4.53.",
+      "ownerAction": "Update from v0.4.53 without resetting. Before applying the migrations, back up D1 and keep that backup (a D1 Time Travel bookmark or a `scripts/export-d1.mjs` export), together with R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker, apply migrations 342 to 349 once in filename order, then deploy. Retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. The migrations are one-way, and v0.4.53 cannot run on a migrated database. To roll back this update, stop the Worker, restore the pre-upgrade D1 backup and redeploy v0.4.53. D1 writes made after the upgrade are not in that backup."
     }
   ],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "Update from v0.4.52 without resetting. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. The existing Wrangler migration `v1` already provisions `ConversationSocket` on v0.4.52. Keep that migration and the `CONVERSATIONS` binding in the deployment. The update adds no Wrangler or D1 migrations. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, redeploy v0.4.52 (the restore point for the measured installation is Worker version `9b6ba461`).",
-  "publicReleaseNotes": "The Worker dispatches application HTTP to a pool of stateless `http:<shard>` instances of the existing `ConversationSocket` Durable Object. The pool stores no data. The Worker handles static assets and canonical redirects and forwards WebSocket upgrades directly to the conversation or project object. On a configured help host, the application checks the host policy before forwarding an upgrade. Socket handlers and scheduled discovery load on demand.\n\nOn the live v0.4.52 installation, ticket status updates, widget settings, Webhooks and the sitemap used 31–39 ms of Worker CPU. In scratch measurements the first-request and warm maxima fell from 124 and 80 ms to 4 and 9 ms, within the Workers Free 10 ms allowance. At ChargeDesk traffic levels, the estimated Durable Object volume is about 10,000 requests per day against the 100,000 daily allowance.\n\nThe update uses the existing Durable Object class and binding and adds no Wrangler or D1 migration.\n\nUpdate from v0.4.52 without resetting. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. The existing Wrangler migration `v1` already provisions `ConversationSocket` on v0.4.52. Keep that migration and the `CONVERSATIONS` binding in the deployment. The update adds no Wrangler or D1 migrations. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, redeploy v0.4.52 (the restore point for the measured installation is Worker version `9b6ba461`).\n\n_Run Edit Run fleet, 2026-11-28._",
-  "migrations": [],
-  "pendingMigrations": [
+  "agentUpdateInstructions": "Update from v0.4.53 without resetting. Before applying the migrations, back up D1 and keep that backup (a D1 Time Travel bookmark or a `scripts/export-d1.mjs` export), together with R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker, apply migrations 342 to 349 once in filename order, then deploy. Retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. The migrations are one-way, and v0.4.53 cannot run on a migrated database. To roll back this update, stop the Worker, restore the pre-upgrade D1 backup and redeploy v0.4.53. D1 writes made after the upgrade are not in that backup.",
+  "publicReleaseNotes": "A chat ticket now writes under a third of the D1 rows it did. On a disposable hosted copy, one ticket's life (first visitor message, visitor follow-up, team reply and solve) wrote 319 rows and read 1,194, against 1,154 written and 4,355 read on v0.4.53. At 100 tickets a day that is 31,900 rows written, about a third of the Workers Free allowance of 100,000 a day; v0.4.53 needed 115,400. Each measured action used 0 ms of Worker CPU, and the Inbox, widget and Reports show the same results.\n\n| Action | v0.4.53 rows read / written | 0.4.54 rows read / written |\n| --- | ---: | ---: |\n| First visitor message | 729 / 305 | 301 / 142 |\n| Visitor follow-up | 176 / 117 | 121 / 45 |\n| Team reply | 1,723 / 380 | 434 / 79 |\n| Solve | 1,727 / 352 | 338 / 53 |\n| **Total** | **4,355 / 1,154** | **1,194 / 319** |\n\nThe review added one guard after the measurement: a message that is already its conversation's last message builds its Inbox entry when it is written. Native admissions write no extra rows for it and read one more row per message.\n\nEight D1 migrations change only derived data; no ticket, message or delivery row is rewritten. 342 moves the every-ticket and calendar Inbox counts into one rollup row per combination of ticket dimensions, with UTC-day histograms. 343 and 348 maintain Inbox entries, unread rows and tallies in place and retire the narrower `inbox_tallies` table. 344 drops duplicated reverse sort indexes; the ascending index serves both directions. 345 keeps one Reports workload snapshot per ticket. 346 lets admission and ticket edits advance the ticket version in their own update. 347 records integration events only for destinations subscribed when the action commits, which are the only events ever delivered. 349 records workflow journal entries that no rule, routing or SLA needs as complete, with their full evidence.\n\nUpdate from v0.4.53 without resetting. Before applying the migrations, back up D1 and keep that backup (a D1 Time Travel bookmark or a `scripts/export-d1.mjs` export), together with R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker, apply migrations 342 to 349 once in filename order, then deploy. Retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. The migrations are one-way, and v0.4.53 cannot run on a migrated database. To roll back this update, stop the Worker, restore the pre-upgrade D1 backup and redeploy v0.4.53. D1 writes made after the upgrade are not in that backup.\n\n_Run Edit Run fleet, 2026-11-29._",
+  "migrations": [
     {
       "id": "342_chat_ticket_projections.sql",
-      "summary": "Consolidates derived inbox totals and UTC-day counts. Apply before serving traffic and retain the pre-upgrade D1 backup.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
-      ]
+      "buyerSteps": "Back up D1 and keep the backup, stop the old Worker, then apply after all earlier migrations. It copies the existing every-ticket and UTC-day Inbox counts into rollup rows and removes the old count rows; no ticket changes."
     },
     {
       "id": "343_inbox_entry_updates.sql",
-      "summary": "Maintains inbox entries, unread records, and their derived totals in place. No tickets or messages are rewritten.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
-      ]
+      "buyerSteps": "Apply after 342. It maintains Inbox entries, unread rows and tallies in place and drops the derived inbox_tallies table; no ticket or message changes."
     },
     {
       "id": "344_inbox_reverse_sort_indexes.sql",
-      "summary": "Removes duplicated sort indexes. The new Worker supplies the same sort orders using the remaining indexes.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
-      ]
+      "buyerSteps": "Apply after 343. It drops duplicated derived sort indexes; the updated Worker serves the same orders from the remaining indexes."
     },
     {
       "id": "345_reporting_workload_snapshots.sql",
-      "summary": "Copies derived workload dimensions to one snapshot per ticket, preserving the report key inventory.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
-      ]
+      "buyerSteps": "Apply after 344. It copies Reports workload rows into one snapshot per ticket and replaces the old table with a view of the same columns; the report key inventory is unchanged."
     },
     {
       "id": "346_ticket_version_write.sql",
-      "summary": "Keeps the automatic ticket-version bump for callers that do not advance it in their update.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
-      ]
+      "buyerSteps": "Apply after 345. It keeps the automatic ticket-version bump for writers that do not advance the version themselves."
     },
     {
       "id": "347_live_integration_event_admission.sql",
-      "summary": "Supplies delivery events only to destinations subscribed when the action commits. Existing delivery history is retained.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
-      ]
+      "buyerSteps": "Apply after 346. Integration events are recorded only for destinations subscribed when the action commits; existing events and deliveries are retained."
     },
     {
       "id": "348_inbox_projection_frontier.sql",
-      "summary": "Preserves the committed Inbox ticket version and narrows company and group indexes to populated keys.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations in filename order."
-      ]
+      "buyerSteps": "Apply after 347. It keeps the committed ticket version on Inbox entries and narrows the company and group indexes to populated keys."
     },
     {
       "id": "349_workflow_journal_admission.sql",
-      "summary": "Keeps full workflow evidence while recording entries already complete when no configured rule or SLA needs to handle them.",
-      "buyerSteps": [
-        "Stop the old Worker, back up D1, and apply pending migrations in filename order."
-      ]
+      "buyerSteps": "Apply after 348 and before starting the updated Worker. Workflow journal entries keep their identity and evidence and enter complete when no rule, routing or SLA needs them."
     }
   ]
 }

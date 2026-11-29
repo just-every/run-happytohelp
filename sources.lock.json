@@ -2928,6 +2928,38 @@
       "sha256": "6b8c5d43ed1c76eb3c013f35d4343bcf18acb5d9a4334c6116bd91dd81ef1085",
       "executable": false
     },
+    "migrations/342_chat_ticket_projections.sql": {
+      "sha256": "67185ca087e4c880ed587a86b299c0d0a57646716043b6763cc9ca10150a7dc0",
+      "executable": false
+    },
+    "migrations/343_inbox_entry_updates.sql": {
+      "sha256": "69e188f2a77964dd5ffbce986c75a0508c391fd891174d1e720c7d974c9cc299",
+      "executable": false
+    },
+    "migrations/344_inbox_reverse_sort_indexes.sql": {
+      "sha256": "44635911132bfb722a17cf5b1d7f61e6022b9af3334f83a7addc8564fcb03287",
+      "executable": false
+    },
+    "migrations/345_reporting_workload_snapshots.sql": {
+      "sha256": "5b086e31f88e7ab684764561f6496199f95c383435cebfd8ee2972c95d687572",
+      "executable": false
+    },
+    "migrations/346_ticket_version_write.sql": {
+      "sha256": "fbe1e752c041cc7714e1b1868047864d345d17f91a5a4a444bb6224f1a01555d",
+      "executable": false
+    },
+    "migrations/347_live_integration_event_admission.sql": {
+      "sha256": "3470c9d75f8d1978ea85eab778f47b56ba51513b5e00d4057d861efb436006f4",
+      "executable": false
+    },
+    "migrations/348_inbox_projection_frontier.sql": {
+      "sha256": "1f03c6bc1c75e77889d881c7ce61392c040e267c34e3d2b8d0326c0a6df121e5",
+      "executable": false
+    },
+    "migrations/349_workflow_journal_admission.sql": {
+      "sha256": "df5db73205c15d9f936faf08ef43dce2400b9067bf6c8d5d6bcac725235352b8",
+      "executable": false
+    },
     "OPERATIONS.json": {
       "sha256": "7e329ca7ef7078ddfd3d57e0e685056275d4ebc9ef18a5a8aae129ca2efe33ec",
       "executable": false

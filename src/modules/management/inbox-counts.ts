@@ -21,4 +21,4 @@ export async function inboxCounts(env:Env,userId:string,project?:string){
  COALESCE(SUM(iif(t.ai_profile=1,t.total,0)),0) ai,
  COALESCE(SUM(iif(t.counts_open=0 AND t.ai=0,t.total,0)),0) closed,
  COALESCE(SUM(iif(t.counts_open=1 AND t.ai=0 AND t.snoozed=1,t.total,0)),0) snoozed
- FROM inbox_tallies t WHERE ${tallies.sql}) counted`).bind(...unread.params,...(reviewsHeldMail?[project,Date.now()]:[]),userId,...tallies.params).first()}
+ FROM inbox_field_tallies t WHERE ${tallies.sql}) counted`).bind(...unread.params,...(reviewsHeldMail?[project,Date.now()]:[]),userId,...tallies.params).first()}

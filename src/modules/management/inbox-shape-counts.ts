@@ -30,30 +30,34 @@ export function slotOf(s:Shape,f:Families,also:string[]=[]){
  const sql=[...s.flags.map(flag=>flag('t').sql),...f.tallied.map(condition=>onEntry(condition.sql,'t'))].join(' ')
  return slotFor([...new Set([...[...sql.matchAll(/\bt\.([a-z_]+)\b/g)].map(match=>match[1]),...also])].filter(column=>slotted.includes(column)))
 }
-// A count of one family key (or a range of keys): its rows matching the request's flags and tallied conditions in
-// `m`, and every visible row in `a` (the size of a candidate set).
-// A range of keys (index 'range') is read through inbox_counts_range, which seeks the slot's columns before the key:
-// for the request's own slot when it pins each column the slot keeps to values, and always for the sizes (slot '').
+// Ordinary and calendar totals share a rollup row. Tag sets and field values
+// retain their selective slots.
 export function countRead(s:Shape,f:Families,name:string,family:string,keys:Clause[],sized:boolean|'w'=false,index='inbox_counts_key'):Read{
- const {slot,empty}=slotOf(s,f),blank=(columns:string[])=>columns.map(column=>({sql:`t.${column} IS NULL`,params:[]}))
- const ranged=index==='range',keyed=ranged?'inbox_counts_key':index,held=new Set(f.tallied.map(condition=>pinnedBy(condition)?.field))
- const seekable=ranged&&slotted.every(column=>empty.includes(column)||held.has(column))
- const counts=`inbox_counts t INDEXED BY ${seekable?'inbox_counts_range':keyed}`,sizes=`inbox_counts t INDEXED BY ${ranged?'inbox_counts_range':keyed}`
- const matched=clauses([...s.access('t'),{sql:'t.family=? AND t.slot=?',params:[family,slot]},...keys,...blank(empty),...s.flags.map(flag=>flag('t')),...f.tallied.map(condition=>({sql:onEntry(condition.sql,'t'),params:condition.params}))])
- const all=clauses([...s.access('t'),{sql:"t.family=? AND t.slot=''",params:[family]},...keys,...blank(slotted)])
- const anywhere=clauses([...s.workspace('t'),{sql:"t.family=? AND t.slot=''",params:[family]},...keys,...blank(slotted)])
- // The same count by sort group, in the slot that also keeps the group's column.
+ const base=family==='a',days=family==='c'?'created_days':family==='u'?'updated_days':undefined
+ const rollup=base||days!==undefined
+ const source=days?`inbox_rollups t CROSS JOIN json_each(t.${days}) d`:base?'inbox_rollups t':`inbox_counts t INDEXED BY ${index}`
+ const value=days?'d.value':'t.total'
+ const familyKeys=(also?:string[])=>{
+  if(rollup)return keys
+  const {slot,empty}=also?slotOf(s,f,also):slotFor([])
+  return [{sql:'t.family=? AND t.slot=?',params:[family,slot]},...keys,
+   ...(index==='inbox_counts_real'?[{sql:"t.family='v'",params:[]}]:[]),
+   ...empty.map(column=>({sql:`t.${column} IS NULL`,params:[]}))]
+ }
+ const flags=s.flags.map(flag=>flag('t')),conditions=f.tallied.map(condition=>({sql:onEntry(condition.sql,'t'),params:condition.params}))
+ const selection=(also:string[]=[])=>rollup?keys:familyKeys(also)
+ const matched=clauses([...s.access('t'),...selection(),...flags,...conditions])
+ const all=clauses([...s.access('t'),...familyKeys()])
+ const anywhere=clauses([...s.workspace('t'),...familyKeys()])
+ const sum=(list:ReturnType<typeof clauses>)=>({sql:`(SELECT COALESCE(SUM(${value}),0) FROM ${source} WHERE ${list.sql})`,params:list.params})
  const grouped=s.group&&(()=>{
-  const {column,key}=s.group,by=slotOf(s,f,[column]),k=key('t')
-  const list=clauses([...s.access('t'),{sql:'t.family=? AND t.slot=?',params:[family,by.slot]},...keys,...blank(by.empty),...s.flags.map(flag=>flag('t')),...f.tallied.map(condition=>({sql:onEntry(condition.sql,'t'),params:condition.params}))])
-  return {sql:`SELECT t.${column} g,${k.sql} k,COALESCE(SUM(t.total),0) m FROM inbox_counts t INDEXED BY ${keyed} WHERE ${list.sql} GROUP BY t.${column}`,params:[...k.params,...list.params]}
+  const {column,key}=s.group,k=key('t'),list=clauses([...s.access('t'),...selection([column]),...flags,...conditions])
+  return {sql:`SELECT t.${column} g,${k.sql} k,COALESCE(SUM(${value}),0) m FROM ${source} WHERE ${list.sql} GROUP BY t.${column}`,params:[...k.params,...list.params]}
  })()
- // Sizes are read only where a page's choice of walk needs them; a count read by group sums its groups instead of
- // reading its own total (measureGroups).
- const m=grouped?{sql:'0',params:[]}:{sql:`(SELECT COALESCE(SUM(t.total),0) FROM ${counts} WHERE ${matched.sql})`,params:matched.params}
- if(!sized)return {name,grouped,sql:`SELECT ${m.sql} m,0 a,0 w`,params:m.params}
- if(sized==='w')return {name,grouped,sql:`SELECT ${m.sql} m,0 a,(SELECT COALESCE(SUM(t.total),0) FROM ${sizes} WHERE ${anywhere.sql}) w`,params:[...m.params,...anywhere.params]}
- return {name,grouped,sql:`SELECT ${m.sql} m,(SELECT COALESCE(SUM(t.total),0) FROM ${sizes} WHERE ${all.sql}) a,(SELECT COALESCE(SUM(t.total),0) FROM ${sizes} WHERE ${anywhere.sql}) w`,params:[...m.params,...all.params,...anywhere.params]}
+ const m=grouped?{sql:'0',params:[]}:sum(matched)
+ const a=sized===true?sum(all):{sql:'0',params:[]}
+ const w=sized?sum(anywhere):{sql:'0',params:[]}
+ return {name,grouped,sql:`SELECT ${m.sql} m,${a.sql} a,${w.sql} w`,params:[...m.params,...a.params,...w.params]}
 }
 // Rows of a source counted one by one.
 export function rowRead(s:Shape,f:Families,name:string,source:string,x:string,keys:Clause[],more:Clause[]=[]):Read{
@@ -82,7 +86,7 @@ export function fieldReads(s:Shape,f:Families,field:FieldCondition):{reads:Read[
  }
 }
 // Every entry the request admits before its families.
-export const talliedBase=(s:Shape,f:Families)=>countRead(s,f,'base','a',[{sql:"t.k1='' AND t.k2=''",params:[]}])
+export const talliedBase=(s:Shape,f:Families)=>countRead(s,f,'base','a',[])
 // The general walk's index holds every entry of the workspaces (the inbox order, a sort's own index) or of its view's
 // flags (`m`); `p` is what a pinned inbox-order index holds (313's: the flags of its own columns), `a` what the role
 // sees, and whether it sees one group alone (`g`).
@@ -90,7 +94,7 @@ export const indexColumns:Record<string,string[]>={inbox_entries_flags:['ai','sn
 export const generalSize=(s:Shape):Read=>{
  const flags=clauses(s.flags.map(flag=>flag('t'))),seen=clauses(s.access('t')),groups=clauses(s.access('v')),within=clauses(s.workspace('t'))
  const held=clauses(s.flags.map(flag=>flag('t')).filter(flag=>(indexColumns[s.pinned]??[]).some(column=>new RegExp(`\\bt\\.${column}\\b`).test(flag.sql))))
- return {name:'general',sql:`SELECT COALESCE(SUM(iif(${flags.sql},t.total,0)),0) m,COALESCE(SUM(iif(${held.sql},t.total,0)),0) p,COALESCE(SUM(iif(${seen.sql},t.total,0)),0) a,COALESCE(SUM(t.total),0) w,(SELECT iif(count(DISTINCT coalesce(v.group_id,''))=1 AND min(v.group_id IS NULL)=0,max(v.group_id),NULL) FROM inbox_tallies v WHERE ${groups.sql}) g FROM inbox_tallies t WHERE ${within.sql}`,params:[...flags.params,...held.params,...seen.params,...groups.params,...within.params]}
+ return {name:'general',sql:`SELECT COALESCE(SUM(iif(${flags.sql},t.total,0)),0) m,COALESCE(SUM(iif(${held.sql},t.total,0)),0) p,COALESCE(SUM(iif(${seen.sql},t.total,0)),0) a,COALESCE(SUM(t.total),0) w,(SELECT iif(count(DISTINCT coalesce(v.group_id,''))=1 AND min(v.group_id IS NULL)=0,max(v.group_id),NULL) FROM inbox_field_tallies v WHERE ${groups.sql}) g FROM inbox_field_tallies t WHERE ${within.sql}`,params:[...flags.params,...held.params,...seen.params,...groups.params,...within.params]}
 }
 
 /** The time counts a bound sums: whole years, months and days on the side it admits (some subtracted, see
@@ -99,8 +103,9 @@ export function timeReads(s:Shape,f:Families,bound:TimeCondition){
  const buckets=timeBuckets(bound)
  if(!buckets)return undefined
  const family=bound.column==='created_at'?'c':'u',cast=`CAST(e.${bound.column} AS REAL)`,own={sql:onEntry(bound.condition.sql,'e'),params:bound.condition.params}
- const reads:Read[]=buckets.ranges.map(([level,from,to],i)=>countRead(s,f,'bucket'+i,family,[{sql:'t.k1=? AND t.k2 BETWEEN ? AND ?',params:[level,from,to]}],'w','range'))
- const signs=[...buckets.ranges.map(range=>range[3]),1,1]
+ const before=bound.operator==='lt'||bound.operator==='lte'
+ const reads:Read[]=[countRead(s,f,'buckets',family,[{sql:`CAST(d.key AS INTEGER) ${before?'<':'>'} ?`,params:[buckets.day[0]/86400000]}],'w')]
+ const signs=[1,1,1]
  reads.push(rowRead(s,f,'day',`inbox_entries e INDEXED BY inbox_entries_by_${bound.column}_asc`,'e',[{sql:`${cast}>=? AND ${cast}<?`,params:buckets.day},own,{sql:bucketed('e',bound.column),params:[]}]))
  reads.push(rowRead(s,f,'unbucketed',`inbox_entries e INDEXED BY inbox_entries_unbucketed_${bound.column}`,'e',[{sql:`e.${bound.column} IS NOT NULL AND NOT ${bucketed('e',bound.column)}`,params:[]},own]))
  const sum=(r:Measured,key:'m'|'a'|'w')=>reads.reduce((total,read,i)=>total+signs[i]*r[read.name][key],0)
@@ -152,9 +157,9 @@ export function pinKeys(condition:Condition):Clause[]{
 }
 // How many entries of the request's workspaces hold the pinned value (the rows walking its index reads).
 export function pinRead(s:Shape,name:string,condition:Condition):Read{
- const keys=[{sql:"t.family='a' AND t.k1='' AND t.k2=''",params:[]},...pinKeys(condition)]
- const seen=clauses([...s.access('t'),...keys]),all=clauses([...s.workspace('t'),...keys])
- return {name,sql:`SELECT 0 m,(SELECT COALESCE(SUM(t.total),0) FROM inbox_counts t WHERE ${seen.sql}) a,(SELECT COALESCE(SUM(t.total),0) FROM inbox_counts t WHERE ${all.sql}) w`,params:[...seen.params,...all.params]}
+ const pinned={sql:onEntry(condition.sql,'t'),params:condition.params}
+ const seen=clauses([...s.access('t'),pinned]),all=clauses([...s.workspace('t'),pinned])
+ return {name,sql:`SELECT 0 m,(SELECT COALESCE(SUM(t.total),0) FROM inbox_rollups t WHERE ${seen.sql}) a,(SELECT COALESCE(SUM(t.total),0) FROM inbox_rollups t WHERE ${all.sql}) w`,params:[...seen.params,...all.params]}
 }
 // How many rows of a facet (its family key) hold the pinned value in the request's workspaces.
 export function facetPinRead(s:Shape,name:string,count:Count,condition:Condition):Read{

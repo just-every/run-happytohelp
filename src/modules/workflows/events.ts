@@ -12,11 +12,14 @@ const delays=[1,5,15,60],attemptLimit=5
 const routingKinds=new Set(['created','customer_reply','changed'])
 const generatedSources=new Set(['rule','automation','schedule','rer'])
 const liveTicket=(project:string,conversation:string)=>`c.project_id=${project} AND c.id=${conversation} AND ${conversationHasMessages()} AND NOT EXISTS(SELECT 1 FROM contact_erasures er WHERE er.project_id=c.project_id AND er.contact_id=c.contact_id) AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=c.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM move_in_conversations mi WHERE mi.project_id=c.project_id AND mi.conversation_id=c.id) AND NOT EXISTS(SELECT 1 FROM reporting_legacy_conversations li WHERE li.project_id=c.project_id AND li.conversation_id=c.id)`
-const effectsAbsent=(event:string)=>`NOT EXISTS(SELECT 1 FROM workflow_rules WHERE project_id=${event}.project_id AND state='published')
+// Time rules only reset an already recorded episode while replaying a journal
+// entry. The time-rule pass discovers and starts new episodes itself.
+const effectsAbsent=(event:string)=>`NOT EXISTS(SELECT 1 FROM workflow_rules r WHERE r.project_id=${event}.project_id AND r.state='published'
+ AND (r.kind<>'time' OR EXISTS(SELECT 1 FROM workflow_time_state w WHERE w.rule_id=r.id AND w.conversation_id=${event}.conversation_id)))
  AND NOT EXISTS(SELECT 1 FROM sla_policies p JOIN workflow_calendars cal ON cal.project_id=p.project_id AND cal.id=p.calendar_id WHERE p.project_id=${event}.project_id AND p.active=1 AND cal.active=1)
  AND NOT EXISTS(SELECT 1 FROM ticket_sla_state WHERE project_id=${event}.project_id AND conversation_id=${event}.conversation_id)
  AND NOT EXISTS(SELECT 1 FROM sla_alerts WHERE project_id=${event}.project_id AND conversation_id=${event}.conversation_id AND state='open')`
-const conversationEvents=`SELECT e.*,${effectsAbsent('e')} AS no_effects FROM workflow_events e WHERE +state='pending' AND project_id=(SELECT project_id FROM conversations WHERE id=?1) AND conversation_id=?1 AND (?2 IS NULL OR last_tick IS NULL OR last_tick<>?2) AND coalesce(next_attempt_at,0)<=?3 AND coalesce(lease_until,0)<=?3 ORDER BY id LIMIT ?4`
+const conversationEvents=`SELECT e.*,${effectsAbsent('e')} AS no_effects FROM workflow_events e WHERE state='pending' AND project_id=(SELECT project_id FROM conversations WHERE id=?1) AND conversation_id=?1 AND (?2 IS NULL OR last_tick IS NULL OR last_tick<>?2) AND coalesce(next_attempt_at,0)<=?3 AND coalesce(lease_until,0)<=?3 ORDER BY id LIMIT ?4`
 const touchTurn=(env:Env,projectId:string)=>env.DB.prepare("INSERT INTO workflow_queue_turns(queue,project_id,turn) VALUES('events',?,(SELECT coalesce(max(turn),0)+1 FROM workflow_queue_turns WHERE queue='events')) ON CONFLICT(queue,project_id) DO UPDATE SET turn=excluded.turn").bind(projectId).run()
 /** Workspace turns survive completed events and clock ties. Inline recovery uses the
  * same due/lease predicate as cron, so it cannot bypass a deferred attempt. */

@@ -103,8 +103,8 @@ fresh computation from its source rows.
 - 313: `inbox_entries` holds one row per inbox conversation (one with a message or a note that is not merged away,
   exactly `inbox-visible.ts`) with the inbox sort key, the flags the views filter on, the contact's company, the
   unread revision, every ticket column a filter, view field or sort names and its tags (`tags_key`, the `tags`
-  field of `tickets/filters.ts`), so a list request reads entries alone. `inbox_tallies` counts them by workspace,
-  group, assignee and flags; `inbox_field_tallies` also by priority, status category, channel and status;
+  field of `tickets/filters.ts`), so a list request reads entries alone. `inbox_field_tallies` counts them by
+  workspace, group, assignee, flags, priority, status category, channel and status (342 retired the narrower `inbox_tallies`);
   `inbox_tag_tallies` by tag as well. `inbox_unread` holds each member's unread entries (a contact message that was
   not imported, above the member's read revision).
   An entry's `ai` and `ai_profile` flags hold only while the conversation is not released to the team (`ai-held.ts`,
@@ -120,7 +120,8 @@ fresh computation from its source rows.
   key has slots: the workspace, group and flags with none, one or all five of status category, status, assignee,
   priority and channel, the status category and assignee together (`sa`), or with the status too (`sia`); the status
   and priority slots also keep the status category. A request naming the columns of one slot sums a few rows per key,
-  and a range of time buckets seeks the request's status and assignee before the bucket (`inbox_counts_range`). `inbox_facets` holds one row per tag and per custom field value of an entry,
+  Migration 342 moved the every-entry and calendar families into `inbox_rollups`: one row per combination of
+  ticket dimensions carrying its total and its created and updated UTC-day histograms. `inbox_facets` holds one row per tag and per custom field value of an entry,
   one per field an entry holds a non-null value of (its value NULL, or `''` for the empty string, so "is set" and
   "is not empty" are one range), carrying the entry's group, assignee, flags, status columns, times, tags and inbox
   order. Facets and entries are indexed in the inbox order and in each custom sort led by `updated_at`,

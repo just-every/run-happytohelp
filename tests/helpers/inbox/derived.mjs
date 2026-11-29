@@ -36,20 +36,30 @@ const subsets=`SELECT 's' family,json_array(a.tag_id) k1,'' k2,e.* FROM inbox_en
  UNION ALL SELECT 's',json_array(a.tag_id,b.tag_id),'',e.* FROM inbox_entries e ${linked('a')} ${linked('b')} AND b.tag_id>a.tag_id WHERE ${tagCount}<=8
  UNION ALL SELECT 's',json_array(a.tag_id,b.tag_id,c.tag_id),'',e.* FROM inbox_entries e ${linked('a')} ${linked('b')} AND b.tag_id>a.tag_id ${linked('c')} AND c.tag_id>b.tag_id WHERE ${tagCount}<=8
  UNION ALL SELECT 's',json_array(a.tag_id,b.tag_id,c.tag_id,d.tag_id),'',e.* FROM inbox_entries e ${linked('a')} ${linked('b')} AND b.tag_id>a.tag_id ${linked('c')} AND c.tag_id>b.tag_id ${linked('d')} AND d.tag_id>c.tag_id WHERE ${tagCount}<=8`
-// A UTC day by integer arithmetic, its month and year from the calendar: for integer times within 2^42 ms of 1970.
-const day=v=>`((${v}-((${v}%86400000)+86400000)%86400000)/86400000)`
-const buckets=(column,family)=>{const v='e.'+column,safe=`typeof(${v})='integer' AND abs(${v})<=4398046511104`,date=`date(${day(v)}*86400,'unixepoch')`
- return [['y',`CAST(substr(${date},1,4) AS INTEGER)`],['m',`CAST(substr(${date},1,4) AS INTEGER)*12+CAST(substr(${date},6,2) AS INTEGER)-1`],['d',day(v)]].map(([level,bucket])=>`SELECT '${family}' family,'${level}' k1,${bucket} k2,e.* FROM inbox_entries e WHERE ${safe}`).join(' UNION ALL ')}
-// inbox_counts: each family's keys, counted in every slot (the workspace, group and flags with none, one or all five
-// ticket columns, the status category and assignee together, or with the status too).
+const day=column=>`((${column}-((${column}%86400000)+86400000)%86400000)/86400000)`
+const timeRange=column=>`typeof(${column})='integer' AND abs(${column})<=4398046511104`
+const rollupDims='project_id,group_id,unresolved,ai,snoozed,status_category,status_id,assigned_to,priority,channel'
+async function assertRollups(all,label){
+ assert.deepEqual(
+  await all(`SELECT ${rollupDims},total FROM inbox_rollups ORDER BY ${rollupDims}`),
+  await all(`SELECT ${rollupDims},count(*) total FROM inbox_entries GROUP BY ${rollupDims} ORDER BY ${rollupDims}`),
+  `${label}: exact base totals`
+ )
+ for(const column of ['created','updated']){
+  const stamp=column+'_at'
+  assert.deepEqual(
+   await all(`SELECT ${rollupDims},CAST(d.key AS INTEGER) day,d.value total FROM inbox_rollups CROSS JOIN json_each(${column}_days) d ORDER BY ${rollupDims},day`),
+   await all(`SELECT ${rollupDims},${day(stamp)} day,count(*) total FROM inbox_entries WHERE ${timeRange(stamp)}
+    GROUP BY ${rollupDims},day ORDER BY ${rollupDims},day`),
+   `${label}: exact ${column} totals by UTC day`
+  )
+ }
+}
 const slotDims=['status_category','status_id','assigned_to','priority','channel']
 const keptIn={status_category:"'*','status_category','status_id','priority','sa','sia'",status_id:"'*','status_id','sia'",assigned_to:"'*','assigned_to','sa','sia'",priority:"'*','priority'",channel:"'*','channel'"}
 const countColumns=`family,k1,k2,slot,project_id,group_id,unresolved,ai,snoozed,${slotDims.join(',')}`
 const families={
- a:"SELECT 'a' family,'' k1,'' k2,e.* FROM inbox_entries e",
  s:subsets,
- c:buckets('created_at','c'),
- u:buckets('updated_at','u'),
  v:`SELECT 'v' family,v.field_id k1,json_extract(v.value_json,'$') k2,e.* FROM inbox_entries e ${valued}`,
  n:`SELECT 'n' family,v.field_id k1,'' k2,e.* FROM inbox_entries e ${valued}`,
 }
@@ -59,13 +69,13 @@ const counted=source=>`SELECT ${countColumns},count(*) total FROM (SELECT family
 export async function assertInboxDerived(all,label){
  assert.deepEqual(await all('SELECT conversation_id,project_id FROM inbox_visitor_waiting ORDER BY conversation_id'),await all(`SELECT c.id conversation_id,c.project_id FROM conversations c WHERE ${waiting} ORDER BY c.id`),label+': the conversations whose visitor waits')
  assert.deepEqual(await all(`SELECT ${entryColumns} FROM inbox_entries ORDER BY conversation_id`),await all(recomputed),label+': one inbox entry per inbox conversation, current')
- assert.deepEqual(await all(`SELECT ${keys},total FROM inbox_tallies WHERE total<>0 ORDER BY ${keys}`),await all(`SELECT ${keys},count(*) total FROM inbox_entries GROUP BY ${keys} ORDER BY ${keys}`),label+': inbox tallies')
  assert.deepEqual(await all(`SELECT tag_id,${fieldKeys},total FROM inbox_tag_tallies WHERE total<>0 ORDER BY tag_id,${fieldKeys}`),await all(`SELECT ct.tag_id,${grouped(fieldKeys,'e.')},count(*) total FROM inbox_entries e JOIN conversation_tags ct ON ct.conversation_id=e.conversation_id AND ct.project_id=e.project_id GROUP BY ct.tag_id,${grouped(fieldKeys,'e.')} ORDER BY ct.tag_id,${grouped(fieldKeys,'e.')}`),label+': inbox tag tallies')
  assert.deepEqual(await all(`SELECT ${fieldKeys},total FROM inbox_field_tallies WHERE total<>0 ORDER BY ${fieldKeys}`),await all(`SELECT ${fieldKeys},count(*) total FROM inbox_entries GROUP BY ${fieldKeys} ORDER BY ${fieldKeys}`),label+': inbox field tallies')
  assert.deepEqual(await all(`SELECT ${unreadColumns} FROM inbox_unread ORDER BY user_id,conversation_id`),await all(unread),label+': each member\'s unread inbox conversations')
  const memberKeys='user_id,project_id,group_id,assigned_to,unresolved,counts_open,ai,snoozed'
  assert.deepEqual(await all(`SELECT ${memberKeys},total FROM inbox_unread_tallies WHERE total<>0 ORDER BY ${memberKeys}`),await all(`SELECT ${memberKeys},count(*) total FROM inbox_unread GROUP BY ${memberKeys} ORDER BY ${memberKeys}`),label+': each member\'s unread tallies')
  assert.deepEqual(await all(`SELECT kind,ref,value,${copied} FROM inbox_facets ORDER BY kind,ref,conversation_id`),await all(facets),label+': one facet per tag, custom field value, field set and widely tagged entry')
+ await assertRollups(all,label)
  for(const [family,source] of Object.entries(families))assert.deepEqual(await all(`SELECT ${countColumns},total FROM inbox_counts WHERE family='${family}' AND total<>0 ORDER BY ${countColumns}`),await all(counted(source)),`${label}: inbox_counts family ${family}`)
  // The subject index holds exactly its entries' subjects (an integrity check against its content view raises otherwise).
  await all("INSERT INTO inbox_subject_search(inbox_subject_search,rank) VALUES('integrity-check',1)")

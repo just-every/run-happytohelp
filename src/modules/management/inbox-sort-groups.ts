@@ -1,7 +1,7 @@
 import {clauses,type Clause} from './inbox-entries'
 import {onEntry} from './inbox-conditions'
 import {compareValues} from './inbox-order'
-import {slotFor,type Measured,type Read,type Sizes} from './inbox-shape-counts'
+import {type Measured,type Read,type Sizes} from './inbox-shape-counts'
 import type {Shape} from './inbox-shapes'
 
 /** A page sorted by status, status category or priority walks the sort's own index, which holds every entry in
@@ -25,9 +25,9 @@ export interface Group {k:Value;m:number;w:number;categories:string[]}
 // Each grouped count's sum over the groups replaces its own (unread) total in `r`.
 export async function measureGroups(s:Shape,group:SortGroup,reads:Read[],r:Measured,total:(r:Measured)=>number):Promise<Group[]>{
  const grouped=reads.filter(read=>read.grouped)
- const {slot,empty}=slotFor([group.column]),key=group.key('t')
- const held=clauses([...s.workspace('t'),{sql:"t.family='a' AND t.k1='' AND t.k2='' AND t.slot=?",params:[slot]},...empty.map(column=>({sql:`t.${column} IS NULL`,params:[]}))])
- const statements=[...grouped.map(read=>s.db.prepare(read.grouped!.sql).bind(...read.grouped!.params)),s.db.prepare(`SELECT t.${group.column} g,${key.sql} k,t.status_category c,COALESCE(SUM(t.total),0) m FROM inbox_counts t INDEXED BY inbox_counts_key WHERE ${held.sql} GROUP BY t.${group.column},t.status_category`).bind(...key.params,...held.params)]
+ const key=group.key('t')
+ const held=clauses(s.workspace('t'))
+ const statements=[...grouped.map(read=>s.db.prepare(read.grouped!.sql).bind(...read.grouped!.params)),s.db.prepare(`SELECT t.${group.column} g,${key.sql} k,t.status_category c,COALESCE(SUM(t.total),0) m FROM inbox_rollups t WHERE ${held.sql} GROUP BY t.${group.column},t.status_category`).bind(...key.params,...held.params)]
  const results=await s.db.batch(statements)
  // Groups are keyed by their sort key: values sharing one (a priority the sort does not rank) are one group.
  const byKey=new Map<string,{k:Value;r:Measured;w:number;categories:Set<string>}>()

@@ -1,8 +1,34 @@
 import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
 
 // Prior schema definitions a migration deliberately replaces. 0110 adds only the
 // native import fence to the two context message triggers' bodies.
+// These migrations replace only derived schema and its maintenance triggers.
+const ticketProjectionMigrations=[
+  '342_chat_ticket_projections.sql',
+  '343_inbox_entry_updates.sql',
+  '344_inbox_reverse_sort_indexes.sql',
+  '345_reporting_workload_snapshots.sql',
+  '346_ticket_version_write.sql',
+  '347_live_integration_event_admission.sql',
+  '348_inbox_projection_frontier.sql',
+  '349_workflow_journal_admission.sql',
+].map(migration=>{
+  const sql=readFileSync(new URL('../../migrations/'+migration,import.meta.url),'utf8');
+  const replacements=new Map();
+  for(const [,name] of sql.matchAll(/^DROP (?:INDEX|TRIGGER|TABLE) (\w+);$/gm)) replacements.set(name,undefined);
+  for(const [definition,name] of sql.matchAll(/^CREATE TRIGGER (\w+)\b[\s\S]*?^END;/gm)){
+    if(replacements.has(name)) replacements.set(name,{type:'trigger',sql:definition.slice(0,-1)});
+  }
+  for(const [definition,type,name] of sql.matchAll(/^CREATE (INDEX|VIEW) (\w+)\b[\s\S]*?;/gm)){
+    if(replacements.has(name)) replacements.set(name,{type:type.toLowerCase(),sql:definition.slice(0,-1)});
+  }
+  return {migration,replacements};
+});
 export const schemaExceptions = [
+  ...ticketProjectionMigrations.map(({migration,replacements})=>({
+    migration,names:[...replacements.keys()],change:'Replaces derived indexes and triggers with the checked-in migration definitions',
+  })),
   {migration: '341_open_ticket_poll_reads.sql', names: ['ticket_handle_conversation'], change: 'Drops the (project_id,conversation_id) handle-session index; ticket_handle_conversation_recent leads with the same two columns and also orders by start time; no rows change'},
   {migration: '340_ticket_update_writes.sql', names: ['inbox_entry_retimed', 'reporting_conversation_update'], change: 'Retime skips each count bucket the old and new times share; the report cohort rebuild runs only when one of its columns changes value; every statement and bucket is otherwise retained'},
   {migration: '335_socket_replay_projection.sql', names: ['conversation_outbox'], change: 'Adds only nullable message_json TEXT and media_json TEXT; every prior column definition and row is retained'},
@@ -83,6 +109,17 @@ export function expectedSchema(before, after, added) {
         continue;
       }
       if (name === 'edition_category_delete') wanted = {...entry, sql: categoryDelete};
+    }
+    const projection=ticketProjectionMigrations.findLast(item=>added.includes(item.migration)&&item.replacements.has(name));
+    const projectedTable=entry.type==='index'&&ticketProjectionMigrations.findLast(item=>added.includes(item.migration)&&item.replacements.has(entry.tbl_name));
+    if (projectedTable && projectedTable.replacements.get(entry.tbl_name)?.type!=='table') {
+      if (after[name]!==undefined) changed.push(name);
+      continue;
+    }
+    if (projection) {
+      const target=projection.replacements.get(name);
+      if (after[name]?.sql!==target?.sql || after[name]?.type!==target?.type) changed.push(name);
+      continue;
     }
     if (JSON.stringify(after[name]) !== JSON.stringify(wanted)) changed.push(name);
   }

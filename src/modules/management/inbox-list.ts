@@ -99,7 +99,7 @@ export async function inboxList(c:any,a:Actor,project:string|undefined,page:numb
   // Tallies count it: workspace, group, assignee, flags, ticket status, priority, channel (and a tag's links).
   talliedTotal=true
   const onTally=onEntries(columns,'t'),set=tagSets[0]
-  const counts=()=>tally(columns.length?'inbox_field_tallies':'inbox_tallies',true,onTally)
+  const counts=()=>tally('inbox_field_tallies',true,onTally)
   if(!set)total=(await sizes({matched:counts()})).matched
   else{
    const values=[...new Set(set.values)],where=clauses([...access('t'),...flags.map(f=>f('t')),...onTally,{sql:'t.tag_id IN (SELECT value FROM json_each(?))',params:[JSON.stringify(values)]}])
@@ -146,7 +146,7 @@ export async function inboxList(c:any,a:Actor,project:string|undefined,page:numb
   // The page walks its order when that reads less than sorting the candidates: a custom sort led by a ticket
   // column or tags walks that column's own index (sorting only within its equal values).
   // A ticket column's own index and the inbox order hold every entry of the workspace; the others its view's.
-  const {everything,viewed}=await sizes({everything:tally('inbox_tallies',false),viewed:tally('inbox_tallies',true)})
+  const {everything,viewed}=await sizes({everything:tally('inbox_field_tallies',false),viewed:tally('inbox_field_tallies',true)})
   const sorting=drive?drive.perRow*drive.size:2*(pinned==='inbox_entries_order'||pinned==='inbox_entries_flags'?everything:total)
   const walked=custom?walkedSort(sortItems):pinned
   if(walked&&walk(custom||pinned==='inbox_entries_order'?everything:viewed,total)<sorting)source=from(walked)

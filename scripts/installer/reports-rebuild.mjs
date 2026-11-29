@@ -1,8 +1,8 @@
 // Portable restores suspend business triggers. Rebuild these non-authoritative
 // projections only after source rows and current triggers have been restored.
-export const reportProjectionTables=['reporting_conversations','reporting_workload_items','reporting_workload_keys'];
+export const reportProjectionTables=['reporting_conversations','reporting_workload_items','reporting_workload_snapshots','reporting_workload_keys'];
 export const reportProjectionRebuildSql=`
-DELETE FROM reporting_workload_items;
+DELETE FROM reporting_workload_snapshots;
 DELETE FROM reporting_workload_keys;
 DELETE FROM reporting_conversations;
 INSERT INTO reporting_conversations(conversation_id,project_id,created_at,status_category)

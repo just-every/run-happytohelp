@@ -51,10 +51,12 @@ export async function legacyImportRepairJourney(){
   const defect=await work()
   assert.ok(defect.native_integration_events>baseline.native_integration_events&&defect.workflow_events>baseline.workflow_events,'the pre-fix import left integration and workflow events')
   assert.ok((await sql('SELECT count(*) n FROM inbox_visitor_waiting'))[0].n>0,'the import left visitors waiting')
-  // The team starts working: a customer is created, a solved conversation is reopened and an article is published.
+  // The team starts working: a webhook subscribes to status changes, a customer is created, a solved conversation is
+  // reopened and an article is published. A status change is journaled only for a subscribed destination.
   await new Promise(resolve=>setTimeout(resolve,200))
   const now=Date.now()
-  await sql(`INSERT INTO contacts(id,project_id,name,created_at,is_verified,metadata_json) VALUES('native-contact','p','Native customer',${now},0,'{}');
+  await sql(`INSERT INTO native_integration_destinations(id,project_id,kind,name,events_json,secret_ciphertext,created_at) VALUES('native-hook','p','webhook','Status hook','["conversation.status_changed"]','sealed',${now});
+   INSERT INTO contacts(id,project_id,name,created_at,is_verified,metadata_json) VALUES('native-contact','p','Native customer',${now},0,'{}');
    UPDATE conversations SET status_id='open',status_category='open',resolved_at=NULL,updated_at=${now} WHERE id='solved1';
    INSERT INTO knowledge_articles(id,project_id,slug,title,content,status,updated_at) VALUES('native-article','p','native-guide','Native guide','Help','published',${now});`,true)
   const native=await sql("SELECT event,contact_id,conversation_id,json_extract(body,'$.article_id') article FROM native_integration_events WHERE contact_id='native-contact' OR conversation_id='solved1' AND created_at>="+now+" OR json_extract(body,'$.article_id')='native-article' ORDER BY event")
@@ -68,7 +70,7 @@ export async function legacyImportRepairJourney(){
   // The upgrade applies 320.
   await apply320()
   const repaired=await work()
-  assert.deepEqual(repaired,{...baseline,native_integration_events:baseline.native_integration_events+3,workflow_events:baseline.workflow_events+1},'check work returns to the pre-import counts plus the native activity')
+  assert.deepEqual(repaired,{...baseline,native_integration_events:baseline.native_integration_events+3,native_integration_intents:baseline.native_integration_intents+1,workflow_events:baseline.workflow_events+1},'check work returns to the pre-import counts plus the native activity')
   assert.ok(before.native_integration_events>repaired.native_integration_events)
   assert.deepEqual((await sql("SELECT event FROM native_integration_events ORDER BY event")).map(row=>row.event),['article.published','contact.created','conversation.status_changed'],'the native rows survive')
   assert.deepEqual((await sql("SELECT conversation_id FROM workflow_events")).map(row=>row.conversation_id),['solved1'])

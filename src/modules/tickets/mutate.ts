@@ -49,7 +49,14 @@ export async function mutateTicket(env:Env,actor:Actor,id:string,input:TicketCha
  // Tag changes do not create outcome cycles. Tracking precedes resolution or
  // assignment changes so those cycles retain their provenance.
  if(!tagsOnly)statements.push(env.DB.prepare(`INSERT OR IGNORE INTO conversation_tracking(conversation_id,project_id,initial_history_complete,cycle_history_complete,cycle_start_revision,cycle_start_at) SELECT id,project_id,0,0,revision,created_at FROM conversations WHERE id=? AND ${accepted}`).bind(id,receipt,id))
- statements.push(env.DB.prepare(`UPDATE conversations SET status_id=?,status_category=?,resolved_at=?,subject=?,priority=?,channel=?,brand_id=project_id,group_id=?,requester_id=?,contact_id=?,submitter_id=?,submitter_type=?,assigned_to=?,ticket_actor_id=?,ticket_actor_type=?,ticket_source=?,updated_at=? WHERE id=? AND ${accepted}`).bind(next.status_id,next.status_category,['solved','closed'].includes(next.status_category)?current.resolved_at??now:null,next.subject,next.priority,next.channel,next.group_id,next.requester_id,next.requester_id,next.submitter_id,next.submitter_type,next.assigned_to,actorId,actorType,source,updatedAt,id,receipt,id))
+ const changedColumns=Object.entries({
+  ...Object.fromEntries(['status_id','status_category','subject','priority','channel','group_id','requester_id','submitter_id','submitter_type','assigned_to'].map(key=>[key,next[key]])),
+  resolved_at:['solved','closed'].includes(next.status_category)?current.resolved_at??now:null,
+  brand_id:actor.projectId,contact_id:next.requester_id,updated_at:updatedAt,
+  ticket_actor_id:actorId,ticket_actor_type:actorType,ticket_source:source,
+ }).filter(([column,value])=>value!==current[column])
+ const ticketSet=['ticket_version=ticket_version+1',...changedColumns.map(([column])=>column+'=?')]
+ statements.push(env.DB.prepare(`UPDATE conversations SET ${ticketSet.join(',')} WHERE id=? AND ${accepted}`).bind(...changedColumns.map(([,value])=>value),id,receipt,id))
  for(const [field,value] of Object.entries(fields))statements.push(value===null?env.DB.prepare(`DELETE FROM ticket_field_values WHERE project_id=? AND conversation_id=? AND field_id=? AND ${accepted}`).bind(actor.projectId,id,field,receipt,id):env.DB.prepare(`INSERT INTO ticket_field_values(project_id,conversation_id,field_id,value_json) SELECT ?,?,?,? WHERE ${accepted} ON CONFLICT(project_id,conversation_id,field_id) DO UPDATE SET value_json=excluded.value_json`).bind(actor.projectId,id,field,JSON.stringify(value),receipt,id))
  for(const tag of change.tags_add??[])statements.push(env.DB.prepare(`INSERT OR IGNORE INTO conversation_tags(project_id,conversation_id,tag_id) SELECT ?,?,? WHERE ${accepted}`).bind(actor.projectId,id,tag,receipt,id))
  for(const tag of change.tags_remove??[])statements.push(env.DB.prepare(`DELETE FROM conversation_tags WHERE project_id=? AND conversation_id=? AND tag_id=? AND ${accepted}`).bind(actor.projectId,id,tag,receipt,id))

@@ -194,14 +194,14 @@ async function talliedList(s:Shape,f:Families){
  const inGroup=(x:string)=>({sql:`${x}.group_id=?`,params:[group]})
  const onPin=(pin:Pin,x:string)=>({sql:onEntry(pin.condition.sql,x),params:pin.condition.params})
  // A group's index in the page's order (the inbox order, or a custom sort led by updated_at, created_at or priority).
- const groupOrder=(table:'entries'|'facets')=>!s.sortItems.length?`inbox_${table}_group_order`:facetSorts.has(lead)?`inbox_${table}_group_by_${lead}_${s.sortItems[0].direction}`:undefined
+ const groupOrder=(table:'entries'|'facets')=>!s.sortItems.length?`inbox_${table}_group_order`:table==='facets'&&facetSorts.has(lead)?`inbox_${table}_group_by_${lead}_asc`:undefined
  // A status category's index in a custom sort led by updated_at, created_at or priority (migration 319).
- const statusOrder=(table:'entries'|'facets')=>`inbox_${table}_status_by_${lead}_${s.sortItems[0]?.direction}`
+ const statusOrder=(table:'entries'|'facets')=>`inbox_${table}_status_by_${lead}_asc`
  const statusPins=s.sortItems.length&&facetSorts.has(lead)?pinAll.filter(pin=>pin.field==='status_category'&&!pin.list):[]
  for(const facet of facets){
   const grouped=groupOrder('facets')
   if(grouped&&group!==undefined&&!facet.real)options.push({cost:per(facet.size(r,'a')),run:walk(`inbox_facets f INDEXED BY ${grouped}`,'f',[...facet.keys,inGroup('f')],held)})
-  const index=!s.sortItems.length?(facet.real?'inbox_facets_real':'inbox_facets_order'):!facet.real&&facetSorts.has(lead)?`inbox_facets_by_${lead}_${s.sortItems[0].direction}`:undefined
+  const index=!s.sortItems.length?(facet.real?'inbox_facets_real':'inbox_facets_order'):!facet.real&&facetSorts.has(lead)?`inbox_facets_by_${lead}_asc`:undefined
   if(index)options.push({cost:per(facet.size(r,'w')),run:walk(`inbox_facets f INDEXED BY ${index}`,'f',facet.keys,held)})
   // The facet's rows of one pinned value, walked in the inbox order (or a group's in its sort).
   for(const pin of pinned)if(pinnable(facet,pin)){
@@ -214,7 +214,7 @@ async function talliedList(s:Shape,f:Families){
  }
  // Any of several tags (or field values): each part's facet holds a part of the matches. The first matches of each in
  // the page's order, merged, hold the page; or every part's rows (of one pinned value) are read whole.
- const facetSort=!s.sortItems.length?'inbox_facets_order':facetSorts.has(lead)?`inbox_facets_by_${lead}_${s.sortItems[0].direction}`:undefined
+ const facetSort=!s.sortItems.length?'inbox_facets_order':facetSorts.has(lead)?`inbox_facets_by_${lead}_asc`:undefined
  // Every part's rows read whole, or each part's first matches in the page's order (merged, they hold the page).
  const parts=(list:{index:string;keys:Clause[]}[],first=false)=>async():Promise<Page>=>{
   const sel=sortKeys(s,'f'),sorted=order(s,'f')
@@ -251,7 +251,7 @@ async function talliedList(s:Shape,f:Families){
  else if(general)options.push({cost:looked*walked(s.sortItems.length||s.pinned==='inbox_entries_order'?r.general.w:Object.hasOwn(indexColumns,s.pinned)?r.general.p:r.general.m),run:walk(`inbox_entries e INDEXED BY ${general}`,'e',s.sortItems.length?[]:leads(general,'e'))})
  const groupEntries=groupOrder('entries')
  if(groupEntries&&group!==undefined)options.push({cost:looked*walked(r.general.a),run:walk(`inbox_entries e INDEXED BY ${groupEntries}`,'e',[inGroup('e')])})
- for(const pin of statusPins)options.push({cost:looked*walked(r[pin.name].w),run:walk(`inbox_entries e INDEXED BY ${statusOrder('entries')}`,'e',[onPin(pin,'e')])})
+ for(const pin of statusPins)if(lead!=='priority')options.push({cost:looked*walked(r[pin.name].w),run:walk(`inbox_entries e INDEXED BY ${statusOrder('entries')}`,'e',[onPin(pin,'e')])})
  for(const pin of pinned){
   const index=pin.field==='group_id'?groupEntries:pins[pin.field]
   if(index)options.push({cost:looked*walked(r[pin.name].w),run:walk(`inbox_entries e INDEXED BY ${index}`,'e',[onPin(pin,'e')])})

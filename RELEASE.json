@@ -18,5 +18,63 @@
   "breaking": false,
   "agentUpdateInstructions": "Update from v0.4.52 without resetting. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. The existing Wrangler migration `v1` already provisions `ConversationSocket` on v0.4.52. Keep that migration and the `CONVERSATIONS` binding in the deployment. The update adds no Wrangler or D1 migrations. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, redeploy v0.4.52 (the restore point for the measured installation is Worker version `9b6ba461`).",
   "publicReleaseNotes": "The Worker dispatches application HTTP to a pool of stateless `http:<shard>` instances of the existing `ConversationSocket` Durable Object. The pool stores no data. The Worker handles static assets and canonical redirects and forwards WebSocket upgrades directly to the conversation or project object. On a configured help host, the application checks the host policy before forwarding an upgrade. Socket handlers and scheduled discovery load on demand.\n\nOn the live v0.4.52 installation, ticket status updates, widget settings, Webhooks and the sitemap used 31–39 ms of Worker CPU. In scratch measurements the first-request and warm maxima fell from 124 and 80 ms to 4 and 9 ms, within the Workers Free 10 ms allowance. At ChargeDesk traffic levels, the estimated Durable Object volume is about 10,000 requests per day against the 100,000 daily allowance.\n\nThe update uses the existing Durable Object class and binding and adds no Wrangler or D1 migration.\n\nUpdate from v0.4.52 without resetting. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. The existing Wrangler migration `v1` already provisions `ConversationSocket` on v0.4.52. Keep that migration and the `CONVERSATIONS` binding in the deployment. The update adds no Wrangler or D1 migrations. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, redeploy v0.4.52 (the restore point for the measured installation is Worker version `9b6ba461`).\n\n_Run Edit Run fleet, 2026-11-28._",
-  "migrations": []
+  "migrations": [],
+  "pendingMigrations": [
+    {
+      "id": "342_chat_ticket_projections.sql",
+      "summary": "Consolidates derived inbox totals and UTC-day counts. Apply before serving traffic and retain the pre-upgrade D1 backup.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
+      ]
+    },
+    {
+      "id": "343_inbox_entry_updates.sql",
+      "summary": "Maintains inbox entries, unread records, and their derived totals in place. No tickets or messages are rewritten.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
+      ]
+    },
+    {
+      "id": "344_inbox_reverse_sort_indexes.sql",
+      "summary": "Removes duplicated sort indexes. The new Worker supplies the same sort orders using the remaining indexes.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
+      ]
+    },
+    {
+      "id": "345_reporting_workload_snapshots.sql",
+      "summary": "Copies derived workload dimensions to one snapshot per ticket, preserving the report key inventory.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
+      ]
+    },
+    {
+      "id": "346_ticket_version_write.sql",
+      "summary": "Keeps the automatic ticket-version bump for callers that do not advance it in their update.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
+      ]
+    },
+    {
+      "id": "347_live_integration_event_admission.sql",
+      "summary": "Supplies delivery events only to destinations subscribed when the action commits. Existing delivery history is retained.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations once in filename order before deploying the new Worker."
+      ]
+    },
+    {
+      "id": "348_inbox_projection_frontier.sql",
+      "summary": "Preserves the committed Inbox ticket version and narrows company and group indexes to populated keys.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations in filename order."
+      ]
+    },
+    {
+      "id": "349_workflow_journal_admission.sql",
+      "summary": "Keeps full workflow evidence while recording entries already complete when no configured rule or SLA needs to handle them.",
+      "buyerSteps": [
+        "Stop the old Worker, back up D1, and apply pending migrations in filename order."
+      ]
+    }
+  ]
 }

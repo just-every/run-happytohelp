@@ -6,7 +6,7 @@ export type Condition=Pick<FilterPart,'sql'|'params'>&Partial<Pick<FilterPart,'f
 
 // The conversation columns an entry carries (the same values), by the entry's own name for them, and its tags.
 // Every filter, view field and sort names only these (tickets/filters.ts), so a request reads entries alone.
-const carried:Record<string,string>=Object.fromEntries(['project_id','contact_id','assigned_to','group_id','status_category','priority','channel','status_id','subject','brand_id','requester_id','submitter_id','submitter_type','created_at','updated_at','ticket_version'].map(column=>[column,column]))
+const carried:Record<string,string>=Object.fromEntries(['project_id','contact_id','assigned_to','group_id','status_category','priority','channel','status_id','subject','brand_id','requester_id','submitter_id','submitter_type','created_at','updated_at'].map(column=>[column,column]))
 carried.id='conversation_id'
 const columnsOf=(sql:string)=>[...new Set([...sql.replaceAll(tagsSql,'').matchAll(/\bc\.([a-z_]+)\b/g)].map(match=>match[1]))]
 /** A condition or sort over conversations, over an inbox entry or a tally row (alias `x`). */
@@ -23,8 +23,8 @@ export function tagSet(condition:Condition){
 }
 
 // The index holding exactly the entries a condition on one ticket column admits, most selective first.
-const drivers:Record<string,string>={id:'inbox_entries_by_id_asc',requester_id:'inbox_entries_by_requester_id_asc',submitter_id:'inbox_entries_by_submitter_id_asc',subject:'inbox_entries_by_subject_asc',brand_id:'inbox_entries_by_brand_id_asc',created_at:'inbox_entries_by_created_at_asc',updated_at:'inbox_entries_by_updated_at_asc',ticket_version:'inbox_entries_by_ticket_version_asc',status_id:'inbox_entries_by_status_id_asc',group_id:'inbox_entries_by_group_id_asc',assigned_to:'inbox_entries_assignee',priority:'inbox_entries_priority',status_category:'inbox_entries_status',channel:'inbox_entries_channel',submitter_type:'inbox_entries_by_submitter_type_asc'}
-const ranked=Object.keys(drivers),numeric=new Set(['created_at','updated_at','ticket_version'])
+const drivers:Record<string,string>={id:'inbox_entries_by_id_asc',subject:'inbox_entries_by_subject_asc',created_at:'inbox_entries_by_created_at_asc',updated_at:'inbox_entries_by_updated_at_asc',status_id:'inbox_entries_by_status_id_asc',group_id:'inbox_entries_group_order',assigned_to:'inbox_entries_assignee',priority:'inbox_entries_priority',status_category:'inbox_entries_status',channel:'inbox_entries_channel',}
+const ranked=Object.keys(drivers),numeric=new Set(['created_at','updated_at'])
 /** The most selective index whose rows are a superset of the conditions' matches, and its condition. */
 export function driver(conditions:Condition[]){
  const usable=conditions.filter(condition=>{
@@ -38,5 +38,5 @@ export function driver(conditions:Condition[]){
 
 // A custom sort led by a ticket column or tags walks that column's own index (migration 313) in the sort's
 // order, sorting only within its equal values by the sort's later columns.
-const sortable=new Set(['id','status_id','status_category','priority','assigned_to','subject','channel','brand_id','group_id','requester_id','submitter_id','submitter_type','created_at','updated_at','ticket_version','tags'])
-export const walkedSort=(items:TicketSort[])=>items.length&&sortable.has(items[0].field)?`inbox_entries_by_${items[0].field}_${items[0].direction}`:undefined
+const sortable=new Set(['id','status_id','status_category','priority','subject','created_at','updated_at'])
+export const walkedSort=(items:TicketSort[])=>items.length&&sortable.has(items[0].field)?`inbox_entries_by_${items[0].field}_asc`:undefined

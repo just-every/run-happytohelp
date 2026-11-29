@@ -9,9 +9,10 @@ import {DatabaseSync} from 'node:sqlite';
 import {collectMigrations} from '../../scripts/migrations.mjs';
 import {createRuntime} from './emitted-runtime.mjs';
 import {baselines, populate03, repository} from './upgrade-baselines.mjs';
-import {findDatabase, snapshot, schema, bucketSnapshot} from './upgrade-snapshot.mjs';
+import {findDatabase, snapshot, snapshotTable, schema, bucketSnapshot} from './upgrade-snapshot.mjs';
 import {expectedMigrationRows, expectedSchema, schemaExceptions} from './upgrade-exceptions.mjs';
 import {readBack, priorState} from './upgrade-readback.mjs';
+import {assertInboxDerived} from './inbox/derived.mjs';
 import {restoredOwnerEntryReady} from './recovery/knowledge-ready.mjs';
 
 
@@ -94,6 +95,28 @@ async function upgrade(label) {
     ledger.close();
     const after = snapshot(database, before), afterFiles = await bucketSnapshot(join(state, 'v3/r2'));
     const {expected, added, exceptions} = expectedMigrationRows(before, after, headMigrations.files, beforeSchema);
+    // The retired narrow inbox tally is a sum of the retained full keys. The
+    // workload view is the unpacked prior table. Verify both against the prior
+    // bytes, and verify the calendar and tag counts against the source rows.
+    if (added.includes('342_chat_ticket_projections.sql')) {
+      const migrated=new DatabaseSync(database);
+      try {
+        await assertInboxDerived(sql=>migrated.prepare(sql).all().map(row=>({...row})),'upgrade');
+        if (before.inbox_counts) {
+          const slotIndex=before.inbox_counts.columns.indexOf('family');
+          expected.inbox_counts=before.inbox_counts.rows.filter(row=>!['a','c','u'].includes(Buffer.from(JSON.parse(row)[slotIndex][1],'hex').toString()));
+          assert.deepEqual(after.inbox_counts.rows,expected.inbox_counts);
+        }
+        if (before.inbox_tallies && !after.inbox_tallies) {
+          const columns=before.inbox_tallies.columns.filter(column=>column!=='total').join(',');
+          migrated.exec(`CREATE TEMP VIEW inbox_tallies AS SELECT ${columns},sum(total) total
+            FROM inbox_field_tallies GROUP BY ${columns}`);
+          after.inbox_tallies=snapshotTable(migrated,'inbox_tallies',before.inbox_tallies.columns);
+        }
+        if (before.reporting_workload_items && !after.reporting_workload_items)
+          after.reporting_workload_items=snapshotTable(migrated,'reporting_workload_items',before.reporting_workload_items.columns);
+      } finally { migrated.close(); }
+    }
     const changedSchema = expectedSchema(beforeSchema, schema(database), added);
     const comparison = Object.entries(before).filter(([table]) => table !== 'd1_migrations').map(([table, value]) => {
       const identical = JSON.stringify(value.rows) === JSON.stringify(after[table]?.rows);

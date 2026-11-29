@@ -20,8 +20,16 @@ export async function teamWorkload(context:TeamReportContext){
  const {results}=await context.env.DB.prepare(`WITH inventory AS (
   SELECT dimension,item_key FROM reporting_workload_keys WHERE ${filter} AND first_created_at<?3 GROUP BY dimension,item_key
  ), selected AS (
-  SELECT dimension,item_key,created_at,status_category FROM reporting_workload_items WHERE ${filter} AND created_at>=?2 AND created_at<?3
-  UNION ALL SELECT dimension,item_key,created_at,status_category FROM reporting_workload_items WHERE ${filter} AND created_at<?2 AND created_at<?3 AND ${active}
+  SELECT w.dimension,w.item_key,w.created_at,w.status_category
+  FROM reporting_conversations r INDEXED BY reporting_conversations_created
+  CROSS JOIN reporting_workload_items w ON w.conversation_id=r.conversation_id
+  WHERE r.project_id=?1 AND r.created_at>=?2 AND r.created_at<?3 AND
+   (?4 IS NULL OR w.team_id=?4) AND (?5 IS NULL OR w.brand_id=?5) AND (?6=1 OR w.imported=0)
+  UNION ALL SELECT w.dimension,w.item_key,w.created_at,w.status_category
+  FROM reporting_conversations r INDEXED BY reporting_conversations_active
+  CROSS JOIN reporting_workload_items w ON w.conversation_id=r.conversation_id
+  WHERE r.project_id=?1 AND r.created_at<?2 AND r.created_at<?3 AND r.status_category NOT IN ('solved','closed') AND
+   (?4 IS NULL OR w.team_id=?4) AND (?5 IS NULL OR w.brand_id=?5) AND (?6=1 OR w.imported=0)
  ), counts AS (
   SELECT dimension,item_key,SUM(created_at>=?2) incoming,SUM(created_at>=?2 AND status_category IN ('solved','closed')) resolved,SUM(${active}) backlog,
    MIN(CASE WHEN ${active} THEN created_at END) oldest,

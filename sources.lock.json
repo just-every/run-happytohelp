@@ -2057,7 +2057,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "ff4c471c77db0446123d88eefb6f3f6dbbab185ec6c6d13ed1087f1a63621621",
+      "sha256": "56c29577bfd7a7a26454c693dae9fb2a78b19b957268db47309c5cb09f6994d4",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "a7c46ac24041493e2a2bb03f4d732b77bf1c17f64b98b47288013c582d79be17",
+      "sha256": "2e26b0e0ce187f5f4a4ec309c27a0b7edcadf195a08da40a52a735ea9c51081a",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -3017,7 +3017,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "be5a9b59b1317bace470eb004039d938785ec7ce9d630d84b074b449db6af513",
+      "sha256": "aa49a5de1e2937ba578beded035ab0b7cb961ac5dc818389adf4c2ad0f66bc19",
       "executable": false
     },
     "RELEASE.md": {
@@ -4077,7 +4077,7 @@
       "executable": false
     },
     "scripts/installer/inbox-entries-sql.mjs": {
-      "sha256": "1bf026658f4ae18417c981606eb15165fa7d74fa50e879922535374ff802a089",
+      "sha256": "d757de07d47c809b58503f9b9cefcd65a493701e1852eaf02249350d34630b10",
       "executable": false
     },
     "scripts/installer/local.mjs": {
@@ -4109,7 +4109,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "32e5304dbfa5294daeb51a5536c6eaac2a7e301e9addcc8467ad515fe4a6147e",
+      "sha256": "6386ecce0a8d8d4f4454dc9914148d726c1cdf85aeaf69b4a9161f1345547254",
       "executable": false
     },
     "scripts/installer/provider-preflight-summary.mjs": {
@@ -4141,7 +4141,7 @@
       "executable": false
     },
     "scripts/installer/reports-rebuild.mjs": {
-      "sha256": "aef776e074087c6f118082af4c49b85200fadfd8ca83b25543a8e33a6d4d1244",
+      "sha256": "59c0c15f7d5e6ca7ef4fdbfecb979eb757301d07299faca9279be9c96055b43d",
       "executable": false
     },
     "scripts/installer/rer-mail-archive.mjs": {
@@ -4209,7 +4209,7 @@
       "executable": false
     },
     "scripts/installer/workflow-archive-upgrade.mjs": {
-      "sha256": "e637480c25c7061d8241462e1ae5ea47da767ccf027a4d55c8b4ef32fc09c049",
+      "sha256": "f41f2a0fbfa9f2817e1e67eaa16e46c91a5bfd4e6080d3020d0d3d181e0b8214",
       "executable": false
     },
     "scripts/legacy-export/attachments.mjs": {
@@ -5581,7 +5581,7 @@
       "executable": false
     },
     "src/modules/conversations/admission.ts": {
-      "sha256": "b4e1c3deb2f4c4ef987fa87dd1a66ec6174151cbb1759e9907a9e326aa9cc18c",
+      "sha256": "c03d4da9ee129ca557133a0c7dccf65d6677322292911c4ae2a8cf71106ff9a4",
       "executable": false
     },
     "src/modules/conversations/citations.js": {
@@ -8657,11 +8657,11 @@
       "executable": false
     },
     "src/modules/management/inbox-conditions.ts": {
-      "sha256": "fe243b44853e2ac0b1975f0a1b375205e04d2b7d8bb51b8342f7c4606db3d91b",
+      "sha256": "d24f4a488e535c5ecb3e1eafafeefaa3560f50933998d7c7793e10c5f3342324",
       "executable": false
     },
     "src/modules/management/inbox-counts.ts": {
-      "sha256": "636903929c92fce5d16e29cc3f7a9e59638caa4ff3bbafdbbac645f4d749fcd9",
+      "sha256": "b857f899ce3ea4596c37669bbe8ebb5fc459439900463b515c3c985f8255369b",
       "executable": false
     },
     "src/modules/management/inbox-entries.ts": {
@@ -8677,7 +8677,7 @@
       "executable": false
     },
     "src/modules/management/inbox-list.ts": {
-      "sha256": "efa769d60154720a5f4d5b10da77ed0f10caf140c704838535078da3c9342e58",
+      "sha256": "29d0906a5cd516204a98e3c7211d749a12dfa3bb62c6a3c848ebd6e3ce66f83c",
       "executable": false
     },
     "src/modules/management/inbox-merge.ts": {
@@ -8693,15 +8693,15 @@
       "executable": false
     },
     "src/modules/management/inbox-shape-counts.ts": {
-      "sha256": "e40e4731d457b5b9cb2ceac21a1c9d788a57e75aaa0d765948c8c18e07e2137b",
+      "sha256": "54dc4b0077a54472480ab1eda4c93dbf229766d2d60fa6234f246766c9d3f272",
       "executable": false
     },
     "src/modules/management/inbox-shapes.ts": {
-      "sha256": "9ca39d3c19eedabcad8bef71fbc35ca2ff34b1aa1c62d10cd31c89ce5f0c7780",
+      "sha256": "5557afad82f739ad1922e760d328f500d04f21c863a3706a077411bb30d66e1e",
       "executable": false
     },
     "src/modules/management/inbox-sort-groups.ts": {
-      "sha256": "08e788b724dc9999c8dbed30758c4a117d11377be60a153e1416cdcfe8bed8f2",
+      "sha256": "f74b99794ca190cc56ecae7f7bb2fb31f57b686177b5b961966b982b21b0c2d3",
       "executable": false
     },
     "src/modules/management/inbox-visible.ts": {
@@ -8821,7 +8821,7 @@
       "executable": false
     },
     "src/modules/management/README.md": {
-      "sha256": "4b64232ee03c6a1472d4a23aa20228f59898fa1a2cf1b247e602db05269a2668",
+      "sha256": "4c385fef85e1b8211e142f738da2493ff552b043099c0bd799d491c3fe0bad0e",
       "executable": false
     },
     "src/modules/management/reply-mode-change.ts": {
@@ -10069,7 +10069,7 @@
       "executable": false
     },
     "src/modules/reports/team-workload.ts": {
-      "sha256": "26a44cd60ff43cdd1aa5ab2b16713e3dafcc65bc59e7062e459f7d4d406222c8",
+      "sha256": "e5543526b4fc51b627451f42cc5525dcd48ccc175e9095fbb1fcd7d86b6432bc",
       "executable": false
     },
     "src/modules/reports/timers.ts": {
@@ -10265,7 +10265,7 @@
       "executable": false
     },
     "src/modules/tickets/mutate.ts": {
-      "sha256": "bd3de41fde43498afe837a6759a8ceb9eb587d1a44d6465e2c4d6e5aae263858",
+      "sha256": "85f66622e3ad6993b82fa29d4c7a89990068aeb239c494e338ca6d5787f95971",
       "executable": false
     },
     "src/modules/tickets/presentation.ts": {
@@ -11037,7 +11037,7 @@
       "executable": false
     },
     "src/modules/workflows/events.ts": {
-      "sha256": "e9934cac3163cbdb4ec49bb87d3fd599bbc1ab940220ae95c24649865aec8ee7",
+      "sha256": "9f3cf43fd20cf254e50c68c12dd7f72e5876311d57619b325cdcae603206aa99",
       "executable": false
     },
     "src/modules/workflows/followups.ts": {
@@ -17141,7 +17141,7 @@
       "executable": false
     },
     "tests/helpers/inbox/derived.mjs": {
-      "sha256": "b72f2387075e11419b914e6a538272dd60768fa8c62ea6dc79ae1ba61dead0b5",
+      "sha256": "ebbc73cf744624832d0bb790a6b17b13cacfcca6db5302f5aaec8844fbb27fb8",
       "executable": false
     },
     "tests/helpers/inbox/desk-browser.mjs": {
@@ -17461,7 +17461,7 @@
       "executable": false
     },
     "tests/helpers/legacy/repair.mjs": {
-      "sha256": "46fb64a26c8324c875e30b9e32e88b66a1e8a3efbc28b923431ca425cd4cfe36",
+      "sha256": "23a2d4cf413ffa958a7716ed914505f94991751e32b898eff5c99b9c62d7bc6b",
       "executable": false
     },
     "tests/helpers/mail-provider-network.mjs": {
@@ -17629,7 +17629,7 @@
       "executable": false
     },
     "tests/helpers/release-upgrade.mjs": {
-      "sha256": "20e0f882ec6f21f39d62ba28477be36d9c1ab2553fd8342bc2fd5ac34fb075f5",
+      "sha256": "9c7e39b41e73d14a54d59940ce9e70ac8791b6a94dba29ffda33d34c7a6fb681",
       "executable": false
     },
     "tests/helpers/reports-portable.mjs": {
@@ -17749,7 +17749,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "934915b349f4be58c3d835617a2dff68f60e8d1c7df73305590b4e5842317076",
+      "sha256": "73fd3fd9b40873d091407396f36f77e116b66878ce0b9b3426642ad425cb3327",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

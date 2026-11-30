@@ -16,8 +16,9 @@ const resend={
   return Response.json({id:'synthetic-owner-mail-'+sent.length})
  },
 }
-// The relay's first answer is a redirect, which must not be followed and sends nothing, so that link is spent;
-// The 504 might still deliver, the 403 is a definitive refusal, and the final request is accepted.
+// The relay's first answer is a redirect, which must not be followed and sends nothing, so that link is spent.
+// The 504 might still deliver, the 403 is a definitive refusal, and the bare 200 is not the relay's 202 acceptance
+// but no refusal either: those two mails may arrive, so their links stay valid. The final request is accepted.
 const relay={
  bindings:{MAIL_PROVIDER:'rer',MAIL_FROM:'noreply@platform.example',MAIL_RELAY_URL:'https://platform.example/api/managed-mail/send',MAIL_API_KEY:'synthetic-relay-key'},
  async answer(request,sent,calls,seen){
@@ -28,6 +29,7 @@ const relay={
   if(calls===2)return Response.json({error:'managed_mail_provider_timeout'},{status:504})
   if(calls===1)return new Response(null,{status:307,headers:{Location:'https://elsewhere.example/collect'}})
   if(calls===3)return Response.json({error:'business_mail_recipient_forbidden',detail:message,authorization:request.headers.get('authorization')},{status:403})
+  if(calls===4)return new Response(null,{status:200})
   sent.push(message)
   return Response.json({accepted:true,messageId:'<synthetic-'+sent.length+'@platform.example>'},{status:202})
  },
@@ -52,6 +54,8 @@ async function ownerOnlyMail(provider){
    assert.equal((await identity('/magic-link',{email:owner})).status,202)
    await app.until(async()=>(await app.first('SELECT count(*) n FROM magic_signins WHERE consumed_at IS NOT NULL')).n===2)
    assert.equal((await identity('/magic-link/consume',{token:linkToken(seen[2])})).status,400)
+   assert.equal((await identity('/magic-link',{email:owner})).status,202)
+   await app.until(()=>calls===4)
   }
   const asked=await identity('/magic-link',{email:'Owner-Own@Example.test'})
   for(const answer of [teammate,stranger,asked])assert.equal(answer.status,202)
@@ -71,6 +75,7 @@ async function ownerOnlyMail(provider){
     {state:'failed',status:307},
     {state:'uncertain',status:504,code:'managed_mail_provider_timeout'},
     {state:'failed',status:403,code:'business_mail_recipient_forbidden'},
+    {state:'uncertain',status:200},
     {state:'sent',status:202,providerId:'<synthetic-1@platform.example>'},
    ]
    for(const [index,{state,status,code,providerId}] of outcomes.entries()){
@@ -87,9 +92,11 @@ async function ownerOnlyMail(provider){
     assert.equal(row.recipient,owner);assert.equal(row.subject,seen[index].subject)
     for(const privateValue of [seen[index].text,'synthetic-relay-key'])assert.ok(!JSON.stringify(row).includes(privateValue))
    }
-   const late=await identity('/magic-link/consume',{token:linkToken(seen[1])})
-   assert.equal(late.status,200);assert.equal(late.data.signedIn,true)
-   assert.equal((await identity('/magic-link/consume',{token:linkToken(seen[1])})).status,400)
+   for(const kept of [seen[1],seen[3]]){
+    const late=await identity('/magic-link/consume',{token:linkToken(kept)})
+    assert.equal(late.status,200);assert.equal(late.data.signedIn,true)
+    assert.equal((await identity('/magic-link/consume',{token:linkToken(kept)})).status,400)
+   }
   }
 
   // Settings → Email and Setup say owner-only sign-in mail is on, not just that sending is off.

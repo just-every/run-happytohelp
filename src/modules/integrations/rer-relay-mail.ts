@@ -33,7 +33,9 @@ export async function sendRelayMail(env:Env,input:Pick<EmailInput,'to'|'subject'
  }
  const status=response?.status
  const receipt=response?await mailJson(response).catch(()=>null) as {messageId?:unknown;error?:unknown}|null:null
- const state=status===202?'sent':status===undefined||status>=500?'uncertain':'failed'
+ // Only the relay's 202 is acceptance and only a redirect or client error is a refusal. Any other answer (none,
+ // 5xx, or a 2xx without the 202 contract) may still deliver, so it stays uncertain and the link stays usable.
+ const state=status===202?'sent':status!==undefined&&status>=300&&status<500?'failed':'uncertain'
  const key=env.MAIL_API_KEY?.trim()
  const safeReceiptField=(value:unknown,format:RegExp):value is string=>
   typeof value==='string'&&format.test(value)&&(!key||!value.includes(key))&&!value.toLowerCase().includes(to)&&!text.includes(value)

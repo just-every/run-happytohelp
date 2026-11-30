@@ -6129,7 +6129,7 @@
       "executable": false
     },
     "src/modules/identity/magic-link.ts": {
-      "sha256": "6020ad38c06ebff866386b40bf37e8f60f72f77194a869a14b196a7c38e7f452",
+      "sha256": "ffd20221113c0db1aaaf8ca88d57a36afec46e7eea56acfbe5bceb9a4a84c0b3",
       "executable": false
     },
     "src/modules/identity/mailbox.ts": {
@@ -7549,7 +7549,7 @@
       "executable": false
     },
     "src/modules/integrations/rer-relay-mail.ts": {
-      "sha256": "545cbcf68c4b9bf13161d9fee49fbc6a19a68224f2c5117643cdfc7f483fd215",
+      "sha256": "bc8c85a7b3b312dd38ebb657b29b50bf4889468b2c01240cab29735ce678a6b5",
       "executable": false
     },
     "src/modules/integrations/routes.ts": {
@@ -17061,7 +17061,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-only-mail.mjs": {
-      "sha256": "22986bde8f895bea43f9c2b2165087afb71c800dea3f698bd68551f14dc4c445",
+      "sha256": "b6f1a38aaba7bef730efeb98ec734dbaf50262c1b52a417ad58a03aa127510ab",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {

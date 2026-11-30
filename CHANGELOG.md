@@ -8,6 +8,14 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.55 — 2026-11-30
+
+The link in the owner's sign-in email now signs in on first use when the platform relay answers with a success status other than its 202 acceptance. With `MAIL_RECIPIENTS=owner` and `MAIL_PROVIDER=rer`, HappyToHelp counted every relay answer except 202 and the 5xx range as a refusal and marked the emailed link used, so a relay that answered 200 delivered a link that already read “This sign-in link is invalid, expired or already used”. Only a redirect or a 4xx answer is a refusal now. Any other answer, like a timeout or a 5xx, leaves the delivery outcome unknown: the link stays valid until it is used or expires, signs in once, and is never resent. The platform relay answers 202, so installations sending through it were not affected.
+
+Update from v0.4.54 without resetting. The update adds no D1 or Wrangler migration and changes no Durable Object class or binding. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.142. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. For older installations, follow the upgrade steps in the intervening published releases and apply each missing migration once in filename order before serving HTTP or queue traffic. Run `rer deploy --dry-run` against the retained installation before deploying. On the first hosted deploy, supply `--owner-name` if the installation has no saved owner name. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, redeploy v0.4.54.
+
+_Run Edit Run fleet, 2026-11-30._
+
 ## 0.4.54 — 2026-11-29
 
 A chat ticket now writes under a third of the D1 rows it did. On a disposable hosted copy, one ticket's life (first visitor message, visitor follow-up, team reply and solve) wrote 319 rows and read 1,194, against 1,154 written and 4,355 read on v0.4.53. At 100 tickets a day that is 31,900 rows written, about a third of the Workers Free allowance of 100,000 a day; v0.4.53 needed 115,400. Each measured action used 0 ms of Worker CPU, and the Inbox, widget and Reports show the same results.

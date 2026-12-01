@@ -76,7 +76,7 @@ export async function run(root,args,expected=0,options={}){
  const process=command(root,args,options);
  try{
   const result=await process.result();
-  if(result.code!==expected)throw Error(`Rer ${args[0]} exited ${result.code}; expected ${expected}`);
+  if(result.code!==expected){const e=result.events.find(x=>x.event==='error');throw Error(`Rer ${args[0]} exited ${result.code}; expected ${expected}; DIAG code=${e?.code} message=${String(e?.message??'').split('\n').slice(0,6).join(' / ').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g,'[email]').slice(0,900)}`);}
   return result;
  }finally{await process.stop();}
 }

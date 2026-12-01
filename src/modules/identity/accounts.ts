@@ -14,6 +14,7 @@ import { accountAudit,runAll } from './two-factor/factors'
 import { recentMailboxProof, sessionFactorStatement } from './two-factor/state'
 import { signInFactor } from './two-factor/sign-in'
 import { sharedAccountMessage,soleWorkspace } from './sole-workspace'
+import { retireResets } from './reset-revision'
 export const accounts=new Hono<AppEnv>()
 // Once one invitation link for an email is used, the other links issued for it (copied or resent) are spent too.
 const retireSiblings=(db:D1Database,projectId:string,email:string,usedHash:string,now:number,guard:string)=>db.prepare(`UPDATE identity_tokens SET consumed_at=? WHERE project_id=? AND kind='invite' AND consumed_at IS NULL AND token_hash<>? AND lower(email)=lower(?) AND ${guard}`).bind(now,projectId,usedHash,email,usedHash,now)
@@ -55,7 +56,7 @@ accounts.post('/password',async c=>{
   if(b.mailboxReset===true&&!actor.security?.hasFactor)await requireStepUp(c,actor,'account.password',{mailbox:true})
   else await provePassword(c,actor.id,b.currentPassword,credential.password_hash,{refusedAction:'password.change_refused',message:'Current password incorrect'})
  }else await requireStepUp(c,actor,'account.password')
- await c.env.DB.batch([c.env.DB.prepare('INSERT INTO credentials VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at').bind(actor.id,await passwordHash(b.password),Date.now()),c.env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE actor_id=?').bind(Date.now(),actor.id),...await accountAudit(c.env.DB,actor.id,{category:'auth',action:'password.changed',actor:{type:'user',id:actor.id},source:'dashboard'})])
+ await c.env.DB.batch([c.env.DB.prepare('INSERT INTO credentials VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at').bind(actor.id,await passwordHash(b.password),Date.now()),c.env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE actor_id=?').bind(Date.now(),actor.id),retireResets(c.env.DB,actor.id),...await accountAudit(c.env.DB,actor.id,{category:'auth',action:'password.changed',actor:{type:'user',id:actor.id},source:'dashboard'})])
  return c.json({changed:true,loginRequired:true})
 })
 /**
@@ -83,6 +84,7 @@ accounts.post('/accept-token',async c=>{
  const b=await c.req.json(),tokenHash=await hashToken(requiredString(b.token,'token')),now=Date.now()
  const token=await c.env.DB.prepare('SELECT * FROM identity_tokens WHERE token_hash=? AND consumed_at IS NULL AND expires_at>?').bind(tokenHash,now).first<any>()
  if(!token)throw new HTTPException(400,{message:'Token invalid or expired'})
+ if(token.kind==='reset'&&!await c.env.DB.prepare('SELECT 1 FROM users WHERE id=? AND lower(email)=lower(?)').bind(token.user_id,token.email).first())throw new HTTPException(400,{message:'Token invalid or expired'})
  if(token.kind==='reset'&&token.project_id&&!await soleWorkspace(c.env.DB,token.user_id,token.project_id))throw new HTTPException(409,{message:'This reset link no longer applies: the account now belongs to another workspace. Sign in with your own password.'})
  const existing=await c.env.DB.prepare('SELECT id FROM users WHERE lower(email)=?').bind(token.email).first<{id:string}>()
  if(token.kind==='invite'&&existing)throw new HTTPException(409,{message:'Existing users must accept invitations while signed in'})
@@ -99,6 +101,8 @@ accounts.post('/accept-token',async c=>{
  statements.push(
   c.env.DB.prepare(`INSERT INTO credentials SELECT ?,?,? WHERE ${guard} ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at`).bind(userId,hash,now,tokenHash,now),
   c.env.DB.prepare(`UPDATE sessions SET revoked_at=? WHERE actor_id=? AND ${guard}`).bind(now,userId,tokenHash,now),
+  // A reset spends the account's other outstanding reset links with it.
+  ...(token.kind==='reset'?[c.env.DB.prepare(`UPDATE identity_tokens SET consumed_at=? WHERE user_id=? AND kind='reset' AND consumed_at IS NULL AND token_hash<>? AND ${guard}`).bind(now,userId,tokenHash,tokenHash,now)]:[]),
   c.env.DB.prepare(`UPDATE identity_tokens SET consumed_at=? WHERE token_hash=? AND ${guard}`).bind(now,tokenHash,tokenHash,now),
  )
  const result=await c.env.DB.batch(statements)

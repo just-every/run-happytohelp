@@ -3,6 +3,7 @@ import type { Context } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { AppEnv } from '../../platform/env'
 import { hashToken, requireActor } from '../../platform/auth'
+import { resetAddressCurrentSql } from './reset-revision'
 
 /** What an emailed or shared link will do, learned before anything is consumed. */
 export type LinkState = 'missing' | 'invalid' | 'expired' | 'used' | 'valid'
@@ -43,7 +44,8 @@ linkStatus.post('/link-status', async c => {
   return c.json(state === 'valid' ? {state, email: row!.email, workspace: row!.workspace} : {state})
  }
  if (kind === 'reset') {
-  const row = await c.env.DB.prepare("SELECT email,expires_at,consumed_at FROM identity_tokens WHERE token_hash=? AND kind='reset'").bind(hash).first<TokenRow>()
+  // A link mailed to an address the account no longer uses reads as used: redemption refuses it.
+  const row = await c.env.DB.prepare(`SELECT t.email,t.expires_at,CASE WHEN ${resetAddressCurrentSql('t')} THEN t.consumed_at ELSE coalesce(t.consumed_at,0) END consumed_at FROM identity_tokens t WHERE t.token_hash=? AND t.kind='reset'`).bind(hash).first<TokenRow>()
   const state = stateOf(row)
   return c.json(state === 'valid' ? {state, email: row!.email} : {state})
  }

@@ -1,5 +1,5 @@
 import {recordConsent} from './consent'
-import {answerHelp} from './help'
+import {answerHelp,reserveChannelReply} from './help'
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {AppEnv,Env} from '../../platform/env'
@@ -24,7 +24,10 @@ inbound.post(webhook,async c=>{
  if(row.provider==='slack'){const body=JSON.parse(raw);if(body.type==='url_verification')return c.json({challenge:body.challenge})}
  if(row.provider==='teams'){const linked=await capturePersonalTeamsLink(c.env,row,raw);if(linked)return c.json({received:true,data:[linked]})}
  const receipts=[];for(const event of events(row,raw))receipts.push(await receive(c.env,row,event))
- return row.provider==='sms'?c.body(receipts.some(r=>'help' in r&&r.help)?'<Response><Message>For support, reply with your question. Send START to allow support replies or STOP to opt out.</Message></Response>':'<Response/>',200,{'Content-Type':'text/xml'}):c.json({received:true,data:receipts})
+ // The SMS HELP answer is a billable automated send: it is returned only while the connection's and installation's
+ // allowances last; the message itself is admitted either way.
+ const helpAnswer=row.provider==='sms'&&receipts.some(r=>'help' in r&&r.help)&&await reserveChannelReply(c.env,row.id)
+ return row.provider==='sms'?c.body(helpAnswer?'<Response><Message>For support, reply with your question. Send START to allow support replies or STOP to opt out.</Message></Response>':'<Response/>',200,{'Content-Type':'text/xml'}):c.json({received:true,data:receipts})
 })
 async function receive(env:Env,row:Connection,event:Inbound){
  const handled=await sharedEvent(env,row,event);if(handled)return handled
@@ -60,6 +63,6 @@ async function receive(env:Env,row:Connection,event:Inbound){
  const target=String(result.message.conversation_id)
  await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO support_channel_events(connection_id,event_hash,thread_id,message_id,created_at,provider_message_id,sender_hash) VALUES(?,?,?,?,?,?,?)').bind(row.id,eventHash,threadId,result.message.id,now,event.providerMessageId??event.id,identity),env.DB.prepare('UPDATE support_channel_threads SET last_inbound_at=MAX(last_inbound_at,?),conversation_id=? WHERE id=?').bind(at,target,threadId),auditStatement(env.DB,{projectId:row.project_id,category:'integration',action:'support_channel.received',actor:{type:'system'},source:'system',target:{type:'conversation',id:target},detail:{provider:row.provider}})])
  await publishActivity(env,row.project_id,target,'message')
- if(event.help&&row.provider==='whatsapp')await answerHelp(env,row,t,String(result.message.id))
+ if(event.help&&row.provider==='whatsapp'&&await reserveChannelReply(env,row.id))await answerHelp(env,row,t,String(result.message.id))
  return {conversation_id:target,message_id:result.message.id,help:!!event.help&&!event.carrierHelp}
 }

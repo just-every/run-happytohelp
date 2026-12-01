@@ -1,4 +1,5 @@
 import type {Env} from '../../../platform/env'
+import {installationSubject,reserveRateLimits} from '../../../platform/rate-limits'
 import type {Configuration} from './configuration'
 import type {Probe} from './types'
 import {contextToolDefinitions} from '../../ai-support/tools'
@@ -21,6 +22,8 @@ export async function checkModel(env:Env,config:Configuration,token:string):Prom
  if(!secretName||!provider)return {state:'unavailable',detail:'The selected model provider is not supported by this installation.'}
  if(typeof key!=='string'||!key.trim())return {state:'unavailable',detail:`CONFIGURATION_REQUIRED: ${secretName}. Add this secret to the installation, then check again.`}
  if(!modelProbeProviders.has(provider))return {state:'unavailable',detail:`${provider} is selected and ${secretName} is installed. Setup cannot check this provider automatically.`}
+ // Each probe is a paid call on the installation's key: it takes from the workspace's and installation's daily allowance.
+ if(!await reserveRateLimits(env,[['setupModelChecksPerProjectDay',projectId],['setupModelChecksPerInstallationDay',installationSubject]]))return {state:'unknown',detail:'Setup has run its model checks for today. Check again tomorrow.'}
  const repositories=await repositoryTools(env,projectId,'contact',new Set())
  const tools=[
   ...Object.values(contextToolDefinitions),

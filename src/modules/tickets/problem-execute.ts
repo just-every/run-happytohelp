@@ -5,6 +5,7 @@ import {ticketMetadataEnvironment} from './request-batch'
 import {admitMessage,messageAuthority} from '../conversations/admission'
 import {stageEmailMessageOptions} from '../integrations/email-command-options'
 import {auditStatement} from '../audit/record'
+import {ticketScopeSql} from '../access/ticket-scope'
 import {problemTicket,sameFrontier,problemAvailableSql,problemError} from './problem-model'
 import {problemDestination,sameDestination,problemMessageDelivery} from './problem-delivery'
 import {solveProblemTicket} from './problem-solve-state'
@@ -16,7 +17,10 @@ export async function problemSolveResults(env:Env,actor:Actor,id:string,previewI
  const attempts=await env.DB.prepare("SELECT a.incident_id id,a.state status,a.reason,a.message_id,d.error held FROM ticket_problem_attempts a LEFT JOIN email_deliveries d ON d.id='message:'||a.message_id||':notification' AND d.state='sending' AND d.error=? WHERE a.preview_id=? ORDER BY a.created_at,a.id").bind(rerMailHeld,preview.id).all<any>()
  // A held reply is pending: replay resends it once or fails it after the hold's bound.
  const recorded=new Map(attempts.results.map(({held,...row}:any)=>[row.id,held&&row.status==='sending'?{...row,reason:held}:['claimed','ready','sending'].includes(row.status)?{...row,status:'uncertain',reason:row.reason??'This reply attempt is running or was interrupted. Check its transcript and delivery; it will not be automatically replayed.'}:row]))
- const results=JSON.parse(preview.plan_json).tickets?.map((ticket:any)=>recorded.get(ticket.id)??{id:ticket.id,status:ticket.status==='blocked'?'blocked':preview.state==='preview'?'ready':'not_attempted',reason:ticket.reason??(preview.state==='preview'?undefined:'Execution has started; this reply will not be automatically replayed')})??[]
+ // Each incident's result is listed only while the viewer's role scope admits that incident now.
+ const planned=(JSON.parse(preview.plan_json).tickets??[]) as any[]
+ const visible=new Set((await env.DB.prepare(`SELECT c.id FROM conversations c WHERE c.project_id=? AND c.id IN (SELECT value FROM json_each(?)) AND ${ticketScopeSql('?')}`).bind(actor.projectId,JSON.stringify(planned.map(ticket=>ticket.id)),actor.id).all<{id:string}>()).results.map(row=>row.id))
+ const results=planned.filter(ticket=>visible.has(ticket.id)).map((ticket:any)=>recorded.get(ticket.id)??{id:ticket.id,status:ticket.status==='blocked'?'blocked':preview.state==='preview'?'ready':'not_attempted',reason:ticket.reason??(preview.state==='preview'?undefined:'Execution has started; this reply will not be automatically replayed')})
  return {preview_id:preview.id,state:preview.state,results}
 }
 async function attemptIncident(env:Env,actor:Actor,preview:any,plan:any,item:any,authority:TicketAuthority){

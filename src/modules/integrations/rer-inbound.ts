@@ -3,17 +3,25 @@ import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {AppEnv,Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
-import {boundedMailBody,canonical} from './rer-mail-contract'
-import {authenticateRerInbound} from './rer-inbound-signature'
+import {boundedMailBody,canonical,maxMailBytes} from './rer-mail-contract'
+import {admitRerInbound,authenticateRerInbound} from './rer-inbound-signature'
 import {holdRawEmail} from './unreadable-email'
 import {emailAddress} from './inbound-routing'
 import {admitRawMime} from './raw-mime-admission'
 import {scheduleInboundEffects} from './inbound-effects'
 type Receipt={body_sha256:string;metadata_json:string;sender_address:string|null;state:string;result_json:string|null;updated_at:number}
 export const rerInbound=new Hono<AppEnv>()
+const maxBodiesReading=4
+let bodiesReading=0
 rerInbound.post('/email/rer/v1/inbound',async c=>{
  c.header('Cache-Control','no-store')
- const raw=await boundedMailBody(c.req.raw.body),m=await authenticateRerInbound(c.env,c.req.raw,raw),now=Date.now()
+ const admission=admitRerInbound(c.env,c.req.raw,maxMailBytes)
+ // Each isolate buffers a bounded number of unauthenticated bodies at once; the edge retries a 503.
+ if(bodiesReading>=maxBodiesReading)throw new HTTPException(503,{message:'Inbound mail is busy; retry later'})
+ let raw:Uint8Array
+ bodiesReading++
+ try{raw=await boundedMailBody(c.req.raw.body)}finally{bodiesReading--}
+ const m=await authenticateRerInbound(c.env,admission,raw),now=Date.now()
  // An identity's immutable content is persisted before any admission or response.
  // Different bytes have a different object key, so they cannot replace its source.
  const known=await c.env.DB.prepare('SELECT project_id,mailbox_id,state,result_json FROM rer_mail_ingress WHERE delivery_id=?').bind(m.deliveryId).first<{project_id:string;mailbox_id:string;state:string;result_json:string|null}>()

@@ -15,18 +15,20 @@ export default function AccountPage({projectId}) {
     const router=useRouter(),navigate=useNavigate();
 
     const path='/api/management/profile'+(projectId?'?projectId='+encodeURIComponent(projectId):'');
-    const [data,setData]=useState(null),[tab,setTab]=useState('general'),[error,setError]=useState(''),[saved,setSaved]=useState(false);
+    const [data,setData]=useState(null),[tab,setTab]=useState('general'),[error,setError]=useState(''),[saved,setSaved]=useState(false),[pendingEmail,setPendingEmail]=useState('');
     useEffect(()=>{nativeRequest(path).then(r=>setData(r.data||r)).catch(e=>setError(e.message));},[path]);
     const change=(key,value)=>{markDirty();setSaved(false);setData(d=>({...d,[key]:value}));};
     const settingPassword=!data?.has_password||data?.mailbox_confirmed||data?.password_installation_confirmed;
     const field=(name,label,type)=><Field key={name} {...{name,label,type}} value={data[name]} onChange={change}/>;
     const submit=async e=>{e.preventDefault();setError('');try{
         if(tab==='security'&&data.password!==data.password_confirmation)throw new Error('Passwords do not match.');
-        await nativeRequest(tab==='security'?'/api/identity/password':path,{method:tab==='security'?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(tab==='security'?{...(settingPassword?{mailboxReset:Boolean(data.has_password)}:{currentPassword:data.current_password}),password:data.password}:data)});
+        setPendingEmail('');const result=await nativeRequest(tab==='security'?'/api/identity/password':path,{method:tab==='security'?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(tab==='security'?{...(settingPassword?{mailboxReset:Boolean(data.has_password)}:{currentPassword:data.current_password}),password:data.password}:data)});
         markSaved();if(tab==='security'){await invalidateDashboardSession(router);await navigate({to:'/login',replace:true});return;}setSaved(true);
+        // A new sign-in email waits for its own inbox to confirm it; the profile keeps showing the current one.
+        if(result?.data?.pending_email){setPendingEmail(result.data.pending_email);const current=await nativeRequest(path);setData(old=>({...old,email:(current.data||current).email}));}
     }catch(e){setError(e.message);}};
     if(!data)return <Feedback error={error}/>;
-    return <div className="workspace-settings project-account"><Feedback {...{error,saved}}/><SettingsTabs tab={tab} onChange={setTab} tabs={[["general","General"],["notifications","Notification"],["security","Security"]]}/><form onSubmit={submit}>
+    return <div className="workspace-settings project-account"><Feedback {...{error,saved}}/>{pendingEmail&&<div role="status" className="alert alert-info">Check {pendingEmail} for a link to confirm your new sign-in email. Until you open it, you keep signing in with {data.email}.</div>}<SettingsTabs tab={tab} onChange={setTab} tabs={[["general","General"],["notifications","Notification"],["security","Security"]]}/><form onSubmit={submit}>
         {tab==='general'&&<Section title="Profile"><div className="project-avatar">{!data.avatar_url&&<span className="project-avatar-placeholder">{data.name?.slice(0,1)}</span>}<AvatarUpload projectId={projectId} value={data.avatar_url} onChange={value=>change('avatar_url',value)}/></div>{field('name','Name')}{field('email','Email','email')}<TimezoneField value={data.timezone} onChange={change}/></Section>}
         {tab==='notifications'&&<Section title="Notifications">{projectId&&<><p>For this workspace</p>{field('is_notified_on_unassigned_activity','Notify on unassigned conversation activity','checkbox')}</>}</Section>}
         {tab==='security'&&<Section title={settingPassword?(data.has_password?"Set a new password":"Set a password"):"Change your password"}>{!settingPassword&&field('current_password','Current password','password')}{field('password','New password','password')}{field('password_confirmation','Confirm password','password')}{!settingPassword&&!data.has_second_factor&&<button type="button" className="btn btn-outline-secondary" onClick={async()=>{if(await confirmStepUp({accountId:data.id,methods:['email_link']})){const result=await nativeRequest(path);setData(old=>({...old,...result.data}));}}}>Confirm by email to set a password</button>}</Section>}

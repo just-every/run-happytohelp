@@ -7,6 +7,7 @@ import {encryptToken} from '../integrations/secrets'
 import {number,callId,providerId,phone,isOpen,usableContact,xml,response,say,limitations,type VoiceSettings,type VoiceNumber} from './model'
 import {verifyWebhook} from './provider'
 import {admitCall,privateReceipt} from './store'
+import {installationSubject,reserveRateLimits} from '../../platform/rate-limits'
 export const hooks=new Hono<AppEnv>()
 const hookUrl=(c:any,n:VoiceNumber,step:string)=>new URL(`/api/voice/hooks/${n.id}?step=${step}`,c.req.url).href
 const gather=(url:string,text:string)=>`<Gather input="dtmf" numDigits="1" method="POST" action="${xml(url)}" timeout="8">${say(text)}</Gather>${say('No selection received. Please call again.')}<Hangup/>`
@@ -26,6 +27,9 @@ hooks.post('/hooks/:numberId',async c=>{
  const step=c.req.query('step')??'entry',remote=providerId(b.CallSid)
  if((step==='entry'||b.To!==undefined)&&b.To!==n.phone)throw new HTTPException(400,{message:'Webhook number does not match this connection'})
  const id=await callId(n,remote),s:VoiceSettings=JSON.parse(n.settings_json)
+ // A new call's routing, recording and transcription are paid provider work: a call is admitted only while its number's
+ // and the installation's hourly allowances last. A step of an already admitted call never takes from them.
+ if(step==='entry'&&!await c.env.DB.prepare('SELECT 1 FROM voice_calls WHERE id=? AND number_id=?').bind(id,n.id).first()&&!await reserveRateLimits(c.env,[['voiceCallsPerNumberHour',n.id],['voiceCallsPerInstallationHour',installationSubject]]))return c.body(response(say('Our support line is busy right now. Please contact us by chat or email, or call again later.')+'<Hangup/>'),200,{'Content-Type':'application/xml'})
  let call=step==='entry'?await admitCall(c.env,n,remote,phone(b.From)):await c.env.DB.prepare(`SELECT v.* FROM voice_calls v JOIN conversations c ON c.id=v.conversation_id AND c.project_id=v.project_id WHERE v.id=? AND v.number_id=? AND v.erased=0 AND ${usableContact}`).bind(id,n.id).first<any>()
  if(!call)throw new HTTPException(404)
  if(!call.remote_cipher)throw new HTTPException(409,{message:'An archived call cannot resume after reconnect. Start a new call.'})

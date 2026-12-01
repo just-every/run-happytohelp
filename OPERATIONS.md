@@ -743,6 +743,21 @@ value must be a positive integer.
 | `registrationsPerIpDay` | 5 |
 | `projectsPerIpDay` | 10 |
 | `projectsPerAccountDay` | 10 |
+| `helpReadsPerIpMinute` | 300 |
+| `helpReadsPerProjectMinute` | 6000 |
+| `deviceAuthorizationsPerIpHour` | 20 |
+| `deviceAuthorizationsPerInstallationHour` | 500 |
+| `verificationMailsPerRecipientHour` | 10 |
+| `verificationMailsPerProjectHour` | 200 |
+| `verificationMailsPerInstallationHour` | 1000 |
+| `channelAutoRepliesPerConnectionHour` | 200 |
+| `channelAutoRepliesPerInstallationHour` | 2000 |
+| `voiceCallsPerNumberHour` | 200 |
+| `voiceCallsPerInstallationHour` | 1000 |
+| `brandImagesPerProjectDay` | 20 |
+| `brandImagesPerInstallationDay` | 200 |
+| `setupModelChecksPerProjectDay` | 30 |
+| `setupModelChecksPerInstallationDay` | 300 |
 
 Visitors behind one shared address (an office network or a mobile carrier) share
 the per-address session and conversation limits. For audiences like that, raise

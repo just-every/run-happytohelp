@@ -24,11 +24,12 @@ import {websiteAddress} from './website-address'
 import {primaryWidgetAddressChange} from './widget-address-changes'
 import {requireStepUp} from '../identity/two-factor/step-up'
 import {auditStatement,requestSource} from '../audit/record'
-import {accountAudit} from '../identity/two-factor/factors'
+import {requestEmailChange} from '../identity/email-change'
 import {readNativeSettings} from './native-settings-read'
 import {memberAccess} from '../access/gate'
 import {projectAccess} from '../access/catalogue'
 import {saveSettings} from './settings-save'
+import {factorPolicyApplies,workspaceFactorMetSql,workspaceFactorRequired} from '../identity/two-factor/workspace-policy'
 export const projects=new Hono<AppEnv>()
 projects.route('/',brandReports).route('/',brands)
 projects.get('/bootstrap',async c=>{
@@ -44,25 +45,29 @@ projects.get('/bootstrap',async c=>{
  // The actor is already authenticated. Select every workspace's related rows in
  // one round trip instead of authenticating again and reading three times per workspace.
  const [data,platformAdmin]=await Promise.all([c.env.DB.batch<any>([
-  c.env.DB.prepare('SELECT p.id,p.name,p.widget_key,p.allowed_origin,p.created_at,ps.settings_json,m.role,coalesce(pref.is_primary,0) is_primary,mr.role_key access_key,pr.name access_name,pr.base access_base,pr.permissions_json access_permissions FROM projects p LEFT JOIN project_settings ps ON ps.project_id=p.id JOIN memberships m ON m.project_id=p.id LEFT JOIN user_project_preferences pref ON pref.project_id=p.id AND pref.user_id=m.user_id LEFT JOIN member_roles mr ON mr.project_id=p.id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.id=mr.role_key AND pr.project_id=p.id WHERE m.user_id=?').bind(actor.id),
+  c.env.DB.prepare(`SELECT p.id,p.name,p.widget_key,p.allowed_origin,p.created_at,ps.settings_json,m.role,coalesce(pref.is_primary,0) is_primary,mr.role_key access_key,pr.name access_name,pr.base access_base,pr.permissions_json access_permissions,${workspaceFactorMetSql('p.id','m.user_id')} factor_met FROM projects p LEFT JOIN project_settings ps ON ps.project_id=p.id JOIN memberships m ON m.project_id=p.id LEFT JOIN user_project_preferences pref ON pref.project_id=p.id AND pref.user_id=m.user_id LEFT JOIN member_roles mr ON mr.project_id=p.id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.id=mr.role_key AND pr.project_id=p.id WHERE m.user_id=?`).bind(actor.id),
   c.env.DB.prepare('SELECT m.project_id hydration_project_id,u.id,u.name,u.email,m.role,s.avatar_url,mr.role_key access_role FROM users u JOIN memberships m ON m.user_id=u.id LEFT JOIN user_settings s ON s.user_id=u.id LEFT JOIN member_roles mr ON mr.project_id=m.project_id AND mr.user_id=m.user_id WHERE EXISTS(SELECT 1 FROM memberships mine WHERE mine.project_id=m.project_id AND mine.user_id=?)').bind(actor.id),
   c.env.DB.prepare('SELECT a.* FROM ai_profiles a WHERE EXISTS(SELECT 1 FROM memberships m WHERE m.project_id=a.project_id AND m.user_id=?)').bind(actor.id),
   c.env.DB.prepare('SELECT p.* FROM plugins p WHERE EXISTS(SELECT 1 FROM memberships m WHERE m.project_id=p.project_id AND m.user_id=?) ORDER BY p.sort_order,p.id').bind(actor.id),
   c.env.DB.prepare('SELECT u.id,u.name,u.email,s.avatar_url FROM users u LEFT JOIN user_settings s ON s.user_id=u.id WHERE u.id=?').bind(actor.id)
  ]),isPlatformAdmin(c.env.DB,actor.id)])
- const map:Record<string,any>=Object.create(null)
+ const map:Record<string,any>=Object.create(null),blocked=new Set<string>()
  const projectId=c.req.param('projectId')||c.req.query('projectId')||actor.projectId
  for(const p of data[0].results){
-  const {settings_json,access_key,access_name,access_base,access_permissions,...summary}=p,appearance=JSON.parse(String(settings_json||'{}'))
+  const {settings_json,access_key,access_name,access_base,access_permissions,factor_met,...summary}=p,appearance=JSON.parse(String(settings_json||'{}'))
   // Preserve scope()'s current-workspace denial, including a deleted workspace.
   if(p.id===projectId&&appearance.deleted_at!=null)throw new HTTPException(403,{message:'Project not found, or you do not have access to it'})
-  map[String(p.id)]={...summary,access:projectAccess(p.role,access_key,access_name,access_base,access_permissions),is_demo:appearance.is_demo===true,sidebar_artwork_url:artworkUrl(String(p.id),appearance.sidebar_artwork_id),sidebar_artwork_enabled:appearance.sidebar_artwork_enabled===true,primary_color:appearance.primary_color||null,display_mode:appearance.display_mode||null,brand_image_url:appearance.brand_image_url||null,avatar_url:appearance.avatar_url||null,agents:[],ais:[],plugins:[]}
+  // A workspace whose two-factor policy this account does not meet is listed to switch into and enrol, without its
+  // teammates, assistants or plugins.
+  const required=!factor_met&&factorPolicyApplies(actor)
+  if(required){if(p.id===projectId)workspaceFactorRequired();blocked.add(String(p.id))}
+  map[String(p.id)]={...summary,access:projectAccess(p.role,access_key,access_name,access_base,access_permissions),is_demo:appearance.is_demo===true,sidebar_artwork_url:artworkUrl(String(p.id),appearance.sidebar_artwork_id),sidebar_artwork_enabled:appearance.sidebar_artwork_enabled===true,primary_color:appearance.primary_color||null,display_mode:appearance.display_mode||null,brand_image_url:appearance.brand_image_url||null,avatar_url:appearance.avatar_url||null,...(required?{two_factor_required:true}:{}),agents:[],ais:[],plugins:[]}
  }
  const project=map[projectId]
  if(!project)throw new HTTPException(403,{message:'Project not found, or you do not have access to it'})
- for(const {hydration_project_id,...agent} of data[1].results)map[String(hydration_project_id)].agents.push(agent)
- for(const ai of data[2].results)map[String(ai.project_id)].ais.push(ai)
- for(const plugin of data[3].results)map[String(plugin.project_id)].plugins.push(plugin)
+ for(const {hydration_project_id,...agent} of data[1].results)if(!blocked.has(String(hydration_project_id)))map[String(hydration_project_id)].agents.push(agent)
+ for(const ai of data[2].results)if(!blocked.has(String(ai.project_id)))map[String(ai.project_id)].ais.push(ai)
+ for(const plugin of data[3].results)if(!blocked.has(String(plugin.project_id)))map[String(plugin.project_id)].plugins.push(plugin)
  const inbox=c.req.query('inbox')
  const inboxViewCounts=inbox==='global'||inbox==='project'?await inboxCounts(c.env,actor.id,inbox==='global'?undefined:projectId):undefined
  return c.json({mailMode:emailMode(c.env),inboxViewCounts,currentAgent:person(data[4].results[0]),projects:map,project,sessionProjectId:actor.projectId,isPlatformAdmin:platformAdmin,agents:project.agents.map(person),ais:project.ais,plugins:project.plugins})
@@ -105,10 +110,11 @@ projects.put('/projects/:projectId/settings',async c=>{
 })
 projects.get('/profile',async c=>{const a=await scope(c);return c.json({data:{...await c.env.DB.prepare('SELECT u.id,u.name,u.email,u.created_at,EXISTS(SELECT 1 FROM credentials cr WHERE cr.user_id=u.id) has_password,s.timezone,s.avatar_url,s.is_notifiable_on_conversation_assignment,coalesce(pref.is_notified_on_unassigned_activity,0) is_notified_on_unassigned_activity FROM users u LEFT JOIN user_settings s ON s.user_id=u.id LEFT JOIN user_project_preferences pref ON pref.user_id=u.id AND pref.project_id=? WHERE u.id=?').bind(a.projectId,a.id).first<Record<string,unknown>>(),password_installation_confirmed:a.role==='owner'&&Boolean(a.security?.installation),mailbox_confirmed:recentMailboxProof(a.security!),has_second_factor:Boolean(a.security?.hasFactor)}})})
 projects.put('/profile',async c=>{const a=await scope(c),b=await c.req.json(),old=await c.env.DB.prepare('SELECT * FROM user_settings WHERE user_id=?').bind(a.id).first<any>();const name=requiredString(b.name,'name',200),timezone=b.timezone?text(b.timezone,100):old?.timezone||'UTC';try{new Intl.DateTimeFormat('en',{timeZone:timezone})}catch{throw new HTTPException(400,{message:'Invalid timezone'})}const email=b.email?requiredString(b.email,'email',320).toLowerCase():null;if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new HTTPException(400,{message:'Invalid email'});if(email&&await c.env.DB.prepare('SELECT id FROM users WHERE lower(email)=? AND id<>?').bind(email,a.id).first())throw new HTTPException(409,{message:'Email is already registered'});
- // The sign-in email is where password resets go, so changing it is a credential change: it needs a recent step-up.
+ // The sign-in email is where password resets go, so changing it is a credential change: it needs a recent step-up,
+ // and the new address takes effect only once its own mailbox confirms it (identity/email-change.ts).
  const emailChanged=email!==null&&email!==(await c.env.DB.prepare('SELECT lower(email) email FROM users WHERE id=?').bind(a.id).first<{email:string}>())?.email
- if(emailChanged)await requireStepUp(c,a,'account.email')
- const statements=[...(emailChanged?await accountAudit(c.env.DB,a.id,{category:'auth',action:'account.email_changed',actor:{type:'user',id:a.id},source:requestSource(c)}):[]),c.env.DB.prepare('UPDATE users SET name=?,email=coalesce(?,email) WHERE id=?').bind(name,email,a.id),c.env.DB.prepare('INSERT INTO user_settings(user_id,timezone,avatar_url,is_notifiable_on_conversation_assignment) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET timezone=excluded.timezone,avatar_url=excluded.avatar_url,is_notifiable_on_conversation_assignment=excluded.is_notifiable_on_conversation_assignment').bind(a.id,timezone,b.avatar_url?url(b.avatar_url):old?.avatar_url||null,'is_notifiable_on_conversation_assignment' in b?(b.is_notifiable_on_conversation_assignment?1:0):old?.is_notifiable_on_conversation_assignment??1)];if('is_notified_on_unassigned_activity' in b)statements.push(notificationPreference(c.env.DB,a.projectId,a.id,b.is_notified_on_unassigned_activity));await c.env.DB.batch(statements);return c.json({data:{id:a.id,name,timezone}})})
+ if(emailChanged){await requireStepUp(c,a,'account.email');await requestEmailChange(c,a.id,email)}
+ const statements=[c.env.DB.prepare('UPDATE users SET name=? WHERE id=?').bind(name,a.id),c.env.DB.prepare('INSERT INTO user_settings(user_id,timezone,avatar_url,is_notifiable_on_conversation_assignment) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET timezone=excluded.timezone,avatar_url=excluded.avatar_url,is_notifiable_on_conversation_assignment=excluded.is_notifiable_on_conversation_assignment').bind(a.id,timezone,b.avatar_url?url(b.avatar_url):old?.avatar_url||null,'is_notifiable_on_conversation_assignment' in b?(b.is_notifiable_on_conversation_assignment?1:0):old?.is_notifiable_on_conversation_assignment??1)];if('is_notified_on_unassigned_activity' in b)statements.push(notificationPreference(c.env.DB,a.projectId,a.id,b.is_notified_on_unassigned_activity));await c.env.DB.batch(statements);return c.json({data:{id:a.id,name,timezone,...(emailChanged?{pending_email:email}:{})}})})
 projects.delete('/projects/:projectId',async c=>{
  const a=await scope(c,true)
  if(a.role!=='owner')throw new HTTPException(403)

@@ -2,6 +2,7 @@ import {noRequesterId} from '../../modules/customers/no-requester'
 import type {Env,Actor} from '../../platform/env'
 import {ToolRefusal,type Principal,type ClassAndFacts} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {memberAccess} from '../../modules/access/gate'
+import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {getTicket} from '../../modules/tickets/model'
 import {getContextPacket} from '../../modules/customer-context/service'
 import {redactRepositoryContent} from '../../modules/integrations/repository'
@@ -57,7 +58,8 @@ export async function contextRead(env:Env,who:Who,id:string){
 }
 export async function jobRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who)
- const job=await env.DB.prepare('SELECT id,conversation_id,mode,status,parent_delegation_id,source_proposal_id,created_at,completed_at FROM local_jobs WHERE project_id=? AND id=?').bind(actor.projectId,id).first<any>()
+ // The sponsor's live ticket scope applies to the job's ticket, as it does to the ticket itself.
+ const job=await env.DB.prepare(`SELECT j.id,j.conversation_id,j.mode,j.status,j.parent_delegation_id,j.source_proposal_id,j.created_at,j.completed_at FROM local_jobs j JOIN conversations c ON c.id=j.conversation_id AND c.project_id=j.project_id WHERE j.project_id=? AND j.id=? AND ${ticketScopeSql('?')}`).bind(actor.projectId,id,actor.id).first<any>()
  if(!job)throw new ToolRefusal('not_found')
  await selectedTarget(env,who,'conversations',job.conversation_id)
  return {...job,observation:job.status==='completed'?'Reported by connector; independent verification is separate.':'Unavailable or unconfirmed until the connector reports.'}
@@ -67,6 +69,9 @@ export async function operationRead(env:Env,who:Who,id:string){
  const row=await env.DB.prepare('SELECT id,tool,target_type,target_id,agent_name,sponsor_name,approvers_json,at FROM h2h_agent_operations WHERE project_id=? AND id=?').bind(actor.projectId,id).first<any>()
  if(!row)throw new ToolRefusal('not_found')
  if(row.target_type==='conversation'||row.target_type==='article')await selectedTarget(env,who,row.target_type==='article'?'articles':'conversations',row.target_id)
+ // The sponsor's live access to the target applies too: its ticket scope, or its knowledge role and selection.
+ if(row.target_type==='conversation'&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')}`).bind(actor.projectId,row.target_id,actor.id).first())throw new ToolRefusal('not_found')
+ if(row.target_type==='article'){const access=await memberAccess(env.DB,actor.projectId,actor.id);if(!(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit'))||access.knowledgeArticleIds!==null&&!access.knowledgeArticleIds.includes(row.target_id))throw new ToolRefusal('not_found')}
  else if(who.clientId?.startsWith('edition:'))throw new ToolRefusal('not_found')
  return {...row,approvers:JSON.parse(row.approvers_json),label:`${row.agent_name} for ${row.sponsor_name}`}
 }

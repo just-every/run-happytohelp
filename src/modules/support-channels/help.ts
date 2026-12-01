@@ -2,6 +2,10 @@ import type {Env} from '../../platform/env'
 import {decryptToken} from '../integrations/secrets'
 import {httpsTransport} from '../api-integrations/transport'
 import {connection,type Connection} from './model'
+import {installationSubject,reserveRateLimits} from '../../platform/rate-limits'
+/** An automated reply someone outside can trigger takes from the connection's and installation's hourly allowance
+ * first; past it the reply is skipped (the inbound message is still admitted). */
+export const reserveChannelReply=(env:Env,connectionId:string)=>reserveRateLimits(env,[['channelAutoRepliesPerConnectionHour',connectionId],['channelAutoRepliesPerInstallationHour',installationSubject]])
 /** A requested informational HELP answer is permitted during opt-out, once per inbound event. */
 export async function answerHelp(env:Env,row:Connection,t:any,messageId:string){
  const id='help:'+messageId,now=Date.now()

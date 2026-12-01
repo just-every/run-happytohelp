@@ -5,6 +5,7 @@ import type {Context} from 'hono'
 import type {AppEnv} from '../../../platform/env'
 import {auditStatement,requestSource} from '../../audit/record'
 import {importActor,type ImportActor} from '../routes'
+import {completeImportActor} from '../complete-import-access'
 import {getConnection} from '../zendesk-connection/store'
 import {covered,pullBatches,pullFingerprint} from './approval'
 import {enqueuePull} from './notify'
@@ -15,15 +16,15 @@ const root='/projects/:projectId/zendesk/pulls'
 export const zendeskPullRoutes=new Hono<AppEnv>()
 zendeskPullRoutes.route('/',zendeskDiagnosticsRoutes)
 /** The workspace's pull, whoever started it: every owner and admin sees it. */
-async function workspacePull(c:Context<AppEnv>){const actor=await importActor(c),pull=await getPull(c.env,c.req.param('pullId')!);if(!pull||pull.project_id!==actor.project_id)throw new HTTPException(404);return {actor,pull}}
+async function workspacePull(c:Context<AppEnv>,admit:(c:Context<AppEnv>)=>Promise<ImportActor>=importActor){const actor=await admit(c),pull=await getPull(c.env,c.req.param('pullId')!);if(!pull||pull.project_id!==actor.project_id)throw new HTTPException(404);return {actor,pull}}
 const view=async(c:Context<AppEnv>,actor:ImportActor,id:string)=>{const pull=(await getPull(c.env,id))!;return pullView(c.env,pull,await access(c.env,pull,actor))}
 const othersPull=()=>new HTTPException(403,{message:'This pull was started by another member of this workspace'})
 const audit=(c:Context<AppEnv>,actor:ImportActor,action:string,pull:string,detail:Record<string,unknown>={})=>auditStatement(c.env.DB,{projectId:actor.project_id,category:'data',action,actor:{type:'user',id:actor.actor_id},source:requestSource(c),target:{type:'import',id:pull},detail:{vendor:'zendesk',...detail}})
 /** A new session takes over a pull's background work, as Resume import does for a run. */
 const withSession=(pull:PullRow,actor:ImportActor):PullRow=>({...pull,session_hash:actor.session_hash})
 
-zendeskPullRoutes.get(root,async c=>{const actor=await importActor(c),rows=(await latestPulls(c.env,actor.project_id)).results;return c.json({data:await Promise.all(rows.map(async p=>pullView(c.env,p,await access(c.env,p,actor))))})})
-zendeskPullRoutes.get(`${root}/:pullId`,async c=>{const {actor,pull}=await workspacePull(c);return c.json({data:await pullView(c.env,pull,await access(c.env,pull,actor))})})
+zendeskPullRoutes.get(root,async c=>{const actor=await completeImportActor(c),rows=(await latestPulls(c.env,actor.project_id)).results;return c.json({data:await Promise.all(rows.map(async p=>pullView(c.env,p,await access(c.env,p,actor))))})})
+zendeskPullRoutes.get(`${root}/:pullId`,async c=>{const {actor,pull}=await workspacePull(c,completeImportActor);return c.json({data:await pullView(c.env,pull,await access(c.env,pull,actor))})})
 
 /** Pull everything: one pull at a time per workspace. A pull after a finished one
  * starts from that pull's saved export cursors, so it reads only new or changed records.

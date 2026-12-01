@@ -7,7 +7,7 @@ import { readEffects } from '../../platform/read-effects'
 import { configuredHelpProject as configuredProject } from './help-host-config'
 
 // These unprefixed native document routes must keep their application authority even on a help host.
-const applicationPaths = new Set(['auth','admin','users','register','verify-email','accept-invitation','forgot-password','reset-password','two-factor','owner-recovery','delegation','preview','activation','articles','datasets','categories','ais','agents','macros','plugins','edit','email-settings','api-settings','webhook-settings','hubspot-settings','slack-settings','support-channels','delivery-log','github-settings','widget-settings','local-agent','training-runs','reports','move-in','insights'])
+const applicationPaths = new Set(['auth','admin','users','register','verify-email','confirm-email','accept-invitation','forgot-password','reset-password','two-factor','owner-recovery','delegation','preview','activation','articles','datasets','categories','ais','agents','macros','plugins','edit','email-settings','api-settings','webhook-settings','hubspot-settings','slack-settings','support-channels','delivery-log','github-settings','widget-settings','local-agent','training-runs','reports','move-in','insights'])
 
 const hostRoutes = new Hono<AppEnv>()
 hostRoutes.use('*', readEffects)

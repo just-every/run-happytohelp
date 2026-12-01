@@ -4,7 +4,9 @@ import type { Env } from './env'
  * Public request limits. Override any subset with the RATE_LIMITS JSON variable.
  * Per-address and per-visitor limits stop one client; the per-project ceilings bound what
  * many rotating client addresses can create in one project (sessions and their contacts,
- * conversations, attachments). They sit well above a busy site's real traffic.
+ * conversations, attachments). The per-installation ceilings bound work paid from the
+ * installation's own provider keys or accounts, which no workspace can raise. They sit
+ * well above a busy site's real traffic.
  */
 export const rateLimitDefaults = {
  apiRequestsPerTokenMinute: 120,
@@ -24,6 +26,21 @@ export const rateLimitDefaults = {
  registrationsPerIpDay: 5,
  projectsPerIpDay: 10,
  projectsPerAccountDay: 10,
+ helpReadsPerIpMinute: 300,
+ helpReadsPerProjectMinute: 6000,
+ deviceAuthorizationsPerIpHour: 20,
+ deviceAuthorizationsPerInstallationHour: 500,
+ verificationMailsPerRecipientHour: 10,
+ verificationMailsPerProjectHour: 200,
+ verificationMailsPerInstallationHour: 1000,
+ channelAutoRepliesPerConnectionHour: 200,
+ channelAutoRepliesPerInstallationHour: 2000,
+ voiceCallsPerNumberHour: 200,
+ voiceCallsPerInstallationHour: 1000,
+ brandImagesPerProjectDay: 20,
+ brandImagesPerInstallationDay: 200,
+ setupModelChecksPerProjectDay: 30,
+ setupModelChecksPerInstallationDay: 300,
 } as const
 
 /** Daily ceilings on AI work that visitors can trigger. Override with AI_DAILY_CEILINGS. */

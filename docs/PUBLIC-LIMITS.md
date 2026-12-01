@@ -92,6 +92,30 @@ Each attachment can be at most 20 MB, whatever these limits say.
 | `projectsPerIpDay` | 10 | workspace creation and registration verification per client address |
 | `projectsPerAccountDay` | 10 | workspaces one account can create per day |
 
+### Public reads, sign-in mail and installation-paid work
+
+These ceilings come before the work they bound. Past a per-installation ceiling, no workspace can raise it; the
+installation's operator can, with `RATE_LIMITS`. A refused automatic SMS or WhatsApp answer is skipped and the
+customer's message is still received; a refused new call hears that the line is busy.
+
+| Name | Default | What it counts |
+| --- | --- | --- |
+| `helpReadsPerIpMinute` | 300 | signed-out Help Center pages and public knowledge catalog reads per client address |
+| `helpReadsPerProjectMinute` | 6000 | the same reads per help center, across all addresses |
+| `deviceAuthorizationsPerIpHour` | 20 | anonymous local-agent device sign-in requests per client address |
+| `deviceAuthorizationsPerInstallationHour` | 500 | the same requests per installation |
+| `verificationMailsPerRecipientHour` | 10 | Help Center, portal sign-in and password-reset emails per recipient, across all three |
+| `verificationMailsPerProjectHour` | 200 | Help Center and portal sign-in emails per workspace |
+| `verificationMailsPerInstallationHour` | 1000 | all of these emails per installation |
+| `channelAutoRepliesPerConnectionHour` | 200 | automatic SMS and WhatsApp HELP answers per channel connection |
+| `channelAutoRepliesPerInstallationHour` | 2000 | the same answers per installation |
+| `voiceCallsPerNumberHour` | 200 | new inbound calls admitted per voice number |
+| `voiceCallsPerInstallationHour` | 1000 | new inbound calls admitted per installation |
+| `brandImagesPerProjectDay` | 20 | brand image generations per workspace per day |
+| `brandImagesPerInstallationDay` | 200 | brand image generations per installation per day |
+| `setupModelChecksPerProjectDay` | 30 | Setup model checks per workspace per day |
+| `setupModelChecksPerInstallationDay` | 300 | Setup model checks per installation per day |
+
 ### Visitors who share a network
 
 The client address is the one Cloudflare reports in the `CF-Connecting-IP` header.

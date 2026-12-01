@@ -4,6 +4,7 @@ import {decryptToken} from '../integrations/secrets'
 import type {Connection} from './model'
 import type {Inbound} from './protocol'
 import {providerJson,safeUrl} from './network'
+import {teamsSigningKey} from './teams-keys'
 const decoder=new TextDecoder()
 function decode(value:string){try{return Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))}catch{throw new HTTPException(401)}}
 export function serviceUrl(value:string){return safeUrl(value,u=>['smba.trafficmanager.net','smba.infra.teams.microsoft.com'].includes(u.hostname)&&u.pathname.endsWith('/'))}
@@ -14,7 +15,7 @@ export async function verifyTeams(row:Connection,raw:string,headers:Headers){
  const now=Math.floor(Date.now()/1000)
  if(header.alg!=='RS256'||typeof header.kid!=='string'||claims.iss!=='https://api.botframework.com'||claims.aud!==row.sender||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.nbf)||claims.nbf>now+60||claims.serviceurl!==body.serviceUrl)throw new HTTPException(401,{message:'Teams bot token rejected'})
  serviceUrl(body.serviceUrl)
- const jwks=await providerJson('https://login.botframework.com/v1/.well-known/keys'),jwk=jwks.keys?.find((k:any)=>k.kid===header.kid&&k.kty==='RSA'&&(!k.use||k.use==='sig'))
+ const jwk=await teamsSigningKey(header.kid)
  if(!jwk)throw new HTTPException(401)
  let valid=false;try{const key=await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);valid=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(parts[2]),new TextEncoder().encode(parts[0]+'.'+parts[1]))}catch{}
  if(!valid)throw new HTTPException(401)

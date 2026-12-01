@@ -3,8 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Context} from 'hono'
 import type {AppEnv} from '../../../platform/env'
 import {hashToken} from '../../../platform/auth'
-import {enforceRole,memberAccess} from '../../access/gate'
-import {importActor} from '../routes'
+import {completeImportActor} from '../complete-import-access'
 import {encodeCursor} from './cursor'
 import {readQuery} from './query'
 import {ticketProjection,articleProjection} from './projection'
@@ -12,13 +11,7 @@ import * as reads from './reads'
 const root='/projects/:projectId/zendesk/diagnostics'
 export const zendeskDiagnosticsRoutes=new Hono<AppEnv>()
 /** A complete project census cannot be authorized by a narrowed ticket/article selection. */
-async function completeProject(c:Context<AppEnv>){
- const actor=await importActor(c)
- await enforceRole(c,c.get('actor'),'data.import')
- const access=await memberAccess(c.env.DB,actor.project_id,actor.actor_id)
- if(!access||!access.permissions.has('data.import')||access.ticketScope!==null||access.knowledgeArticleIds!==null)throw new HTTPException(403)
- return actor.project_id
-}
+async function completeProject(c:Context<AppEnv>){return (await completeImportActor(c)).project_id}
 /** Keep even authentication refusals and storage errors non-cacheable and non-disclosing. */
 async function answer(c:Context<AppEnv>,read:()=>Promise<unknown>){
  c.header('Cache-Control','no-store')

@@ -21,6 +21,21 @@ const windows: Record<RateLimitName, number> = {
  registrationsPerIpDay: 86400,
  projectsPerIpDay: 86400,
  projectsPerAccountDay: 86400,
+ helpReadsPerIpMinute: 60,
+ helpReadsPerProjectMinute: 60,
+ deviceAuthorizationsPerIpHour: 3600,
+ deviceAuthorizationsPerInstallationHour: 3600,
+ verificationMailsPerRecipientHour: 3600,
+ verificationMailsPerProjectHour: 3600,
+ verificationMailsPerInstallationHour: 3600,
+ channelAutoRepliesPerConnectionHour: 3600,
+ channelAutoRepliesPerInstallationHour: 3600,
+ voiceCallsPerNumberHour: 3600,
+ voiceCallsPerInstallationHour: 3600,
+ brandImagesPerProjectDay: 86400,
+ brandImagesPerInstallationDay: 86400,
+ setupModelChecksPerProjectDay: 86400,
+ setupModelChecksPerInstallationDay: 86400,
 }
 
 const messages: Record<RateLimitName, string> = {
@@ -41,6 +56,21 @@ const messages: Record<RateLimitName, string> = {
  registrationsPerIpDay: 'Too many sign-ups from this network today. Please try again tomorrow.',
  projectsPerIpDay: 'Too many projects were created from this network today. Please try again tomorrow.',
  projectsPerAccountDay: 'This account has created too many projects today. Please try again tomorrow.',
+ helpReadsPerIpMinute: 'Too many help center requests from this network. Please wait a moment and try again.',
+ helpReadsPerProjectMinute: 'This help center is very busy right now. Please wait a moment and try again.',
+ deviceAuthorizationsPerIpHour: 'Too many device sign-in requests from this network. Please try again later.',
+ deviceAuthorizationsPerInstallationHour: 'Device sign-in is busy right now. Please try again later.',
+ verificationMailsPerRecipientHour: 'Too many sign-in emails were requested for this address. Please try again in an hour.',
+ verificationMailsPerProjectHour: 'Too many sign-in emails were requested here this hour. Please try again later.',
+ verificationMailsPerInstallationHour: 'Sign-in email is busy right now. Please try again later.',
+ channelAutoRepliesPerConnectionHour: 'Automatic channel replies are paused for this connection until the hour resets.',
+ channelAutoRepliesPerInstallationHour: 'Automatic channel replies are paused until the hour resets.',
+ voiceCallsPerNumberHour: 'This support line is busy. Please try again later.',
+ voiceCallsPerInstallationHour: 'Support lines are busy. Please try again later.',
+ brandImagesPerProjectDay: 'This workspace has generated its brand images for today. Try again tomorrow.',
+ brandImagesPerInstallationDay: 'Brand image generation has reached today’s limit for this installation. Try again tomorrow.',
+ setupModelChecksPerProjectDay: 'This workspace has run its model checks for today. Try again tomorrow.',
+ setupModelChecksPerInstallationDay: 'Model checks have reached today’s limit for this installation. Try again tomorrow.',
 }
 
 /**
@@ -87,6 +117,15 @@ export async function enforceRateLimits(env: Env, checks: Array<[limit: RateLimi
   taken.push([result, amount])
  }
 }
+
+/** The same all-or-none reservation for an automated effect that is skipped, not refused, when capacity is spent. */
+export async function reserveRateLimits(env: Env, checks: Array<[limit: RateLimitName, subject: string, amount?: number]>, now = Date.now()) {
+ try { await enforceRateLimits(env, checks, now); return true }
+ catch (error) { if (error instanceof RateLimitExceeded) return false; throw error }
+}
+
+/** The subject of a ceiling shared by every workspace in this installation. */
+export const installationSubject = 'installation'
 
 export async function enforceRateLimit(env: Env, limit: RateLimitName, subject: string, amount = 1) {
  await enforceRateLimits(env, [[limit, subject, amount]])

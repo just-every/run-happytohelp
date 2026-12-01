@@ -7,6 +7,8 @@ import {linkedProject} from './people.ts'
 /** The opaque placeholder an erasure by v0.4.19 or earlier renamed a roster address to. */
 const retiredForm=async(email:string)=>'erased:'+await hashToken(email.toLowerCase())
 
+const unconfirmedAddress=async(env:Env,userId:string)=>(await env.DB.prepare("SELECT coalesce(json_extract(detail_json,'$.confirmed'),0) confirmed FROM audit_events WHERE actor_type='user' AND actor_id=? AND action='account.email_changed' ORDER BY at DESC LIMIT 1").bind(userId).first<{confirmed:number}>())?.confirmed===0
+
 export function nativeTeam(env:Env):TeamAdapter {
  return {
   // Lets the roster module recognise an erased person a Business lists by real address with no member id.
@@ -50,6 +52,9 @@ export function nativeTeam(env:Env):TeamAdapter {
     const existing=previous?.operatorId?await env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(previous.operatorId).first<{id:string;email:string}>():await env.DB.prepare('SELECT id,email FROM users WHERE lower(email)=?').bind(member.email).first<{id:string;email:string}>()
     if(previous?.operatorId&&!existing){rows.push({...previous,state:'inactive'});continue}
     if(existing?.id===link.owner_user_id){rows.push({email:member.email,operatorId:existing.id,invite:member.invite,state:'conflict'});continue}
+    // A first binding by address needs an address the account's own mailbox proved. Profile changes made before
+    // address confirmation (v0.4.56 and earlier) audited an unconfirmed account.email_changed: such an account is not bound.
+    if(!previous?.operatorId&&existing&&await unconfirmedAddress(env,existing.id)){rows.push({email:member.email,operatorId:existing.id,invite:member.invite,state:'conflict'});continue}
     const id=existing?.id??crypto.randomUUID(),now=Date.now(),role=member.role==='admin'?'admin':'operator'
     const current=existing?await env.DB.prepare('SELECT role FROM memberships WHERE project_id=? AND user_id=?').bind(link.project_id,id).first<{role:string}>():null
     // Never overwrite independent native owner/custom role authority through roster sync.

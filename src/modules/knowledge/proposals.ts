@@ -5,6 +5,7 @@ import type {AppEnv,Env} from '../../platform/env'
 import {requireProject} from '../../platform/auth'
 import {memberAccess} from '../access/gate'
 import {contactAvailableSql} from '../conversations/contact-privacy'
+import {ticketScopeSql} from '../access/ticket-scope'
 import {accessForContact,helpAccessWriteGuard} from './access'
 import {knowledgeEditorGuard} from './management-guard'
 import {validLocale,getKnowledgeExperience} from './experience'
@@ -30,17 +31,17 @@ for(const path of [root+'*','/:projectId/gaps'])proposalRoutes.use(path,async(c,
  c.header('Cache-Control','private, no-store');await next()
 })
 proposalRoutes.get('/:projectId/gaps',async c=>{
- const pid=c.req.param('projectId')!,offset=Number(c.req.query('offset')||0)
+ const pid=c.req.param('projectId')!,offset=Number(c.req.query('offset')||0),viewer=c.get('actor').id
  if(!Number.isSafeInteger(offset)||offset<0)throw new HTTPException(400)
  const searches=await c.env.DB.prepare("SELECT lower(trim(query)) topic,locale,brand,count(*) occurrences FROM knowledge_events WHERE project_id=? AND kind='search' AND result_count=0 AND query<>'' GROUP BY lower(trim(query)),locale,brand ORDER BY occurrences DESC,topic LIMIT 101 OFFSET ?").bind(pid,offset).all<any>()
- const cases=await c.env.DB.prepare("SELECT c.id conversationId,r.id resolutionId,r.reopened_at reopenedAt FROM conversations c JOIN conversation_resolutions r ON r.conversation_id=c.id AND r.project_id=c.project_id WHERE c.project_id=? AND r.reopened_at IS NOT NULL AND "+contactAvailableSql()+" ORDER BY r.reopened_at DESC,r.id LIMIT 101 OFFSET ?").bind(pid,offset).all()
- const failures=await c.env.DB.prepare(`SELECT g.id generationId,g.conversation_id conversationId,v.id versionId,v.procedure_key procedureKey,c.brand_id brand,g.state,g.error FROM ai_generations g JOIN procedure_generation pg ON pg.generation_id=g.id JOIN advice_procedure_versions v ON v.id=pg.version_id AND v.project_id=g.project_id JOIN conversations c ON c.id=g.conversation_id AND c.project_id=g.project_id WHERE g.project_id=? AND g.state IN ('failed','uncertain') AND ${contactAvailableSql()} ORDER BY g.created_at DESC,g.id LIMIT 101 OFFSET ?`).bind(pid,offset).all<any>()
+ const cases=await c.env.DB.prepare("SELECT c.id conversationId,r.id resolutionId,r.reopened_at reopenedAt FROM conversations c JOIN conversation_resolutions r ON r.conversation_id=c.id AND r.project_id=c.project_id WHERE c.project_id=? AND r.reopened_at IS NOT NULL AND "+contactAvailableSql()+" AND "+ticketScopeSql('?')+" ORDER BY r.reopened_at DESC,r.id LIMIT 101 OFFSET ?").bind(pid,viewer,offset).all()
+ const failures=await c.env.DB.prepare(`SELECT g.id generationId,g.conversation_id conversationId,v.id versionId,v.procedure_key procedureKey,c.brand_id brand,g.state,g.error FROM ai_generations g JOIN procedure_generation pg ON pg.generation_id=g.id JOIN advice_procedure_versions v ON v.id=pg.version_id AND v.project_id=g.project_id JOIN conversations c ON c.id=g.conversation_id AND c.project_id=g.project_id WHERE g.project_id=? AND g.state IN ('failed','uncertain') AND ${contactAvailableSql()} AND ${ticketScopeSql('?')} ORDER BY g.created_at DESC,g.id LIMIT 101 OFFSET ?`).bind(pid,viewer,offset).all<any>()
  return c.json({procedureFailures:failures.results.slice(0,100).map(({error,...row})=>({...row,category:failureCategory(error),locale:'unavailable'})),searchTopics:searches.results.slice(0,100).map(r=>({...r,topic:redactKnowledgeDraft(r.topic,null)})),reopenedCases:cases.results.slice(0,100),nextOffset:searches.results.length>100||cases.results.length>100||failures.results.length>100?offset+100:null,clustering:'Exact normalized no-result search topics, separated by locale and brand; reopened native resolution cycles are cited separately.'})
 })
 proposalRoutes.get(root+'/sources',async c=>{
- const pid=c.req.param('projectId')!,offset=Number(c.req.query('offset')||0)
+ const pid=c.req.param('projectId')!,offset=Number(c.req.query('offset')||0),viewer=c.get('actor').id
  if(!Number.isSafeInteger(offset)||offset<0)throw new HTTPException(400,{message:'Invalid source offset'})
- const rows=await c.env.DB.prepare(`SELECT r.id resolutionId,r.conversation_id conversationId,r.resolved_at resolvedAt,r.cycle_start_revision startRevision,r.resolved_revision endRevision,c.subject,c.contact_id contactId,ct.name customerName FROM conversation_resolutions r JOIN conversations c ON c.id=r.conversation_id AND c.project_id=r.project_id JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id WHERE r.project_id=? AND c.brand_id=c.project_id AND c.resolved_at IS NOT NULL AND r.reopened_at IS NULL AND ${contactAvailableSql()} AND EXISTS(SELECT 1 FROM csat_responses f WHERE f.resolution_id=r.id AND (f.scale='thumbs' AND f.score=1 OR f.scale='five' AND f.score>=4)) ORDER BY r.resolved_at DESC,r.id LIMIT 21 OFFSET ?`).bind(pid,offset).all<any>()
+ const rows=await c.env.DB.prepare(`SELECT r.id resolutionId,r.conversation_id conversationId,r.resolved_at resolvedAt,r.cycle_start_revision startRevision,r.resolved_revision endRevision,c.subject,c.contact_id contactId,ct.name customerName FROM conversation_resolutions r JOIN conversations c ON c.id=r.conversation_id AND c.project_id=r.project_id JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id WHERE r.project_id=? AND c.brand_id=c.project_id AND c.resolved_at IS NOT NULL AND r.reopened_at IS NULL AND ${contactAvailableSql()} AND ${ticketScopeSql('?')} AND EXISTS(SELECT 1 FROM csat_responses f WHERE f.resolution_id=r.id AND (f.scale='thumbs' AND f.score=1 OR f.scale='five' AND f.score>=4)) ORDER BY r.resolved_at DESC,r.id LIMIT 21 OFFSET ?`).bind(pid,viewer,offset).all<any>()
  const cases=[]
  for(const row of rows.results.slice(0,20)){
   const access=await accessForContact(c.env,pid,row.contactId),domain=access?.email?.split('@')[1]
@@ -51,17 +52,18 @@ proposalRoutes.get(root+'/sources',async c=>{
  return c.json({cases,nextOffset:rows.results.length>20?offset+20:null})
 })
 proposalRoutes.get(root,async c=>{
- const pid=c.req.param('projectId')!,rows=await c.env.DB.prepare(`SELECT p.*,r.reopened_at sourceReopenedAt FROM knowledge_proposals p JOIN conversations c ON c.id=p.conversation_id AND c.project_id=p.project_id JOIN conversation_resolutions r ON r.id=p.resolution_id WHERE p.project_id=? AND ${contactAvailableSql()} ORDER BY p.created_at,p.id`).bind(pid).all<any>()
+ const viewer=c.get('actor').id
+ const pid=c.req.param('projectId')!,rows=await c.env.DB.prepare(`SELECT p.*,r.reopened_at sourceReopenedAt FROM knowledge_proposals p JOIN conversations c ON c.id=p.conversation_id AND c.project_id=p.project_id JOIN conversation_resolutions r ON r.id=p.resolution_id WHERE p.project_id=? AND ${contactAvailableSql()} AND ${ticketScopeSql('?')} ORDER BY p.created_at,p.id`).bind(pid,viewer).all<any>()
  const proposals=[]
  for(const p of rows.results){
- const outcomes=await c.env.DB.prepare(`SELECT DISTINCT r.id resolutionId,r.reopened_at reopenedAt FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id JOIN conversation_resolutions r ON r.conversation_id=c.id AND r.project_id=c.project_id WHERE m.project_id=? AND m.actor_role='ai' AND m.created_at>=? AND m.revision>=r.cycle_start_revision AND m.revision<=r.resolved_revision AND ${citedArticleSql('?')}`).bind(pid,p.created_at,'article:'+p.article_id).all<any>()
+ const outcomes=await c.env.DB.prepare(`SELECT DISTINCT r.id resolutionId,r.reopened_at reopenedAt FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id JOIN conversation_resolutions r ON r.conversation_id=c.id AND r.project_id=c.project_id WHERE m.project_id=? AND m.actor_role='ai' AND m.created_at>=? AND m.revision>=r.cycle_start_revision AND m.revision<=r.resolved_revision AND ${citedArticleSql('?')} AND ${ticketScopeSql('?')}`).bind(pid,p.created_at,'article:'+p.article_id,viewer).all<any>()
  const corrections=await c.env.DB.prepare('SELECT resolution_id resolutionId,created_at FROM knowledge_corrections WHERE proposal_id=? ORDER BY created_at,id').bind(p.id).all()
  const reviews=await c.env.DB.prepare('SELECT state,reason,reviewer_id,created_at FROM knowledge_proposal_reviews WHERE proposal_id=? ORDER BY created_at,rowid').bind(p.id).all()
  proposals.push({...p,reviews:reviews.results,outcomes:{citedResolutionCycles:outcomes.results.length,reopened:outcomes.results.filter(r=>r.reopenedAt).length,cases:outcomes.results,verifiedRecovery:'unavailable: citation and closure alone do not prove customer recovery'},correctionRequired:!!p.sourceReopenedAt||outcomes.results.some(r=>r.reopenedAt),corrections:corrections.results})
  }
  return c.json({proposals,publicationDefault:'Source-derived drafts can publish only into the source customer’s currently proven email-domain collection, after explicit redaction review. Public reuse is held.'})
 })
-proposalRoutes.post(root,async c=>c.json(await prepareKnowledgeProposal(c.env,c.req.param('projectId')!,await c.req.json()),201))
+proposalRoutes.post(root,async c=>c.json(await prepareKnowledgeProposal(c.env,c.req.param('projectId')!,await c.req.json(),undefined,c.get('actor').id),201))
 proposalRoutes.post(root+'/:id/reject',async c=>{
  const pid=c.req.param('projectId')!,id=c.req.param('id')!,b=await c.req.json(),guard=await knowledgeEditorGuard(c)
  if(typeof b.reason!=='string'||!b.reason.trim()||b.reason.length>2000)throw new HTTPException(400,{message:'A review reason is required'})
@@ -72,7 +74,7 @@ proposalRoutes.post(root+'/:id/reject',async c=>{
 proposalRoutes.post(root+'/:id/publish',async c=>{
  const pid=c.req.param('projectId')!,id=c.req.param('id')!,b=await c.req.json(),editor=await knowledgeEditorGuard(c)
  if(b.redactionReviewed!==true||typeof b.title!=='string'||typeof b.content!=='string'||!b.title.trim()||!b.content.trim())throw new HTTPException(400,{message:'Review and edit the draft, and explicitly confirm redaction review'})
- const p=await c.env.DB.prepare('SELECT p.*,c.contact_id,ct.name FROM knowledge_proposals p JOIN conversations c ON c.id=p.conversation_id AND c.project_id=p.project_id JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id WHERE p.id=? AND p.project_id=?').bind(id,pid).first<any>()
+ const p=await c.env.DB.prepare(`SELECT p.*,c.contact_id,ct.name FROM knowledge_proposals p JOIN conversations c ON c.id=p.conversation_id AND c.project_id=p.project_id JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id WHERE p.id=? AND p.project_id=? AND ${ticketScopeSql('?')}`).bind(id,pid,c.get('actor').id).first<any>()
  if(!p)throw new HTTPException(404)
  const access=await accessForContact(c.env,pid,p.contact_id),identity=helpAccessWriteGuard(pid,access),domain=access?.email?.split('@')[1]
  if(!domain)throw new HTTPException(409,{message:'The source identity must still prove its domain'})
@@ -89,8 +91,10 @@ proposalRoutes.post(root+'/:id/analyze-corrections',async c=>{
  await c.env.DB.prepare(`INSERT OR IGNORE INTO knowledge_corrections SELECT lower(hex(randomblob(16))),p.id,r.id,? FROM knowledge_proposals p JOIN messages m ON m.project_id=p.project_id JOIN conversation_resolutions r ON r.conversation_id=m.conversation_id AND r.project_id=m.project_id WHERE p.id=? AND p.project_id=? AND m.actor_role='ai' AND m.created_at>=p.created_at AND m.revision>=r.cycle_start_revision AND m.revision<=r.resolved_revision AND r.reopened_at IS NOT NULL AND ${citedArticleSql("'article:'||p.article_id")}`).bind(Date.now(),id,pid).run()
  return c.json({proposedCorrections:(await c.env.DB.prepare('SELECT resolution_id resolutionId,created_at FROM knowledge_corrections WHERE proposal_id=?').bind(id).all()).results,action:'Review the cited reopened resolution; no article is automatically changed or published.'})
 })
-export async function prepareKnowledgeProposal(env:Env,pid:string,b:any,guard:{sql:string;args:unknown[]}={sql:'1=1',args:[]}){
+/** `viewer`, a native editor, drafts only from tickets its role's ticket scope admits. */
+export async function prepareKnowledgeProposal(env:Env,pid:string,b:any,guard:{sql:string;args:unknown[]}={sql:'1=1',args:[]},viewer?:string){
  if(!['conversationId','resolutionId','messageId','categoryId'].every(k=>typeof b[k]==='string'&&b[k].length>0))throw new HTTPException(400,{message:'Choose a current resolution, source message and private collection'})
+ if(viewer!==undefined&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')}`).bind(b?.conversationId,pid,viewer).first())throw new HTTPException(409,{message:'Source message is unavailable'})
  if(b.sourceMessageOnly===true){const message=await env.DB.prepare('SELECT content FROM messages WHERE id=? AND conversation_id=? AND project_id=? AND erased_at IS NULL').bind(b.messageId,b.conversationId,pid).first<{content:string}>();if(!message)throw new HTTPException(409,{message:'Source message is unavailable'});b={...b,quote:message.content}}
  const settings=await getKnowledgeExperience(env,pid),locale=validLocale(b.locale||settings.defaultLocale)
  if(locale!==settings.defaultLocale||!settings.locales.includes(locale)||typeof b.quote!=='string'||!b.quote.trim()||b.quote.length>10000||typeof b.title!=='string'||!b.title.trim()||b.title.length>500)throw new HTTPException(400,{message:'Choose a configured locale, title and exact resolution quote'})

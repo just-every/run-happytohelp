@@ -187,7 +187,8 @@ export async function agentDoorJourney(){
   assert.equal((await rpc('tools/list',{},localToken)).status,401)
   // Native email reassignment does not transfer the signed Business binding,
   // and a token minted for the old address no longer admits its sponsor.
-  await app.ok('/api/management/profile',{method:'PUT',token:member.token,body:{name:'Jordan Support',email:'jordan.new@example.test'}})
+  // (A profile change waits for the new inbox to confirm it; the confirmed address change itself is the setup here.)
+  await app.db.prepare('UPDATE users SET email=? WHERE id=?').bind('jordan.new@example.test',member.actor.id).run()
   const replacementInvite=(await native(`/api/management/projects/${project}/agents`,{body:{email:memberEmail}})).data
   await app.ok('/api/identity/accept-token',{body:{token:new URL(replacementInvite.invitationUrl).searchParams.get('token'),name:'Casey Support',password:'Disposable-native-casey-781!zz'}})
   const replacement=await app.ok('/api/identity/login',{body:{email:memberEmail,password:'Disposable-native-casey-781!zz'}})

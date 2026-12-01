@@ -4,13 +4,15 @@ import type {TicketAuthority} from './model'
 import {frontier,problemTicket,problemAvailableSql} from './problem-model'
 import {linkIncidents} from './problem-links'
 import {auditStatement} from '../audit/record'
+import {ticketScopeSql} from '../access/ticket-scope'
 
-// A local triage hint, never a link or a reply. Match bounded, literal subject terms.
+// A local triage hint, never a link or a reply. Match bounded, literal subject terms, among tickets the viewer's role
+// scope admits now (the source ticket's authority says nothing about the candidates).
 export async function suggestProblems(env:Env,actor:Actor,id:string,authority:TicketAuthority){
  const {ticket,guard}=await problemTicket(env,actor,id,authority)
  const terms=[...new Set<string>(((ticket.subject||'').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)??[]) as string[])].slice(0,8)
  if(!terms.length||['solved','closed'].includes(ticket.status_category))return {suggestions:[]}
- const rows=await env.DB.prepare(`SELECT c.id,c.subject,c.channel,c.status_category FROM conversations c JOIN ticket_problems p ON p.project_id=c.project_id AND p.conversation_id=c.id WHERE c.project_id=? AND c.id<>? AND c.status_category NOT IN ('solved','closed') AND ${problemAvailableSql()} AND EXISTS(${guard.sql}) AND NOT EXISTS(SELECT 1 FROM ticket_problem_incidents WHERE project_id=c.project_id AND incident_id=?) AND NOT EXISTS(SELECT 1 FROM ticket_problems WHERE project_id=c.project_id AND conversation_id=?) AND (${terms.map(()=>"instr(lower(c.subject),?)>0").join(' OR ')}) ORDER BY c.updated_at DESC,c.id LIMIT 100`).bind(actor.projectId,id,...guard.params,id,id,...terms).all<any>()
+ const rows=await env.DB.prepare(`SELECT c.id,c.subject,c.channel,c.status_category FROM conversations c JOIN ticket_problems p ON p.project_id=c.project_id AND p.conversation_id=c.id WHERE c.project_id=? AND c.id<>? AND c.status_category NOT IN ('solved','closed') AND ${problemAvailableSql()} AND EXISTS(${guard.sql}) AND ${ticketScopeSql('?')} AND NOT EXISTS(SELECT 1 FROM ticket_problem_incidents WHERE project_id=c.project_id AND incident_id=?) AND NOT EXISTS(SELECT 1 FROM ticket_problems WHERE project_id=c.project_id AND conversation_id=?) AND (${terms.map(()=>"instr(lower(c.subject),?)>0").join(' OR ')}) ORDER BY c.updated_at DESC,c.id LIMIT 100`).bind(actor.projectId,id,...guard.params,actor.id,id,id,...terms).all<any>()
  const suggestions=rows.results.map(row=>({...row,matched_terms:terms.filter(term=>(row.subject||'').toLowerCase().includes(term))})).sort((a,b)=>b.matched_terms.length-a.matched_terms.length||a.id.localeCompare(b.id)).slice(0,5)
  return {suggestions}
 }

@@ -11,6 +11,7 @@ import { registration } from './registration'
 import { setup } from './setup'
 import { options } from './options'
 import { linkStatus } from './link-status'
+import { emailChange } from './email-change'
 import { magicLink } from './magic-link'
 import { twoFactor } from './two-factor/routes'
 import { emailStepUp } from './two-factor/email-step-up'
@@ -25,6 +26,7 @@ routes.route('/',registration)
 routes.route('/',setup)
 routes.route('/',options)
 routes.route('/',linkStatus)
+routes.route('/',emailChange)
 routes.route('/',magicLink)
 routes.route('/',twoFactor)
 routes.route('/',emailStepUp)

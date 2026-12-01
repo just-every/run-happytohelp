@@ -17064,6 +17064,10 @@
       "sha256": "1f931f17647596f596aad9330c5c04399134aac9ce2fcbb0479a18e5b138c18a",
       "executable": false
     },
+    "tests/helpers/identity/email-change.mjs": {
+      "sha256": "0c31f649ed7a9faf73a95f4a010c95824288199e058002cdf00ba30412982af8",
+      "executable": false
+    },
     "tests/helpers/identity/email-step-up.mjs": {
       "sha256": "34d93838fe079ec1d1a487bc21db54a965fcd328d93329dc7e62dbb9c86165b6",
       "executable": false

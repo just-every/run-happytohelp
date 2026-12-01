@@ -744,9 +744,10 @@ value must be a positive integer.
 | `projectsPerIpDay` | 10 |
 | `projectsPerAccountDay` | 10 |
 | `helpReadsPerIpMinute` | 300 |
-| `helpReadsPerProjectMinute` | 6000 |
+| `helpReadsPerProjectMinute` | 20000 |
 | `deviceAuthorizationsPerIpHour` | 20 |
 | `deviceAuthorizationsPerInstallationHour` | 500 |
+| `verificationMailsPerIpHour` | 30 |
 | `verificationMailsPerRecipientHour` | 10 |
 | `verificationMailsPerProjectHour` | 200 |
 | `verificationMailsPerInstallationHour` | 1000 |

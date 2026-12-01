@@ -16,11 +16,12 @@ let bodiesReading=0
 rerInbound.post('/email/rer/v1/inbound',async c=>{
  c.header('Cache-Control','no-store')
  const admission=admitRerInbound(c.env,c.req.raw,maxMailBytes)
- // Each isolate buffers a bounded number of unauthenticated bodies at once; the edge retries a 503.
+ // Each isolate buffers a bounded number of unauthenticated bodies at once, each for at most 30 seconds; the edge
+ // retries a 503.
  if(bodiesReading>=maxBodiesReading)throw new HTTPException(503,{message:'Inbound mail is busy; retry later'})
  let raw:Uint8Array
  bodiesReading++
- try{raw=await boundedMailBody(c.req.raw.body)}finally{bodiesReading--}
+ try{raw=await boundedMailBody(c.req.raw.body,maxMailBytes,30_000)}finally{bodiesReading--}
  const m=await authenticateRerInbound(c.env,admission,raw),now=Date.now()
  // An identity's immutable content is persisted before any admission or response.
  // Different bytes have a different object key, so they cannot replace its source.

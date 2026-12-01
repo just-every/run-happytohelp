@@ -7,6 +7,7 @@ import {sendEmail,emailConfigured,emailOffMessage} from '../integrations/email'
 import {linkOrigin} from '../identity/magic-link'
 import {knowledgeRateLimit} from './feedback'
 import {reservePublicMail} from '../integrations/public-mail-allowance'
+import {clientAddress} from '../../platform/rate-limits'
 import {auditStatement} from '../audit/record'
 import {activeSourceProjectSql} from './public-sources'
 export const helpAuth=new Hono<AppEnv>()
@@ -19,7 +20,7 @@ helpAuth.post('/public/:projectId/access/request',async c=>{
  const origin=linkOrigin(c.env);if(!origin||!emailConfigured(c.env))throw new HTTPException(503,{message:emailOffMessage})
  await knowledgeRateLimit(c.env,`access-ip:${projectId}:${c.req.header('CF-Connecting-IP')||'unknown'}`,30)
  await knowledgeRateLimit(c.env,`access-email:${projectId}:${email}`,5)
- await reservePublicMail(c.env,email,projectId)
+ await reservePublicMail(c.env,clientAddress(c.req),email,projectId)
  const token=serverSecret(),hash=await hashToken(token),url=new URL(`/api/knowledge/public/${encodeURIComponent(projectId)}/access/verify`,origin)
  url.searchParams.set('token',token)
  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM knowledge_help_links WHERE expires_at<?').bind(Date.now()),c.env.DB.prepare('DELETE FROM knowledge_help_sessions WHERE expires_at<?').bind(Date.now()),c.env.DB.prepare('INSERT INTO knowledge_help_links VALUES(?,?,?,?,NULL)').bind(hash,projectId,email,Date.now()+900000),auditStatement(c.env.DB,{projectId,category:'auth',action:'knowledge.access.requested',actor:{type:'system'},source:'api',detail:{method:'email_link'}})])

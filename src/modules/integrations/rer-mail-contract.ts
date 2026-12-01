@@ -10,9 +10,11 @@ export function rerConfigured(env:Env){return env.H2H_RER_MAIL_VERSION==='1'&&Bo
 export const maxMailBytes=24*1024*1024
 export const canonical=(value:unknown):string=>JSON.stringify(value&&typeof value==='object'?Array.isArray(value)?value.map(item=>JSON.parse(canonical(item))):Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,JSON.parse(canonical(item))])):value)
 export async function rawDigest(raw:Uint8Array){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(raw).buffer))].map(v=>v.toString(16).padStart(2,'0')).join('')}
-export async function boundedMailBody(stream:ReadableStream<Uint8Array>|null,limit=maxMailBytes){
- const reader=stream?.getReader(),chunks:Uint8Array[]=[];let size=0
- if(reader)try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new HTTPException(413,{message:'Email exceeds the size limit'})}chunks.push(value)}}finally{reader.releaseLock()}
+/** A deadline, when given, cancels a body that has not fully arrived by then: a trickled body cannot hold the reader. */
+export async function boundedMailBody(stream:ReadableStream<Uint8Array>|null,limit=maxMailBytes,deadlineMs?:number){
+ const reader=stream?.getReader(),chunks:Uint8Array[]=[];let size=0,expired=false
+ const timer=reader&&deadlineMs?setTimeout(()=>{expired=true;reader.cancel().catch(()=>{})},deadlineMs):undefined
+ if(reader)try{for(;;){const {done,value}=await reader.read();if(expired)throw new HTTPException(408,{message:'Email body did not arrive in time'});if(done)break;size+=value.byteLength;if(size>limit){await reader.cancel();throw new HTTPException(413,{message:'Email exceeds the size limit'})}chunks.push(value)}}finally{clearTimeout(timer);reader.releaseLock()}
  const raw=new Uint8Array(size);let offset=0;for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.length}return raw
 }
 /** Authority is sent only to the configured HTTPS service, never through a redirect. */

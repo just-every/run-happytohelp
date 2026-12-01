@@ -9,6 +9,7 @@ import {knowledgeRateLimit} from '../knowledge/feedback'
 import {activeSourceProjectSql} from '../knowledge/public-sources'
 import {auditStatement} from '../audit/record'
 import {reservePublicMail} from '../integrations/public-mail-allowance'
+import {clientAddress} from '../../platform/rate-limits'
 import {livePortalContact,portalCookie,resolvePortalActor} from './identity'
 import {mailboxProofSql} from '../identity/mailbox'
 import {reconcileMailboxStatements} from './mailbox'
@@ -25,7 +26,7 @@ portalAccess.post('/:projectId/access/request',async c=>{
  if(!origin||!emailConfigured(c.env))throw new HTTPException(503,{message:emailOffMessage})
  await knowledgeRateLimit(c.env,`portal-ip:${projectId}:${c.req.header('CF-Connecting-IP')||'unknown'}`,30)
  await knowledgeRateLimit(c.env,`portal-email:${projectId}:${email}`,5)
- await reservePublicMail(c.env,email,projectId)
+ await reservePublicMail(c.env,clientAddress(c.req),email,projectId)
  const aliases=(await c.env.DB.prepare('SELECT slug FROM public_project_aliases WHERE project_id=?').bind(projectId).all<{slug:string}>()).results.map(row=>row.slug)
  const token=serverSecret(),hash=await hashToken(token),now=Date.now(),returnPath=portalReturnPath(body.returnTo,projectId,aliases)
  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM portal_links WHERE expires_at<?').bind(now),c.env.DB.prepare('DELETE FROM portal_session_proofs WHERE expires_at<?').bind(now)])

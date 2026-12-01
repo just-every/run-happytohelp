@@ -101,10 +101,11 @@ customer's message is still received; a refused new call hears that the line is 
 | Name | Default | What it counts |
 | --- | --- | --- |
 | `helpReadsPerIpMinute` | 300 | signed-out Help Center pages and public knowledge catalog reads per client address |
-| `helpReadsPerProjectMinute` | 6000 | the same reads per help center, across all addresses |
+| `helpReadsPerProjectMinute` | 20000 | the same reads per help center, across all addresses |
 | `deviceAuthorizationsPerIpHour` | 20 | anonymous local-agent device sign-in requests per client address |
 | `deviceAuthorizationsPerInstallationHour` | 500 | the same requests per installation |
-| `verificationMailsPerRecipientHour` | 10 | Help Center, portal sign-in and password-reset emails per recipient, across all three |
+| `verificationMailsPerIpHour` | 30 | Help Center and portal sign-in emails and password resets per client address, across all three |
+| `verificationMailsPerRecipientHour` | 10 | Help Center and portal sign-in emails per recipient, across both |
 | `verificationMailsPerProjectHour` | 200 | Help Center and portal sign-in emails per workspace |
 | `verificationMailsPerInstallationHour` | 1000 | all of these emails per installation |
 | `channelAutoRepliesPerConnectionHour` | 200 | automatic SMS and WhatsApp HELP answers per channel connection |

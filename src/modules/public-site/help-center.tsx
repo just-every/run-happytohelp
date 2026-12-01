@@ -36,10 +36,10 @@ helpCenterRoutes.get('/api/public-site/projects/:projectId/alias',async c=>{
 })
 helpCenterRoutes.put('/api/public-site/projects/:projectId/alias',async c=>{const actor=await requireProject(c,c.req.param('projectId'),true);if(!['owner','admin'].includes(actor.role))return c.json({error:'Project administration required'},403);const b=await c.req.json(),slug=String(b.slug||'').toLowerCase();if(!/^[a-z0-9][a-z0-9-]{1,99}$/.test(slug)||reserved.has(slug))return c.json({error:'Invalid or reserved public slug'},422);if(await c.env.DB.prepare('SELECT id FROM projects WHERE id=? AND id<>?').bind(slug,c.req.param('projectId')).first())return c.json({error:'Slug already in use'},409);const result=await c.env.DB.prepare('INSERT INTO public_project_aliases(slug,project_id) VALUES(?,?) ON CONFLICT(slug) DO UPDATE SET project_id=excluded.project_id WHERE public_project_aliases.project_id=excluded.project_id').bind(slug,c.req.param('projectId')).run();return result.meta.changes?c.json({slug}):c.json({error:'Slug already in use'},409)})
 export async function renderHelpCenter(c:any,key:string,base:string,tail?:string){
- // Every page reads the catalog or an article: the shared read allowance is taken before any of it.
- await admitHelpRead(c,key)
  const project=await resolvePublicProject(c.env,key)
  if(!project)return c.html(missingHelpCenterPage(),404)
+ // Every page reads the catalog or an article: the shared read allowance is taken before any of it.
+ await admitHelpRead(c,project.id)
  // Personalized help and feedback never enter shared caches.
  c.header('Cache-Control','private, no-store');c.header('Vary','Cookie, Authorization');c.header('Referrer-Policy','same-origin')
  // Help filled only by an import stays out of search indexes until a member publishes.

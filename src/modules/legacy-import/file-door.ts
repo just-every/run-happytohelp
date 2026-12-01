@@ -29,12 +29,14 @@ importedFiles.get('/:projectId/:mediaId',async c=>{
  const file=await c.env.DB.prepare(`SELECT f.* FROM legacy_import_files f WHERE f.project_id=? AND f.media_id=? AND ${activeProjectSql('f.project_id')}`).bind(projectId,mediaId).first<{object_key:string;content_type:string;filename:string;audience:string}>()
  if(!file)throw new HTTPException(404)
  const actor=file.audience==='public'?null:await member(c,projectId),access=actor?await memberAccess(c.env.DB,projectId,actor.id):null
- // Only an unrestricted knowledge editor previews any article's file (drafts included); every other reader, a member
- // too, needs a published article it may read now whose text holds the file's URL.
+ // An unrestricted knowledge editor previews any article's file (drafts included); every other reader, a member too,
+ // needs an article it may read now whose text holds the file's URL.
  if(file.audience!=='public'&&!(access?.permissions.has('knowledge.edit')&&access.knowledgeArticleIds===null)){
   const url=`/api/imported-files/${encodeURIComponent(projectId)}/${encodeURIComponent(mediaId)}`
   const readers=actor?memberReaders(actor.id):accessReaders(await resolveHelpAccess(c.env,projectId,c.req.raw))
-  const articles=(await c.env.DB.prepare(`SELECT a.content FROM knowledge_articles a WHERE a.project_id=? AND instr(a.content,?)>0 AND ${visibleArticleSql('a',readers)}`).bind(projectId,url).all<{content:string}>()).results
+  // A knowledge editor with a selection also previews files in its selected articles, drafts included.
+  const selected=access?.permissions.has('knowledge.edit')&&access.knowledgeArticleIds!==null?access.knowledgeArticleIds:null
+  const articles=(await c.env.DB.prepare(`SELECT a.content FROM knowledge_articles a WHERE a.project_id=? AND instr(a.content,?)>0 AND (${visibleArticleSql('a',readers)}${selected?' OR a.id IN (SELECT value FROM json_each(?))':''})`).bind(projectId,url,...(selected?[JSON.stringify(selected)]:[])).all<{content:string}>()).results
   if(!articles.some(article=>holds(article.content,url)))throw new HTTPException(404)
  }
  const object=await c.env.FILES.get(file.object_key)

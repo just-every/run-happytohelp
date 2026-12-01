@@ -24,9 +24,11 @@ analyticsRoutes.get('/:projectId/analytics',async c=>{
  c.env.DB.prepare("SELECT f.article_id articleId,a.title,f.comment,f.helpful,f.updated_at created_at FROM knowledge_feedback f JOIN knowledge_articles a ON a.id=f.article_id AND a.project_id=f.project_id WHERE f.project_id=? AND f.comment<>'' AND (?='' OR f.locale=?) AND (?='' OR f.brand=?) ORDER BY f.updated_at DESC LIMIT 100").bind(pid,locale,locale,brand,brand).all<any>(),
  c.env.DB.prepare("SELECT query,locale,brand,count(*) clicks FROM knowledge_events WHERE project_id=? AND kind='click' AND query<>'' AND (?='' OR locale=?) AND (?='' OR brand=?) GROUP BY query,locale,brand").bind(pid,locale,locale,brand,brand).all<any>()])
  // Article rows and comments follow the reader's knowledge role: an unrestricted editor sees every article (drafts
- // included); anyone else, the articles they may read now (knowledge/door.ts memberReaders: role and selection).
+ // included); a knowledge reader, the articles they may read now (knowledge/door.ts memberReaders) within its selection.
  const access=(await memberAccess(c.env.DB,pid,c.get('actor').id))!,editor=access.permissions.has('knowledge.edit')&&access.knowledgeArticleIds===null
- const rows=await c.env.DB.prepare(`SELECT a.id articleId,a.title FROM knowledge_articles a WHERE a.project_id=?${editor?'':` AND ${visibleArticleSql('a',memberReaders(c.get('actor').id))}`}`).bind(pid).all<any>()
+ // A reader without knowledge access sees no article rows; a selection limits them to the selected articles.
+ const reader=access.permissions.has('knowledge.read')||access.permissions.has('knowledge.edit'),selection=access.knowledgeArticleIds
+ const rows=!editor&&!reader?{results:[] as any[]}:await c.env.DB.prepare(`SELECT a.id articleId,a.title FROM knowledge_articles a WHERE a.project_id=?${editor?'':` AND ${visibleArticleSql('a',memberReaders(c.get('actor').id))}${selection===null?'':' AND a.id IN (SELECT value FROM json_each(?))'}`}`).bind(pid,...(editor||selection===null?[]:[JSON.stringify(selection)])).all<any>()
  const readable=new Set(rows.results.map(a=>a.articleId))
  const articles=rows.results.map(a=>({views:0,clicks:0,tickets:0,helpful:0,unhelpful:0,...a,...events.results.find(e=>e.articleId===a.articleId),...votes.results.find(e=>e.articleId===a.articleId)}))
  const totals=articles.reduce((r,a)=>({views:r.views+a.views,clicks:r.clicks+a.clicks,tickets:r.tickets+a.tickets,helpful:r.helpful+a.helpful,unhelpful:r.unhelpful+a.unhelpful}),{views:0,clicks:0,tickets:0,helpful:0,unhelpful:0})

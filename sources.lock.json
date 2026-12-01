@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "f65309ad5cfefa2aefa34676ac805ed24adb6492e5fda3639e1d64990849bce2",
+      "sha256": "ad1539ddf6e2e9589d6779b11fb0de8900cb2bdcd28f8103296c425cbc314227",
       "executable": false
     },
     "base-copies.json": {
@@ -4113,7 +4113,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "7b22b544d2df0085fdcb3df5ad4d6bdf94c84724903a36ca793f6a7a8ac66fc7",
+      "sha256": "ff7d174f12cef1169d07f89cf8785cbb18ea0bbea19c5783cf29431cd53f4e33",
       "executable": false
     },
     "scripts/installer/mail-deploy-policy.mjs": {

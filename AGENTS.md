@@ -46,6 +46,8 @@ remote resources, credential validity and existing secret bindings unchecked;
 a real deployment checks those before changing resources.
 See [OPERATIONS.md](OPERATIONS.md) for state, deployment and restore requirements.
 
+To prove the hosted tool's mail once, run `rer signin --mail` from the checkout that deployed it: it asks the tool, through its own sign-in door, for the owner's sign-in mail and prints the tool's answer.
+
 ## Working on HappyToHelp
 
 Read [CONTRACT.md](CONTRACT.md), [ACCEPTANCE.md](ACCEPTANCE.md) and

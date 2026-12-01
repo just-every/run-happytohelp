@@ -387,7 +387,12 @@ task yourself.
 ## Troubleshooting
 
 - **"Codex is not signed in"**: run `codex login`, then run the setup or start
-  command again.
+  command again. The agent asks Codex itself with `codex login status`, so a
+  ChatGPT sign-in and an API key saved with `codex login --with-api-key` both
+  count, in whichever `CODEX_HOME` the terminal uses.
+- **"Could not confirm Codex login status"**: `codex login status` could not
+  run, or did not answer within 30 seconds. Run it yourself in the same
+  terminal to see why, then start the agent again.
 - **"No pairing is stored at this config location"**: `H2H_LOCAL_CONFIG` points to
   a file with no pairing. Check that it matches the file you paired with, or run
   the setup command from HappyToHelp.

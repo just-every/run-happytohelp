@@ -13,10 +13,14 @@ function codexAuthIsFresh(auth, now = Date.now()) {
     && Date.parse(auth.checkedAt) + CODEX_AUTH_TTL_MS > now;
 }
 
-export async function codexLoginStatus({ spawnImpl = spawn, timeoutMs = 5_000 } = {}) {
+// Codex itself decides whether it is signed in: `codex login status` exits 0 for
+// every login it accepts (ChatGPT, or an API key saved with `--with-api-key`,
+// which prints "API key configured", not "Logged in") and non-zero when signed
+// out. The child inherits CODEX_HOME, so the answer is for the same login store
+// the app-server runner uses. A busy computer can take several seconds to answer.
+export async function codexLoginStatus({ spawnImpl = spawn, timeoutMs = 30_000 } = {}) {
   return new Promise((resolve) => {
     let settled = false;
-    let output = '';
     let child;
     const finish = (status) => {
       if (settled) return;
@@ -26,20 +30,17 @@ export async function codexLoginStatus({ spawnImpl = spawn, timeoutMs = 5_000 } 
     };
     const timer = setTimeout(() => {
       child?.kill('SIGTERM');
-      finish({ authenticated: false, reason: 'Could not confirm Codex login status.' });
+      finish({ authenticated: false, reason: `Could not confirm Codex login status: \`codex login status\` did not answer within ${timeoutMs / 1000} seconds.` });
     }, timeoutMs);
     try {
-      child = spawnImpl('codex', ['login', 'status'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      child = spawnImpl('codex', ['login', 'status'], { stdio: 'ignore', windowsHide: true });
     } catch {
       finish({ authenticated: false, reason: 'Could not confirm Codex login status.' });
       return;
     }
     child.once('error', () => finish({ authenticated: false, reason: 'Could not confirm Codex login status.' }));
-    const appendOutput = (chunk) => { output = `${output}${chunk.toString('utf8')}`.slice(-1_000); };
-    child.stdout?.on('data', appendOutput);
-    child.stderr?.on('data', appendOutput);
     child.once('close', (code) => {
-      if (code === 0 && /logged in/i.test(output)) return finish({ authenticated: true });
+      if (code === 0) return finish({ authenticated: true });
       return finish({
         authenticated: false,
         reason: 'Codex is not signed in. Run `codex login`, then start the local agent again.',

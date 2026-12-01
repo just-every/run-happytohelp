@@ -13,7 +13,8 @@ if (scenario.chatgptLogin) {
   await appendFile(process.env.H2H_PROVIDER_SCENARIO + '.auth-check', process.argv.slice(2).join(' ') + '\n');
 }
 if (process.argv[2] === 'login' && scenario.loggedOut) { console.error('Not logged in'); process.exit(1); }
-if (process.argv[2] === 'login') { console.log(scenario.chatgptLogin ? 'Logged in using ChatGPT' : 'Logged in using an API key (test fixture)'); process.exit(0); }
+// Codex 0.172 wording, on stderr: an API-key login never says "Logged in".
+if (process.argv[2] === 'login') { console.error(scenario.chatgptLogin ? 'Logged in using ChatGPT' : 'API key configured - sk-test-***00000\nAuthentication is checked when you send a request.'); process.exit(0); }
 const send = value => process.stdout.write(JSON.stringify(value) + '\n');
 for await (const line of createInterface({ input: process.stdin })) {
   const request = JSON.parse(line);

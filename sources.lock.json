@@ -1961,7 +1961,7 @@
       "executable": false
     },
     "local-agent/lib/capabilities.mjs": {
-      "sha256": "bf9f88940db8899796f8d270359e66f4b23149d7aafffbffc89b42dfeac66566",
+      "sha256": "17f14e7a04c4687afcc3fc48d5e278167cf18af24f4c60b363b349c4ba562ee1",
       "executable": false
     },
     "local-agent/lib/config.mjs": {
@@ -2049,7 +2049,7 @@
       "executable": false
     },
     "local-agent/README.md": {
-      "sha256": "2d04df0f9aec0c437c86dc20b49b0410ffaa03afcee5c043b1d4e4449e144a19",
+      "sha256": "98cdad3eddb1483c0307ae36dfb7544cac90a11a85a613a07f220c17eb9ae0e2",
       "executable": false
     },
     "management/integration/contract.ts": {
@@ -18425,7 +18425,7 @@
       "executable": true
     },
     "tests/provider-helpers/codex.mjs": {
-      "sha256": "636f113a53efea9a6b5a1f4b46d1d1380ea92f5fe36ce9e3a2119feb8c72ec1a",
+      "sha256": "ac2d54399ecc8e1498ee3b71a20bcb95d2b61c68121b9acdb3074553a0de1521",
       "executable": true
     },
     "tests/provider-helpers/fixture.mjs": {

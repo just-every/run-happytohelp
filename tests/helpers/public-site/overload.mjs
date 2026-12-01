@@ -6,7 +6,8 @@ import {startApp} from '../../journeys/kit/app.mjs'
  * calm run): a read refused once or twice is retried to the calm answer, a read refused throughout and a write
  * refused once answer 503 with Retry-After and a JSON error, never 500, and a write is never re-run. */
 export async function publicSiteOverloadProof(){
- const host='help.example',app=await startApp({bindings:{PUBLIC_HELP_HOSTS:JSON.stringify({[host]:'busy-help'})}})
+ // Every page is loaded many times from one test address: the per-address help read allowance is not under test here.
+ const host='help.example',app=await startApp({bindings:{PUBLIC_HELP_HOSTS:JSON.stringify({[host]:'busy-help'}),RATE_LIMITS:JSON.stringify({helpReadsPerIpMinute:100000,helpReadsPerProjectMinute:100000})}})
  try{
   const w=await app.seedWorkspace('public-busy'),p=w.projectId
   const knowledge=(path,body)=>app.ok(`/api/knowledge/${p}/${path}`,{token:w.tokens.owner,body})
@@ -113,7 +114,7 @@ async function browserBusyProof({app,p,door,fault,positions,reads}){
  * refused twice at any position, and a link answered busy stays unspent. */
 export async function readEffectsOnceProof(){
  const host='once.example',mail=[]
- const app=await startApp({bindings:{PUBLIC_HELP_HOSTS:JSON.stringify({[host]:'once-help'}),APP_ORIGIN:'https://app.example',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-provider-key',EMAIL_FROM:'support@example.com'},outbound:async request=>{
+ const app=await startApp({bindings:{PUBLIC_HELP_HOSTS:JSON.stringify({[host]:'once-help'}),RATE_LIMITS:JSON.stringify({helpReadsPerIpMinute:100000,helpReadsPerProjectMinute:100000}),APP_ORIGIN:'https://app.example',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-provider-key',EMAIL_FROM:'support@example.com'},outbound:async request=>{
   if(request.url==='https://api.resend.com/emails'){mail.push(await request.json());return Response.json({id:'message-'+mail.length})}
   throw new Error('Unexpected provider request '+request.url)
  }})

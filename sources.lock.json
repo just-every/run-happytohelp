@@ -8797,7 +8797,7 @@
       "executable": false
     },
     "src/modules/management/member-erasure.ts": {
-      "sha256": "10a4253fbca2d964f983e1b8918ab8d7f4fd925e54563872f2bc892523d9fc96",
+      "sha256": "928685452aff12a54113f080429899d6414c011ef27e8425d2c945eb3e7cc222",
       "executable": false
     },
     "src/modules/management/member-updates.ts": {
@@ -17117,7 +17117,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-signin.mjs": {
-      "sha256": "8026b305a91ba1954bc600e37d278280ab384845b2da2d3d7bebdbba468c138e",
+      "sha256": "b10e572d356b9239b9ea87fbe9147ee18c8c8afccf5e4cf1f81adb581727ff3a",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {

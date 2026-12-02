@@ -88,5 +88,17 @@ export async function ownerSigninJourney(){
   const challenged=await app.call('/api/management/bootstrap',{headers:{Cookie:withFactor.headers.get('set-cookie').split(';')[0]}})
   assert.equal(challenged.status,401)
   assert.equal(challenged.data.twoFactor,'verify')
+
+  // A successor erasing the former owner also retires that member's grants.
+  const retired=await mint()
+  await db.batch([
+   db.prepare("INSERT INTO memberships(project_id,user_id,role) VALUES(?,?,'owner')").bind(claim.projectId,other.users.owner),
+   db.prepare("UPDATE memberships SET role='operator' WHERE project_id=? AND user_id=?").bind(claim.projectId,claim.userId),
+   db.prepare("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.two_factor_roles') WHERE project_id=?").bind(claim.projectId),
+  ])
+  const successor=await app.ok('/api/identity/switch-project',{body:{projectId:claim.projectId},token:other.tokens.owner})
+  const erased=await app.call(`/api/management/projects/${claim.projectId}/agents/${claim.userId}/erase`,{body:{},token:successor.token})
+  assert.equal(erased.status,200)
+  assert.equal(await app.first('SELECT 1 FROM oa_owner_signins WHERE token_hash=?',await ownerSigninDigest(retired)),null)
  }finally{await app.close()}
 }

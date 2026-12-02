@@ -68,19 +68,22 @@ export async function zendeskFidelityJourney(){
   const repeat=await review(h,'zendesk',fixture.wrapped+'\n','synthetic-hh-repackaged.ndjson');await apply(h,repeat);assertBusinessEquality(applied,await h.snapshot())
   await undo(h,plan);assertBusinessEquality(before,await h.snapshot());assert.equal(h.outbound,0)
   receipt.checks.push('same export through old NDJSON door adds no business state; whole-import undo restores exact business state; zero outbound requests')
+  // Each single-ticket sample carries the same public group evidence as the full export.
+  const sampleGroup=o.group.find(group=>group.id===o.ticket[0].group_id)
+  assert.equal(sampleGroup.is_public,true)
   // A malformed typed value must be refused, never rounded into a new value.
-  console.log('ZENDESK_FIDELITY numeric refusal');const invalid=structuredClone(fixture.records.filter(r=>r.user&&(r.user.id===o.user[0].id||r.user.role!=='end-user')||r.ticket_field||r.ticket?.id===o.ticket[0].id));invalid.find(r=>r.ticket).ticket.custom_fields.find(v=>v.id===702).value='9007199254740993'
+  console.log('ZENDESK_FIDELITY numeric refusal');const invalid=structuredClone(fixture.records.filter(r=>r.user&&(r.user.id===o.user[0].id||r.user.role!=='end-user')||r.ticket_field||r.group?.id===sampleGroup.id||r.ticket?.id===o.ticket[0].id));invalid.find(r=>r.ticket).ticket.custom_fields.find(v=>v.id===702).value='9007199254740993'
   const refused=await review(h,'zendesk',invalid.map(JSON.stringify).join('\n'),'synthetic-hh-invalid.ndjson');assert.match(refused.plan.decisions.find(d=>d.kind==='ticket'&&d.sourceId===String(o.ticket[0].id)).rejection,/ticket_numeric_field_not_representable/)
   const precise=structuredClone(invalid);precise.find(r=>r.ticket).ticket.custom_fields.find(v=>v.id===702).value='42';precise.find(r=>r.ticket).ticket.custom_fields.find(v=>v.id===703).value='0.0000001'
   const preciseReview=await review(h,'zendesk',precise.map(JSON.stringify).join('\n'),'synthetic-hh-precise.ndjson');assert.equal(preciseReview.plan.decisions.find(d=>d.kind==='ticket').rejection,undefined,'small decimal stays representable despite JavaScript scientific notation')
   // The documented API response itself does not contain comments. It remains
   // refused instead of manufacturing a conversation from description alone.
   const missing={...o.ticket[0]};delete missing.comments
-  const incomplete=await review(h,'zendesk',JSON.stringify({tickets:[missing],users:o.user}),'synthetic-hh-api-incomplete.json');assert.equal(incomplete.plan.decisions.find(d=>d.kind==='ticket').rejection,'ticket_comments_required')
+  const incomplete=await review(h,'zendesk',JSON.stringify({tickets:[missing],users:o.user,groups:[sampleGroup]}),'synthetic-hh-api-incomplete.json');assert.equal(incomplete.plan.decisions.find(d=>d.kind==='ticket').rejection,'ticket_comments_required')
   const signed=await h.raw(`${root}?vendor=zendesk`,{method:'POST',headers:{'X-Import-Filename':'synthetic-hh-sensitive-page.json'},body:JSON.stringify({users:[o.user[0]],next_page:'https://synthetic-hh.example.test/users?token=synthetic-hh-949'})});assert.equal(signed.response.status,422);assert.equal(signed.data.diagnostic.code,'signed_download_link_not_accepted')
   const signedTicket=structuredClone(o.ticket[0]);signedTicket.comments[0].attachments[0].content_url+='?token=synthetic-hh-949'
   const signedRecord=await h.raw(`${root}?vendor=zendesk`,{method:'POST',headers:{'X-Import-Filename':'synthetic-hh-sensitive-ticket.json'},body:JSON.stringify({tickets:[signedTicket],users:o.user})});assert.equal(signedRecord.response.status,422);assert.equal(signedRecord.data.diagnostic.location.pointer,'/tickets/0/comments/0/attachments/0/content_url','refusal points to the real API field without an invented wrapper')
-  const privacyRecords=fixture.records.filter(r=>r.ticket?.id===o.ticket[0].id||r.ticket_field||r.organization?.id===o.organization[0].id||r.user&&(r.user.id===o.user[0].id||r.user.role!=='end-user'))
+  const privacyRecords=fixture.records.filter(r=>r.ticket?.id===o.ticket[0].id||r.group?.id===sampleGroup.id||r.ticket_field||r.organization?.id===o.organization[0].id||r.user&&(r.user.id===o.user[0].id||r.user.role!=='end-user'))
   await apply(h,await review(h,'zendesk',privacyRecords.map(JSON.stringify).join('\n'),'synthetic-hh-privacy.ndjson'))
   await h.contactSession('visitor','p',first.contact_id)
   const publicView=await h.call(`/api/conversations/${first.id}/messages`,{actor:'visitor'});assert.doesNotMatch(JSON.stringify(publicView),/private investigation/)

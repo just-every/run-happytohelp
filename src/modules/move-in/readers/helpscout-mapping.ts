@@ -7,6 +7,7 @@ import {completeNativeValue,nativeStatementCount} from '../targets'
 import {htmlToMarkdown} from '../../knowledge/importers'
 import {nativeId,sourceId,tagKey,text,time,object} from './common'
 import {auditShape,shapeReason} from './shapes'
+import {publicHelpScoutSite} from './helpscout-site'
 import {helpScoutListIssues} from './helpscout-lists'
 import {helpScoutHistory,helpScoutCustomer,helpScoutArticleStatus} from './helpscout-history'
 import {closedAt} from './closed-state'
@@ -32,6 +33,12 @@ export async function prepareHelpScout({projectId,source,tagIds}:MappingInput):P
      if(thread.type==='lineitem'){omissions.push(`thread_event_metadata_only:${thread.id}`);continue}
      if(!['customer','message','note','chat','beaconchat','phone'].includes(thread.type))throw new Error('thread_type_unsupported')
      if(thread.type==='customer'&&thread.customer?.type!==undefined&&thread.customer.type!=='customer')throw new Error('thread_customer_type_invalid')
+     // The reply recipient and the inbound author can each identify a customer.
+     // Every customer named on a public thread must belong to this conversation.
+     if(thread.type!=='note'){
+      const parties=[thread.customer,thread.createdBy?.type==='customer'?thread.createdBy:undefined]
+      if(parties.some(p=>p!=null&&sourceId(p.id,'helpscout')!==contactSource))throw new Error('additional_thread_customer_unsupported')
+     }
      const person=thread.type==='customer'?{...(thread.customer??thread.createdBy),type:'customer'}:thread.createdBy
      if(!object(person)||!['customer','user','system_user'].includes(person.type))throw new Error('thread_author_required')
      const sid=sourceId(person.id,'helpscout'),role=person.type==='customer'?'contact':person.type==='user'?'operator':'system'
@@ -49,9 +56,19 @@ export async function prepareHelpScout({projectId,source,tagIds}:MappingInput):P
     const names=helpScoutTags(record);if(names.some(name=>name.trim().length>80))throw new Error('tag_name_limit');tables.conversation_tags=[...new Set(names.map(tagKey))].map(name=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name)??id('tag',name)}))
     if(p.assignee?.id!==undefined)omissions.push('historical_assignment_not_activated');if(p.status==='spam')omissions.push('spam_history_kept_as_solved');if(p._embedded?.threads)omissions.push('embedded_threads_ignored_full_thread_pages_used')
    }else if(kind==='collection'||kind==='category'){
-    if(!['public','private'].includes(p.visibility))throw new Error('category_visibility_unknown');const collection=kind==='category'?records.get(`collection/${sourceId(p.collectionId,'helpscout')}`)?.payload as any:null;if(kind==='category'&&(!collection||!['public','private'].includes(collection.visibility)||listIssues.has(`collection/${p.collectionId}`)||conflicts.has(`collection/${p.collectionId}`)))throw new Error('category_collection_unavailable');target=id('category',`${kind}:${record.sourceId}`);kind='category';tables.knowledge_categories=[{id:target,project_id:projectId,parent_id:collection?id('category',`collection:${p.collectionId}`):null,name:text(p.name,'category_name_required'),slug:`import-helpscout-${record.kind}-${target.slice(-16)}`,summary:typeof p.description==='string'?p.description:'',is_published:p.visibility==='public'&&(!collection||collection.visibility==='public')?1:0,position:Number.isSafeInteger(p.order)&&p.order>=0?p.order:0}];omissions.push('docs_collection_as_root_category_site_and_sort_metadata_retained');
+    const category=kind==='category'
+    if(!['public','private'].includes(p.visibility)&&!(category&&p.visibility===undefined))throw new Error('category_visibility_unknown')
+    const collection=category?records.get('collection/'+sourceId(p.collectionId,'helpscout'))?.payload as any:p
+    if(category&&(!collection||!['public','private'].includes(collection.visibility)||listIssues.has('collection/'+p.collectionId)||conflicts.has('collection/'+p.collectionId)))throw new Error('category_collection_unavailable')
+    const sitePublic=publicHelpScoutSite(collection.siteId,records,conflicts)
+    if(!sitePublic)omissions.push('site_public_access_unconfirmed_kept_unpublished')
+    if(p.visibility===undefined)omissions.push('category_visibility_unknown_kept_unpublished')
+    target=id('category',kind+':'+record.sourceId)
+    kind='category'
+    tables.knowledge_categories=[{id:target,project_id:projectId,parent_id:category?id('category','collection:'+p.collectionId):null,name:text(p.name,'category_name_required'),slug:'import-helpscout-'+record.kind+'-'+target.slice(-16),summary:typeof p.description==='string'?p.description:'',is_published:sitePublic&&p.visibility==='public'&&collection.visibility==='public'?1:0,position:Number.isSafeInteger(p.order)&&p.order>=0?p.order:0}]
+    omissions.push('docs_collection_as_root_category_site_and_sort_metadata_retained')
    }else if(kind==='article'){
-    for(const dependency of [`collection/${p.collectionId}`,...(Array.isArray(p.categories)?p.categories.map((id:any)=>`category/${id}`):[])])if(conflicts.has(dependency)||listIssues.has(dependency))throw new Error('article_ancestry_incomplete_or_conflicting');const status=helpScoutArticleStatus(p,records),created=time(p.createdAt,'iso');if(p.updatedAt===null)omissions.push('article_update_time_unset_created_time_used');tables.knowledge_articles=[{id:target,project_id:projectId,category_id:id('category',p.categories.length?`category:${p.categories[0]}`:`collection:${p.collectionId}`),slug:`import-helpscout-${record.sourceId.replace(/[^a-zA-Z0-9-]/g,'-')}-${target.slice(-8)}`,title:text(p.name,'article_title_required'),content:await markdown(text(p.text,'article_body_required')),summary:'',status,updated_at:p.updatedAt===null?created:time(p.updatedAt,'iso'),position:0,source_revision:1,source_incarnation:crypto.randomUUID()}]
+    for(const dependency of [`collection/${p.collectionId}`,...(Array.isArray(p.categories)?p.categories.map((id:any)=>`category/${id}`):[])])if(conflicts.has(dependency)||listIssues.has(dependency))throw new Error('article_ancestry_incomplete_or_conflicting');const status=helpScoutArticleStatus(p,records,conflicts,omissions),created=time(p.createdAt,'iso');if(p.updatedAt===null)omissions.push('article_update_time_unset_created_time_used');tables.knowledge_articles=[{id:target,project_id:projectId,category_id:id('category',p.categories.length?`category:${p.categories[0]}`:`collection:${p.collectionId}`),slug:`import-helpscout-${record.sourceId.replace(/[^a-zA-Z0-9-]/g,'-')}-${target.slice(-8)}`,title:text(p.name,'article_title_required'),content:await markdown(text(p.text,'article_body_required')),summary:'',status,updated_at:p.updatedAt===null?created:time(p.updatedAt,'iso'),position:0,source_revision:1,source_incarnation:crypto.randomUUID()}]
     tables.knowledge_article_categories=(p.categories.length?p.categories.map((category:any)=>id('category',`category:${category}`)):[id('category',`collection:${p.collectionId}`)]).map((category_id:string)=>({article_id:target,category_id}));if(p.hasDraft)omissions.push('article_draft_body_provenance_ambiguous_kept_unpublished');if(status==='draft'&&p.status==='published')omissions.push('private_ancestry_kept_unpublished')
    }else if(kind==='thread-page'){
     for(const thread of p._embedded.threads)if(Array.isArray(thread?._embedded?.attachments)){

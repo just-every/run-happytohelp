@@ -18,8 +18,11 @@ import {doorBody,discardUnreadRequest} from './request-body'
 
 const closed=()=>Response.json({error:'not_found'},{status:404,headers:{'Cache-Control':'no-store'}})
 export async function handleImportDoor(request:Request,env:Env):Promise<Response|null>{
- if(!new URL(request.url).pathname.startsWith('/api/rer/import/'))return null
- const claim=claimConfiguration(env,new URL(request.url).origin);if(!claim){await discardUnreadRequest(request);return closed()}
+ const {pathname,origin}=new URL(request.url)
+ const prefix='/api/rer/import/'
+ if(!pathname.startsWith(prefix))return null
+ const action=pathname.slice(prefix.length)
+ const claim=claimConfiguration(env,origin);if(!claim){await discardUnreadRequest(request);return closed()}
  const binding=await claimedDestination(env,claim);if(!binding){await discardUnreadRequest(request);return closed()}
  const extra:D1Sql[]=[],freshIndex:D1Sql={sql:'NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',params:[binding.project_id]};let prepared=false
  const native=ownerPredicate(claim,binding),database=authorizedDatabase(env.DB,native,()=>extra)
@@ -29,19 +32,19 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
    if(namespace!=='zendesk'&&namespace!=='helpscout')return null
    vendor=namespace
    reader=businessImportSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,()=>{prepared=true;extra.push(freshIndex)})
-   if(request.url.endsWith('/plan')&&(await doorBody(request)).catchup===true)throw new DoorError('happytohelp_catchup_requires_proposal',409)
-   if(['/apply','/undo'].some(action=>new URL(request.url).pathname.endsWith(action))){
+   if(action==='plan'&&(await doorBody(request)).catchup===true)throw new DoorError('happytohelp_catchup_requires_proposal',409)
+   if(action==='apply'||action==='undo'){
     const body=await doorBody(request)
     if(typeof body.planId==='string'){
      const row=await database.prepare('SELECT * FROM ik_door_plans WHERE id=? AND installation_id=? AND namespace=? AND complete=1').bind(body.planId,claim.installationId,namespace).first<DoorPlanRow>()
      if(row){
-      if(request.url.endsWith('/apply')&&(await database.prepare('SELECT state FROM ik_jobs WHERE id=?').bind(row.job_id??'').first<{state:string}>())?.state!=='completed'){
+      if(action==='apply'&&(await database.prepare('SELECT state FROM ik_jobs WHERE id=?').bind(row.job_id??'').first<{state:string}>())?.state!=='completed'){
       const snapshot=await loadSnapshot({options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id},access:{installationId:claim.installationId,namespace}} as DoorRequest,row)
       const effects=snapshot.plan.entries.flatMap(entry=>entry.effects)
       extra.push(...publicationPredicates(binding.project_id,effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(binding.project_id,effect.targetId,effect.value))))
       extra.push(...categoryPublicationPredicates(binding.project_id,effects.filter(effect=>effect.targetKind==='category').map(effect=>publicationCategory(effect.value))))
       }
-      if(request.url.endsWith('/undo')&&row.job_id){
+      if(action==='undo'&&row.job_id){
        // A bounded reverse may visit the changed contact after many tickets.
        // Inspect the completed baseline before its first reversal batch, so a
        // known native edit refuses before any child is removed. The kit still
@@ -68,15 +71,15 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  if(!response.ok&&reader?.refusal){
   const code=reader.refusal
   if(['move_in_contact_index_retry','move_in_identity_index_retry'].includes(code))return Response.json({error:code,retryable:true},{status:409,headers:response.headers})
-  if(code==='source_erased'){
-   // An erased identity cannot leave an admitted raw upload in private custody.
+  if(code==='source_erased'||code==='helpscout_restriction_settings_not_accepted'){
+   // Remove the refused plan input from the same signed namespace.
    const body=await input.json().catch(()=>null) as any
-   if(typeof body?.uploadId==='string')await database.batch([database.prepare('DELETE FROM ik_door_chunks WHERE upload_id IN (SELECT id FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=?)').bind(body.uploadId,claim.installationId,vendor),database.prepare('DELETE FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=?').bind(body.uploadId,claim.installationId,vendor)])
-   return Response.json({error:'source_erased'},{status:409,headers:response.headers})
+   if(action==='plan'&&typeof body?.uploadId==='string')await database.batch([database.prepare('DELETE FROM ik_door_chunks WHERE upload_id IN (SELECT id FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=?)').bind(body.uploadId,claim.installationId,vendor),database.prepare('DELETE FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=?').bind(body.uploadId,claim.installationId,vendor)])
+   return Response.json({error:code},{status:code==='source_erased'?409:422,headers:response.headers})
   }
  }
- const preview=request.url.endsWith('/plan')||request.url.endsWith('/status')
- const reconcile=request.url.endsWith('/reconcile')
+ const preview=action==='plan'||action==='status'
+ const reconcile=action==='reconcile'
  if(response.ok&&(preview||reconcile)){
   const body=await response.json() as any
   if(reconcile){
@@ -87,11 +90,11 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
   }
   const row=await database.prepare('SELECT * FROM ik_door_plans WHERE id=? AND installation_id=? AND namespace=? AND complete=1').bind(body.planId,claim.installationId,vendor).first<DoorPlanRow>()
   if(!row)return Response.json({error:'plan_not_found'},{status:404,headers:response.headers})
-  const snapshot=await loadSnapshot({options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id},access:{installationId:claim.installationId,namespace:vendor}} as DoorRequest,row).catch(error=>{if(request.url.endsWith('/status')&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null;throw error})
+  const snapshot=await loadSnapshot({options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id},access:{installationId:claim.installationId,namespace:vendor}} as DoorRequest,row).catch(error=>{if(action==='status'&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null;throw error})
   if(!snapshot)return Response.json(body,{headers:response.headers})
   if(body.job)body.job.counts=snapshot.plan.counts
   if(preview)body.unmapped=snapshot.plan.entries.filter(entry=>entry.unmapped.length).map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reason:entry.unmapped.map(item=>item.reason).join('; ')}))
-  if(vendor==='helpscout'&&(reconcile||request.url.endsWith('/plan'))){
+  if(vendor==='helpscout'&&(reconcile||action==='plan')){
    const mismatches=new Set<string>((body.sourceIds??[]).filter((row:any)=>row.status==='mismatched').map((row:any)=>JSON.stringify([row.kind,row.sourceId])))
    body.entities=helpScoutReceipt(snapshot.plan,mismatches)
   }

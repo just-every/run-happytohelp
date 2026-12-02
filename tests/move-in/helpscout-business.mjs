@@ -18,8 +18,7 @@ export const helpScoutCounts = {
  publicThreads:tally(256,248),privateNotes:tally(128,124),otherThreads:tally(3,0),attachments:tally(2,0)
 }
 
-export async function helpScoutBusinessJourney(){
- const bytes = await readFile(helpScoutExport)
+export async function withHelpScoutDoor(check){
  const keys = await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
  const publicKey = await webcrypto.subtle.exportKey('jwk',keys.publicKey)
  const setupToken = randomUUID()
@@ -32,22 +31,14 @@ export async function helpScoutBusinessJourney(){
   const owner = await h.call('/api/identity/bootstrap',json({email,setupToken,name:'Juniper Field Supply',ownerName:'Mara Kovač',allowedOrigin:origin,password:randomUUID()}))
   h.rememberSession('owner',owner.token)
   const project = owner.projectId
-  const management = '/api/management/projects/'+project
-  const dashboard = '/api/dashboard/projects/'+project
-  const start = performance.now()
-  const outbound = h.outbound, queued = h.queued.length
-  const nativeCounts = async () => Object.fromEntries(await Promise.all([
-   'contacts','companies','contact_companies','conversations','messages','move_in_notes','workspace_tags','knowledge_categories','knowledge_articles','memberships'
-  ].map(async table=>[table,(await h.db.prepare('SELECT count(*) n FROM '+table+' WHERE project_id=?').bind(project).first()).n])))
-  const initial = await nativeCounts()
-  async function call(action, body, claims={}, namespace='helpscout'){
+  async function call(action, body, claims={}, namespace='helpscout',suffix=''){
    const iat = Math.floor(Date.now()/1000)
    const header = {alg:'ES256',typ:'rer-import-grant+jwt',kid:'current'}
    const payload = {v:1,iss:issuer,aud:origin,installationId,email,jti:randomUUID(),iat,exp:iat+300,
     action,namespace,maxBytes:2*1024*1024,maxChunks:32,maxRecords:5000,...claims}
    const signed = Buffer.from(JSON.stringify(header)).toString('base64url')+'.'+Buffer.from(JSON.stringify(payload)).toString('base64url')
    const signature = await webcrypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},keys.privateKey,Buffer.from(signed))
-   return h.raw('/api/rer/import/'+action,{...json(body),headers:{'Content-Type':'application/json',Authorization:'Bearer '+signed+'.'+Buffer.from(signature).toString('base64url')}})
+   return h.raw('/api/rer/import/'+action+suffix,{...json(body),headers:{'Content-Type':'application/json',Authorization:'Bearer '+signed+'.'+Buffer.from(signature).toString('base64url')}})
   }
   async function ok(action,body,claims){
    const {response,data} = await call(action,body,claims)
@@ -55,7 +46,7 @@ export async function helpScoutBusinessJourney(){
    assert.equal(response.headers.get('X-Test-Widget-Effects'),'0')
    return data
   }
-  async function upload(){
+  async function upload(bytes){
    const chunkSize = 65536
    const totalChunks = Math.ceil(bytes.length/chunkSize)
    const bundleSha256 = digest(bytes)
@@ -69,7 +60,24 @@ export async function helpScoutBusinessJourney(){
    assert.equal((await ok('uploads',{uploadId})).complete,true)
    return {uploadId}
   }
-  const uploaded = await upload()
+  await check({h,project,call,ok,upload})
+ }finally{
+  await h.close()
+ }
+}
+
+export async function helpScoutBusinessJourney(){
+ const bytes = await readFile(helpScoutExport)
+ await withHelpScoutDoor(async ({h,project,call,ok,upload})=>{
+  const management = '/api/management/projects/'+project
+  const dashboard = '/api/dashboard/projects/'+project
+  const start = performance.now()
+  const outbound = h.outbound, queued = h.queued.length
+  const nativeCounts = async () => Object.fromEntries(await Promise.all([
+   'contacts','companies','contact_companies','conversations','messages','move_in_notes','workspace_tags','knowledge_categories','knowledge_articles','memberships'
+  ].map(async table=>[table,(await h.db.prepare('SELECT count(*) n FROM '+table+' WHERE project_id=?').bind(project).first()).n])))
+  const initial = await nativeCounts()
+  const uploaded = await upload(bytes)
   const uploadedAt = performance.now()
   const plan = await ok('plan',uploaded)
   const plannedAt = performance.now()
@@ -105,7 +113,7 @@ export async function helpScoutBusinessJourney(){
    .filter(([name])=>!['_cf_METADATA','ik_door_grants','ik_door_uploads','ik_door_chunks'].includes(name))
    .map(([name,rows])=>[name,digest(JSON.stringify(rows))]))
   const snapshot = await nativeState()
-  assert.equal((await ok('plan',await upload())).planId,plan.planId)
+  assert.equal((await ok('plan',await upload(bytes))).planId,plan.planId)
   assert.equal((await ok('apply',reviewed,approval)).job.state,'completed')
   assert.deepEqual(await nativeState(),snapshot)
   assert.equal(h.outbound,outbound)
@@ -165,14 +173,12 @@ export async function helpScoutBusinessJourney(){
   const firstContact=await h.db.prepare("SELECT id FROM contacts WHERE project_id=? AND external_id='import:helpscout:2000'").bind(project).first()
   await h.call(management+'/contacts/'+firstContact.id+'/erase',json({}))
   assert.equal((await call('reconcile',{planId:plan.planId})).response.status,410)
-  const erased=await call('plan',await upload())
+  const erased=await call('plan',await upload(bytes))
   assert.equal(erased.response.status,409)
   assert.equal(erased.data.error,'source_erased')
   console.log('HELPSCOUT_REHEARSAL '+JSON.stringify({counts:receipt.entities.counts,timingMs:{
    upload:Math.round(uploadedAt-start),preview:Math.round(plannedAt-uploadedAt),apply:Math.round(appliedAt-plannedAt),
    reconcile:Math.round(reconciledAt-appliedAt),repeat:Math.round(replayedAt-reconciledAt)
   },outbound:h.outbound-outbound}))
- }finally{
-  await h.close()
- }
+ })
 }

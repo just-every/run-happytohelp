@@ -8,8 +8,8 @@
       "status": "documented format",
       "evidence": {
         "link": "evidence:docs/moving-in.md",
-        "sha256": "01f62eff1cf21253d07617f9ed94aa328d975789b0c0f2b3824fa9c2df683538",
-        "size": 141127,
+        "sha256": "f25cf2c92a727c0762b5f814b15151941931de726d8a96b45dc748386cc51852",
+        "size": 141699,
         "sourceRepository": "just-every/run-happytohelp",
         "sourceRevision": "91ece86b9f3286a9c8480fccbbc00c7bd0a18011",
         "sourcePath": "src/modules/move-in/readers/zendesk-offline.ts",
@@ -23,7 +23,7 @@
       "product": "HappyToHelp",
       "moveIn": "/app/move-in",
       "accepts": ["file"],
-      "export": "Upload complete Help Scout Inbox v2 and Docs v1 API responses as JSON, JSONL or ZIP. Include customer and staff lists, conversations and all thread pages, and Docs articles and their ancestors. Business grants use the helpscout namespace. See docs/moving-in.md for formats, limits and receipt fields."
+      "export": "Upload complete Help Scout Inbox v2 and Docs v1 API responses as JSON, JSONL or ZIP. Include customer and staff lists, conversations and all thread pages, and Docs articles, their ancestors and site access settings for public content. Business grants use the helpscout namespace. See docs/moving-in.md for formats, limits and receipt fields."
     },
     {
       "incumbent": "HappyToHelp",

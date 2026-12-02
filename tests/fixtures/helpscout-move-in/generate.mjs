@@ -88,6 +88,8 @@ const responses = [
  ...threadPages,
  threadPages[0], // Identical page repeated when a read is retried.
  ...hal('tags',api+'/tags',tags,50),
+ {site:{id:collection.siteId,status:'active',hasPublicSite:true}},
+ {url:'https://docsapi.helpscout.net/v1/sites/'+collection.siteId+'/restricted',body:{enabled:false}},
  inventory('collections',[collection]),
  inventory('categories',categories),
  inventory('articles',[...articles.map(({text,categories,...ref})=>ref),{id:'671670000000000000000299',collectionId:collection.id,status:'published',hasDraft:false,name:'Spare parts archive',createdAt:at(-1000),updatedAt:null}]),

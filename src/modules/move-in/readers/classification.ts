@@ -1,5 +1,6 @@
 import {sha256,canonicalJson} from '../../import-kit/src/provenance/identity'
 import {object,sourceId,wrappedVendor} from './common'
+import {restrictionSite} from './helpscout-site'
 import {LIMITS} from '../types'
 import type {Vendor} from '../types'
 
@@ -19,6 +20,7 @@ export function recordSourceId(kind:string,payload:Record<string,any>,vendor:Ven
  // Prefer an explicit original ID when supplied; never invent a fallback ID.
  if(vendor==='zendesk'&&kind==='tag'&&!Object.hasOwn(payload,'id')&&typeof payload.name==='string'&&payload.name.trim())return payload.name
  if(vendor==='helpscout'&&(kind.startsWith('inbox-list:')||kind.startsWith('docs-list:')))return sha256(canonicalJson(payload))
+ if(vendor==='helpscout'&&kind==='site-restriction')return sourceId(restrictionSite(payload.url),vendor)
  if(vendor==='helpscout'&&kind==='article-draft')return sourceId(payload.article?.id,vendor)
  if(vendor==='helpscout'&&kind==='thread-page'){const match=typeof payload._links?.self?.href==='string'?payload._links.self.href.match(/\/v2\/conversations\/([1-9][0-9]*)\/threads(?:[?#]|$)/):null;if(!match)throw new RecordStructureError('thread_page_conversation_link_required');return `${match[1]}:${sourceId(payload.page?.number,vendor)}`}
  if(vendor==='helpscout'&&kind.startsWith('metadata:'))return `${kind}:${sha256(canonicalJson(payload))}`

@@ -693,10 +693,17 @@ the native article uses its source creation time and the preview reports that
 choice. Collections become native root
 categories, their categories become children, and article/category links are
 preserved. Site IDs, provider sorting options and other unrepresented fields
-remain source provenance. Explicit private ancestry becomes unpublished native
-categories and draft articles. Require explicit category and collection visibility from the source. A category
-response without it cannot establish a public article's audience. Missing or
-unknown visibility or publication status is reported. `notpublished` stays draft. Because a Docs detail body does not
+remain source provenance. Public articles require public ancestors, an active
+site with `hasPublicSite: true`, and evidence that the same site's access
+restriction is disabled. Include the [Get Site](https://developer.helpscout.com/docs-api/sites/get/)
+response and wrap the disabled [Get Site Restrictions](https://developer.helpscout.com/docs-api/sites/restrictions/get/)
+response with its exact request URL, for example
+`{"url":"https://docsapi.helpscout.net/v1/sites/SITE_ID/restricted","body":{"enabled":false}}`.
+For a restricted site, omit the restriction response. Callback settings can
+contain credentials and must stay out of the file. Restricted, inactive and
+unconfirmed sites keep their categories unpublished and their articles in
+draft. A category list entry without visibility also stays unpublished, along
+with its articles. Missing or unknown publication status is reported. `notpublished` stays draft. Because a Docs detail body does not
 identify the request's `draft` flag, `hasDraft:true` is ambiguous and is imported
 only as a draft, even when its status says `published`. Keep separately fetched
 draft bodies in `articleDrafts`; they never enter the public help center.

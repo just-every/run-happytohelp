@@ -48,8 +48,21 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  }
  for(const record of source.records){const key=recordKey(record),effects=kept.has(key)?[]:prepared.effects.get(key)??[];for(const effect of effects)if(effect.targetKind==='contact')for(const link of (effect.value as any).tables.contact_companies??[])if(source.records.some(company=>prepared.rejections.has(recordKey(company))&&(prepared.effects.get(recordKey(company))??[]).some(target=>target.targetKind==='company'&&target.targetId===link.company_id)))prepared.rejections.set(key,'contact_company_unavailable')}
  for(const record of source.records)for(const effect of kept.has(recordKey(record))?[]:prepared.effects.get(recordKey(record))??[]){if(effect.targetKind!=='contact')continue;const collision=collisions.get(effect.targetId);if(collision?.email)prepared.rejections.set(recordKey(record),'native_contact_email_conflict');if(collision?.external)prepared.rejections.set(recordKey(record),'native_contact_identity_conflict')}
- const emailOwners=new Map<string,string[]>();for(const record of source.records){if(!['user','contact'].includes(record.kind)||kept.has(recordKey(record)))continue;const p=record.payload as any,addressValue=run.vendor==='helpscout'?(prepared.effects.get(recordKey(record))?.find(e=>e.targetKind==='contact')?.value as any)?.tables.contacts[0]?.email:run.vendor==='zendesk'?address(p.email):p.email;if(typeof addressValue==='string'){const address=addressValue.trim().toLowerCase();emailOwners.set(address,[...(emailOwners.get(address)??[]),recordKey(record)])}}
- for(const owners of emailOwners.values())if(owners.length>1)for(const key of owners)prepared.rejections.set(key,'duplicate_source_email')
+ const emailOwners=new Map<string,Set<string>>()
+ for(const record of source.records){
+  if(!['user','contact'].includes(record.kind)||kept.has(recordKey(record)))continue
+  const p=record.payload as any
+  const addresses=run.vendor==='helpscout'
+   ? (Array.isArray(p._embedded?.emails)?p._embedded.emails.map((item:any)=>item?.value):[])
+   : [run.vendor==='zendesk'?address(p.email):p.email]
+  for(const email of addresses){
+   if(typeof email!=='string'||!email.trim())continue
+   const normalized=email.trim().toLowerCase(), owners=emailOwners.get(normalized)??new Set<string>()
+   owners.add(recordKey(record))
+   emailOwners.set(normalized,owners)
+  }
+ }
+ for(const owners of emailOwners.values())if(owners.size>1)for(const key of owners)prepared.rejections.set(key,'duplicate_source_email')
  for(const record of source.records){if(!['ticket','conversation'].includes(record.kind))continue;const p=record.payload as any,contact=requesterOf(run.vendor,p);if(!prepared.rejections.has(recordKey(record))&&requesterKeys(run.vendor,contact).some(key=>prepared.rejections.has(key)))prepared.rejections.set(recordKey(record),'conversation_contact_rejected');if(!prepared.rejections.has(recordKey(record))&&run.vendor==='zendesk'&&Array.isArray(p.comments)&&p.comments.some((comment:any)=>prepared.rejections.has(`user/${comment.author_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict');if(!prepared.rejections.has(recordKey(record))&&run.vendor==='freshdesk'&&Array.isArray(p.conversations)&&p.conversations.some((part:any)=>prepared.rejections.has(`contact/${part?.user_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict');if(!prepared.rejections.has(recordKey(record))&&run.vendor==='intercom'&&[p.source?.author,...(p.conversation_parts?.conversation_parts??[]).map((part:any)=>part.author)].some(author=>author&&['contact','user','lead'].includes(author.type)&&prepared.rejections.has(`contact/${author.id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict')}
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket_comment'&&!prepared.rejections.has(recordKey(record))&&prepared.rejections.has(`user/${(record.payload as any).author_id}`))prepared.rejections.set(recordKey(record),'comment_author_conflict')
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='sla_policy'&&prepared.rejections.has('schedule/'+(record.payload as any).move_in_schedule_id))prepared.rejections.set(recordKey(record),'sla_policy_calendar_unavailable')

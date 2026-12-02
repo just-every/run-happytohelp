@@ -1,6 +1,7 @@
 import {jsonPositions,type JsonPosition} from './json-index'
 import {LIMITS} from '../types'
 import {IndexLimitError} from './admission-error'
+import {restrictionSite} from './helpscout-site'
 import {object} from './common'
 /** Only packaging is ours: each leaf is an unmodified documented API response.
  * The strict scanner validates every field before JSON.parse can discard duplicates. */
@@ -14,8 +15,18 @@ export function helpScoutPositions(raw:string,maxRecords:number):JsonPosition[]{
  function record(value:any,pointer:string,hint?:string){
   if(!object(value))throw new Error('helpscout_record_must_be_object')
   if(hint){add(pointer,hint);return}
-  if(object(value.article)){add(`${pointer}/article`,'article');for(const key of Object.keys(value))if(key!=='article')add(`${pointer}/${esc(key)}`,`metadata:${pointer}/${key}`);return}
-  if(object(value.organization)){add(`${pointer}/organization`,'organization');for(const key of Object.keys(value))if(key!=='organization')add(`${pointer}/${esc(key)}`,`metadata:${pointer}/${key}`);return}
+  if(restrictionSite(value.url)&&object(value.body)){
+   // Callback configuration can contain a credential. Keep only the simple
+   // enabled flag response in a move-in file.
+   if(Object.keys(value.body).some(key=>key!=='enabled'))throw new Error('helpscout_restriction_settings_not_accepted')
+   add(pointer,'site-restriction');return
+  }
+  const detail=['article','organization','site','collection','category'].find(key=>object(value[key]))
+  if(detail){
+   add(pointer+'/'+detail,detail)
+   for(const key of Object.keys(value))if(key!==detail)add(pointer+'/'+esc(key),'metadata:'+pointer+'/'+key)
+   return
+  }
   if(object(value._embedded)&&Array.isArray(value._embedded.threads)&&value.page){add(pointer,'thread-page');return}
   if(value.id!==undefined){const kind=typeof value.threads==='number'&&value.primaryCustomer?'conversation':typeof value.role==='string'&&typeof value.email==='string'?'staff':value.firstName!==undefined||value._embedded?.emails?'contact':value.siteId!==undefined?'collection':value.collectionId!==undefined&&value.defaultSort!==undefined?'category':typeof value.text==='string'&&value.collectionId!==undefined?'article':undefined;if(!kind)throw new Error('helpscout_detail_shape_unknown');add(pointer,kind);return}
   if(object(value._embedded)){

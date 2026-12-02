@@ -1,4 +1,5 @@
 import type {SourceRecord} from '../../import-kit/src/types'
+import {publicHelpScoutSite} from './helpscout-site'
 import {object,sourceId,time,text} from './common'
 /** Inbox's conversation.threads excludes notes and unpublished threads. Only
  * endpoint page receipts establish that the private/draft pages were supplied. */
@@ -31,14 +32,16 @@ export function helpScoutCustomer(payload:any){
  const email=emails[0].value,name=[payload.firstName,payload.lastName].filter(v=>typeof v==='string'&&v.trim()).join(' ')
  return {email,name:name||email,created:time(payload.createdAt,'iso')}
 }
-export function helpScoutArticleStatus(p:any,records:Map<string,SourceRecord>){
+export function helpScoutArticleStatus(p:any,records:Map<string,SourceRecord>,conflicts:ReadonlySet<string>,omissions:string[]){
  if(!['published','notpublished'].includes(p.status)||typeof p.hasDraft!=='boolean')throw new Error('article_publication_required')
  const collection=records.get(`collection/${sourceId(p.collectionId,'helpscout')}`)?.payload as any
  if(!collection||!['public','private'].includes(collection.visibility))throw new Error('article_collection_visibility_unknown')
  if(!Array.isArray(p.categories))throw new Error('article_categories_required')
  if(new Set(p.categories.map((id:any)=>sourceId(id,'helpscout'))).size!==p.categories.length)throw new Error('article_category_duplicate')
- let privateAncestor=collection.visibility==='private'
- for(const categoryId of p.categories){const category=records.get(`category/${sourceId(categoryId,'helpscout')}`)?.payload as any;if(!category||String(category.collectionId)!==String(p.collectionId)||!['public','private'].includes(category.visibility))throw new Error('article_category_visibility_unknown');privateAncestor ||= category.visibility==='private'}
+ const sitePublic=publicHelpScoutSite(collection.siteId,records,conflicts)
+ if(!sitePublic)omissions.push('site_public_access_unconfirmed_kept_unpublished')
+ let privateAncestor=collection.visibility==='private'||!sitePublic
+ for(const categoryId of p.categories){const category=records.get(`category/${sourceId(categoryId,'helpscout')}`)?.payload as any;if(!category||String(category.collectionId)!==String(p.collectionId)||(category.visibility!==undefined&&!['public','private'].includes(category.visibility)))throw new Error('article_category_visibility_unknown');privateAncestor ||= category.visibility!=='public'}
  // A detail with a draft query cannot masquerade as the published version.
  const href=p._links?.self?.href
  if(href!==undefined&&new URL(href).searchParams.get('draft')==='true')throw new Error('article_draft_body_requires_separate_group')

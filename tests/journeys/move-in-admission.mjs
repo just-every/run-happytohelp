@@ -1,3 +1,4 @@
+import {helpScoutReview} from '../move-in/helpscout-review.mjs'
 import {helpScoutBusinessJourney} from "../move-in/helpscout-business.mjs"
 import {zendeskFidelityJourney} from '../move-in/zendesk-fidelity.mjs'
 import {mountedErasureStates} from '../move-in/legacy-adoption-integration/erasure-states.mjs'
@@ -36,3 +37,5 @@ await test('erase mounted import states, preserve Freshdesk and Intercom replies
 await test('import a documented synthetic Zendesk workspace with a field ledger, repeat it through NDJSON and undo exactly',{timeout:480_000},zendeskFidelityJourney)
 
 await test("move a Help Scout API export through the Business agent door and reconcile its native records", {timeout:480_000}, helpScoutBusinessJourney)
+
+await test('Help Scout import review covers source identities, receipt totals and Docs audiences', {timeout:480_000}, helpScoutReview)

@@ -1,3 +1,4 @@
+import {unfollowSection} from './follows'
 import {Hono} from 'hono'
 import {bodyLimit} from 'hono/body-limit'
 import {shell} from '../public-site/shell'
@@ -58,4 +59,10 @@ portalApi.on(['POST','PUT'],'/:projectId/preferences',async c=>{
  if(isPortalForm(c)){body.surveyEmails=body.surveyEmails==='true';body.updateEmails=body.updateEmails==='true'}
  const result=await savePortalPreferences(c.env,identity,body)
  return isPortalForm(c)?c.redirect(`/portal/${encodeURIComponent(identity.actor.projectId)}/preferences?saved=1`,303):c.json(result)
+})
+
+portalApi.post('/:projectId/preferences/sections/:id/unfollow',async c=>{
+ const identity=await access(c)
+ await unfollowSection(c.env,identity,c.req.param('id'))
+ return isPortalForm(c)?c.redirect('/portal/'+encodeURIComponent(identity.actor.projectId)+'/preferences?saved=1',303):c.json({following:false})
 })

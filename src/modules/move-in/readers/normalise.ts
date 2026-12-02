@@ -1,3 +1,7 @@
+import {articleTranslations} from './zendesk-translations'
+import {zendeskHelp} from './zendesk-help'
+import {emailKey} from '../contact-keys'
+import {zendeskContactProfile} from './zendesk-people'
 import {prepareMailbox} from './mailbox-mapping'
 import {noRequesterId} from '../../customers/no-requester'
 import {importedPriority,importedAssignee} from '../ticket-import'
@@ -28,7 +32,14 @@ export function withDerivedRecords(source:SourceBundle,vendor:Vendor):SourceBund
  const seen=new Set<string>(),added:SourceRecord[]=[]
  for(const record of source.records.filter(r=>['ticket','conversation'].includes(r.kind)||vendor==='helpscout'&&r.kind==='tag'||vendor==='zendesk'&&['macro','trigger','automation'].includes(r.kind)))for(const name of vendor==='zendesk'&&['macro','trigger','automation'].includes(record.kind)?configurationTags(record):tags(record)){if(name.trim().length>80){source.diagnostics.push({severity:'error',code:'tag_name_limit',message:'Tag names longer than 80 characters are not imported',location:record.location});continue}const key=tagKey(name);if(seen.has(key))continue;if(source.records.length+added.length>=LIMITS.records)throw new Error('export_record_limit');seen.add(key);added.push(sourceRecord(vendor,'tag-name',key,{name:name.trim()},record.location.artifact,record.artifactHash,record.location.row??1,`${record.location.pointer??''}/tags`))}
  if(vendor==='zendesk')added.push(...staffRequesters(source.records,source.records.length+added.length))
- return {...source,records:[...added,...source.records].sort((a,b)=>rank(a.kind)-rank(b.kind))}
+ const sorted=[...added,...source.records].sort((a,b)=>rank(a.kind)-rank(b.kind))
+ if(vendor==='zendesk'){
+  const sections=sorted.filter(r=>r.kind==='section'),help=zendeskHelp(sorted,'')
+  const depths=new Map(sections.map(r=>{try{return [r,help.path('section',r.payload as any).length] as const}catch{return [r,0] as const}}))
+  const ordered=sections.sort((a,b)=>depths.get(a)!-depths.get(b)!)
+  return {...source,records:[...sorted.filter(r=>rank(r.kind)<4),...ordered,...sorted.filter(r=>rank(r.kind)>=4&&r.kind!=='section')]}
+ }
+ return {...source,records:sorted}
 }
 const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:4
 export async function prepareMapping(input:MappingInput):Promise<PreparedMapping> {
@@ -38,6 +49,14 @@ export async function prepareMapping(input:MappingInput):Promise<PreparedMapping
 async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
  const {projectId,actorId,vendor,source,tagIds}=input,result:PreparedMapping={known:new Set(),effects:new Map(),rejections:new Map(),omissions:new Map()}
  const records=new Map(source.records.map(r=>[recordKey(r),r])),id=(kind:string,source:string)=>nativeId(projectId,vendor,kind,source)
+ const help=vendor==='zendesk'?zendeskHelp(source.records,projectId):null
+ const translations=new Map<string,SourceRecord[]>()
+ for(const row of source.records.filter(r=>r.kind==='translation'&&vendor==='zendesk')){
+  const p=row.payload as any
+  if(input.conflicts?.has(recordKey(row))||String(p.source_type).toLowerCase()!=='article')continue
+  const key=String(p.source_id),list=translations.get(key)??[]
+  list.push(row);translations.set(key,list)
+ }
  const author=(value:any)=>{if(vendor==='zendesk'){if(systemAuthor(value))return {id:String(value),name:null,role:'system'};const sid=sourceId(value,vendor),user=records.get(`user/${sid}`)?.payload as any;if(!user||!['end-user','agent','admin'].includes(user.role))throw new Error('comment_author_role_missing');return {id:sid,name:typeof user.name==='string'?user.name:null,role:user.role==='end-user'?'contact':'operator'}}
   if(!object(value))throw new Error('author_missing');const sid=sourceId(value.id,vendor),kind=value.type
   const role=['contact','user','lead'].includes(kind)?'contact':['admin','teammate','team'].includes(kind)?'operator':['bot','campaign','system'].includes(kind)?'system':null
@@ -46,7 +65,12 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
   for(const issue of issues)source.diagnostics.push({severity:'warning',code:issue.code,message:shapeReason(issue),kind:record.kind,sourceId:record.sourceId,location:{...record.location,pointer:`${record.location.pointer??''}${vendor==='zendesk'?((record as SourceRecord&{payloadPrefix?:string}).payloadPrefix??`/${record.kind}`):''}${issue.path}`}})
   try{if(tags(record).some(name=>name.trim().length>80))throw new Error('tag_name_limit');let kind:string,tables:NativeValue['tables']={},target:string
    const configuration=vendor==='zendesk'?zendeskFields(record,projectId,records,omissions)??zendeskConfiguration(record,projectId,actorId,records,tagIds,omissions):null
-   if(configuration){kind=configuration.kind;target=configuration.target;Object.assign(tables,configuration.tables)}
+   if(help&&['category','section'].includes(record.kind)){
+    if(record.kind==='section'&&!records.has('category/'+p.category_id)){
+     result.effects.set(key,[]);result.omissions.set(key,[...omissions,'category_unavailable']);continue
+    }
+    const container=help.container(record);kind=container.kind;target=container.target;Object.assign(tables,container.tables)
+   }else if(configuration){kind=configuration.kind;target=configuration.target;Object.assign(tables,configuration.tables)}
    else if(record.kind==='tag-name'){kind='tag';target=tagIds.get(record.sourceId)??id('tag',record.sourceId);if(tagIds.has(record.sourceId)){result.omissions.set(key,['existing_workspace_tag_reused']);result.effects.set(key,[]);continue}tables.workspace_tags=[{id:target,project_id:projectId,name:p.name,normalized_name:record.sourceId}]}
    else if(vendor==='zendesk'&&record.kind==='user'||vendor==='intercom'&&record.kind==='contact'){
     if(vendor==='zendesk'){text(p.name,'contact_name_required',500);time(p.created_at,'iso')}
@@ -56,7 +80,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     // email, matched by external id; it can never be mailed. The source value stays in custody.
     const address=email(p.email);if(!address&&vendor!=='zendesk')throw new Error('contact_email_missing_or_invalid')
     if(!address)omissions.push(typeof p.email==='string'&&p.email.trim()?'contact_email_invalid_imported_without_email':'contact_imported_without_email')
-    kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:time(p.created_at,vendor==='zendesk'?'iso':'unix'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...(vendor==='zendesk'&&typeof p.phone==='string'&&p.phone.trim()&&p.phone.length<=320?{phone:p.phone}:{})})}]
+    kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:time(p.created_at,vendor==='zendesk'?'iso':'unix'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...(vendor==='zendesk'?zendeskContactProfile(p,omissions):{})})}]
     tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]
     if(p.custom_attributes||p.user_fields)omissions.push('custom_fields_retained_in_original_only')
     if(p.external_id!=null)omissions.push('external_identity_retained_in_original_only')
@@ -97,7 +121,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
      for(const part of p.conversation_parts.conversation_parts){if(!object(part))throw new Error('conversation_part_invalid');if(!['comment','note'].includes(part.part_type)){omissions.push(`unsupported_part_type:${typeof part.part_type==='string'?part.part_type:'malformed'}`);continue}await add(part,sourceId(part.id,vendor),part.body,part.part_type==='comment',time(part.created_at,'unix'),author(part.author),part.created_at,'source')}
      if(array(p.source.attachments).length||p.conversation_parts.conversation_parts.some((v:any)=>array(v.attachments).length))omissions.push('attachments_metadata_retained_bytes_not_imported')
     }
-    rows.sort((a,b)=>a.created_at-b.created_at||a.local_id.localeCompare(b.local_id));rows.forEach((row,index)=>{row.revision=index+1})
+    rows.sort((a,b)=>a.created_at-b.created_at||(vendor==='zendesk'?0:a.local_id.localeCompare(b.local_id)));rows.forEach((row,index)=>{row.revision=index+1})
     const resolved=['closed','solved'].includes(state)?closedAt([],p.updated_at,omissions,vendor==='zendesk'?'iso':'unix'):null
     tables.conversations=[{id:target,project_id:projectId,contact_id:missingRequester?noRequesterId(projectId):id('contact',contactSource!),...(missingRequester?{submitter_id:'system',submitter_type:'system'}:{}),revision:rows.length,last_message_id:rows.at(-1)?.id??null,assigned_to:vendor==='zendesk'?importedAssignee(p.assignee_id,input.agentIds,omissions,p._assignee_refusal):null,...(vendor==='zendesk'?{priority:importedPriority(p.priority,omissions)}:{}),resolved_at:resolved,created_at:created,updated_at:updated}]
     tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor,source_id:record.sourceId,subject:typeof p.subject==='string'?p.subject:typeof p.title==='string'?p.title:typeof p.source?.subject==='string'?p.source.subject:'',source_state:state,source_channel:vendor==='zendesk'?(p.via?.channel??'unknown'):p.channel.initial}]
@@ -121,6 +145,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
    }else if(record.kind==='macro'){
     kind='macro';target=id(kind,record.sourceId);let body:string,title:string,created:number,updated:number
     if(vendor==='zendesk'){
+     if(p.active!==undefined&&typeof p.active!=='boolean')throw new Error('macro_active_invalid')
      if(p.restriction!=null)throw new Error('restricted_macro_not_imported')
      if(!Array.isArray(p.actions))throw new Error('macro_actions_required')
      const replies=p.actions.filter((a:any)=>['comment_value','comment_value_html'].includes(a.field));if(replies.length!==1)throw new Error('one_macro_reply_required')
@@ -139,6 +164,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(/<[a-z][^>]*>/i.test(body))body=await htmlToMarkdown(body)
     if(vendor!=='zendesk'&&/\{\{|\{%/.test(body))throw new Error('macro_placeholders_not_supported')
     tables.macros=[{id:target,project_id:projectId,title,content:body,created_by:actorId,created_at:created,updated_at:updated}]
+    if(vendor==='zendesk'&&p.active===false)tables.macro_heads=[{macro_id:target,version:1,archived_at:updated,archived_by:null}]
     if(vendor==='zendesk')tables.macro_versions=[{macro_id:target,project_id:projectId,version:1,title,content:body,actions_json:JSON.stringify(zendeskMacroActions(p.actions,new Map([...array(source.records).filter(r=>r.kind==='tag-name').map(r=>[r.sourceId,id('tag',r.sourceId)] as [string,string]),...tagIds]),omissions)),scope_json:JSON.stringify({visibility:'shared',roles:[],groups:[],brands:[]}),created_by:actorId,created_at:updated}]
    }else if(record.kind==='article'){
     kind='article';target=id(kind,record.sourceId);let status:string
@@ -156,11 +182,23 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     }else{if(!['draft','published'].includes(p.state))throw new Error('article_publication_required');if(p.audience!=null||p.audience_rules!=null)throw new Error('restricted_article_not_imported');status=p.state}
     time(p.created_at,vendor==='zendesk'?'iso':'unix');const updated=time(p.updated_at,vendor==='zendesk'?'iso':'unix')
     tables.knowledge_articles=[{id:target,project_id:projectId,category_id:null,slug:`import-${vendor}-${record.sourceId.replace(/[^a-zA-Z0-9-]/g,'-')}-${target.slice(-8)}`,title:text(p.title,'article_title_required'),content:vendor==='intercom'&&typeof p.body_markdown==='string'?text(p.body_markdown,'article_body_required'):await htmlToMarkdown(text(p.body,'article_body_required')),summary:'',status,updated_at:updated,position:0,source_revision:1,source_incarnation:crypto.randomUUID()}]
-    if(p.translated_content||p.section_id||p.parent_id||p.tags||p.scheduled_publish_at||p.scheduled_unpublish_at||p.ai_agent_availability)omissions.push('article_structure_or_translations_retained_in_original_only')
+    if(help){
+     const row=tables.knowledge_articles[0];row.category_id=help.placement(p,omissions)
+     const localized=translations.get(record.sourceId)
+     if(localized){
+      tables.knowledge_translations=await articleTranslations(localized,row,p.source_locale??p.locale,omissions)
+      for(const tr of tables.knowledge_translations){tr.source_version=row.source_incarnation+':'+row.source_revision;tr.published_source_version=tr.published_json?tr.source_version:null}
+     }
+     if(row.category_id)tables.knowledge_article_categories=[{article_id:target,category_id:row.category_id}]
+     if(p.position!=null){if(!Number.isSafeInteger(p.position)||p.position<0)throw new Error('help_position_invalid');row.position=p.position}
+    }
+    if(p.translated_content||p.parent_id||p.tags||p.scheduled_publish_at||p.scheduled_unpublish_at||p.ai_agent_availability)omissions.push('article_structure_or_translations_retained_in_original_only')
+   }else if(help&&record.kind==='translation'){
+    result.effects.set(key,[]);result.omissions.set(key,[...omissions,String(p.source_type).toLowerCase()==='article'&&records.has('article/'+p.source_id)?'translation_follows_parent_article_decision:'+p.source_id:'translation_parent_unsupported_or_missing']);continue
    }else{result.effects.set(key,[]);result.omissions.set(key,[`unsupported_record_kind:${record.kind}`]);continue}
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,vendor,record,tables.conversations[0].created_at)
    const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions):undefined
-   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&Array.isArray(p._offline_provenance)?{packedProvenance:p._offline_provenance}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
+   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&Array.isArray(p._offline_provenance)?{packedProvenance:p._offline_provenance}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
    if(nativeStatementCount(kind,value)>LIMITS.nativeStatements)throw new Error('native_record_statement_limit');result.effects.set(key,[{targetKind:kind,targetId:target,value:completeNativeValue(kind,value) as any}]);if(omissions.length)result.omissions.set(key,omissions)
   }catch(error){result.rejections.set(key,error instanceof Error?error.message:'record_mapping_failed');result.effects.set(key,[]);if(omissions.length)result.omissions.set(key,omissions)}
  }

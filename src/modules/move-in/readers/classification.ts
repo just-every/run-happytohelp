@@ -11,7 +11,7 @@ export class RecordStructureError extends Error {
 // responses are accepted. A collection name supplies the type, never a guess
 // from object contents or a filename. Comment/history pages still need packing
 // with explicit ticket IDs because those endpoints omit the parent ticket ID.
-export const zendeskCollections=new Map(Object.entries({tickets:'ticket',users:'user',organizations:'organization',groups:'group',ticket_fields:'ticket_field',ticket_forms:'ticket_form',macros:'macro',views:'view',triggers:'trigger',automations:'automation',sla_policies:'sla_policy',articles:'article',sections:'section',identities:'identity',organization_memberships:'organization_membership',group_memberships:'group_membership',satisfaction_ratings:'satisfaction_rating',tags:'tag'}))
+export const zendeskCollections=new Map(Object.entries({tickets:'ticket',users:'user',organizations:'organization',groups:'group',ticket_fields:'ticket_field',ticket_forms:'ticket_form',macros:'macro',views:'view',triggers:'trigger',automations:'automation',sla_policies:'sla_policy',articles:'article',sections:'section',categories:'category',translations:'translation',subscriptions:'subscription',identities:'identity',organization_memberships:'organization_membership',group_memberships:'group_membership',satisfaction_ratings:'satisfaction_rating',tags:'tag'}))
 export const collectionNames=new Set(['contacts','conversations','data','articles','macros'])
 const identifiedKinds={zendesk:new Set(['user','ticket','macro','article','tag']),freshdesk:new Set(['contact','agent','ticket','canned_response']),intercom:new Set(['contact','user','lead','conversation','macro','article','tag','tag-name'])}
 export function recordSourceId(kind:string,payload:Record<string,any>,vendor:Vendor):string {

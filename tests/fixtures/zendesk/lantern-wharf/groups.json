@@ -1,0 +1,31 @@
+{
+  "groups": [
+    {
+      "id": 31,
+      "name": "Dock support",
+      "deleted": false,
+      "default": true,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 32,
+      "name": "Bench engineers",
+      "deleted": false,
+      "default": false,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 33,
+      "name": "Dispatch",
+      "deleted": false,
+      "default": false,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    }
+  ],
+  "next_page": null,
+  "previous_page": null,
+  "count": 3
+}

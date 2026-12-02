@@ -10,7 +10,9 @@ import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run} from '..
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */
-export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared:()=>void=()=>{}){
+export type BusinessImportVendor = 'zendesk' | 'helpscout'
+
+export function businessImportSource(env:Env,projectId:string,ownerId:string,vendor:BusinessImportVendor,onPrepared:()=>void=()=>{}){
  let prepared:PreparedMapping|undefined,refusal:string|undefined
  const source:ImportDoorRawSource={format:'raw',mapping:{version:MAPPING_VERSION,map(record){
   if(!prepared)throw new Error('move_in_mapping_not_prepared')
@@ -19,9 +21,9 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
   return result
  }},async readRaw(upload,limits){
   try{
-   const indexed=await uploadIdentities(projectId,'zendesk',upload.name,upload.bytes)
+   const indexed=await uploadIdentities(projectId,vendor,upload.name,upload.bytes)
    if(await erasedUpload(env,projectId,indexed.links)||!indexed.complete&&await env.DB.prepare('SELECT 1 FROM move_in_erased_identities WHERE project_id=? LIMIT 1').bind(projectId).first())throw new Error('source_erased')
-   if(await env.DB.prepare("SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor='zendesk' AND state='erased' AND identity_audited<>1 LIMIT 1").bind(projectId).first())throw new Error('source_erased')
+   if(await env.DB.prepare("SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor=? AND state='erased' AND identity_audited<>1 LIMIT 1").bind(projectId,vendor).first())throw new Error('source_erased')
    // This reader runs only after Base consumes the valid grant. Reconcile a
    // bounded contact-key page here, never from the pre-nonce source resolver.
    const stale=(await env.DB.prepare('SELECT k.contact_id,c.email FROM move_in_contact_keys k JOIN contacts c ON c.id=k.contact_id AND c.project_id=k.project_id WHERE k.project_id=? AND k.email_digest IS NULL ORDER BY k.contact_id LIMIT 101').bind(projectId).all<{contact_id:string;email:string}>()).results
@@ -36,9 +38,9 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
    const bundle:SourceBundle={records:[],artifacts:[],diagnostics:[]};let cursor=0,positions=0,bytes=0
    do{const chunk=await archiveChunk(upload.name,upload.bytes,cursor)
     for(const file of chunk.files){bytes+=file.bytes.length;if(bytes>Math.min(LIMITS.expandedBytes,limits.maxBytes))throw new Error('source_byte_limit')
-     const index=indexFile(file,'zendesk',Math.min(LIMITS.records,limits.maxRecords)-positions);positions+=index.length
+     const index=indexFile(file,vendor,Math.min(LIMITS.records,limits.maxRecords)-positions);positions+=index.length
      if(positions>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
-     for(const item of parseFile(file,'zendesk',0,LIMITS.records,index)){
+     for(const item of parseFile(file,vendor,0,LIMITS.records,index)){
       if(item.diagnostic&&!item.record)throw new Error(item.diagnostic.code)
       if(item.record)bundle.records.push(item.record)
       if(item.diagnostic)bundle.diagnostics.push(item.diagnostic)
@@ -48,10 +50,20 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
     if(chunk.done)break;cursor=chunk.next
    }while(true)
    // Shared collision and ownership passes use only the server-bound workspace.
-   const run={project_id:projectId,actor_id:ownerId,vendor:'zendesk'} as Run
-   const result=await prepareBundle(env,run,bundle);prepared=result.prepared;onPrepared()
-   if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
-   return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))
+   const run={project_id:projectId,actor_id:ownerId,vendor} as Run
+   // Plan Help Scout against one copy of each response. The kit still sees all
+   // supplied positions so it can count repeated copies and refuse conflicts.
+   const copies=new Map<string,SourceRecord[]>()
+   if(vendor==='helpscout')for(const record of bundle.records){
+    const key=recordKey(record),prior=copies.get(key)
+    if(prior)prior.push(record)
+    else copies.set(key,[record])
+   }
+   const unique=vendor==='helpscout'?{...bundle,records:[...copies.values()].map(records=>records[0])}:bundle
+   const result=await prepareBundle(env,run,unique);prepared=result.prepared;onPrepared()
+   const records=result.source.records.flatMap(record=>copies.get(recordKey(record))??[record])
+   if(records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
+   return records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))
   }catch(error){refusal=error instanceof Error?error.message:'move_in_source_refused';throw error}
  }}
  return {source,get refusal(){return refusal}}

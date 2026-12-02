@@ -635,7 +635,7 @@ schema; it does not expose new streaming or staging import workflows.
 
 ## Help Scout Inbox v2 and Docs v1
 
-Choose **Help Scout Inbox v2 + Docs v1** in Move in. Upload unmodified API response
+Help Scout's [reporting exports](https://docs.helpscout.com/article/466-data-export-options) omit thread bodies. For a move, gather the documented Inbox and Docs API response bodies using GET requests and keep the file private. The agent can use the Business import endpoint with namespace `helpscout`. In the workspace, choose **Help Scout Inbox v2 + Docs v1** in Move in. Upload unmodified API response
 bodies in a JSON file, a JSON array, one response per JSONL line, or a ZIP of those
 files. A convenience JSON object may group responses as
 `{"responses":[...],"articleDrafts":[...]}`. The `articleDrafts` group holds the
@@ -652,7 +652,13 @@ Inbox accepts [v2 conversation lists and direct conversation details](https://de
 [per-conversation thread-list responses](https://developer.helpscout.com/mailbox-api/endpoints/conversations/threads/list/).
 HAL lists use `_embedded`, `page` and `_links`. Fetch conversations with the
 intended mailbox and `status=all`, retain every page and its scope, and include
-customer details with `_embedded.emails[].value`. One customer email is required
+customer details with `_embedded.emails[].value`. Include the complete
+[Inbox v2 users list](https://developer.helpscout.com/mailbox-api/endpoints/users/list/)
+to reconcile the staff roster by source ID. This endpoint includes pending
+invitations and supplies neither portable credentials nor proof of native sign-in
+authority. The receipt reports roster records individually. Existing
+HappyToHelp account access remains effective. The import creates no invitations,
+login factors or memberships and sends no messages. One customer email is required
 for a native contact; additional emails are identity-indexed but an ambiguous
 native contact is rejected. Inline `primaryCustomer.email` alone is not a
 customer detail. Staff authors never create users, memberships or assignments.
@@ -671,8 +677,7 @@ Published customer messages and replies become native messages; published
 `type:note` threads become private notes. `draft`, `bounced`, `hidden`, `review`
 and `underreview` threads are explicitly omitted from native sent history.
 Unknown states and unsupported public thread kinds reject the conversation;
-line-item events remain metadata. Attachments retain metadata, not downloaded
-bytes. A thread's `savedReplyId` is only a reference: this format does **not**
+line-item events remain metadata. The receipt lists every attachment ID whose bytes were absent, including attachments on private notes. File upload makes no request to Help Scout. A thread's `savedReplyId` is only a reference: this format does **not**
 claim to import saved replies. Unsupported fields and records appear in review.
 
 Docs accepts [collection](https://developer.helpscout.com/docs-api/collections/list/)
@@ -681,13 +686,17 @@ responses `{collections|categories:{page,pages,count,items}}`, abbreviated artic
 lists, and [article details](https://developer.helpscout.com/docs-api/articles/get/)
 `{article:{...}}`. Exhaust each list's pages; counts and IDs must reconcile.
 Collect article lists by collection to avoid overlapping category inventories.
-A list summary without `text` is metadata only; include each article's body
-detail, collection and every referenced category. Collections become native root
+A list summary without `text` needs its corresponding article body; the
+Business receipt lists summary-only articles by ID. Include each body,
+collection and every referenced category. When the API returns `updatedAt: null`,
+the native article uses its source creation time and the preview reports that
+choice. Collections become native root
 categories, their categories become children, and article/category links are
 preserved. Site IDs, provider sorting options and other unrepresented fields
 remain source provenance. Explicit private ancestry becomes unpublished native
-categories and draft articles. Missing/unknown visibility or status rejects
-publication. `notpublished` stays draft. Because a Docs detail body does not
+categories and draft articles. Require explicit category and collection visibility from the source. A category
+response without it cannot establish a public article's audience. Missing or
+unknown visibility or publication status is reported. `notpublished` stays draft. Because a Docs detail body does not
 identify the request's `draft` flag, `hasDraft:true` is ambiguous and is imported
 only as a draft, even when its status says `published`. Keep separately fetched
 draft bodies in `articleDrafts`; they never enter the public help center.
@@ -770,12 +779,23 @@ Actual Business linkage and platform-minted grants remain externally unqualified
 
 Business uses Base's ES256, action-bound, single-use grants at
 `POST /api/rer/import/{uploads,plan,apply,status,reconcile,undo,cancel,archive,restore-check}`.
-Only `zendesk` is accepted. Upload one complete documented offline NDJSON or ZIP
-bundle inside the existing 2 MiB, 5,000-record and 128 KiB-per-ticket limits.
+Use `zendesk` for a documented offline bundle or `helpscout` for the
+[Help Scout Inbox v2 and Docs v1 file](#help-scout-inbox-v2-and-docs-v1). Upload
+one complete bundle within the 2 MiB, 5,000-record and 128 KiB-per-record
+limits.
 The preview reports source counts by kind and the exact bundle digest and
 review fingerprint. Apply requires that reviewed fingerprint and Business's
 opaque agent-policy approval record. The approval does not represent an owner
-click. Imports retain historical messages and private notes, send nothing, grant
+click. The Help Scout plan includes `entities` with expected counts and
+source IDs and reasons for omitted records, including nested threads and
+attachments. After apply completes, `reconcile` checks the native objects
+against the approved snapshot and returns `entities` with the verified counts.
+Exact file repeats return the same plan and complete without new native writes.
+The plan reports identical repeated response pages in its duplicate count.
+Conflicting payloads for the same source ID require a corrected export.
+The [synthetic Juniper fixture](../tests/fixtures/helpscout-move-in/juniper-field-supply.jsonl)
+is generated with `node tests/fixtures/helpscout-move-in/generate.mjs` and
+exercised through the seed's signed grant, native owner and customer APIs. Imports retain historical messages and private notes, send nothing, grant
 historical staff no access, and stay excluded from Reports. Strict undo preserves
 native edits by refusing a conflicting reversal.
 

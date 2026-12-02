@@ -228,9 +228,9 @@ function matchesOwnedSet(rows:TargetRow[],destination:string):D1Sql[]{
   const owned=rows.filter(row=>row.targetKind===kind).sort((a,b)=>a.targetId.localeCompare(b.targetId)),ids=JSON.stringify(owned.map(row=>row.targetId))
   guards.push({sql:'(SELECT COUNT(*) FROM move_in_origins WHERE project_id=? AND target_kind=?)=?',params:[destination,kind,owned.length]})
   if(!owned.length)continue
-  // Origin JSON is parsed by list; compare canonical JSON in SQL as well as
-  // revisions, so textual whitespace cannot hide a value change.
-  guards.push({sql:`NOT EXISTS(SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS(SELECT 1 FROM move_in_origins o WHERE o.project_id=? AND o.target_kind=? AND o.target_id=json_extract(expected.value,'$.id') AND o.revision=json_extract(expected.value,'$.revision') AND json(o.source_json)=json(json_extract(expected.value,'$.source'))))`,params:[JSON.stringify(owned.map(row=>({id:row.targetId,revision:row.revision,source:(row.value as unknown as NativeValue).source}))),destination,kind]})
+  // Pass the serialized source as a string so JSON extraction decodes Unicode
+  // escapes before comparing it with the stored JSON representation.
+  guards.push({sql:`NOT EXISTS(SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS(SELECT 1 FROM move_in_origins o WHERE o.project_id=? AND o.target_kind=? AND o.target_id=json_extract(expected.value,'$.id') AND o.revision=json_extract(expected.value,'$.revision') AND json(o.source_json)=json(json_extract(expected.value,'$.source'))))`,params:[JSON.stringify(owned.map(row=>({id:row.targetId,revision:row.revision,source:JSON.stringify((row.value as unknown as NativeValue).source)}))),destination,kind]})
   for(const t of definitions(kind)){
    const expectedRows=owned.flatMap(row=>(row.value as unknown as NativeValue).tables[t.name]??[]).map(row=>t.columns.map(column=>row[column]??null))
    // Compare a sorted multiset of JSON arrays, preserving NULL, numeric types,

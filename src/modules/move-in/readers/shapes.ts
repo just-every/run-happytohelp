@@ -58,7 +58,7 @@ export const recordShapes:Record<string,Shape>={
  'intercom/$envelope':record({type:string,kind:string,total_count:integer,pages:nullable(record({}))})
 }
 Object.assign(recordShapes,helpScoutShapes({record,array,nullable,string,integer,id,reference,opaque,boolean}),freshdeskShapes({record,array,nullable,string,integer,id,reference,opaque,boolean}))
-for(const [plural,singular] of Object.entries({organizations:'organization',conversations:'conversation',customers:'contact',tags:'tag'}))recordShapes[`helpscout/inbox-list:${plural}`]=record({_embedded:record({[plural]:array(recordShapes[`helpscout/${singular}`])}),page:recordShapes['helpscout/$page'].fields!.value,_links:recordShapes['helpscout/$links'].fields!.value})
+for(const [plural,singular] of Object.entries({organizations:'organization',conversations:'conversation',customers:'contact',users:'staff',tags:'tag'}))recordShapes[`helpscout/inbox-list:${plural}`]=record({_embedded:record({[plural]:array(recordShapes[`helpscout/${singular}`])}),page:recordShapes['helpscout/$page'].fields!.value,_links:recordShapes['helpscout/$links'].fields!.value})
 for(const [plural,singular] of Object.entries({collections:'collection',categories:'category',articles:'article-ref'}))recordShapes[`helpscout/docs-list:${plural}`]=record({page:integer,pages:integer,count:integer,items:array(recordShapes[`helpscout/${singular}`])})
 const packedProvenance=record({file:string,sha256:string,row:integer,pointer:string},['file','sha256','row','pointer'])
 for(const kind of ['user','organization','ticket_field'])recordShapes[`zendesk/${kind}`].fields!._offline_provenance=array(packedProvenance)
@@ -130,6 +130,7 @@ export function auditShape(vendor:Vendor,kind:string,payload:unknown,nodeLimit:n
   else if(schema.reference)result.references.push(value)
  }
  visit(payload,shape,'');if(vendor==='helpscout'&&kind==='contact'&&object(payload)&&Array.isArray(payload._embedded?.emails))for(const entry of payload._embedded.emails)if(object(entry)&&typeof entry.value==='string')result.people.push({id:payload.id,email:entry.value})
+ if(vendor==='helpscout'&&kind==='staff'&&object(payload)&&Array.isArray(payload.alternateEmails))for(const email of payload.alternateEmails)if(typeof email==='string')result.people.push({id:payload.id,type:payload.type,email})
  // A Freshdesk contact's other addresses are aliases of the same person for erasure.
  if(vendor==='freshdesk'&&object(payload)&&(kind==='contact'&&Array.isArray(payload.other_emails)||kind==='agent'&&object(payload.contact)))for(const email of kind==='contact'?payload.other_emails:[payload.contact.email])if(typeof email==='string')result.people.push({id:payload.id,email})
  return result

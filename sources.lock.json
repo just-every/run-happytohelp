@@ -14021,7 +14021,7 @@
       "executable": false
     },
     "src/ui/native/pages/move-in-reasons.js": {
-      "sha256": "37c768089c58718071d64a67939d62499ef5a3956ae6deacbbb3e31c110298b9",
+      "sha256": "623e493b0c1eda6ad58f870883776056aed36043e8dc939edf3993f17222efe4",
       "executable": false
     },
     "src/ui/native/pages/move-in.css": {
@@ -18361,7 +18361,7 @@
       "executable": false
     },
     "tests/move-in/lantern-wharf.mjs": {
-      "sha256": "4dcb21fdfa1aca1b46d6e55451f289906a14414b1f67a448187711635ef4f5a5",
+      "sha256": "0aee959395dfbbc4aadee3ee2041c05934851ee4f152198a3de408bdd42c64db",
       "executable": false
     },
     "tests/move-in/large-undo-fixture.mjs": {

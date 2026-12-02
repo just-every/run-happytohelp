@@ -54,7 +54,7 @@ Human dev/preview output prints `RER_READY http://HOST:P` (IPv6 bracketed,
 no trailing slash) only after the real application health check succeeds. Dev
 then prints a private `RER_OPEN` address. The command does not launch a browser:
 open that address to enter as the real native owner, or the selected `--as`
-persona. Preview prints its own private `RER_OPEN` link for the setup owner.
+persona. Preview prints a private `RER_OWNER_OPEN` link for the setup owner.
 Declared local Cron Triggers report their bounded outcome as `RER_SCHEDULED`
 lines or JSON `scheduled` events.
 
@@ -236,8 +236,8 @@ receipt. Never hash private settings. Missing/corrupt/interrupted output or an
 input change during build invalidates certification. Require ordinary prior
 setup/migrations; missing prerequisites name `pnpm exec rer setup` and exit 3. Preserve
 private bytes/modes, owner, origin overrides and canonical `.wrangler/state`
-D1/R2/KV/DO. Verify health and the owner exchange before announcing readiness. Dev and
-preview each print a private `RER_OPEN` for native owner entry.
+D1/R2/KV/DO. Verify health and the owner exchange before announcing readiness. Dev prints
+`RER_OPEN` and preview prints `RER_OWNER_OPEN` for native owner entry.
 
 Heavy install/build/verify targets, directly documented browser suites and
 indirect/generated scripts use the exported dependency-free Base job queue module.

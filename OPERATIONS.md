@@ -353,7 +353,8 @@ rer signin --environment production --env-file ~/happytohelp-deploy.env
 
 Open the link and select **Confirm** within 15 minutes. It works once and signs
 in the native first owner of the original workspace. Complete any second-factor
-prompt to reach **Setup**. Keep the link out of logs, reports and support messages.
+prompt to reach **Setup**. If the owner has no password, set one while the
+sign-in proof is fresh. Keep the link out of logs, reports and support messages.
 
 To select a workspace owner or a specific member with an owner or admin role,
 use the native command with the same deployment credentials.
@@ -1151,7 +1152,7 @@ private `RER_OPEN` address to enter as the real owner. It exchanges a per-checko
 fragment key for a gate cookie before issuing a native dev session. The key and
 session are required together, and neither the wrapper nor its bindings belongs
 in deployed output. Native passwords, prior accounts, tenant checks and roles
-are retained. Preview serves production output. Its private `RER_OPEN` link
+are retained. Preview serves production output. Its private `RER_OWNER_OPEN` link
 exchanges a single-use grant for the native setup owner's session. The grant
 expires within 15 minutes. For ordinary password sign-in, open `/login`.
 

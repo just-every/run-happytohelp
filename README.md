@@ -217,8 +217,8 @@ without requiring them.
 For the installation's first owner, run `rer signin --environment production`
 from the checkout that deployed it. Open the private link and select **Confirm**
 within 15 minutes. The link works once, and the native account's two-factor
-requirements apply. Locally, open the private `RER_OPEN` address printed by
-`rer preview` or `rer dev`. The Business Setup link at `/signin` opens the
+requirements apply. Locally, open the private `RER_OWNER_OPEN` address printed
+by `rer preview`, or `RER_OPEN` from `rer dev`. The Business Setup link at `/signin` opens the
 regular `/login` form. [Sign in without mail](OPERATIONS.md#sign-in-without-mail).
 `rer deploy --environment NAME --remove --yes`
 removes that environment's created Worker, D1, R2 and queues in one pass,

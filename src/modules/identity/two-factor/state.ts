@@ -1,6 +1,6 @@
 /** How long a proven factor counts as a recent step-up for sensitive actions. */
 export const STEP_UP_MS=15*60*1000
-export type FactorMethod='password'|'email_link'|'totp'|'webauthn'|'recovery'|'installation'
+export type FactorMethod='password'|'email_link'|'owner_link'|'totp'|'webauthn'|'recovery'|'installation'
 export const SECOND_FACTORS:FactorMethod[]=['totp','webauthn','recovery','installation']
 export const POLICY_ROLES=['owner','admin','operator','collaborator'] as const
 

@@ -6,7 +6,7 @@ import {twoFactorJourney} from '../helpers/identity/two-factor.mjs'
 import {twoFactorOutcomesJourney} from '../helpers/identity/two-factor-outcomes.mjs'
 import {emailStepUpJourney} from '../helpers/identity/email-step-up.mjs'
 import {rolesAuditJourney} from '../helpers/identity/roles-audit.mjs'
-import {ownerSigninJourney} from '../helpers/identity/owner-signin.mjs'
+import {hostedOwnerSigninJourney,ownerSigninJourney} from '../helpers/identity/owner-signin.mjs'
 import {mailOffJourney} from '../helpers/identity/mail-off.mjs'
 import {ownerOnlyMailJourney} from '../helpers/identity/owner-only-mail.mjs'
 import {upgradeFenceJourney} from '../helpers/identity/upgrade-fence.mjs'
@@ -19,6 +19,7 @@ test('a new sign-in email takes effect only once its own inbox confirms it, spen
 test('custom roles restrict native and delegated knowledge and ticket actions, and security retention and legal holds preserve accountable history',rolesAuditJourney)
 
 test('a rer owner grant admits only the current native setup owner, once, with native two-factor policy',ownerSigninJourney)
+test('a hosted first owner with no password can use a rer grant to set it without mail',hostedOwnerSigninJourney)
 test('an installation with outbound email off refuses every sign-in mail in words, contacts no provider, and admits an owner through a deploy-credential grant once',mailOffJourney)
 test('with owner-only mail, through their own provider or the platform relay, the configured owner receives a single-use sign-in link while a teammate or stranger gets nothing behind the same answer, and other mail stays off',ownerOnlyMailJourney)
 test('while a knowledge upgrade is pending, setup, sign-in options and the emailed sign-in link answer normally and knowledge stays closed to anyone without a member session',upgradeFenceJourney)

@@ -56,6 +56,12 @@ export function handleOwnerSignin(context){
       .bind(sessionHash,now+86400000,digest,now,now,lifetime),
     db.prepare('UPDATE oa_owner_signins SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)')
       .bind(now,digest,sessionHash),
+    // An owner link is fresh primary proof. Accounts with an enrolled factor
+    // still need to prove it, and this method never proves mailbox control.
+    db.prepare(`INSERT INTO session_factors(token_hash,user_id,method,verified_at)
+      SELECT token_hash,actor_id,'owner_link',? FROM sessions s WHERE s.token_hash=?
+      AND NOT EXISTS(SELECT 1 FROM user_factors WHERE user_id=s.actor_id AND confirmed_at IS NOT NULL)`)
+      .bind(now,sessionHash),
     db.prepare(`INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json)
       SELECT ?,project_id,?,'auth','sign_in.owner_link_accepted','succeeded','user',actor_id,'dashboard','member',actor_id,'{}'
       FROM sessions WHERE token_hash=?`).bind(crypto.randomUUID(),now,sessionHash),

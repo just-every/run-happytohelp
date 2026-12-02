@@ -9,11 +9,13 @@ address after `RER_READY` to enter as the real owner through the checkout's key
 gate. It retains native passwords, sessions, roles and prior owner data. The
 wrapper is excluded from production output.
 
-Preview's private `RER_OPEN` link signs in the native setup owner through
+Preview's private `RER_OWNER_OPEN` link signs in the native setup owner through
 `/auth/owner-signin`. A hosted `rer signin` link uses the same route. GET and
 HEAD only check the grant. A same-origin POST spends it once, within 15 minutes,
 for the original owner and workspace at their current identity revision. The
-native session follows the workspace's two-factor policy. Ordinary sign-in is
+native session follows the workspace's two-factor policy. When no factor is
+enrolled, the grant supplies fresh sign-in proof for the native step-up checks.
+Ordinary sign-in is
 at `/login`, also reachable from the Business's `/signin` link.
 
 After sign-out, a browser that still holds this checkout’s local admission cookie

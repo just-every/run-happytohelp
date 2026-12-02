@@ -3,10 +3,60 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import {applyMigrations,startApp} from '../../journeys/kit/app.mjs'
 import {OWNER_SIGNIN_PATH,OWNER_SIGNIN_SECONDS,ownerSigninDigest} from '../../../src/modules/operator-auth/owner-signin-grant.mjs'
 
+// Match the INSERT ... SELECT used by preview and hosted rer signin.
+async function mintOwnerSignin(db,{created=Date.now(),expires=created+OWNER_SIGNIN_SECONDS*1000}={}){
+ const token=randomBytes(32).toString('base64url')
+ await db.prepare(`INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
+   SELECT ?,?,o.id,o.version,?,? FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.claim_id=o.id
+   WHERE o.role='owner' AND o.status='active' ORDER BY b.claim_id IS NULL,o.created_at,o.id LIMIT 1`)
+  .bind(randomUUID(),await ownerSigninDigest(token),created,expires).run()
+ return token
+}
+
+export async function hostedOwnerSigninJourney(){
+ const email='owner@reed.test',setupToken=randomUUID()
+ const app=await startApp({listen:true,bindings:{OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken}})
+ try{
+  const origin=app.url
+  await app.configure({APP_ORIGIN:origin})
+  assert.equal((await app.request('/auth/bootstrap',{base:origin,body:{token:setupToken},headers:{Origin:origin}})).status,303)
+  assert.equal((await app.ok('/api/identity/sign-in-options')).mailMode,'unavailable')
+  const confirm=token=>app.request(OWNER_SIGNIN_PATH,{base:origin,body:{token},headers:{Origin:origin}})
+  const admitted=await confirm(await mintOwnerSignin(app.db))
+  assert.equal(admitted.status,303)
+  const headers={Cookie:admitted.headers.get('set-cookie').split(';')[0],Origin:origin}
+  const profile=await app.ok('/api/management/profile',{headers})
+  assert.equal(profile.data.has_password,0)
+  assert.equal(profile.data.mailbox_confirmed,false)
+
+  const password=randomBytes(24).toString('base64url'),stale=await mintOwnerSignin(app.db)
+  const installed=await app.call('/api/identity/password',{base:origin,body:{password},headers})
+  assert.equal(installed.status,200,'the hosted first owner can set their first password without mail')
+  assert.equal((await app.call('/api/identity/session',{base:origin,headers})).status,401,'setting a password revokes the old session')
+  assert.equal((await confirm(stale)).status,400,'setting a password retires outstanding owner grants')
+  const login=await app.ok('/api/identity/login',{body:{email,password}})
+  assert.equal(login.actor.role,'owner')
+
+  const another=await app.seedWorkspace('another')
+  await app.sql("INSERT INTO memberships(project_id,user_id,role) VALUES(?,?,'owner')",another.projectId,login.actor.id)
+  const next=await confirm(await mintOwnerSignin(app.db))
+  assert.equal(next.status,303)
+  const nextHeaders={Cookie:next.headers.get('set-cookie').split(';')[0],Origin:origin}
+  const reset=await app.call('/api/identity/password',{base:origin,body:{password,mailboxReset:true},headers:nextHeaders})
+  assert.equal(reset.status,403,'an owner grant does not prove mailbox control')
+  assert.deepEqual(reset.data.methods,['email_link'])
+  const switched=await app.ok('/api/identity/switch-project',{base:origin,body:{projectId:another.projectId},headers:nextHeaders})
+  assert.equal(switched.actor.projectId,another.projectId)
+  const separate=await app.ok('/api/identity/two-factor',{base:origin,token:switched.token})
+  assert.equal(separate.stepUp,false,'the grant does not supply fresh proof in a different workspace')
+  assert.deepEqual(app.requests,[])
+ }finally{await app.close()}
+}
+
 export async function ownerSigninJourney(){
  const email='owner@reed.test',setupToken=randomUUID()
- const migration='350_native_owner_signin.sql'
- const app=await startApp({listen:true,migrate:name=>name!==migration,bindings:{OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken}})
+ const migrations=new Set(['350_native_owner_signin.sql','351_owner_signin_proof.sql'])
+ const app=await startApp({listen:true,migrate:name=>!migrations.has(name),bindings:{OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken}})
  try{
   // Exercise the listener with its real HTTP Host, as a browser and rer do.
   const origin=app.url
@@ -16,17 +66,12 @@ export async function ownerSigninJourney(){
   const other=await app.seedWorkspace('other')
   // Upgrade a populated installation whose oldest account belongs to another workspace.
   await app.sql('UPDATE users SET created_at=0 WHERE id=?',other.users.owner)
-  await applyMigrations(app.db,name=>name===migration)
+  const priorProofs=await app.sql('SELECT * FROM session_factors ORDER BY token_hash')
+  assert.ok(priorProofs.length)
+  await applyMigrations(app.db,name=>migrations.has(name))
+  assert.deepEqual(await app.sql('SELECT * FROM session_factors ORDER BY token_hash'),priorProofs)
   const {db}=app
-  // Use the same INSERT ... SELECT as both the preview exchange and hosted rer signin.
-  async function mint({created=Date.now(),expires=created+OWNER_SIGNIN_SECONDS*1000}={}){
-   const token=randomBytes(32).toString('base64url')
-   await db.prepare(`INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
-     SELECT ?,?,o.id,o.version,?,? FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.claim_id=o.id
-     WHERE o.role='owner' AND o.status='active' ORDER BY b.claim_id IS NULL,o.created_at,o.id LIMIT 1`)
-    .bind(randomUUID(),await ownerSigninDigest(token),created,expires).run()
-   return token
-  }
+  const mint=options=>mintOwnerSignin(db,options)
   const count=async()=>Number((await app.first('SELECT count(*) n FROM sessions')).n)
   const preview=(token,method='GET')=>request(OWNER_SIGNIN_PATH+'?token='+token,{method})
   const confirm=(token,extra={})=>request(OWNER_SIGNIN_PATH,{body:{token},headers:{Origin:origin},...extra})

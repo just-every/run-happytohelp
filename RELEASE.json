@@ -26,6 +26,13 @@
       "buyerSteps": [
         "Back up D1, stop the old Worker and apply this additive migration once in filename order before serving the updated Worker. Keep the native owner, memberships and migration ledger."
       ]
+    },
+    {
+      "id": "351_owner_signin_proof.sql",
+      "summary": "Records recent first-owner sign-in proof without treating it as mailbox or second-factor proof.",
+      "buyerSteps": [
+        "Apply after 350_native_owner_signin.sql, before serving the updated Worker. Existing sign-in proof rows are preserved."
+      ]
     }
   ]
 }

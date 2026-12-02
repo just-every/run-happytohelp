@@ -7,14 +7,17 @@ import {readFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createConnection} from 'node:net';
+import {readOwnedTree} from '@runeditrun/rer/internal/onboarding/process-tree.mjs';
 
-// Cleanup must address only the server PID this journey started. Avoid the
-// CLI stop command, whose registry sweep can recover unrelated checkouts.
+// A foreground rer launcher can start the checkout's server in a child process.
+// Only its verified process tree may supply this journey's control socket.
 export async function stopOwnedServer(child,env=process.env){
  const directory=env.RER_SERVERS_DIR??join(homedir(),'.rer/servers');
  const state=JSON.parse(await readFile(join(directory,'state.json'),'utf8'));
- const record=state.running.find(record=>record.owner.pid===child.pid);
- if(!record)throw Error('Journey server PID has no owned control socket');
+ const owned=new Set((await readOwnedTree(child)).map(process=>process.pid));
+ const matches=state.running.filter(record=>owned.has(record.owner.pid));
+ if(matches.length!==1)throw Error('Expected one owned journey server control socket');
+ const [record]=matches;
  await new Promise((resolve,reject)=>{
   const socket=createConnection(record.control);let reply='';
   socket.setTimeout(35000,()=>socket.destroy(Error('Owned server cleanup timed out')));

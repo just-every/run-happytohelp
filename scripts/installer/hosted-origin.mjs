@@ -10,9 +10,12 @@ export async function hostedDeclaration(root,declaration,value,env){
  const hasOrigin=value!==undefined&&value!=='';
  const mail=Object.fromEntries(publicMailNames.filter(name=>typeof env[name]==='string').map(name=>[name,env[name]]));
  const saved=(await readSettings(root,{file:'.dev.vars'})).values;
+ // A checkout can also deploy a different installation owner. Only carry the saved profile for its own owner.
+ const owner=(env.H2H_SETUP_OWNER_EMAIL||env.OWNER_EMAIL||'').trim().toLowerCase();
+ const sameOwner=owner!==''&&owner===saved.OWNER_EMAIL?.trim().toLowerCase();
  const profile={};
  for(const name of firstRunVariables){
-  const value=env[name]??saved[name];
+  const value=env[name]??(sameOwner?saved[name]:undefined);
   // Local widget origins belong to the checkout. A hosted claim defaults to its own origin.
   if(name==='WIDGET_ORIGIN'&&!env[name]&&value===saved.APP_ORIGIN)continue;
   if(typeof value==='string'&&value.trim())profile[name]=value;

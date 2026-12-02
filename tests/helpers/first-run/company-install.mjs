@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import {randomUUID, webcrypto} from 'node:crypto'
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {hostedDeclaration} from '../../../scripts/installer/hosted-origin.mjs'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {accessToken, autonomousPolicy, policyEnvelope, seconds, signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -58,4 +62,23 @@ export async function companyInstall() {
   assert.equal(allowed.data.result?.isError??false,false)
   assert.equal(allowed.data.result.structuredContent.settings.name,'Harbor Lantern Repairs')
  } finally {await app.close()}
+}
+
+
+export async function hostedProfile() {
+ const root=await mkdtemp(join(tmpdir(),'h2h-hosted-profile-'))
+ try {
+  await writeFile(join(root,'.dev.vars'),'OWNER_EMAIL=mira@harbor.test\nWORKSPACE_NAME=Harbor Repairs\nWELCOME_MESSAGE=Which lantern needs repair?\nAPP_ORIGIN=http://localhost:8788\nWIDGET_ORIGIN=http://localhost:8788\n',{mode:0o600})
+  const profile=async env=>{
+   const file=await hostedDeclaration(root,{},'https://desk.example',env)
+   return JSON.parse(await readFile(join(root,file),'utf8')).vars
+  }
+  const same=await profile({OWNER_EMAIL:'Mira@harbor.test'})
+  assert.equal(same.WORKSPACE_NAME,'Harbor Repairs')
+  assert.equal(same.WELCOME_MESSAGE,'Which lantern needs repair?')
+  assert.equal(same.WIDGET_ORIGIN,undefined)
+  const other=await profile({OWNER_EMAIL:'owner@other.test',WORKSPACE_NAME:'Other Repairs'})
+  assert.equal(other.WORKSPACE_NAME,'Other Repairs')
+  assert.equal(other.WELCOME_MESSAGE,undefined)
+ } finally {await rm(root,{recursive:true,force:true})}
 }

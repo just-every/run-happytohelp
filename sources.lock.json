@@ -4097,7 +4097,7 @@
       "executable": false
     },
     "scripts/installer/hosted-origin.mjs": {
-      "sha256": "351d4d1bec03fe6a9ac410f456bb0db3b59567a6434d405f14f85bb62d9e1590",
+      "sha256": "7c869ea8a3a03a981cd14e797591170c8281415c9f3b800725c66da3e66e1c44",
       "executable": false
     },
     "scripts/installer/hosted-r2.mjs": {
@@ -16993,7 +16993,7 @@
       "executable": false
     },
     "tests/helpers/first-run/company-install.mjs": {
-      "sha256": "ff21e62c1ccb679686a1e4b5b71fe3b58d8f7dfb08ce18036fd1a9b341342322",
+      "sha256": "8e78b1412cf324e4d0b5ae8dfc445b229860c9fe34fe0382d312e5ce51c60d6c",
       "executable": false
     },
     "tests/helpers/first-run/demo.mjs": {
@@ -17981,7 +17981,7 @@
       "executable": false
     },
     "tests/journeys/first-run.mjs": {
-      "sha256": "b3b1477650f9681d042ca0e56faef5a37a1985d7adf75a96f454798523c748c3",
+      "sha256": "4fddfd97384c6fed5b4ae6e81bff5d90c00eb9feeaab7ff64ad31769fa9137aa",
       "executable": false
     },
     "tests/journeys/identity-browser.mjs": {

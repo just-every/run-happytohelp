@@ -303,7 +303,8 @@ globalThis.fetch=async()=>{
 `);
  const dryEnv={OWNER_EMAIL:'owner@dry-run.example.com',EMAIL_PROVIDER:'sendgrid',EMAIL_FROM:'support@dry-run.example.test',EMAIL_API_KEY:'synthetic-happytohelp-1',CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(network).href}`].filter(Boolean).join(' ')};
  for(const credentials of [{},{CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'synthetic-happytohelp-2'}]){
-  const dry=await run(root,['deploy','--dry-run'],0,{env:{...dryEnv,...credentials}});
+  // This journey's setup gives no company content (src/first-run.json), which rer refuses to deploy unless asked to on purpose.
+  const dry=await run(root,['deploy','--dry-run','--allow-seed-defaults'],0,{env:{...dryEnv,...credentials}});
   assert.equal(dry.events.at(-1).ok,true);
   assert.equal(dry.events.at(-1).dryRun,true);assert.equal(dry.events.at(-1).deployed,false);
   assert.equal(dry.events.at(-1).providerChecked,false,'offline validation never claims target readiness');

@@ -2981,11 +2981,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5d2502a0ce3d9d69b389c46255d28d4151c7800fb383c565eebe424ee506e8ce",
+      "sha256": "d9ddba9620c3e1a4761500894d48422b7987cdc837b8f1836ce44093854d05bc",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "9e1688f0445a0d93eb6cb84b278894c8cd0aa44f3c0545fa59c2469c23cd161c",
+      "sha256": "77274bf2cf11436cf6452bfbbd37f9f166e4399047830dfc9e68d212d707fb45",
       "executable": false
     },
     "public/fonts/fonts.css": {
@@ -17417,7 +17417,7 @@
       "executable": false
     },
     "tests/helpers/installer/fresh-install.mjs": {
-      "sha256": "54e0a1ae4f387cca4f0367c87b3b2ffbab61615248aa0e05826c583d354b1dd7",
+      "sha256": "4dd32a33fc86594831b3537846b8f4a0aae2a386488fcc7ff42e85e5c53d0366",
       "executable": false
     },
     "tests/helpers/installer/hosted-export-live.mjs": {
@@ -18045,7 +18045,7 @@
       "executable": false
     },
     "tests/journeys/deploy-nightly.mjs": {
-      "sha256": "d4bd3f1f95361ceab1b359515802de230730d81742158712eb729c92b31a26fd",
+      "sha256": "1c00603d82d2d9040c93d37312fe599035c905dd6d9f114f717fa3dcf2363fd5",
       "executable": false
     },
     "tests/journeys/email.mjs": {

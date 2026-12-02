@@ -1,0 +1,17 @@
+{
+  "categories": [
+    {
+      "id": 71,
+      "name": "Field service",
+      "description": "Care for your instruments",
+      "locale": "en-us",
+      "source_locale": "en-us",
+      "position": 0,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    }
+  ],
+  "next_page": null,
+  "previous_page": null,
+  "count": 1
+}

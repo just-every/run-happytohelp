@@ -1,0 +1,55 @@
+{
+  "translations": [
+    {
+      "id": 151,
+      "source_type": "Article",
+      "source_id": 91,
+      "locale": "fr",
+      "title": "Aligner les repères",
+      "body": "<p>Poser le pied à plat.</p>",
+      "draft": false,
+      "outdated": false,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 152,
+      "source_type": "Article",
+      "source_id": 92,
+      "locale": "fr",
+      "title": "Liste pour l’atelier",
+      "body": "<p>Inspecter le prototype.</p>",
+      "draft": true,
+      "outdated": false,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 153,
+      "source_type": "Article",
+      "source_id": 93,
+      "locale": "fr",
+      "title": "Lire le cadran",
+      "body": "<p>Faire trois lectures.</p>",
+      "draft": false,
+      "outdated": false,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 154,
+      "source_type": "Article",
+      "source_id": 94,
+      "locale": "fr",
+      "title": "Réglages privés",
+      "body": "<p>Séquence partenaire.</p>",
+      "draft": false,
+      "outdated": false,
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    }
+  ],
+  "next_page": null,
+  "previous_page": null,
+  "count": 4
+}

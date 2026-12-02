@@ -13,13 +13,15 @@ const names=(vendor,records)=>`${records.slice(0,3).map(d=>`${recordName(vendor,
 
 /** The plan for one upload: what imports, what needs fixing first, and what stays in the original file. */
 export default function MoveInReview({plan,vendor,state,projectId}){
+ const [staffPage,setStaffPage]=useState(0);
  const [contentsPage,setContentsPage]=useState(0);
- const [page,setPage]=useState(0),decisions=plan.decisions||[],rejected=decisions.filter(d=>d.rejection),importing=decisions.filter(d=>d.targets.length).length,targets=decisions.flatMap(d=>d.targets),kept=keptBehind(decisions),fileNotes=(plan.diagnostics||[]).filter(d=>d.sourceId==null&&d.kind==null);
+ const [page,setPage]=useState(0),decisions=plan.decisions||[],rejected=decisions.filter(d=>d.rejection),importing=decisions.filter(d=>d.targets.length||d.carriedWith).length,targets=decisions.flatMap(d=>d.targets),kept=keptBehind(decisions),fileNotes=(plan.diagnostics||[]).filter(d=>d.sourceId==null&&d.kind==null);
  // A conflicting duplicate is reported where it repeats; show those lines beside the rejected record.
  const repeats=new Map();for(const d of plan.diagnostics||[])if(d.code==='conflicting_duplicate_id'&&d.sourceId!=null){const k=`${d.kind}/${d.sourceId}`;repeats.set(k,[...(repeats.get(k)||[]),d.location])}
  const published=targets.filter(t=>t.kind==='article'&&t.status==='published').length,drafts=targets.filter(t=>t.kind==='article'&&t.status==='draft').length,ready=state==='ready',completed=state==='completed',reversed=state==='undoing'||state==='undone';
  return <>
   {!reversed&&<h3>{ready?'Review before importing':completed?'Import summary':'Planned import summary'}</h3>}
+  {plan.staff?.length>0&&<details><summary>Zendesk staff ({plan.staff.length})</summary><p>Source roles and account status. Workspace access is managed in Team.</p><ul>{plan.staff.slice(staffPage*PAGE,(staffPage+1)*PAGE).map(person=><li key={person.id}>{person.name} · {person.role} · {person.state} (#{person.id})</li>)}</ul>{plan.staff.length>PAGE&&<><button type="button" disabled={staffPage===0} onClick={()=>setStaffPage(staffPage-1)}>Previous staff</button><button type="button" disabled={(staffPage+1)*PAGE>=plan.staff.length} onClick={()=>setStaffPage(staffPage+1)}>Next staff</button></>}</details>}
   <ul>{Object.entries(plan.counts.byKind||{}).map(([kind,count])=><li key={kind}>{kindLabel(kind)}: {count}</li>)}</ul>
   {reversed?<p>The approved plan included {importing} of {decisions.length} source records with native changes. This is the original review; the undo progress above reports what remains.</p>:<p>{importing} of {decisions.length} records {completed?'were':'will be'} imported. {rejected.length?`${rejected.length} ${rejected.length===1?'needs':'need'} fixing first.`:'None need fixing.'}{plan.duplicateRecords>0&&` ${plan.duplicateRecords} repeated ${plan.duplicateRecords===1?'record was':'records were'} counted once.`}{published+drafts>0&&` Articles: ${published} ${completed?(published===1?'was':'were'):'will be'} published, ${drafts} ${completed?'stayed':'will stay'} ${drafts===1?'a draft':'drafts'}.`}</p>}
   <p className="settings-note">Customers are not contacted. People who were staff in {vendorNames[vendor]||'the source'} stay as the authors of their messages and get no access here.{vendor==='intercom'&&' Intercom exports have no time for a conversation’s first message, so it shows the conversation’s start time.'} Your original files are kept privately, including any fields that aren’t imported.</p>
@@ -27,11 +29,11 @@ export default function MoveInReview({plan,vendor,state,projectId}){
    <h4>What stays behind in Zendesk</h4>
    <p>Check these losses before approving. Keeping a field in your private original does not make it a working field here.</p>
    <ul>
-    <li>People: alternate identities, timezone and locale, notes, custom user fields, external IDs and suspended/deleted state. Primary phone numbers are kept; source verification and access are never granted.</li>
-    <li>Tickets: CCs, followers, satisfaction ratings, custom status labels, form/brand links, problem/follow-up links and merge relationships. Merge comments remain history, with separate source and target tickets.</li>
+    <li>People: alternate identities, notes, custom user fields and external IDs stay in the source. Suspended and deleted customers arrive blocked. Staff need existing workspace access.</li>
+    <li>Tickets: CCs, ticket followers, custom status labels, form/brand links, problem/follow-up links and merge relationships. Merge comments remain history, with separate source and target tickets.</li>
     <li>Files and comments: URL-only files have no bytes here. Supplied files keep their visibility. Comment metadata, voice call controls and HTML presentation stay behind; supplied voice/chat transcript text is kept.</li>
     <li>Settings: unsupported field types, additional company memberships, staff group memberships, default routing, view columns/grouping and unsupported macro/rule meaning. Rules arrive as drafts, forms disabled and views personal; SLA policies need calendar review.</li>
-    <li>Knowledge and reports: sections, placement, translations, article authors/locales/labels and source presentation stay behind. Restricted articles are held back. Imported ratings and history never create native surveys, SLA clocks or Reports results.</li>
+    <li>Knowledge and reports: category translations, article author attribution and labels stay behind. Eligible section subscriptions appear in portal Preferences without email delivery. Restricted articles are held back. Imported ratings and history never create native surveys, SLA clocks or Reports results.</li>
    </ul>
    <p><a href="/docs/moving-in#what-comes-across-from-zendesk-and-what-does-not" target="_blank" rel="noreferrer">Read the full Zendesk field ledger</a> and check each record’s notes below.</p>
   </section>}

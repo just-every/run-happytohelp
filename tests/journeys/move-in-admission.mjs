@@ -33,3 +33,8 @@ await test('erase mounted import states, preserve Freshdesk and Intercom replies
 })
 
 await test('import a documented synthetic Zendesk workspace with a field ledger, repeat it through NDJSON and undo exactly',{timeout:480_000},zendeskFidelityJourney)
+
+await test('move Lantern Wharf from its Zendesk account and Help Center files, repeat and undo', {timeout:480_000}, async()=>{
+ const {lanternWharfJourney}=await import('../move-in/lantern-wharf.mjs')
+ await lanternWharfJourney()
+})

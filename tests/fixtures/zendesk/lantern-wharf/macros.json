@@ -1,0 +1,61 @@
+{
+  "macros": [
+    {
+      "id": 61,
+      "title": "Send alignment steps",
+      "active": true,
+      "restriction": null,
+      "actions": [
+        {
+          "field": "comment_value",
+          "value": "Please align the two blue marks."
+        },
+        {
+          "field": "comment_mode_is_public",
+          "value": "true"
+        }
+      ],
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 62,
+      "title": "Bench checklist",
+      "active": true,
+      "restriction": null,
+      "actions": [
+        {
+          "field": "comment_value",
+          "value": "Review the last bench reading."
+        },
+        {
+          "field": "comment_mode_is_public",
+          "value": "false"
+        }
+      ],
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    },
+    {
+      "id": 63,
+      "title": "Retired jig procedure",
+      "active": false,
+      "restriction": null,
+      "actions": [
+        {
+          "field": "comment_value",
+          "value": "Retired fixture. Check the ledger."
+        },
+        {
+          "field": "comment_mode_is_public",
+          "value": "false"
+        }
+      ],
+      "created_at": "2025-10-24T09:00:00Z",
+      "updated_at": "2025-11-08T18:15:00Z"
+    }
+  ],
+  "next_page": null,
+  "previous_page": null,
+  "count": 3
+}

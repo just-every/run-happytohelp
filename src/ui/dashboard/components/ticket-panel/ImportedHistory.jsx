@@ -12,6 +12,7 @@ export default function ImportedHistory({conversation}){
   {busy&&<p role="status">Loading imported history…</p>}
   {error&&<><p role="alert">{error}</p><button type="button" className="btn btn-sm btn-white" onClick={load}>Retry history</button></>}
   {data&&<><p>Metric file: {data.history.metrics}. Audit file: {data.history.audits}. {data.history.events.length} events.</p>
+   {data.history.satisfaction&&<section aria-label="Zendesk satisfaction"><strong>Zendesk satisfaction</strong><p>{data.history.satisfaction.score}</p>{data.history.satisfaction.comment&&<blockquote>{data.history.satisfaction.comment}</blockquote>}{data.history.satisfaction.reason&&<p>{data.history.satisfaction.reason}</p>}</section>}
    {data.history.provenance?.length>0&&<details><summary>Original file locations</summary><ul>{data.history.provenance.map((source,index)=><li key={index} className="text-break">{source.file}, row {source.row}, {source.pointer||'/'}<br/>SHA-256: {source.sha256}</li>)}</ul></details>}
    <ol>{data.history.events.slice(page*10,page*10+10).map(e=><li className="text-break" key={`${e.kind}/${e.id}`}>
     <b>{e.type}</b> — {e.metric||e.field||(e.type==='SlaTargetChange'?'SLA target':'source event')}{!e.understood&&' (unsupported meaning)'}<br/>

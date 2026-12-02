@@ -12,7 +12,7 @@ export function retainNativeConflicts(run:Run,records:SourceRecord[],prepared:Pr
   const key=recordKey(record),reason=prepared.rejections.get(key),claim=claims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))
   if(!claim||claim.source_hash!==record.payloadHash||claim.mapping_version!==MAPPING_VERSION||!['native_target_conflict','article_ancestry_incomplete_or_conflicting'].includes(reason??''))continue
   prepared.retained.set(key,claim)
-  if(!['collection','category'].includes(record.kind)||reason!=='native_target_conflict')continue
+  if(!['collection','category','section'].includes(record.kind)||reason!=='native_target_conflict')continue
   for(const effect of prepared.effects.get(key)??[]){
    if(effect.targetKind!=='category')continue
    const existing=native.get(`category/${effect.targetId}`);if(!existing)continue

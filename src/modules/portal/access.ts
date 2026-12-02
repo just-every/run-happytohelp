@@ -17,7 +17,13 @@ import {portalSameOrigin,portalReturnPath,portalBody,isPortalForm} from './secur
 
 export const portalAccess=new Hono<AppEnv>()
 // A typed widget address and imported address alone are never identity proof.
-const provenContact=mailboxProofSql('ct')
+// Only a live, single-use portal mailbox challenge reaches this match. The
+// reviewed source digest must still match the native contact's address index.
+// This match is private to portal redemption and grants no widget identity.
+const provenContact=`(${mailboxProofSql('ct')} OR EXISTS(
+ SELECT 1 FROM move_in_origins o JOIN move_in_contact_keys k ON k.project_id=o.project_id AND k.contact_id=o.target_id
+ WHERE o.project_id=ct.project_id AND o.target_kind='contact' AND o.target_id=ct.id AND o.vendor='zendesk'
+ AND k.email_digest=json_extract(o.source_json,'$.confirmedMailbox')))`
 portalAccess.post('/:projectId/access/request',async c=>{
  portalSameOrigin(c.req.raw)
  const projectId=c.req.param('projectId'),body=await portalBody(c),email=typeof body.email==='string'?body.email.trim().toLowerCase():''

@@ -55,9 +55,29 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
  counts.input+=invalid.length+duplicates;counts.duplicates+=duplicates;counts.rejected+=invalid.length
  if(invalid.length)counts.byKind['invalid-record']=invalid.length
  decisions.push(...invalid.map(d=>({kind:'invalid-record',location:d.location,rejection:d.code,omissions:[],targets:[]})))
+ // Some API list rows are components of a native record. Distinguish these
+ // from both standalone target writes and items kept only in source custody.
+ if(run.vendor==='zendesk'){
+  const byKey=new Map(source.records.map(record=>[recordKey(record),record]))
+  for(const decision of decisions){
+   if(decision.rejection||!['translation','subscription'].includes(decision.kind))continue
+   const record=byKey.get(recordKey(decision))
+   if(!record)continue
+   const p=record.payload as any,translation=decision.kind==='translation'
+   const parentKey=translation?'article/'+p.source_id:'user/'+p.user_id
+   const parent=prepared.effects.get(parentKey)?.[0]
+   if(!parent||prepared.rejections.has(parentKey))continue
+   const tables=(parent.value as any).tables
+   const included=translation?String(p.source_type).toLowerCase()==='article'&&tables.knowledge_translations?.some((row:any)=>row.locale===p.locale):tables.contacts?.some((ct:any)=>Object.hasOwn(JSON.parse(ct.metadata_json).help_section_follows??{},decision.sourceId))
+   if(included)decision.carriedWith={kind:parent.targetKind,id:parent.targetId}
+  }
+ }
  const [original,...artifacts]=await custodyVersions(env,run,[{key:run.object_key,sha256:run.artifact_hash,size:run.bytes},...JSON.parse(run.files_json).map((file:any)=>({key:file.key,sha256:file.sha256,size:file.size}))])
  const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
- const key=objectKey(run,`review/${manifest.fingerprint}`),report=JSON.stringify({diagnostics,decisions}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
+ const key=objectKey(run,`review/${manifest.fingerprint}`),staff=run.vendor==='zendesk'?source.records.filter(r=>r.kind==='user'&&!prepared.rejections.has(recordKey(r))&&['agent','admin'].includes((r.payload as any).role)).map(r=>{
+  const p=r.payload as any
+  return {id:r.sourceId,name:p.name,role:p.role,state:p.active===false?'Deleted':p.suspended===true?'Suspended':p.active===true&&p.suspended===false?'Active':'Unspecified'}
+ }):[],report=JSON.stringify({diagnostics,decisions,...(staff.length?{staff}:{})}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
  await putPrivateAll(env,run,[...batches.map(child=>child.key),key,reportRef.key],index=>{if(index===batches.length)return canonicalJson(manifest);if(index>batches.length)return report;const {plan,body}=childPlan(records.slice(...ranges[index]));if(plan.fingerprint!==batches[index].fingerprint)throw new Error('review_plan_changed');return body},{httpMetadata:{contentType:'application/json'}})
  await updateRun(env,run,{state:'ready',review_fingerprint:manifest.fingerprint,total:batches.reduce((n,batch)=>n+batch.total,0),plan_json:JSON.stringify({fingerprint:manifest.fingerprint,mappingRevision:MAPPING_REVISION,counts,duplicateRecords:duplicates,report:reportRef}),cursor:0})
 }

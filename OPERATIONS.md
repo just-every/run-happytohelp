@@ -327,6 +327,8 @@ Before moving history or cutting over mail, choose **Email off** in native setup
 rer deploy --environment production --env-file ~/happytohelp-deploy.env
 ```
 
+A deploy with no mail input at all takes this off state, or Run Edit Run's owner-only relay when the deploying computer is connected to a Business (see the installer guide, Outbound email off). A Worker already holding mail someone chose is never switched by a deploy that omits it.
+
 Run a full deploy when changing the provider choice. Off removes existing mail provider credentials, sender configuration and `MAILGUN_WEBHOOK_SIGNING_KEY` from the Worker. Private saved values may remain for later, but are withheld from the deployment. A secret-only update does not override Off. The dry-run makes no outbound requests and lists no mail input as missing for Off; live binding-name verification requires a real deployment.
 
 The installation sends no sign-in links, password resets, invitations, notifications, email replies, test email or surveys. **Setup** and **Email settings** show how to enable it. Owners use their password or the one-time sign-in command below. Imports and work that does not send remain available; incoming Mailgun forwards refuse while its signing key is withheld.

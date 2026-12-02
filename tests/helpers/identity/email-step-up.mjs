@@ -5,7 +5,7 @@ import {startApp,sha} from '../../journeys/kit/app.mjs'
 /** No-password accounts prove their mailbox; a held session can request mail but gains no authority. */
 export async function emailStepUpJourney(){
  const mail=[],app=await startApp({bindings:{APP_ORIGIN:'https://app.example',WORKSPACE_NAME:'Cedar Works',OWNER_NAME:'Installer owner',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-mail-edge-key',EMAIL_FROM:'support@example.test',OWNER_EMAIL:'owner-mailbox@example.test',H2H_SETUP_TOKEN:'synthetic-email-owner-claim'},outbound:async(request)=>{
-  assert.equal(new URL(request.url).host,'api.resend.com');const message=await request.json();if(message.subject==='Confirm your HappyToHelp sign-in')mail.push(message);return Response.json({id:'synthetic-mail-'+mail.length})
+  assert.equal(new URL(request.url).host,'api.resend.com');const message=await request.json();if(/^Confirm your .+ sign-in$/.test(message.subject))mail.push(message);return Response.json({id:'synthetic-mail-'+mail.length})
  }})
  try{
   const displayName='Mara Chen',claimed=await app.request('/auth/bootstrap',{body:{token:'synthetic-email-owner-claim',displayName},headers:{origin:app.origin}});assert.equal(claimed.status,303)

@@ -6,6 +6,7 @@ import { requiredString,id } from '../../platform/db'
 import { sendEmail } from '../integrations/email'
 import { emailMode, emailOffMessage } from '../integrations/email-provider'
 import { recoveryAvailable } from './availability'
+import { installationName } from './installation-name'
 import { clientAddress,enforceRateLimit } from '../../platform/rate-limits'
 export const recovery=new Hono<AppEnv>()
 recovery.post('/forgot-password',async c=>{
@@ -18,7 +19,7 @@ recovery.post('/forgot-password',async c=>{
  await enforceRateLimit(c.env,'verificationMailsPerIpHour',clientAddress(c.req))
  const user=await c.env.DB.prepare('SELECT u.id,u.email,m.project_id,m.role FROM users u LEFT JOIN memberships m ON m.user_id=u.id WHERE lower(u.email)=? ORDER BY m.project_id LIMIT 1').bind(email).first<{id:string;email:string;project_id:string;role:string}>()
  // A reset link mailed to the account holder belongs to the account, so it names no workspace; an owner's names theirs.
- if(user){const token=id()+id(),tokenHash=await hashToken(token);await c.env.DB.prepare("INSERT INTO identity_tokens VALUES(?,?,?,?,?,'reset',?,NULL)").bind(tokenHash,user.id,null,user.email,user.role||'operator',now+3600000).run();const url=new URL('/reset-password',String(c.env.APP_ORIGIN));url.searchParams.set('token',token);await sendEmail(c.env,{to:email,subject:'Reset your HappyToHelp password',text:`Reset your password using this link within one hour: ${url.href}\nIf you did not request this, ignore this email.`,projectId:user.project_id,idempotencyKey:`password-reset:${tokenHash}`})}
+ if(user){const token=id()+id(),tokenHash=await hashToken(token);await c.env.DB.prepare("INSERT INTO identity_tokens VALUES(?,?,?,?,?,'reset',?,NULL)").bind(tokenHash,user.id,null,user.email,user.role||'operator',now+3600000).run();const url=new URL('/reset-password',String(c.env.APP_ORIGIN));url.searchParams.set('token',token);await sendEmail(c.env,{to:email,subject:`Reset your ${await installationName(c.env)} password`,text:`Reset your password using this link within one hour: ${url.href}\nIf you did not request this, ignore this email.`,projectId:user.project_id,idempotencyKey:`password-reset:${tokenHash}`})}
  // Installation mode is the same for known and unknown addresses; never disclose account existence.
  return c.json({accepted:true,mailMode:emailMode(c.env)})
 })

@@ -3,10 +3,11 @@ import IdentityFrame from './IdentityFrame';
 import LinkProblem from './LinkProblem';
 import { Alert } from './fields';
 import { postJson, useHydrated, type LinkProblemState } from './hooks';
+import { useInstallationName } from './installation-name';
 
 // Confirming is an explicit action: opening the link only reads it, so mail scanners that fetch links change nothing.
 export default function ConfirmEmail() {
-    const ready = useHydrated();
+    const ready = useHydrated(), name = useInstallationName();
     const [token, setToken] = useState(''), [info, setInfo] = useState<{ state: LinkProblemState | 'valid'; email?: string } | null>(null);
     const [error, setError] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState(false);
     useEffect(() => {
@@ -28,7 +29,7 @@ export default function ConfirmEmail() {
     if (info.state !== 'valid') return <IdentityFrame><LinkProblem state={info.state} noun="confirmation"><a className="pill pill--ink" href="/login">Sign in</a></LinkProblem></IdentityFrame>;
     return <IdentityFrame>
         <h1>Confirm your new email</h1>
-        <p className="id-lede">Make <strong>{info.email}</strong> your HappyToHelp sign-in email.</p>
+        <p className="id-lede">Make <strong>{info.email}</strong> your {name} sign-in email.</p>
         <Alert>{error}</Alert>
         <div className="id-actions"><button className="pill pill--ink" disabled={busy || !ready} onClick={confirm}>{busy ? 'Confirming…' : 'Confirm email'}</button></div>
         <div className="id-links"><a href="/login">Sign in</a></div>

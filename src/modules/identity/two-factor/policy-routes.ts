@@ -7,6 +7,7 @@ import {sendEmail,emailConfigured} from '../../integrations/email'
 import {POLICY_ROLES,SECOND_FACTORS,policyRoles} from './state'
 import {requireStepUp} from './step-up'
 import {sharedAccountMessage,soleWorkspace,soleWorkspaceAccount} from '../sole-workspace'
+import {serviceSuffix} from '../installation-name'
 
 /** The workspace's two-factor policy and owner-assisted factor reset. */
 export const twoFactorPolicy=new Hono<AppEnv>()
@@ -66,7 +67,7 @@ twoFactorPolicy.post(`${P}/agents/:userId/two-factor/reset`,async c=>{
  let notice='not_configured'
  if(emailConfigured(c.env)){
   const receipt=await sendEmail(c.env,{to:member.email,projectId:actor.projectId,idempotencyKey:`two-factor-reset:${userId}:${now}`,subject:`Your two-factor sign-in for ${member.project} was reset`,
-   text:`An owner of ${member.project} on HappyToHelp reset your two-factor sign-in. You have been signed out everywhere.\n\nSign in with your password and set up an authenticator app or passkey again.\n\nIf you did not ask for this, tell the workspace owner straight away.`})
+   text:`An owner of ${member.project}${await serviceSuffix(c.env)} reset your two-factor sign-in. You have been signed out everywhere.\n\nSign in with your password and set up an authenticator app or passkey again.\n\nIf you did not ask for this, tell the workspace owner straight away.`})
   notice=receipt.state==='suppressed'?'suppressed':receipt.state
  }
  return c.json({data:{reset:true,factorsRemoved:removed[0].results.length,notice}})

@@ -45,8 +45,8 @@ export async function sharedRecoveryJourney(){
   // Mail is primary proof only; its native one-use token never supplies consent.
   await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-mail-edge',EMAIL_FROM:'support@lantern.test'})
   await app.ok('/api/identity/magic-link',{body:{email:'teammate@example.test'}})
-  await app.until(()=>mail.find(item=>item.subject==='Sign in to HappyToHelp'))
-  const message=mail.find(item=>item.subject==='Sign in to HappyToHelp'),url=new URL(message.text.match(/https:\/\/\S+/)[0]),primaryToken=new URLSearchParams(url.hash.slice(1)).get('token')
+  await app.until(()=>mail.find(item=>/^Sign in to /.test(item.subject)))
+  const message=mail.find(item=>/^Sign in to /.test(item.subject)),url=new URL(message.text.match(/https:\/\/\S+/)[0]),primaryToken=new URLSearchParams(url.hash.slice(1)).get('token')
   const relay=await app.call(root+'/account/request',{body:{email:'teammate@example.test',primaryToken}})
   assert.equal(relay.status,201);assert.equal(relay.headers.has('set-cookie'),false)
   assert.equal((await app.call(root+'/enrol/totp',{body:{},headers:capabilityHeaders(relay.data.capability)})).status,409)

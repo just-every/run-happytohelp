@@ -14,6 +14,7 @@ import {renderConversationDigest} from './email-content'
 import {batchOperatorActivity} from './operator-activity'
 import {deliverNotification,loopSuppressionHeaders,recordedNotification} from './notification-delivery'
 import {customerAiSql} from '../ai-support/reply-mode'
+import {serviceSuffix} from '../identity/installation-name'
 
 export interface AssignmentNotification {
  id:string;projectId:string;conversationId:string;actorId:string;previousAssignee:string|null;assignee:string|null
@@ -76,7 +77,7 @@ async function sendNotification(env:Env,row:Notification){
  }
  const replyTo=await recipientReplyAddress(env,user.inbound_address,row.project_id,row.conversation_id,user.email)
  if(!await recipient(env,row))return
- await deliverNotification(env,{projectId:row.project_id,to:user.email,subject:'Unread HappyToHelp conversation messages',text,...rich,replyTo,headers:loopSuppressionHeaders({}),idempotencyKey:row.id})
+ await deliverNotification(env,{projectId:row.project_id,to:user.email,subject:`Unread customer messages${await serviceSuffix(env)}`,text,...rich,replyTo,headers:loopSuppressionHeaders({}),idempotencyKey:row.id})
 }
 export async function deliverOperatorNotification(env:Env,row:OperatorNotification){
  try{

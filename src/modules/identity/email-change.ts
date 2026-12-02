@@ -11,6 +11,7 @@ import {requestSource} from '../audit/record'
 import {linkOrigin,magicLinkLimit} from './magic-link'
 import {accountAudit,runAll} from './two-factor/factors'
 import {retireResets} from './reset-revision'
+import {installationName} from './installation-name'
 
 /** A new sign-in address takes effect only once its mailbox opens the link sent to it. The pending change is a
  * single-use row in magic_signins naming the new address: magic sign-in admits only a row whose address is the
@@ -31,7 +32,7 @@ export async function requestEmailChange(c:Context<AppEnv>,userId:string,email:s
   c.env.DB.prepare('INSERT INTO magic_signins(token_hash,user_id,project_id,email,expires_at) VALUES(?,?,NULL,?,?)').bind(hash,userId,email,now+lifetime),
  ])
  const url=new URL('/confirm-email',origin);url.searchParams.set('token',token)
- try{await sendEmail(c.env,{to:email,subject:'Confirm your new HappyToHelp sign-in email',text:`Open this link within one hour to make this address your HappyToHelp sign-in email: ${url.href}\nUntil you do, your current address stays your sign-in email. If you did not ask for this, ignore this email.`,idempotencyKey:`email-change:${hash}`})}
+ try{const name=await installationName(c.env);await sendEmail(c.env,{to:email,subject:`Confirm your new ${name} sign-in email`,text:`Open this link within one hour to make this address your ${name} sign-in email: ${url.href}\nUntil you do, your current address stays your sign-in email. If you did not ask for this, ignore this email.`,idempotencyKey:`email-change:${hash}`})}
  catch(error){await c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(),hash).run();throw error}
  await runAll(c.env.DB,await accountAudit(c.env.DB,userId,{category:'auth',action:'account.email_change_requested',actor:{type:'user',id:userId},source:requestSource(c)}))
 }

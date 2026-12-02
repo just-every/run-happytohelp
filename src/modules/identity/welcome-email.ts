@@ -1,6 +1,8 @@
 import type {Env} from '../../platform/env'
 import {emailConfigured, sendEmail} from '../integrations/email'
 import {linkOrigin} from './magic-link'
+import {serviceSuffix} from './installation-name'
+import {PRODUCT_NAME} from './installation-brand'
 
 /** What happened to the one welcome email: `not_configured` means nothing was attempted. */
 export type WelcomeOutcome = 'suppressed' | 'sent' | 'not_configured' | 'failed' | 'uncertain'
@@ -16,10 +18,11 @@ export async function sendWelcomeEmail(env: Env, welcome: {projectId: string; wo
  const origin = linkOrigin(env), idempotencyKey = `welcome:${welcome.projectId}`
  const open = origin ? `Open it here: ${new URL(`/projects/${encodeURIComponent(welcome.projectId)}/activation`, origin).href}` : 'Sign in to open it.'
  try {
+  const product = await serviceSuffix(env) !== ''
   const receipt=await sendEmail(env, {
    to: welcome.ownerEmail, projectId: welcome.projectId, idempotencyKey,
-   subject: 'Welcome to HappyToHelp',
-   text: `Your HappyToHelp workspace "${welcome.workspaceName}" is ready. ${open}\n\nThis is the one message sent when a workspace is created. You are receiving it because this address was used to create the workspace.`,
+   subject: `Welcome to ${product ? PRODUCT_NAME : welcome.workspaceName}`,
+   text: `Your ${product ? PRODUCT_NAME + ' ' : ''}workspace "${welcome.workspaceName}" is ready. ${open}\n\nThis is the one message sent when a workspace is created. You are receiving it because this address was used to create the workspace.`,
    headers: {'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All'},
   })
   return receipt.state==='suppressed'?'suppressed':'sent'

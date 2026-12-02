@@ -10,6 +10,7 @@ import {emailConfigured,sendEmail} from '../../integrations/email'
 import {emailMode,emailOffMessage} from '../../integrations/email-provider'
 import {linkOrigin,magicLinkLimit} from '../magic-link'
 import {accountAudit,runAll} from './factors'
+import {installationName} from '../installation-name'
 
 export const emailStepUp=new Hono<AppEnv>()
 
@@ -37,7 +38,7 @@ emailStepUp.post('/step-up/email',async c=>{
  url.hash=new URLSearchParams({token}).toString()
  await audit('step_up.email_link_requested')
  try{
-  await sendEmail(c.env,{to:user.email,subject:'Confirm your HappyToHelp sign-in',text:`Open this link in the same browser, then press Sign in within 15 minutes: ${url.href}\nReturn to your original tab to continue. If you did not request this link, ignore this email.`,projectId:actor.projectId||undefined,idempotencyKey:`magic-signin:${hash}`})
+  await sendEmail(c.env,{to:user.email,subject:`Confirm your ${await installationName(c.env)} sign-in`,text:`Open this link in the same browser, then press Sign in within 15 minutes: ${url.href}\nReturn to your original tab to continue. If you did not request this link, ignore this email.`,projectId:actor.projectId||undefined,idempotencyKey:`magic-signin:${hash}`})
  }catch(error){
   await c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(),hash).run()
   throw error

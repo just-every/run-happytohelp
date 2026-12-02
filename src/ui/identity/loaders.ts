@@ -25,3 +25,16 @@ export const checkNativeSession = createServerFn({ method: 'GET' }).handler(asyn
  const { dashboardSession } = await import('../../platform/dashboard-session')
  return dashboardSession(await nativeLoaderResponse('/api/identity/session'))
 })
+
+/** The installation's name for the signed-out pages, read on the server so the first paint already carries it. A read
+ *  that fails (D1 busy, a network blip during client navigation) leaves the page as it always was: the product's name. */
+export const loadInstallationName = createServerFn({ method: 'GET' }).handler(async (): Promise<string> => {
+ const { PRODUCT_NAME } = await import('../../modules/identity/installation-brand')
+ try {
+  const { nativeLoaderResponse } = await import('../../platform/native-loader.server')
+  const response = await nativeLoaderResponse('/api/identity/auth-options')
+  if (!response.ok) { await response.body?.cancel(); return PRODUCT_NAME }
+  const name = (await response.json() as { name?: unknown }).name
+  return typeof name === 'string' && name.trim() ? name : PRODUCT_NAME
+ } catch { return PRODUCT_NAME }
+})

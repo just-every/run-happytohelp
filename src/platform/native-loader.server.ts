@@ -5,7 +5,7 @@ import type { Env } from './env'
 
 /** Read native identity through its existing Hono authority, with the real
  * request origin and credentials. Never expose the Worker bindings to clients. */
-export async function nativeLoaderResponse(path: '/api/identity/setup' | '/api/identity/session') {
+export async function nativeLoaderResponse(path: '/api/identity/setup' | '/api/identity/session' | '/api/identity/auth-options') {
  const request = getRequest()
  let bindings = env as unknown as Env
  if (import.meta.env.DEV && import.meta.env.RER_LOCAL_ORIGIN && bindings.H2H_LOCAL === 'true' && !bindings.RER_INSTALLATION_ID) {

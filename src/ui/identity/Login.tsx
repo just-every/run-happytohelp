@@ -7,6 +7,7 @@ import SignInDrawing from './SignInDrawing';
 import { Alert, Field, SubmitButton } from './fields';
 import { postJson, useAuthOptions, useSignInMail } from './hooks';
 import { signInDestination } from './sign-in-destination';
+import { useInstallationName } from './installation-name';
 
 // HTTP redirects inherit a document fragment that the server never receives.
 // Carry that fragment into the same validated destination for client sign-in.
@@ -22,6 +23,7 @@ function emailHint(search: string) {
 
 export default function Login() {
     const hint = useLocation({ select: location => emailHint(location.searchStr) });
+    const name = useInstallationName();
     const [magicPath,setMagicPath]=useState('/login/magic');
     useEffect(()=>{const destination=requestedDestination();if(destination)setMagicPath('/login/magic?returnTo='+encodeURIComponent(loginDestination(destination,location.origin)));},[]);
     const { options } = useAuthOptions();
@@ -42,7 +44,7 @@ export default function Login() {
     };
     return <IdentityFrame drawing={<SignInDrawing intro />}>
         <h1>Welcome back</h1>
-        <p className="id-lede">Log in to your HappyToHelp workspace.</p>
+        <p className="id-lede">Log in to your {name} workspace.</p>
         {options?.setupRequired && <p className="id-note" role="status">This installation has not been set up yet. <a href="/setup">Set up your workspace</a> to create the first owner account.</p>}
         {options?.localOwnerEntry && <p className="id-note" role="status">This browser can reopen your local workspace on this computer. <a href="/auth/dev/enter">Sign in as local owner</a></p>}
         {mail?.mailMode === 'unavailable' && <p className="id-note" role="status">Outbound email is off for this installation, so sign-in links and password resets are not sent. Sign in with your password, or ask whoever runs this installation for a one-time sign-in link.</p>}

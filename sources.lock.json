@@ -2057,7 +2057,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "03cecdd8bd138643be1c0dd80c4b78e6c18a80a920328fa022fd8266bea30582",
+      "sha256": "37383e331cb685e4cc90e4f5b66c34a9efff2b88613990828d0535c8bbdc7bcf",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "7130ffad3f542ddf2996a9d11e8f4b05765badbcbcf07b9c5fbf839cc64444df",
+      "sha256": "05f64a33d79f924614310548212c50c4a60ecfd895df3ddcc330e53e11becfbc",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -2965,7 +2965,7 @@
       "executable": false
     },
     "migrations/351_owner_signin_proof.sql": {
-      "sha256": "bca87aeb8e4f53071fb16d636f5020e2d529b7ebce500129e15129c10794f631",
+      "sha256": "f83cb1445ed4b1ef574ec93333c82543f04bfa9ad78d6d936dd8ecdc43847faa",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -17121,7 +17121,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-signin.mjs": {
-      "sha256": "402c90f06fc913e4174623d1dcc52dc72b152efabef56216aae5bfc2ccc67018",
+      "sha256": "6823cc433b7e2305e3c39e00e6e1b0a2cb5e1eb0cbccd39da852415bead99055",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {
@@ -17841,7 +17841,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "868463ce5c1872d263ac50bfba3f4f2ca1f36eec95bb2b72dc78d9c7039e2940",
+      "sha256": "da80b586a7c5d95f6ec0d1deae913675ea9fa1959d67a3dfd2df262541a93096",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

@@ -55,6 +55,9 @@ export async function hostedOwnerSigninJourney(){
 }
 
 export async function ownerSigninJourney(){
+ // Local import loads this historical inventory even for a current archive.
+ const {default:historical}=await import('../../../scripts/installer/r4-archive-policy.mjs')
+ assert.ok(Object.keys(historical.acceptedSchemas).length,'the owner proof migration preserves the supported historical archive inventory')
  const email='owner@reed.test',setupToken=randomUUID()
  const migrations=new Set(['350_native_owner_signin.sql','351_owner_signin_proof.sql'])
  const app=await startApp({listen:true,migrate:name=>!migrations.has(name),bindings:{OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken}})
@@ -69,10 +72,10 @@ export async function ownerSigninJourney(){
   await app.sql('UPDATE users SET created_at=0 WHERE id=?',other.users.owner)
   const proofSchema=async()=>({session_factors:await app.first("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name='session_factors'")})
   const beforeSchema=await proofSchema()
-  const priorProofs=await app.sql('SELECT * FROM session_factors ORDER BY token_hash')
+  const priorProofs=await app.sql('SELECT rowid,* FROM session_factors ORDER BY token_hash')
   assert.ok(priorProofs.length)
   await applyMigrations(app.db,name=>migrations.has(name))
-  assert.deepEqual(await app.sql('SELECT * FROM session_factors ORDER BY token_hash'),priorProofs)
+  assert.deepEqual(await app.sql('SELECT rowid,* FROM session_factors ORDER BY token_hash'),priorProofs)
   assert.deepEqual(expectedSchema(beforeSchema,await proofSchema(),[...migrations]),[],'the upgrade verifier accepts only the declared proof-method change')
   const {db}=app
   const mint=options=>mintOwnerSignin(db,options)

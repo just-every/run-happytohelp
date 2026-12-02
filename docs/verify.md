@@ -191,7 +191,7 @@ active/unconfirmed reset refusal, private export/import, confirmed reset and
 fresh setup. It replaces the standalone installer qualification. Native auth,
 tenant, secrets, destructive operations and restore require actual runtime proof.
 A hosted first claim derives the owner's name from the actual configured owner
-email and lands email sign-in on Setup. A `workers.dev` website defaults to
+email and lands email sign-in in Inbox. A `workers.dev` website defaults to
 **My workspace** regardless of the owner email; an explicitly chosen native
 workspace name takes precedence. An infrastructure hostname never becomes the
 business name. A real separate-origin widget page and the app origin must both work after

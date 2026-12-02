@@ -282,7 +282,7 @@ To start it again later, run `cd run-happytohelp && rer dev`.
 
 Dev uses its local address for the chat widget and generates a private owner
 password. Wait for `RER_READY`, then open the `RER_OPEN` address to enter as the
-real local owner and reach **Setup**. No private answers, email service or AI
+real local owner and reach **Inbox**. No private answers, email service or AI
 account are needed. Use `rer dev --stop` from the checkout to stop the managed app.
 
 See [Install](INSTALLER.md) for scripted private answers and

@@ -18,15 +18,19 @@ export async function signIn({browser,origin,openUrl,width,evidence}){
  const context=await browser.newContext({viewport:{width,height:844},bypassCSP:true}),page=await context.newPage();
  try{
   await page.goto(openUrl.trim());
-  await page.waitForURL(/\/(projects\/[^/]+\/)?conversations$/);
-  await page.getByTestId('inbox-views').waitFor({state:'attached'});
+  await page.getByRole('heading',{name:'Inbox',exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>location.hash),'');
   const session=await context.request.get(origin+'/api/identity/session');assert.equal(session.status(),200);
   assert.equal((await session.json()).role,'owner');
   const native=(await context.cookies(origin)).find(cookie=>cookie.name==='h2h_session');assert.ok(native);
   const withoutGate=await browser.newContext();
   try{assert.equal((await withoutGate.request.get(origin+'/api/identity/session',{headers:{Cookie:'h2h_session='+native.value}})).status(),401)}finally{await withoutGate.close();}
+  await audit(page,evidence,`cli-${width}-inbox`);
+  const actor=await session.json();
+  await page.goto(origin+'/projects/'+actor.projectId+'/activation');
+  await page.getByTestId('setup-list').getByRole('heading',{name:'What we’ve set',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Save name'}).count(),0);
   await audit(page,evidence,`cli-${width}-signed-in`);
-  return session.json();
+  return actor;
  }finally{await context.close();}
 }

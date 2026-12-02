@@ -9,10 +9,10 @@ import {writePrivateFile} from '@runeditrun/rer/private-files';
 const generatedTokens=['INBOUND_EMAIL_TOKEN','H2H_OWNER_RECOVERY_KEY'];
 export async function localInputDefaults(root){
  const defaults={target:'local',MAIL_MODE:'own',EMAIL_PROVIDER:'later'};
- // Both explicit setup and zero-setup dev create the native account without needing its owner's password.
- // Saved credentials and private file answers retain precedence over a generated local default.
- if(!(await readSettings(root,{file:'.dev.vars'})).values.OWNER_PASSWORD)
-  defaults.OWNER_PASSWORD=process.env.OWNER_PASSWORD||randomBytes(32).toString('hex');
+ // Rer fills localDefault before reading entered secrets from the environment.
+ // Preserve that explicit input, while saved settings and private answers keep precedence.
+ if(process.env.OWNER_PASSWORD&&!(await readSettings(root,{file:'.dev.vars'})).values.OWNER_PASSWORD)
+  defaults.OWNER_PASSWORD=process.env.OWNER_PASSWORD;
  return defaults;
 }
 // A key answered for a provider other than the chosen one is contradictory; refuse it before any file is written.
@@ -45,6 +45,10 @@ export async function prepareNativeLocal(context){
  if(context.input.EMAIL_PROVIDER&&!['later','development'].includes(context.input.EMAIL_PROVIDER))throw Error('Local command setup suppresses email during development. Configure remote mail in the installed workspace.');
  context.input.EMAIL_PROVIDER='development';
  refuseUnchosenAiKeys(context);
+ // Only the local installer creates a password. Both the browser installer and explicit CLI setup
+ // pass through here before rer stores entered secrets in the checkout's private settings.
+ context.input.OWNER_PASSWORD ||= saved.values.OWNER_PASSWORD || process.env.OWNER_PASSWORD || randomBytes(32).toString('hex');
+ context.store.addSecrets([context.input.OWNER_PASSWORD]);
  await addMissingTokens(context,saved);
 }
 export async function nativeOwner(context){
@@ -61,7 +65,8 @@ export async function nativeOwner(context){
  // Optional answers that were not given are left out, so the server derives them. Base fills an unanswered OWNER_NAME with its
  // declared default, which is empty here, so an empty answer means not given.
  const answers={name:input.WORKSPACE_NAME,ownerName:input.OWNER_NAME,email:input.OWNER_EMAIL,password:input.OWNER_PASSWORD,allowedOrigin:input.WIDGET_ORIGIN,primaryColor:input.PRIMARY_COLOR,welcomeMessage:input.WELCOME_MESSAGE,setupToken:context.vars.H2H_SETUP_TOKEN};
- const result=await request('/api/identity/bootstrap',Object.fromEntries(Object.entries(answers).filter(([,value])=>typeof value==='string'&&value!=='')));
+ const supplied=Object.fromEntries(Object.entries(answers).filter(([,value])=>typeof value==='string'&&value!==''));
+ const result=await request('/api/identity/bootstrap',{...supplied,useSetupAnswers:true});
  if(result.status!==201)throw context.fail('setup');
  const owner=await result.json();context.store.addSecrets(owner.token);
  await context.artworkBridge?.attach({origin:context.origin,token:owner.token,userId:owner.userId,projectId:owner.projectId});

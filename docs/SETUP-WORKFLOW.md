@@ -16,7 +16,7 @@ For a scripted setup of a fresh checkout, create a
 [private answers file](INSTALLER.md#private-setup-answers) with the company website, owner's identity and optional chat greeting. With the installer’s `rer` command available, run from the checkout:
 
 ```sh
-rer setup --owner-email you@example.com --answers .seed/local-answers.json
+rer setup --answers .seed/local-answers.json --non-interactive
 rer dev
 ```
 

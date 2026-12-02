@@ -8,7 +8,7 @@
   "requiredPublicInputs": [
     "H2H_SETUP_OWNER_EMAIL"
   ],
-  "ownerSetup": "Create the first owner at /setup using the privately delivered H2H_SETUP_TOKEN and connected owner email. The atomic setup claim consumes ownership once. Subsequent sessions use /login.",
+  "ownerSetup": "Use the installation token to POST /auth/bootstrap for the configured owner email. The claim creates the owner and public contact in one transaction. The owner enters Inbox through /login.",
   "providerSetup": [
     "Selected model provider API credentials for AI features",
     "Email provider and verified sender for outbound mail; inbound token/routing for inbound mail",

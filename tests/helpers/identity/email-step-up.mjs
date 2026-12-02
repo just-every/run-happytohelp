@@ -4,7 +4,7 @@ import {startApp,sha} from '../../journeys/kit/app.mjs'
 
 /** No-password accounts prove their mailbox; a held session can request mail but gains no authority. */
 export async function emailStepUpJourney(){
- const mail=[],app=await startApp({bindings:{APP_ORIGIN:'https://app.example',WORKSPACE_NAME:'Cedar Works',OWNER_NAME:'Installer owner',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-mail-edge-key',EMAIL_FROM:'support@example.test',OWNER_EMAIL:'owner-mailbox@example.test',H2H_SETUP_TOKEN:'synthetic-email-owner-claim'},outbound:async(request)=>{
+ const mail=[],app=await startApp({bindings:{APP_ORIGIN:'https://app.example',WORKSPACE_NAME:'Cedar Works',PRIMARY_COLOR:'#28465a',WELCOME_MESSAGE:'Tell Cedar Works about your order.',OWNER_NAME:'Installer owner',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-mail-edge-key',EMAIL_FROM:'support@example.test',OWNER_EMAIL:'owner-mailbox@example.test',H2H_SETUP_TOKEN:'synthetic-email-owner-claim'},outbound:async(request)=>{
   assert.equal(new URL(request.url).host,'api.resend.com');const message=await request.json();if(message.subject==='Confirm your HappyToHelp sign-in')mail.push(message);return Response.json({id:'synthetic-mail-'+mail.length})
  }})
  try{
@@ -13,6 +13,11 @@ export async function emailStepUpJourney(){
   const call=(path,body,token=owner)=>app.call(path,{body,token})
   const identity=(await call('/api/management/bootstrap')).data
   assert.equal(identity.project.name,app.bindings.WORKSPACE_NAME)
+  assert.equal(claimed.headers.get('location'),'/conversations')
+  const widget=(await call('/api/management/projects/'+actor.projectId+'/widget-settings')).data
+  assert.equal(widget.previewBrand.greeting,app.bindings.WELCOME_MESSAGE)
+  assert.equal(widget.previewBrand.color,app.bindings.PRIMARY_COLOR)
+  assert.deepEqual((await call('/api/management/projects/'+actor.projectId+'/widget-owner-name')).data,{name:displayName,confirmed:true})
   assert.equal(identity.currentAgent.name,displayName,'the owner’s submitted claim name wins over the installer default')
   assert.equal((await call('/auth/bootstrap',{token:'synthetic-email-owner-claim',displayName:'Replacement owner'})).status,409)
   assert.equal((await call('/api/management/profile')).data.data.name,displayName)

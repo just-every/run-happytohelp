@@ -5,7 +5,6 @@ import {mkdtemp,mkdir,copyFile,cp,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname,join,resolve} from 'node:path'
 import {createServer} from 'node:net'
-import {randomBytes} from 'node:crypto'
 import {readDevKey,signInAs} from '@runeditrun/rer/internal/modules/operator-auth/dev/sign-in-as.mjs'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {createRuntime} from '../emitted-runtime.mjs'
@@ -111,7 +110,7 @@ async function devEntry(){
   const socket=createServer();await new Promise(done=>socket.listen(0,'127.0.0.1',done));const port=socket.address().port;await new Promise(done=>socket.close(done))
   const origin=`http://localhost:${port}`
   await mkdir(join(root,'.seed'),{recursive:true,mode:0o700})
-  await writeFile(join(root,'.seed/local-mail-answers.json'),JSON.stringify({WORKSPACE_NAME:'Local support',WIDGET_ORIGIN:origin,OWNER_PASSWORD:randomBytes(24).toString('base64url'),EMAIL_PROVIDER:'later'}),{mode:0o600})
+  await writeFile(join(root,'.seed/local-mail-answers.json'),JSON.stringify({WORKSPACE_NAME:'Local support',WIDGET_ORIGIN:origin,OWNER_NAME:'Taylor Reed',WELCOME_MESSAGE:'Include your repair number.',EMAIL_PROVIDER:'later'}),{mode:0o600})
   await run(root,['setup','--owner-email','local-owner@example.test','--answers','.seed/local-mail-answers.json','--port',String(port)])
   server=command(root,['dev'])
   await server.waitFor(event=>event.event==='ready',180000)
@@ -129,11 +128,18 @@ async function devEntry(){
   assert.equal(identity.location,'/setup')
   const setup=await request(identity.location,{Cookie:identity.header})
   assert.equal(setup.status,307,'Setup resumes the signed-in workspace')
-  assert.equal(setup.headers.get('location'),'/projects?onboarding=setup');await setup.body?.cancel()
-  const workspace=await request('/projects?onboarding=setup',{Cookie:identity.header})
-  assert.equal(workspace.status,200,'the owner reaches the workspace Setup entry');await workspace.body?.cancel()
+  assert.equal(setup.headers.get('location'),'/conversations');await setup.body?.cancel()
+  const workspace=await request('/conversations',{Cookie:identity.header})
+  assert.equal(workspace.status,200,'the owner reaches the workspace inbox');await workspace.body?.cancel()
   const session=await request('/api/identity/session',{Cookie:identity.header})
-  assert.equal(session.status,200);assert.equal((await session.json()).role,'owner')
+  assert.equal(session.status,200);const actor=await session.json();assert.equal(actor.role,'owner')
+  const project='/api/management/projects/'+actor.projectId
+  const name=await (await request(project+'/widget-owner-name',{Cookie:identity.header})).json()
+  assert.deepEqual(name,{name:'Taylor Reed',confirmed:true})
+  const widget=await (await request(project+'/widget-settings',{Cookie:identity.header})).json()
+  assert.equal(widget.previewBrand.greeting,'Include your repair number.')
+  const activation=await (await request(project+'/activation',{Cookie:identity.header})).json()
+  assert.ok(activation.data.facts.localTrialUrl,'company answers selected the local trial at setup')
   const native=identity.cookies.find(row=>row.name==='h2h_session');assert.ok(native)
   const withoutGate=await request('/api/identity/session',{Cookie:'h2h_session='+native.value})
   assert.equal(withoutGate.status,401);await withoutGate.body?.cancel()

@@ -69,6 +69,7 @@ identity, the company profile and the first text customers will see in chat. For
 
 Use the installation owner's email. If you also give `--owner-email`, both addresses must match.
 A fresh local setup generates a private native password. The agent can finish without asking for it.
+Choose the installation’s own loopback address with no AI provider to use the local chat trial. A visitor can send a message at `/contact` before the owner signs in.
 The following answers are optional.
 
 | Answer | Left out |
@@ -132,7 +133,7 @@ name takes precedence; you can change it in Project settings.
 ## Run a scripted setup
 
 ```sh
-rer setup --answers .seed/local-answers.json
+rer setup --answers .seed/local-answers.json --non-interactive
 rer dev --foreground
 ```
 

@@ -208,6 +208,10 @@ body.conversation-workspace {
     #chat .chat > .chat-body > .chat-footer:has(.saved-replies-picker) {
         max-height: 60dvh;
         overflow-y: auto;
+
+        // Scroll the entire picker and its controls together when they exceed the card height.
+        .chat-entry, .chat-entry-form { flex: 0 0 auto; }
+        .chat-entry-form { align-self: stretch; }
     }
 
     #chat .saved-replies-picker [aria-label="Saved reply preview"] {

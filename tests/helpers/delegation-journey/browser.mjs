@@ -31,10 +31,24 @@ export async function browserJourney(evidence){
   stage='automatic owner entry';
   browser=await launchBrowser();
   const loginContext=await browser.newContext({viewport:{width:1440,height:1000}}),loginPage=await loginContext.newPage();
+  // A customer can reach support before anyone opens the owner's entry link.
+  const customerContext=await browser.newContext(),customer=await customerContext.newPage();
+  let messagePath;
+  try{
+   await customer.goto(origin+'/contact');
+   await customer.waitForFunction(()=>typeof window.h2h==='function');await customer.evaluate(()=>window.h2h('open'));
+   await customer.locator('#happytohelp').getByText(greeting,{exact:true}).waitFor();
+   await customer.locator('input[name=email]').fill('first-visitor@example.test');
+   await customer.locator('textarea[name=content]').fill('Could you repair my lantern?');
+   const [sent]=await Promise.all([customer.waitForResponse(r=>r.request().method()==='POST'&&/^\/api\/conversations\/[^/]+\/messages$/.test(new URL(r.url()).pathname)),customer.locator('button[name=submit]').click()]);
+   assert.equal(sent.status(),200);messagePath=new URL(sent.url()).pathname;
+  }finally{await customerContext.close();}
   const {readFile}=await import('node:fs/promises');
   await loginPage.goto((await readFile(join(checkout,'.rer/local/open-url'),'utf8')).trim());
   await loginPage.waitForURL(/\/(projects\/[^/]+\/)?conversations$/);
   const session=await loginContext.request.get(origin+'/api/identity/session');assert.equal(session.status(),200);const actor=await session.json();assert.equal(actor.role,'owner');automaticOwnerEntry=true;
+  const transcript=await loginContext.request.get(origin+messagePath);
+  assert.equal(transcript.status(),200);assert.ok((await transcript.json()).messages.some(message=>message.content==='Could you repair my lantern?'));
   const state=await loginContext.storageState();await loginContext.close();
   for(const width of [1440]){
    stage=`operator and visitor journey ${width}`;

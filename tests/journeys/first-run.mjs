@@ -8,6 +8,8 @@ test('a first owner provisions useful support, observes actual Setup receipts, i
 import {siteReadJourney} from '../helpers/first-run/site-read.mjs'
 test('a new owner imports their website as private searchable knowledge once, keeps their own edits and deletes the source without later jobs bringing it back',siteReadJourney)
 
-import {companyInstall,hostedProfile} from '../helpers/first-run/company-install.mjs'
+import {companyInstall,hostedProfile,hostedProfileOwnerConflict,hostedProfileLoopback} from '../helpers/first-run/company-install.mjs'
 test('installation answers prepare customer chat and a signed Business agent can work before the native owner signs in',companyInstall)
 test('a hosted declaration carries saved company answers only for the same owner',hostedProfile)
+test('a hosted declaration uses the actual owner binding to scope saved company answers',hostedProfileOwnerConflict)
+test('a hosted declaration does not inherit a local widget address',hostedProfileLoopback)

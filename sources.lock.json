@@ -4097,7 +4097,7 @@
       "executable": false
     },
     "scripts/installer/hosted-origin.mjs": {
-      "sha256": "7c869ea8a3a03a981cd14e797591170c8281415c9f3b800725c66da3e66e1c44",
+      "sha256": "3cc3600f19a5cc273d2b3b071d4d72248c94a4805f5e9c97c50d07cd6f0fa193",
       "executable": false
     },
     "scripts/installer/hosted-r2.mjs": {
@@ -4597,7 +4597,7 @@
       "executable": false
     },
     "src/edition/agent-door/local-credentials.ts": {
-      "sha256": "afd4bb5a6002dd2d4d3f4a9a81c3fe28a959d8704a9f3e5b2371ad212590f776",
+      "sha256": "8bcfa9f25f54d9567acdce994f70459878e67261c81fa133c331333d33800051",
       "executable": false
     },
     "src/edition/agent-door/member-business-erasure.ts": {
@@ -16993,7 +16993,7 @@
       "executable": false
     },
     "tests/helpers/first-run/company-install.mjs": {
-      "sha256": "8e78b1412cf324e4d0b5ae8dfc445b229860c9fe34fe0382d312e5ce51c60d6c",
+      "sha256": "b897201e444da94a0850b5d3e52ad1f791668170176fac0a041e226c1937c350",
       "executable": false
     },
     "tests/helpers/first-run/demo.mjs": {
@@ -17981,7 +17981,7 @@
       "executable": false
     },
     "tests/journeys/first-run.mjs": {
-      "sha256": "4fddfd97384c6fed5b4ae6e81bff5d90c00eb9feeaab7ff64ad31769fa9137aa",
+      "sha256": "29b5e779482f48c497a047bbb85da4a9be41a2e8a639549a9ae5324716f320ad",
       "executable": false
     },
     "tests/journeys/identity-browser.mjs": {

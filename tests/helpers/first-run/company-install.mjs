@@ -4,7 +4,7 @@ import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {hostedDeclaration} from '../../../scripts/installer/hosted-origin.mjs'
-import {startApp} from '../../journeys/kit/app.mjs'
+import {sha,startApp} from '../../journeys/kit/app.mjs'
 import {accessToken, autonomousPolicy, policyEnvelope, seconds, signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 export async function companyInstall() {
@@ -61,6 +61,20 @@ export async function companyInstall() {
   assert.equal(allowed.status,200)
   assert.equal(allowed.data.result?.isError??false,false)
   assert.equal(allowed.data.result.structuredContent.settings.name,'Harbor Lantern Repairs')
+
+  // A separate native app grant keeps its existing sponsor requirements.
+  const localToken=randomUUID(),clientId=randomUUID(),now=Date.now()
+  await app.db.batch([
+   app.db.prepare('INSERT INTO edition_clients(id,project_id,origin,redirect_uri) VALUES(?,?,?,?)')
+    .bind(clientId,owner.projectId,'https://connector.example.test','https://connector.example.test/callback'),
+   app.db.prepare('INSERT INTO edition_grants(id,installation_id,client_id,project_id,principal_id,scopes,targets,expires_at,token_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(randomUUID(),installationId,clientId,owner.projectId,owner.id,JSON.stringify(['support.conversation.read']),'[]',now+60_000,sha(localToken),now),
+  ])
+  const local=await app.call('/mcp',{
+   headers:{Authorization:'Bearer '+localToken,Accept:'application/json, text/event-stream','Mcp-Method':'tools/list','MCP-Protocol-Version':'2026-07-28'},
+   body:{jsonrpc:'2.0',id:2,method:'tools/list',params:{_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{},'io.modelcontextprotocol/clientInfo':{name:'company-install',version:'1'}}}}
+  })
+  assert.equal(local.status,401,'Business sponsorship applies only to Business-issued credentials')
  } finally {await app.close()}
 }
 
@@ -80,5 +94,30 @@ export async function hostedProfile() {
   const other=await profile({OWNER_EMAIL:'owner@other.test',WORKSPACE_NAME:'Other Repairs'})
   assert.equal(other.WORKSPACE_NAME,'Other Repairs')
   assert.equal(other.WELCOME_MESSAGE,undefined)
+ } finally {await rm(root,{recursive:true,force:true})}
+}
+
+
+export async function hostedProfileOwnerConflict() {
+ const root=await mkdtemp(join(tmpdir(),'h2h-hosted-owner-'))
+ try {
+  const declaration=JSON.parse(await readFile(new URL('../../../deploy.json',import.meta.url),'utf8'))
+  await writeFile(join(root,'.dev.vars'),'OWNER_EMAIL=mira@harbor.test\nWORKSPACE_NAME=Harbor Repairs\nWELCOME_MESSAGE=Which lantern needs repair?\n',{mode:0o600})
+  const file=await hostedDeclaration(root,declaration,'https://other.example',{
+   OWNER_EMAIL:'owner@other.test',H2H_SETUP_OWNER_EMAIL:'mira@harbor.test',
+  })
+  const {vars}=JSON.parse(await readFile(join(root,file),'utf8'))
+  assert.equal(vars.WORKSPACE_NAME,undefined,'the uploaded owner binding is OWNER_EMAIL')
+  assert.equal(vars.WELCOME_MESSAGE,undefined)
+ } finally {await rm(root,{recursive:true,force:true})}
+}
+
+export async function hostedProfileLoopback() {
+ const root=await mkdtemp(join(tmpdir(),'h2h-hosted-widget-'))
+ try {
+  await writeFile(join(root,'.dev.vars'),'OWNER_EMAIL=mira@harbor.test\nAPP_ORIGIN=http://localhost:8788\nWIDGET_ORIGIN=http://127.0.0.1:8788/\n',{mode:0o600})
+  const file=await hostedDeclaration(root,{},'https://desk.example',{OWNER_EMAIL:'mira@harbor.test'})
+  const {vars}=JSON.parse(await readFile(join(root,file),'utf8'))
+  assert.equal(vars.WIDGET_ORIGIN,undefined,'a saved loopback origin cannot be the hosted widget website')
  } finally {await rm(root,{recursive:true,force:true})}
 }

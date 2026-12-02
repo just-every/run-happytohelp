@@ -49,6 +49,8 @@ export async function intercomExportJourney() {
    assert.equal((await rows(h, `SELECT count(*) n FROM ${table} WHERE project_id='p'`))[0].n, entities[kind].mapped, kind)
   }
   assert.equal((await rows(h, "SELECT count(*) n FROM contact_companies WHERE project_id='p'"))[0].n, 120)
+  assert.equal((await rows(h, "SELECT count(*) n FROM workspace_tags WHERE project_id='p'"))[0].n, 1)
+  assert.equal((await rows(h, "SELECT count(*) n FROM conversation_tags WHERE project_id='p'"))[0].n, 300)
   const inbox = '/api/dashboard/projects/p/conversations'
   const management = '/api/management/projects/p'
   const active = (await h.call(management + '/agents')).data
@@ -98,6 +100,9 @@ export async function intercomExportJourney() {
   const restricted = ownedArticles.find(row => row.id === target('article', articles[1].id))
   assert.equal(restricted.status, 'draft')
   assert.equal((await h.raw('/api/knowledge/public/p/articles/' + restricted.slug, {actor:'signed-out'})).response.status, 404)
+  const search = async term => h.call('/api/knowledge/public/p/search?q=' + encodeURIComponent(term), {actor:'signed-out'})
+  assert.deepEqual((await search('Envios internacionais')).map(result => result.id), [articleId])
+  assert.ok(!(await search(restricted.title)).some(result => result.id === restricted.id))
   assert.equal((await h.raw('/api/knowledge/public/p/articles/' + draft.slug, {actor:'signed-out'})).response.status, 404)
 
   const landed = await h.snapshot()

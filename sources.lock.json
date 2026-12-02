@@ -17121,7 +17121,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-signin.mjs": {
-      "sha256": "dd160cd579263176187869e34669dace8f23431371fd557f9b55056ba1818dbf",
+      "sha256": "402c90f06fc913e4174623d1dcc52dc72b152efabef56216aae5bfc2ccc67018",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {
@@ -17841,7 +17841,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "73fd3fd9b40873d091407396f36f77e116b66878ce0b9b3426642ad425cb3327",
+      "sha256": "868463ce5c1872d263ac50bfba3f4f2ca1f36eec95bb2b72dc78d9c7039e2940",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

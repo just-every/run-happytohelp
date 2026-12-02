@@ -29,6 +29,7 @@ export const schemaExceptions = [
   ...ticketProjectionMigrations.map(({migration,replacements})=>({
     migration,names:[...replacements.keys()],change:'Replaces derived indexes and triggers with the checked-in migration definitions',
   })),
+  {migration: '351_owner_signin_proof.sql', names: ['session_factors'], change: 'Adds only owner_link to the proof-method CHECK; all prior columns and rows are retained'},
   {migration: '341_open_ticket_poll_reads.sql', names: ['ticket_handle_conversation'], change: 'Drops the (project_id,conversation_id) handle-session index; ticket_handle_conversation_recent leads with the same two columns and also orders by start time; no rows change'},
   {migration: '340_ticket_update_writes.sql', names: ['inbox_entry_retimed', 'reporting_conversation_update'], change: 'Retime skips each count bucket the old and new times share; the report cohort rebuild runs only when one of its columns changes value; every statement and bucket is otherwise retained'},
   {migration: '335_socket_replay_projection.sql', names: ['conversation_outbox'], change: 'Adds only nullable message_json TEXT and media_json TEXT; every prior column definition and row is retained'},
@@ -89,6 +90,7 @@ export function expectedSchema(before, after, added) {
         } finally { db.close(); }
       }
     }
+    if (added.includes('351_owner_signin_proof.sql') && name==='session_factors') wanted={...wanted,sql:wanted.sql.replace("CHECK(method IN ('password','email_link','totp','webauthn','recovery','installation'))", "CHECK(method IN ('password','email_link','totp','webauthn','recovery','installation','owner_link'))")};
     if (added.includes('299_outbound_channel_tickets.sql') && name==='operator_ticket_commands') wanted={...wanted,sql:wanted.sql.replace('CREATE TABLE operator_ticket_commands(', 'CREATE TABLE "operator_ticket_commands"(').replace("CHECK(kind IN ('email','call'))", "CHECK(kind IN ('email','call','sms','whatsapp'))").replace(' created_at INTEGER NOT NULL,', ' created_at INTEGER NOT NULL,\n support_thread_id TEXT REFERENCES support_channel_threads(id) ON DELETE SET NULL,')};
     if (added.includes('282_messaging_surveys.sql') && ['csat_responses','csat_response_history'].includes(name)) wanted = {...wanted, sql: wanted.sql.replace('CREATE TABLE '+name+'(', 'CREATE TABLE \"'+name+'\"(').replace("CHECK(channel IN ('email','widget'))","CHECK(channel IN ('email','widget','sms','whatsapp','instagram','messenger'))").replace("CHECK(response_surface IN ('email','portal','widget','unknown'))","CHECK(response_surface IN ('email','portal','widget','unknown','sms','whatsapp','instagram','messenger'))")};
     if (added.includes('195_restore_trigger_boundaries.sql') && name === 'conversation_record_resolution') wanted = {...entry, sql: entry.sql.replace(/\bEND,/g, 'END ,').replace('first_resolved_at=CASE', 'first_resolved_at= CASE')};

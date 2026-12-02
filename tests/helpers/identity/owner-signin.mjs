@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {applyMigrations,startApp} from '../../journeys/kit/app.mjs'
+import {expectedSchema} from '../upgrade-schema-expectations.mjs'
 import {OWNER_SIGNIN_PATH,OWNER_SIGNIN_SECONDS,ownerSigninDigest} from '../../../src/modules/operator-auth/owner-signin-grant.mjs'
 
 // Match the INSERT ... SELECT used by preview and hosted rer signin.
@@ -66,10 +67,13 @@ export async function ownerSigninJourney(){
   const other=await app.seedWorkspace('other')
   // Upgrade a populated installation whose oldest account belongs to another workspace.
   await app.sql('UPDATE users SET created_at=0 WHERE id=?',other.users.owner)
+  const proofSchema=async()=>({session_factors:await app.first("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name='session_factors'")})
+  const beforeSchema=await proofSchema()
   const priorProofs=await app.sql('SELECT * FROM session_factors ORDER BY token_hash')
   assert.ok(priorProofs.length)
   await applyMigrations(app.db,name=>migrations.has(name))
   assert.deepEqual(await app.sql('SELECT * FROM session_factors ORDER BY token_hash'),priorProofs)
+  assert.deepEqual(expectedSchema(beforeSchema,await proofSchema(),[...migrations]),[],'the upgrade verifier accepts only the declared proof-method change')
   const {db}=app
   const mint=options=>mintOwnerSignin(db,options)
   const count=async()=>Number((await app.first('SELECT count(*) n FROM sessions')).n)

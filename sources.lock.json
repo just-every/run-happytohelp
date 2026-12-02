@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "63ac36fde5088d404dd7e4644bc6cbb3497e8efa5f1dd0e6aa9dbaaac2ab5f3f",
+      "sha256": "378e3ac4d041516545b7baa42e69663229a2c04886182cec09f64c0555791380",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -1889,7 +1889,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "1df3ed6033f0c89d4f6b484537785bf09e0f08706dc3fd350c0ec9e3e6fe40dd",
+      "sha256": "2dcf968383b1335ed34df92926fbb8ad4e2a5dd0a92f19b15e104696e0a6e0d9",
       "executable": false
     },
     "LICENSE": {
@@ -4398,6 +4398,10 @@
     },
     "scripts/migrations.mjs": {
       "sha256": "4a396db7bccec51c36a4d07413a5d8645e7d5c3792fff101679667427126a38f",
+      "executable": false
+    },
+    "scripts/move-zendesk-local.mjs": {
+      "sha256": "3f68d6b797092538b692ff53ef7c701cb9a9abeed5cdc8c74bb98ac61bf04677",
       "executable": false
     },
     "scripts/pack-zendesk-offline.mjs": {
@@ -7881,7 +7885,7 @@
       "executable": false
     },
     "src/modules/knowledge/import-undo.ts": {
-      "sha256": "92abc480553923b4aa263f29fb3518643458e7e7e6d10d4cc0c66c38bb524bb0",
+      "sha256": "e927077728fcb180075ae9b4e4a7ee40a178c856afba5786cc424c9d53cd03b0",
       "executable": false
     },
     "src/modules/knowledge/importers.ts": {
@@ -9197,11 +9201,11 @@
       "executable": false
     },
     "src/modules/move-in/plans.ts": {
-      "sha256": "4bde03d953251857a3f2e3c9adf8ae9b4ce522835c10987c2ff78224fe4f06df",
+      "sha256": "42c25ae752f0bf25aaecd11ab7d228616cf2bc3d09762a9c1745b87009a29ce0",
       "executable": false
     },
     "src/modules/move-in/preparation.ts": {
-      "sha256": "ca42fda4f8f2618a5c0cfb102616abe35361d602a4f2b16539f9378f8b537ce4",
+      "sha256": "e34a836382999537cfe6bb7fe3e9122b662bffcac340b313cd2696072314c6b8",
       "executable": false
     },
     "src/modules/move-in/private-custody.ts": {
@@ -9225,7 +9229,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/classification.ts": {
-      "sha256": "20d941d2526f3325b550af9decae8073a73cb706e641baca8f114319d6a27e1c",
+      "sha256": "0a0f2a4dd203eec3f1d8632cf37a6dd6de058be4e226280aade10a0078c0d526",
       "executable": false
     },
     "src/modules/move-in/readers/closed-state.ts": {
@@ -9281,7 +9285,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/normalise.ts": {
-      "sha256": "8d0584f659808be945c1d3c5ec6224774dbf401cb4b35f700f87152eecc79f52",
+      "sha256": "8921077587b68875e835ff23707ff53f5acdd2fe08a9fa466f01d46286b65112",
       "executable": false
     },
     "src/modules/move-in/readers/records.ts": {
@@ -9289,7 +9293,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/shapes.ts": {
-      "sha256": "9d546048137991662141109ad3ee0b7d80b0c5744dab37a6e7088851194d8bf8",
+      "sha256": "570e43814ed41aeb825a2b72f03ff9ed985efb5af0c4903dd723ee8abd86c456",
       "executable": false
     },
     "src/modules/move-in/readers/staff-requesters.ts": {
@@ -9304,16 +9308,32 @@
       "sha256": "4cd846d91f8a726c39de83865de08642fc2c8271cb869082d98a6fe2467aaef5",
       "executable": false
     },
+    "src/modules/move-in/readers/zendesk-follows.ts": {
+      "sha256": "4ff8bf51e7e170c8156cbe4e1b8964f1dc2b3b4daf95dc33f34cf8aa01f13eaf",
+      "executable": false
+    },
+    "src/modules/move-in/readers/zendesk-help.ts": {
+      "sha256": "d707e0c7461d36a8829da5650694f686dc658972a422667be501d9dfb469b5a8",
+      "executable": false
+    },
     "src/modules/move-in/readers/zendesk-macro.ts": {
       "sha256": "0168ffd471cc2349c59a08186ceed4503760c525d9e150dbbd7fec504474e8d4",
       "executable": false
     },
     "src/modules/move-in/readers/zendesk-offline.ts": {
-      "sha256": "1b48c4e2d665a8ad84bb34bf6dea04dd5fa89fcbad8b8f9facce2d7721c90773",
+      "sha256": "5f776129e10a2f9b4bd431c09a536497b258434a0d8497f99fa39297776e3656",
+      "executable": false
+    },
+    "src/modules/move-in/readers/zendesk-people.ts": {
+      "sha256": "ab0eb9d1625361f1f44a0b680c0c195262bd17797d45f16c25e9fb5ab894f154",
+      "executable": false
+    },
+    "src/modules/move-in/readers/zendesk-translations.ts": {
+      "sha256": "6b22f0959513147026877d08754efa8d147b722dafb3f4223e4671969d937625",
       "executable": false
     },
     "src/modules/move-in/retained-sources.ts": {
-      "sha256": "0416085b5dcbca81ea7d17b60fb27edb812dff018169feac119794c2ed5e0c3d",
+      "sha256": "7c7223aec36fafa0290d5f96d446c5d32d63e18f7a75b62c2c988985c300d929",
       "executable": false
     },
     "src/modules/move-in/review-custody.ts": {
@@ -9329,7 +9349,7 @@
       "executable": false
     },
     "src/modules/move-in/routes.ts": {
-      "sha256": "0550d16e94e6023f6f92b220f610a3df25276aeb3307805c9ee7227f225d644a",
+      "sha256": "c3edeeb1d39f83354473d4a387570881fe117df579d6dd4dbb323ff332d080f4",
       "executable": false
     },
     "src/modules/move-in/run-store.ts": {
@@ -9349,11 +9369,11 @@
       "executable": false
     },
     "src/modules/move-in/targets.ts": {
-      "sha256": "cda7edfe0433151b58eaccee0535c0a6ce80517ab3e776b88d57901f0d31f333",
+      "sha256": "affa0714f2d2b088d74d0ee090b19f455d8fcc3d1dd0013ed067fd662cece9a4",
       "executable": false
     },
     "src/modules/move-in/ticket-import.ts": {
-      "sha256": "8da15370d0a8b9399f8a8a8c97b4d06d4bfcf321738719ae528fe38f136a2e99",
+      "sha256": "eab27df94bc5f801641bf0d1e6943036ee213ec64cc7884dcf8b7cbf139bbea9",
       "executable": false
     },
     "src/modules/move-in/ticket-state.ts": {
@@ -9361,7 +9381,7 @@
       "executable": false
     },
     "src/modules/move-in/types.ts": {
-      "sha256": "50ac03caa55901cf5004fb30d050047d052a57328d81ba827b003b474c9535ef",
+      "sha256": "b8d80f16bfc6e25dbddbd0c5b00c65a90aa308c8931a16225bc54e16574d8158",
       "executable": false
     },
     "src/modules/move-in/undo-conflicts.ts": {
@@ -9945,7 +9965,7 @@
       "executable": false
     },
     "src/modules/portal/access.ts": {
-      "sha256": "161949ef4093cab69361fde1fa2188c2dc378456429f04d46c3f44e70f3b76ad",
+      "sha256": "47b7eaca4e5ecbe2039c8b48af4af5e93d0cbf64f7bb248b6440f99ba3576bbb",
       "executable": false
     },
     "src/modules/portal/attachments.ts": {
@@ -9954,6 +9974,10 @@
     },
     "src/modules/portal/company-visibility.ts": {
       "sha256": "b9591d28aa0aac8afcab66a3b5527de98bac714316bc218c928523a3b6f1c1f3",
+      "executable": false
+    },
+    "src/modules/portal/follows.ts": {
+      "sha256": "05851884f79074cecd203010d34e6e6b442a17468e21cb51113396ba2eb0fb3c",
       "executable": false
     },
     "src/modules/portal/identity.ts": {
@@ -9969,7 +9993,7 @@
       "executable": false
     },
     "src/modules/portal/preferences.ts": {
-      "sha256": "211cf97b0daec64700e0b5ad8a2bcc28478d91ff90e662e34750417b814b608d",
+      "sha256": "0c5caf5b03bcaaaa9c7788c157fea9e85dc870318425d513c6fb03bd55f1d75f",
       "executable": false
     },
     "src/modules/portal/privacy.ts": {
@@ -9981,7 +10005,7 @@
       "executable": false
     },
     "src/modules/portal/routes.ts": {
-      "sha256": "1d40d462e497198e3f57080d720005808b6d212d06e90aef36db92f9f6ccdf00",
+      "sha256": "eccf85df8070047004d3b5c7cdd63f1341ef700d92e34bdbfd4c9ac043b4dafa",
       "executable": false
     },
     "src/modules/portal/security.ts": {
@@ -10057,7 +10081,7 @@
       "executable": false
     },
     "src/modules/public-site/portal-content.ts": {
-      "sha256": "3fb53af2ee017cd3bd11da850d520ef43f3eb171d37bee9300cd0a7dd044988a",
+      "sha256": "acd1177af273d9b4d865dd0736e6a5f4385a2b7019f16eb1b456c449766fff91",
       "executable": false
     },
     "src/modules/public-site/portal-pages.ts": {
@@ -12285,7 +12309,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/ticket-panel/ImportedHistory.jsx": {
-      "sha256": "ad036584d5bc5225ce611c436c86ddabff179f3149e45ed877bfb4c835a6d9e5",
+      "sha256": "4d4e4e66001a8614fda7f231567749580de868aba96a230d7194686029ad4b97",
       "executable": false
     },
     "src/ui/dashboard/components/ticket-panel/TicketSection.jsx": {
@@ -14085,7 +14109,7 @@
       "executable": false
     },
     "src/ui/native/pages/MoveInReview.jsx": {
-      "sha256": "8e2416623b0dd9d6b97a92490f140a21079164056cf9406a7654a29b73060184",
+      "sha256": "71593d37caea39b023a946761e76dc69549307e05dff5d8114d8491f65e798a3",
       "executable": false
     },
     "src/ui/native/pages/MoveInUndoConflict.jsx": {
@@ -16504,6 +16528,42 @@
       "sha256": "5b35b9c9e3b3d01d9cf3ea07d80adde1d741829cc824bf201784834c0699e5b5",
       "executable": false
     },
+    "tests/fixtures/zendesk/lantern-wharf/account.ndjson": {
+      "sha256": "0497ea56ea1f4ca4fd3fdef29ee3c38a54f8172397fd3508d95e74b407f6d185",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/articles.json": {
+      "sha256": "87bf3462a650a0bd27fb35904b3616509b5c81020199ea80b899aeee2996bb67",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/categories.json": {
+      "sha256": "833bd5e6d37698b2a786e5b3bf5530c54f0861fa1ef4524babbb27cd95e2a121",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/groups.json": {
+      "sha256": "55709af8f25751402b25be9965b302601270df0ccdf43436b8d5108b2a6cec95",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/macros.json": {
+      "sha256": "0857fb9c319c09da1fddf015e7dea5afc51b01423bfe857d19344e75c114592a",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/sections.json": {
+      "sha256": "f2c56eb94860488edbba8ffe82092f9939cc7295998598532b7cbe570bac185f",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/subscriptions.json": {
+      "sha256": "4ecc1a467be8ce44cf5ef98deb30949fad6a5d52aef55bebbafad08f4af9f187",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/ticket_fields.json": {
+      "sha256": "e2bea4b11cc1c912dfb58e73ee3a3f6a070c94da6feb4fc72a958c9edb1fed5a",
+      "executable": false
+    },
+    "tests/fixtures/zendesk/lantern-wharf/translations.json": {
+      "sha256": "819b06f2e25a3c2d3d5a4c9e7bd607abf8887d116202d313a5daaa49ef961c53",
+      "executable": false
+    },
     "tests/helpers/account-lookup-journey.mjs": {
       "sha256": "2e936dd0b8031d4c03d1705516917b4abf0780b4cb92754be051835bb9a2a86b",
       "executable": false
@@ -18121,7 +18181,7 @@
       "executable": false
     },
     "tests/journeys/move-in-admission.mjs": {
-      "sha256": "b7055472a72d9e208bba4f59d56f9338a3626d3ffa80de02d3c51b48d504fdd0",
+      "sha256": "ab099bf71b825c5f606d8dd8caa3133c2c47bdaeeb5745b05cf4fefba24811f0",
       "executable": false
     },
     "tests/journeys/move-in-browser.mjs": {
@@ -18378,6 +18438,10 @@
     },
     "tests/move-in/journey-kit.mjs": {
       "sha256": "4945af12370eca667bf9cbbbad42909b28280833c3652c070f2355d553a78e1a",
+      "executable": false
+    },
+    "tests/move-in/lantern-wharf.mjs": {
+      "sha256": "ffb56680bd5ca1a090d23b42f05deb3a6fa3487aa86c897b9f613e44f09356bc",
       "executable": false
     },
     "tests/move-in/large-undo-fixture.mjs": {

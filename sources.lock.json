@@ -4861,7 +4861,7 @@
       "executable": false
     },
     "src/modules/access/self-service-routes.ts": {
-      "sha256": "b788bccd6e615d1d5032ad3915c454839e02a09a7c2a6532dda1245d562825bd",
+      "sha256": "396aee84fc85f0e09aefea5e8b53e04baa040713a08c621d40c455300e3b3257",
       "executable": false
     },
     "src/modules/access/ticket-scope.ts": {
@@ -8893,7 +8893,7 @@
       "executable": false
     },
     "src/modules/management/settings-save.ts": {
-      "sha256": "e6e8f0721bb2e83c5276dbe5ea19d3de74d4e39fe3300b1b95a663783669798a",
+      "sha256": "05b96ff2238ec92bfc8b528a3dfa332165f38eb0faaf87f3a0159c7ab5eb23d7",
       "executable": false
     },
     "src/modules/management/settings-write.ts": {
@@ -18361,7 +18361,7 @@
       "executable": false
     },
     "tests/move-in/lantern-wharf.mjs": {
-      "sha256": "0aee959395dfbbc4aadee3ee2041c05934851ee4f152198a3de408bdd42c64db",
+      "sha256": "f18a1d501a6d5158af3eb406c62eb17bb8556ce2198516e428813c48c0a90462",
       "executable": false
     },
     "tests/move-in/large-undo-fixture.mjs": {

@@ -11901,7 +11901,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/Conversation.jsx": {
-      "sha256": "557cc5286b781fa3953a3c40e8e5eb1ecbcfb6c04a1d11baa7bd5f636c252a11",
+      "sha256": "9520a3333fa67a01c9c145063ff7baf94306286ddd82fae39b45ec39e2212449",
       "executable": false
     },
     "src/ui/dashboard/components/conversation/ai-controls.css": {
@@ -17341,7 +17341,7 @@
       "executable": false
     },
     "tests/helpers/inbox/reply-switch-browser.mjs": {
-      "sha256": "615b65b53424e680e7392575fddfc946afd5a9ce872a2b61b36fd7fdaed0af9f",
+      "sha256": "fdbf4649a334eeabe3a2e4fcdd5533951632f76c87af6dc00d6fd06d499e75f9",
       "executable": false
     },
     "tests/helpers/inbox/status-lifecycle.mjs": {

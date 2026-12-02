@@ -256,7 +256,6 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
     const visibleTranscriptError = transcriptError?.conversationId === conversationId && !transcriptError.busy;
     const isTranscriptBusy = transcriptError?.conversationId === conversationId && Boolean(transcriptError.busy);
     const isSwitchingConversation = navigationPath !== renderedPath || urlConversationId !== conversationId;
-    const canLoadDraft = !isSwitchingConversation && conversation?.id === conversationId && Boolean(savedEditKey);
     const isSendingReply = pendingReplySends.has(savedEditKey);
     const isComposerEnabled = !isSwitchingConversation && conversation?.id === conversationId
         && !draftLoadState && isConversationReady && buckets.length > 0 && !isLoading && !isSending
@@ -406,9 +405,7 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
     }, [ conversationId ]);
 
     useEffect(() => {
-        // Transcript refreshes after a send must not cancel the selected ticket's
-        // draft read, including one waiting for the write to settle.
-        if (!canLoadDraft) return;
+        if (!isConversationReady) return;
         // Erasure removes saved drafts and closes their ticket door. The retained
         // transcript is still readable, so do not request that unavailable draft.
         if (isContactErased) {
@@ -453,7 +450,7 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
                 setDraftRead({key: savedEditKey, locked, error: `Couldn’t load your saved macro draft: ${error.message}`});
             });
         return () => { active = false; };
-    }, [draftPath,canLoadDraft,isContactErased,savedEditKey,draftReadAttempt]);
+    }, [draftPath,isConversationReady,isContactErased,savedEditKey,draftReadAttempt]);
 
     const updateDraftContent = (nextContent, attachments, origin, escalation = escalationDraftId) => {
         if (draftView.discarded) return;

@@ -96,6 +96,8 @@ export async function replySwitchBrowser(){
     await releaseSend.promise
     await route.continue()
    }
+   // Keep interception installed through the follow-up draft read. Closing
+   // the fixture retires this route after all browser assertions finish.
    await page.route(origin+messages(sam),holdSend)
    await composer.fill(reply)
    const acknowledgement=page.waitForResponse(postTo(sam))
@@ -113,7 +115,6 @@ export async function replySwitchBrowser(){
    await page.screenshot({path:shot(`${viewport.width}-sam-return-pending.png`),animations:'disabled'})
    releaseSend.resolve()
    const response=await acknowledgement
-   await page.unroute(origin+messages(sam),holdSend)
    assert.equal(response.status(),200)
    assert.equal(response.request().postDataJSON().expectedConversationId,sam.id)
    await ready(sam,'')

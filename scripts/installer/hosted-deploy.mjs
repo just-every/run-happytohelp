@@ -1,6 +1,7 @@
 import {nativeMailgunDeploy} from './native-mailgun-deploy.mjs';
 import {transitionMailBindings} from './mail-transition.mjs';
 import {offlineDeploy} from './offline-deploy.mjs';
+import {defaultMail,mailChosen,rememberMailDefault} from './mail-default.mjs';
 import {managedDeployPath} from '../deployment/mail-declaration.mjs';
 import {ownerDeploy} from '@runeditrun/rer/deploy';
 import {missing} from '@runeditrun/rer/errors';
@@ -31,7 +32,10 @@ export function hostedDeploy(path,lifecycle){
    // custody tracking. The surrounding rer withDeployEnvironment restores the
    // command environment after both deployment and its final dry-run report.
    const setupManifest=context.setupManifest?{...context.setupManifest,fields:[]}:undefined;
-   const {env:inputs}=await deployEnvironment({...context,setupManifest,declaration,settings:lifecycle.settings});
+   const {env:resolved}=await deployEnvironment({...context,setupManifest,declaration,settings:lifecycle.settings});
+   // No mail chosen: mail off, or Run Edit Run's owner-only relay from a Business-connected computer (mail-default.mjs).
+   const chosen=mailChosen(resolved);
+   const inputs=chosen?resolved:{...resolved,...await defaultMail(context,{path,declaration,inputs:resolved})};
    const env=refusal(()=>deploymentMailEnvironment(inputs));
    // MAIL_PROVIDER=none is the deploy's explicit choice to bind nothing that can send.
    // Owners then sign in with scripts/hosted-signin.mjs, declared as mailOffSignIn.
@@ -60,7 +64,9 @@ export function hostedDeploy(path,lifecycle){
     ?nativeMailgunDeploy(selected,lifecycle,context)
     :(custom?ownerDeploy(custom,lifecycle):deploy)(context);
    if(context.options.rotateSecret)return upload();
-   return transitionMailBindings(context,{basePath:path,declaration,path:selected,env},upload);
+   const result=await transitionMailBindings(context,{basePath:path,declaration,path:selected,env},upload);
+   if(result.deployed)await rememberMailDefault(context,env,chosen);
+   return result;
   }
   return deploy(context);
  },{managesHostedOwner:true}),'declaration',{get:()=>process.env.MAIL_PROVIDER==='rer'?managedDeployPath:deploy.declaration});

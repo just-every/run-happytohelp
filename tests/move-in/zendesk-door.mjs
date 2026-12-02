@@ -62,12 +62,6 @@ export async function zendeskDoorJourney(){
    const inventory=await ok('uploads',{uploadId});assert.equal(inventory.complete,true)
    return {uploadId,bundleSha256}
   }
-  const repeatedPerson={user:{id:9801,role:'end-user',name:'Vale Reed',email:'vale.reed@example.org',created_at:'2025-11-01T12:00:00Z'}}
-  const repeatBytes=[repeatedPerson,repeatedPerson].map(JSON.stringify).join('\n')
-  const repeatUpload=await upload(repeatBytes),repeatPlan=await ok('plan',{uploadId:repeatUpload.uploadId})
-  assert.equal(repeatPlan.counts.duplicates,1)
-  assert.equal(repeatPlan.counts.rejected,0)
-  assert.equal(repeatPlan.counts.effects,1)
   const uploaded=await upload();let preview=await ok('plan',{uploadId:uploaded.uploadId})
   assert.match(preview.fingerprint,/^[a-f0-9]{64}$/);assert.equal(preview.bundleSha256,uploaded.bundleSha256);assert.deepEqual(preview.counts.byKind,fixture.byKind);assert.equal(preview.counts.rejected,0)
   for(const field of ['input','unique','duplicates','mapped','unmapped','rejected','effects'])assert.ok(Number.isInteger(preview.counts[field]))
@@ -147,6 +141,19 @@ export async function zendeskDoorJourney(){
   const claim=await clean.raw('/auth/bootstrap',json({token:bindings.H2H_SETUP_TOKEN}));assert.equal(claim.response.status,303)
   const token=claim.response.headers.get('Set-Cookie').match(/h2h_session=([^;]+)/)[1];clean.rememberSession('owner',token)
   const actor=await clean.call('/api/identity/session');assert.equal((await clean.call(`/api/move-in/projects/${actor.projectId}/business-imports`)).enabled,true)
+  const repeatedPerson={user:{id:9801,role:'end-user',name:'Vale Reed',email:'vale.reed@example.org',created_at:'2025-11-01T12:00:00Z'}}
+  const repeatBytes=[repeatedPerson,repeatedPerson].map(JSON.stringify).join('\n')
+  const cleanCall=async(action,body)=>{
+   const result=await clean.raw('/api/rer/import/'+action,{...json(body),headers:{'Content-Type':'application/json',Authorization:'Bearer '+await grant(action)}})
+   assert.equal(result.response.ok,true,JSON.stringify(result.data))
+   return result.data
+  }
+  const hash=sha(repeatBytes)
+  const repeatUpload=await cleanCall('uploads',{name:'repeated.ndjson',bundleSha256:hash,totalBytes:Buffer.byteLength(repeatBytes),totalChunks:1,index:0,chunkSha256:hash,base64:Buffer.from(repeatBytes).toString('base64')})
+  const repeatPlan=await cleanCall('plan',{uploadId:repeatUpload.uploadId})
+  assert.equal(repeatPlan.counts.duplicates,1)
+  assert.equal(repeatPlan.counts.rejected,0)
+  assert.equal(repeatPlan.counts.effects,1)
  }finally{await clean.close()}
  const catalogue=JSON.parse(await readFile('importers.json','utf8'));validateSchema(catalogue,JSON.parse(await readFile('src/modules/import-kit/schema/importers.schema.json','utf8')));const row=catalogue.importers.find(row=>row.incumbent==='Zendesk'&&row.product==='HappyToHelp');assert.ok(row);assert.ok(catalogue.importers.some(row=>row.incumbent==='HappyToHelp'&&row.product==='HappyToHelp'));assert.equal(row.incumbent,'Zendesk');assert.equal(row.product,'HappyToHelp');assert.equal(row.status,'documented format');assert.equal(row.evidence.validation,'synthetic-only');assert.equal(row.evidence.realExport,'not-supplied')
  const evidence=await readFile(row.evidence.link.replace(/^evidence:/,''));assert.equal(evidence.length,row.evidence.size);assert.equal(sha(evidence),row.evidence.sha256);assert.equal(sha(await readFile(row.evidence.sourcePath)),row.evidence.sourceSha256)

@@ -24,8 +24,8 @@ export async function lanternWharfJourney(){
   for(const article of decisions.filter(d=>d.kind==='article')){
    assert.ok(!article.omissions.some(o=>['position','locale','source_locale'].some(k=>o.reason==='unsupported_source_field:'+k)))
   }
-  const supplement=decisions.find(d=>d.kind==='satisfaction_rating')
-  assert.equal(supplement.carriedWith.kind,'conversation')
+  const ratingDecision=decisions.find(d=>d.kind==='satisfaction_rating')
+  assert.equal(ratingDecision.carriedWith.kind,'conversation')
   assert.equal(ready.plan.staff.length,8)
   assert.equal(ready.plan.staff.find(p=>p.id==='227').state,'Suspended')
   assert.equal(ready.plan.staff.find(p=>p.id==='228').role,'admin')

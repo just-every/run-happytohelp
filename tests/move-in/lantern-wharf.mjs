@@ -82,6 +82,10 @@ export async function lanternWharfJourney(){
   // An already authenticated customer opens their own portal. No email challenge
   // or customer impersonation is part of the migration.
   const files=entries.filter(e=>['articles.json','sections.json','categories.json','translations.json','subscriptions.json'].includes(e.name))
+  const subscriptions=files.find(file=>file.name==='subscriptions.json'),supplement=JSON.parse(subscriptions.body)
+  for(const [id,locale] of [[184,'fr'],[185,'de']])supplement.subscriptions.push({...supplement.subscriptions[0],id,locale})
+  supplement.count=supplement.subscriptions.length
+  subscriptions.body=JSON.stringify(supplement)
   const users=account.filter(r=>[102,103,105,219].includes(r.user?.id))
   files.push({name:'selected.ndjson',body:users.map(JSON.stringify).join('\n')})
   await apply(h,await review(h,'zendesk',zip(files),'portal-sample.zip'))
@@ -100,11 +104,11 @@ export async function lanternWharfJourney(){
   const getPrefs=headers=>h.raw('/api/portal/p/preferences',{headers})
   const prefs=await getPrefs(member)
   assert.equal(prefs.response.status,200)
-  assert.deepEqual(prefs.data.followedSections.map(s=>[s.name,s.locale,s.articles.map(a=>a.title).sort()]),[['Calibration','en-us',['Align the blue marks','Read the dial']]])
+  assert.deepEqual(prefs.data.followedSections.map(s=>[s.name,s.locale,s.articles.map(a=>a.title).sort()]),[['Calibration','en-us',['Align the blue marks','Read the dial']],['Calibration','fr',['Aligner les repères','Lire le cadran']],['Calibration','de',[]]])
   assert.equal((await getPrefs(other)).data.followedSections,undefined)
   assert.equal((await getPrefs(suspended)).response.status,401)
   await h.call('/api/portal/p/preferences/sections/181/unfollow',{method:'POST',headers:{...member,Origin:'https://app.example','Content-Type':'application/json'},body:'{}'})
-  assert.deepEqual((await getPrefs(member)).data.followedSections,[])
+  assert.deepEqual((await getPrefs(member)).data.followedSections.map(s=>s.locale),['fr','de'])
   const home=await h.raw('/api/knowledge/public/p/articles?locale=fr',{headers:{Authorization:''}})
   assert.equal(home.response.status,200)
   assert.match(JSON.stringify(home.data),/Aligner les repères/)

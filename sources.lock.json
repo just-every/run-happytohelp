@@ -11901,7 +11901,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/Conversation.jsx": {
-      "sha256": "9520a3333fa67a01c9c145063ff7baf94306286ddd82fae39b45ec39e2212449",
+      "sha256": "557cc5286b781fa3953a3c40e8e5eb1ecbcfb6c04a1d11baa7bd5f636c252a11",
       "executable": false
     },
     "src/ui/dashboard/components/conversation/ai-controls.css": {

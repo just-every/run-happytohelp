@@ -12,7 +12,7 @@ export async function ownerSigninJourney(){
   const origin=app.url
   await app.configure({APP_ORIGIN:origin})
   const request=(path,options={})=>app.request(path,{base:origin,...options})
-  const claim=await app.ok('/api/identity/bootstrap',{body:{email,setupToken,password:'reed-studio-test-password',allowedOrigin:'https://reed.test'}})
+  const claim=await app.ok('/api/identity/bootstrap',{body:{email,setupToken,password:randomBytes(24).toString('base64url'),allowedOrigin:'https://reed.test'}})
   const other=await app.seedWorkspace('other')
   // Upgrade a populated installation whose oldest account belongs to another workspace.
   await app.sql('UPDATE users SET created_at=0 WHERE id=?',other.users.owner)

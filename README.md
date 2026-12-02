@@ -214,11 +214,12 @@ this guide's setup commands is a placeholder to replace), and any address ending
 For a real deployment, supply `OWNER_EMAIL` privately in your environment or an
 owned 0600 `--env-file`. The local dry run can list missing production inputs
 without requiring them.
-`rer signin --environment production` directs you to this installation's `/login`
-page. HappyToHelp uses its native email/password sign-in; the command cannot mint
-an owner link. The owner-entry route is the private `RER_OPEN` link on a local
-checkout and that `/login` page on a hosted installation. If mail fails, follow the working mail recovery in
-[operations](OPERATIONS.md#claim-your-new-installation).
+For the installation's first owner, run `rer signin --environment production`
+from the checkout that deployed it. Open the private link and select **Confirm**
+within 15 minutes. The link works once, and the native account's two-factor
+requirements apply. Locally, open the private `RER_OPEN` address printed by
+`rer preview` or `rer dev`. The Business Setup link at `/signin` opens the
+regular `/login` form. [Sign in without mail](OPERATIONS.md#sign-in-without-mail).
 `rer deploy --environment NAME --remove --yes`
 removes that environment's created Worker, D1, R2 and queues in one pass,
 including uploaded attachments in its R2 bucket, and reads back that each is gone.

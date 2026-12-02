@@ -2969,7 +2969,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "dc9823d5cd99a6463651d9077559f9f066661e64fc995ce196090afae2441031",
+      "sha256": "7a3143bc16f302d33cbb334e73939a14288b934c3250bc30ea1bb0bd4ab64476",
       "executable": false
     },
     "package.json": {
@@ -3049,7 +3049,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "d9d424c03f545840f33548b4792db0418e06d3642de6e0ce7af1ae51e38b4ea5",
+      "sha256": "cb70a61617e186d747447d9ee16bdbae8e0f91668e7fa0bed98a040ec2dffa35",
       "executable": false
     },
     "RELEASE.json": {
@@ -17117,7 +17117,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-signin.mjs": {
-      "sha256": "c8e553eae1e1630bab355533d0bd0d2b62a8ca7152065f4374c57e159af1b2dc",
+      "sha256": "5ef3ea7b1842ec6567bd262143f86b1a95c009b1d6d9c3406ad70e1198141263",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {

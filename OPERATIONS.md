@@ -343,11 +343,20 @@ rer deploy --environment production --env-file ~/happytohelp-deploy.env --unset-
 
 ### Sign in without mail
 
-An installation that sends no mail cannot email a sign-in link. An owner who
-already set a native password can use it; otherwise use the supported native
-command below from the checkout that deployed it, with the Cloudflare credentials
-that deployed it. Supply them through an owned 0600 `--env-file` (never command
-arguments), and mint a one-time link:
+The first owner can use a saved native password at `/login` or open a private
+link issued from the checkout that deployed the installation. Run the following
+command with the Cloudflare credentials used for deployment in an owned 0600 file.
+
+```sh
+rer signin --environment production --env-file ~/happytohelp-deploy.env
+```
+
+Open the link and select **Confirm** within 15 minutes. It works once and signs
+in the native first owner of the original workspace. Complete any second-factor
+prompt to reach **Setup**. Keep the link out of logs, reports and support messages.
+
+To select a workspace owner or a specific member with an owner or admin role,
+use the native command with the same deployment credentials.
 
 ```sh
 node scripts/hosted-signin.mjs --environment production --project <workspaceId> [--open] [--json] [--env-file ~/happytohelp-deploy.env]
@@ -368,16 +377,6 @@ and its use appears in the member's security log like an emailed link. It works
 whether mail is on or off. Treat the link as a credential: do not copy it into
 reports, shell logs or support messages, or pipe stdout/JSON to a log or receipt.
 Use `--open` on a machine with your browser when you want no link on stdout.
-
-The pinned rer 0.2.117 advertises `rer signin` for mail-off owner access, but its
-grant writer requires the shared `oa_owner_signins`/`oa_operators` tables. This
-edition uses native `magic_signins`/`users` instead. The native `mailOffSignIn`
-adapter declaration permits mail-off deployment; it does not make `rer signin`
-call this script. After deployment and credential checks, `rer signin` refuses
-with exit 4 and directs this edition to `/login` without issuing a grant. Native
-account dispatch through that rer command remains a runtime-owned gap; the
-script above is the supported native door and needs no sending provider.
-
 
 ### Mailgun domain sending
 

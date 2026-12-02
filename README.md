@@ -330,8 +330,10 @@ publication changes; approve, resume a stopped batch, follow report links, repea
 or undo through the same current role checks. An import is finished when its own row
 under **Your imports** reads `<file> — Complete` (a space, an em dash and a space between
 them); while it runs the row reads `<file> — Importing`. Original source IDs, timestamps and
-private notes remain attributed; published articles stay published and drafts stay
-drafts. Apply and undo are inert: no mail, widget messages, model work, assignment
+private notes remain attributed. Move in preserves public publication where the
+export establishes the article’s audience. Drafts and Intercom articles with
+restricted or unconfirmed visibility remain private. Apply and undo are inert: no
+mail, widget messages, model work, assignment
 or connection notifications. [The moving-in guide](docs/moving-in.md) explains
 formats, source custody and conflict-safe undo. Validation is **documented-format,
 synthetic-only; realExport: not-supplied**. The 9 October owner ruling requires exact business-state equality on repeat and

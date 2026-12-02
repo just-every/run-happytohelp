@@ -3245,7 +3245,7 @@
       "executable": false
     },
     "scripts/delivery/build-inputs.ts": {
-      "sha256": "3edcf3291b56a2064e2fc558d654e9001883cbf10d312201f6d7a154c788c1df",
+      "sha256": "5b7f3e97ecbb4973f2d0afb84ec63247e27df2a4ea845463c4a4f9ee8a2ef704",
       "executable": false
     },
     "scripts/delivery/build.mjs": {
@@ -17013,7 +17013,7 @@
       "executable": false
     },
     "tests/helpers/first-run/company-offers.mjs": {
-      "sha256": "3800c24efb6e1af9784968ada848047666f0c7134d0fc1e5153cb0ebb66dead9",
+      "sha256": "2c1a76e36f17a34e0de60971e4d5c23004ac7d7d242b38ec36791e2d1d02400c",
       "executable": false
     },
     "tests/helpers/first-run/company.mjs": {

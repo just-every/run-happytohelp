@@ -9,6 +9,7 @@ export const selfServiceRules:Record<string,Permission|'self'|'none'>={
  [`POST ${P}/access/request`]:'none',[`POST ${P}/access/logout`]:'none',
  [`POST ${P}/tickets`]:'none',[`POST ${P}/tickets/:ticketId/reply`]:'none',[`POST ${P}/tickets/:ticketId/reopen`]:'none',[`POST ${P}/tickets/:ticketId/attachments`]:'none',
  [`POST ${P}/preferences`]:'none',[`PUT ${P}/preferences`]:'none',
+ [`POST ${P}/preferences/sections/:id/unfollow`]:'none',
  [`GET ${K}/analytics`]:'reports.view',
  [`GET ${K}/experience`]:'knowledge.edit',
  [`PUT ${K}/experience`]:'knowledge.publish',

@@ -25,11 +25,21 @@ const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,
 const address=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
 export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>()){
  if(bundle.records.some(r=>((run.vendor==='zendesk'&&r.kind==='ticket')||(run.vendor==='mailbox'&&r.kind==='conversation'))&&(r.payload as any)?.requester_id==null))await guarded(env,run,noRequesterStatements(env,run.project_id))
- const source:SourceBundle=withDerivedRecords(bundle,run.vendor,conflicts),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined})
+ // A ticket and its derived tags must share the same visibility decision.
+ const unavailableGroupTickets=new Set<string>()
+ if(run.vendor==='zendesk'){
+  const publicGroups=new Set(bundle.records.filter(r=>r.kind==='group'&&!conflicts.has(recordKey(r))&&(r.payload as any).is_public===true).map(r=>r.sourceId))
+  for(const record of bundle.records.filter(r=>r.kind==='ticket')){
+   const ticket=record.payload as any
+   if(ticket.group_id==null)continue
+   const groupId=String(ticket.group_id)
+   const confirmed=run.source==='zendesk-pull'?ticket._pull_public_group_id===groupId:publicGroups.has(groupId)
+   if(!confirmed)unavailableGroupTickets.add(recordKey(record))
+  }
+ }
+ const source:SourceBundle=withDerivedRecords(bundle,run.vendor,conflicts,unavailableGroupTickets),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,unavailableGroupTickets,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined})
  for(const key of conflicts)prepared.rejections.set(key,'conflicting_duplicate_id')
  if(run.vendor==='zendesk'){
-  publishArticleAncestors(prepared)
-  mapSectionFollows(source.records,prepared,conflicts)
   const owners=new Map<string,string[]>();for(const record of source.records.filter(r=>r.kind==='ticket'))for(const comment of (Array.isArray((record.payload as any).comments)?(record.payload as any).comments:[]))for(const a of (Array.isArray(comment?.attachments)?comment.attachments:[])){const key=String(a?.id);owners.set(key,[...(owners.get(key)??[]),recordKey(record)])}
   for(const record of source.records.filter(r=>r.kind==='ticket'))for(const binding of (Array.isArray((record.payload as any)._offline?.attachments)?(record.payload as any)._offline.attachments:[])){const key=`path:${binding?.path}`;owners.set(key,[...(owners.get(key)??[]),recordKey(record)])}
   for(const records of owners.values())if(records.length>1)for(const key of records)prepared.rejections.set(key,'attachment_ambiguous_ownership')
@@ -40,15 +50,45 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  for(const record of source.records){if(!['ticket','conversation'].includes(record.kind))continue;const p=record.payload as any,contact=requesterOf(run.vendor,p);if(!prepared.rejections.has(recordKey(record))&&rejectedContacts.has(contact))prepared.rejections.set(recordKey(record),'conversation_contact_rejected')}
  const {nativeById,claimById,nativeIds,collisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing),kept=new Set<string>()
  await settleReplies(env,run,source.records,prepared,claimById)
- for(const record of source.records){const key=recordKey(record),claim=claimById.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId));if(record.kind==='tag-name'&&claim){const tagId=existing.find(t=>t.normalized_name===record.sourceId)?.id,tag=tagId?nativeById.get(`tag/${tagId}`):undefined;if(tag)prepared.effects.set(key,[{targetKind:'tag',targetId:tag.targetId,value:tag.value}])}const emptyClaim=sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===rejectedClaim,mapped=(prepared.effects.get(key)??[]).length>0
-  if(emptyClaim&&record.kind!=='tag-name'&&mapped&&!prepared.rejections.has(key)){prepared.rejections.set(key,'earlier_rejection_holds_source_id');continue}
-  // A changed copy of a record that never had native effects (historical staff, unsupported kinds) has nothing to replace.
-  if(claim&&prepared.heldBack?.has(key)){prepared.heldBack.delete(key);prepared.rejections.set(key,'source_changed_conflict');continue}
-  if(claim&&claim!==record.payloadHash&&keepsChanged(run,record.kind)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
-  if(claim&&claim!==record.payloadHash){if(emptyClaim&&!mapped&&!prepared.rejections.has(key))prepared.known.add(key);else prepared.rejections.set(key,'source_changed_conflict');continue}
-  for(const effect of prepared.effects.get(key)??[]){const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`);if(run.vendor==='zendesk'&&effect.targetKind==='conversation'&&claim===record.payloadHash&&existing&&(existing.value as any).source.ticket_fields!==1){const value=effect.value as any;delete value.source.ticket_fields;value.tables.conversations[0].assigned_to=null;effect.value=completeNativeValue('conversation',value) as any;prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'earlier_ticket_fields_preserved'])}if((existing||claim)&&!nativeIds.get(effect.targetKind)?.has(effect.targetId)){prepared.rejections.set(key,'native_target_missing');continue}if(existing&&effect.targetKind==='company'&&(effect.value as any).source.created_at===null){const prior=(existing.value as any).tables.companies[0],company=(effect.value as any).tables.companies[0];company.created_at=prior.created_at;company.updated_at=prior.updated_at}if(existing&&effect.targetKind==='article'){const prior=(existing.value as any).tables.knowledge_articles[0],article=(effect.value as any).tables.knowledge_articles[0];article.source_incarnation=prior.source_incarnation;article.publication_version=`${prior.source_incarnation}:${article.source_revision}`;for(const tr of (effect.value as any).tables.knowledge_translations??[]){tr.source_version=article.publication_version;tr.published_source_version=tr.published_json?tr.source_version:null}}
-   if(!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value)))prepared.rejections.set(key,'native_target_conflict')
+ function compareNative(records:SourceBundle['records']){
+  for(const record of records){const key=recordKey(record),claim=claimById.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId));if(record.kind==='tag-name'&&claim){const tagId=existing.find(t=>t.normalized_name===record.sourceId)?.id,tag=tagId?nativeById.get(`tag/${tagId}`):undefined;if(tag)prepared.effects.set(key,[{targetKind:'tag',targetId:tag.targetId,value:tag.value}])}const emptyClaim=sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===rejectedClaim,mapped=(prepared.effects.get(key)??[]).length>0
+   if(emptyClaim&&record.kind!=='tag-name'&&mapped&&!prepared.rejections.has(key)){prepared.rejections.set(key,'earlier_rejection_holds_source_id');continue}
+   // A changed copy of a record that never had native effects (historical staff, unsupported kinds) has nothing to replace.
+   if(claim&&prepared.heldBack?.has(key)){prepared.heldBack.delete(key);prepared.rejections.set(key,'source_changed_conflict');continue}
+   if(claim&&claim!==record.payloadHash&&keepsChanged(run,record.kind)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
+   if(claim&&claim!==record.payloadHash){if(emptyClaim&&!mapped&&!prepared.rejections.has(key))prepared.known.add(key);else prepared.rejections.set(key,'source_changed_conflict');continue}
+   for(const effect of prepared.effects.get(key)??[]){const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`);if(run.vendor==='zendesk'&&effect.targetKind==='conversation'&&claim===record.payloadHash&&existing&&(existing.value as any).source.ticket_fields!==1){const value=effect.value as any;delete value.source.ticket_fields;value.tables.conversations[0].assigned_to=null;effect.value=completeNativeValue('conversation',value) as any;prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'earlier_ticket_fields_preserved'])}if((existing||claim)&&!nativeIds.get(effect.targetKind)?.has(effect.targetId)){prepared.rejections.set(key,'native_target_missing');continue}if(existing&&effect.targetKind==='company'&&(effect.value as any).source.created_at===null){const prior=(existing.value as any).tables.companies[0],company=(effect.value as any).tables.companies[0];company.created_at=prior.created_at;company.updated_at=prior.updated_at}if(existing&&effect.targetKind==='article'){const prior=(existing.value as any).tables.knowledge_articles[0],article=(effect.value as any).tables.knowledge_articles[0];article.source_incarnation=prior.source_incarnation;article.publication_version=`${prior.source_incarnation}:${article.source_revision}`;for(const tr of (effect.value as any).tables.knowledge_translations??[]){tr.source_version=article.publication_version;tr.published_source_version=tr.published_json?tr.source_version:null}}
+    if(run.vendor==='zendesk'&&effect.targetKind==='contact'&&existing&&claim===record.payloadHash){
+     const contact=(effect.value as any).tables.contacts[0],prior=(existing.value as any).tables.contacts[0]
+     // Contact metadata is stored as text. API pages can list the same follows
+     // in a different order, including records created before this comparison.
+     if(prior&&JSON.parse(contact.metadata_json).help_section_follows&&canonicalJson(JSON.parse(prior.metadata_json))===canonicalJson(JSON.parse(contact.metadata_json)))contact.metadata_json=prior.metadata_json
+    }
+    if(!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value)))prepared.rejections.set(key,'native_target_conflict')
+   }
   }
+ }
+ if(run.vendor==='zendesk'){
+  const containers=source.records.filter(r=>r.kind==='section'||r.kind==='category')
+  compareNative(source.records.filter(r=>r.kind==='article'))
+  publishArticleAncestors(prepared)
+  compareNative(containers)
+  const usableAncestry=retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById)
+  const help=zendeskHelp(source.records,run.project_id)
+  for(const record of source.records.filter(r=>r.kind==='section'||r.kind==='article')){
+   const key=recordKey(record)
+   if(prepared.rejections.has(key)||!prepared.effects.get(key)?.length)continue
+   let ancestry:string[]
+   try{ancestry=help.path(record.kind,record.payload as any)}catch{continue}
+   if(ancestry.some(parent=>parent!==key&&prepared.rejections.has(parent)&&!usableAncestry.has(parent)))prepared.rejections.set(key,'article_ancestry_incomplete_or_conflicting')
+  }
+  // A later ancestry refusal can remove the last public article from a new
+  // container. Existing native containers retain their reviewed visibility.
+  publishArticleAncestors(prepared,nativeIds.get('category'),usableAncestry)
+  mapSectionFollows(source.records,prepared,conflicts)
+  compareNative(source.records.filter(r=>!['article','category','section'].includes(r.kind)))
+ }else{
+  compareNative(source.records)
  }
  for(const record of source.records){const key=recordKey(record),effects=kept.has(key)?[]:prepared.effects.get(key)??[];for(const effect of effects)if(effect.targetKind==='contact')for(const link of (effect.value as any).tables.contact_companies??[])if(source.records.some(company=>prepared.rejections.has(recordKey(company))&&(prepared.effects.get(recordKey(company))??[]).some(target=>target.targetKind==='company'&&target.targetId===link.company_id)))prepared.rejections.set(key,'contact_company_unavailable')}
  for(const record of source.records)for(const effect of kept.has(recordKey(record))?[]:prepared.effects.get(recordKey(record))??[]){if(effect.targetKind!=='contact')continue;const collision=collisions.get(effect.targetId);if(collision?.email)prepared.rejections.set(recordKey(record),'native_contact_email_conflict');if(collision?.external)prepared.rejections.set(recordKey(record),'native_contact_identity_conflict')}
@@ -60,18 +100,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket_form'){const ids=(record.payload as any).ticket_field_ids;if(Array.isArray(ids)&&ids.some((id:any)=>prepared.rejections.has('ticket_field/'+id)))prepared.rejections.set(recordKey(record),'form_field_unavailable')}
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket'){const values=(prepared.effects.get(recordKey(record))?.[0]?.value as any)?.tables?.ticket_field_values??[];if(values.some((value:any)=>source.records.some(field=>field.kind==='ticket_field'&&(prepared.effects.get(recordKey(field))?.[0]?.targetId===value.field_id)&&prepared.rejections.has(recordKey(field)))))prepared.rejections.set(recordKey(record),'ticket_custom_field_definition_conflict')}
  for(const record of source.records)if(run.vendor==='mailbox'&&record.kind==='conversation'&&((record.payload as any).messages||[]).some((m:any)=>prepared.rejections.has(`contact/${m.sender_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict')
- const usableAncestry=retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById)
- if(run.vendor==='zendesk'){
-  const help=zendeskHelp(source.records,run.project_id)
-  for(const record of source.records.filter(r=>r.kind==='section'||r.kind==='article')){
-   const key=recordKey(record)
-   if(prepared.rejections.has(key)||!prepared.effects.get(key)?.length)continue
-   let ancestry:string[]
-   try{ancestry=help.path(record.kind,record.payload as any)}catch{continue}
-   if(ancestry.some(parent=>parent!==key&&prepared.rejections.has(parent)&&!usableAncestry.has(parent)))prepared.rejections.set(key,'article_ancestry_incomplete_or_conflicting')
-  }
- }
- if(run.vendor==='helpscout'){for(const record of source.records){const p=record.payload as any,dependencies=record.kind==='category'?[`collection/${p.collectionId}`]:record.kind==='article'?[`collection/${p.collectionId}`,...(Array.isArray(p.categories)?p.categories.map((id:any)=>`category/${id}`):[])]:[];if(dependencies.some(key=>prepared.rejections.has(key)&&!usableAncestry.has(key)))prepared.rejections.set(recordKey(record),'article_ancestry_incomplete_or_conflicting')}}
+ if(run.vendor==='helpscout'){const usableAncestry=retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById);for(const record of source.records){const p=record.payload as any,dependencies=record.kind==='category'?[`collection/${p.collectionId}`]:record.kind==='article'?[`collection/${p.collectionId}`,...(Array.isArray(p.categories)?p.categories.map((id:any)=>`category/${id}`):[])]:[];if(dependencies.some(key=>prepared.rejections.has(key)&&!usableAncestry.has(key)))prepared.rejections.set(recordKey(record),'article_ancestry_incomplete_or_conflicting')}}
  retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById)
  return {source,prepared}
 }

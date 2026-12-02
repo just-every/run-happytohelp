@@ -43,3 +43,13 @@ await test('pack complete Zendesk API pages in source thread order and refuse mi
  const {paginatedZendeskFiles}=await import('../move-in/zendesk-packing.mjs')
  await paginatedZendeskFiles()
 })
+
+await test('Zendesk packing reconciles history and preserves complete threads',async t=>{
+ const {incompleteZendeskPages}=await import('../move-in/zendesk-packing.mjs')
+ await incompleteZendeskPages(t)
+})
+
+await test('Zendesk review preserves publication, replay and customer preferences',async t=>{
+ const {zendeskReviewEdges}=await import('../move-in/zendesk-review-edges.mjs')
+ await zendeskReviewEdges(t)
+})

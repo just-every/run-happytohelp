@@ -27,3 +27,54 @@ export async function paginatedZendeskFiles(){
   assert.equal(wrapped.ticket._offline.comments_complete,true)
  }finally{await rm(dir,{recursive:true,force:true})}
 }
+
+export async function incompleteZendeskPages(t){
+ const dir=await mkdtemp(join(tmpdir(),'zendesk-history-pages-'))
+ const pack=async(files)=>{
+  const path=join(dir,'manifest.json')
+  await writeFile(path,JSON.stringify({format:'happytohelp-zendesk-offline-v1',files}))
+  return packZendesk(path)
+ }
+ try{
+  const ticket={kind:'ticket',path:'ticket.json'}
+  await writeFile(join(dir,ticket.path),JSON.stringify({ticket:{id:1}}))
+  for(const [kind,field] of [['metrics','ticket_metric_events'],['audits','audits']]){
+   await t.test(kind+' requires all declared history pages',async()=>{
+    const history=[1,2].map(page=>({kind,path:kind+page+'.json',ticket_id:1,page,pages:2}))
+    for(const file of history){
+     const data={[field]:[{ticket_id:1,id:file.page}],next_page:file.page===1?'https://desk.example.org/page2':null}
+     await writeFile(join(dir,file.path),JSON.stringify(data))
+    }
+    await assert.rejects(pack([ticket,history[0]]),/incomplete|missing/)
+    const result=JSON.parse(await pack([ticket,...history]))
+    assert.equal(result.ticket._offline.history[kind],'supplied')
+    assert.deepEqual(result.ticket._offline[kind==='metrics'?'metric_events':'audits'].map(r=>r.id),[1,2])
+   })
+  }
+  await t.test('an offset list ending on page two cannot stand in for the entire list',async()=>{
+   await writeFile(join(dir,'users.json'),JSON.stringify({users:[{id:2}],previous_page:'https://desk.example.org/page1',next_page:null}))
+   await assert.rejects(pack([{kind:'user',path:'users.json'}]),/incomplete|missing/)
+  })
+  await t.test('a terminal comment page cannot replace the start of the thread',async()=>{
+   await writeFile(join(dir,'comments.json'),JSON.stringify({comments:[{id:2}],previous_page:'https://desk.example.org/page1',next_page:null}))
+   const result=JSON.parse(await pack([ticket,{kind:'comments',ticket_id:1,path:'comments.json',complete:true}]))
+   assert.equal(result.ticket._offline.comments_complete,false)
+  })
+  await t.test('an empty terminal cursor page completes a nonempty comment thread',async()=>{
+   const files=[1,2].map(page=>({kind:'comments',ticket_id:1,path:'cursor'+page+'.json',complete:true,page,pages:2}))
+   await writeFile(join(dir,files[0].path),JSON.stringify({comments:[{id:1}],meta:{has_more:true}}))
+   await writeFile(join(dir,files[1].path),JSON.stringify({comments:[],meta:{has_more:false}}))
+   const result=JSON.parse(await pack([ticket,...files]))
+   assert.equal(result.ticket._offline.comments_complete,true)
+   assert.deepEqual(result.ticket.comments,[{id:1}])
+  })
+  await t.test('supplied comments must account for the comments already on the ticket',async()=>{
+   await writeFile(join(dir,ticket.path),JSON.stringify({ticket:{id:1,comments:[{id:1,body:'Original request',public:true}]}}))
+   const file={kind:'comments',ticket_id:1,path:'comments.json',complete:true}
+   for(const comments of [[{id:2,body:'Second message',public:true}],[{id:1,body:'Different body',public:true}]]){
+    await writeFile(join(dir,file.path),JSON.stringify({comments,next_page:null}))
+    await assert.rejects(pack([ticket,file]),/comment.*conflict|comment.*missing/)
+   }
+  })
+ }finally{await rm(dir,{recursive:true,force:true})}
+}

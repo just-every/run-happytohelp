@@ -913,3 +913,25 @@ test('an owner fetches every imported comment\'s files over the Zendesk connecti
   assert.deepEqual(zendesk.state.downloads.slice(fetchedNow).filter(d=>[81009,81010,...storedIds].includes(d.id)),[],'and fetches nothing for them')
  }finally{await h.close()}
 })
+
+test('a Zendesk pull checks the source group before admitting a ticket',async()=>{
+ const zendesk=fakeZendesk()
+ const h=await nativeHarness({bindings:{INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),APP_ORIGIN:'https://app.example'},network:async request=>{
+  const response=await zendesk.handler(request),url=new URL(request.url)
+  if(!response.ok||url.pathname!=='/api/v2/incremental/tickets/cursor.json')return response
+  const page=await response.json()
+  for(const ticket of page.tickets)if([101,102,105].includes(ticket.id))ticket.group_id=ticket.id
+  if(url.searchParams.get('include')==='groups')page.groups=[{id:101,is_public:true},{id:102,is_public:false}]
+  return Response.json(page)
+ }})
+ try{
+  await connect(h,zendesk)
+  const started=(await h.call(api+'/zendesk/pulls',post({}))).data
+  await drain(h)
+  const pull=await pullOf(h,started.id)
+  assert.equal(pull.state,'ready')
+  assert.deepEqual(pull.refusals.filter(r=>r.reason==='ticket_group_access_unavailable').map(r=>r.sourceId).sort(),['102','105'])
+  assert.equal(zendesk.state.requests.some(r=>r.path==='/api/v2/tickets/102/comments.json'),false)
+  assert.equal(pull.refusals.some(r=>r.kind==='ticket'&&r.sourceId==='101'),false)
+ }finally{await h.close()}
+})

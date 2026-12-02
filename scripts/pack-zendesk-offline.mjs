@@ -61,15 +61,23 @@ export async function packZendesk(manifestPath){
   const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,i)=>line.trim()?[{value:parseJson(line),row:i+1,pointer:''}]:[]):[{value:parseJson(raw),row:1,pointer:''}]
   for(const piece of pieces){
    const value=piece.value
-   if(!component&&(file.page!==undefined||file.pages!==undefined||hasNextPage(value))){
+   if(file.kind!=='comments'&&(file.page!==undefined||file.pages!==undefined||hasNextPage(value)||value?.previous_page!=null)){
     const {page,pages}=file
-    if(pieces.length!==1||!Array.isArray(value?.[plural[file.kind]])||!Number.isSafeInteger(page)||!Number.isSafeInteger(pages)||page<1||page>pages||pages>manifest.files.length||hasNextPage(value)!==(page<pages))throw Error(`source collection is incomplete: ${file.path}`)
-    const key=JSON.stringify([file.kind,file.collection??null])
+    if(pieces.length!==1||!Array.isArray(value?.[plural[file.kind]])||!Number.isSafeInteger(page)||!Number.isSafeInteger(pages)||page<1||page>pages||pages>manifest.files.length||hasNextPage(value)!==(page<pages)||value.previous_page!=null&&page===1)throw Error(`source collection is incomplete: ${file.path}`)
+    const key=JSON.stringify([file.kind,file.collection??null,component&&file.ticket_id!=null?id(file.ticket_id):null])
     const list=pagedLists.get(key)??{total:pages,seen:new Set()}
     if(list.total!==pages||list.seen.has(page))throw Error(`source collection page conflict: ${file.path}`)
     list.seen.add(page);pagedLists.set(key,list)
    }
    const list=Array.isArray(value)?value:Array.isArray(value?.[plural[file.kind]])?value[plural[file.kind]]:[value?.[file.kind]??value]
+   const page=file.page??1,pages=file.pages??1
+   const commentPage={page,pages,complete:file.complete===true&&(value?.previous_page==null||page>1)&&hasNextPage(value)===(page<pages)}
+   // Zendesk may finish a cursor walk with an empty page. It still proves
+   // that the preceding nonempty page was the end of this ticket's thread.
+   if(file.kind==='comments'&&!list.length){
+    const tid=id(file.ticket_id)
+    comments.get(tid).push({record:null,source:{file:file.path,sha256,row:piece.row,pointer:'/comments'},...commentPage})
+   }
    for(let i=0;i<list.length;i++){
     const item=list[i]
     const wrapped=item&&typeof item==='object'&&Object.keys(item).length===1&&Object.hasOwn(item,file.kind)
@@ -91,7 +99,7 @@ export async function packZendesk(manifestPath){
     }else{
      if(record.ticket_id!=null&&file.ticket_id!=null&&id(record.ticket_id)!==id(file.ticket_id))throw Error('source component ticket mismatch')
      const tid=id(record.ticket_id??file.ticket_id),target=component
-     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?{complete:file.complete===true&&hasNextPage(value)===((file.page??1)<(file.pages??1)),page:file.page??1,pages:file.pages??1}:{})});target.set(tid,entries)
+     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?commentPage:{})});target.set(tid,entries)
     }
    }
   }
@@ -100,7 +108,7 @@ export async function packZendesk(manifestPath){
  for(const [tid,{packed}] of tickets){
   const pages=comments.get(tid)
   if(pages){
-   if(!pages.length)throw Error('empty supplied comment component')
+   if(!pages.some(part=>part.record))throw Error('empty supplied comment component')
    pages.sort((a,b)=>a.page-b.page)
    const group=new Map();for(const part of pages){
     if(group.has(part.page)&&group.get(part.page)!==part.source.file)throw Error('duplicate comment page')
@@ -108,8 +116,21 @@ export async function packZendesk(manifestPath){
    }
    const expected=pages[0].pages
    packed._offline.comments_complete=pages.every(p=>p.complete&&p.pages===expected)&&Number.isSafeInteger(expected)&&expected>0&&group.size===expected&&Array.from({length:expected},(_,i)=>i+1).every(i=>group.has(i))
-   const seen=new Set();packed.comments=[]
-   for(const p of pages){const cid=id(p.record.id);if(seen.has(cid))throw Error('duplicate supplied comment ID');seen.add(cid);const {ticket_id,...comment}=p.record;packed.comments.push(comment);packed._offline.provenance.push(p.source)}
+   const originalComments=packed.comments??[]
+   const supplied=new Map()
+   for(const part of pages){
+    packed._offline.provenance.push(part.source)
+    if(!part.record)continue
+    const {ticket_id,...comment}=part.record,cid=id(comment.id)
+    if(supplied.has(cid))throw Error('duplicate supplied comment ID')
+    supplied.set(cid,comment)
+   }
+   packed.comments=[...supplied.values()]
+   for(const original of originalComments){
+    const match=supplied.get(id(original.id))
+    if(!match)throw Error('embedded comment missing from supplied pages')
+    if(Object.keys(original).some(key=>!Object.hasOwn(match,key)||canonical(original[key])!==canonical(match[key])))throw Error('embedded comment conflicts with supplied pages')
+   }
   }
   for(const [kind,map,key] of [['metrics',metrics,'metric_events'],['audits',audits,'audits']])if(map.has(tid)){
    packed._offline.history[kind]='supplied';packed._offline[key]=map.get(tid).map(entry=>entry.record);packed._offline.provenance.push(...map.get(tid).map(entry=>entry.source))

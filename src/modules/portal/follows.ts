@@ -23,7 +23,7 @@ export async function followedSections(env:Env,identity:PortalIdentity){
 }
 
 export async function unfollowSection(env:Env,identity:PortalIdentity,id:string){
- if(!/^[1-9]\d{0,15}$/.test(id))throw new HTTPException(400,{message:'Invalid subscription'})
+ if(!/^[1-9]\d*$/.test(id))throw new HTTPException(400,{message:'Invalid subscription'})
  const guard=portalSessionGuard(identity),path='$.help_section_follows."'+id+'"'
  const result=await env.DB.prepare(`UPDATE contacts SET metadata_json=json_remove(metadata_json,?)
   WHERE project_id=? AND id=? AND ${guard.sql}`).bind(path,identity.actor.projectId,identity.actor.id,...guard.args).run()

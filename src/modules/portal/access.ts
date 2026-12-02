@@ -11,6 +11,7 @@ import {auditStatement} from '../audit/record'
 import {reservePublicMail} from '../integrations/public-mail-allowance'
 import {clientAddress} from '../../platform/rate-limits'
 import {livePortalContact,portalCookie,resolvePortalActor} from './identity'
+import {emailKey} from '../move-in/contact-keys'
 import {mailboxProofSql} from '../identity/mailbox'
 import {reconcileMailboxStatements} from './mailbox'
 import {portalSameOrigin,portalReturnPath,portalBody,isPortalForm} from './security'
@@ -20,9 +21,9 @@ export const portalAccess=new Hono<AppEnv>()
 // Only a live, single-use portal mailbox challenge reaches this match. The
 // reviewed source digest must still match the native contact's address index.
 // This match is private to portal redemption and grants no widget identity.
-const provenContact=`(${mailboxProofSql('ct')} OR EXISTS(
- SELECT 1 FROM move_in_origins o JOIN move_in_contact_keys k ON k.project_id=o.project_id AND k.contact_id=o.target_id
- WHERE o.project_id=ct.project_id AND o.target_kind='contact' AND o.target_id=ct.id AND o.vendor='zendesk'
+const provenContact=`((lower(trim(ct.email))=t.email AND ${mailboxProofSql('ct')}) OR ct.id IN(
+ SELECT k.contact_id FROM move_in_contact_keys k JOIN move_in_origins o ON o.project_id=k.project_id AND o.target_kind='contact' AND o.target_id=k.contact_id
+ WHERE k.project_id=t.project_id AND t.email=? AND k.email_digest=? AND o.vendor='zendesk'
  AND k.email_digest=json_extract(o.source_json,'$.confirmedMailbox')))`
 portalAccess.post('/:projectId/access/request',async c=>{
  portalSameOrigin(c.req.raw)
@@ -54,12 +55,17 @@ portalAccess.get('/:projectId/access/verify',async c=>{
  const aliases=(await c.env.DB.prepare('SELECT slug FROM public_project_aliases WHERE project_id=?').bind(projectId).all<{slug:string}>()).results.map(row=>row.slug)
  // All steps, and the audit row, run in one D1 transaction. Consumption follows the guarded session
  // insert, so concurrent clicks cannot mint a second session or revive history.
+ // SQLite lower() only folds ASCII. Match a reviewed import with the same
+ // workspace-bound digest used by the importer's live address index. Bind the
+ // exact challenge address again inside the transaction.
+ const challenge=await c.env.DB.prepare('SELECT email FROM portal_links WHERE project_id=? AND token_hash=?').bind(projectId,hash).first<{email:string}>()
+ const confirmed=[challenge?.email??null,challenge?emailKey(projectId,challenge.email):null]
  const results=await c.env.DB.batch<any>([
   // The verified mailbox binding survives operator edits to contact text.
   // Only a missing contact retires it; blocked/erased contacts remain refused.
   c.env.DB.prepare(`DELETE FROM portal_identities WHERE EXISTS(SELECT 1 FROM portal_links t WHERE ${eligibleLink} AND t.project_id=portal_identities.project_id AND t.email=portal_identities.email) AND NOT EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=portal_identities.contact_id AND ct.project_id=portal_identities.project_id)`).bind(hash,projectId,now),
-  c.env.DB.prepare(`INSERT INTO contacts(id,project_id,email,external_id,is_verified,metadata_json,created_at) SELECT ?,t.project_id,t.email,?,1,'{"email_link_verified":1}',? FROM portal_links t WHERE ${eligibleLink} AND NOT EXISTS(SELECT 1 FROM portal_identities i WHERE i.project_id=t.project_id AND i.email=t.email) AND NOT EXISTS(SELECT 1 FROM contacts ct WHERE ct.project_id=t.project_id AND lower(trim(ct.email))=t.email AND ${provenContact})`).bind(newContact,'portal:'+newContact,now,hash,projectId,now),
-  c.env.DB.prepare(`INSERT OR IGNORE INTO portal_identities(project_id,email,contact_id,verified_at) SELECT t.project_id,t.email,COALESCE((SELECT ct.id FROM contacts ct WHERE ct.project_id=t.project_id AND lower(trim(ct.email))=t.email AND ${provenContact} ORDER BY ct.created_at,ct.id LIMIT 1),(SELECT ct.id FROM contacts ct WHERE ct.id=? AND ct.project_id=t.project_id)),? FROM portal_links t WHERE ${eligibleLink} AND (EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=? AND ct.project_id=t.project_id) OR EXISTS(SELECT 1 FROM contacts ct WHERE ct.project_id=t.project_id AND lower(trim(ct.email))=t.email AND ${provenContact}))`).bind(newContact,now,hash,projectId,now,newContact),
+  c.env.DB.prepare(`INSERT INTO contacts(id,project_id,email,external_id,is_verified,metadata_json,created_at) SELECT ?,t.project_id,t.email,?,1,'{"email_link_verified":1}',? FROM portal_links t WHERE ${eligibleLink} AND NOT EXISTS(SELECT 1 FROM portal_identities i WHERE i.project_id=t.project_id AND i.email=t.email) AND NOT EXISTS(SELECT 1 FROM contacts ct WHERE ct.project_id=t.project_id AND ${provenContact})`).bind(newContact,'portal:'+newContact,now,hash,projectId,now,...confirmed),
+  c.env.DB.prepare(`INSERT OR IGNORE INTO portal_identities(project_id,email,contact_id,verified_at) SELECT t.project_id,t.email,COALESCE((SELECT ct.id FROM contacts ct WHERE ct.project_id=t.project_id AND ${provenContact} ORDER BY ct.created_at,ct.id LIMIT 1),(SELECT ct.id FROM contacts ct WHERE ct.id=? AND ct.project_id=t.project_id)),? FROM portal_links t WHERE ${eligibleLink} AND (EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=? AND ct.project_id=t.project_id) OR EXISTS(SELECT 1 FROM contacts ct WHERE ct.project_id=t.project_id AND ${provenContact}))`).bind(...confirmed,newContact,now,hash,projectId,now,newContact,...confirmed),
   ...reconcileMailboxStatements(c.env,projectId,hash,now),
   c.env.DB.prepare(`INSERT INTO sessions(token_hash,actor_id,project_id,role,contact_id,expires_at) SELECT ?,i.contact_id,i.project_id,'contact',i.contact_id,? FROM portal_links t JOIN portal_identities i ON i.project_id=t.project_id AND i.email=t.email JOIN contacts ct ON ct.id=i.contact_id AND ct.project_id=i.project_id WHERE ${eligibleLink} AND ${livePortalContact()}`).bind(sessionHash,now+86400000,hash,projectId,now),
   c.env.DB.prepare(`INSERT INTO portal_session_proofs SELECT s.token_hash,s.project_id,s.contact_id,i.email,s.expires_at FROM sessions s JOIN portal_identities i ON i.project_id=s.project_id AND i.contact_id=s.contact_id WHERE s.token_hash=?`).bind(sessionHash),

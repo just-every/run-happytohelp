@@ -14,7 +14,7 @@ const kinds=new Set(['group','view','schedule','trigger','automation','sla_polic
 const timezoneAliases:Record<string,string>={'Eastern Time (US & Canada)':'America/New_York','Central Time (US & Canada)':'America/Chicago','Mountain Time (US & Canada)':'America/Denver','Pacific Time (US & Canada)':'America/Los_Angeles','UTC':'UTC'}
 const tagNames=(value:unknown)=>text(value,'configuration_tags_required',8000).split(/\s+/).filter(Boolean)
 export function configurationTags(record:SourceRecord){
- if(!['macro','trigger','automation'].includes(record.kind))return []
+ if(!['macro','trigger','automation'].includes(record.kind)||record.kind==='macro'&&(record.payload as any).restriction!=null)return []
  const p=record.payload as any,actions=Array.isArray(p.actions)?p.actions:[],conditions=[...(Array.isArray(p.conditions?.all)?p.conditions.all:[]),...(Array.isArray(p.conditions?.any)?p.conditions.any:[])]
  return [...actions.filter((a:any)=>['current_tags','remove_tags'].includes(a?.field)&&typeof a.value==='string').flatMap((a:any)=>a.value.split(/\s+/).filter(Boolean)),...conditions.filter((c:any)=>c?.field==='tags'&&typeof c.value==='string').flatMap((c:any)=>c.value.split(/\s+/).filter(Boolean))]
 }
@@ -22,7 +22,7 @@ export function zendeskConfiguration(record:SourceRecord,projectId:string,actorI
  if(!kinds.has(record.kind))return null
  const p=record.payload as any,id=(kind:string,source:string)=>nativeId(projectId,'zendesk',kind,source),target=id(record.kind,record.sourceId)
  const created=time(p.created_at,'iso'),updated=time(p.updated_at,'iso')
- const group=(value:unknown)=>{const sid=sourceId(value,'zendesk'),source=records.get('group/'+sid)?.payload as any;if(!source||source.deleted===true||source.is_public===false)throw Error('configuration_group_unavailable');return id('group',sid)}
+ const group=(value:unknown)=>{const sid=sourceId(value,'zendesk'),source=records.get('group/'+sid)?.payload as any;if(!source||source.deleted===true||source.is_public!==true)throw Error('configuration_group_unavailable');return id('group',sid)}
  const tags=(value:unknown)=>tagNames(value).map(name=>tagIds.get(tagKey(name))??id('tag',tagKey(name)))
  const status=(value:any)=>{if(!['new','open','pending','hold','solved','closed'].includes(value))throw Error('configuration_status_unsupported');return value==='hold'?'on_hold':value}
  function condition(raw:any):Condition{
@@ -40,6 +40,7 @@ export function zendeskConfiguration(record:SourceRecord,projectId:string,actorI
   throw Error('configuration_condition_unsupported:'+field+':'+operator)
  }
  if(record.kind==='group'){
+  if(typeof p.is_public!=='boolean')throw Error('group_visibility_unavailable')
   if(p.is_public===false)throw Error('private_group_access_unavailable')
   if(p.deleted===true)throw Error('deleted_group_not_imported')
   omissions.push('group_memberships_and_default_require_native_review')

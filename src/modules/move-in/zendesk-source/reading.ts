@@ -2,7 +2,7 @@ import {ZendeskError} from '../zendesk-connection/errors'
 import type {PullContext} from './context'
 import {afterCursor,list,sourceGet} from './requests'
 import {stableUser} from './sanitize'
-import {stage,stageRecord,zendeskId} from './staging'
+import {refuse,stage,stageRecord,zendeskId} from './staging'
 import {sanitize} from './sanitize'
 const PAGES=5
 const after=(cursor:string|null|undefined)=>cursor?`&page[after]=${encodeURIComponent(cursor)}`:''
@@ -36,7 +36,7 @@ async function cursorExport(ctx:PullContext,key:'users'|'tickets',path:string){
  const data=await sourceGet(ctx,path+(saved?`cursor=${encodeURIComponent(saved)}`:'start_time=0'),{incremental:true})
  const rows=list(data,key),next=typeof data.after_cursor==='string'&&data.after_cursor?data.after_cursor:null
  if(data.end_of_stream!==true&&!next)throw new ZendeskError('zendesk_response_invalid')
- return {rows,next,done:data.end_of_stream===true,saved}
+ return {rows,groups:data.groups,next,done:data.end_of_stream===true,saved}
 }
 export async function readUsers(ctx:PullContext){
  const page=await cursorExport(ctx,'users','/api/v2/incremental/users/cursor.json?per_page=100&')
@@ -47,11 +47,21 @@ export async function readUsers(ctx:PullContext){
 /** Every ticket, archived ones included (Listing Tickets omits them). Deleted
  * tickets are recorded as source tombstones: never imported, never a refusal. */
 export async function readTickets(ctx:PullContext){
- const page=await cursorExport(ctx,'tickets','/api/v2/incremental/tickets/cursor.json?per_page=100&support_type_scope=all&')
+ const page=await cursorExport(ctx,'tickets','/api/v2/incremental/tickets/cursor.json?per_page=100&support_type_scope=all&include=groups&')
+ // The incremental page can side-load the groups of its tickets. An omitted
+ // or ambiguous group cannot establish the source audience.
+ const groups=new Map<string,boolean>()
+ for(const group of Array.isArray(page.groups)?page.groups:[]){
+  const id=zendeskId(group.id)
+  groups.set(id,group.is_public===true&&groups.get(id)!==false)
+ }
  for(const raw of page.rows){
   const id=zendeskId(raw?.id)
   if(raw.status==='deleted'){ctx.statements.push(stage(ctx,'ticket',id,'deleted',null));continue}
-  const {comments:_comments,...ticket}=sanitize(raw,ctx.counts as {redacted:number}) as Record<string,unknown>
+  const groupId=raw.group_id==null?null:zendeskId(raw.group_id)
+  if(groupId&&!groups.get(groupId)){refuse(ctx,'ticket',id,'ticket_group_access_unavailable');continue}
+  const {comments:_comments,_pull_public_group_id:_ignored,...ticket}=sanitize(raw,ctx.counts as {redacted:number}) as Record<string,unknown>
+  if(groupId)ticket._pull_public_group_id=groupId
   ctx.statements.push(stage(ctx,'ticket',id,'comments',{...ticket,comments:[]}))
  }
  if(page.done){ctx.resume.tickets=page.next??page.saved??null;delete ctx.cursor.tickets;ctx.phase='comments'}else ctx.cursor.tickets=page.next

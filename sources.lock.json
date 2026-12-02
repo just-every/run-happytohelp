@@ -4721,7 +4721,7 @@
       "executable": false
     },
     "src/edition/first-run/content.ts": {
-      "sha256": "3fc367d529563bd8c4d4cda5d0d64076333440d891ae525ffd84faad6566f245",
+      "sha256": "de0487eab52c56d3e3734d0d058ce93d96896b435cbba38f013ad4cab7317b9f",
       "executable": false
     },
     "src/edition/first-run/index.ts": {
@@ -7781,7 +7781,7 @@
       "executable": false
     },
     "src/modules/knowledge/domains.ts": {
-      "sha256": "db3902c0d29ed493c5c554ecc054726421de2321adcde66fcb41ce0291414a62",
+      "sha256": "400bd2caf415e2ddda8983b3f53f9d5ec7f1d1fec9413104494d52b7e0eb76a7",
       "executable": false
     },
     "src/modules/knowledge/door.ts": {
@@ -7797,7 +7797,7 @@
       "executable": false
     },
     "src/modules/knowledge/experience.ts": {
-      "sha256": "e6d8d1c110ca4198aadf7ce6a048b61de456dcb9468252077e13f0d252443105",
+      "sha256": "b2a7fff9fe47279d3286e9db49d81f2b2b63d6f353015471a0c9d2eb15c187d2",
       "executable": false
     },
     "src/modules/knowledge/feedback.ts": {
@@ -9961,7 +9961,7 @@
       "executable": false
     },
     "src/modules/public-site/help-center.tsx": {
-      "sha256": "15d1b91993f7bd650faa3a60246c5dad47b15dac9e52a2bb73d1549965151177",
+      "sha256": "dd47da8e5d56465bc5d80ba80dc585ee999281a59385939e100e37650ad6652b",
       "executable": false
     },
     "src/modules/public-site/help-controls.ts": {
@@ -9973,7 +9973,7 @@
       "executable": false
     },
     "src/modules/public-site/help-host.ts": {
-      "sha256": "6335e12a72134269ba95df1060e6355054860ee6d113fbb06640dc6481f20012",
+      "sha256": "5b4bfa689afdabb676c10d0286d11fbd71e838c4da46e6167168aad6a54941aa",
       "executable": false
     },
     "src/modules/public-site/help-template.ts": {
@@ -9989,7 +9989,7 @@
       "executable": false
     },
     "src/modules/public-site/index.ts": {
-      "sha256": "971f03f452f98011e3616ad76c1d094fabfe66b900451672675d88c9a6b7a4c8",
+      "sha256": "3bf2158d7429891e24656fc7858a0100a2d4858c19ecb8faff2bcef3aaa4eeea",
       "executable": false
     },
     "src/modules/public-site/installation-contact.ts": {
@@ -17012,8 +17012,12 @@
       "sha256": "05c9613a879e0470539a4cfcdd3313101ce525db2eeb64808b9852dec2fd9b7c",
       "executable": false
     },
+    "tests/helpers/first-run/company-offers.mjs": {
+      "sha256": "3800c24efb6e1af9784968ada848047666f0c7134d0fc1e5153cb0ebb66dead9",
+      "executable": false
+    },
     "tests/helpers/first-run/company.mjs": {
-      "sha256": "c8db5e8c9c17417ce0a8965a12a2f022c7c384fa863d005c464b0e5e354e6c7a",
+      "sha256": "f7b1c66298f2e2389b9806ae40b7dfa90ed33af7c4c65ddb291ff6d713227825",
       "executable": false
     },
     "tests/helpers/first-run/demo.mjs": {
@@ -18001,7 +18005,7 @@
       "executable": false
     },
     "tests/journeys/first-run.mjs": {
-      "sha256": "bca4916bfa05e97f101e5721f1309caa1ab8afde79ea5c2be83822ee070d89aa",
+      "sha256": "0cad1e1687b66ca29b2c1c0af7f0a25c9b8a1ec2fa893e8ea8ab4cc42219439e",
       "executable": false
     },
     "tests/journeys/identity-browser.mjs": {

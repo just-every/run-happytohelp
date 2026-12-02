@@ -7,5 +7,7 @@ test('a first owner provisions useful support, observes actual Setup receipts, i
 
 import {siteReadJourney} from '../helpers/first-run/site-read.mjs'
 test('a new owner imports their website as private searchable knowledge once, keeps their own edits and deletes the source without later jobs bringing it back',siteReadJourney)
-import {companyContentJourney} from '../helpers/first-run/company.mjs'
+import {companyContentJourney,companyContactHostJourney} from '../helpers/first-run/company.mjs'
 test('first content opens the installation help center and preserves the owner’s edits across setups',companyContentJourney)
+import '../helpers/first-run/company-offers.mjs'
+test('the contact shortcut on a published help host selects the same workspace as its help center',companyContactHostJourney)

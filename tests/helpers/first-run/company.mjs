@@ -8,7 +8,8 @@ export async function companyContentJourney() {
  const bundle = await build({entryPoints:['src/edition/first-run/index.ts'],bundle:true,write:false,format:'esm',platform:'browser',external:['cloudflare:*']})
  const {withCompany} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'))
  const origin = 'http://127.0.0.1:8787'
- const app = await startApp({origin,captureQueue:true,bindings:{APP_ORIGIN:origin,H2H_LOCAL:'true',EMAIL_PROVIDER:'development'}})
+ const helpHost = 'help.willow.example.com'
+ const app = await startApp({origin,captureQueue:true,bindings:{APP_ORIGIN:origin,H2H_LOCAL:'true',EMAIL_PROVIDER:'development',PUBLIC_HELP_HOSTS:JSON.stringify({[helpHost]:'willow-help'})}})
  const worker = {fetch: async () => new Response('ready')}
  const company = {name:'Willow Cycles', about:'Bicycle servicing', email:'shop@willow.example',
   hours:{mon:['09:00-12:00','13:00-17:00'],sun:[]}, timeZone:'Europe/London',
@@ -30,6 +31,16 @@ export async function companyContentJourney() {
   const profile = withCompany(worker,{address:'8 Bridge Street'})
   await run(profile)
   assert.equal((await app.first('SELECT published_host FROM knowledge_experience WHERE project_id=?',project)).published_host,'')
+  // The deployment adds its approved name after contact-only setup.
+  await app.db.prepare('INSERT INTO public_project_aliases(slug,project_id) VALUES(?,?)').bind('willow-help',project).run()
+  const published = await app.call('/',{base:'https://'+helpHost,headers:{'x-test-door':'public'},status:200})
+  assert.match(published.data,/8 Bridge Street/)
+  const experience = '/api/knowledge/'+project+'/experience'
+  const preferences = await app.call(experience,{token:ownerToken,status:200})
+  assert.equal(preferences.data.publishedHost,null)
+  await app.call(experience,{token:ownerToken,method:'PUT',body:{locales:['en'],defaultLocale:'en',publishedHost:''},status:200})
+  await app.call('/',{base:'https://'+helpHost,headers:{'x-test-door':'public'},status:404})
+
   await Promise.all([run(first),run(withCompany(worker,company))])
   const page = (path,status=200) => app.call(path,{status,headers:{'x-test-door':'public'}})
   const home = () => page('/help/'+project).then(r=>r.data)
@@ -60,5 +71,25 @@ export async function companyContentJourney() {
   assert.deepEqual(await app.sql('SELECT title,status FROM knowledge_articles WHERE project_id=?',project),[{title:'Owner guide',status:'draft'}])
   assert.equal((await app.first("SELECT count(*) n FROM audit_events WHERE action='first_run.applied'")).n,3)
   assert.equal((await app.first('SELECT count(*) n FROM rer_first_run')).n,3)
+  await app.db.prepare("UPDATE project_settings SET settings_json=json_set(settings_json,'$.suspended_at',?) WHERE project_id=?").bind(Date.now(),project).run()
+  for (const path of ['/help/'+project, '/help/'+project+'/requests']) {
+   const closed = await page(path,404)
+   assert.doesNotMatch(String(closed.data??''),/shop@willow|Owned greeting/)
+  }
+  assert.equal(app.requests.length,0)
+ } finally {await app.close()}
+}
+
+export async function companyContactHostJourney() {
+ const host = 'https://help.cedar.example.com'
+ const origin = 'http://127.0.0.1:8787'
+ const app = await startApp({origin,bindings:{H2H_LOCAL:'true',APP_ORIGIN:origin,PUBLIC_HELP_HOSTS:JSON.stringify({'help.cedar.example.com':'cedar-help'})}})
+ try {
+  await app.call('/api/identity/bootstrap',{body:{name:'Installation owner',email:'owner@alder.example',password:crypto.randomUUID(),allowedOrigin:app.origin},status:201})
+  const cedar = await app.seedWorkspace('cedar')
+  await app.db.prepare('INSERT INTO public_project_aliases(slug,project_id) VALUES(?,?)').bind('cedar-help',cedar.projectId).run()
+  const visit = path => app.call(path,{base:host,headers:{'x-test-door':'public'},status:303})
+  assert.equal((await visit('/help?locale=en')).headers.get('location'),'/?locale=en')
+  assert.equal((await visit('/contact')).headers.get('location'),'/help/'+cedar.projectId+'/requests#launch-chat')
  } finally {await app.close()}
 }

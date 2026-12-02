@@ -8,3 +8,10 @@ export async function approvedHelpHosts(env:Env,projectId:string){
  let appHost='';try{appHost=new URL(typeof env.APP_ORIGIN==='string'?env.APP_ORIGIN:'').hostname}catch{}
  return Object.entries(hosts).filter(([host,key])=>host!==appHost&&host===host.toLowerCase()&&(host==='localhost'||/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/.test(host))&&typeof key==='string'&&(key===projectId||aliases.includes(key))).map(([host])=>host).sort()
 }
+
+// First-run contact details initially open the built-in center. Only an editor's
+// explicit host selection overrides a subsequently configured deployment host.
+export function publishedHelpHost(row: {published_host:string|null; updated_by:string|null}|null, hasApprovedHost:boolean) {
+ if(hasApprovedHost && row?.updated_by==='installer' && row.published_host==='')return null
+ return row?.published_host??null
+}

@@ -35,7 +35,8 @@ publicSiteRoutes.get('/help',async c=>{
  return project?c.redirect(`/help/${encodeURIComponent(project.id)}${query}`,303):c.html(missingHelpCenterPage(),404)
 })
 publicSiteRoutes.get('/contact',async c=>{
- const contact=await installationContact(c.env)
+ const mapped=configuredHelpProject(c.req.raw,c.env)
+ const contact=mapped?await resolvePublicProject(c.env,mapped):await installationContact(c.env)
  c.header('Cache-Control','private, no-store')
  return contact?c.redirect(`/help/${encodeURIComponent(contact.id)}/requests#launch-chat`,303):c.html(shell({name:'Support'},'','<h1>Contact support unavailable</h1><p>The installation owner has not published a support contact yet.</p>',{search:false,noindex:true}),503)
 })

@@ -2105,7 +2105,7 @@
       "executable": false
     },
     "management/tooling/refresh-recipe.mjs": {
-      "sha256": "9e86b37ca19e6803f4f99fec6a096a927bb5982d8b1930c27596346a3f7cf134",
+      "sha256": "b7011ad113ecf4209679bc5c507c7d09d1ef0e22f2fc53297d398333bc5a90a1",
       "executable": false
     },
     "migrations/0001_identity.sql": {
@@ -17353,7 +17353,7 @@
       "executable": false
     },
     "tests/helpers/installer/reproducible.mjs": {
-      "sha256": "60e48fc6c2e85f5b5f0110e7ee8c4d49c140f9aad1d700d7864944bc60ba1ffc",
+      "sha256": "f7ee25c253895102b56a42c61c14976c10ce9c2b0386bd65bdf20cb9fe93816d",
       "executable": false
     },
     "tests/helpers/isolated-queues.mjs": {

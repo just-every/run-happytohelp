@@ -1,6 +1,7 @@
 // Base owns the confirmation form, strict body parsing and redirects. Its two
 // account operations below admit the same native session as the password door.
 import {createAuthHandler} from '../operator-auth/routes.mjs'
+import {configureBranding} from '../operator-auth/branding.mjs'
 import {AuthError} from '../operator-auth/errors.mjs'
 import {validToken} from '../operator-auth/crypto.mjs'
 import {requireOrigin,requirePost} from '../operator-auth/http.mjs'
@@ -9,7 +10,7 @@ import {identity} from '../../site/identity.ts'
 import {clientAddress} from '../../platform/rate-limits.ts'
 import {hashToken} from '../../platform/auth.ts'
 import {serverSecret} from '../../platform/db.ts'
-import {magicLinkLimit} from './magic-link.ts'
+import {linkOrigin,magicLinkLimit} from './magic-link.ts'
 import {sessionCookie} from './session.ts'
 import {signInFactor} from './two-factor/sign-in.ts'
 
@@ -18,11 +19,12 @@ const liveGrant=`FROM oa_owner_signins g JOIN oa_operators o
  ON o.id=g.operator_id AND o.version=g.operator_version AND o.project_id=g.project_id
  WHERE g.token_hash=? AND g.consumed_at IS NULL AND g.created_at<=?
  AND g.expires_at>? AND g.expires_at<=g.created_at+?`
-const presentation={productName:identity.product,signInPath:identity.signInPath,accentColor:'#067b76',theme:identity.theme,mark:identity.mark}
+const presentation=configureBranding({productName:identity.product,signInPath:identity.signInPath,accentColor:'#067b76',theme:identity.theme,mark:identity.mark})
 
 export function handleOwnerSignin(context){
  const {env}=context
- const db=env.DB,config={origin:env.APP_ORIGIN,local:env.H2H_LOCAL==='true'}
+ const db=env.DB,local=env.H2H_LOCAL==='true'
+ const config={origin:local?env.APP_ORIGIN:linkOrigin(env),local}
  const findGrant=(digest,now)=>db.prepare(`SELECT o.id,o.project_id,g.expires_at ${liveGrant}`).bind(digest,now,now,lifetime).first()
  return createAuthHandler({
   presentation,
@@ -36,7 +38,7 @@ export function handleOwnerSignin(context){
   async confirmOwnerSignIn(request,{token}){
    requirePost(request,config)
    const invalid=()=>new AuthError('invalid_or_expired',400)
-   try{await magicLinkLimit(db,'consume:'+clientAddress(context.req),60)}
+   try{await magicLinkLimit(db,'owner-signin:'+clientAddress(context.req),60)}
    catch(error){if(error.status===429)throw new AuthError('rate_limited',429);throw error}
    if(!validToken(token))throw invalid()
    const digest=await ownerSigninDigest(token)

@@ -1605,7 +1605,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6e9533cd914248dd399060e3a67e9bd5b6ef7b3c72f56c604a88b15896e98d88",
+      "sha256": "da7a47fa346f4e897da23ac87ea085986a6c22f2af7c50f004663b25a65b886e",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -4037,7 +4037,7 @@
       "executable": false
     },
     "scripts/independent/delegation-backup.py": {
-      "sha256": "45e7286926a339bf11571bbb0151e70f37ffafc8379e34fe568bdd28daac3bb9",
+      "sha256": "b9ce07a97a8e16e0825b06633756701a9ae5c62fdfc8fd9dd36b9782adbd9eb3",
       "executable": false
     },
     "scripts/independent/setup-build.mjs": {
@@ -4853,7 +4853,7 @@
       "executable": false
     },
     "src/modules/access/route-permissions.ts": {
-      "sha256": "a54fa00fa0d228619328a472cb23bb5384d5ed38b995ad94b5801d7609972329",
+      "sha256": "f4a6236aa80dd73d501d26cdaef2319434e73d9c66f78ec1bc4c7f4f7b5a2c0d",
       "executable": false
     },
     "src/modules/access/routes.ts": {
@@ -6161,7 +6161,7 @@
       "executable": false
     },
     "src/modules/identity/owner-signin.mjs": {
-      "sha256": "77c96e23b4672fd5b6bfa7c09e6fcfa053f139df5c55db49147589d79c942873",
+      "sha256": "c696885f966d6791744fafbf7fc0d10080ab015c0e2d18485ca3e095e226b7a4",
       "executable": false
     },
     "src/modules/identity/README.md": {
@@ -17117,7 +17117,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-signin.mjs": {
-      "sha256": "b10e572d356b9239b9ea87fbe9147ee18c8c8afccf5e4cf1f81adb581727ff3a",
+      "sha256": "c8e553eae1e1630bab355533d0bd0d2b62a8ca7152065f4374c57e159af1b2dc",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {
@@ -17685,7 +17685,7 @@
       "executable": false
     },
     "tests/helpers/recovery/comparison.mjs": {
-      "sha256": "5da6e9324876afbc97d160171d04de9e16e84912405a2cfa5ff5e0159c1cf62d",
+      "sha256": "383ad62f3a8a2eee1c9235800b114b36f1e45ad4a10a5cde80cf3f34604f486c",
       "executable": false
     },
     "tests/helpers/recovery/journey.mjs": {

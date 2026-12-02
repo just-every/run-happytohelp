@@ -70,7 +70,10 @@ try {
     // A delegated application grant and code exist in the source; the documented backup must not carry them.
     await storage.inspect({sql: "INSERT INTO edition_grants(id,installation_id,client_id,project_id,principal_id,scopes,targets,expires_at,token_hash,created_at) VALUES('recovery-grant','installation','client',?,'owner','[]','[]',9999999999999,'private-grant-hash',1)", values: [journey.owner.projectId]});
     await storage.inspect({sql: "INSERT INTO edition_codes(code_hash,grant_id,challenge,redirect_uri,expires_at) VALUES('private-code-hash','recovery-grant','challenge','https://client.example/callback',9999999999999)"});
+    await storage.inspect({sql: `INSERT INTO oa_owner_signins(id,token_hash,operator_id,operator_version,created_at,expires_at)
+      SELECT 'backup-owner-link','backup-owner-grant-digest',id,version,?,? FROM oa_operators`, values:[Date.now(),Date.now()+900000]});
     before = await snapshot(storage);
+    assert.equal(before.rows.oa_owner_signins.length,1,'source has an owner grant');
     const migrations = before.rows.d1_migrations.map(row => JSON.parse(row).name).sort();
     assert.deepEqual(migrations, artifact.deploymentSpec.migrations.map(m => m.name).sort(), 'Applied migration rows must match the emitted artifact');
     assert.ok(before.rows.messages.length > 0 && before.rows.sessions.length > 0 && before.rows.media.length > 0, 'Recovery requires populated native records');
@@ -99,6 +102,8 @@ try {
   const backup = await readFile(backupFile, 'utf8');
   assert.doesNotMatch(backup, /private-grant-hash|private-code-hash/, 'the backup carries no delegated credential');
   for (const table of ['edition_grants', 'edition_codes','integration_deliveries','native_integration_intents','native_integration_destinations','api_uploads','api_upload_disposals','mobile_devices','mobile_frontiers','mobile_commands','mobile_links']) before.rows[table] = [];
+  assert.ok(!backup.includes('backup-owner-grant-digest'),'owner sign-in grants stay local to the source installation');
+  before.rows.oa_owner_signins=[];
   // The sanitizer retains business knowledge and references, but a restored
   // installation must rebuild its own read linkage and canonicalisation proof.
   for(const table of ['knowledge_read_receipts','knowledge_help_links','knowledge_help_sessions','knowledge_canonicalisation_receipts','knowledge_write_guards','knowledge_upgrade_permits','knowledge_upgrade_progress'])before.rows[table]=[];

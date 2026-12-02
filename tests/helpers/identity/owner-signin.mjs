@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
-import {startApp} from '../../journeys/kit/app.mjs'
+import {applyMigrations,startApp} from '../../journeys/kit/app.mjs'
 import {OWNER_SIGNIN_PATH,OWNER_SIGNIN_SECONDS,ownerSigninDigest} from '../../../src/modules/operator-auth/owner-signin-grant.mjs'
 
 export async function ownerSigninJourney(){
  const email='owner@reed.test',setupToken=randomUUID()
- const app=await startApp({listen:true,bindings:{OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken}})
+ const migration='350_native_owner_signin.sql'
+ const app=await startApp({listen:true,migrate:name=>name!==migration,bindings:{OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken}})
  try{
   // Exercise the listener with its real HTTP Host, as a browser and rer do.
   const origin=app.url
@@ -13,6 +14,9 @@ export async function ownerSigninJourney(){
   const request=(path,options={})=>app.request(path,{base:origin,...options})
   const claim=await app.ok('/api/identity/bootstrap',{body:{email,setupToken,password:'reed-studio-test-password',allowedOrigin:'https://reed.test'}})
   const other=await app.seedWorkspace('other')
+  // Upgrade a populated installation whose oldest account belongs to another workspace.
+  await app.sql('UPDATE users SET created_at=0 WHERE id=?',other.users.owner)
+  await applyMigrations(app.db,name=>name===migration)
   const {db}=app
   // Use the same INSERT ... SELECT as both the preview exchange and hosted rer signin.
   async function mint({created=Date.now(),expires=created+OWNER_SIGNIN_SECONDS*1000}={}){
@@ -35,6 +39,7 @@ export async function ownerSigninJourney(){
    const page=await preview(token,method)
    assert.equal(page.status,200)
    assert.equal(page.headers.get('cache-control'),'no-store')
+   assert.equal(page.headers.get('referrer-policy'),'strict-origin')
    assert.equal(page.headers.has('set-cookie'),false)
    const html=await page.text()
    if(method==='HEAD')assert.equal(html,'')
@@ -53,12 +58,27 @@ export async function ownerSigninJourney(){
   assert.deepEqual([owner.id,owner.projectId,owner.role],[claim.userId,claim.projectId,'owner'])
   assert.equal((await preview(token)).status,400)
   assert.equal(await count(),before+1)
+  assert.equal((await app.first("SELECT count(*) n FROM audit_events WHERE action='sign_in.owner_link_accepted'")).n,1)
 
   const now=Date.now(),lifetime=OWNER_SIGNIN_SECONDS*1000
-  for(const bad of [await mint({created:now-lifetime-1000}),await mint({expires:now+2*lifetime}),randomBytes(32).toString('base64url')]){
+  for(const bad of [await mint({created:now-lifetime-1000}),await mint({expires:now+2*lifetime}),await mint({created:now-lifetime,expires:now+lifetime/2}),await mint({created:now+lifetime}),randomBytes(32).toString('base64url')]){
    assert.equal((await preview(bad)).status,400)
    assert.equal((await confirm(bad)).status,400)
   }
+  // A corrected installation binding cannot move an existing grant between two
+  // workspaces owned by the same person, even at the same credential revision.
+  await app.sql("INSERT INTO memberships(project_id,user_id,role) VALUES(?,?,'owner')",other.projectId,claim.userId)
+  const originalWorkspace=await mint()
+  const rebind=async project=>{
+   await app.sql('UPDATE h2h_business_project SET project_id=? WHERE owner_user_id=?',project,claim.userId)
+   await app.sql('UPDATE h2h_import_door_claim SET project_id=? WHERE owner_id=?',project,claim.userId)
+  }
+  await rebind(other.projectId)
+  assert.equal((await app.first('SELECT project_id FROM oa_operators')).project_id,other.projectId)
+  assert.equal((await confirm(originalWorkspace)).status,400)
+  await rebind(claim.projectId)
+  await app.sql('DELETE FROM memberships WHERE project_id=? AND user_id=?',other.projectId,claim.userId)
+
   const wrongOwner=await mint()
   await db.prepare('UPDATE oa_owner_signins SET operator_id=? WHERE token_hash=?').bind(other.users.owner,await ownerSigninDigest(wrongOwner)).run()
   assert.equal((await confirm(wrongOwner)).status,400)

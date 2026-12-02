@@ -8,7 +8,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-CREDENTIAL_TABLES = ('mobile_links', 'mobile_commands', 'mobile_frontiers', 'mobile_devices', 'edition_codes', 'edition_consents', 'edition_grants', 'edition_effect_guards')
+CREDENTIAL_TABLES = ('oa_owner_signins', 'mobile_links', 'mobile_commands', 'mobile_frontiers', 'mobile_devices', 'edition_codes', 'edition_consents', 'edition_grants', 'edition_effect_guards')
 # Live read/sign-in linkage and installation-local canonicalisation completion
 # receipts do not travel. Preserve restrictions, explicit grants, reference bodies
 # and source/shingle indexes as durable business data. Remove complete receipt

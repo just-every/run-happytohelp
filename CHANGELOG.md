@@ -8,9 +8,17 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
-## Unreleased
+## 0.4.58 — 2026-12-02
 
-- **A first hosted deploy carries the company's name.** Setup writes its name and colour answers to `src/branding.json`, the brand a deploy builds from, so the hosted owner claim names the workspace (and sets its colour) from them instead of `My workspace`; rer setup commits that file on the company's branch, so rer deploy includes it. A claimed workspace is never renamed: a later deploy's claim still answers `already_initialized`. Sign-in pages, their titles and the team's account mail (sign-in, reset, confirmation, welcome, invitation) read the installation's own workspace name, with HappyToHelp only as a Powered by credit; an installation with sign-up open, or one still named `My workspace`, keeps HappyToHelp's name.
+A company's first hosted HappyToHelp deploy now comes up as its own: named from setup's answers, signed into through rer's standard owner and teammate doors, and with mail that is either working or plainly off.
+
+- **The company's name from the first deploy.** Setup writes its name and colour answers to `src/branding.json`, the brand a deploy builds from, and rer setup commits that file on the company's branch. The hosted owner claim then names the workspace from it instead of `My workspace`. A workspace already claimed is never renamed. Sign-in pages, their titles and the team's sign-in, reset and confirmation mail read the installation's own workspace name, with HappyToHelp as a Powered by credit; an installation with sign-up open, or one still named `My workspace`, keeps HappyToHelp's name.
+- **Owner and teammate sign-in through rer.** The owner and operator sign-in exchanges rer uses (Setup's sign-in and the preview owner link) now resolve to HappyToHelp's own users and memberships, so they no longer answer 404. Native identity stays the authority: only the live first owner of the installation's workspace is admitted, and a real member is never overwritten by the operator directory. A newly set-up workspace is seeded with first content; existing installations keep theirs untouched.
+- **Mail on the first hosted deploy.** A first deploy connected to a Business takes its owner-only relay mail; a standalone deploy starts with mail off and says how to sign in. A redeploy keeps the mail it has, and a deploy that would drop held provider mail settings stops before uploading.
+
+Update from v0.4.57 without resetting. The update adds D1 migrations 350_native_owner_signin.sql, 351_native_operator_signin.sql and 352_first_content_native_setup.sql and changes no Durable Object class or binding. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.176. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. Apply the three new migrations once, in filename order after all earlier ones, before serving HTTP or queue traffic; for older installations, follow the upgrade steps in the intervening published releases first. Run `rer deploy --dry-run` against the retained installation before deploying. An existing workspace keeps its name, colour and content. Retain the durable recovery revocation watermark on rollback. Portable restore requires fresh Managed recovery and custody binding. To roll back this update, restore the pre-update D1 backup and redeploy v0.4.57.
+
+_Run Edit Run fleet, 2026-12-02._
 
 ## 0.4.57 — 2026-12-01
 

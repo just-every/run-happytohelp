@@ -125,7 +125,7 @@ const hostedLifecycle={...adapter,mailOffSignIn,hooks:{...adapter.hooks,owner:{p
 export const commandAdapter=createCommandAdapter(adapter,{
  host:'localhost',
  deployPolicy:mailDeployPolicy,
- generatedOutputs:['.generated','migrations/core','delivery-artifact','management/integration/deployment-spec.json','management/integration/managed-deploy.json',nativeSetupPath,'public/downloads','public/widget.js'],
+ generatedOutputs:['.generated','migrations/core','delivery-artifact','management/integration/deployment-spec.json','management/integration/recipe.json','management/integration/managed-deploy.json',nativeSetupPath,'public/downloads','public/widget.js'],
  site:{entry:'src/site/pages.ts',config:'vite.site.config.ts',output:'.rer/site',declaration:'deploy-site.json'},
  product:model.product.name,dev,preview,signInPath:'/login',mailOffSignIn,devIdentity:{entry:'src/dev/server.ts',output:['dist','delivery-artifact'],emailLinkTest:'tests/first-run/cli-sign-in.mjs'},verify:['pnpm',['run','verify:app']],deploy:hostedDeploy('deploy.json',hostedLifecycle),
  portability:{...portability,hostedExport:['node','scripts/installer/hosted-export.mjs']},

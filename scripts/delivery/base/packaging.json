@@ -125,7 +125,8 @@
           "originVariable": "APP_ORIGIN",
           "signIn": {
             "path": "/login",
-            "loginHint": true
+            "loginHint": true,
+            "ownerSignIn": "/auth/owner-signin"
           }
         },
         "websitePreview": {

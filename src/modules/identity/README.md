@@ -7,7 +7,15 @@ self-service registration and widget sessions. Passwords are PBKDF2 hashes of 12
 Local development uses a native rer dev v2 wrapper: open the private `RER_OPEN`
 address after `RER_READY` to enter as the real owner through the checkout's key
 gate. It retains native passwords, sessions, roles and prior owner data. The
-wrapper is excluded from production output. Preview uses native password sign-in.
+wrapper is excluded from production output.
+
+Preview's private `RER_OPEN` link signs in the native setup owner through
+`/auth/owner-signin`. A hosted `rer signin` link uses the same route. GET and
+HEAD only check the grant. A same-origin POST spends it once, within 15 minutes,
+for the original owner and workspace at their current identity revision. The
+native session follows the workspace's two-factor policy. Ordinary sign-in is
+at `/login`, also reachable from the Business's `/signin` link.
+
 After sign-out, a browser that still holds this checkout’s local admission cookie
 can use **Sign in as local owner** on the sign-in page. The action reuses the same
 key-gated native entry, accepts only the configured loopback origin, and is absent

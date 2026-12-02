@@ -22,6 +22,7 @@ import { overloadAnswer,overloadedRequest,overloadRetryAfter,retryOverloaded } f
 import { readEffects } from './platform/read-effects'
 import {busyFormResponse} from './modules/public-site/busy-form'
 import { ownerClaim } from './modules/identity/owner-claim'
+import { handleOwnerSignin } from './modules/identity/owner-signin.mjs'
 import { signout } from './modules/identity/signout'
 import { demoOwnerClaim } from './demo/owner-claim'
 import { routes as identity } from './modules/identity/routes'
@@ -106,6 +107,9 @@ app.get('/health',async c=>{
 app.route('/api/delegation/v1',delegation)
 app.route('/api/delegation',nativeDelegation)
 app.route('/delegation',consent)
+// The Business harness uses /signin for a tool's ordinary sign-in link.
+app.get('/signin',c=>c.redirect('/login'+new URL(c.req.url).search,302))
+app.all('/auth/owner-signin',handleOwnerSignin)
 app.route('/auth',ownerClaim)
 app.route('/auth',signout)
 app.route('/auth',demoOwnerClaim)

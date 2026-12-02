@@ -16,7 +16,7 @@ Run from the project root, or use `--cwd PATH`. Every new verb accepts `--help`,
 | `install` | `--no-queue` | Frozen dependency installation using the pinned pnpm and lockfile; no app setup, global tool changes or deployment. |
 | `setup` | `--owner-email EMAIL`, `--owner-name NAME`, `--port P`, `--host HOST`, `--answers FILE`, `--no-queue` | Manifest answers validated; real build, all local migrations, private settings and first owner prepared; temporary app stopped before exit. |
 | `dev` | `--foreground`, `--detach`, `--port P`, `--host HOST`, `--idle-timeout SECONDS`, `--stop`, `--as PERSONA`, `--login`, `--no-queue` | Managed development server with assets/HMR, real health readiness and declared local Cron Triggers. `RER_OPEN` enters as the real native owner through the rer dev v2 key gate; declared personas and `signed-out` are selected with `--as`. `--login` retains the same dev v2 entry. |
-| `preview` | `--port P`, `--host HOST`, `--idle-timeout SECONDS`, `--stop`, `--no-queue` | Managed foreground production output, health readiness, canonical durable state and declared local Cron Triggers. Prints the app address; native password sign-in applies. No automatic dev entry or local email viewer. |
+| `preview` | `--port P`, `--host HOST`, `--idle-timeout SECONDS`, `--stop`, `--no-queue` | Managed foreground production output, health readiness, canonical durable state and declared local Cron Triggers. Prints the ready app address and a private, one-time owner link. The exchange opens a native session. |
 | `build` | `--no-queue` | Real production Worker/assets built with private local settings excluded, then restored exactly. A `devIdentity` seed's build fails with exit 4, naming the file, when its output contains the dev layer's marker. |
 | `verify` | `--no-queue` | The seed's complete verification command runs; it never calls its own public `verify` alias recursively. Then its production build is served on loopback as `pnpm exec rer deploy` hosts it (see Hosted assets and deploy identity); verify fails, listing each path, when a built file does not answer 200 or `/health` lacks the deploy identity. |
 | `reset` | `--yes` | Explicitly confirmed local data, owner, generated settings and installer state removed; no remote effect. |
@@ -54,11 +54,11 @@ Human dev/preview output prints `RER_READY http://HOST:P` (IPv6 bracketed,
 no trailing slash) only after the real application health check succeeds. Dev
 then prints a private `RER_OPEN` address. The command does not launch a browser:
 open that address to enter as the real native owner, or the selected `--as`
-persona. Preview prints its ready app address and uses native password sign-in.
+persona. Preview prints its own private `RER_OPEN` link for the setup owner.
 Declared local Cron Triggers report their bounded outcome as `RER_SCHEDULED`
 lines or JSON `scheduled` events.
 
-`RER_OPEN` uses `/__dev/key#rer-dev=KEY&as=owner`. The browser removes the
+In dev, `RER_OPEN` uses `/__dev/key#rer-dev=KEY&as=owner`. The browser removes the
 fragment before a same-origin POST exchanges the checkout key for the dev gate
 cookie, then `/auth/dev/enter?as=owner` creates a native dev session. Keep this
 entry URL private. No sign-in email or message body is printed.
@@ -236,8 +236,8 @@ receipt. Never hash private settings. Missing/corrupt/interrupted output or an
 input change during build invalidates certification. Require ordinary prior
 setup/migrations; missing prerequisites name `pnpm exec rer setup` and exit 3. Preserve
 private bytes/modes, owner, origin overrides and canonical `.wrangler/state`
-D1/R2/KV/DO. Verify real health before ready. Dev prints `RER_OPEN` for native
-owner entry; preview prints the app address for native password sign-in.
+D1/R2/KV/DO. Verify health and the owner exchange before announcing readiness. Dev and
+preview each print a private `RER_OPEN` for native owner entry.
 
 Heavy install/build/verify targets, directly documented browser suites and
 indirect/generated scripts use the exported dependency-free Base job queue module.
@@ -285,7 +285,7 @@ pnpm exec rer dev --foreground
 Explain how to provide the real owner email through setup's approved inputs.
 Dev prints `RER_OPEN`; the person opens it to enter automatically as the native
 owner. Visitor and teammate email is suppressed without storage or external
-sending. Preview uses the existing native password. Keep entry URLs private
+sending. Preview uses a one-time sign-in grant for the native owner. Keep entry URLs private
 and preserve the actual local auth and data requirements. Stop `dev` with
 `pnpm exec rer dev --stop` or Ctrl-C, and stop `preview` with
 `pnpm exec rer preview --stop` before build or verification. The opening

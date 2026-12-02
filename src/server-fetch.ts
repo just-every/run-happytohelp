@@ -23,7 +23,7 @@ async function route(request:Request,env:Env,execution:ExecutionContext,path:str
  if(!import.meta.env.DEV&&env.ASSETS&&(request.method==='GET'||request.method==='HEAD')&&projectInboxPath.test(path)){
   return inboxDocument(request,env,api)
  }
- if(isAgentPath(path)||path==='/auth/bootstrap'||path==='/auth/owner-claim'||path==='/auth/signout')return api()
+ if(path==='/signin'||isAgentPath(path)||path==='/auth/bootstrap'||path==='/auth/owner-signin'||path==='/auth/owner-claim'||path==='/auth/signout')return api()
  if(path==='/login'&&request.method==='POST'){
   const login=await loginDocument(request,env,api)
   if(login)return login

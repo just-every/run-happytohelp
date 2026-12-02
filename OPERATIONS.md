@@ -1152,7 +1152,9 @@ private `RER_OPEN` address to enter as the real owner. It exchanges a per-checko
 fragment key for a gate cookie before issuing a native dev session. The key and
 session are required together, and neither the wrapper nor its bindings belongs
 in deployed output. Native passwords, prior accounts, tenant checks and roles
-are retained. Preview serves production output and uses native password sign-in.
+are retained. Preview serves production output. Its private `RER_OPEN` link
+exchanges a single-use grant for the native setup owner's session. The grant
+expires within 15 minutes. For ordinary password sign-in, open `/login`.
 
 Trusted local setup selects the development email transport. Visitor and teammate
 mail is validated and suppressed with status `development`, without storage,

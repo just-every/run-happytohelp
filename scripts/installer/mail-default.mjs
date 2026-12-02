@@ -34,14 +34,11 @@ export async function defaultMail(context,{path,declaration,inputs}){
  if(options.dryRun)return record?.mailDefault??offNotice('no mail was chosen; a real deploy from a computer connected to a Business takes Run Edit Run\'s owner-only relay instead');
  const liveSecrets=async()=>(await ownerCommand(['address','--declaration',path,'--environment',environment],inputs,{cwd:root,localOnlyKeys})).liveSecrets;
  const cloudflare=present(inputs.CLOUDFLARE_ACCOUNT_ID)&&present(inputs.CLOUDFLARE_API_TOKEN);
- if(record?.mailDefault){
-  // An earlier default gave this Worker the relay: it keeps the settings and the key it holds.
-  if(!cloudflare||(await liveSecrets()).includes('MAIL_API_KEY'))return record.mailDefault;
- }else{
-  if(Object.keys(record?.mailSecretInputs??{}).length)return;
-  // Also without this computer's deploy record: a Worker holding mail credentials keeps them, so this run is refused.
-  if(cloudflare&&(await liveSecrets()).some(name=>mailBindings.has(name)))return;
- }
+ const held=cloudflare?(await liveSecrets()).filter(name=>mailBindings.has(name)):[];
+ // An earlier default gave this Worker the relay and it holds nothing else that sends: it keeps the settings and its key.
+ if(record?.mailDefault&&(!cloudflare||held.length===1&&held[0]==='MAIL_API_KEY'))return record.mailDefault;
+ // Mail someone chose, in this computer's record or held by the Worker (whatever the record says), is refused as before.
+ if(held.length||!record?.mailDefault&&Object.keys(record?.mailSecretInputs??{}).length)return;
  // The relay's four settings as one declaration lists them, so rer's own acquisition asks the Business for a sender.
  const relay={...declaration,publicOriginSetting:'H2H_PUBLIC_ORIGIN',secrets:[...(declaration.secrets??[]).filter(item=>!relayNames.includes(item.binding)),...relayNames.map(binding=>({binding,environment:binding,optional:true}))]};
  const sender=await deployMailSender({root,declaration:relay,declarationPath:path,env:inputs,options,localOnlyKeys,
@@ -49,6 +46,8 @@ export async function defaultMail(context,{path,declaration,inputs}){
   credentialNames:async()=>[...mailBindings].filter(name=>!relayNames.includes(name)),
   report:line=>store.report(line),addSecret:value=>store.addSecrets?.([value])});
  if(sender?.values)return {...sender.values,MAIL_RECIPIENTS:'owner'};
+ // rer answers nothing when the Worker's mail is not its to decide: leave it, never turn it off.
+ if(!sender&&cloudflare)return;
  return offNotice(sender?.off?`no mail was chosen, and Run Edit Run's relay is not available (${sender.off.replace(/[.\s]+$/,'')})`:'no mail was chosen');
 }
 

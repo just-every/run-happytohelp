@@ -4117,7 +4117,7 @@
       "executable": false
     },
     "scripts/installer/mail-default.mjs": {
-      "sha256": "63896cd5071d9fd090d30cc9b887c095685801388f0e737f16d93e86b1a78859",
+      "sha256": "d3f33ba2e28f71b8fbea1ebc51eb9413cb14b1c2f906662a0bb208fa9234b791",
       "executable": false
     },
     "scripts/installer/mail-deploy-policy.mjs": {

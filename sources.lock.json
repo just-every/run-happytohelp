@@ -1593,7 +1593,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5b779ec7f789907afa058fdf4eefb77d165d0cc4f9b0a9c5589987fbb414cbea",
+      "sha256": "1d71d00c419f3a9e6fc69afdcceeab494179cfb61569892b75048bd6dd6ea9d1",
       "executable": false
     },
     "agent-surface.json": {
@@ -1617,7 +1617,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "4244e034743f374b9766564667ab0e3738e64e6c71be52bab9b1a22588692d62",
+      "sha256": "6ac6d8f5dade0ce38175d6c0854c5196bb2e48ff67c8385e58f7bfbcdf0ea5fd",
       "executable": false
     },
     "DEMO.md": {
@@ -1741,7 +1741,7 @@
       "executable": false
     },
     "docs/INSTALLER.md": {
-      "sha256": "452a23e903c6707941a0b09ffeb9c962d17f8b506712c2df0fa04ff3fcd4967d",
+      "sha256": "8a846e4c25d04d05732881cd2833a492abe15d4c0811568b940bf7ac95c41869",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -2965,7 +2965,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "3621f2fafce8c19a6641ea634b4a64c0b7b3d4c2cedb30f3baaeed7cf422e844",
+      "sha256": "afe201cf86f71cd40909e6e513fb604fd4cb6c137c6a248453ab1b55d5a653b5",
       "executable": false
     },
     "package.json": {
@@ -4089,7 +4089,7 @@
       "executable": false
     },
     "scripts/installer/hosted-deploy.mjs": {
-      "sha256": "26ef74c5b2d755d7523b2afc3bdaf9c0951167439da4b232edfe7a4a0c8923c3",
+      "sha256": "d1104d6cfbd9cf09349c18d287fefd4df6b531b0288803ed55404095c9a0c119",
       "executable": false
     },
     "scripts/installer/hosted-export.mjs": {
@@ -4114,6 +4114,10 @@
     },
     "scripts/installer/local.mjs": {
       "sha256": "7b22b544d2df0085fdcb3df5ad4d6bdf94c84724903a36ca793f6a7a8ac66fc7",
+      "executable": false
+    },
+    "scripts/installer/mail-default.mjs": {
+      "sha256": "63896cd5071d9fd090d30cc9b887c095685801388f0e737f16d93e86b1a78859",
       "executable": false
     },
     "scripts/installer/mail-deploy-policy.mjs": {

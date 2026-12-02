@@ -339,11 +339,19 @@ Set `MAIL_PROVIDER=none` with a real `OWNER_EMAIL` in the private `--env-file` (
 environment) to deploy an installation that sends nothing. Supply `--owner-name`
 if the checkout has no saved owner name. The mail-off choice excludes additional
 `EMAIL_*`, `MAIL_*`, `MAILGUN_*` and mailbox settings.
-`none` is never assumed from a missing value; leave `MAIL_PROVIDER` out and a
-deploy still needs a mail provider. The owner then signs in with
-`node scripts/hosted-signin.mjs`, described under Sign in without mail in
-Operations. Turning mail on later is one `rer deploy --set-secret` of the provider
-inputs, described in the email guide.
+The owner then signs in with `node scripts/hosted-signin.mjs`, described under
+Sign in without mail in Operations. Turning mail on later is one
+`rer deploy --set-secret` of the provider inputs, described in the email guide.
+
+A deploy that chooses nothing about mail (no `MAIL_MODE`, `MAIL_PROVIDER`,
+`EMAIL_*` or other mail input) does not stop. From a computer connected to a
+Business it takes Run Edit Run's owner-only relay: the deploy asks the Business for
+a sender, binds `MAIL_PROVIDER=rer` with `MAIL_RECIPIENTS=owner`, and sign-in links
+and owner alerts go to the Business owner's verified address only. Customer
+conversation mail stays off until a managed mailbox is provisioned. Later deploys
+keep that relay and the key the Worker holds. Without a connection, the deploy
+goes out with mail off as above and says so. A Worker that already holds mail
+someone chose is never switched: a deploy without those inputs is refused.
 
 ### Custom application origin
 

@@ -1,3 +1,4 @@
+import {intercomChannel,intercomContactMetadata,intercomPartId,intercomPartReason,intercomParts} from './intercom-mapping'
 import {prepareMailbox} from './mailbox-mapping'
 import {noRequesterId} from '../../customers/no-requester'
 import {importedPriority,importedAssignee} from '../ticket-import'
@@ -52,11 +53,10 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(vendor==='zendesk'){text(p.name,'contact_name_required',500);time(p.created_at,'iso')}
     if(vendor==='intercom'&&p.name!=null&&typeof p.name!=='string')throw new Error('contact_name_invalid')
     if(vendor==='zendesk'&&p.role!=='end-user'){if(!['agent','admin'].includes(p.role))throw new Error('user_role_unsupported');result.effects.set(key,[]);result.omissions.set(key,[...omissions,'historical_staff_retained_as_authors_no_access_created']);continue}
-    // A Zendesk customer with no usable email (a chat visitor, say) is a contact with no
-    // email, matched by external id; it can never be mailed. The source value stays in custody.
-    const address=email(p.email);if(!address&&vendor!=='zendesk')throw new Error('contact_email_missing_or_invalid')
+    const address=email(p.email)
+    if(vendor==='intercom'&&p.email!=null&&!address)throw new Error('contact_email_missing_or_invalid')
     if(!address)omissions.push(typeof p.email==='string'&&p.email.trim()?'contact_email_invalid_imported_without_email':'contact_imported_without_email')
-    kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:time(p.created_at,vendor==='zendesk'?'iso':'unix'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...(vendor==='zendesk'&&typeof p.phone==='string'&&p.phone.trim()&&p.phone.length<=320?{phone:p.phone}:{})})}]
+    kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:time(p.created_at,vendor==='zendesk'?'iso':'unix'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...(vendor==='intercom'?intercomContactMetadata(p,omissions):typeof p.phone==='string'&&p.phone.trim()&&p.phone.length<=320?{phone:p.phone}:{})})}]
     tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]
     if(p.custom_attributes||p.user_fields)omissions.push('custom_fields_retained_in_original_only')
     if(p.external_id!=null)omissions.push('external_identity_retained_in_original_only')
@@ -69,13 +69,13 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     const missingRequester=vendor==='zendesk'&&p.requester_id==null
     const contactSource=vendor==='zendesk'?(missingRequester?null:sourceId(p.requester_id,vendor)):(()=>{if(p.contacts?.type!=='contact.list'||!Array.isArray(p.contacts.contacts)||p.contacts.contacts.length!==1)throw new Error('exactly_one_conversation_contact_required');return sourceId(p.contacts.contacts[0]?.id,vendor)})()
     const contact=records.get(`${vendor==='zendesk'?'user':'contact'}/${contactSource}`)
-    // A Zendesk requester is a customer (with or without an email) or a staff member,
-    // who comes across as an inert contact of their own. Intercom requires an email.
+    // A Zendesk staff requester comes across as an inert contact of their own.
     const requesterRole=(contact?.payload as any)?.role
-    if(!missingRequester&&(!contact||(vendor==='zendesk'?requesterRole!=='end-user'&&!staffRole(requesterRole):!email((contact.payload as any)?.email))))throw new Error('conversation_contact_unavailable')
+    if(!missingRequester&&(!contact||(vendor==='zendesk'?requesterRole!=='end-user'&&!staffRole(requesterRole):(contact.payload as any)?.email!=null&&!email((contact.payload as any).email))))throw new Error('conversation_contact_unavailable')
     if(missingRequester)omissions.push('requester_absent_system_contact')
     if(vendor==='zendesk'&&staffRole(requesterRole))omissions.push('staff_requester_imported_as_inert_contact')
     const state=vendor==='zendesk'?p.status:p.state;if(!(vendor==='zendesk'?['new','open','pending','hold','solved','closed']:['open','closed','snoozed']).includes(state))throw new Error('conversation_state_unsupported')
+    const channel=vendor==='intercom'?intercomChannel(p,omissions):p.via?.channel??'unknown'
     const rows:Record<string,any>[]=[],notes:Record<string,any>[]=[],sources:Record<string,any>[]=[],seen=new Set<string>()
     const add=async(part:any,sid:string,content:unknown,visible:boolean,when:number,person:any,original:unknown,provenance:string)=>{
      if(seen.has(sid))throw new Error('duplicate_message_id');seen.add(sid);const rawBody=text(content,'message_body_missing'),body=vendor==='intercom'&&/<[a-z][^>]*>/i.test(rawBody)?await htmlToMarkdown(rawBody):rawBody,messageId=id('message',`${record.sourceId}:${sid}`)
@@ -89,18 +89,23 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
      for(const part of p.comments){if(!object(part)||typeof part.public!=='boolean')throw new Error('comment_visibility_required');await add(part,sourceId(part.id,vendor),part.plain_body??part.body,part.public,time(part.created_at,'iso'),author(part.author_id),part.created_at,'source')}
 
     }else{
-     if(!object(p.source)||!['email','messenger'].includes(p.channel?.initial))throw new Error('conversation_source_channel_unsupported')
+     if(!object(p.source))throw new Error('conversation_source_required')
      if(p.conversation_parts?.type!=='conversation_part.list'||!Array.isArray(p.conversation_parts.conversation_parts))throw new Error('conversation_parts_required')
      if(Object.hasOwn(p.conversation_parts,'total_count')&&(!Number.isSafeInteger(p.conversation_parts.total_count)||p.conversation_parts.total_count<0||p.conversation_parts.total_count!==p.conversation_parts.conversation_parts.length))throw new Error('conversation_parts_count_invalid_or_incomplete')
-     await add(p.source,`source:${sourceId(p.source.id,vendor)}`,p.source.body,true,created,author(p.source.author),null,'conversation-created-context')
-     omissions.push('initial_message_time_unavailable_conversation_created_context_shown')
-     for(const part of p.conversation_parts.conversation_parts){if(!object(part))throw new Error('conversation_part_invalid');if(!['comment','note'].includes(part.part_type)){omissions.push(`unsupported_part_type:${typeof part.part_type==='string'?part.part_type:'malformed'}`);continue}await add(part,sourceId(part.id,vendor),part.body,part.part_type==='comment',time(part.created_at,'unix'),author(part.author),part.created_at,'source')}
+     if(p.conversation_parts.conversation_parts.some((part:unknown)=>!object(part)))throw new Error('conversation_part_invalid')
+     for(const {part,initial,pointer} of intercomParts(p)){
+      const sid=intercomPartId(part,initial),reason=intercomPartReason(part,initial)
+      if(reason){omissions.push(`${reason}:${pointer}`);continue}
+      await add(part,sid,part.body,initial||part.part_type==='comment',initial?created:time(part.created_at,'unix'),author(part.author),initial?null:part.created_at,initial?'conversation-created-context':'source')
+      if(initial)omissions.push('initial_message_time_unavailable_conversation_created_context_shown')
+     }
+     if(p.snoozed_until!=null)omissions.push('intercom_snooze_wake_not_scheduled')
      if(array(p.source.attachments).length||p.conversation_parts.conversation_parts.some((v:any)=>array(v.attachments).length))omissions.push('attachments_metadata_retained_bytes_not_imported')
     }
     rows.sort((a,b)=>a.created_at-b.created_at||a.local_id.localeCompare(b.local_id));rows.forEach((row,index)=>{row.revision=index+1})
-    const resolved=['closed','solved'].includes(state)?closedAt([],p.updated_at,omissions,vendor==='zendesk'?'iso':'unix'):null
+    const resolved=['closed','solved'].includes(state)?closedAt(vendor==='intercom'?[p.statistics?.last_close_at]:[],p.updated_at,omissions,vendor==='zendesk'?'iso':'unix'):null
     tables.conversations=[{id:target,project_id:projectId,contact_id:missingRequester?noRequesterId(projectId):id('contact',contactSource!),...(missingRequester?{submitter_id:'system',submitter_type:'system'}:{}),revision:rows.length,last_message_id:rows.at(-1)?.id??null,assigned_to:vendor==='zendesk'?importedAssignee(p.assignee_id,input.agentIds,omissions,p._assignee_refusal):null,...(vendor==='zendesk'?{priority:importedPriority(p.priority,omissions)}:{}),resolved_at:resolved,created_at:created,updated_at:updated}]
-    tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor,source_id:record.sourceId,subject:typeof p.subject==='string'?p.subject:typeof p.title==='string'?p.title:typeof p.source?.subject==='string'?p.source.subject:'',source_state:state,source_channel:vendor==='zendesk'?(p.via?.channel??'unknown'):p.channel.initial}]
+    tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor,source_id:record.sourceId,subject:typeof p.subject==='string'?p.subject:typeof p.title==='string'?p.title:typeof p.source?.subject==='string'?p.source.subject:'',source_state:state,source_channel:channel}]
     tables.messages=rows;tables.move_in_message_sources=sources;tables.move_in_notes=notes
     tables.conversation_tags=[...new Set(tags(record).map(tagKey))].map(name=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name)??id('tag',name)}))
     if(vendor==='zendesk'){tables.ticket_field_values=zendeskTicketFields(record,projectId,target,records,omissions);if(p.custom_status_id!=null)omissions.push('zendesk_custom_status_not_mapped:'+p.custom_status_id)}
@@ -140,6 +145,8 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(vendor!=='zendesk'&&/\{\{|\{%/.test(body))throw new Error('macro_placeholders_not_supported')
     tables.macros=[{id:target,project_id:projectId,title,content:body,created_by:actorId,created_at:created,updated_at:updated}]
     if(vendor==='zendesk')tables.macro_versions=[{macro_id:target,project_id:projectId,version:1,title,content:body,actions_json:JSON.stringify(zendeskMacroActions(p.actions,new Map([...array(source.records).filter(r=>r.kind==='tag-name').map(r=>[r.sourceId,id('tag',r.sourceId)] as [string,string]),...tagIds]),omissions)),scope_json:JSON.stringify({visibility:'shared',roles:[],groups:[],brands:[]}),created_by:actorId,created_at:updated}]
+   }else if(vendor==='intercom'&&record.kind==='admin'){
+    result.effects.set(key,[]);result.omissions.set(key,[...omissions,'intercom_teammate_export_does_not_establish_native_access']);continue
    }else if(record.kind==='article'){
     kind='article';target=id(kind,record.sourceId);let status:string
     if(vendor==='zendesk'){
@@ -153,10 +160,18 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
       time(p.created_at,'iso');time(p.updated_at,'iso');text(p.title,'article_title_required');text(p.body,'article_body_required')
       ;(result.heldBack??=new Map()).set(key,'restricted_article_held_back');result.effects.set(key,[]);result.omissions.set(key,[...omissions,'restricted_article_held_back']);continue
      }status=p.draft?'draft':'published'
-    }else{if(!['draft','published'].includes(p.state))throw new Error('article_publication_required');if(p.audience!=null||p.audience_rules!=null)throw new Error('restricted_article_not_imported');status=p.state}
+    }else{
+     if(!['draft','published'].includes(p.state))throw new Error('article_publication_required')
+     if(p.audience!=null||p.audience_rules!=null)throw new Error('restricted_article_not_imported')
+     status=p.state
+     if(status==='published'&&(p.help_center_audience!=='everyone'||Array.isArray(p.parent_ids)&&p.parent_ids.length===0)){
+      status='draft'
+      omissions.push(p.help_center_audience!=='everyone'?'intercom_article_public_audience_unconfirmed_kept_as_draft':'intercom_article_without_collection_kept_as_draft')
+     }
+    }
     time(p.created_at,vendor==='zendesk'?'iso':'unix');const updated=time(p.updated_at,vendor==='zendesk'?'iso':'unix')
-    tables.knowledge_articles=[{id:target,project_id:projectId,category_id:null,slug:`import-${vendor}-${record.sourceId.replace(/[^a-zA-Z0-9-]/g,'-')}-${target.slice(-8)}`,title:text(p.title,'article_title_required'),content:vendor==='intercom'&&typeof p.body_markdown==='string'?text(p.body_markdown,'article_body_required'):await htmlToMarkdown(text(p.body,'article_body_required')),summary:'',status,updated_at:updated,position:0,source_revision:1,source_incarnation:crypto.randomUUID()}]
-    if(p.translated_content||p.section_id||p.parent_id||p.tags||p.scheduled_publish_at||p.scheduled_unpublish_at||p.ai_agent_availability)omissions.push('article_structure_or_translations_retained_in_original_only')
+    tables.knowledge_articles=[{id:target,project_id:projectId,category_id:null,slug:`import-${vendor}-${record.sourceId.replace(/[^a-zA-Z0-9-]/g,'-')}-${target.slice(-8)}`,title:text(p.title,'article_title_required'),content:vendor==='intercom'&&typeof p.body_markdown==='string'?text(p.body_markdown,'article_body_required'):await htmlToMarkdown(text(p.body,'article_body_required')),summary:vendor==='intercom'&&typeof p.description==='string'?p.description:'',status,updated_at:updated,position:0,source_revision:1,source_incarnation:crypto.randomUUID()}]
+    if(p.translated_content||p.section_id||p.parent_id||p.parent_ids?.length||p.tags||p.scheduled_publish_at||p.scheduled_unpublish_at||p.ai_agent_availability)omissions.push('article_structure_or_translations_retained_in_original_only')
    }else{result.effects.set(key,[]);result.omissions.set(key,[`unsupported_record_kind:${record.kind}`]);continue}
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,vendor,record,tables.conversations[0].created_at)
    const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions):undefined

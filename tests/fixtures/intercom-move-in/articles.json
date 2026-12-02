@@ -1,0 +1,388 @@
+{
+  "type": "list",
+  "data": [
+    {
+      "type": "article",
+      "id": "7001",
+      "title": "Envios internacionais · 海外配送",
+      "description": "Where we ship and how to track your order",
+      "body": "<p>Track a parcel in <a href=\"https://example.com/orders\">your orders</a>.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1761267300,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7001",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7002",
+      "title": "Willow Harbor guide 2",
+      "description": "Guide 2 summary",
+      "body": "<p>Information for Willow Harbor guide 2.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1761180900,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7002",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "restricted"
+    },
+    {
+      "type": "article",
+      "id": "7003",
+      "title": "Willow Harbor guide 3",
+      "description": "Guide 3 summary",
+      "body": "<p>Information for Willow Harbor guide 3.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1761094500,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7003",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7004",
+      "title": "Willow Harbor guide 4",
+      "description": "Guide 4 summary",
+      "body": "<p>Information for Willow Harbor guide 4.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1761008100,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7004",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7005",
+      "title": "Willow Harbor guide 5",
+      "description": "Guide 5 summary",
+      "body": "<p>Information for Willow Harbor guide 5.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760921700,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7005",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7006",
+      "title": "Willow Harbor guide 6",
+      "description": "Guide 6 summary",
+      "body": "<p>Information for Willow Harbor guide 6.</p>",
+      "state": "draft",
+      "author_id": 901,
+      "created_at": 1760835300,
+      "updated_at": 1761353700,
+      "url": null,
+      "parent_ids": [],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7007",
+      "title": "Willow Harbor guide 7",
+      "description": "Guide 7 summary",
+      "body": "<p>Information for Willow Harbor guide 7.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760748900,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7007",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7008",
+      "title": "Willow Harbor guide 8",
+      "description": "Guide 8 summary",
+      "body": "<p>Information for Willow Harbor guide 8.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760662500,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7008",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7009",
+      "title": "Willow Harbor guide 9",
+      "description": "Guide 9 summary",
+      "body": "<p>Information for Willow Harbor guide 9.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760576100,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7009",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7010",
+      "title": "Willow Harbor guide 10",
+      "description": "Guide 10 summary",
+      "body": "<p>Information for Willow Harbor guide 10.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760489700,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7010",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7011",
+      "title": "Willow Harbor guide 11",
+      "description": "Guide 11 summary",
+      "body": "<p>Information for Willow Harbor guide 11.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760403300,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7011",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7012",
+      "title": "Willow Harbor guide 12",
+      "description": "Guide 12 summary",
+      "body": "<p>Information for Willow Harbor guide 12.</p>",
+      "state": "draft",
+      "author_id": 901,
+      "created_at": 1760316900,
+      "updated_at": 1761353700,
+      "url": null,
+      "parent_ids": [],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7013",
+      "title": "Willow Harbor guide 13",
+      "description": "Guide 13 summary",
+      "body": "<p>Information for Willow Harbor guide 13.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760230500,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7013",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7014",
+      "title": "Willow Harbor guide 14",
+      "description": "Guide 14 summary",
+      "body": "<p>Information for Willow Harbor guide 14.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760144100,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7014",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7015",
+      "title": "Willow Harbor guide 15",
+      "description": "Guide 15 summary",
+      "body": "<p>Information for Willow Harbor guide 15.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1760057700,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7015",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7016",
+      "title": "Willow Harbor guide 16",
+      "description": "Guide 16 summary",
+      "body": "<p>Information for Willow Harbor guide 16.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759971300,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7016",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7017",
+      "title": "Willow Harbor guide 17",
+      "description": "Guide 17 summary",
+      "body": "<p>Information for Willow Harbor guide 17.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759884900,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7017",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7018",
+      "title": "Willow Harbor guide 18",
+      "description": "Guide 18 summary",
+      "body": "<p>Information for Willow Harbor guide 18.</p>",
+      "state": "draft",
+      "author_id": 901,
+      "created_at": 1759798500,
+      "updated_at": 1761353700,
+      "url": null,
+      "parent_ids": [],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7019",
+      "title": "Willow Harbor guide 19",
+      "description": "Guide 19 summary",
+      "body": "<p>Information for Willow Harbor guide 19.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759712100,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7019",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7020",
+      "title": "Willow Harbor guide 20",
+      "description": "Guide 20 summary",
+      "body": "<p>Information for Willow Harbor guide 20.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759625700,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7020",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7021",
+      "title": "Willow Harbor guide 21",
+      "description": "Guide 21 summary",
+      "body": "<p>Information for Willow Harbor guide 21.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759539300,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7021",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7022",
+      "title": "Willow Harbor guide 22",
+      "description": "Guide 22 summary",
+      "body": "<p>Information for Willow Harbor guide 22.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759452900,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7022",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7023",
+      "title": "Willow Harbor guide 23",
+      "description": "Guide 23 summary",
+      "body": "<p>Information for Willow Harbor guide 23.</p>",
+      "state": "published",
+      "author_id": 901,
+      "created_at": 1759366500,
+      "updated_at": 1761353700,
+      "url": "https://support.example.com/en/articles/7023",
+      "parent_ids": [
+        501
+      ],
+      "help_center_audience": "everyone"
+    },
+    {
+      "type": "article",
+      "id": "7024",
+      "title": "Willow Harbor guide 24",
+      "description": "Guide 24 summary",
+      "body": "<p>Information for Willow Harbor guide 24.</p>",
+      "state": "draft",
+      "author_id": 901,
+      "created_at": 1759280100,
+      "updated_at": 1761353700,
+      "url": null,
+      "parent_ids": [],
+      "help_center_audience": "everyone"
+    }
+  ],
+  "total_count": 24,
+  "pages": {
+    "type": "pages",
+    "page": 1,
+    "per_page": 150,
+    "total_pages": 1
+  }
+}

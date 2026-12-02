@@ -540,16 +540,52 @@ once; its count no longer matches its parts and the review lists it as rejected.
 
 Use the [conversation cloud export](https://www.intercom.com/help/en/articles/7029721-export-conversations-data-to-amazon-s3) configured for Data API **2.16**, in JSON or JSONL. The reader also accepts a top-level JSON array and convenience `contacts`/`conversations` arrays. ZIP may package these files and separate API supplements. Reporting CSV, macro-content CSV, PDF, text and NDJSON are unsupported.
 
-Include [Contacts API](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/contacts) records for the single contact referenced by each conversation. A contact needs its original ID, valid email and Unix creation time. Conversation channel must be explicit in `channel.initial` (`email` or `messenger`), state must be `open`, `closed` or `snoozed`, and the conversation parts must be complete. When supplied, `conversation_parts.total_count` must be a nonnegative safe integer exactly equal to the supplied parts array length; malformed counts and mismatches are rejected. Comments become visible messages; notes remain private. Source authors retain their exported type and identity. Contact tags remain contact metadata; conversation tags become workspace tags. Duplicate contact or conversation IDs are reported as conflicts.
+Include [Contacts API](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/contacts/listcontacts) records for the single contact referenced by each conversation. The contact's original ID and Unix creation time are required. Contacts with a null email keep their history and source identity. Their email preferences, bounce and spam flags remain available as source metadata. Intercom's opt-out flag does not establish email confirmation or confer permission to send. Contacts with different IDs claiming the same address need review.
+
+The conversation's state must be `open`, `closed` or `snoozed`. Use the individual [conversation response](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/conversations/conversation), which includes parts. When supplied, `conversation_parts.total_count` must match the array length. Comments become visible messages, notes stay private, and redacted parts and unsupported events are listed by source ID and location. Snoozed threads land on hold and the receipt records that the old wake time was not scheduled. A missing channel is recorded as unknown. Source authors retain their exported identity and historical owners remain visible for explicit mapping. Contact tags remain contact metadata and conversation tags become workspace tags. Identical duplicate records are counted once, with each duplicate occurrence in the receipt. Conflicting copies are refused.
+
+Use [List all admins](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/admins/listadmins) for the teammate inventory. The receipt recognizes an existing workspace member with the same address. The export carries no native authentication, so unmatched teammates are reported by ID. The upload creates no memberships, mail, or invitations.
 
 The initial conversation source has no documented message creation timestamp. Its displayed time is explicitly **conversation creation time**, with the original message timestamp recorded as unavailable. Part timestamps remain their original Unix timestamps. No message timestamp is fabricated.
 
 Separate documented supplements are supported:
 
 - [Macros 2.16](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/macros/macro): `type: "macro"`, `id`, `name`, body, ISO8601 creation/update strings, `visible_to: "everyone"`, and an `available_on` list containing `inbox`. Team-restricted macros are rejected. Both original HTML and plain text are inspected before conversion. Dynamic placeholders, including XML-like `<attribute>` elements and their fallback values, are rejected explicitly because native saved replies cannot preserve their behavior. The API's `{type:"list",data:[...]}` envelope is accepted. Unsupported sibling collections and unknown fields receive source-located omissions; their records count in the review.
-- [Articles](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/articles): `type: "article"`, source ID, title, body, Unix creation/update times and explicit `state: "published"` or `"draft"`. Unsupported audience restrictions are rejected. Publication state is preserved. HTML is converted to native Markdown; a provided article `body_markdown` is preserved.
+- [Articles](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/articles): `type: "article"`, source ID, title, body, Unix creation/update times and explicit `state: "published"` or `"draft"`. Unsupported audience restrictions are rejected. Articles explicitly visible to everyone are eligible for public publication. Restricted or unconfirmed articles and published articles with an explicitly empty collection list arrive as drafts, with the reason in the receipt. HTML is converted to native Markdown; a provided article `body_markdown` is preserved.
 
 Conversation exports do not establish that contacts, macros or articles are included automatically. Obtain the appropriate supplemental records through their documented APIs and permissions.
+
+### Import an Intercom file as the workspace agent
+
+Use the native owner or admin session on the destination. Keep the response
+files unchanged when packaging them as a ZIP. A ZIP can contain original
+`/contacts`, `/admins`, `/companies` and `/articles` JSON responses and
+`conversations.jsonl` with one retrieved conversation response per line.
+Collect every API page before packing. Use `zip -X` to omit opaque ZIP
+metadata. Attachment URLs do not supply file
+bytes and are reported by attachment pointer. Credential-bearing download
+links are refused during admission.
+
+For a local rer checkout, run the review, read its receipt, and then approve
+the same file. For an existing signed-in browser use the private Playwright
+storage state via `--storage-state` instead of the local owner entry file.
+
+```sh
+node scripts/import-intercom.mjs --base http://localhost:8787 \
+  --open-url-file .rer/local/open-url path/to/intercom.zip
+node scripts/import-intercom.mjs --base http://localhost:8787 \
+  --open-url-file .rer/local/open-url --apply path/to/intercom.zip
+```
+
+`--project` selects a workspace when it differs from the current session.
+The command prints stage changes to stderr. The JSON receipt on stdout
+includes input, mapped, already present and not carried counts by kind,
+locations and reasons for missing items, and field differences by record.
+At `ready`, the counts describe the reviewed effects. At `completed`, the
+same receipt accompanies the finished run. Repeating identical bytes
+returns the same completed run with no writes. The operator can read the
+same run in **Move in**.
+
 
 ## Freshdesk
 

@@ -1,0 +1,149 @@
+{
+  "type": "admin.list",
+  "admins": [
+    {
+      "type": "admin",
+      "id": "901",
+      "name": "Minh Žižek",
+      "email": "willow-agent-1@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        11
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "902",
+      "name": "Willow Harbor teammate 2",
+      "email": "willow-agent-2@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        11
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "903",
+      "name": "Willow Harbor teammate 3",
+      "email": "willow-agent-3@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        11
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "904",
+      "name": "Willow Harbor teammate 4",
+      "email": "willow-agent-4@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        11
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "905",
+      "name": "Willow Harbor teammate 5",
+      "email": "willow-agent-5@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        11
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "906",
+      "name": "Willow Harbor teammate 6",
+      "email": "willow-agent-6@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        11
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "907",
+      "name": "Willow Harbor teammate 7",
+      "email": "willow-agent-7@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        22
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "908",
+      "name": "Willow Harbor teammate 8",
+      "email": "willow-agent-8@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        22
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "909",
+      "name": "Willow Harbor teammate 9",
+      "email": "willow-agent-9@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        22
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "910",
+      "name": "Willow Harbor teammate 10",
+      "email": "willow-agent-10@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        22
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "911",
+      "name": "Willow Harbor teammate 11",
+      "email": "willow-agent-11@example.com",
+      "has_inbox_seat": true,
+      "away_mode_enabled": true,
+      "away_mode_reassign": false,
+      "team_ids": [
+        22
+      ]
+    },
+    {
+      "type": "admin",
+      "id": "912",
+      "name": "Willow Harbor teammate 12",
+      "email": "willow-agent-12@example.com",
+      "has_inbox_seat": false,
+      "away_mode_enabled": false,
+      "away_mode_reassign": false,
+      "team_ids": [
+        22
+      ]
+    }
+  ]
+}

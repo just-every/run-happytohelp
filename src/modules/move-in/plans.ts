@@ -1,8 +1,9 @@
+import {intercomReceipt} from './intercom-receipt'
 import {publicationCategory,type PublicationCategory} from './category-publication'
 import {putPrivateAll} from './private-custody'
 import {Buffer} from 'node:buffer'
 import type {Env} from '../../platform/env'
-import {canonicalJson,sha256,type SourceBundle} from '../import-kit/src/d1/index'
+import {canonicalJson,sha256,type SourceBundle,type SourceRecord} from '../import-kit/src/d1/index'
 import {buildImportPlan} from '../import-kit/src/plan/index'
 import {importContext} from './context'
 import {nativeStatementCount} from './targets'
@@ -19,12 +20,16 @@ export function reviewFingerprint(manifest:Omit<ReviewManifest,'fingerprint'>|Re
  * source decisions; exact original file custody remains in the reviewed group R2 manifest.
  * Children are planned twice: first for their keys, then for their bodies, written under
  * one authority window, so planning reads do not grow with the number of children. */
-export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:PreparedMapping,duplicates:number){
+export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:PreparedMapping,duplicates:number,duplicateRows:SourceRecord[]){
  const batches:ChildPlan[]=[],contacts:PublicationContact[]=[],categories:PublicationCategory[]=[...(prepared.retainedCategories??[])],decisions:any[]=[],diagnostics=[...source.diagnostics],counts:any={input:0,unique:0,duplicates:0,mapped:0,unmapped:0,rejected:0,effects:0,byKind:{}}
  // Rejected, retained and already-held records stay out of the kit's journals: a rejection claims
  // no source ID, so a corrected copy of the record can be uploaded and imported later.
  const held=(key:string)=>prepared.rejections.has(key)||prepared.heldBack?.has(key)||prepared.known.has(key)||!!prepared.retained?.has(key)
- const records=source.records.filter(record=>!held(recordKey(record)))
+ // Publishing an article dirties the knowledge index inside its transaction.
+ // A guarded text write in that same transaction must see a clean index.
+ // Article-only children keep the live guard intact in both apply and undo.
+ const article=(record: SourceRecord)=>prepared.effects.get(recordKey(record))?.some(effect=>effect.targetKind==='article')??false
+ const records=source.records.filter(record=>!held(recordKey(record))).sort((a,b)=>Number(article(a))-Number(article(b)))
  for(const record of source.records){
   const key=recordKey(record);if(!held(key))continue
   const omissions=(prepared.omissions.get(key)??[]).map(reason=>({reason})),rejection=prepared.rejections.get(key)
@@ -39,7 +44,7 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
  const childPlan=(records:typeof source.records)=>{const plan=buildImportPlan({records,artifacts:source.artifacts,diagnostics:[]},{version:MAPPING_VERSION,map},context),body=canonicalJson(plan),bytes=Buffer.byteLength(body);if(bytes>limits.planBytes)throw new Error('review_plan_size_limit');return {plan,body,bytes}}
  let cursor=0
  do{if(batches.length>=LIMITS.planChildren)throw new Error('review_partition_limit');const batchRecords:typeof source.records=[];let size=0,nativeTotal=0
-  while(cursor<records.length&&batchRecords.length<limits.planBatch){const record=records[cursor],nativeStatements=map(record).effects.reduce((n,effect)=>n+nativeStatementCount(effect.targetKind,effect.value as any),0),cost=Buffer.byteLength(canonicalJson(record))*2+Buffer.byteLength(canonicalJson(map(record)))+2048;if(cost>limits.planContentBytes)throw new Error('record_review_size_limit');if(batchRecords.length&&(size+cost>LIMITS.planContentBytes||nativeTotal+nativeStatements>LIMITS.nativeStatements||nativeStatements>40))break;batchRecords.push(record);size+=cost;nativeTotal+=nativeStatements;cursor++;if(nativeStatements>40)break}
+  while(cursor<records.length&&batchRecords.length<limits.planBatch){const record=records[cursor],nativeStatements=map(record).effects.reduce((n,effect)=>n+nativeStatementCount(effect.targetKind,effect.value as any),0),cost=Buffer.byteLength(canonicalJson(record))*2+Buffer.byteLength(canonicalJson(map(record)))+2048;if(cost>limits.planContentBytes)throw new Error('record_review_size_limit');if(batchRecords.length&&(article(record)!==article(batchRecords[0])||size+cost>LIMITS.planContentBytes||nativeTotal+nativeStatements>LIMITS.nativeStatements||nativeStatements>40))break;batchRecords.push(record);size+=cost;nativeTotal+=nativeStatements;cursor++;if(nativeStatements>40)break}
   const {plan,bytes}=childPlan(batchRecords);ranges.push([cursor-batchRecords.length,cursor])
   batches.push({ordinal:batches.length,key:objectKey(run,`plans/${plan.fingerprint}`),fingerprint:plan.fingerprint,total:plan.entries.length,bytes})
   for(const key of Object.keys(counts).filter(key=>key!=='byKind'))counts[key]+=plan.counts[key as keyof typeof plan.counts] as number
@@ -57,7 +62,8 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
  decisions.push(...invalid.map(d=>({kind:'invalid-record',location:d.location,rejection:d.code,omissions:[],targets:[]})))
  const [original,...artifacts]=await custodyVersions(env,run,[{key:run.object_key,sha256:run.artifact_hash,size:run.bytes},...JSON.parse(run.files_json).map((file:any)=>({key:file.key,sha256:file.sha256,size:file.size}))])
  const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
- const key=objectKey(run,`review/${manifest.fingerprint}`),report=JSON.stringify({diagnostics,decisions}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
+ const reconciliation=run.vendor==='intercom'?await intercomReceipt(env,run,source.records,duplicateRows,prepared):undefined
+ const key=objectKey(run,`review/${manifest.fingerprint}`),report=JSON.stringify({diagnostics,decisions,reconciliation}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
  await putPrivateAll(env,run,[...batches.map(child=>child.key),key,reportRef.key],index=>{if(index===batches.length)return canonicalJson(manifest);if(index>batches.length)return report;const {plan,body}=childPlan(records.slice(...ranges[index]));if(plan.fingerprint!==batches[index].fingerprint)throw new Error('review_plan_changed');return body},{httpMetadata:{contentType:'application/json'}})
  await updateRun(env,run,{state:'ready',review_fingerprint:manifest.fingerprint,total:batches.reduce((n,batch)=>n+batch.total,0),plan_json:JSON.stringify({fingerprint:manifest.fingerprint,mappingRevision:MAPPING_REVISION,counts,duplicateRecords:duplicates,report:reportRef}),cursor:0})
 }

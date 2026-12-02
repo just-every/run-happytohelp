@@ -12,7 +12,7 @@ export class RecordStructureError extends Error {
 // from object contents or a filename. Comment/history pages still need packing
 // with explicit ticket IDs because those endpoints omit the parent ticket ID.
 export const zendeskCollections=new Map(Object.entries({tickets:'ticket',users:'user',organizations:'organization',groups:'group',ticket_fields:'ticket_field',ticket_forms:'ticket_form',macros:'macro',views:'view',triggers:'trigger',automations:'automation',sla_policies:'sla_policy',articles:'article',sections:'section',identities:'identity',organization_memberships:'organization_membership',group_memberships:'group_membership',satisfaction_ratings:'satisfaction_rating',tags:'tag'}))
-export const collectionNames=new Set(['contacts','conversations','data','articles','macros'])
+export const collectionNames=new Set(['contacts','conversations','data','articles','macros','admins','companies'])
 const identifiedKinds={zendesk:new Set(['user','ticket','macro','article','tag']),freshdesk:new Set(['contact','agent','ticket','canned_response']),intercom:new Set(['contact','user','lead','conversation','macro','article','tag','tag-name'])}
 export function recordSourceId(kind:string,payload:Record<string,any>,vendor:Vendor):string {
  // A standalone Zendesk tag inventory can identify tags by their actual names.
@@ -72,6 +72,7 @@ export function classifyRecord(value:unknown,vendor:Vendor):{kind:string;payload
  const classification=intercomDocument(fields(value))
  if('envelope' in classification)throw new RecordStructureError('record_required_inside_collection')
  if(!identifiedKinds.intercom.has(classification.kind)){try{sourceId(value.id,vendor)}catch{throw new RecordStructureError('unsupported_wrapper_requires_record_id')}}
+ const link=signedLink(value);if(link!==null)throw new RecordStructureError('signed_download_link_not_accepted',link)
  return {...classification,payload:value,prefix:''}
 }
 /** Unknown envelope fields can still hold explicit vendor records. Their parent

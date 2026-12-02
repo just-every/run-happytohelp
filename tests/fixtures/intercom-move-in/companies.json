@@ -1,0 +1,100 @@
+{
+  "type": "company.list",
+  "companies": [
+    {
+      "type": "company",
+      "id": "0000000000000000000000c9",
+      "company_id": "account-1",
+      "name": "Willow Harbor account 1",
+      "website": "https://account-1.example.com",
+      "created_at": 1761353700,
+      "updated_at": 1761436900,
+      "size": 66,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000ca",
+      "company_id": "account-2",
+      "name": "Willow Harbor account 2",
+      "website": "https://account-2.example.com",
+      "created_at": 1761267300,
+      "updated_at": 1761436900,
+      "size": 72,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000cb",
+      "company_id": "account-3",
+      "name": "Willow Harbor account 3",
+      "website": "https://account-3.example.com",
+      "created_at": 1761180900,
+      "updated_at": 1761436900,
+      "size": 78,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000cc",
+      "company_id": "account-4",
+      "name": "Willow Harbor account 4",
+      "website": "https://account-4.example.com",
+      "created_at": 1761094500,
+      "updated_at": 1761436900,
+      "size": 84,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000cd",
+      "company_id": "account-5",
+      "name": "Willow Harbor account 5",
+      "website": "https://account-5.example.com",
+      "created_at": 1761008100,
+      "updated_at": 1761436900,
+      "size": 90,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000ce",
+      "company_id": "account-6",
+      "name": "Willow Harbor account 6",
+      "website": "https://account-6.example.com",
+      "created_at": 1760921700,
+      "updated_at": 1761436900,
+      "size": 96,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000cf",
+      "company_id": "account-7",
+      "name": "Willow Harbor account 7",
+      "website": "https://account-7.example.com",
+      "created_at": 1760835300,
+      "updated_at": 1761436900,
+      "size": 102,
+      "industry": "Design"
+    },
+    {
+      "type": "company",
+      "id": "0000000000000000000000d0",
+      "company_id": "account-8",
+      "name": "Willow Harbor account 8",
+      "website": "https://account-8.example.com",
+      "created_at": 1760748900,
+      "updated_at": 1761436900,
+      "size": 108,
+      "industry": "Design"
+    }
+  ],
+  "total_count": 8,
+  "pages": {
+    "type": "pages",
+    "page": 1,
+    "per_page": 50,
+    "total_pages": 1
+  }
+}

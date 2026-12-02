@@ -66,7 +66,7 @@ ${required('IC_TOKEN')}
 find intercom-export -name '*.json*' -exec jq -r '.. | objects | select(.type? == "contact") | .id' {} + | sort -u | while read -r id; do
   curl -fsS -H "Authorization: Bearer $IC_TOKEN" -H 'Intercom-Version: 2.16' "https://api.intercom.io/contacts/$id"; echo
 done | jq -sc '{contacts: .}' > intercom-contacts.json
-find intercom-export -name '*.json*' -exec zip -qj intercom-move-in.zip {} + && zip -qj intercom-move-in.zip intercom-contacts.json && ls -l intercom-move-in.zip
+find intercom-export -name '*.json*' -exec zip -X -qj intercom-move-in.zip {} + && zip -X -qj intercom-move-in.zip intercom-contacts.json && ls -l intercom-move-in.zip
 )`;
 
 export const freshdeskScript = `(

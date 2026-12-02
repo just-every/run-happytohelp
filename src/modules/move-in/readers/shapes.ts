@@ -17,11 +17,11 @@ const person=record({id:reference,type:oneOf('contact','user','lead','admin','te
 person.person=true
 const tag=record({id,type:oneOf('tag'),name:string},['name'])
 const tagList=nullable(record({type:oneOf('list','tag.list'),tags:array(tag),data:array(tag)}))
-const channel=record({initial:oneOf('email','messenger')},['initial'])
+const channel=nullable(record({initial:nullable(string),current:nullable(string)}))
 const via=nullable(record({channel:string,source:nullable(opaque)}))
 const comment=record({id,author_id:author,public:boolean,body:nullable(string),plain_body:nullable(string),created_at:{type:'iso'},attachments:nullable(opaque),metadata:nullable(opaque),via},['id','author_id'])
-const source=record({id,type:oneOf('email','messenger'),subject:nullable(string),body:nullable(string),author:person,attachments:nullable(opaque)},['id','author'])
-const part=record({id,type:oneOf('conversation_part'),part_type:oneOf('comment','note'),body:nullable(string),created_at:{type:'unix'},updated_at:{type:'unix'},author:person,attachments:nullable(opaque)},['id','author'])
+const source=record({id:nullable(id),type:string,subject:nullable(string),body:nullable(string),author:person,attachments:nullable(opaque),redacted:boolean},['id','author'])
+const part=record({id,type:oneOf('conversation_part'),part_type:string,body:nullable(string),created_at:{type:'unix'},updated_at:{type:'unix'},author:person,attachments:nullable(opaque),redacted:boolean},['id','author'])
 const articleStructure={translated_content:nullable(opaque),section_id:nullable(id),parent_id:nullable(id),tags:nullable(opaque),scheduled_publish_at:nullable(opaque),scheduled_unpublish_at:nullable(opaque),ai_agent_availability:nullable(opaque)}
 const contactFields={name:nullable(string),email:nullable(string),external_id:nullable(string),custom_attributes:nullable(opaque),user_fields:nullable(opaque)}
 function common(timestamp:'iso'|'unix'){return {id,type:string,kind:string,created_at:{type:timestamp} as Shape,updated_at:{type:timestamp} as Shape}}
@@ -47,15 +47,15 @@ export const recordShapes:Record<string,Shape>={
  'zendesk/ticket_comment':record({...comment.fields,ticket_id:id,html_body:nullable(string),audit_id:nullable(id)},['id','author_id','ticket_id','public','created_at']),
  'zendesk/macro':record({...common('iso'),title:string,restriction:nullable(opaque),actions:array({type:'action'})}),
  'zendesk/article':record({...common('iso'),title:string,body:string,draft:boolean,user_segment_id:nullable(id),user_segment_ids:array(id),...articleStructure}),
- 'intercom/contact':{...record({...common('unix'),...contactFields,tags:tagList,companies:record({data:array(record({id,type:oneOf('company'),url:string},['id','type'])),url:string,total_count:integer,has_more:boolean},['data','total_count','has_more'])},['id']),person:true},
- 'intercom/conversation':record({...common('unix'),title:nullable(string),subject:nullable(string),source,state:oneOf('open','closed','snoozed'),contacts:record({type:oneOf('contact.list'),contacts:array(person)},['type','contacts']),conversation_parts:record({type:oneOf('conversation_part.list'),total_count:integer,conversation_parts:array(part)},['type','conversation_parts']),channel,tags:tagList,admin_assignee_id:nullable(reference),team_assignee_id:nullable(reference)},['source','contacts','conversation_parts','channel']),
+ 'intercom/contact':{...record({...common('unix'),...contactFields,phone:nullable(string),unsubscribed_from_emails:boolean,has_hard_bounced:boolean,marked_email_as_spam:boolean,tags:tagList,companies:record({data:array(record({id,type:oneOf('company'),url:string},['id','type'])),url:string,total_count:integer,has_more:boolean},['data','total_count','has_more'])},['id']),person:true},
+ 'intercom/conversation':record({...common('unix'),title:nullable(string),subject:nullable(string),source,state:oneOf('open','closed','snoozed'),contacts:record({type:oneOf('contact.list'),contacts:array(person)},['type','contacts']),conversation_parts:record({type:oneOf('conversation_part.list'),total_count:integer,conversation_parts:array(part)},['type','conversation_parts']),channel,tags:tagList,admin_assignee_id:nullable(reference),team_assignee_id:nullable(reference),snoozed_until:nullable({type:'unix'}),statistics:nullable(record({last_close_at:nullable({type:'unix'})}))},['source','contacts','conversation_parts']),
  'intercom/macro':record({...common('iso'),name:string,body:nullable(string),body_text:nullable(string),visible_to:oneOf('everyone'),available_on:array(string)}),
- 'intercom/article':record({...common('unix'),title:string,body:nullable(string),body_markdown:nullable(string),state:oneOf('draft','published'),audience:nullable(opaque),audience_rules:nullable(opaque),...articleStructure}),
+ 'intercom/article':record({...common('unix'),title:string,description:nullable(string),body:nullable(string),body_markdown:nullable(string),state:oneOf('draft','published'),help_center_audience:nullable(string),parent_ids:array(id),audience:nullable(opaque),audience_rules:nullable(opaque),...articleStructure}),
  'zendesk/tag-name':record({...common('iso'),name:string}),
+ 'intercom/admin':{...record({id:reference,name:string,email:string,job_title:nullable(string),has_inbox_seat:boolean,away_mode_enabled:boolean,away_mode_reassign:boolean,team_ids:array(id)},['id','email']),person:true},
  'intercom/tag-name':record({...common('unix'),name:string}),
- // Only empty pagination metadata has no uninterpreted content. Nonempty pages
- // are retained/reported as unsupported envelope content, including cursor trees.
- 'intercom/$envelope':record({type:string,kind:string,total_count:integer,pages:nullable(record({}))})
+ // The documented continuation belongs to the page envelope, not the record inventory.
+ 'intercom/$envelope':record({type:string,kind:string,total_count:integer,pages:nullable(record({type:oneOf('pages'),page:integer,per_page:integer,total_pages:integer,next:nullable(record({page:integer,starting_after:string},['starting_after']))}))})
 }
 Object.assign(recordShapes,helpScoutShapes({record,array,nullable,string,integer,id,reference,opaque,boolean}),freshdeskShapes({record,array,nullable,string,integer,id,reference,opaque,boolean}))
 for(const [plural,singular] of Object.entries({organizations:'organization',conversations:'conversation',customers:'contact',tags:'tag'}))recordShapes[`helpscout/inbox-list:${plural}`]=record({_embedded:record({[plural]:array(recordShapes[`helpscout/${singular}`])}),page:recordShapes['helpscout/$page'].fields!.value,_links:recordShapes['helpscout/$links'].fields!.value})

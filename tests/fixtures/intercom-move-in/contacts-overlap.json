@@ -1,0 +1,28 @@
+{
+  "type": "contact",
+  "id": "000000000000000000000078",
+  "workspace_id": "w1ll0whb",
+  "role": "user",
+  "name": "Willow Harbor customer 120",
+  "email": "willow-customer-120@example.com",
+  "external_id": "buyer-120",
+  "phone": null,
+  "unsubscribed_from_emails": true,
+  "has_hard_bounced": false,
+  "marked_email_as_spam": false,
+  "created_at": 1761008100,
+  "updated_at": 1761438000,
+  "custom_attributes": {},
+  "companies": {
+    "data": [
+      {
+        "type": "company",
+        "id": "0000000000000000000000c9",
+        "url": "/companies/0000000000000000000000c9"
+      }
+    ],
+    "total_count": 1,
+    "has_more": false,
+    "url": "/contacts/000000000000000000000078/companies"
+  }
+}

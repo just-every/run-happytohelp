@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "80bbf91fe37fd57775a37182e040d3e79f5cf60e8e28d3ee90f16a26f17b7e19",
+      "sha256": "b7814f5827f9a61b2cc82298b2513a601df57e74c2cfb4d2dd7502847f2898f4",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -1889,7 +1889,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "0f69b214cce85248cd8e3298c10a2fa2e6c0c406af2fa0f6bc4fb877c829484f",
+      "sha256": "43d186dbc69a55ff98030c2317a3b306a635e544556df99882ecadcc01f82096",
       "executable": false
     },
     "LICENSE": {
@@ -4389,7 +4389,7 @@
       "executable": false
     },
     "scripts/pack-zendesk-offline.mjs": {
-      "sha256": "1c7005f4a3017ecae18de79755ec513c93a2c3f324afc66141afe5c79a42148e",
+      "sha256": "b24401bada7edce9f97b9ae2d291e30fa2f989532dd3329f8553eb765700a4ce",
       "executable": false
     },
     "scripts/scan-legacy-package.mjs": {
@@ -9097,7 +9097,7 @@
       "executable": false
     },
     "src/modules/move-in/door/source.ts": {
-      "sha256": "ca9d9386fa404bd5a0b0543c158b7151e4d1e9adec47c56c0235857d34adf39a",
+      "sha256": "58ceadbffb50278edea5021587043c91647c1dcc48e64ed242232c794f84b44f",
       "executable": false
     },
     "src/modules/move-in/email-threading.ts": {
@@ -18101,7 +18101,7 @@
       "executable": false
     },
     "tests/journeys/move-in-admission.mjs": {
-      "sha256": "ab099bf71b825c5f606d8dd8caa3133c2c47bdaeeb5745b05cf4fefba24811f0",
+      "sha256": "65bce87f4c6d4c1ea21d11bc613d7f1e82cd43b76d998efb2a031068d290d6bb",
       "executable": false
     },
     "tests/journeys/move-in-browser.mjs": {
@@ -18493,7 +18493,7 @@
       "executable": false
     },
     "tests/move-in/zendesk-door.mjs": {
-      "sha256": "55ac8bd7762696d0c3d97348e3d3ee8d18ee6785aed604e84359e8c890775acc",
+      "sha256": "ec008852ff23988082bb5e14e4ea7d37330cb399be87f6c7a16adebc44e5fd8e",
       "executable": false
     },
     "tests/move-in/zendesk-fidelity-fixture.mjs": {
@@ -18514,6 +18514,10 @@
     },
     "tests/move-in/zendesk-offline.mjs": {
       "sha256": "2a56bcad8c0e540279f437289060624e91069850ead0e3459f31c7f464af05b9",
+      "executable": false
+    },
+    "tests/move-in/zendesk-packing.mjs": {
+      "sha256": "c72b9c5f8da35dbf62d7bd3419ed486108a92e6dd303c319279692b7d0ff1ee2",
       "executable": false
     },
     "tests/move-in/zendesk-pull-assignment.mjs": {

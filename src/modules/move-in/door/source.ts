@@ -49,13 +49,18 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
    }while(true)
    // Shared collision and ownership passes use only the server-bound workspace.
    const run={project_id:projectId,actor_id:ownerId,vendor:'zendesk'} as Run
-   const firstHash=new Map<string,string>(),conflicts=new Set<string>()
+   // The kit counts repeats. Map one representative per ID so an identical
+   // repeated user cannot look like two owners of the same mailbox.
+   const unique=new Map<string,SourceRecord>(),duplicates:SourceRecord[]=[],conflicts=new Set<string>()
    for(const record of bundle.records){
-    const key=recordKey(record),prior=firstHash.get(key)
-    if(prior!==undefined&&prior!==record.payloadHash)conflicts.add(key)
-    firstHash.set(key,record.payloadHash)
+    const key=recordKey(record),prior=unique.get(key)
+    if(!prior){unique.set(key,record);continue}
+    duplicates.push(record)
+    if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const result=await prepareBundle(env,run,bundle,conflicts);prepared=result.prepared;onPrepared()
+   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts)
+   result.source.records.push(...duplicates)
+   prepared=result.prepared;onPrepared()
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))
   }catch(error){refusal=error instanceof Error?error.message:'move_in_source_refused';throw error}

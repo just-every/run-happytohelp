@@ -35,10 +35,14 @@ export function zendeskOffline(p:Record<string,any>,projectId:string,conversatio
  if(bindings.length!==supplied.size)throw new Error('attachment_binding_unmatched')
  if(p.attachments?.length)omissions.push('ticket_level_attachments_not_bound_to_comment')
  const rating=p.satisfaction_rating
- if(!offline&&rating==null)return undefined
+ if(!offline&&rating==null&&p.organization_id==null)return undefined
  const metricEvents=offline?.metric_events??[],audits=offline?.audits??[]
  if(!Array.isArray(metricEvents)||!Array.isArray(audits))throw new Error('zendesk_history_invalid')
  const history:any={metrics:offline?.history?.metrics??'missing',audits:offline?.history?.audits??'missing',events:[],provenance:offline?.provenance??[]}
+ if(p.organization_id!=null){
+  history.organizationId=sourceId(p.organization_id,'zendesk')
+  omissions.push('ticket_organization_in_history_only')
+ }
  if(rating!=null){
   if(object(rating)&&['good','bad','offered','unoffered'].includes(rating.score)&&(rating.comment==null||typeof rating.comment==='string')){
    history.satisfaction={score:rating.score,...(rating.id!=null?{id:sourceId(rating.id,'zendesk')}:{}),...(rating.comment!=null?{comment:rating.comment}:{}),...(typeof rating.reason==='string'?{reason:rating.reason}:{})}

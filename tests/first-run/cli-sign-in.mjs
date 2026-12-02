@@ -18,7 +18,8 @@ export async function signIn({browser,origin,openUrl,width,evidence}){
  const context=await browser.newContext({viewport:{width,height:844},bypassCSP:true}),page=await context.newPage();
  try{
   await page.goto(openUrl.trim());
-  await page.getByTestId('setup-list').waitFor();
+  await page.waitForURL(/\/(projects\/[^/]+\/)?conversations$/);
+  await page.getByTestId('inbox-views').waitFor({state:'attached'});
   assert.equal(await page.evaluate(()=>location.hash),'');
   const session=await context.request.get(origin+'/api/identity/session');assert.equal(session.status(),200);
   assert.equal((await session.json()).role,'owner');

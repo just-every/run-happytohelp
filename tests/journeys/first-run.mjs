@@ -7,3 +7,6 @@ test('a first owner provisions useful support, observes actual Setup receipts, i
 
 import {siteReadJourney} from '../helpers/first-run/site-read.mjs'
 test('a new owner imports their website as private searchable knowledge once, keeps their own edits and deletes the source without later jobs bringing it back',siteReadJourney)
+
+import {companyInstall} from '../helpers/first-run/company-install.mjs'
+test('installation answers prepare customer chat and a signed Business agent can work before the native owner signs in',companyInstall)

@@ -8,7 +8,7 @@ export const Route = createFileRoute('/setup')({
     headers: () => ({ 'Cache-Control': 'no-store' }),
     loader: async () => {
         const initial = await loadSetup();
-        if (initial.signedIn) throw redirect({ href: '/projects?onboarding=setup', reloadDocument: true, headers: { 'Cache-Control': 'no-store' } });
+        if (initial.signedIn) throw redirect({ href: '/conversations', reloadDocument: true, headers: { 'Cache-Control': 'no-store' } });
         return initial;
     },
     component: SetupPage,

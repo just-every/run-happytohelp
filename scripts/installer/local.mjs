@@ -53,7 +53,7 @@ export const adapter=localInstaller({
  // provider settings) are kept byte-for-byte while this release's local keys are added.
  secrets:{originKey:'APP_ORIGIN',values:context=>({APP_ORIGIN:context.origin,H2H_LOCAL:'true',EMAIL_PROVIDER:'development',EMAIL_FROM:'support@localhost.test'})},
  build:['pnpm',['run','build:app']],
- start:preview,owner:nativeOwner,localOwner,signIn:{returnTo:'/setup'},
+ start:preview,owner:nativeOwner,localOwner,signIn:{returnTo:'/conversations'},
 });
 export const install=(root,input,store,onApp,signal)=>installOperator(root,input,store,onApp,signal,adapter.hooks);
 const transfer=localPortability({database:'DB',buckets:{FILES:'FILES'},policyModule:'scripts/installer/portability-policy.mjs',transient:['ConversationSocket connections (messages are in D1)','live teammate presence (who has the dashboard open)','queue execution leases','active sessions and one-use sign-in links','GitHub and integration credentials','local computer pairing, grants and job execution records','local workflow clock overrides; queued workflow sends are cancelled and claimed sends remain uncertain']});
@@ -119,7 +119,7 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
 } ]));
 // Local setup keeps the entered-password hook; hosted deploy has no installer input.
 // Give rer its standard claim contract so it observes 303/409 and retires the token.
-const hostedLifecycle={...adapter,mailOffSignIn,hooks:{...adapter.hooks,owner:{path:'/auth/bootstrap',tokenKey:'H2H_SETUP_TOKEN',returnTo:'/setup'}}};
+const hostedLifecycle={...adapter,mailOffSignIn,hooks:{...adapter.hooks,owner:{path:'/auth/bootstrap',tokenKey:'H2H_SETUP_TOKEN',returnTo:'/conversations'}}};
 // A fresh local install binds localhost: passkeys need a domain name as their
 // relying party, and 127.0.0.1 cannot hold one. A saved origin keeps its host.
 export const commandAdapter=createCommandAdapter(adapter,{

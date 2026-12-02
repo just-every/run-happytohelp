@@ -92,7 +92,7 @@ To prepare a checkout without starting it, use the [private setup answers](docs/
 
 A first launch can download the checkout’s headless Chromium for the owner-entry
 check. Dev uses its local address for the chat widget and generates a private owner password. Continue in
-the app, or open the private `RER_OPEN` link to reach **Setup** as the owner. Plain
+the app, or open the private `RER_OPEN` link to reach **Inbox** as the owner. Plain
 `rer dev` prints that link after `RER_READY` and keeps a copy, owner-readable only,
 in `.rer/local/open-url`; do not start dev with `--as owner`, which stops with
 "entry exchange not observed" and announces no link.
@@ -201,7 +201,7 @@ provisions declared resources, applies migrations, publishes and checks health
 through Base deploy-kit. After a healthy deploy, `rer deploy` claims the owner named
 by `OWNER_EMAIL` (a real setup owner, or the value you supply privately) with a one-time
 token it then removes. Open your Worker's address and sign in by email as that
-owner to reach **Setup**. On the first deploy, pass the owner's display name with
+owner to reach **Inbox**. On the first deploy, pass the owner's display name with
 `--owner-name` if the checkout has no saved owner name. A Workers
 hostname does not name your business: a `workers.dev` website defaults to
 **My workspace** regardless of owner email. An explicitly chosen native workspace
@@ -358,8 +358,8 @@ explicit test sends and safe attempt logs; public HTTPS destinations are checked
 against SSRF. Slack has incoming-webhook and bot-plus-channel modes. Both have
 recorded-response checks only; **live Slack: not-supplied**. Deliveries use ordinary platform HTTPS fetch with manual redirects. Every 3xx fails without following its Location. Requests are limited to 1 MiB, responses (including streams) to 64 KiB, and the entire request/response to 10 seconds. Public HTTPS destination syntax and literal IP validation remain enforced; this edition does not claim DNS pinning. Base HTTP 500 remains uncertain without automatic replay; 429 retains four bounded attempts with the same logical identity and exact body.
 
-Installed owners land on the Setup page, where the system has already done what
-it can and lists only what needs them; new workspaces lead with the widget
+Installed owners land in the Inbox. Setup in Settings shows optional connections and
+their observed status. New workspaces created from the dashboard lead with the widget
 snippet, with secrets and verification controls under **Advanced**. Empty
 inboxes offer widget installation, a link to Setup and a demo. Workspace
 headers follow the selected workspace; visitors intentionally see the operator's

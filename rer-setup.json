@@ -54,6 +54,14 @@
       "help": "Optional. Left empty, we choose a colour for you and you can change it later."
     },
     {
+      "name": "WELCOME_MESSAGE",
+      "label": "Chat welcome message",
+      "kind": "text",
+      "group": "workspace",
+      "required": false,
+      "help": "The first message visitors see when they open chat. Up to 1000 characters."
+    },
+    {
       "name": "OWNER_NAME",
       "label": "Your name",
       "kind": "text",
@@ -72,10 +80,10 @@
     },
     {
       "name": "OWNER_PASSWORD",
-      "label": "Create an owner password",
+      "label": "Local owner password (optional)",
       "kind": "secret",
       "group": "owner",
-      "required": true,
+      "required": false,
       "ownerVisible": true,
       "input": "entered",
       "localDefault": {
@@ -85,7 +93,7 @@
         "field": "OWNER_EMAIL",
         "nonEmpty": true
       },
-      "help": "At least 12 characters. Used to create your owner account."
+      "help": "Local setup generates a private native password when omitted. An owner choosing their own password can enter at least 12 characters."
     },
     {
       "name": "MAIL_MODE",

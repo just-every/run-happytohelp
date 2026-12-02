@@ -1,4 +1,6 @@
 import {selectedMailDeclaration,publicMailNames} from '../deployment/mail-declaration.mjs';
+import {firstRunVariables} from '../deployment/environment.mjs';
+import {readSettings} from '@runeditrun/rer/adapter-settings';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {invalid} from '@runeditrun/rer/errors';
@@ -7,10 +9,18 @@ import {invalid} from '@runeditrun/rer/errors';
 export async function hostedDeclaration(root,declaration,value,env){
  const hasOrigin=value!==undefined&&value!=='';
  const mail=Object.fromEntries(publicMailNames.filter(name=>typeof env[name]==='string').map(name=>[name,env[name]]));
- if(!hasOrigin&&env.MAIL_PROVIDER!=='rer'&&!Object.keys(mail).length)return null;
+ const saved=(await readSettings(root,{file:'.dev.vars'})).values;
+ const profile={};
+ for(const name of firstRunVariables){
+  const value=env[name]??saved[name];
+  // Local widget origins belong to the checkout. A hosted claim defaults to its own origin.
+  if(name==='WIDGET_ORIGIN'&&!env[name]&&value===saved.APP_ORIGIN)continue;
+  if(typeof value==='string'&&value.trim())profile[name]=value;
+ }
+ if(!hasOrigin&&env.MAIL_PROVIDER!=='rer'&&!Object.keys(mail).length&&!Object.keys(profile).length)return null;
  const custom=selectedMailDeclaration(declaration,env);
  // Public inputs belong in vars; credentials keep the declaration's secret path.
- custom.vars={...custom.vars,...mail};
+ custom.vars={...custom.vars,...mail,...profile};
  if(hasOrigin){
   let url;
   try{url=new URL(value);}catch{}

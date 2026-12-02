@@ -8,6 +8,7 @@ import { id, requiredString, serverSecret } from '../../platform/db'
 import { passwordHash } from './credentials'
 import { sessionCookie } from './session'
 import { localDevelopmentRequest } from '../../platform/local-host'
+import { appearanceSettings } from '../management/appearance-settings'
 import { workspaceDefaults } from '../management/provisioning/index'
 import { DEFAULT_WORKSPACE_COLOUR, deriveOwnerName, deriveWorkspaceName } from './workspace-defaults'
 import { sendWelcomeEmail } from './welcome-email'
@@ -68,7 +69,7 @@ setup.post('/bootstrap', async c => {
 /** Both installer entry points share the same atomic native account, workspace and session creation. */
 export async function createNativeOwner(c: Context<AppEnv>, body: Record<string, unknown>, {emailClaim=false}:{emailClaim?:boolean}={}) {
  // Explicit answers win over installer defaults; only unanswered identity is derived. An explicit empty value is still refused.
- const primaryColor = body.primaryColor
+ const primaryColor = body.primaryColor === undefined ? c.env.PRIMARY_COLOR : body.primaryColor
  if (primaryColor !== undefined && (typeof primaryColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(primaryColor))) {
   throw new HTTPException(400, {message: 'Choose a six-digit brand colour'})
  }
@@ -94,12 +95,16 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
  const password = emailClaim ? null : await passwordHash(body.password as string)
  const projectId = id(), userId = id(), token = id() + id(), now = Date.now()
  const claim = 'SELECT 1 FROM owner_setup WHERE singleton=1 AND claim_id=?', guard = `EXISTS(${claim})`
+ const greeting = body.welcomeMessage === undefined ? c.env.WELCOME_MESSAGE : body.welcomeMessage
+ const appearance = appearanceSettings(greeting === undefined ? {} : {welcome_message: greeting})
+ // The authenticated installer selected this identity. Its native widget already presents a placeholder as workspace support.
+ const namedMembers = configuredToken(c.env) ? {widget_named_members: [userId]} : {}
  const defaults = workspaceDefaults(c.env, {projectId, name, website: allowedOrigin, ownerEmail: email}, {sql: claim, params: [userId]})
  const results = await c.env.DB.batch([
   c.env.DB.prepare(`INSERT INTO owner_setup SELECT 1,? WHERE ${available} ON CONFLICT(singleton) DO NOTHING`).bind(userId),
   c.env.DB.prepare(`INSERT INTO projects(id,name,widget_key,allowed_origin,created_at,verification_secret) SELECT ?,?,?,?,?,? WHERE ${guard}`).bind(projectId,name,id(),allowedOrigin,now,serverSecret(),userId),
   // The `derived` marker records what setup chose for the owner, so a later reading of their site replaces only what they have not touched.
-  c.env.DB.prepare(`INSERT INTO project_settings(project_id,settings_json,updated_at) SELECT ?,?,? WHERE ${guard}`).bind(projectId,JSON.stringify({primary_color: (primaryColor ?? DEFAULT_WORKSPACE_COLOUR).toLowerCase(), derived: {name: derivedName, colour: primaryColor === undefined}}),now,userId),
+  c.env.DB.prepare(`INSERT INTO project_settings(project_id,settings_json,updated_at) SELECT ?,?,? WHERE ${guard}`).bind(projectId,JSON.stringify({...appearance, ...namedMembers, primary_color: (primaryColor ?? DEFAULT_WORKSPACE_COLOUR).toLowerCase(), derived: {name: derivedName, colour: primaryColor === undefined}}),now,userId),
   c.env.DB.prepare(`INSERT INTO users(id,email,name,created_at) SELECT ?,?,?,? WHERE ${guard}`).bind(userId,email,ownerName,now,userId),
   ...(password?[c.env.DB.prepare(`INSERT INTO credentials(user_id,password_hash,updated_at) SELECT ?,?,? WHERE ${guard}`).bind(userId,password,now,userId)]:[]),
   c.env.DB.prepare(`INSERT INTO memberships SELECT ?,?,'owner' WHERE ${guard}`).bind(projectId,userId,userId),

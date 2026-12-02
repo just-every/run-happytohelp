@@ -16,7 +16,7 @@ private link is the owner-entry route (a copy, owner-readable only, is kept in
 `.rer/local/open-url`). Do not start dev with `--as owner`: it stops with "entry
 exchange not observed" and announces no link.
 The local dev entry uses the native owner, sessions and permissions and opens
-**Setup**. Local visitor and teammate mail is suppressed without storage or
+**Inbox**. Local visitor and teammate mail is suppressed without storage or
 external sending. Keep the local entry URL private. Stop dev with Ctrl+C before verification or data operations.
 
 ```sh

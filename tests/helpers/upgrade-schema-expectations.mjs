@@ -29,6 +29,7 @@ export const schemaExceptions = [
   ...ticketProjectionMigrations.map(({migration,replacements})=>({
     migration,names:[...replacements.keys()],change:'Replaces derived indexes and triggers with the checked-in migration definitions',
   })),
+  {migration: '352_first_content_native_setup.sql', names: ['owner_setup'], change: 'Adds a boolean first_content flag, disabled for every existing setup claim'},
   {migration: '341_open_ticket_poll_reads.sql', names: ['ticket_handle_conversation'], change: 'Drops the (project_id,conversation_id) handle-session index; ticket_handle_conversation_recent leads with the same two columns and also orders by start time; no rows change'},
   {migration: '340_ticket_update_writes.sql', names: ['inbox_entry_retimed', 'reporting_conversation_update'], change: 'Retime skips each count bucket the old and new times share; the report cohort rebuild runs only when one of its columns changes value; every statement and bucket is otherwise retained'},
   {migration: '335_socket_replay_projection.sql', names: ['conversation_outbox'], change: 'Adds only nullable message_json TEXT and media_json TEXT; every prior column definition and row is retained'},
@@ -159,6 +160,7 @@ END`;
 // Expected additions/replacements are explicit, independent of the migration
 // files under test. Let SQLite serialize ALTER/RENAME without ignoring schema.
 const tableChanges = [
+  {migration: '352_first_content_native_setup.sql', table: 'owner_setup', sql: 'ALTER TABLE owner_setup ADD COLUMN first_content INTEGER NOT NULL DEFAULT 0 CHECK(first_content IN (0,1));'},
   {migration: '335_socket_replay_projection.sql', table: 'conversation_outbox', sql: 'ALTER TABLE conversation_outbox ADD COLUMN message_json TEXT; ALTER TABLE conversation_outbox ADD COLUMN media_json TEXT;'},
   {migration: '328_legacy_workspace_adoption.sql', table: 'move_in_notes', sql: 'ALTER TABLE move_in_notes ADD COLUMN bucket_id TEXT;'},
   {migration: '331_legacy_cleanup_seeding.sql', table: 'legacy_package_custody', sql: 'ALTER TABLE legacy_package_custody ADD COLUMN cleanup_only INTEGER NOT NULL DEFAULT 0 CHECK(cleanup_only IN (0,1)); ALTER TABLE legacy_package_custody ADD COLUMN seeding_complete INTEGER NOT NULL DEFAULT 1 CHECK(seeding_complete IN (0,1));'},

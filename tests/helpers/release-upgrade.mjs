@@ -92,6 +92,10 @@ async function upgrade(label) {
       assert.equal(column.dflt_value, null);
       assert.equal(ledger.prepare('SELECT count(*) AS count FROM activation_receipts WHERE observation_json IS NOT NULL').get().count, 0, '120 does not backfill prior observations');
     }
+    if (!applied.includes('352_first_content_native_setup.sql') && before.owner_setup) {
+      assert.equal(ledger.prepare('SELECT count(*) AS count FROM owner_setup WHERE first_content <> 0').get().count, 0,
+        'Upgraded setup claims do not seed new content');
+    }
     ledger.close();
     const after = snapshot(database, before), afterFiles = await bucketSnapshot(join(state, 'v3/r2'));
     const {expected, added, exceptions} = expectedMigrationRows(before, after, headMigrations.files, beforeSchema);

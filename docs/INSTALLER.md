@@ -75,6 +75,11 @@ the workspace derives it:
 | `OWNER_NAME` | taken from the first part of the owner email |
 | `AI_PROVIDER` | `later`: no AI key is stored and no provider is contacted |
 
+Setup writes a given `WORKSPACE_NAME` and `PRIMARY_COLOR` to `src/branding.json`. A hosted deploy builds from that
+file, so its first owner claim names the workspace from them; a workspace already claimed keeps its name. rer setup
+commits the file on your company branch (never on an upstream branch or a tag), and the next setup offers it as its
+answers.
+
 Add a `company` object to the same file to fill the help center and mailbox.
 For example, a bicycle workshop can supply
 the following public information alongside its private setup answers.

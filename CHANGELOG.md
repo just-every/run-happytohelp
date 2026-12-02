@@ -8,6 +8,10 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## Unreleased
+
+- **A first hosted deploy carries the company's name.** Setup writes its name and colour answers to `src/branding.json`, the brand a deploy builds from, so the hosted owner claim names the workspace (and sets its colour) from them instead of `My workspace`; rer setup commits that file on the company's branch, so rer deploy includes it. A claimed workspace is never renamed: a later deploy's claim still answers `already_initialized`. Sign-in pages, their titles and the team's account mail (sign-in, reset, confirmation, welcome, invitation) read the installation's own workspace name, with HappyToHelp only as a Powered by credit; an installation with sign-up open, or one still named `My workspace`, keeps HappyToHelp's name.
+
 ## 0.4.57 — 2026-12-01
 
 This release closes nineteen findings from a read of HappyToHelp's public surface. Nothing changes for an agent or customer doing their normal job.

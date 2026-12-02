@@ -1,5 +1,5 @@
 import {randomBytes} from 'node:crypto';
-import {lstat,readdir,readFile} from 'node:fs/promises';
+import {lstat,readdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {selectLocalState} from '@runeditrun/rer/local/state';
@@ -7,8 +7,30 @@ import {readSettings} from '@runeditrun/rer/adapter-settings';
 import {writePrivateFile} from '@runeditrun/rer/private-files';
 
 const generatedTokens=['INBOUND_EMAIL_TOKEN','H2H_OWNER_RECOVERY_KEY'];
+// src/branding.json is the company's committed brand, and what a deploy builds from: setup writes the company name and
+// colour there, so the hosted claim (which binds neither) names the workspace from them. rer setup commits the file it
+// changed (on a company branch) so rer deploy includes it. Keys setup does not own stay; unchanged answers change no byte.
+const brandingFile='src/branding.json';
+const brandAnswers={WORKSPACE_NAME:['name',value=>value.trim().slice(0,200)],PRIMARY_COLOR:['primaryColor',value=>/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():undefined]};
+async function readBranding(root){
+ const text=await readFile(join(root,brandingFile),'utf8').catch(error=>{if(error.code==='ENOENT')return '{}';throw error;});
+ let brand;try{brand=JSON.parse(text);}catch{throw Error(`${brandingFile} is not valid JSON. Fix or restore it, then run setup again.`);}
+ if(!brand||typeof brand!=='object'||Array.isArray(brand))throw Error(`${brandingFile} must hold a JSON object.`);
+ return brand;
+}
+export async function writeBranding(root,input){
+ const brand=await readBranding(root),next={...brand};
+ for(const [answer,[key,normal]] of Object.entries(brandAnswers)){
+  const value=typeof input[answer]==='string'&&input[answer].trim()?normal(input[answer]):undefined;
+  if(value!==undefined)next[key]=value;
+ }
+ if(Object.keys(next).some(key=>next[key]!==brand[key]))await writeFile(join(root,brandingFile),JSON.stringify(next,null,2)+'\n');
+}
 export async function localInputDefaults(root){
  const defaults={target:'local',MAIL_MODE:'own',EMAIL_PROVIDER:'later'};
+ // A brand already in src/branding.json answers the name and colour, so the next setup offers what the company has.
+ const brand=await readBranding(root);
+ for(const [answer,[key]] of Object.entries(brandAnswers))if(typeof brand[key]==='string'&&brand[key].trim())defaults[answer]=brand[key];
  // Rer fills localDefault before reading entered secrets from the environment.
  // Preserve that explicit input, while saved settings and private answers keep precedence.
  if(process.env.OWNER_PASSWORD&&!(await readSettings(root,{file:'.dev.vars'})).values.OWNER_PASSWORD)
@@ -46,6 +68,7 @@ export async function prepareNativeLocal(context){
  context.input.EMAIL_PROVIDER='development';
  refuseUnchosenAiKeys(context);
  await addMissingTokens(context,saved);
+ await writeBranding(context.root,context.input);
 }
 export async function nativeOwner(context){
  // Restored owners are already authoritative in canonical local D1. Preserve

@@ -7,20 +7,24 @@ import {scope} from './common'
 import {requireStepUp} from '../identity/two-factor/step-up'
 import {auditStatement,requestSource} from '../audit/record'
 import {sendEmail,emailConfigured,emailOffMessage} from '../integrations/email'
+import {serviceSuffix} from '../identity/installation-name'
+import {PRODUCT_NAME} from '../identity/installation-brand'
 import {INVITATION_LIFETIME_SECONDS,issueInvitation,manageableInvitation,revokeInvitation} from './invitation-store'
 
 export const invitations=new Hono<AppEnv>()
-/** The invitation email says who invited whom to what, what HappyToHelp is, and what the link does. */
+/** The invitation email says who invited whom to which workspace, what it is for, and what the link does. It names HappyToHelp
+ *  only where the installation keeps the product's name (installation-name.ts). */
 async function mailInvitation(env:AppEnv['Bindings'],projectId:string,inviterId:string,email:string,role:string,hash:string,url:string){
  const found=await env.DB.prepare('SELECT p.name project,u.name inviter,u.email inviter_email FROM projects p LEFT JOIN users u ON u.id=? WHERE p.id=?').bind(inviterId,projectId).first<{project:string;inviter:string|null;inviter_email:string|null}>()
- const project=found?.project||'a HappyToHelp workspace',inviter=found?.inviter||found?.inviter_email||'A teammate',as=role==='owner'?'an owner':role==='admin'?'an admin':role==='collaborator'?'a collaborator':'an agent'
+ const on=await serviceSuffix(env),service=on?PRODUCT_NAME+' is':'This is'
+ const project=found?.project||`a ${on?PRODUCT_NAME:'support'} workspace`,inviter=found?.inviter||found?.inviter_email||'A teammate',as=role==='owner'?'an owner':role==='admin'?'an admin':role==='collaborator'?'a collaborator':'an agent'
  const text=[
-  `${inviter} invited you to join ${project} on HappyToHelp as ${as}.`,
-  'HappyToHelp is where your team answers customers: website chat, email replies and help articles in one inbox.',
+  `${inviter} invited you to join ${project}${on} as ${as}.`,
+  `${service} where your team answers customers: website chat, email replies and help articles in one inbox.`,
   `Accept the invitation and create your account:\n${url}`,
   `The link works for ${Math.round(INVITATION_LIFETIME_SECONDS/3600)} hours and only for ${email}. If you were not expecting this, ignore this email.`,
  ].join('\n\n')
- return sendEmail(env,{to:email,subject:`${inviter} invited you to ${project} on HappyToHelp`,text,projectId,idempotencyKey:`invite:${hash}`})
+ return sendEmail(env,{to:email,subject:`${inviter} invited you to ${project}${on}`,text,projectId,idempotencyKey:`invite:${hash}`})
 }
 
 invitations.post('/projects/:projectId/agents',async c=>{

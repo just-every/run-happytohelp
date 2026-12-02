@@ -5,11 +5,11 @@ import {escapeHtml as e} from './html'
 
 /** Only the retained installation owner can select the product's public inbox. */
 export async function installationContact(env:Env){
- const explicit=await env.DB.prepare(`SELECT p.id,p.widget_key FROM h2h_business_project b JOIN projects p ON p.id=b.project_id JOIN users u ON u.id=b.owner_user_id JOIN memberships m ON m.project_id=p.id AND m.user_id=u.id AND m.role='owner' WHERE b.singleton=1 AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND (json_extract(s.settings_json,'$.deleted_at') IS NOT NULL OR json_extract(s.settings_json,'$.suspended_at') IS NOT NULL))`).first<{id:string;widget_key:string}>()
+ const explicit=await env.DB.prepare(`SELECT p.id,p.widget_key,p.name FROM h2h_business_project b JOIN projects p ON p.id=b.project_id JOIN users u ON u.id=b.owner_user_id JOIN memberships m ON m.project_id=p.id AND m.user_id=u.id AND m.role='owner' WHERE b.singleton=1 AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND (json_extract(s.settings_json,'$.deleted_at') IS NOT NULL OR json_extract(s.settings_json,'$.suspended_at') IS NOT NULL))`).first<{id:string;widget_key:string;name:string}>()
  if(explicit)return explicit
  const state=await anchorState(env)
  if(!state.owner)return null
- return env.DB.prepare(`SELECT p.id,p.widget_key FROM projects p WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND (json_extract(s.settings_json,'$.deleted_at') IS NOT NULL OR json_extract(s.settings_json,'$.suspended_at') IS NOT NULL))`).bind(state.owner.project_id).first<{id:string;widget_key:string}>()
+ return env.DB.prepare(`SELECT p.id,p.widget_key,p.name FROM projects p WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND (json_extract(s.settings_json,'$.deleted_at') IS NOT NULL OR json_extract(s.settings_json,'$.suspended_at') IS NOT NULL))`).bind(state.owner.project_id).first<{id:string;widget_key:string;name:string}>()
 }
 
 /** Mount the native visitor UI; typed email remains unproven and collection stays off. */

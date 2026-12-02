@@ -11,6 +11,7 @@ import { localDevelopmentRequest } from '../../platform/local-host'
 import { workspaceDefaults } from '../management/provisioning/index'
 import { DEFAULT_WORKSPACE_COLOUR, deriveOwnerName, deriveWorkspaceName } from './workspace-defaults'
 import { sendWelcomeEmail } from './welcome-email'
+import { setupColour, setupName } from './installation-brand'
 
 export const setup = new Hono<AppEnv>()
 const available = 'NOT EXISTS(SELECT 1 FROM owner_setup) AND NOT EXISTS(SELECT 1 FROM users) AND NOT EXISTS(SELECT 1 FROM projects)'
@@ -68,7 +69,8 @@ setup.post('/bootstrap', async c => {
 /** Both installer entry points share the same atomic native account, workspace and session creation. */
 export async function createNativeOwner(c: Context<AppEnv>, body: Record<string, unknown>, {emailClaim=false}:{emailClaim?:boolean}={}) {
  // Explicit answers win over installer defaults; only unanswered identity is derived. An explicit empty value is still refused.
- const primaryColor = body.primaryColor
+ // The installer's defaults are its bindings and, for a hosted deploy that binds neither, setup's src/branding.json.
+ const primaryColor = body.primaryColor === undefined ? setupColour : body.primaryColor
  if (primaryColor !== undefined && (typeof primaryColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(primaryColor))) {
   throw new HTTPException(400, {message: 'Choose a six-digit brand colour'})
  }
@@ -84,7 +86,7 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error()
   allowedOrigin = url.origin
  } catch { throw new HTTPException(400, {message: 'Website URL must be a valid http:// or https:// URL'}) }
- const installationName = typeof c.env.WORKSPACE_NAME === 'string' && c.env.WORKSPACE_NAME.trim() ? c.env.WORKSPACE_NAME : undefined
+ const installationName = typeof c.env.WORKSPACE_NAME === 'string' && c.env.WORKSPACE_NAME.trim() ? c.env.WORKSPACE_NAME : setupName
  const installationOwner = typeof c.env.OWNER_NAME === 'string' && c.env.OWNER_NAME.trim() ? c.env.OWNER_NAME : undefined
  const selectedName = body.name === undefined ? installationName : body.name
  const selectedOwner = body.ownerName === undefined ? installationOwner : body.ownerName

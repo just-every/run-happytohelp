@@ -18,7 +18,7 @@ export async function magicSignIn({runtime,browser,origin,tenant,shot}){
  const requested=page.waitForResponse(r=>r.url().endsWith('/api/identity/magic-link')&&r.request().method()==='POST')
  await page.getByRole('button',{name:'Email me a sign-in link',exact:true}).click()
  assert.equal((await requested).status(),202)
- await page.getByRole('status').filter({hasText:'If this address belongs to a HappyToHelp account'}).waitFor()
+ await page.getByRole('status').filter({hasText:'check your inbox for a sign-in link'}).waitFor()
  // Request the owner's actual invitation and read it at the fake mail edge.
  await page.getByLabel('Email',{exact:true}).fill('casey@lantern.test')
  const delivered=page.waitForResponse(r=>r.url().endsWith('/api/identity/magic-link')&&r.request().method()==='POST')

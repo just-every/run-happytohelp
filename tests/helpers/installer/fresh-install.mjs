@@ -315,8 +315,10 @@ globalThis.fetch=async()=>{
  const fresh=await json('/api/identity/login',{email,password});assert.notEqual(fresh.actor.id,actor.id);
  assert.equal((await json('/api/management/projects',undefined,fresh.token)).data.length,1);
  await stop();
- // The owner's export remains in the checkout; generated files do not alter source.
- assert.equal((await execute('git',['status','--porcelain','--untracked-files=no'],{cwd:root})).stdout,'','journey preserves tracked source');
+ // The owner's export remains in the checkout; generated files do not alter source. Setup's one tracked write is the
+ // company's name and colour in src/branding.json, which a hosted deploy builds from.
+ assert.equal((await execute('git',['status','--porcelain','--untracked-files=no'],{cwd:root})).stdout,' M src/branding.json\n','journey preserves tracked source but setup\'s brand');
+ assert.deepEqual(JSON.parse(await readFile(join(root,'src/branding.json'),'utf8')),{name:'Rer support',primaryColor:'#7c3aed'},'setup writes its answers to the brand a deploy builds from');
  success=true;
  console.log('Rer fresh-clone journey passed: install, setup/teardown, dev/health, automatic owner entry, retained owner/settings/data, active/unconfirmed reset refusal, private export/import, historical ledger custody, additive replay once, incompatible/nonempty refusal, all D1/R2 rows/bytes, completed/repeated/undone/erased import custody, restored erasure replay fences, two post-restore setups preserving data/ledgers with verified local sign-ins, deploy dry-run, reset and fresh owner.');
 }catch(error){

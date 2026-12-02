@@ -9,6 +9,7 @@ import { emailConfigured, sendEmail } from '../integrations/email'
 import {emailMode,emailOffMessage} from '../integrations/email-provider'
 import { sessionCookie } from './session'
 import { ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
+import { installationName } from './installation-name'
 import { signInFactor } from './two-factor/sign-in'
 import { sessionFactorStatement } from './two-factor/state'
 import { accountAudit, runAll } from './two-factor/factors'
@@ -60,7 +61,7 @@ magicLink.post('/magic-link', async c => {
   url.searchParams.set('returnTo',loginDestination(body.returnTo,origin))
   url.hash = new URLSearchParams({ token }).toString()
   try {
-   const message = { subject: 'Sign in to HappyToHelp', text: `Open this link, then press Sign in within 15 minutes: ${url.href}\nIf you did not request this link, ignore this email.`, idempotencyKey: `magic-signin:${hash}` }
+   const message = { subject: `Sign in to ${await installationName(c.env)}`, text: `Open this link, then press Sign in within 15 minutes: ${url.href}\nIf you did not request this link, ignore this email.`, idempotencyKey: `magic-signin:${hash}` }
    if (owner) await sendOwnerSignin(c.env, { ...message, to: member.email.trim().toLowerCase() })
    else await sendEmail(c.env, { ...message, to: member.email, projectId: member.project_id || undefined })
   } catch (error) {
@@ -70,7 +71,7 @@ magicLink.post('/magic-link', async c => {
    if (!uncertain) await c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(), hash).run()
   }
  })())
- return c.json({ accepted: true, message: 'If this address belongs to a HappyToHelp account, check your inbox for a sign-in link. You can also use your password.' }, 202)
+ return c.json({ accepted: true, message: 'If this address has an account here, check your inbox for a sign-in link. You can also use your password.' }, 202)
 })
 magicLink.post('/magic-link/consume', async c => {
  sameOrigin(c.req.raw)

@@ -1,7 +1,8 @@
 // Plain words for Move in review decisions. Reader and engine codes never reach the page raw.
 export const reasons={
+ group_visibility_unavailable:'Supply a Zendesk group record with its original public or private setting.',
  private_group_access_unavailable:'This group is private in Zendesk. Its membership restrictions cannot be carried over.',
- ticket_group_access_unavailable:'This ticket belongs to a private or conflicting group. It stays in the original export.',
+ ticket_group_access_unavailable:'The source group must be present and explicitly public. This ticket stays in the original export.',
  rating_requires_matching_ticket_and_requester:'Feedback is attached only to its matching ticket and requester. It creates no survey.',
  satisfaction_supplement_conflict:'The separate rating disagrees with the ticket, or more than one rating claims it. Check the original export.',
  satisfaction_supplement_invalid:'The separate rating has an invalid ID or timestamp. Its details stay in the original.',

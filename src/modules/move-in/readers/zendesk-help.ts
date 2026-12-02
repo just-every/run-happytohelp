@@ -67,13 +67,17 @@ function textOrEmpty(value:unknown) {
 
 // Decide visibility from successfully mapped, unambiguous articles. A refused
 // public-looking record cannot publish category names or descriptions.
-export function publishArticleAncestors(plan:PreparedMapping) {
+export function publishArticleAncestors(plan:PreparedMapping, existing?:ReadonlySet<string>, usableAncestry?:ReadonlySet<string>) {
  const categories=new Map<string,Record<string,any>>(),articles:Record<string,any>[]=[]
  for(const [key,effects] of plan.effects){
-  if(plan.rejections.has(key))continue
+  if(plan.rejections.has(key)&&!usableAncestry?.has(key))continue
   for(const effect of effects){
    const tables=(effect.value as any).tables
-   if(effect.targetKind==='category')categories.set(effect.targetId,tables.knowledge_categories[0])
+   if(effect.targetKind==='category'){
+    const category=tables.knowledge_categories[0]
+    if(!existing?.has(effect.targetId))category.is_published=0
+    categories.set(effect.targetId,category)
+   }
    if(effect.targetKind==='article')articles.push(tables.knowledge_articles[0])
   }
  }
@@ -87,6 +91,6 @@ export function publishArticleAncestors(plan:PreparedMapping) {
    path.push(category)
    id=category.parent_id
   }
-  if(!id)for(const category of path)category.is_published=1
+  if(!id)for(const category of path)if(!existing?.has(category.id))category.is_published=1
  }
 }

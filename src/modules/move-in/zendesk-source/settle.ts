@@ -27,7 +27,7 @@ interface Claim {identity:string;source_hash:string;effects_hash:string}
 const list=(values:Iterable<string>)=>JSON.stringify([...values])
 const linkOf=(kind:StagedKind)=>kind==='ticket'?"CAST(json_extract(record_json,'$.requester_id') AS TEXT)":'NULL'
 /** A ticket's own fields, without its comments and the clocks a reply moves. */
-export function ticketFieldsHash(ticket:Record<string,unknown>){const {comments:_c,updated_at:_u,generated_timestamp:_g,...fields}=ticket;return sha256(canonicalJson(fields))}
+export function ticketFieldsHash(ticket:Record<string,unknown>){const {comments:_c,updated_at:_u,generated_timestamp:_g,_pull_public_group_id:_verifiedGroup,...fields}=ticket;return sha256(canonicalJson(fields))}
 export const emptyHeld=()=>({tickets:{unchanged:0,changed:0},users:{unchanged:0,changed:0},organizations:{unchanged:0,changed:0}})
 const heldKey:Partial<Record<StagedKind,'tickets'|'users'|'organizations'>>={ticket:'tickets',user:'users',organization:'organizations'}
 /** One bounded slice per invocation; true once every kind has settled. */

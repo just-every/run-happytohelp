@@ -20,8 +20,8 @@ export function ticketRatings(records: SourceRecord[], conflicts?: ReadonlySet<s
   const rating = row.payload as Record<string, any>
   if (rows.size !== 1 || conflicts?.has('satisfaction_rating/' + row.sourceId) ||
       String(rating.requester_id) !== String(ticket.requester_id) || rating.requester_id == null ||
-      (embedded != null && (!object(embedded) || String(embedded.id) !== row.sourceId ||
-       embedded.score !== rating.score || (embedded.comment ?? null) !== (rating.comment ?? null)))) {
+      (embedded != null && (!object(embedded) || (embedded.id != null && String(embedded.id) !== row.sourceId) ||
+       embedded.score !== rating.score || (embedded.comment != null && rating.comment != null && embedded.comment !== rating.comment)))) {
    omissions.push('satisfaction_supplement_conflict')
    return embedded
   }
@@ -33,6 +33,6 @@ export function ticketRatings(records: SourceRecord[], conflicts?: ReadonlySet<s
    omissions.push('satisfaction_supplement_invalid')
    return embedded
   }
-  return {...rating, ...embedded, created_at: rating.created_at, updated_at: rating.updated_at}
+  return {...rating, ...embedded, id: rating.id, comment: embedded?.comment ?? rating.comment, created_at: rating.created_at, updated_at: rating.updated_at}
  }
 }

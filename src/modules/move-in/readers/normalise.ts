@@ -29,10 +29,9 @@ const email=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+
 const array=(value:unknown):any[]=>Array.isArray(value)?value:[]
 const tags=(record:SourceRecord):string[]=>record.namespace==='helpscout'?helpScoutTags(record):record.namespace==='freshdesk'||record.namespace==='mailbox'?freshdeskTags(record):record.namespace==='zendesk'?array((record.payload as any)?.tags).filter(v=>typeof v==='string'&&v.trim()):array((record.payload as any)?.tags?.tags ?? (record.payload as any)?.tags?.data).filter(v=>object(v)&&typeof v.name==='string'&&v.name.trim()).map(v=>v.name)
 /** Records the mapping derives from the export: tag names, and for Zendesk each staff requester's inert contact. */
-export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:ReadonlySet<string>):SourceBundle {
+export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:ReadonlySet<string>,unavailableGroupTickets:ReadonlySet<string>):SourceBundle {
  const seen=new Set<string>(),added:SourceRecord[]=[]
- const privateGroups=new Set(source.records.filter(r=>vendor==='zendesk'&&r.kind==='group'&&((r.payload as any).is_public===false||conflicts.has(recordKey(r)))).map(r=>r.sourceId))
- const eligible=privateGroups.size?source.records.filter(r=>r.kind!=='ticket'||!privateGroups.has(String((r.payload as any).group_id))):source.records
+ const eligible=vendor==='zendesk'?source.records.filter(r=>!conflicts.has(recordKey(r))&&!unavailableGroupTickets.has(recordKey(r))):source.records
  for(const record of eligible.filter(r=>['ticket','conversation'].includes(r.kind)||vendor==='helpscout'&&r.kind==='tag'||vendor==='zendesk'&&['macro','trigger','automation'].includes(r.kind)))for(const name of vendor==='zendesk'&&['macro','trigger','automation'].includes(record.kind)?configurationTags(record):tags(record)){if(name.trim().length>80){source.diagnostics.push({severity:'error',code:'tag_name_limit',message:'Tag names longer than 80 characters are not imported',location:record.location});continue}const key=tagKey(name);if(seen.has(key))continue;if(source.records.length+added.length>=LIMITS.records)throw new Error('export_record_limit');seen.add(key);added.push(sourceRecord(vendor,'tag-name',key,{name:name.trim()},record.location.artifact,record.artifactHash,record.location.row??1,`${record.location.pointer??''}/tags`))}
  if(vendor==='zendesk')added.push(...staffRequesters(eligible,source.records.length+added.length))
  const sorted=[...added,...source.records].sort((a,b)=>rank(a.kind)-rank(b.kind))
@@ -93,10 +92,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     omissions.push('staff_requester_imported_as_inert_contact')
    }else if(vendor==='zendesk'&&record.kind==='ticket'||vendor==='intercom'&&record.kind==='conversation'){
     kind='conversation';target=id(kind,record.sourceId)
-    if(vendor==='zendesk'&&p.group_id!=null){
-     const groupKey='group/'+p.group_id,group=records.get(groupKey)?.payload as any
-     if(input.conflicts?.has(groupKey)||group?.is_public===false)throw new Error('ticket_group_access_unavailable')
-    }
+    if(input.unavailableGroupTickets?.has(key))throw new Error('ticket_group_access_unavailable')
     const created=time(p.created_at,vendor==='zendesk'?'iso':'unix'),updated=time(p.updated_at,vendor==='zendesk'?'iso':'unix')
     const missingRequester=vendor==='zendesk'&&p.requester_id==null
     const contactSource=vendor==='zendesk'?(missingRequester?null:sourceId(p.requester_id,vendor)):(()=>{if(p.contacts?.type!=='contact.list'||!Array.isArray(p.contacts.contacts)||p.contacts.contacts.length!==1)throw new Error('exactly_one_conversation_contact_required');return sourceId(p.contacts.contacts[0]?.id,vendor)})()

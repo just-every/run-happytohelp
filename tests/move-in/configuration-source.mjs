@@ -7,7 +7,7 @@ export function configurationSource(){return [
  field(305,'text','Internal triage',{visible_in_portal:false,editable_in_portal:false}),field(306,'text','Portal reference',{editable_in_portal:false}),field(307,'text','Protected agent field',{agent_can_edit:false}),
  form(404,'Internal field request',[301,305]),form(405,'Read-only portal request',[301,306]),
  form(401,'Order question',[301,302,303,304]),form(402,'Refund request',[301,304]),form(403,'Conditional request',[301],{end_user_conditions:[{parent_field_id:301,value:'urgent'}]}),
- {group:{id:71,name:'Billing',deleted:false,default:true,...dates}},{group:{id:72,name:'Technical',deleted:false,default:false,...dates}},
+ {group:{id:71,name:'Billing',deleted:false,is_public:true,default:true,...dates}},{group:{id:72,name:'Technical',deleted:false,is_public:true,default:false,...dates}},
  {schedule:{id:73,name:'Eastern business hours',time_zone:'Eastern Time (US & Canada)',intervals:[{start_time:1980,end_time:2460}],holidays:[{id:74,name:'Winter holiday',start_date:'2024-12-25',end_date:'2024-12-26'}],...dates}},
  {view:{id:75,title:'Open work',active:true,restriction:null,conditions:{all:[{field:'status',operator:'is',value:'open'}],any:[]},execution:{sort_by:'updated_at',sort_order:'desc'},...dates}},
  {trigger:{id:76,title:'Escalate normal work',active:true,position:1,conditions:{all:[{field:'priority',operator:'is',value:'normal'}],any:[]},actions:[{field:'priority',value:'high'},{field:'current_tags',value:'reviewed-import'},{field:'group_id',value:'71'}],...dates}},

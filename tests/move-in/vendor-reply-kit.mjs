@@ -11,7 +11,7 @@ export const vendors=['zendesk','helpscout','freshdesk','intercom']
 export const methods=vendor=>vendor==='zendesk'?['headers','encoded','number']:vendor==='intercom'?['headers','address']:['headers','number','address']
 export function vendorSource(vendor){
  const records=[],cases=[],base=vendor==='zendesk'||vendor==='intercom'?generate(vendor,1).trim().split('\n').map(JSON.parse):[]
- if(vendor==='zendesk')records.push(...base.filter(row=>row.user))
+ if(vendor==='zendesk')records.push(...base.filter(row=>row.user),{group:{id:700,name:'Source support',is_public:true,created_at:'2024-01-01T00:00:00Z',updated_at:'2024-01-01T00:00:00Z'}})
  if(vendor==='intercom')records.push(base.find(row=>row.type==='contact'))
  if(vendor==='helpscout')records.push(customer())
  if(vendor==='freshdesk')records.push(structuredClone(contact),structuredClone(agent))

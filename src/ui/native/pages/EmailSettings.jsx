@@ -60,7 +60,8 @@ function RoutingSteps({receiving, installation, localTrial}) {
 
 /** Settings → Email: what sending and receiving can actually do on this installation, and the steps for each. */
 export default function EmailSettings({data, status, field, role, projectId,onRefresh}) {
- if(status?.managed)return <ManagedEmail managed={status.managed} {...{field,role,projectId,onRefresh}}/>;
+ const publicAddress = status?.publicSupportEmail && <p>Public support email: <b>{status.publicSupportEmail}</b>. <Link to={`/projects/${projectId}/edit`}>Edit contact details</Link></p>;
+ if(status?.managed)return <>{publicAddress}<ManagedEmail managed={status.managed} {...{field,role,projectId,onRefresh}}/></>;
  const receiving = status?.receiving || {reason: 'no_address', address: null}, domain = domainOf(receiving.address);
  const [chip, copy] = receivingCopy(receiving, domain), localTrial = status?.sending?.mode === 'local' || receiving.reason === 'local';
  const emailReady = status?.sending?.mode === 'remote' && receiving.ready;
@@ -70,6 +71,7 @@ export default function EmailSettings({data, status, field, role, projectId,onRe
 4. Alternatively, configure SendGrid Inbound Parse with an MX record pointing to mx.sendgrid.net (priority 10) and authenticated forwarding as described in the email guide. Do not replace existing mail records without checking the current mail service.
 5. For Gmail or Microsoft, use Add mailbox and send the provider’s setup steps to the person managing that account. After configuration, authorize the mailbox and test sending and receiving.`;
  return <>
+  {publicAddress}
   {localTrial && <LocalMailBanner/>}
   {emailReady ? <p>Sending email is set up. A mail server was found for <b>{receiving.address}</b>.</p> : <>
   <p>{localTrial ? 'To send and receive email, first put HappyToHelp online.' : <>{status?.sending?.mode !== 'remote' && 'Sending email needs to be connected. '}{!receiving.ready && <>To receive email at {receiving.address ? <b>{receiving.address}</b> : 'your support address'}, ask your technical person to connect it.</>}</>}</p>

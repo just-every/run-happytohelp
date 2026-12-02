@@ -59,6 +59,8 @@ export const archivePolicy={
  // Reconstruct the full-text indexes from retained messages, contacts and inbox entries after restore.
  derivedTables:['inbox_message_search','inbox_contact_search','contact_search','inbox_subject_search'],
  excludeTables:[
+  // The hook recreates this local marker. Its articles, settings and installer audit travel.
+  'rer_first_run',
   ...reportProjectionTables,
   ...recoveryPrivateTables,
   // Derived by triggers and rebuilt from the restored rows after every import (inbox-entries-sql, cutover-bounds-sql,

@@ -1,0 +1,12 @@
+{
+  "opens": "the public help center at /help",
+  "takes": {
+    "about": { "label": "help center greeting" },
+    "email": { "label": "public support email" },
+    "phone": { "label": "public support phone" },
+    "address": { "label": "public support address" },
+    "website": { "label": "public website" },
+    "hours": { "label": "public support hours", "default": {} },
+    "offers": { "label": "offers for help articles", "default": [] }
+  }
+}

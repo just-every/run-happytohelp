@@ -1,3 +1,4 @@
+import {supportContact} from './support-contact'
 import {reserved} from './path'
 import {renderPublicKnowledgeHtml} from '../knowledge/public-html'
 import {listForms} from '../forms/store'
@@ -26,7 +27,7 @@ const articleComponents: React.ComponentProps<typeof Markdown>['components'] = {
  pre: ({children}) => <pre tabIndex={0} role="region" aria-label="Code block">{children}</pre>,
  table: ({children}) => <div className="help-center-table-scroll" tabIndex={0} role="region" aria-label="Article table"><table>{children}</table></div>,
 }
-export async function resolvePublicProject(env:Env,key:string,includeDeleted=false){const project=await env.DB.prepare('SELECT p.id,p.name,(SELECT settings_json FROM project_settings s WHERE s.project_id=p.id) settings_json FROM projects p LEFT JOIN public_project_aliases a ON a.project_id=p.id WHERE (p.id=? OR a.slug=?) AND (?=1 OR NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND json_extract(s.settings_json,\'$.deleted_at\') IS NOT NULL)) LIMIT 1').bind(key,key,includeDeleted?1:0).first<{id:string,name:string,settings_json:string}>();if(!project)return null;return {id:project.id,name:project.name,brand:publicAppearance(JSON.parse(project.settings_json||'{}'),project.name)}}
+export async function resolvePublicProject(env:Env,key:string,includeDeleted=false){const project=await env.DB.prepare('SELECT p.id,p.name,(SELECT settings_json FROM project_settings s WHERE s.project_id=p.id) settings_json FROM projects p LEFT JOIN public_project_aliases a ON a.project_id=p.id WHERE (p.id=? OR a.slug=?) AND (?=1 OR NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND json_extract(s.settings_json,\'$.deleted_at\') IS NOT NULL)) LIMIT 1').bind(key,key,includeDeleted?1:0).first<{id:string,name:string,settings_json:string}>();if(!project)return null;const settings=JSON.parse(project.settings_json||'{}');return {id:project.id,name:project.name,brand:publicAppearance(settings,project.name),contactHtml:supportContact(settings)}}
 export const helpCenterRoutes=new Hono<AppEnv>()
 helpCenterRoutes.get('/api/public-site/projects/:projectId/alias',async c=>{
  const actor=await requireProject(c,c.req.param('projectId'))
@@ -84,7 +85,7 @@ export async function renderHelpCenter(c:any,key:string,base:string,tail?:string
  }else{
   const [categories,articles]=await Promise.all([listAccessibleCategories(c.env,project.id,access,locale),listAccessibleArticles(c.env,project.id,{access,locale})])
   content=categoryTree(categories,articles,base,suffix,settings.templates)||'<h1>How can we help?</h1><p class="help-center-notice">There are no published articles yet. Please contact the support team through the website chat.</p>'
-  content=helpTemplate(settings.templates.home,content,project.name)
+  content=helpTemplate(settings.templates.home,content,project.name)+project.contactHtml
  }
  return c.html(await renderPublicKnowledgeHtml(c.env,project.id,c.req.raw,shell(project,base,content,{noindex,keyword,greeting:!tail,locale,defaultLocale:settings.defaultLocale,tools})))
 }

@@ -140,10 +140,9 @@ rer dev --stop
 Use preview for fixed production output; use dev for live edits and HMR.
 Preview reuses an intact build only when the actual public inputs and output
 bytes match its nonsecret receipt. Neither mode resets the saved owner or
-`.wrangler/state`. Dev prints the private `RER_OPEN` address for automatic owner
-entry. Preview serves production output and prints its ready app address; sign in
-with the existing native password. Preview has no automatic dev identity or
-local email viewer. The same checkout has one
+`.wrangler/state`. In either mode, open the private `RER_OPEN` address after
+`RER_READY`. In preview, it signs the setup owner into the production build with
+a single-use, 15-minute grant. The regular password form is at `/login`. The same checkout has one
 managed instance. A compatible duplicate prints its URL, while another mode
 or explicit conflicting option refuses with exit 4 and its stop instruction.
 

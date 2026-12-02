@@ -11,7 +11,14 @@ const {repository}=JSON.parse(await readFile(new URL('package.json',sourceRoot),
 const source=new URL(repository.url).pathname.slice(1);
 const plan=await happytohelpPlan({root:sourceRoot,installationId:'recipe',environment:'production',variables:{H2H_PUBLIC_ORIGIN:'https://recipe.invalid',RER_MANAGEMENT_ORIGIN:'https://management.invalid',H2H_SETUP_OWNER_EMAIL:'owner@recipe.invalid'}});
 const {workerName,publicVariables,secretNames:ignored,...recipe}=plan;
-await writeFile(new URL('management/integration/recipe.json',sourceRoot),JSON.stringify({schema:1,source,variableNames,secretNames,plan:recipe},null,2)+'\n');
+const output=new URL('management/integration/recipe.json',sourceRoot);
+const contents=Buffer.from(JSON.stringify({schema:1,source,variableNames,secretNames,plan:recipe},null,2)+'\n');
+try {
+  if((await readFile(output)).equals(contents))return;
+} catch(error) {
+  if(error.code!=='ENOENT')throw error;
+}
+await writeFile(output,contents);
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)await refreshRecipe();

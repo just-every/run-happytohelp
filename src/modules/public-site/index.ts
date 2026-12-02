@@ -11,6 +11,7 @@ import { answerOverloads } from '../../platform/d1-overload'
 import { readEffects } from '../../platform/read-effects'
 import {installationContact,withInstallationContact} from './installation-contact'
 import {shell} from './shell'
+import {configuredHelpProject} from './help-host-config'
 export { publicHelpHostResponse } from './help-host'
 
 export const publicSiteRoutes = new Hono<AppEnv>()
@@ -26,8 +27,16 @@ publicSiteRoutes.use('*',async(c,next)=>{
  if(!project)return
  const body=await renderPublicKnowledgeHtml(c.env,project.id,c.req.raw,await c.res.text()),headers=new Headers(c.res.headers);headers.delete('Content-Length');c.res=await withInstallationContact(c.req.raw,new Response(body,{status:c.res.status,headers}),c.env,true)
 })
+publicSiteRoutes.get('/help',async c=>{
+ c.header('Cache-Control','private, no-store')
+ const query=new URL(c.req.url).search
+ if(configuredHelpProject(c.req.raw,c.env))return c.redirect('/'+query,303)
+ const project=await installationContact(c.env)
+ return project?c.redirect(`/help/${encodeURIComponent(project.id)}${query}`,303):c.html(missingHelpCenterPage(),404)
+})
 publicSiteRoutes.get('/contact',async c=>{
- const contact=await installationContact(c.env)
+ const mapped=configuredHelpProject(c.req.raw,c.env)
+ const contact=mapped?await resolvePublicProject(c.env,mapped):await installationContact(c.env)
  c.header('Cache-Control','private, no-store')
  return contact?c.redirect(`/help/${encodeURIComponent(contact.id)}/requests#launch-chat`,303):c.html(shell({name:'Support'},'','<h1>Contact support unavailable</h1><p>The installation owner has not published a support contact yet.</p>',{search:false,noindex:true}),503)
 })

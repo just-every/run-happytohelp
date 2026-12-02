@@ -96,7 +96,7 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
  const claim = 'SELECT 1 FROM owner_setup WHERE singleton=1 AND claim_id=?', guard = `EXISTS(${claim})`
  const defaults = workspaceDefaults(c.env, {projectId, name, website: allowedOrigin, ownerEmail: email}, {sql: claim, params: [userId]})
  const results = await c.env.DB.batch([
-  c.env.DB.prepare(`INSERT INTO owner_setup SELECT 1,? WHERE ${available} ON CONFLICT(singleton) DO NOTHING`).bind(userId),
+  c.env.DB.prepare(`INSERT INTO owner_setup(singleton,claim_id,first_content) SELECT 1,?,1 WHERE ${available} ON CONFLICT(singleton) DO NOTHING`).bind(userId),
   c.env.DB.prepare(`INSERT INTO projects(id,name,widget_key,allowed_origin,created_at,verification_secret) SELECT ?,?,?,?,?,? WHERE ${guard}`).bind(projectId,name,id(),allowedOrigin,now,serverSecret(),userId),
   // The `derived` marker records what setup chose for the owner, so a later reading of their site replaces only what they have not touched.
   c.env.DB.prepare(`INSERT INTO project_settings(project_id,settings_json,updated_at) SELECT ?,?,? WHERE ${guard}`).bind(projectId,JSON.stringify({primary_color: (primaryColor ?? DEFAULT_WORKSPACE_COLOUR).toLowerCase(), derived: {name: derivedName, colour: primaryColor === undefined}}),now,userId),

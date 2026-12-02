@@ -1,3 +1,6 @@
+import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {publicFields, offerArticles, type CompanyContent} from '../../src/edition/first-run/content';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import type {Plugin} from 'vite';
@@ -15,6 +18,14 @@ export function buildInputs(hostedDemo: boolean): Plugin {
     return {
         name: 'happytohelp:build-inputs',
         apply: 'build',
+        async configResolved(config) {
+            if (hostedDemo) return;
+            const declaration: {content?: CompanyContent} = JSON.parse(await readFile(join(config.root, 'src/first-run.json'), 'utf8'));
+            if (declaration.content) {
+                publicFields(declaration.content);
+                offerArticles(declaration.content);
+            }
+        },
         buildStart() {
             return prepared ??= (async () => {
                 await collectMigrations({hostedDemo});

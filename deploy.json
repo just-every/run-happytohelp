@@ -49,6 +49,10 @@
       "environment": "H2H_SETUP_TOKEN"
     },
     {
+      "binding": "SESSION_SECRET",
+      "environment": "SESSION_SECRET"
+    },
+    {
       "binding": "INTEGRATION_ENCRYPTION_KEY",
       "environment": "INTEGRATION_ENCRYPTION_KEY"
     },

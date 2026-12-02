@@ -1,3 +1,4 @@
+import {publishedHelpHost} from '../knowledge/domains'
 import { Hono } from 'hono'
 import type { AppEnv, Env } from '../../platform/env'
 import { renderHelpCenter, resolvePublicProject } from './help-center'
@@ -19,7 +20,11 @@ answerOverloads(hostRoutes)
 export async function publicHelpHostResponse(request: Request, env: Env): Promise<Response | null> {
  if (!['GET', 'HEAD'].includes(request.method) || !configuredProject(request, env)) return null
  const mapped=configuredProject(request,env)!,project=await resolvePublicProject(env,mapped)
- if(project){const chosen=await env.DB.prepare('SELECT published_host FROM knowledge_experience WHERE project_id=?').bind(project.id).first<{published_host:string|null}>();if(chosen?.published_host!==null&&chosen?.published_host!==undefined&&chosen.published_host!==new URL(request.url).hostname)return new Response('Help Center not published at this address',{status:404,headers:{'Cache-Control':'private, no-store'}})}
+ if(project){
+  const row=await env.DB.prepare('SELECT published_host,updated_by FROM knowledge_experience WHERE project_id=?').bind(project.id).first<{published_host:string|null;updated_by:string|null}>()
+  const chosen=publishedHelpHost(row,true)
+  if(chosen!==null&&chosen!==new URL(request.url).hostname)return new Response('Help Center not published at this address',{status:404,headers:{'Cache-Control':'private, no-store'}})
+ }
  const path = new URL(request.url).pathname
  if (path !== '/') {
   if (!/^\/[^/]+$/.test(path)) return null

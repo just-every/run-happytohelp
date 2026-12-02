@@ -496,6 +496,14 @@
       "help": "Generated for you. Your email provider presents it when it forwards replies to this workspace."
     },
     {
+      "name": "SESSION_SECRET",
+      "label": "Private operator sign-in key",
+      "kind": "secret",
+      "required": true,
+      "generate": "hex",
+      "ownerVisible": false
+    },
+    {
       "name": "INTEGRATION_ENCRYPTION_KEY",
       "label": "Private integration encryption key",
       "kind": "secret",

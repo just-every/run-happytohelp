@@ -3,7 +3,7 @@ import type {Env} from '../../platform/env'
 export const reserved=new Set(['api','auth','health','setup','login','logout','projects','conversations','contacts','contact','settings','dashboard','marketing','features','resources','company','pricing','waitlist','demo','help','portal','docs','run','contract','site-assets','widget.js','_serverFn'])
 
 export async function isPublicSitePath(path: string, env: Env) {
- if (path==='/contact'||path.startsWith('/portal/') || path.startsWith('/help/') || path.startsWith('/api/public-site/')) return true
+ if (path==='/help'||path==='/contact'||path.startsWith('/portal/') || path.startsWith('/help/') || path.startsWith('/api/public-site/')) return true
  const parts = path.split('/').filter(Boolean)
  if (!parts.length || parts.length > 2 || reserved.has(parts[0])) return false
  let key: string

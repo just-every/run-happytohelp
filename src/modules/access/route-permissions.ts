@@ -18,6 +18,7 @@ import {r4RouteRule} from './r4-route-permissions'
 type Rule=Permission|'self'|'none'
 const P='/api/management/projects/:projectId',D='/api/dashboard/projects/:projectId',C=`${D}/conversations/:conversationId`,K='/api/knowledge/:projectId',X='/api/customer-context/:projectId/:subjectId',L='/api/projects/:project'
 const rules:Record<string,Rule>={
+ 'POST /auth/owner-signin':'none','POST /auth/confirm':'none',
  'POST /api/rer/business-project':'integrations.install','GET /api/rer/business-project':'self',
  'POST /api/rer/cutover-status':'none',
  // Own account and sign-in

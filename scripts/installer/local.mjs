@@ -108,6 +108,8 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
   await d1(context,'Fencing restored report schedules and bulk replies',reportRestoreSql);
   await d1(context,'Fencing restored evaluations',trainingRestoreSql);
   await d1(context,'Fencing restored background work',asyncWorkRestoreSql);
+  await d1(context,'Indexing restored native sign-in accounts',
+   'INSERT INTO oa_operators SELECT * FROM h2h_signin_projection WHERE 1 ON CONFLICT(id) DO NOTHING');
   for(const {table} of derivedSearchIndexes)await d1(context,'Rebuilding conversation search',`INSERT INTO ${table}(${table}) VALUES('rebuild')`);
   await d1(context,'Rebuilding the inbox',inboxRebuildSql);
   await d1(context,'Rebuilding the cutover counts',cutoverRebuildSql);
@@ -125,7 +127,7 @@ const hostedLifecycle={...adapter,mailOffSignIn,hooks:{...adapter.hooks,owner:{p
 export const commandAdapter=createCommandAdapter(adapter,{
  host:'localhost',
  deployPolicy:mailDeployPolicy,
- generatedOutputs:['.generated','migrations/core','delivery-artifact','management/integration/deployment-spec.json','management/integration/managed-deploy.json',nativeSetupPath,'public/downloads','public/widget.js'],
+ generatedOutputs:['.generated','migrations/core','delivery-artifact','management/integration/deployment-spec.json','management/integration/recipe.json','management/integration/managed-deploy.json',nativeSetupPath,'public/downloads','public/widget.js'],
  site:{entry:'src/site/pages.ts',config:'vite.site.config.ts',output:'.rer/site',declaration:'deploy-site.json'},
  product:model.product.name,dev,preview,signInPath:'/login',mailOffSignIn,devIdentity:{entry:'src/dev/server.ts',output:['dist','delivery-artifact'],emailLinkTest:'tests/first-run/cli-sign-in.mjs'},verify:['pnpm',['run','verify:app']],deploy:hostedDeploy('deploy.json',hostedLifecycle),
  portability:{...portability,hostedExport:['node','scripts/installer/hosted-export.mjs']},

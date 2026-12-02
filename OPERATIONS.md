@@ -369,14 +369,13 @@ whether mail is on or off. Treat the link as a credential: do not copy it into
 reports, shell logs or support messages, or pipe stdout/JSON to a log or receipt.
 Use `--open` on a machine with your browser when you want no link on stdout.
 
-The pinned rer 0.2.117 advertises `rer signin` for mail-off owner access, but its
-grant writer requires the shared `oa_owner_signins`/`oa_operators` tables. This
-edition uses native `magic_signins`/`users` instead. The native `mailOffSignIn`
-adapter declaration permits mail-off deployment; it does not make `rer signin`
-call this script. After deployment and credential checks, `rer signin` refuses
-with exit 4 and directs this edition to `/login` without issuing a grant. Native
-account dispatch through that rer command remains a runtime-owned gap; the
-script above is the supported native door and needs no sending provider.
+From the checkout that deployed the Worker, `rer signin --environment production`
+prints a one-time link for the native first owner and opens **Setup** after
+confirmation. `rer signin --environment production --as operator` issues a distinct
+link for the reserved rer agent account. Its first confirmation adds the native
+operator to that workspace and opens **Inbox**. Both links expire after 15
+minutes and native two-factor policy applies. The operator link uses the
+installation's generated `SESSION_SECRET`.
 
 
 ### Mailgun domain sending
@@ -1152,7 +1151,9 @@ private `RER_OPEN` address to enter as the real owner. It exchanges a per-checko
 fragment key for a gate cookie before issuing a native dev session. The key and
 session are required together, and neither the wrapper nor its bindings belongs
 in deployed output. Native passwords, prior accounts, tenant checks and roles
-are retained. Preview serves production output and uses native password sign-in.
+are retained. Preview serves production output. Its private `RER_OPEN` link
+exchanges a single-use grant for the native setup owner's session. The grant
+expires within 15 minutes. For ordinary password sign-in, open `/login`.
 
 Trusted local setup selects the development email transport. Visitor and teammate
 mail is validated and suppressed with status `development`, without storage,

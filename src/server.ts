@@ -1,5 +1,6 @@
 // Install the demo's effect guard before loading any event handlers.
 import {withDemo} from './vendor/base/modules/demo/index.mjs'
+import {withCompany} from './edition/first-run'
 import type {Env,Job} from './platform/env'
 import {DurableObject} from 'cloudflare:workers'
 import {deliverJobs} from './platform/job-door'
@@ -25,7 +26,7 @@ export class ConversationSocket extends DurableObject<Env> {
  }
 }
 
-export default withDemo({
+const worker = {
  fetch:fetchEntry,
  async queue(batch:MessageBatch<Job>,env:Env){
   await deliverJobs(batch,env)
@@ -36,7 +37,15 @@ export default withDemo({
  async email(message:ForwardableEmailMessage,env:Env,execution:ExecutionContext){
   await (await import('./modules/conversation-actions/partner-gateway')).handleEmail(message,env,execution)
  },
-} satisfies ExportedHandler<Env,Job>,{
+} satisfies ExportedHandler<Env,Job>
+
+const companyWorker = withCompany(worker)
+export default withDemo({
+ ...worker,
+ async fetch(request:Request,env:Env,ctx:ExecutionContext){return (await companyWorker(env)).fetch(request,env,ctx)},
+ async queue(batch:MessageBatch<Job>,env:Env){return (await companyWorker(env)).queue(batch,env)},
+ async scheduled(event:ScheduledController,env:Env){return (await companyWorker(env)).scheduled(event,env)},
+},{
  seed:async(...args:Parameters<typeof import('./demo').seedDemo>)=>(await import('./demo')).seedDemo(...args),
  owner:async(...args:Parameters<typeof import('./demo').demoOwner>)=>(await import('./demo')).demoOwner(...args),
 })

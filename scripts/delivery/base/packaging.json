@@ -102,6 +102,7 @@
         "EMAIL_FROM",
         "INBOUND_EMAIL_TOKEN",
         "INTEGRATION_ENCRYPTION_KEY",
+        "SESSION_SECRET",
         "H2H_OWNER_RECOVERY_KEY",
         "OWNER_EMAIL",
         "GITHUB_CLIENT_SECRET",
@@ -125,7 +126,8 @@
           "originVariable": "APP_ORIGIN",
           "signIn": {
             "path": "/login",
-            "loginHint": true
+            "loginHint": true,
+            "ownerSignIn": "/auth/owner-signin"
           }
         },
         "websitePreview": {

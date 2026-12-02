@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {spawn, execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createWriteStream, existsSync} from 'node:fs';
-import {cp, mkdir, mkdtemp, readFile, realpath, rm, utimes} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, realpath, rm, stat, utimes} from 'node:fs/promises';
 import {setTimeout as delay} from 'node:timers/promises';
 import {homedir, tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
@@ -40,7 +40,10 @@ async function buildAt(checkout, files, {sourceTime, startDelay}) {
   const log = createWriteStream(join(dirname(checkout), `${checkout.split('/').pop()}-build.log`));
   try {
     await run(checkout, log, [pnpm, 'install', '--frozen-lockfile', '--offline']);
+    const recipe = join(checkout, 'management/integration/recipe.json');
+    const before = await stat(recipe, {bigint: true});
     await run(checkout, log, [pnpm, 'run', 'build']);
+    assert.equal((await stat(recipe, {bigint: true})).mtimeNs, before.mtimeNs, 'building preserves the timestamp of the committed recipe');
   } finally { log.end(); }
   return {bytes:await readFile(join(checkout,artifactFile)),artifact:await readArtifact(join(checkout,artifactFile))};
 }

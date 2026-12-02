@@ -59,6 +59,8 @@ export const archivePolicy={
  // Reconstruct the full-text indexes from retained messages, contacts and inbox entries after restore.
  derivedTables:['inbox_message_search','inbox_contact_search','contact_search','inbox_subject_search'],
  excludeTables:[
+  // The hook recreates this local marker. Its articles, settings and installer audit travel.
+  'rer_first_run',
   ...reportProjectionTables,
   ...recoveryPrivateTables,
   // Derived by triggers and rebuilt from the restored rows after every import (inbox-entries-sql, cutover-bounds-sql,
@@ -90,7 +92,7 @@ export const archivePolicy={
   // the restored installation canonicalises before nonmember disclosure.
   ...privateKnowledgeTables,
   'portal_links','portal_session_proofs',
-  'sessions','session_factors','webauthn_challenges','audit_purges','conversation_outbox','identity_tokens','magic_signins','registrations','login_attempts',
+  'sessions','session_factors','webauthn_challenges','audit_purges','conversation_outbox','identity_tokens','magic_signins','oa_owner_signins','oa_operators','oa_tokens','registrations','login_attempts',
   // Who has the dashboard open is live state: a restore never claims a teammate is online.
   'operator_presence',
   // Derived device authority and offline command/frontier receipts never travel.

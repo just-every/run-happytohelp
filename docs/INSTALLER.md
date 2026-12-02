@@ -75,6 +75,36 @@ the workspace derives it:
 | `OWNER_NAME` | taken from the first part of the owner email |
 | `AI_PROVIDER` | `later`: no AI key is stored and no provider is contacted |
 
+Add a `company` object to the same file to fill the help center and mailbox.
+For example, a bicycle workshop can supply
+the following public information alongside its private setup answers.
+
+```json
+{
+  "company": {
+    "name": "Maple Bicycle Repair",
+    "about": "We repair commuter bikes by appointment.",
+    "website": "https://maple.example.com",
+    "email": "repairs@maple.example.com",
+    "hours": { "mon": ["09:00-12:00", "13:00-17:00"], "sun": "closed" },
+    "timeZone": "America/Toronto",
+    "offers": [{ "name": "Brake adjustment", "description": "We check pad alignment and cable tension." }]
+  }
+}
+```
+
+Open `/help` for the public help center or `/contact` to reach the team. The
+original workspace gets its greeting, contact details and opening hours.
+An untouched article library gets published guides from the supplied offers.
+Owners can edit those guides under **Articles**, the greeting under **Appearance**,
+and the public details under **Project settings → General → Help Center**.
+**Settings → Email** shows the public support email alongside the delivery settings.
+Repeat setup preserves edited or cleared contact details and retired articles.
+Existing owner claims from earlier releases keep their current help center and
+settings when upgraded.
+The people list does not create accounts or invitations. Mail routing and
+sender verification use the normal email setup.
+
 To store an AI key now, set `AI_PROVIDER` to `openai`, `anthropic`, `google`,
 `deepseek`, `xai` or `openrouter` and add one key answer for that provider:
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `DEEPSEEK_API_KEY`,

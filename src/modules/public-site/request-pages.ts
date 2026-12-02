@@ -52,7 +52,7 @@ async function render(c:any){
   const experience=await getKnowledgeExperience(c.env,project.id);content=helpTemplate(experience.templates.request,content,form.title,form.description)
  }
  if(!identity&&(local||!mailAvailable))content='<h1>Contact support</h1><p class="request-unavailable" role="status">Please use the <a href="#launch-chat">chat</a> to reach us.</p>'
- let html=shell(project,base,content,{search:false,noindex:true,title:`${form?.title||'Submit a request'} · ${project.name}`,locale:form?.locale||locale||'en',tools}).replace('</head>','<link rel="stylesheet" href="/site-assets/help_center/request-forms.css"></head>')
+ let html=shell(project,base,content+project.contactHtml,{search:false,noindex:true,title:`${form?.title||'Submit a request'} · ${project.name}`,locale:form?.locale||locale||'en',tools}).replace('</head>','<link rel="stylesheet" href="/site-assets/help_center/request-forms.css"></head>')
  if(!identity&&(local||!mailAvailable)){
   const widget=await c.env.DB.prepare('SELECT widget_key FROM projects WHERE id=?').bind(project.id).first() as {widget_key:string}|null
   if(widget)html=html.replace('</body>',`<script data-h2h-request-chat src="/widget.js" data-api-origin="${e(new URL(c.req.url).origin)}" data-widget-key="${e(widget.widget_key)}" data-config="${e(JSON.stringify({requireEmail:true,settings:{collect:{require_email:true},collector:{enabled:false}}}))}" defer></script></body>`)

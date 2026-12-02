@@ -158,6 +158,13 @@
     }
   },
   "authentication": "Owner-account deployment and today's dry-run require private CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN; deployment also needs the secret environment inputs declared in deploy.json unless held by the Worker. Local native password/development owner sign-in requires no external provider credential. See OPERATIONS.md.",
+  "smoke": {
+    "job": "Signed out, as a customer's browser: the chat widget a customer's page loads is served. No record is written and no one signs in: HappyToHelp signs people in through its own accounts (scripts/hosted-signin.mjs), which rer smoke cannot open, so a TEST conversation could not be read back or removed.",
+    "as": "signed-out",
+    "steps": [
+      { "name": "the chat widget customers load is served", "method": "GET", "path": "/widget.js", "expect": { "status": 200 } }
+    ]
+  },
   "health": {
     "path": "/health",
     "meaning": "Native Worker with reachable D1 and R2; does not prove queues, sockets, providers or product acceptance."

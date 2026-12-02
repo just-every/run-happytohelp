@@ -8,6 +8,10 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## Unreleased
+
+- `OPERATIONS.json` declares the smoke `rer smoke` runs on a deployed copy. Signed out, as a customer's browser, it checks that the chat widget is served. It writes no record and signs no one in: HappyToHelp's own accounts (`scripts/hosted-signin.mjs`) are not ones rer smoke can open. The smoke needs a rer release that has `rer smoke`.
+
 ## 0.4.57 — 2026-12-01
 
 This release closes nineteen findings from a read of HappyToHelp's public surface. Nothing changes for an agent or customer doing their normal job.

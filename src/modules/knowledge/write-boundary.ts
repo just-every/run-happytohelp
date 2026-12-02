@@ -50,15 +50,15 @@ function plannedEnvironment(env:Env,scope:()=>KnowledgeWriteScope,targets?:Plann
  const original=env.DB,statements=new WeakMap<object,{sql:string;values:unknown[]}>()
  const candidate=(value:unknown):boolean=>{if(typeof value==='string'){if(/^[\[{]/.test(value)){try{return candidate(JSON.parse(value))}catch{}}return knowledgeWords(value).length>=12}if(Array.isArray(value))return value.some(candidate);if(value&&typeof value==='object')return Object.entries(value).some(([key,item])=>candidate(key)||candidate(item));return false}
  const mutation=(sql:string)=>/^\s*(?:INSERT|UPDATE|REPLACE|WITH)\b/i.test(sql)&&/\b(?:INSERT|UPDATE|REPLACE)\b/i.test(sql)
- // Import-kit custody is private, hash-bound source material. Rewriting its
- // plans/journals would invalidate erasure and reversal fingerprints; native
+ // Import-kit custody and Move in’s parsed staging rows hold private, hash-bound
+ // source material. Rewriting these rows invalidates erasure and reversal fingerprints; native
  // text targets still pass through this boundary and ordinary read guards.
  const source=(sql:string)=>{
   // insertJson emits quoted identifiers. Recognize one complete target name,
   // then match the existing source inventory plus the legacy hash-bound stores.
   const target=sql.match(/^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE)\s+(?:"([a-z][a-z0-9_]*)"|([a-z][a-z0-9_]*))(?=\s|\(|$)/i)
   if(!target)return false
-  return /^(?:knowledge_(?:articles|article_history|translations|translation_history|documents|datasets|versions|reply_blocks|generation_sources|translation_publications|article_publications|retired_articles|source_index|shingles|index_dirty|write_guards|canonicalisation_receipts|upgrade_reports|upgrade_progress|upgrade_permits|categories|article_categories|experience)|ik_(?:d1_[a-z_]+|door_[a-z_]+|jobs|sources|provenance|originals|original_sets|stages|batches|targets)|legacy_import_(?:runs|rows|objects|state|holds|marks|conflicts|worker_runs|worker_parts|worker_counts|context|context_messages|context_media|context_identities)|projects|users|memberships|sessions|project_settings|brands)$/i.test(target[1]??target[2])
+  return /^(?:knowledge_(?:articles|article_history|translations|translation_history|documents|datasets|versions|reply_blocks|generation_sources|translation_publications|article_publications|retired_articles|source_index|shingles|index_dirty|write_guards|canonicalisation_receipts|upgrade_reports|upgrade_progress|upgrade_permits|categories|article_categories|experience)|ik_(?:d1_[a-z_]+|door_[a-z_]+|jobs|sources|provenance|originals|original_sets|stages|batches|targets)|move_in_records|legacy_import_(?:runs|rows|objects|state|holds|marks|conflicts|worker_runs|worker_parts|worker_counts|context|context_messages|context_media|context_identities)|projects|users|memberships|sessions|project_settings|brands)$/i.test(target[1]??target[2])
  }
 
  async function prepare(sql:string,values:unknown[]){

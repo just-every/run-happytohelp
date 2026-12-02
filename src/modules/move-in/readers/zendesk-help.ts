@@ -39,6 +39,7 @@ export function zendeskHelp(records: SourceRecord[], projectId:string) {
  }
  function container(record:SourceRecord) {
   const p = source(record), keys = path(record.kind,p), key = recordKey(record)
+  if(p.locale!=null&&p.source_locale!=null&&String(p.locale).toLowerCase()!==String(p.source_locale).toLowerCase())throw new Error('zendesk_guide_locale_mismatch')
   if (p.position != null && (!Number.isSafeInteger(p.position) || p.position < 0)) throw new Error('help_position_invalid')
   return {kind:'category',target:target(key),tables:{knowledge_categories:[{id:target(key),project_id:projectId,parent_id:keys[1]?target(keys[1]):null,name:text(p.name,'category_name_required'),slug:'import-zendesk-'+record.kind+'-'+record.sourceId,summary:textOrEmpty(p.description),position:p.position??0,is_published:0}]}}
  }

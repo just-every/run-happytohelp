@@ -49,7 +49,13 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
    }while(true)
    // Shared collision and ownership passes use only the server-bound workspace.
    const run={project_id:projectId,actor_id:ownerId,vendor:'zendesk'} as Run
-   const result=await prepareBundle(env,run,bundle);prepared=result.prepared;onPrepared()
+   const firstHash=new Map<string,string>(),conflicts=new Set<string>()
+   for(const record of bundle.records){
+    const key=recordKey(record),prior=firstHash.get(key)
+    if(prior!==undefined&&prior!==record.payloadHash)conflicts.add(key)
+    firstHash.set(key,record.payloadHash)
+   }
+   const result=await prepareBundle(env,run,bundle,conflicts);prepared=result.prepared;onPrepared()
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))
   }catch(error){refusal=error instanceof Error?error.message:'move_in_source_refused';throw error}

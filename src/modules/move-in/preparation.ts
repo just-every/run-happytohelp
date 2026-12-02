@@ -25,7 +25,7 @@ const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,
 const address=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
 export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>()){
  if(bundle.records.some(r=>((run.vendor==='zendesk'&&r.kind==='ticket')||(run.vendor==='mailbox'&&r.kind==='conversation'))&&(r.payload as any)?.requester_id==null))await guarded(env,run,noRequesterStatements(env,run.project_id))
- const source:SourceBundle=withDerivedRecords(bundle,run.vendor),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined})
+ const source:SourceBundle=withDerivedRecords(bundle,run.vendor,conflicts),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined})
  for(const key of conflicts)prepared.rejections.set(key,'conflicting_duplicate_id')
  if(run.vendor==='zendesk'){
   publishArticleAncestors(prepared)

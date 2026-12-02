@@ -14,7 +14,7 @@ export function suppliedAttachments({vendor='freshdesk',attachments,projectId,co
   const bytes=Buffer.from(a.base64,'base64')
   if(bytes.toString('base64')!==a.base64||bytes.length!==a.size||!bytes.length)throw new Error('attachment_bytes_invalid')
   if(typeof a.sha256!=='string'||!/^[a-f0-9]{64}$/.test(a.sha256)||sha256(bytes)!==a.sha256)throw new Error('attachment_digest_mismatch')
-  if(typeof a.name!=='string'||!a.name.trim()||a.name.length>200||/[\r\n\x00]/.test(a.name)||!allowed.has(a.content_type))throw new Error('attachment_metadata_invalid')
+  if(typeof a.name!=='string'||!a.name.trim()||a.name.length>200||/[\r\n\x00]/.test(a.name)||!(allowed.has(a.content_type)||vendor==='zendesk'&&a.content_type==='text/csv'))throw new Error('attachment_metadata_invalid')
   if(tables.media.length>=20)throw new Error('attachment_count_limit')
   const id=nativeId(projectId,vendor,'media',`${messageId}:${sourceId(a.id,vendor)}`)
   if(tables.media.some(row=>row.id===id))throw new Error('duplicate_attachment_id')

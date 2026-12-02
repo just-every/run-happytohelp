@@ -4,9 +4,11 @@ import {basename} from 'node:path'
 import {parseArgs} from 'node:util'
 import {chromium} from 'playwright'
 
-const {values,positionals}=parseArgs({allowPositionals:true,options:{apply:{type:'string'}}})
+const {values,positionals}=parseArgs({allowPositionals:true,options:{apply:{type:'string'},help:{type:'boolean',short:'h'}}})
+const usage='Usage: pnpm run move-in EXPORT [--apply REVIEW_FINGERPRINT]'
+if(values.help){console.log(usage);process.exit(0)}
 if(positionals.length!==1||(values.apply!==undefined&&!/^[a-f0-9]{64}$/.test(values.apply))){
- console.error('Usage: node scripts/move-zendesk-local.mjs EXPORT [--apply REVIEW_FINGERPRINT]')
+ console.error(usage)
  process.exit(2)
 }
 const start=Date.now(),file=positionals[0],size=(await stat(file)).size
@@ -51,12 +53,14 @@ try{
  if(values.apply!==undefined&&plan?.fingerprint!==values.apply)throw new Error('Review fingerprint changed. Read the new review.')
  if(values.apply&&run.state==='ready'){
   phase='apply'
-  await page.getByRole('heading',{name:'Ready for review: '+run.filename,exact:true}).waitFor()
-  const [response]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/apply'),page.getByRole('button',{name:'Approve and import',exact:true}).click()])
+  const response=await page.request.post(entry.origin+endpoint+'/apply',{
+   headers:{Origin:entry.origin},data:{fingerprint:values.apply},maxRedirects:0
+  })
   if(!response.ok())throw new Error('Apply HTTP '+response.status())
   run=await waitFor(['completed'])
+  await page.reload()
  }
- if(run.state==='completed')await page.getByRole('button',{name:run.filename+' — Complete',exact:true}).waitFor()
+ if(run.state==='completed')await page.getByRole('button',{name:run.filename+' — Complete',exact:true}).first().waitFor()
  const byKind={}
  for(const decision of plan.decisions){
   const count=byKind[decision.kind]??={carried:0,retained:0,rejected:0}

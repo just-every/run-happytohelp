@@ -1,3 +1,4 @@
+import {categoryPublicationPredicates,publicationCategory} from '../category-publication'
 import {publicationPredicates,publicationContact} from '../publication'
 import {undoReferencesClear} from '../undo-references'
 import type {Run} from '../types'
@@ -32,6 +33,7 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
      if(row){
       if(request.url.endsWith('/apply')&&(await database.prepare('SELECT state FROM ik_jobs WHERE id=?').bind(row.job_id??'').first<{state:string}>())?.state!=='completed'){
       const snapshot=await loadSnapshot({options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id},access:{installationId:claim.installationId,namespace:'zendesk'}} as DoorRequest,row)
+      extra.push(...categoryPublicationPredicates(binding.project_id,snapshot.plan.entries.flatMap(entry=>entry.effects.filter(effect=>effect.targetKind==='category').map(effect=>publicationCategory(effect.value)))))
       extra.push(...publicationPredicates(binding.project_id,snapshot.plan.entries.flatMap(entry=>entry.effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(binding.project_id,effect.targetId,effect.value)))))
       }
       if(request.url.endsWith('/undo')&&row.job_id){

@@ -22,7 +22,7 @@ export function zendeskConfiguration(record:SourceRecord,projectId:string,actorI
  if(!kinds.has(record.kind))return null
  const p=record.payload as any,id=(kind:string,source:string)=>nativeId(projectId,'zendesk',kind,source),target=id(record.kind,record.sourceId)
  const created=time(p.created_at,'iso'),updated=time(p.updated_at,'iso')
- const group=(value:unknown)=>{const sid=sourceId(value,'zendesk'),source=records.get('group/'+sid)?.payload as any;if(!source||source.deleted===true)throw Error('configuration_group_unavailable');return id('group',sid)}
+ const group=(value:unknown)=>{const sid=sourceId(value,'zendesk'),source=records.get('group/'+sid)?.payload as any;if(!source||source.deleted===true||source.is_public===false)throw Error('configuration_group_unavailable');return id('group',sid)}
  const tags=(value:unknown)=>tagNames(value).map(name=>tagIds.get(tagKey(name))??id('tag',tagKey(name)))
  const status=(value:any)=>{if(!['new','open','pending','hold','solved','closed'].includes(value))throw Error('configuration_status_unsupported');return value==='hold'?'on_hold':value}
  function condition(raw:any):Condition{
@@ -40,6 +40,7 @@ export function zendeskConfiguration(record:SourceRecord,projectId:string,actorI
   throw Error('configuration_condition_unsupported:'+field+':'+operator)
  }
  if(record.kind==='group'){
+  if(p.is_public===false)throw Error('private_group_access_unavailable')
   if(p.deleted===true)throw Error('deleted_group_not_imported')
   omissions.push('group_memberships_and_default_require_native_review')
   return {kind:'group',target,tables:{ticket_groups:[{project_id:projectId,id:target,name:text(p.name,'group_name_required',200),updated_at:updated}],ticket_group_members:[]}}

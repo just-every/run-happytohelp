@@ -1,3 +1,4 @@
+import {ticketRatings} from './zendesk-ratings'
 import {articleTranslations} from './zendesk-translations'
 import {zendeskHelp} from './zendesk-help'
 import {emailKey} from '../contact-keys'
@@ -28,10 +29,12 @@ const email=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+
 const array=(value:unknown):any[]=>Array.isArray(value)?value:[]
 const tags=(record:SourceRecord):string[]=>record.namespace==='helpscout'?helpScoutTags(record):record.namespace==='freshdesk'||record.namespace==='mailbox'?freshdeskTags(record):record.namespace==='zendesk'?array((record.payload as any)?.tags).filter(v=>typeof v==='string'&&v.trim()):array((record.payload as any)?.tags?.tags ?? (record.payload as any)?.tags?.data).filter(v=>object(v)&&typeof v.name==='string'&&v.name.trim()).map(v=>v.name)
 /** Records the mapping derives from the export: tag names, and for Zendesk each staff requester's inert contact. */
-export function withDerivedRecords(source:SourceBundle,vendor:Vendor):SourceBundle {
+export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:ReadonlySet<string>):SourceBundle {
  const seen=new Set<string>(),added:SourceRecord[]=[]
- for(const record of source.records.filter(r=>['ticket','conversation'].includes(r.kind)||vendor==='helpscout'&&r.kind==='tag'||vendor==='zendesk'&&['macro','trigger','automation'].includes(r.kind)))for(const name of vendor==='zendesk'&&['macro','trigger','automation'].includes(record.kind)?configurationTags(record):tags(record)){if(name.trim().length>80){source.diagnostics.push({severity:'error',code:'tag_name_limit',message:'Tag names longer than 80 characters are not imported',location:record.location});continue}const key=tagKey(name);if(seen.has(key))continue;if(source.records.length+added.length>=LIMITS.records)throw new Error('export_record_limit');seen.add(key);added.push(sourceRecord(vendor,'tag-name',key,{name:name.trim()},record.location.artifact,record.artifactHash,record.location.row??1,`${record.location.pointer??''}/tags`))}
- if(vendor==='zendesk')added.push(...staffRequesters(source.records,source.records.length+added.length))
+ const privateGroups=new Set(source.records.filter(r=>vendor==='zendesk'&&r.kind==='group'&&((r.payload as any).is_public===false||conflicts.has(recordKey(r)))).map(r=>r.sourceId))
+ const eligible=privateGroups.size?source.records.filter(r=>r.kind!=='ticket'||!privateGroups.has(String((r.payload as any).group_id))):source.records
+ for(const record of eligible.filter(r=>['ticket','conversation'].includes(r.kind)||vendor==='helpscout'&&r.kind==='tag'||vendor==='zendesk'&&['macro','trigger','automation'].includes(r.kind)))for(const name of vendor==='zendesk'&&['macro','trigger','automation'].includes(record.kind)?configurationTags(record):tags(record)){if(name.trim().length>80){source.diagnostics.push({severity:'error',code:'tag_name_limit',message:'Tag names longer than 80 characters are not imported',location:record.location});continue}const key=tagKey(name);if(seen.has(key))continue;if(source.records.length+added.length>=LIMITS.records)throw new Error('export_record_limit');seen.add(key);added.push(sourceRecord(vendor,'tag-name',key,{name:name.trim()},record.location.artifact,record.artifactHash,record.location.row??1,`${record.location.pointer??''}/tags`))}
+ if(vendor==='zendesk')added.push(...staffRequesters(eligible,source.records.length+added.length))
  const sorted=[...added,...source.records].sort((a,b)=>rank(a.kind)-rank(b.kind))
  if(vendor==='zendesk'){
   const sections=sorted.filter(r=>r.kind==='section'),help=zendeskHelp(sorted,'')
@@ -50,6 +53,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
  const {projectId,actorId,vendor,source,tagIds}=input,result:PreparedMapping={known:new Set(),effects:new Map(),rejections:new Map(),omissions:new Map()}
  const records=new Map(source.records.map(r=>[recordKey(r),r])),id=(kind:string,source:string)=>nativeId(projectId,vendor,kind,source)
  const help=vendor==='zendesk'?zendeskHelp(source.records,projectId):null
+ const ratingFor=vendor==='zendesk'?ticketRatings(source.records,input.conflicts):null
  const translations=new Map<string,SourceRecord[]>()
  for(const row of source.records.filter(r=>r.kind==='translation'&&vendor==='zendesk')){
   const p=row.payload as any
@@ -89,6 +93,10 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     omissions.push('staff_requester_imported_as_inert_contact')
    }else if(vendor==='zendesk'&&record.kind==='ticket'||vendor==='intercom'&&record.kind==='conversation'){
     kind='conversation';target=id(kind,record.sourceId)
+    if(vendor==='zendesk'&&p.group_id!=null){
+     const groupKey='group/'+p.group_id,group=records.get(groupKey)?.payload as any
+     if(input.conflicts?.has(groupKey)||group?.is_public===false)throw new Error('ticket_group_access_unavailable')
+    }
     const created=time(p.created_at,vendor==='zendesk'?'iso':'unix'),updated=time(p.updated_at,vendor==='zendesk'?'iso':'unix')
     const missingRequester=vendor==='zendesk'&&p.requester_id==null
     const contactSource=vendor==='zendesk'?(missingRequester?null:sourceId(p.requester_id,vendor)):(()=>{if(p.contacts?.type!=='contact.list'||!Array.isArray(p.contacts.contacts)||p.contacts.contacts.length!==1)throw new Error('exactly_one_conversation_contact_required');return sourceId(p.contacts.contacts[0]?.id,vendor)})()
@@ -183,6 +191,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     time(p.created_at,vendor==='zendesk'?'iso':'unix');const updated=time(p.updated_at,vendor==='zendesk'?'iso':'unix')
     tables.knowledge_articles=[{id:target,project_id:projectId,category_id:null,slug:`import-${vendor}-${record.sourceId.replace(/[^a-zA-Z0-9-]/g,'-')}-${target.slice(-8)}`,title:text(p.title,'article_title_required'),content:vendor==='intercom'&&typeof p.body_markdown==='string'?text(p.body_markdown,'article_body_required'):await htmlToMarkdown(text(p.body,'article_body_required')),summary:'',status,updated_at:updated,position:0,source_revision:1,source_incarnation:crypto.randomUUID()}]
     if(help){
+     if(p.locale!=null&&p.source_locale!=null&&String(p.locale).toLowerCase()!==String(p.source_locale).toLowerCase())throw new Error('zendesk_guide_locale_mismatch')
      const row=tables.knowledge_articles[0];row.category_id=help.placement(p,omissions)
      const localized=translations.get(record.sourceId)
      if(localized){
@@ -193,11 +202,13 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
      if(p.position!=null){if(!Number.isSafeInteger(p.position)||p.position<0)throw new Error('help_position_invalid');row.position=p.position}
     }
     if(p.translated_content||p.parent_id||p.tags||p.scheduled_publish_at||p.scheduled_unpublish_at||p.ai_agent_availability)omissions.push('article_structure_or_translations_retained_in_original_only')
+   }else if(vendor==='zendesk'&&record.kind==='satisfaction_rating'){
+    result.effects.set(key,[]);result.omissions.set(key,[...omissions,'rating_requires_matching_ticket_and_requester']);continue
    }else if(help&&record.kind==='translation'){
     result.effects.set(key,[]);result.omissions.set(key,[...omissions,String(p.source_type).toLowerCase()==='article'&&records.has('article/'+p.source_id)?'translation_follows_parent_article_decision:'+p.source_id:'translation_parent_unsupported_or_missing']);continue
    }else{result.effects.set(key,[]);result.omissions.set(key,[`unsupported_record_kind:${record.kind}`]);continue}
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,vendor,record,tables.conversations[0].created_at)
-   const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions):undefined
+   const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions,ratingFor!(p,omissions)):undefined
    const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&Array.isArray(p._offline_provenance)?{packedProvenance:p._offline_provenance}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
    if(nativeStatementCount(kind,value)>LIMITS.nativeStatements)throw new Error('native_record_statement_limit');result.effects.set(key,[{targetKind:kind,targetId:target,value:completeNativeValue(kind,value) as any}]);if(omissions.length)result.omissions.set(key,omissions)
   }catch(error){result.rejections.set(key,error instanceof Error?error.message:'record_mapping_failed');result.effects.set(key,[]);if(omissions.length)result.omissions.set(key,omissions)}

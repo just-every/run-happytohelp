@@ -40,17 +40,26 @@ export async function packZendesk(manifestPath){
   return value
  }
  const records=[],tickets=new Map(),otherRecords=new Map(),comments=new Map(),metrics=new Map(),audits=new Map()
- const plural={ticket:'tickets',user:'users',organization:'organizations',ticket_field:'ticket_fields',comments:'comments',metrics:'ticket_metric_events',audits:'audits'}
+ const plural={
+  ticket:'tickets',user:'users',organization:'organizations',ticket_field:'ticket_fields',
+  group:'groups',group_membership:'group_memberships',macro:'macros',category:'categories',
+  subscription:'subscriptions',section:'sections',article:'articles',translation:'translations',satisfaction_rating:'satisfaction_ratings',
+  comments:'comments',metrics:'ticket_metric_events',audits:'audits'
+ }
+ const components=new Map([['comments',comments],['metrics',metrics],['audits',audits]])
  for(const file of manifest.files){
   if(!Object.hasOwn(plural,file.kind))throw Error('unsupported source file kind')
-  const bytes=await local(file.path),raw=bytes.toString('utf8');if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
-  if(['comments','metrics','audits'].includes(file.kind)&&file.ticket_id!==undefined){const target=file.kind==='comments'?comments:file.kind==='metrics'?metrics:audits;target.set(id(file.ticket_id),target.get(id(file.ticket_id))??[])}
+  const bytes=await local(file.path),raw=bytes.toString('utf8'),sha256=digest(bytes);if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
+  const component=components.get(file.kind)
+  if(component&&file.ticket_id!==undefined){const target=component;target.set(id(file.ticket_id),target.get(id(file.ticket_id))??[])}
   const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,i)=>line.trim()?[{value:parseJson(line),row:i+1,pointer:''}]:[]):[{value:parseJson(raw),row:1,pointer:''}]
   for(const piece of pieces){
-   const value=piece.value,list=Array.isArray(value)?value:Array.isArray(value?.[plural[file.kind]])?value[plural[file.kind]]:[value?.[file.kind]??value]
+   const value=piece.value
+   if(!component&&(value?.next_page!=null||value?.links?.next!=null||value?.meta?.has_more===true||value?.end_of_stream===false))throw Error(`source collection is incomplete: ${file.path}`)
+   const list=Array.isArray(value)?value:Array.isArray(value?.[plural[file.kind]])?value[plural[file.kind]]:[value?.[file.kind]??value]
    for(let i=0;i<list.length;i++){
-    const record=clean(list[i]),source={file:file.path,sha256:digest(bytes),row:piece.row,pointer:Array.isArray(value)?`/${i}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${i}`:piece.pointer}
-    if(['ticket','user','organization','ticket_field'].includes(file.kind)){
+    const record=clean(list[i]),source={file:file.path,sha256,row:piece.row,pointer:Array.isArray(value)?`/${i}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${i}`:piece.pointer}
+    if(!component){
      id(record.id)
      if(file.kind==='ticket'){
       if(record._offline!==undefined)throw Error('source ticket must not contain packing data')
@@ -64,8 +73,8 @@ export async function packZendesk(manifestPath){
       else {const packed={...record,_offline_provenance:[source]};otherRecords.set(key,{original:record,packed});records.push({[file.kind]:packed})}
      }
     }else{
-     const tid=id(record.ticket_id??file.ticket_id),target=file.kind==='comments'?comments:file.kind==='metrics'?metrics:audits
-     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?{complete:file.complete===true&&value?.next_page==null,page:file.page??1,pages:file.pages??1}:{})});target.set(tid,entries)
+     const tid=id(record.ticket_id??file.ticket_id),target=component
+     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?{complete:file.complete===true&&((file.page??1)<(file.pages??1)||value?.next_page==null&&value?.links?.next==null&&value?.meta?.has_more!==true),page:file.page??1,pages:file.pages??1}:{})});target.set(tid,entries)
     }
    }
   }

@@ -60,10 +60,19 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
  if(run.vendor==='zendesk'){
   const byKey=new Map(source.records.map(record=>[recordKey(record),record]))
   for(const decision of decisions){
-   if(decision.rejection||!['translation','subscription'].includes(decision.kind))continue
+   if(decision.rejection||!['translation','subscription','satisfaction_rating'].includes(decision.kind))continue
    const record=byKey.get(recordKey(decision))
    if(!record)continue
    const p=record.payload as any,translation=decision.kind==='translation'
+   if(decision.kind==='satisfaction_rating'){
+    const ticketKey='ticket/'+p.ticket_id
+    const ticket=prepared.effects.get(ticketKey)?.[0]
+    const rating=(ticket?.value as any)?.source?.history?.satisfaction
+    if(ticket&&!held(ticketKey)&&!(prepared.omissions.get(ticketKey)??[]).some(reason=>reason.startsWith('satisfaction_supplement_'))&&rating?.id===record.sourceId&&rating.created_at===p.created_at&&rating.updated_at===p.updated_at){
+     decision.carriedWith={kind:ticket.targetKind,id:ticket.targetId}
+    }
+    continue
+   }
    const parentKey=translation?'article/'+p.source_id:'user/'+p.user_id
    const parent=prepared.effects.get(parentKey)?.[0]
    if(!parent||prepared.rejections.has(parentKey))continue

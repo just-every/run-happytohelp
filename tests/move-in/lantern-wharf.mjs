@@ -24,6 +24,8 @@ export async function lanternWharfJourney(){
   for(const article of decisions.filter(d=>d.kind==='article')){
    assert.ok(!article.omissions.some(o=>['position','locale','source_locale'].some(k=>o.reason==='unsupported_source_field:'+k)))
   }
+  const supplement=decisions.find(d=>d.kind==='satisfaction_rating')
+  assert.equal(supplement.carriedWith.kind,'conversation')
   assert.equal(ready.plan.staff.length,8)
   assert.equal(ready.plan.staff.find(p=>p.id==='227').state,'Suspended')
   assert.equal(ready.plan.staff.find(p=>p.id==='228').role,'admin')
@@ -54,6 +56,7 @@ export async function lanternWharfJourney(){
    }
    const {history}=await h.call('/api/conversations/'+c.id+'/imported-history')
    assert.equal(history.organizationId,String(t.organization_id))
+   if(id===41035)assert.equal(history.satisfaction.updated_at,t.updated_at)
    assert.equal(history.satisfaction.score,t.satisfaction_rating.score)
    assert.equal(history.satisfaction.comment,t.satisfaction_rating.comment)
   }
@@ -71,6 +74,11 @@ export async function lanternWharfJourney(){
   assert.ok(attachment.omissions.some(o=>o.reason.includes('98071')))
   assert.ok(decisions.find(d=>d.kind==='subscription'&&d.sourceId==='183').omissions.some(o=>o.reason==='subscription_person_inactive_or_unconfirmed'))
   assert.equal(contactRows.filter(row=>JSON.parse(row.metadata_json).help_section_follows).length,2)
+  const privateGroup={...JSON.parse(entries.find(e=>e.name==='groups.json').body).groups[0],id:440,is_public:false}
+  const privateTicket={...tickets[0],id:51001,group_id:440,tags:['confidential-group-tag']}
+  const privatePlan=await review(h,'zendesk',JSON.stringify({group:privateGroup})+'\n'+JSON.stringify({ticket:privateTicket}),'restricted.ndjson')
+  assert.deepEqual(privatePlan.plan.decisions.filter(d=>d.rejection).map(d=>d.rejection).sort(),['private_group_access_unavailable','ticket_group_access_unavailable'])
+  assert.equal(privatePlan.plan.decisions.some(d=>d.kind==='tag-name'),false)
   const after=await h.snapshot()
   const replay=await upload(h,'zendesk',archive,'lantern-repeat.zip')
   assert.equal(replay.id,ready.id)
@@ -85,13 +93,14 @@ export async function lanternWharfJourney(){
 
   // An already authenticated customer opens their own portal. No email challenge
   // or customer impersonation is part of the migration.
-  const files=entries.filter(e=>['articles.json','sections.json','categories.json','translations.json','subscriptions.json'].includes(e.name))
+  const files=entries.filter(e=>['articles.json','sections.json','categories.json','translations.json','subscriptions.json','ticket_fields.json','groups.json'].includes(e.name))
   const subscriptions=files.find(file=>file.name==='subscriptions.json'),supplement=JSON.parse(subscriptions.body)
   for(const [id,locale] of [[184,'fr'],[185,'de']])supplement.subscriptions.push({...supplement.subscriptions[0],id,locale})
   supplement.count=supplement.subscriptions.length
   subscriptions.body=JSON.stringify(supplement)
-  const users=account.filter(r=>[102,103,105,219].includes(r.user?.id))
-  files.push({name:'selected.ndjson',body:users.map(JSON.stringify).join('\n')})
+  const ownTicket=tickets.find(t=>t.id===41002)
+  const sample=account.filter(r=>[102,103,105,219,222].includes(r.user?.id)||r.organization||r.ticket?.id===ownTicket.id)
+  files.push({name:'selected.ndjson',body:sample.map(JSON.stringify).join('\n')})
   await apply(h,await review(h,'zendesk',zip(files),'portal-sample.zip'))
   const customer=async id=>{
    const [ct]=await rows(h,'SELECT id,email FROM contacts WHERE external_id=?','import:zendesk:'+id)
@@ -105,6 +114,13 @@ export async function lanternWharfJourney(){
    return {Cookie:response.headers.get('Set-Cookie').split(';')[0]}
   }
   const member=await customer(102),other=await customer(103),suspended=await customer(219)
+  const [importedTicket]=await rows(h,'SELECT conversation_id FROM move_in_conversations WHERE source_id=?',String(ownTicket.id))
+  const path='/api/portal/p/tickets/'+importedTicket.conversation_id
+  const own=await h.raw(path,{headers:member})
+  assert.equal(own.response.status,200)
+  assert.deepEqual(own.data.messages.map(m=>m.content),ownTicket.comments.filter(c=>c.public).map(c=>c.body))
+  assert.equal((await h.raw(path,{headers:other})).response.status,404)
+  assert.equal((await h.raw('/api/conversations/'+importedTicket.conversation_id+'/imported-history',{actor:'foreign'})).response.status,404)
   const getPrefs=headers=>h.raw('/api/portal/p/preferences',{headers})
   const prefs=await getPrefs(member)
   assert.equal(prefs.response.status,200)

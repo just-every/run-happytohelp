@@ -5,7 +5,7 @@ import {suppliedAttachments} from '../supplied-attachments'
 export const OFFLINE_FORMAT='happytohelp-zendesk-offline-v1'
 /** Packing data is deliberately separate from Zendesk's original attachment metadata.
  * It is reviewed, hashed and erased with the ticket, never a second import door. */
-export function zendeskOffline(p:Record<string,any>,projectId:string,conversationId:string,tables:Record<string,any[]>,omissions:string[]){
+export function zendeskOffline(p:Record<string,any>,projectId:string,conversationId:string,tables:Record<string,any[]>,omissions:string[],rating:unknown){
  const offline=p._offline
  if(offline!==undefined&&(!object(offline)||offline.format!==OFFLINE_FORMAT))throw new Error('zendesk_offline_format_invalid')
  if(['comments_truncated','comments_incomplete','has_more'].some(key=>Object.hasOwn(p,key)&&typeof p[key]!=='boolean')||offline?.comments_complete!==undefined&&typeof offline.comments_complete!=='boolean')throw new Error('zendesk_comments_incomplete')
@@ -34,7 +34,6 @@ export function zendeskOffline(p:Record<string,any>,projectId:string,conversatio
  }
  if(bindings.length!==supplied.size)throw new Error('attachment_binding_unmatched')
  if(p.attachments?.length)omissions.push('ticket_level_attachments_not_bound_to_comment')
- const rating=p.satisfaction_rating
  if(!offline&&rating==null&&p.organization_id==null)return undefined
  const metricEvents=offline?.metric_events??[],audits=offline?.audits??[]
  if(!Array.isArray(metricEvents)||!Array.isArray(audits))throw new Error('zendesk_history_invalid')
@@ -46,7 +45,11 @@ export function zendeskOffline(p:Record<string,any>,projectId:string,conversatio
  if(rating!=null){
   if(object(rating)&&['good','bad','offered','unoffered'].includes(rating.score)&&(rating.comment==null||typeof rating.comment==='string')){
    history.satisfaction={score:rating.score,...(rating.id!=null?{id:sourceId(rating.id,'zendesk')}:{}),...(rating.comment!=null?{comment:rating.comment}:{}),...(typeof rating.reason==='string'?{reason:rating.reason}:{})}
-   for(const key of Object.keys(rating))if(!['id','score','comment','reason'].includes(key))omissions.push('satisfaction_field_retained_in_original:'+key)
+   for(const key of ['created_at','updated_at']){
+    if(rating[key]==null)continue
+    try{time(rating[key],'iso');history.satisfaction[key]=rating[key]}catch{omissions.push('satisfaction_field_retained_in_original:'+key)}
+   }
+   for(const key of Object.keys(rating))if(!['id','score','comment','reason','created_at','updated_at'].includes(key))omissions.push('satisfaction_field_retained_in_original:'+key)
   }else omissions.push('satisfaction_rating_unsupported')
  }
  for(const kind of ['metrics','audits'])if(!['missing','supplied'].includes(history[kind])||history[kind]==='missing'&&(kind==='metrics'?metricEvents:audits).length)throw new Error('zendesk_history_availability_invalid')

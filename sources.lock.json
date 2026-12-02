@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "378e3ac4d041516545b7baa42e69663229a2c04886182cec09f64c0555791380",
+      "sha256": "72deee679215c16a13c008878f14eda9a1441a01f1a0f81e249741de36a4bfa4",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -1889,7 +1889,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "2dcf968383b1335ed34df92926fbb8ad4e2a5dd0a92f19b15e104696e0a6e0d9",
+      "sha256": "0878883a80809b16f1943fa9022f07482740129e6f84343ca4066a69245cc61a",
       "executable": false
     },
     "LICENSE": {
@@ -9233,7 +9233,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/shapes.ts": {
-      "sha256": "570e43814ed41aeb825a2b72f03ff9ed985efb5af0c4903dd723ee8abd86c456",
+      "sha256": "15587fe849a81502d2fa021b7df956664bfee7a5db937a28c180ce429b21bf40",
       "executable": false
     },
     "src/modules/move-in/readers/staff-requesters.ts": {
@@ -9261,7 +9261,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/zendesk-offline.ts": {
-      "sha256": "5f776129e10a2f9b4bd431c09a536497b258434a0d8497f99fa39297776e3656",
+      "sha256": "de12f388767104b4d95d233c8e59a7ff4dad2aaea83ef73688429f3f1500c367",
       "executable": false
     },
     "src/modules/move-in/readers/zendesk-people.ts": {
@@ -12245,7 +12245,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/ticket-panel/ImportedHistory.jsx": {
-      "sha256": "4d4e4e66001a8614fda7f231567749580de868aba96a230d7194686029ad4b97",
+      "sha256": "00e7cf700519787d0629fc1f9546e0940cabecc67ac4a9e45b71b77ba8fabc32",
       "executable": false
     },
     "src/ui/dashboard/components/ticket-panel/TicketSection.jsx": {
@@ -18353,7 +18353,7 @@
       "executable": false
     },
     "tests/move-in/lantern-wharf.mjs": {
-      "sha256": "a9ce133e72c8c497546d6a3d90eda0af3bf0c253bd897c5110e40004a9693fb7",
+      "sha256": "4f962e5bd34261b8e977cdb6f5476eb93fbf112aa53f7a834ebccb91d87cd566",
       "executable": false
     },
     "tests/move-in/large-undo-fixture.mjs": {

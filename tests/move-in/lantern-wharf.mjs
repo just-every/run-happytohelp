@@ -21,6 +21,9 @@ export async function lanternWharfJourney(){
   assert.equal(ready.plan.counts.duplicates,1)
   assert.equal(decisions.filter(d=>d.kind==='translation'&&d.carriedWith?.kind==='article').length,3)
   assert.equal(decisions.filter(d=>d.kind==='subscription'&&d.carriedWith?.kind==='contact').length,2)
+  for(const article of decisions.filter(d=>d.kind==='article')){
+   assert.ok(!article.omissions.some(o=>['position','locale','source_locale'].some(k=>o.reason==='unsupported_source_field:'+k)))
+  }
   assert.equal(ready.plan.staff.length,8)
   assert.equal(ready.plan.staff.find(p=>p.id==='227').state,'Suspended')
   assert.equal(ready.plan.staff.find(p=>p.id==='228').role,'admin')
@@ -50,6 +53,7 @@ export async function lanternWharfJourney(){
     assert.deepEqual([row.content,row.created_at,JSON.parse(row.author_json).id],[comment.body,Date.parse(comment.created_at),String(comment.author_id)])
    }
    const {history}=await h.call('/api/conversations/'+c.id+'/imported-history')
+   assert.equal(history.organizationId,String(t.organization_id))
    assert.equal(history.satisfaction.score,t.satisfaction_rating.score)
    assert.equal(history.satisfaction.comment,t.satisfaction_rating.comment)
   }

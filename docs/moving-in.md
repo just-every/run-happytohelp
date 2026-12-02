@@ -540,9 +540,9 @@ once; its count no longer matches its parts and the review lists it as rejected.
 
 Use the [conversation cloud export](https://www.intercom.com/help/en/articles/7029721-export-conversations-data-to-amazon-s3) configured for Data API **2.16**, in JSON or JSONL. The reader also accepts a top-level JSON array and convenience `contacts`/`conversations` arrays. ZIP may package these files and separate API supplements. Reporting CSV, macro-content CSV, PDF, text and NDJSON are unsupported.
 
-Include [Contacts API](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/contacts/listcontacts) records for the single contact referenced by each conversation. The contact's original ID and Unix creation time are required. Contacts with a null email keep their history and source identity. Their email preferences, bounce and spam flags remain available as source metadata. Intercom's opt-out flag does not establish email confirmation or confer permission to send. Contacts with different IDs claiming the same address need review.
+Include [Contacts API](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/contacts/listcontacts) records for the single contact referenced by each conversation. The contact's original ID and Unix creation time are required. Contacts with a null email keep their history and source identity. Their email preferences, bounce and spam flags remain available as source metadata. An Intercom opt-out, hard bounce or spam complaint disables native ticket updates and survey emails. An address without those restrictions keeps the native defaults. Contacts remain unverified. Contacts with different IDs claiming the same address need review.
 
-The conversation's state must be `open`, `closed` or `snoozed`. Use the individual [conversation response](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/conversations/conversation), which includes parts. When supplied, `conversation_parts.total_count` must match the array length. Comments become visible messages, notes stay private, and redacted parts and unsupported events are listed by source ID and location. Snoozed threads land on hold and the receipt records that the old wake time was not scheduled. A missing channel is recorded as unknown. Source authors retain their exported identity and historical owners remain visible for explicit mapping. Contact tags remain contact metadata and conversation tags become workspace tags. Identical duplicate records are counted once, with each duplicate occurrence in the receipt. Conflicting copies are refused.
+The conversation's state must be `open`, `closed` or `snoozed`. Use the individual [conversation response](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/conversations/conversation), which includes parts. When supplied, `conversation_parts.total_count` must match the array length. Comments become visible messages, notes stay private, and redacted parts and unsupported events are listed by source ID and location. Snoozed threads land on hold and the receipt records that the old wake time was not scheduled. When the channel is missing, a source explicitly identified as email or Messenger retains that channel. Other missing channels are recorded as unknown. Source authors retain their exported identity and historical owners remain visible for explicit mapping. Contact tags remain contact metadata and conversation tags become workspace tags. Identical duplicate records are counted once, with each duplicate occurrence in the receipt. Conflicting copies are refused.
 
 Use [List all admins](https://developers.intercom.com/docs/references/2.16/rest-api/api.intercom.io/admins/listadmins) for the teammate inventory. The receipt recognizes an existing workspace member with the same address. The export carries no native authentication, so unmatched teammates are reported by ID. The upload creates no memberships, mail, or invitations.
 
@@ -563,7 +563,11 @@ files unchanged when packaging them as a ZIP. A ZIP can contain original
 `conversations.jsonl` with one retrieved conversation response per line.
 Collect every API page before packing. Use `zip -X` to omit opaque ZIP
 metadata. Attachment URLs do not supply file
-bytes and are reported by attachment pointer. Credential-bearing download
+bytes and are reported by attachment pointer. Intercom's **Include attachments**
+cloud-export option also produces files under
+`attachments/<conversation_id>/<conversation_part_id>/`. Including those files
+in the ZIP causes the whole upload to be refused before any records enter review.
+Keep the originals if you review the JSON separately. Credential-bearing download
 links are refused during admission.
 
 For a local rer checkout, run the review, read its receipt, and then approve
@@ -574,10 +578,11 @@ storage state via `--storage-state` instead of the local owner entry file.
 node scripts/import-intercom.mjs --base http://localhost:8787 \
   --open-url-file .rer/local/open-url path/to/intercom.zip
 node scripts/import-intercom.mjs --base http://localhost:8787 \
-  --open-url-file .rer/local/open-url --apply path/to/intercom.zip
+  --open-url-file .rer/local/open-url --apply --fingerprint "$REVIEW_FINGERPRINT" path/to/intercom.zip
 ```
 
 `--project` selects a workspace when it differs from the current session.
+Set `REVIEW_FINGERPRINT` to the `fingerprint` from the preview receipt you approved. A changed file or plan requires a new review. The receipt lists incomplete API collections with their declared totals and supplied distinct IDs.
 The command prints stage changes to stderr. The JSON receipt on stdout
 includes input, mapped, already present and not carried counts by kind,
 locations and reasons for missing items, and field differences by record.

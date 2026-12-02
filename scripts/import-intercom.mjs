@@ -5,7 +5,10 @@ import {parseArgs} from 'node:util'
 import {setTimeout as delay} from 'node:timers/promises'
 import {chromium, request} from 'playwright'
 
-export async function importIntercom({http, base, project, file, apply = false, timeout = 300_000, progress = () => {}}) {
+export async function importIntercom({http, base, project, file, apply = false, fingerprint, timeout = 300_000, progress = () => {}}) {
+ if (apply && (typeof fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(fingerprint))) {
+  throw new Error('Apply requires the fingerprint from the preview receipt.')
+ }
  const endpoint = new URL(`/api/move-in/projects/${encodeURIComponent(project)}/imports`, base).href
  const started = performance.now()
  const elapsed = () => Math.round(performance.now() - started)
@@ -51,12 +54,13 @@ export async function importIntercom({http, base, project, file, apply = false, 
    run = (await call(url)).data
   }
  }
- let run = await waitFor(upload.data, apply ? ['ready', 'applying', 'completed'] : ['ready', 'applying', 'completed'])
+ let run = await waitFor(upload.data, ['ready', 'applying', 'completed'])
+ if (apply && run.plan?.fingerprint !== fingerprint) throw new Error('This file or review differs from the approved fingerprint.')
  if (run.state === 'ready' && apply) {
   const reconciliation = run.plan?.reconciliation
   if (!reconciliation) throw new Error('This review does not have an Intercom reconciliation receipt.')
   run = (await call(`${url}/apply`, {
-   method: 'POST', headers: {'Content-Type': 'application/json'}, data: {fingerprint: run.plan.fingerprint}
+   method: 'POST', headers: {'Content-Type': 'application/json'}, data: {fingerprint}
   })).data
   run = await waitFor(run, ['completed'])
  } else if (run.state === 'applying' && apply) {
@@ -64,7 +68,7 @@ export async function importIntercom({http, base, project, file, apply = false, 
  }
  if (!run.plan?.reconciliation) throw new Error('This run does not have an Intercom reconciliation receipt.')
  return {
-  runId: run.id, state: run.state, elapsedMs: elapsed(), repeated: upload.alreadyImported === true,
+  runId: run.id, fingerprint: run.plan.fingerprint, state: run.state, elapsedMs: elapsed(), repeated: upload.alreadyImported === true,
   ...run.plan.reconciliation,
   recordDifferences: run.plan.decisions.flatMap(({kind, sourceId, location, omissions}) =>
    omissions.length ? [{kind, sourceId, location, reasons: omissions.map(item => item.reason)}] : [])
@@ -88,10 +92,10 @@ export async function readImportSession(http, base, waitMs) {
 async function main() {
  const {values: args, positionals} = parseArgs({allowPositionals: true, options: {
   base: {type: 'string'}, project: {type: 'string'}, 'open-url-file': {type: 'string'},
-  'storage-state': {type: 'string'}, apply: {type: 'boolean'}
+  'storage-state': {type: 'string'}, apply: {type: 'boolean'}, fingerprint: {type:'string'}
  }})
  if (positionals.length !== 1 || !args.base || Boolean(args['open-url-file']) === Boolean(args['storage-state'])) {
-  throw new Error('Usage: node scripts/import-intercom.mjs --base URL [--project ID] (--open-url-file FILE | --storage-state FILE) [--apply] EXPORT')
+  throw new Error('Usage: node scripts/import-intercom.mjs --base URL [--project ID] (--open-url-file FILE | --storage-state FILE) [--apply --fingerprint HASH] EXPORT')
  }
  const base = new URL(args.base)
  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
@@ -120,7 +124,7 @@ async function main() {
   const identity = await readImportSession(http, base, args['open-url-file'] ? 30_000 : 0)
   const project = args.project || identity.projectId
   if (!project) throw new Error('Choose a workspace with --project.')
-  const receipt = await importIntercom({http, base, project, file: positionals[0], apply: args.apply,
+  const receipt = await importIntercom({http, base, project, file: positionals[0], apply: args.apply, fingerprint: args.fingerprint,
    progress: stage => process.stderr.write(JSON.stringify(stage) + '\n')})
   process.stdout.write(JSON.stringify(receipt, null, 2) + '\n')
  } finally {

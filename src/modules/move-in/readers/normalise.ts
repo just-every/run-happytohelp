@@ -56,7 +56,14 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     const address=email(p.email)
     if(vendor==='intercom'&&p.email!=null&&!address)throw new Error('contact_email_missing_or_invalid')
     if(!address)omissions.push(typeof p.email==='string'&&p.email.trim()?'contact_email_invalid_imported_without_email':'contact_imported_without_email')
-    kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:time(p.created_at,vendor==='zendesk'?'iso':'unix'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...(vendor==='intercom'?intercomContactMetadata(p,omissions):typeof p.phone==='string'&&p.phone.trim()&&p.phone.length<=320?{phone:p.phone}:{})})}]
+    const metadata=vendor==='intercom'?intercomContactMetadata(p,omissions):typeof p.phone==='string'&&p.phone.trim()&&p.phone.length<=320?{phone:p.phone}:{}
+    const created=time(p.created_at,vendor==='zendesk'?'iso':'unix')
+    kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:created,is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...metadata})}]
+    if('portal_notification_emails' in metadata && metadata.portal_notification_emails===0){
+     // The portal and both delivery paths must agree on the imported suppression.
+     tables.portal_preferences=[{project_id:projectId,contact_id:target,locale:'en',update_emails:0,updated_at:created}]
+     tables.csat_optouts=[{project_id:projectId,contact_id:target,created_at:created}]
+    }
     tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]
     if(p.custom_attributes||p.user_fields)omissions.push('custom_fields_retained_in_original_only')
     if(p.external_id!=null)omissions.push('external_identity_retained_in_original_only')
@@ -94,9 +101,9 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
      if(Object.hasOwn(p.conversation_parts,'total_count')&&(!Number.isSafeInteger(p.conversation_parts.total_count)||p.conversation_parts.total_count<0||p.conversation_parts.total_count!==p.conversation_parts.conversation_parts.length))throw new Error('conversation_parts_count_invalid_or_incomplete')
      if(p.conversation_parts.conversation_parts.some((part:unknown)=>!object(part)))throw new Error('conversation_part_invalid')
      for(const {part,initial,pointer} of intercomParts(p)){
-      const sid=intercomPartId(part,initial),reason=intercomPartReason(part,initial)
+      const reason=intercomPartReason(part,initial)
       if(reason){omissions.push(`${reason}:${pointer}`);continue}
-      await add(part,sid,part.body,initial||part.part_type==='comment',initial?created:time(part.created_at,'unix'),author(part.author),initial?null:part.created_at,initial?'conversation-created-context':'source')
+      await add(part,intercomPartId(part,initial),part.body,initial||part.part_type==='comment',initial?created:time(part.created_at,'unix'),author(part.author),initial?null:part.created_at,initial?'conversation-created-context':'source')
       if(initial)omissions.push('initial_message_time_unavailable_conversation_created_context_shown')
      }
      if(p.snoozed_until!=null)omissions.push('intercom_snooze_wake_not_scheduled')

@@ -20,6 +20,7 @@ export async function intercomExportJourney() {
   const articles = JSON.parse(byFile.get('articles.json')).data
   const conversations = byFile.get('conversations.jsonl').trim().split('\n').map(JSON.parse)
   await h.db.prepare("UPDATE users SET email=? WHERE id='operator'").bind(admins[0].email).run()
+  await h.db.prepare("UPDATE users SET email=? WHERE id='foreign'").bind(admins[1].email).run()
   const empty = await h.snapshot()
   const ready = await review(h, 'intercom', body, 'willow-harbor.zip')
   assertBusinessEquality(empty, await h.snapshot())
@@ -39,7 +40,9 @@ export async function intercomExportJourney() {
   assert.equal(reasons('contact', 'identical_duplicate_id')[0].sourceId, contacts.at(-1).id)
   assert.equal(reasons('message', 'intercom_content_redacted').length, 2)
   assert.ok(reasons('attachment', 'intercom_attachment_bytes_absent_from_export').every(row => /\/attachments\/0$/.test(row.location.pointer)))
-  assert.equal(reasons('admin', 'intercom_teammate_export_does_not_establish_native_access').length, 11)
+  const unmatched = reasons('admin', 'intercom_teammate_export_does_not_establish_native_access')
+  assert.equal(unmatched.length, 11)
+  assert.ok(unmatched.some(row => row.sourceId===admins[1].id))
   assert.ok(!JSON.stringify(ready.plan.reconciliation).includes('@example.com'))
   assert.ok(!JSON.stringify(ready.plan.reconciliation).includes('https://files.'))
 
@@ -86,7 +89,7 @@ export async function intercomExportJourney() {
   assert.equal((await h.raw(`/api/conversations/${threadId}/messages`, {actor:'other-customer'})).response.status, 404)
   const closed = (await h.call(inbox + '/' + target('conversation', conversations[1].id))).data
   assert.deepEqual([closed.status_category, closed.channel, Date.parse(closed.resolved_at)],
-   ['solved', 'unknown', conversations[1].statistics.last_close_at * 1000])
+   ['solved', conversations[1].source.type, conversations[1].statistics.last_close_at * 1000])
   const long = (await h.call(inbox + '/' + target('conversation', conversations[2].id) + '/buckets')).data
   assert.ok(long.flatMap(bucket => bucket.messages).some(message => message.content === conversations[2].conversation_parts.conversation_parts[0].body.slice(3,-4)))
   const articleId = target('article', articles[0].id)

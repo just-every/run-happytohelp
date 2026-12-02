@@ -19,7 +19,8 @@ const entities:Record<string,Table[]>={
  rule:[table('workflow_rules','id','id,project_id,name,kind,position,state,draft_json,published_version,owner_id,created_at,updated_at'),table('workflow_rule_versions','rule_id','rule_id,project_id,version,definition_json,published_by,published_at,event_after_id','version')],
  category:[table('knowledge_categories','id','id,project_id,parent_id,name,slug,summary,is_published,position')],
  tag:[table('workspace_tags','id','id,project_id,name,normalized_name')],
- contact:[table('contacts','id','id,project_id,name,email,external_id,created_at,is_verified,metadata_json'),table('context_subjects','subject_id','project_id,subject_id,consent,revision,help_types,bot_enabled'),table('contact_companies','contact_id','project_id,contact_id,company_id')],
+ contact:[table('contacts','id','id,project_id,name,email,external_id,created_at,is_verified,metadata_json'),table('context_subjects','subject_id','project_id,subject_id,consent,revision,help_types,bot_enabled'),table('contact_companies','contact_id','project_id,contact_id,company_id'),
+  table('portal_preferences','contact_id','project_id,contact_id,locale,update_emails,updated_at'),table('csat_optouts','contact_id','project_id,contact_id,created_at')],
  macro:[table('macros','id','id,project_id,title,content,created_by,created_at,updated_at'),table('macro_heads','macro_id','macro_id,version,archived_at,archived_by'),table('macro_versions','macro_id','macro_id,project_id,version,title,content,actions_json,scope_json,created_by,created_at','version')],
  article:[table('knowledge_articles','id','id,project_id,category_id,slug,title,content,summary,status,updated_at,position,source_revision,source_incarnation,publication_version','id',['publication_version']),table('knowledge_article_categories','article_id','article_id,category_id','category_id')],
  // A reply imported onto a conversation an earlier import holds: its own message
@@ -95,6 +96,10 @@ function guard(row:TargetRow|null,destination:string,kind:string,id:string):D1Sq
  return {sql:`(${clauses.join(' AND ')})`,params:bindings}
 }
 export function nativeStatementCount(kind:string,value:NativeValue){return definitions(kind).filter(t=>!t.nativeOnly).reduce((n,t)=>n+(value.tables[t.name]?.length??0),0)+1+(kind==='conversation'?(value.source.ticket_fields===1&&value.tables.conversations[0]?.assigned_to?3:2):kind==='reply'?4:kind==='article'||kind==='contact'?1:0)}
+function omitEmptyContactTables(tables:NativeValue['tables']){
+ for(const name of ['contact_companies','portal_preferences','csat_optouts'])if(!tables[name]?.length)delete tables[name]
+}
+
 export function completeNativeValue(kind:string,value:NativeValue):NativeValue {
  if(kind==='conversation')completeImportedTicket(value)
  if(kind==='macro'){
@@ -106,7 +111,7 @@ export function completeNativeValue(kind:string,value:NativeValue):NativeValue {
  for(const t of definitions(kind))value.tables[t.name]=(value.tables[t.name]??[]).map(row=>Object.fromEntries(t.columns.map(column=>[column,column==='publication_version'?`${row.source_incarnation}:${row.source_revision}`:row[column]??null]))).sort((a,b)=>orderKey(t,a)<orderKey(t,b)?-1:orderKey(t,a)>orderKey(t,b)?1:0)
  // An absent relationship has no new semantic content. Preserve the canonical
  // value of earlier contact imports so their existing repeat/undo custody holds.
- if(kind==='contact'&&!value.tables.contact_companies.length)delete value.tables.contact_companies
+ if(kind==='contact')omitEmptyContactTables(value.tables)
  if(kind==='conversation'&&!value.tables.move_in_attachment_bytes.length)delete value.tables.move_in_attachment_bytes
  if(kind==='reply')withoutEmptyFiles(value.tables)
  return priorityShape(kind,value)
@@ -116,7 +121,7 @@ export function completeNativeValue(kind:string,value:NativeValue):NativeValue {
  * collision is visible to the kit and cannot be overwritten without review. */
 function decodeRead(destination:string,kind:string,id:string,row:any):TargetRow|undefined{
  const defs=definitions(kind),tables:NativeValue['tables']={};for(let i=0;i<defs.length;i++){const t=defs[i];tables[t.name]=JSON.parse(row[`t${i}`]).map((values:any[])=>Object.fromEntries(t.columns.map((column,index)=>[column,values[index]])))}
- if(kind==='contact'&&!tables.contact_companies.length)delete tables.contact_companies
+ if(kind==='contact')omitEmptyContactTables(tables)
  if(kind==='conversation'&&!tables.move_in_attachment_bytes.length)delete tables.move_in_attachment_bytes
  if(kind==='reply')withoutEmptyFiles(tables)
  if(!row.source&&kind==='contact'&&tables.contacts[0]&&JSON.parse(tables.contacts[0].metadata_json||'{}').is_erased===1)return undefined

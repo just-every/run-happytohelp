@@ -71,6 +71,7 @@ export function classifyRecord(value:unknown,vendor:Vendor):{kind:string;payload
  }
  const classification=intercomDocument(fields(value))
  if('envelope' in classification)throw new RecordStructureError('record_required_inside_collection')
+ if(classification.kind==='tag-name')throw new RecordStructureError('reserved_record_discriminator',Object.hasOwn(value,'type')?'/type':'/kind')
  if(!identifiedKinds.intercom.has(classification.kind)){try{sourceId(value.id,vendor)}catch{throw new RecordStructureError('unsupported_wrapper_requires_record_id')}}
  const link=signedLink(value);if(link!==null)throw new RecordStructureError('signed_download_link_not_accepted',link)
  return {...classification,payload:value,prefix:''}

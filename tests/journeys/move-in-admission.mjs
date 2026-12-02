@@ -38,3 +38,8 @@ await test('move Lantern Wharf from its Zendesk account and Help Center files, r
  const {lanternWharfJourney}=await import('../move-in/lantern-wharf.mjs')
  await lanternWharfJourney()
 })
+
+await test('pack complete Zendesk API pages in source thread order and refuse missing or repeated list pages',async()=>{
+ const {paginatedZendeskFiles}=await import('../move-in/zendesk-packing.mjs')
+ await paginatedZendeskFiles()
+})

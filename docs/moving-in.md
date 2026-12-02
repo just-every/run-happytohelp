@@ -453,11 +453,7 @@ node scripts/pack-zendesk-offline.mjs local-manifest.json > synthetic-hh-move.nd
 
 Upload the resulting file through **Move in → Zendesk → Upload and review**.
 The packer reads local files only, makes no network requests and never writes
-native state. It accepts source JSON arrays, objects with `tickets`, `users` or
-`organizations` arrays, `ticket_fields` supplements, and singular wrapped JSONL/NDJSON records. Split account
-members can appear in any order. Unpacked uploads retain the existing singular
-wrapper-per-line format; arbitrary account JSON collections require this packing
-step. ZIP uploads may contain multiple such wrapped files, within the same limits.
+native state. The packer accepts tickets, users, organizations, ticket fields, groups, group memberships, macros, satisfaction ratings, Help Center categories, sections, articles, translations and subscriptions. It reads API collection objects, arrays and singular wrapped JSONL/NDJSON records. For a paginated API collection, list every file with its one-based `page` and total `pages`. Use a distinct `collection` name for separate paginated lists of the same kind. Each intermediate page must declare more results and the last must be terminal. Comment pages also need the ticket ID and completeness declaration shown below. A ZIP can go straight to Move in when its files already contain complete ticket histories.
 
 The manifest is local packing metadata, not a Zendesk export schema. Paths are
 relative to its directory; absolute paths, parent traversal, symlinks and files

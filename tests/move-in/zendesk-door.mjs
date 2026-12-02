@@ -62,6 +62,12 @@ export async function zendeskDoorJourney(){
    const inventory=await ok('uploads',{uploadId});assert.equal(inventory.complete,true)
    return {uploadId,bundleSha256}
   }
+  const repeatedPerson={user:{id:9801,role:'end-user',name:'Vale Reed',email:'vale.reed@example.org',created_at:'2025-11-01T12:00:00Z'}}
+  const repeatBytes=[repeatedPerson,repeatedPerson].map(JSON.stringify).join('\n')
+  const repeatUpload=await upload(repeatBytes),repeatPlan=await ok('plan',{uploadId:repeatUpload.uploadId})
+  assert.equal(repeatPlan.counts.duplicates,1)
+  assert.equal(repeatPlan.counts.rejected,0)
+  assert.equal(repeatPlan.counts.effects,1)
   const uploaded=await upload();let preview=await ok('plan',{uploadId:uploaded.uploadId})
   assert.match(preview.fingerprint,/^[a-f0-9]{64}$/);assert.equal(preview.bundleSha256,uploaded.bundleSha256);assert.deepEqual(preview.counts.byKind,fixture.byKind);assert.equal(preview.counts.rejected,0)
   for(const field of ['input','unique','duplicates','mapped','unmapped','rejected','effects'])assert.ok(Number.isInteger(preview.counts[field]))

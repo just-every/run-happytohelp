@@ -22,6 +22,11 @@ function parseJson(raw){
  }
  return value
 }
+function hasNextPage(value){
+ if(typeof value?.meta?.has_more==='boolean')return value.meta.has_more
+ if(typeof value?.end_of_stream==='boolean')return !value.end_of_stream
+ return value?.next_page!=null||value?.links?.next!=null
+}
 export async function packZendesk(manifestPath){
  const info=await lstat(manifestPath);if(!info.isFile()||info.isSymbolicLink()||info.size>LIMIT)throw Error('local manifest exceeds input bound or is not a regular file')
  const root=await realpath(dirname(resolve(manifestPath))),manifest=parseJson(await readFile(manifestPath,'utf8'))
@@ -47,6 +52,7 @@ export async function packZendesk(manifestPath){
   comments:'comments',metrics:'ticket_metric_events',audits:'audits'
  }
  const components=new Map([['comments',comments],['metrics',metrics],['audits',audits]])
+ const pagedLists=new Map()
  for(const file of manifest.files){
   if(!Object.hasOwn(plural,file.kind))throw Error('unsupported source file kind')
   const bytes=await local(file.path),raw=bytes.toString('utf8'),sha256=digest(bytes);if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
@@ -55,10 +61,20 @@ export async function packZendesk(manifestPath){
   const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,i)=>line.trim()?[{value:parseJson(line),row:i+1,pointer:''}]:[]):[{value:parseJson(raw),row:1,pointer:''}]
   for(const piece of pieces){
    const value=piece.value
-   if(!component&&(value?.next_page!=null||value?.links?.next!=null||value?.meta?.has_more===true||value?.end_of_stream===false))throw Error(`source collection is incomplete: ${file.path}`)
+   if(!component&&(file.page!==undefined||file.pages!==undefined||hasNextPage(value))){
+    const {page,pages}=file
+    if(pieces.length!==1||!Array.isArray(value?.[plural[file.kind]])||!Number.isSafeInteger(page)||!Number.isSafeInteger(pages)||page<1||page>pages||pages>manifest.files.length||hasNextPage(value)!==(page<pages))throw Error(`source collection is incomplete: ${file.path}`)
+    const key=JSON.stringify([file.kind,file.collection??null])
+    const list=pagedLists.get(key)??{total:pages,seen:new Set()}
+    if(list.total!==pages||list.seen.has(page))throw Error(`source collection page conflict: ${file.path}`)
+    list.seen.add(page);pagedLists.set(key,list)
+   }
    const list=Array.isArray(value)?value:Array.isArray(value?.[plural[file.kind]])?value[plural[file.kind]]:[value?.[file.kind]??value]
    for(let i=0;i<list.length;i++){
-    const record=clean(list[i]),source={file:file.path,sha256,row:piece.row,pointer:Array.isArray(value)?`/${i}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${i}`:piece.pointer}
+    const item=list[i]
+    const wrapped=item&&typeof item==='object'&&Object.keys(item).length===1&&Object.hasOwn(item,file.kind)
+    const record=clean(wrapped?item[file.kind]:item),source={file:file.path,sha256,row:piece.row,pointer:Array.isArray(value)?`/${i}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${i}`:piece.pointer}
+    if(wrapped)source.pointer+='/'+file.kind
     if(!component){
      id(record.id)
      if(file.kind==='ticket'){
@@ -73,17 +89,23 @@ export async function packZendesk(manifestPath){
       else {const packed={...record,_offline_provenance:[source]};otherRecords.set(key,{original:record,packed});records.push({[file.kind]:packed})}
      }
     }else{
+     if(record.ticket_id!=null&&file.ticket_id!=null&&id(record.ticket_id)!==id(file.ticket_id))throw Error('source component ticket mismatch')
      const tid=id(record.ticket_id??file.ticket_id),target=component
-     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?{complete:file.complete===true&&((file.page??1)<(file.pages??1)||value?.next_page==null&&value?.links?.next==null&&value?.meta?.has_more!==true),page:file.page??1,pages:file.pages??1}:{})});target.set(tid,entries)
+     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?{complete:file.complete===true&&hasNextPage(value)===((file.page??1)<(file.pages??1)),page:file.page??1,pages:file.pages??1}:{})});target.set(tid,entries)
     }
    }
   }
  }
+ for(const list of pagedLists.values())if(list.seen.size!==list.total)throw Error('source collection page missing')
  for(const [tid,{packed}] of tickets){
   const pages=comments.get(tid)
   if(pages){
    if(!pages.length)throw Error('empty supplied comment component')
-   const group=new Map();for(const page of pages)group.set(page.page,page)
+   pages.sort((a,b)=>a.page-b.page)
+   const group=new Map();for(const part of pages){
+    if(group.has(part.page)&&group.get(part.page)!==part.source.file)throw Error('duplicate comment page')
+    group.set(part.page,part.source.file)
+   }
    const expected=pages[0].pages
    packed._offline.comments_complete=pages.every(p=>p.complete&&p.pages===expected)&&Number.isSafeInteger(expected)&&expected>0&&group.size===expected&&Array.from({length:expected},(_,i)=>i+1).every(i=>group.has(i))
    const seen=new Set();packed.comments=[]

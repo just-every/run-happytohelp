@@ -1,4 +1,4 @@
-import {withFirstRun} from '../../vendor/base/modules/first-run/index.mjs'
+import {withFirstRun} from '@runeditrun/rer/modules/first-run'
 import type {Env} from '../../platform/env'
 import declaration from '../../first-run.json'
 import type {CompanyContent} from './content'

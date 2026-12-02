@@ -1605,7 +1605,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "f983192bf8e715370dcdacf3a6762abd373bd64876fac9459b721df2bd8759c7",
+      "sha256": "da7a47fa346f4e897da23ac87ea085986a6c22f2af7c50f004663b25a65b886e",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1741,7 +1741,7 @@
       "executable": false
     },
     "docs/INSTALLER.md": {
-      "sha256": "2a4a5ac8b1e797fb84231342f8b9c3afa18e114c1235d63d81e2a4f9c90948b0",
+      "sha256": "1d38c1103e4c773e0ef289f526fc0b9092963f0f6c08fa9219ea5279a68c0eba",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -2969,11 +2969,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "8e47b712d00741a8ff2efb4e3a7283af56c2160ae1365961efc39fa8b9cb4ddf",
+      "sha256": "3ee7de449660272da06b59fea87d9664f82aa01383115368a1491f2eec451d1c",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "c64274695d50a1157551007744fb9f36e73e79fd0f1676a4d16c0ee729d2d930",
+      "sha256": "e63afa105e562e1bd1c805a7dc1586c8f6ee8f2b7c80026e72cb072c3b155993",
       "executable": false
     },
     "public/fonts/fonts.css": {
@@ -4725,7 +4725,7 @@
       "executable": false
     },
     "src/edition/first-run/index.ts": {
-      "sha256": "25655874a6a1f3f56232703b41c0a3d6e31a986aca6a85ee4b5d4510e8d7f039",
+      "sha256": "2a0822bcfaede504d9dada7ea3abac055129e6c30e101b02897f864948f5e792",
       "executable": false
     },
     "src/edition/local-computer-draft.ts": {
@@ -15850,18 +15850,6 @@
     },
     "src/vendor/base/modules/dependencies/store.mjs": {
       "sha256": "cd3c17373565ff5e4ffd1222299bcc9f8f018ec476db7def8d6d3aef52fa610f",
-      "executable": false
-    },
-    "src/vendor/base/modules/first-run/index.d.mts": {
-      "sha256": "f1e802387f71cce38bb17846e004bd82f870245cf02f1ceedb0dd1f098f7dbc6",
-      "executable": false
-    },
-    "src/vendor/base/modules/first-run/index.mjs": {
-      "sha256": "ba8821c1768245ca5a4973eb2515aa31c8a60d7afd6a1db9f1dbe8cc897bbf57",
-      "executable": false
-    },
-    "src/vendor/base/modules/first-run/README.md": {
-      "sha256": "d46554933b05ea242cfc9fb1e378e3e14e08698bcf40be3759de0a53b36fc8df",
       "executable": false
     },
     "src/vendor/base/modules/integrations/core/CONTRACT.md": {

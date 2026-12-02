@@ -6510,26 +6510,6 @@
       ]
     },
     {
-      "path": "src/vendor/base/modules/first-run",
-      "originPath": "modules/first-run",
-      "revision": "0c0a394ae37eea474c543157c75d3379e95adfa1",
-      "files": {
-        "src/vendor/base/modules/first-run/index.d.mts": "f1e802387f71cce38bb17846e004bd82f870245cf02f1ceedb0dd1f098f7dbc6",
-        "src/vendor/base/modules/first-run/index.mjs": "ba8821c1768245ca5a4973eb2515aa31c8a60d7afd6a1db9f1dbe8cc897bbf57",
-        "src/vendor/base/modules/first-run/README.md": "d46554933b05ea242cfc9fb1e378e3e14e08698bcf40be3759de0a53b36fc8df"
-      },
-      "modes": {
-        "src/vendor/base/modules/first-run/index.d.mts": "100644",
-        "src/vendor/base/modules/first-run/index.mjs": "100644",
-        "src/vendor/base/modules/first-run/README.md": "100644"
-      },
-      "originFiles": [
-        "modules/first-run/README.md",
-        "modules/first-run/index.d.mts",
-        "modules/first-run/index.mjs"
-      ]
-    },
-    {
       "path": "src/vendor/base/modules/dependencies/approval.mjs",
       "originPath": "modules/dependencies/approval.mjs",
       "revision": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",

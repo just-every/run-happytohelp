@@ -178,8 +178,8 @@ importers:
         specifier: 5.20260908.1
         version: 5.20260908.1
       '@runeditrun/rer':
-        specifier: 0.2.152
-        version: 0.2.152
+        specifier: 0.2.174
+        version: 0.2.174
       '@tanstack/router-generator':
         specifier: 1.167.40
         version: 1.167.40
@@ -1038,8 +1038,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@runeditrun/rer@0.2.152':
-    resolution: {integrity: sha512-jclm/dNRx4oMI9wD+9fMCn0r1K9JaMJtHBf9MDpiMOaHZ7fLPOUwZcdi04mLosf23MZcO0mEb5WMvDPz8OE5eQ==}
+  '@runeditrun/rer@0.2.174':
+    resolution: {integrity: sha512-DQlft0Eqj6Xrs9URMQxVrV1s1COPbEbjltTZLJMk0BEBzx/+/q8p8KnkqaF8WMjjlNSN0k/6XEWJbbsIzsb4Xw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -3545,7 +3545,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@runeditrun/rer@0.2.152': {}
+  '@runeditrun/rer@0.2.174': {}
 
   '@selderee/plugin-htmlparser2@0.12.0(selderee@0.12.0)':
     dependencies:

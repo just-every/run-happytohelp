@@ -75,8 +75,8 @@ the workspace derives it:
 | `OWNER_NAME` | taken from the first part of the owner email |
 | `AI_PROVIDER` | `later`: no AI key is stored and no provider is contacted |
 
-With a company-aware version of rer, add a `company` object to the same file.
-The pinned CLI predates this option. For example, a bicycle workshop can supply
+Add a `company` object to the same file to fill the help center and mailbox.
+For example, a bicycle workshop can supply
 the following public information alongside its private setup answers.
 
 ```json

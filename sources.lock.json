@@ -9977,7 +9977,7 @@
       "executable": false
     },
     "src/modules/portal/follows.ts": {
-      "sha256": "05851884f79074cecd203010d34e6e6b442a17468e21cb51113396ba2eb0fb3c",
+      "sha256": "7997b2226c54856827282964fab89b70b5b4da5cae11feb0e8e26c960b106dae",
       "executable": false
     },
     "src/modules/portal/identity.ts": {
@@ -18441,7 +18441,7 @@
       "executable": false
     },
     "tests/move-in/lantern-wharf.mjs": {
-      "sha256": "ffb56680bd5ca1a090d23b42f05deb3a6fa3487aa86c897b9f613e44f09356bc",
+      "sha256": "a9ce133e72c8c497546d6a3d90eda0af3bf0c253bd897c5110e40004a9693fb7",
       "executable": false
     },
     "tests/move-in/large-undo-fixture.mjs": {

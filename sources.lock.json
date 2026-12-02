@@ -18581,7 +18581,7 @@
       "executable": false
     },
     "tests/move-in/zendesk-fidelity.mjs": {
-      "sha256": "2421269ae29f3484eca3b3ff255fc66607db0c0a93fb0c0d9eed375f7142c1d0",
+      "sha256": "cc7564c19360fa990840ad85bc84dfa39d2db509a44e40132bceae8a664b3cf4",
       "executable": false
     },
     "tests/move-in/zendesk-offline-browser.mjs": {

@@ -16,11 +16,12 @@ export async function hostedExportJourney(root,scratch){
  import {readFile,writeFile} from 'node:fs/promises';
  import {parseJsonc} from ${JSON.stringify(pathToFileURL(join(root,'node_modules/@runeditrun/rer/cli/jsonc.mjs')).href)};
  let sourceProxy;const actualFetch=globalThis.fetch;
+ // D1's REST query API, as Cloudflare answers it: a single query {sql,params} or a {batch}.
  globalThis.fetch=async(input,options)=>{
   const url=new URL(typeof input==='string'?input:input.url);
   if(url.protocol==='http:'&&url.hostname==='127.0.0.1')return actualFetch(input,options);
   if(url.href!=='https://api.cloudflare.com/client/v4/accounts/11111111111111111111111111111111/d1/database/00000000-0000-4000-8000-000000000002/query'||options.method!=='POST'||options.headers.Authorization!=='Bearer synthetic-happytohelp-4'||!sourceProxy)throw Error('Unexpected hosted D1 network request');
-  const body=JSON.parse(options.body),result=await sourceProxy.env.DB.batch(body.batch.map(({sql,params})=>sourceProxy.env.DB.prepare(sql).bind(...params.map(value=>Array.isArray(value)?Uint8Array.from(value).buffer:value))));
+  const body=JSON.parse(options.body),statements=body.batch??[{sql:body.sql,params:body.params??[]}],result=await sourceProxy.env.DB.batch(statements.map(({sql,params})=>sourceProxy.env.DB.prepare(sql).bind(...params.map(value=>Array.isArray(value)?Uint8Array.from(value).buffer:value))));
   return new Response(JSON.stringify({success:true,result},(_,value)=>value instanceof ArrayBuffer?Array.from(new Uint8Array(value)):ArrayBuffer.isView(value)?Array.from(new Uint8Array(value.buffer,value.byteOffset,value.byteLength)):value),{headers:{'Content-Type':'application/json'}});
  };
  export {unstable_splitSqlQuery};

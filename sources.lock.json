@@ -17433,7 +17433,7 @@
       "executable": false
     },
     "tests/helpers/installer/hosted-export.mjs": {
-      "sha256": "6fc55bcaa154dbe9813852e60409e8f2af3f942dba2dc93c579a4f78fcb5d4e8",
+      "sha256": "cd09c628d3088c92ecd8dd0d1e99561dec7d4ee997dbf051a476b4c0e653293f",
       "executable": false
     },
     "tests/helpers/installer/readme-restore.mjs": {

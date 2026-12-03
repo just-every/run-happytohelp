@@ -20,7 +20,7 @@ export function recordSourceId(kind:string,payload:Record<string,any>,vendor:Ven
  if(vendor==='zendesk'&&kind==='tag'&&!Object.hasOwn(payload,'id')&&typeof payload.name==='string'&&payload.name.trim())return payload.name
  if(vendor==='helpscout'&&(kind.startsWith('inbox-list:')||kind.startsWith('docs-list:')))return sha256(canonicalJson(payload))
  if(vendor==='helpscout'&&kind==='article-draft')return sourceId(payload.article?.id,vendor)
- if(vendor==='helpscout'&&kind==='thread-page'){const match=typeof payload._links?.self?.href==='string'?payload._links.self.href.match(/\/v2\/conversations\/([1-9][0-9]*)\/threads(?:[?#]|$)/):null;if(!match)throw new RecordStructureError('thread_page_conversation_link_required');return `${match[1]}:${sourceId(payload.page?.number,vendor)}`}
+ if(vendor==='helpscout'&&kind==='thread-page'){const match=typeof payload._links?.self?.href==='string'?payload._links.self.href.match(/\/v2\/conversations\/([1-9][0-9]*)\/threads\/?(?:[?#]|$)/):null;if(!match)throw new RecordStructureError('thread_page_conversation_link_required');return `${match[1]}:${sourceId(payload.page?.number,vendor)}`}
  if(vendor==='helpscout'&&kind.startsWith('metadata:'))return `${kind}:${sha256(canonicalJson(payload))}`
  return sourceId(payload.id,vendor)
 }
@@ -52,6 +52,13 @@ export function signedLink(value:unknown,path='',zendesk=false):string|null{
  if(object(value))for(const [key,child] of Object.entries(value)){const found=signedLink(child,`${path}/${escape(key)}`,zendesk);if(found!==null)return found}
  return null
 }
+function zendeskCommentSizeError(payload:Record<string,unknown>){
+ // Admin Center writes this diagnostic in a separate member using the same
+ // ticket ID. It describes an omission and does not replace the ticket row.
+ if(!Object.hasOwn(payload,'id')||!Array.isArray(payload.comments)||payload.comments.length!==1)return false
+ const error=payload.comments[0]
+ return object(error)&&Object.keys(error).length===2&&error.error==='MaximumCommentsSizeExceeded'&&typeof error.details==='string'
+}
 /** Both mapping and pre-custody auditing lower a record through this function.
  * Ambiguous wrappers are refused in full, rather than admitting a partial plan. */
 export function classifyRecord(value:unknown,vendor:Vendor):{kind:string;payload:Record<string,any>;prefix:string} {
@@ -64,6 +71,7 @@ export function classifyRecord(value:unknown,vendor:Vendor):{kind:string;payload
   if(vendor==='zendesk'&&kind==='tag'){try{recordSourceId(kind,payload,vendor)}catch{throw new RecordStructureError('invalid_source_id',prefix)}}
   if(!identifiedKinds[vendor as 'zendesk'|'freshdesk'].has(kind)){try{sourceId(payload.id,vendor)}catch{throw new RecordStructureError('unsupported_wrapper_requires_record_id',prefix)}}
   if(vendor==='freshdesk'||vendor==='zendesk'){const link=signedLink(payload,'',vendor==='zendesk');if(link!==null)throw new RecordStructureError('signed_download_link_not_accepted',prefix+link)}
+  if(vendor==='zendesk'&&kind==='ticket'&&zendeskCommentSizeError(payload))return {kind:'ticket-export-error',payload,prefix}
   // Zendesk's singular wrapper is authoritative. Payload type is ordinary
   // vendor metadata (for example a ticket's problem/incident/question/task),
   // never an alternative document discriminator.

@@ -38,19 +38,23 @@ export async function claimedDestination(env:Env,claim:ImportDoorClaimConfig){
  const predicate=ownerPredicate(claim,row)
  return (await env.DB.prepare(`SELECT (${predicate.sql}) allowed`).bind(...predicate.params!).first<{allowed:number}>())?.allowed===1?row:null
 }
-export async function healImportDoor(env:Env,principalId?:string){
+export async function healImportDoor(env:Env,principalId?:string,afterBusinessSettings=false){
  const claim=claimConfiguration(env);if(!claim)return
  // A non-owner sign-in cannot open or bind a door.
  const owner=await env.DB.prepare('SELECT u.id FROM owner_setup o JOIN users u ON u.id=o.claim_id WHERE o.singleton=1 AND u.email=?').bind(claim.expectedEmail).first<{id:string}>()
  if(!owner||principalId&&principalId!==owner.id)return
  await bindClaim(env,claim)
  const binding=await claimedDestination(env,claim);if(!binding)return
- await enableDoorAtFirstClaim(env.DB,claim.installationId,ownerPredicate(claim,binding))
+ const native=ownerPredicate(claim,binding)
+ if(!afterBusinessSettings){await enableDoorAtFirstClaim(env.DB,claim.installationId,native);return}
+ const linked={sql:`(${native.sql}) AND EXISTS(SELECT 1 FROM bs_settings bs JOIN h2h_business_project link ON link.singleton=1
+  WHERE bs.singleton=1 AND bs.stopped=0 AND bs.owner_id IS NOT NULL AND json_extract(bs.document,'$.email')=? AND link.owner_user_id=? AND link.project_id=?)`,params:[...native.params??[],claim.expectedEmail,binding.owner_id,binding.project_id]}
+ if((await env.DB.prepare(`SELECT (${linked.sql}) allowed`).bind(...linked.params).first<{allowed:number}>())?.allowed===1)await enableDoorAtFirstClaim(env.DB,claim.installationId,linked)
 }
 /** Base checks its grant predicate inside every batch; this adds HH's current
  * native owner/workspace authority to that same atomic transaction. */
-export function authorizedDatabase(db:D1Database,predicate:D1Sql,additional:()=>D1Sql[]=()=>[]):KitDatabase {
- const statements=new WeakMap<object,{sql:string;raw:D1PreparedStatement}>();let admitted=false
+export function authorizedDatabase(db:D1Database,predicate:D1Sql,additional:()=>D1Sql[]=()=>[],admitted=false):KitDatabase {
+ const statements=new WeakMap<object,{sql:string;raw:D1PreparedStatement}>()
  const track=(raw:D1PreparedStatement,sql:string):ReturnType<KitDatabase['prepare']>=>{
   const statement={bind:(...params:any[])=>track(raw.bind(...params),sql),first:<T>()=>raw.first<T>(),all:<T>()=>raw.all<T>()}
   statements.set(statement,{sql,raw});return statement

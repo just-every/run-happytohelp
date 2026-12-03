@@ -1,4 +1,5 @@
 import adoptionFixtures from './phase-fixtures.mjs'
+import {importPhaseFixture} from './import-phase-fixtures.mjs'
 
 /** New-tool catalogue fixtures are prepared separately from the retained n13
  * adoption rubric. Every phase gets fresh native case/draft ownership. */
@@ -15,5 +16,5 @@ export default async function(input){
  const reply=(await native(P+'/macros',{title:'Synthetic operator preparation',content:'Synthetic patient record 321-54-6789 response.'})).data
  await native(P+'/settings',{unavailable_message:'Synthetic patient record 321-54-6789 office notice.'},'PUT')
  const retained=await adoptionFixtures(input)
- return {...retained,values:{...retained.values,support:{project_id:project,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id}}}
+ return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),support:{project_id:project,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id}}}
 }

@@ -7,6 +7,8 @@ import {happySettings} from './settings.ts'
 import {happyTools,notTools} from './tools.ts'
 import {happyResources} from './resources.ts'
 import {localCredential,currentGrantScopes} from './local-credentials.ts'
+import {healImportDoor} from '../../modules/move-in/door/authority'
+import {handleAgentMcpUpload} from '../../modules/move-in/door/agent-upload'
 export function happyDoor(env:Env,origin:string){
  return createAgentDoor({seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people:happyPeople(env),tools:happyTools(env),resources:happyResources(env),notTools,
   erasure:{secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),async fenced(_name,args){
@@ -21,6 +23,13 @@ export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
  const origin=typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
- try{if(path==='/api/rer/business-settings')return await happySettings(env).handle(request)
- return await happyDoor(env,origin).handle(request)}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
+ try{if(path==='/api/rer/business-settings'){
+  const response=await happySettings(env).handle(request)
+  // A signed retry can acknowledge a revision whose settings committed before
+  // import binding. Heal that distinct second commit without an owner session.
+  const acknowledged=response?.status===409&&Number.isSafeInteger((await response.clone().json() as {rev?:number}).rev)
+  if(response?.ok||acknowledged)await healImportDoor(env,undefined,true)
+  return response
+ }
+ return await handleAgentMcpUpload(request,env)??await happyDoor(env,origin).handle(request)}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }

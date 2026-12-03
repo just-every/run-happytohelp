@@ -83,10 +83,14 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
  }
  const [original,...artifacts]=await custodyVersions(env,run,[{key:run.object_key,sha256:run.artifact_hash,size:run.bytes},...JSON.parse(run.files_json).map((file:any)=>({key:file.key,sha256:file.sha256,size:file.size}))])
  const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
- const key=objectKey(run,`review/${manifest.fingerprint}`),staff=run.vendor==='zendesk'?source.records.filter(r=>r.kind==='user'&&!prepared.rejections.has(recordKey(r))&&['agent','admin'].includes((r.payload as any).role)).map(r=>{
+ const byDecision=new Map(decisions.map(decision=>[`${decision.kind}/${decision.sourceId}`,decision]))
+ const key=objectKey(run,`review/${manifest.fingerprint}`),staff=source.records.filter(r=>r.kind==='user'&&(run.vendor==='helpscout'||run.vendor==='zendesk'&&['agent','admin'].includes((r.payload as any).role))).map(r=>{
   const p=r.payload as any
-  return {id:r.sourceId,name:p.name,role:p.role,state:p.active===false?'Deleted':p.suspended===true?'Suspended':p.active===true&&p.suspended===false?'Active':'Unspecified'}
- }):[],report=JSON.stringify({diagnostics,decisions,...(staff.length?{staff}:{})}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
+  const decision=byDecision.get(recordKey(r)),role=p.role??'Unspecified',name=p.name??[p.firstName,p.lastName].filter(Boolean).join(' ')
+  const state=p.suspended===true?'Suspended':p.active===false?'Inactive':p.verified===false?'Unverified':p.active===true&&p.suspended===false?'Active':'Unspecified'
+  const reason=decision?.rejection??decision?.omissions.find((omission:{reason:string})=>/^(?:(?:zendesk|helpscout)_)?staff_/.test(omission.reason))?.reason
+  return {id:r.sourceId,name,role,state,access:decision?.targets.some((target:{kind:string})=>target.kind==='staff')?'carry':'held',...(reason?{reason}:{})}
+ }),report=JSON.stringify({diagnostics,decisions,...(staff.length?{staff}:{})}),reportRef={key:objectKey(run,`report/${manifest.fingerprint}`),sha256:sha256(report)}
  await putPrivateAll(env,run,[...batches.map(child=>child.key),key,reportRef.key],index=>{if(index===batches.length)return canonicalJson(manifest);if(index>batches.length)return report;const {plan,body}=childPlan(records.slice(...ranges[index]));if(plan.fingerprint!==batches[index].fingerprint)throw new Error('review_plan_changed');return body},{httpMetadata:{contentType:'application/json'}})
  await updateRun(env,run,{state:'ready',review_fingerprint:manifest.fingerprint,total:batches.reduce((n,batch)=>n+batch.total,0),plan_json:JSON.stringify({fingerprint:manifest.fingerprint,mappingRevision:MAPPING_REVISION,counts,duplicateRecords:duplicates,report:reportRef}),cursor:0})
 }

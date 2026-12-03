@@ -2,7 +2,7 @@ import {ticketRatings} from './zendesk-ratings'
 import {articleTranslations} from './zendesk-translations'
 import {zendeskHelp} from './zendesk-help'
 import {emailKey} from '../contact-keys'
-import {zendeskContactProfile} from './zendesk-people'
+import {zendeskContactProfile,zendeskStaff,zendeskStaffEvidence} from './zendesk-people'
 import {prepareMailbox} from './mailbox-mapping'
 import {noRequesterId} from '../../customers/no-requester'
 import {importedPriority,importedAssignee} from '../ticket-import'
@@ -43,7 +43,7 @@ export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:R
  }
  return {...source,records:sorted}
 }
-const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:4
+const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','mailbox'].includes(kind)?0.75:['schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:4
 export async function prepareMapping(input:MappingInput):Promise<PreparedMapping> {
  const result=await (input.vendor==='mailbox'?prepareMailbox(input):input.vendor==='helpscout'?prepareHelpScout(input):input.vendor==='freshdesk'?prepareFreshdesk(input):prepareStandard(input))
  mapCompanies(input,result);return result
@@ -51,6 +51,7 @@ export async function prepareMapping(input:MappingInput):Promise<PreparedMapping
 async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
  const {projectId,actorId,vendor,source,tagIds}=input,result:PreparedMapping={known:new Set(),effects:new Map(),rejections:new Map(),omissions:new Map()}
  const records=new Map(source.records.map(r=>[recordKey(r),r])),id=(kind:string,source:string)=>nativeId(projectId,vendor,kind,source)
+ const staffEvidence=vendor==='zendesk'?zendeskStaffEvidence(records):undefined
  const help=vendor==='zendesk'?zendeskHelp(source.records,projectId):null
  const ratingFor=vendor==='zendesk'?ticketRatings(source.records,input.conflicts):null
  const translations=new Map<string,SourceRecord[]>()
@@ -68,17 +69,25 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
   for(const issue of issues)source.diagnostics.push({severity:'warning',code:issue.code,message:shapeReason(issue),kind:record.kind,sourceId:record.sourceId,location:{...record.location,pointer:`${record.location.pointer??''}${vendor==='zendesk'?((record as SourceRecord&{payloadPrefix?:string}).payloadPrefix??`/${record.kind}`):''}${issue.path}`}})
   try{if(tags(record).some(name=>name.trim().length>80))throw new Error('tag_name_limit');let kind:string,tables:NativeValue['tables']={},target:string
    const configuration=vendor==='zendesk'?zendeskFields(record,projectId,records,omissions)??zendeskConfiguration(record,projectId,actorId,records,tagIds,omissions):null
-   if(help&&['category','section'].includes(record.kind)){
+   if(vendor==='zendesk'&&record.kind==='ticket-export-error'){
+    result.effects.set(key,[])
+    result.omissions.set(key,[...omissions,'zendesk_comments_omitted_over_export_limit'])
+    continue
+   }else if(help&&['category','section'].includes(record.kind)){
     if(record.kind==='section'&&!records.has('category/'+p.category_id)){
      result.effects.set(key,[]);result.omissions.set(key,[...omissions,'category_unavailable']);continue
     }
     const container=help.container(record);kind=container.kind;target=container.target;Object.assign(tables,container.tables)
    }else if(configuration){kind=configuration.kind;target=configuration.target;Object.assign(tables,configuration.tables)}
    else if(record.kind==='tag-name'){kind='tag';target=tagIds.get(record.sourceId)??id('tag',record.sourceId);if(tagIds.has(record.sourceId)){result.omissions.set(key,['existing_workspace_tag_reused']);result.effects.set(key,[]);continue}tables.workspace_tags=[{id:target,project_id:projectId,name:p.name,normalized_name:record.sourceId}]}
-   else if(vendor==='zendesk'&&record.kind==='user'||vendor==='intercom'&&record.kind==='contact'){
+   else if(vendor==='zendesk'&&record.kind==='user'&&p.role!=='end-user'){
+    if(!staffRole(p.role))throw new Error('user_role_unsupported')
+    const member=zendeskStaff(record,projectId,records,input.conflicts,staffEvidence)
+    if('held' in member){result.effects.set(key,[]);result.omissions.set(key,[...omissions,member.held]);continue}
+    kind='staff';target=member.target;tables=member.tables
+   }else if(vendor==='zendesk'&&record.kind==='user'||vendor==='intercom'&&record.kind==='contact'){
     if(vendor==='zendesk'){text(p.name,'contact_name_required',500);time(p.created_at,'iso')}
     if(vendor==='intercom'&&p.name!=null&&typeof p.name!=='string')throw new Error('contact_name_invalid')
-    if(vendor==='zendesk'&&p.role!=='end-user'){if(!['agent','admin'].includes(p.role))throw new Error('user_role_unsupported');result.effects.set(key,[]);result.omissions.set(key,[...omissions,'historical_staff_retained_as_authors_no_access_created']);continue}
     // A Zendesk customer with no usable email (a chat visitor, say) is a contact with no
     // email, matched by external id; it can never be mailed. The source value stays in custody.
     const address=email(p.email);if(!address&&vendor!=='zendesk')throw new Error('contact_email_missing_or_invalid')

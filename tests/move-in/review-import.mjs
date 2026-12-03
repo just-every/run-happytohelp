@@ -94,7 +94,7 @@ export async function reviewImportJourney(){
    const repeat=await h.call(`${root}?vendor=${source.vendor}`,{method:'POST',headers:{'X-Import-Filename':'history.jsonl','X-Import-Schema':'2.16'},body:source.body})
    assert.equal(repeat.alreadyImported,true);assert.equal(repeat.writes,0);assert.equal(h.lastWrites,0)
    assertBusinessEquality(landed,await h.snapshot())
-   const repacked=await review(h,source.vendor,zip([{name:'nested/source.jsonl',body:source.body}]),'repacked.zip')
+   const repacked=await review(h,source.vendor,zip([{name:'nested/source.ndjson',body:source.body}]),'repacked.zip')
    await apply(h,repacked)
    assertBusinessEquality(landed,await h.snapshot())
    assert.deepEqual(Buffer.from(await (await (await h.files).get(custody.object_key)).arrayBuffer()),Buffer.from(source.body),'later reviews retain immutable source custody')

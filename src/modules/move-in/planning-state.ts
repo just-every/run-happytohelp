@@ -3,6 +3,7 @@ import type {Env} from '../../platform/env'
 import {sourceIdentity} from '../import-kit/src/provenance/identity'
 import type {SourceRecord} from '../import-kit/src/types'
 import {readNativeCandidates} from './targets'
+import {staffEmailAvailable} from './staff-target'
 import type {PreparedMapping,Run,SourceClaim} from './types'
 /** Each query is driven by this bounded upload. Unrelated workspace content never
  * crosses the planning boundary. JSON arrays keep statement bindings independent of size. */
@@ -19,6 +20,23 @@ export async function planningState(env:Env,run:Run,records:SourceRecord[],prepa
  // unrelated sources in the same workspace must not enter this bounded read.
  const claims=(await env.DB.prepare('SELECT s.identity,s.source_hash,s.mapping_version,s.effects_hash,s.job_id FROM json_each(?3) wanted CROSS JOIN ik_sources s ON s.identity=wanted.value CROSS JOIN ik_jobs j ON j.id=s.job_id WHERE j.destination=?1 AND j.namespace=?2').bind(run.project_id,run.vendor,JSON.stringify(identities)).all<SourceClaim>()).results
  const nativeIds=new Map<string,Set<string>>()
+ const staff=effects.filter(effect=>effect.targetKind==='staff').map(effect=>{
+  const tables=(effect.value as any).tables
+  return {id:effect.targetId,email:tables.users[0].email,roleName:tables.project_roles[0]?.name??null}
+ })
+ const staffCollisions=new Set<string>()
+ if(staff.length){
+  const rows=(await env.DB.prepare(`SELECT json_extract(candidate.value,'$.id') id,
+   EXISTS(SELECT 1 FROM memberships native WHERE native.project_id=?1 AND native.user_id=json_extract(candidate.value,'$.id')) present,
+   NOT ${staffEmailAvailable('existing',"json_extract(candidate.value,'$.email')")} occupied,
+   EXISTS(SELECT 1 FROM identity_tokens WHERE project_id=?1 AND kind='invite' AND consumed_at IS NULL
+    AND expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER) AND lower(email)=json_extract(candidate.value,'$.email')) invited
+   ,EXISTS(SELECT 1 FROM project_roles WHERE project_id=?1 AND name=json_extract(candidate.value,'$.roleName') AND id<>json_extract(candidate.value,'$.id')) roleConflict
+   FROM json_each(?2) candidate`).bind(run.project_id,JSON.stringify(staff)).all<{id:string;present:number;occupied:number;invited:number;roleConflict:number}>()).results
+  const importedStaff=new Set(nativeRows.filter(row=>row.targetKind==='staff').map(row=>row.targetId))
+  nativeIds.set('staff',new Set(rows.filter(row=>row.present).map(row=>row.id)))
+  for(const row of rows)if(row.invited||row.roleConflict||row.occupied&&!importedStaff.has(row.id))staffCollisions.add(row.id)
+ }
  for(const [kind,table] of [['company','companies'],['field','ticket_fields'],['form','request_forms'],['group','ticket_groups'],['calendar','workflow_calendars'],['sla_policy','sla_policies'],['view','ticket_views'],['rule','workflow_rules'],['contact','contacts'],['conversation','conversations'],['macro','macros'],['article','knowledge_articles'],['category','knowledge_categories'],['tag','workspace_tags']]){
   const ids=candidates.filter(candidate=>candidate.kind===kind).map(candidate=>candidate.id)
   if(!ids.length){nativeIds.set(kind,new Set());continue}
@@ -37,5 +55,5 @@ export async function planningState(env:Env,run:Run,records:SourceRecord[],prepa
  EXISTS(SELECT 1 FROM move_in_contact_keys p WHERE p.project_id=?1 AND p.contact_id<>json_extract(c.value,'$.id') AND p.email_digest=json_extract(c.value,'$.email')) email,
  EXISTS(SELECT 1 FROM contacts p WHERE p.project_id=?1 AND p.id<>json_extract(c.value,'$.id') AND p.external_id=json_extract(c.value,'$.external')) external
  FROM json_each(?2) c`).bind(run.project_id,JSON.stringify(contacts.slice(start,start+100))).all<{id:string;email:number;external:number}>()).results)
- return {nativeById:new Map(nativeRows.map(row=>[`${row.targetKind}/${row.targetId}`,row])),sourceClaims:new Map(claims.map(claim=>[claim.identity,claim])),claimById:new Map(claims.map(claim=>[claim.identity,claim.source_hash])),nativeIds,collisions:new Map(collisions.map(row=>[row.id,row]))}
+ return {nativeById:new Map(nativeRows.map(row=>[`${row.targetKind}/${row.targetId}`,row])),sourceClaims:new Map(claims.map(claim=>[claim.identity,claim])),claimById:new Map(claims.map(claim=>[claim.identity,claim.source_hash])),nativeIds,staffCollisions,collisions:new Map(collisions.map(row=>[row.id,row]))}
 }

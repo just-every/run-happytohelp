@@ -4,6 +4,7 @@ import type { NativeValue } from './readers/normalise'
 import {completeImportedTicket} from './ticket-state'
 import {emailKey} from './contact-keys'
 import {removeUnusedImportedArticle} from '../knowledge/import-undo'
+import {newStaffGuard} from './staff-target'
 interface Table {name:string;key:string;columns:string[];order:string;generated?:string[];nativeOnly?:boolean;direct?:boolean}
 const table=(name:string,key:string,columns:string,order=key,generated?:string[]):Table=>({name,key,columns:columns.split(','),order,generated})
 // A table read by its own key alone, whatever its name means for other kinds.
@@ -13,6 +14,7 @@ const entities:Record<string,Table[]>={
  field:[table('ticket_fields','id','project_id,id,name,type,required,options_json,validation_json,read_roles_json,write_roles_json,updated_at')],
  form:[table('request_forms','id','project_id,id,config_json,enabled,updated_at')],
  group:[table('ticket_groups','id','project_id,id,name,updated_at'),table('ticket_group_members','group_id','project_id,group_id,user_id','user_id')],
+ staff:[table('users','id','id,email,name,created_at'),table('memberships','user_id','project_id,user_id,role'),table('project_roles','id','id,project_id,name,base,permissions_json,created_at,updated_at,knowledge_article_ids,ticket_scope_json'),table('member_roles','user_id','project_id,user_id,role_key,assigned_at'),table('ticket_group_members','user_id','project_id,group_id,user_id','group_id')],
  sla_policy:[table('sla_policies','id','project_id,id,name,calendar_id,position,conditions_json,first_response_minutes,next_response_minutes,resolution_minutes,pause_on_hold,approaching_minutes,unattended_minutes,backup_user_ids_json,slack_destination_id,active,updated_at')],
  calendar:[table('workflow_calendars','id','project_id,id,name,timezone,weekly_json,holidays,closures_json,active,updated_at')],
  view:[table('ticket_views','id','id,project_id,owner_id,name,visibility,filters_json,sort_json,version,created_at,updated_at')],
@@ -70,7 +72,13 @@ function definitions(kind:string){const value=entities[kind];if(!value)throw new
  * expression, so both build the same predicate from one definition. */
 interface Ref {project:string;id:string}
 const bound:Ref={project:'?',id:'?'}
-function where(t:Table,{project,id}:Ref=bound){if(t.direct)return `project_id=${project} AND ${t.key}=${id}`;if(t.name==='macro_heads')return `macro_id=${id} AND macro_id IN (SELECT id FROM macros WHERE project_id=${project})`;if(t.name==='move_in_note_media')return `note_id=${id} AND note_id IN (SELECT id FROM move_in_notes WHERE project_id=${project})`;if(t.name==='message_authorship')return `message_id IN (SELECT id FROM messages WHERE conversation_id=${id} AND project_id=${project})`;if(t.name==='conversation_ratings'||t.name==='conversation_rating_history')return `resolution_id IN (SELECT id FROM conversation_resolutions WHERE conversation_id=${id} AND project_id=${project})`;if(t.nativeOnly)return `conversation_id=${id} AND conversation_id IN (SELECT id FROM conversations WHERE project_id=${project})`;if(t.name==='move_in_message_sources')return `project_id=${project} AND message_id IN (SELECT id FROM messages WHERE project_id=${project} AND conversation_id=${id})`;if(['knowledge_article_categories','knowledge_translations'].includes(t.name))return `article_id=${id} AND article_id IN (SELECT id FROM knowledge_articles WHERE project_id=${project})`;return `project_id=${project} AND ${t.key}=${id}`}
+function staffOrigin(project:string,user:string){return `EXISTS(SELECT 1 FROM move_in_origins staff_origin WHERE staff_origin.project_id=${project} AND staff_origin.target_kind='staff' AND staff_origin.target_id=${user})`}
+function groupOwnsMembership(alias:string){return `NOT ${staffOrigin(alias+'.project_id',alias+'.user_id')}`}
+function where(t:Table,{project,id}:Ref=bound){
+ if(t.name==='users')return `${staffOrigin(project,'users.id')} AND id=${id}`
+ if(t.name==='ticket_group_members'&&t.key==='group_id')return `project_id=${project} AND group_id=${id} AND ${groupOwnsMembership('ticket_group_members')}`
+ if(t.direct)return `project_id=${project} AND ${t.key}=${id}`;if(t.name==='macro_heads')return `macro_id=${id} AND macro_id IN (SELECT id FROM macros WHERE project_id=${project})`;if(t.name==='move_in_note_media')return `note_id=${id} AND note_id IN (SELECT id FROM move_in_notes WHERE project_id=${project})`;if(t.name==='message_authorship')return `message_id IN (SELECT id FROM messages WHERE conversation_id=${id} AND project_id=${project})`;if(t.name==='conversation_ratings'||t.name==='conversation_rating_history')return `resolution_id IN (SELECT id FROM conversation_resolutions WHERE conversation_id=${id} AND project_id=${project})`;if(t.nativeOnly)return `conversation_id=${id} AND conversation_id IN (SELECT id FROM conversations WHERE project_id=${project})`;if(t.name==='move_in_message_sources')return `project_id=${project} AND message_id IN (SELECT id FROM messages WHERE project_id=${project} AND conversation_id=${id})`;if(['knowledge_article_categories','knowledge_translations'].includes(t.name))return `article_id=${id} AND article_id IN (SELECT id FROM knowledge_articles WHERE project_id=${project})`;return `project_id=${project} AND ${t.key}=${id}`
+}
 function params(t:Table,destination:string,id:string){return t.direct?[destination,id]:t.nativeOnly?[id,destination]:t.name==='move_in_message_sources'?[destination,destination,id]:['knowledge_article_categories','knowledge_translations','macro_heads'].includes(t.name)?[id,destination]:[destination,id]}
 const realPolicyColumns=new Set(['first_response_minutes','next_response_minutes','resolution_minutes','approaching_minutes','unattended_minutes'])
 function readColumn(t:Table,column:string){
@@ -88,13 +96,19 @@ function guard(row:TargetRow|null,destination:string,kind:string,id:string):D1Sq
  // Equality describes the imported definition. References created by the
  // same import do not change it; undoReferencesClear protects deletion.
  if(row&&kind==='form'){clauses.push('NOT EXISTS(SELECT 1 FROM request_form_submissions WHERE project_id=? AND form_id=?)');bindings.push(destination,id)}
- if(row&&kind==='group'){clauses.push('NOT EXISTS(SELECT 1 FROM conversations WHERE project_id=? AND group_id=?)');bindings.push(destination,id)}
  if(row&&kind==='sla_policy'){clauses.push('NOT EXISTS(SELECT 1 FROM ticket_sla_state WHERE project_id=? AND policy_id=?)');bindings.push(destination,id)}
  if(row){clauses.push('EXISTS(SELECT 1 FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=? AND revision=? AND source_json=?)');bindings.push(destination,kind,id,row.revision,JSON.stringify((row.value as unknown as NativeValue).source))}
  else {clauses.push('NOT EXISTS(SELECT 1 FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?)');bindings.push(destination,kind,id)}
  return {sql:`(${clauses.join(' AND ')})`,params:bindings}
 }
-export function nativeStatementCount(kind:string,value:NativeValue){return definitions(kind).filter(t=>!t.nativeOnly).reduce((n,t)=>n+(value.tables[t.name]?.length??0),0)+1+(kind==='conversation'?(value.source.ticket_fields===1&&value.tables.conversations[0]?.assigned_to?3:2):kind==='reply'?4:kind==='article'||kind==='contact'?1:0)}
+export function nativeStatementCount(kind:string,value:NativeValue){
+ const rows=definitions(kind).filter(t=>!t.nativeOnly).reduce((n,t)=>n+(value.tables[t.name]?.length??0),0)
+ if(kind==='conversation'){
+  const ticket=value.tables.conversations[0]
+  return rows+3+Number(!!ticket.group_id)+Number(value.source.ticket_fields===1&&!!ticket.assigned_to)
+ }
+ return rows+1+(kind==='reply'?4:['article','contact','staff'].includes(kind)?1:0)
+}
 export function completeNativeValue(kind:string,value:NativeValue):NativeValue {
  if(kind==='conversation')completeImportedTicket(value)
  if(kind==='macro'){
@@ -160,7 +174,9 @@ export const nativeTargets:D1TargetAdapter={
  matchesMany:matchesOwnedSet,
  write(row){const value=row.value as unknown as NativeValue,statements:D1Sql[]=[]
   if(row.targetKind==='reply')return replyWrite(row.destination,row.targetId,value,row.revision)
+  if(row.targetKind==='staff')statements.push(newStaffGuard(row.destination,value))
   if(row.targetKind==='conversation')statements.push({sql:'INSERT INTO move_in_native_fences(project_id,conversation_id) VALUES(?,?)',params:[row.destination,row.targetId]})
+  if(row.targetKind==='conversation'&&value.tables.conversations[0].group_id)statements.push({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM ticket_groups WHERE project_id=? AND id=?) THEN 1 ELSE 0 END',params:[row.destination,value.tables.conversations[0].group_id]})
   if(row.targetKind==='conversation'&&value.source.ticket_fields===1&&value.tables.conversations[0].assigned_to)statements.push({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE project_id=? AND user_id=?) THEN 1 ELSE 0 END',params:[row.destination,value.tables.conversations[0].assigned_to]})
   for(const t of definitions(row.targetKind).filter(t=>!t.nativeOnly&&!['macro_heads','macro_versions'].includes(t.name)))for(const item of value.tables[t.name]??[]){if(item.project_id!==undefined&&item.project_id!==row.destination)throw new Error('native_destination_mismatch');const columns=t.columns.filter(c=>!t.generated?.includes(c)&&!(t.name==='conversations'&&['priority','submitter_id','submitter_type'].includes(c)&&value.source.ticket_fields!==1));statements.push({sql:`INSERT ${t.name==='context_subjects'?'OR REPLACE ':''}INTO ${t.name}(${columns.join(',')}) VALUES(${columns.map(()=>'?').join(',')})`,params:columns.map(c=>item[c]??null)})}
   if(row.targetKind==='macro'&&value.tables.macro_heads[0].archived_at!=null)statements.push({sql:'UPDATE macro_heads SET archived_at=? WHERE macro_id=?',params:[value.tables.macro_heads[0].archived_at,row.targetId]})
@@ -199,7 +215,9 @@ function snapshotQuery(t:Table){
  // CROSS JOIN fixes the bounded candidate list as the outer loop. Otherwise
  // SQLite can choose a project index and visit every unrelated workspace row.
  const ids='json_each(?2) wanted'
- return t.direct?`SELECT c.*,c.${t.key} AS bundle_id FROM ${ids} CROSS JOIN ${t.name} c ON c.${t.key}=wanted.value AND c.project_id=?1`:
+ return t.name==='users'?`SELECT c.*,c.id AS bundle_id FROM ${ids} CROSS JOIN users c ON c.id=wanted.value AND ${staffOrigin('?1','c.id')}`:
+    t.name==='ticket_group_members'&&t.key==='group_id'?`SELECT c.*,c.group_id AS bundle_id FROM ${ids} CROSS JOIN ticket_group_members c ON c.group_id=wanted.value AND c.project_id=?1 AND ${groupOwnsMembership('c')}`:
+    t.direct?`SELECT c.*,c.${t.key} AS bundle_id FROM ${ids} CROSS JOIN ${t.name} c ON c.${t.key}=wanted.value AND c.project_id=?1`:
     t.name==='macro_heads'?`SELECT c.*,c.macro_id AS bundle_id FROM ${ids} CROSS JOIN macros m ON m.id=wanted.value AND m.project_id=?1 CROSS JOIN macro_heads c ON c.macro_id=m.id`:
     t.name==='message_authorship'?`SELECT c.*,m.conversation_id AS bundle_id FROM ${ids} CROSS JOIN messages m ON m.project_id=?1 AND m.conversation_id=wanted.value CROSS JOIN message_authorship c ON c.message_id=m.id AND c.project_id=?1`:
     t.name==='conversation_ratings'||t.name==='conversation_rating_history'?`SELECT c.*,r.conversation_id AS bundle_id FROM ${ids} CROSS JOIN conversation_resolutions r ON r.project_id=?1 AND r.conversation_id=wanted.value CROSS JOIN ${t.name} c ON c.resolution_id=r.id`:

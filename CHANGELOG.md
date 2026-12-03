@@ -8,6 +8,14 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.61 — 2026-12-03
+
+The company’s agent can move Zendesk and Help Scout support history using its Business installation credential.
+
+- Stage the export, review its source counts and omissions, apply the reviewed fingerprint, repeat safely and undo from the same agent identity.
+- Zendesk Full JSON ZIP and NDJSON retain supported ticket history, private notes, organizations and customer status. A standard active staff member with a verified source identity and supported permissions carries their workspace access. Suspended, inactive and unproven staff stay held. The import sends no invitations or messages.
+- Help Scout accepts Inbox and Docs API responses, including standard thread page links. Staff whose account status or inbox access cannot be established appear as held.
+
 ## 0.4.60 — 2026-12-03
 
 - A new company's first setup finishes from its own answers: a hosted deploy carries setup's website, workspace name, owner name, brand colour and chat greeting to the live copy, and a first owner set up by the company's signed Business enters without a separate first sign-in.

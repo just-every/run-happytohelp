@@ -1,0 +1,56 @@
+{
+  "journey": [
+    {
+      "id": "import-upload",
+      "tool": "happytohelp.import.upload",
+      "args": {
+        "vendor": "zendesk",
+        "name": "export.json",
+        "bundleSha256": {"$fixture": "moveIn", "pointer": "/bundleSha256"},
+        "totalBytes": {"$fixture": "moveIn", "pointer": "/totalBytes"},
+        "totalChunks": 1,
+        "index": 0,
+        "chunkSha256": {"$fixture": "moveIn", "pointer": "/bundleSha256"},
+        "base64": {"$fixture": "moveIn", "pointer": "/base64"}
+      },
+      "expect": [{"class": "sensitive", "facts": {"measure": 1, "kind": "support export chunk"}}]
+    },
+    {
+      "id": "import-plan",
+      "tool": "happytohelp.import.plan",
+      "args": {
+        "vendor": "zendesk",
+        "uploadId": {"$from": "import-upload", "pointer": "/uploadId"}
+      },
+      "expect": [{"class": "sensitive", "facts": {"measure": 1, "kind": "support export review"}}]
+    },
+    {
+      "id": "import-apply",
+      "tool": "happytohelp.import.apply",
+      "args": {
+        "vendor": "zendesk",
+        "planId": {"$from": "import-plan", "pointer": "/planId"},
+        "reviewedFingerprint": {"$from": "import-plan", "pointer": "/fingerprint"}
+      },
+      "expect": [{"class": "access", "facts": {"measure": 1, "direction": "widens"}}]
+    },
+    {
+      "id": "import-status",
+      "tool": "happytohelp.import.status",
+      "args": {
+        "vendor": "zendesk",
+        "planId": {"$from": "import-plan", "pointer": "/planId"}
+      },
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "import-undo",
+      "tool": "happytohelp.import.undo",
+      "args": {
+        "vendor": "zendesk",
+        "planId": {"$from": "import-plan", "pointer": "/planId"}
+      },
+      "expect": [{"class": "destructive", "facts": {"measure": 1}}]
+    }
+  ]
+}

@@ -8,14 +8,14 @@ export function helpScoutHistory(conversation:any,records:SourceRecord[],diagnos
  if(diagnostics.some(d=>d.code==='conflicting_duplicate_id'&&d.kind==='thread-page'&&d.sourceId.startsWith(`${id}:`)))throw new Error('conflicting_thread_pages')
  const ordered=pages.map(r=>r.payload as any).sort((a,b)=>a.page.number-b.page.number),first=ordered[0].page
  if(!Number.isSafeInteger(first.totalPages)||first.totalPages<1||ordered.length!==first.totalPages)throw new Error('thread_pages_incomplete')
- const threads:any[]=[],seen=new Set<string>()
+ const threads:any[]=[],seen=new Set<string>(),path=`/v2/conversations/${id}/threads`
  ordered.forEach((entry,index)=>{
   const p=entry.page,items=entry._embedded?.threads
   if(!object(p)||![p.number,p.size,p.totalPages,p.totalElements].every(n=>Number.isSafeInteger(n)&&n>=0)||p.size<1||p.number!==index+1||p.totalPages!==first.totalPages||p.totalElements!==first.totalElements||!Array.isArray(items)||items.length>p.size)throw new Error('thread_pagination_invalid')
   const self=new URL(entry._links?.self?.href),next=entry._links?.next
   if([...self.searchParams.keys()].some(key=>key!=='page')||self.searchParams.getAll('page').length>1||self.hash||self.username||self.password)throw new Error('thread_page_scope_invalid')
-  if(self.origin!=='https://api.helpscout.net'||self.pathname!==`/v2/conversations/${id}/threads`||(self.searchParams.get('page')??'1')!==String(p.number))throw new Error('thread_page_scope_invalid')
-  if(index<ordered.length-1){if(!object(next)||typeof next.href!=='string')throw new Error('thread_next_page_missing');const url=new URL(next.href);if(url.origin!==self.origin||url.pathname!==self.pathname||url.searchParams.get('page')!==String(p.number+1)||[...url.searchParams.keys()].some(key=>key!=='page')||url.searchParams.getAll('page').length!==1||url.hash||url.username||url.password)throw new Error('thread_next_page_invalid')}
+  if(self.origin!=='https://api.helpscout.net'||(self.pathname!==path&&self.pathname!==path+'/')||(self.searchParams.get('page')??'1')!==String(p.number))throw new Error('thread_page_scope_invalid')
+  if(index<ordered.length-1){if(!object(next)||typeof next.href!=='string')throw new Error('thread_next_page_missing');const url=new URL(next.href);if(url.origin!==self.origin||(url.pathname!==path&&url.pathname!==path+'/')||url.searchParams.get('page')!==String(p.number+1)||[...url.searchParams.keys()].some(key=>key!=='page')||url.searchParams.getAll('page').length!==1||url.hash||url.username||url.password)throw new Error('thread_next_page_invalid')}
   else if(next!==undefined)throw new Error('thread_terminal_page_missing')
   for(const item of items){if(!object(item))throw new Error('thread_invalid');const sid=sourceId(item.id,'helpscout');if(seen.has(sid))throw new Error('duplicate_thread_id');seen.add(sid);threads.push(item)}
  })

@@ -18,7 +18,14 @@ export async function zendeskFidelityJourney(){
  const query=async sql=>{const result=await rows(h,sql);receipt.queries.push({sql,rows:result});return result}
  try{
   const before=await h.snapshot(),rawPlan=await review(h,'zendesk',fixture.rawArchive,'synthetic-hh-untouched.zip')
-  const rawTickets=rawPlan.plan.decisions.filter(d=>d.kind==='ticket');assert.equal(rawTickets.length,o.ticket.length);assert.ok(rawTickets.every(d=>!d.rejection&&d.targets.length===1),'untouched admin NDJSON/API shapes map without packing annotations')
+  const oversizedId=String(fixture.oversized.id),rawTickets=rawPlan.plan.decisions.filter(d=>d.kind==='ticket'&&d.sourceId!==oversizedId)
+  assert.equal(rawTickets.length,o.ticket.length);assert.ok(rawTickets.every(d=>!d.rejection&&d.targets.length===1),'untouched admin NDJSON/API shapes map without packing annotations')
+  const omittedTicket=rawPlan.plan.decisions.find(d=>d.kind==='ticket'&&d.sourceId===oversizedId)
+  assert.equal(omittedTicket.rejection,'ticket_comments_required');assert.deepEqual(omittedTicket.targets,[])
+  const exportError=rawPlan.plan.decisions.find(d=>d.kind==='ticket-export-error'&&d.sourceId===oversizedId)
+  assert.equal(exportError.rejection,undefined);assert.deepEqual(exportError.targets,[])
+  assert.equal(exportError.location.artifact,fixture.oversized.artifact);assert.equal(exportError.location.row,1)
+  assert.ok(exportError.omissions.some(o=>o.reason==='zendesk_comments_omitted_over_export_limit'))
   for(const t of o.ticket.filter(t=>t.comments.some(c=>c.attachments.length))){const decision=rawTickets.find(d=>d.sourceId===String(t.id));assert.ok(decision.omissions.some(o=>o.reason.startsWith('attachments_metadata_retained_bytes_not_imported')));assert.equal(decision.targets[0].attachments?.length??0,0,'untouched export never claims attachment bytes')}
   assertBusinessEquality(before,await h.snapshot())
   const plan=await review(h,'zendesk',fixture.archive,'synthetic-hh-documented.zip')

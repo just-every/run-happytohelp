@@ -40,7 +40,14 @@ export const recordShapes:Record<string,Shape>={
  'zendesk/view':record({...common('iso'),title:string,active:boolean,restriction:nullable(opaque),conditions:configurationConditions,execution:record({sort_by:string,sort_order:string,columns:opaque,group_by:nullable(opaque),group_order:nullable(opaque)})},['id','title','conditions']),
  'zendesk/trigger':record({...common('iso'),title:string,active:boolean,position:integer,conditions:configurationConditions,actions:array({type:'action'})},['id','title','conditions','actions']),
  'zendesk/automation':record({...common('iso'),title:string,active:boolean,position:integer,conditions:configurationConditions,actions:array({type:'action'})},['id','title','conditions','actions']),
- 'zendesk/user':{...record({...common('iso'),...contactFields,verified:boolean,active:boolean,suspended:boolean,iana_time_zone:nullable(string),locale:nullable(string),phone:nullable(string),role:oneOf('end-user','agent','admin'),organization_id:nullable(id),tags:nullable(array(string))},['id']),person:true},
+ 'zendesk/user':{...record({
+  ...common('iso'),...contactFields,verified:boolean,active:boolean,suspended:boolean,
+  suspension_details:nullable(record({channels:array(oneOf('all','messaging'))},['channels'])),
+  iana_time_zone:nullable(string),locale:nullable(string),phone:nullable(string),role:oneOf('end-user','agent','admin'),
+  ticket_restriction:nullable(oneOf('organization','groups','assigned','requested')),restricted_agent:boolean,
+  custom_role_id:nullable(id),role_type:nullable(integer),only_private_comments:boolean,shared:boolean,shared_agent:boolean,
+  default_group_id:nullable(id),organization_id:nullable(id),tags:nullable(array(string)),
+ },['id']),person:true},
  'zendesk/ticket':record({...common('iso'),subject:nullable(string),satisfaction_rating:nullable(record({id,score:string,comment:nullable(opaque),reason:nullable(string),reason_id:nullable(id),requester_id:reference,assignee_id:nullable(reference),ticket_id:id,created_at:{type:'iso'},updated_at:{type:'iso'}})),organization_id:nullable(id),requester_id:nullable(reference),priority:nullable(string),status:oneOf('new','open','pending','hold','solved','closed'),tags:nullable(array(string)),comments:array(comment),attachments:nullable(opaque),assignee_id:nullable(reference),group_id:nullable(id),custom_fields:array(record({id,value:nullable(opaque)},['id','value'])),via},['comments']),
  // A reply that arrived on a ticket an earlier import holds, keyed by its own
  // comment ID and attached to that ticket's conversation through ticket_id.
@@ -81,6 +88,7 @@ recordShapes['mailbox/conversation']=record({type:oneOf('conversation'),id,reque
 recordShapes['zendesk/ticket_field'].fields!.type=string
 recordShapes['zendesk/ticket_comment'].fields!.type=nullable(string)
 recordShapes['zendesk/ticket'].fields!.type=nullable(oneOf('problem','incident','question','task'))
+recordShapes['zendesk/ticket-export-error']=record({...recordShapes['zendesk/ticket'].fields,comments:array(record({error:oneOf('MaximumCommentsSizeExceeded'),details:string},['error','details']))},['id','comments'])
 export interface ShapeIssue {code:'unsupported_source_field'|'malformed_source_field'|'opaque_source_field'|'source_shape_limit';path:string;reason:string}
 /** uninterpreted: every retained value the schema does not read, for whole-value erasure. */
 export interface ShapeAudit {complete:boolean;issues:ShapeIssue[];people:Record<string,any>[];references:unknown[];uninterpreted:unknown[];nodes:number;exhausted?:string}

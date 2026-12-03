@@ -62,6 +62,9 @@ export async function fidelityCorpus(){
   // Untouched Admin Center NDJSON and separate API collection responses: no
   // HappyToHelp packing annotations or bytes. This is reviewed independently.
   const rawEntries=Object.entries(objects).filter(([kind])=>kind!=='audit').map(([kind,rows])=>({name:`raw-${kind}.json`,body:['ticket','user','organization'].includes(kind)?rows.map(value=>JSON.stringify({[kind]:value})).join('\n'):JSON.stringify({[kind==='identity'?'identities':kind==='sla_policy'?'sla_policies':kind+'s']:rows,next_page:null})}))
-  return {objects,records,wrapped,archive:zip(entries),rawArchive:zip(rawEntries),entries}
+  const oversized={id:999991,artifact:'export-comment-errors'}
+  rawEntries.find(entry=>entry.name==='raw-ticket.json').body+='\n'+JSON.stringify({ticket:{id:oversized.id,requester_id:1,subject:'Synthetic oversized ticket',status:'open',created_at:at,updated_at:later}})
+  rawEntries.push({name:oversized.artifact,body:JSON.stringify({ticket:{id:oversized.id,subject:'Synthetic oversized ticket',comments:[{error:'MaximumCommentsSizeExceeded',details:'The comments exceeded the export size limit.'}]}})+'\n'})
+  return {objects,records,wrapped,archive:zip(entries),rawArchive:zip(rawEntries,{infoZipMetadata:true}),oversized,entries}
  }finally{await rm(directory,{recursive:true,force:true})}
 }

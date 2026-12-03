@@ -36,7 +36,8 @@ await test('import a documented synthetic Zendesk workspace with a field ledger,
 
 await test('move Lantern Wharf from its Zendesk account and Help Center files, repeat and undo', {timeout:480_000}, async()=>{
  const {lanternWharfJourney}=await import('../move-in/lantern-wharf.mjs')
- await lanternWharfJourney()
+ const {zendeskStaffJourney}=await import('../move-in/staff-journey.mjs')
+ await phases([zendeskStaffJourney,lanternWharfJourney])
 })
 
 await test('pack complete Zendesk API pages in source thread order and refuse missing or repeated list pages',async()=>{

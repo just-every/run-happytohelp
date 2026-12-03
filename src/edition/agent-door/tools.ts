@@ -11,6 +11,7 @@ import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authorit
 import {savedReplies,savedReply,projectSettings,ownDraft,staffProject} from './support-reads'
 import {saveReplyDraft} from '../../modules/conversations/drafts'
 import {contactWritable} from '../../platform/contact-state'
+import {importTools} from './import'
 const string={type:'string',minLength:1,maxLength:200},text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
 const record={type:'object'},array={type:'array',items:record}
@@ -21,7 +22,7 @@ const readOutputs:Record<string,Record<string,unknown>>={
  'context.read':{context:record},'articles.list':{articles:array},'articles.read':{article:record},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:array},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:record},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['MOVE-IN-001','MIGRATION-001'],reason:'import-door' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
+export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
 export function happyTools(env:Env):ToolDefinition[]{
  const read=(name:string,title:string,clauses:string[],input:JsonSchemaObject,run:(args:any,ctx:ToolContext)=>Promise<any>):ToolDefinition=>{
   const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
@@ -119,5 +120,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.assign','Assign a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},user_id:{type:['string','null']}},['id','version','user_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,agent_id:a.user_id},{...authority,source:'api'})})),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return tools.sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,...importTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

@@ -6,11 +6,14 @@ import {archiveChunk} from '../readers/archive'
 import {parseFile,indexFile} from '../readers/records'
 import {prepareBundle} from '../preparation'
 import {uploadIdentities,erasedUpload} from '../identities'
-import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run} from '../types'
+import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
+
+export type DoorVendor=Extract<Vendor,'zendesk'|'helpscout'>
+export const doorVendor=(namespace:string):namespace is DoorVendor=>namespace==='zendesk'||namespace==='helpscout'
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */
-export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared:()=>void=()=>{}){
+export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:()=>void=()=>{}){
  let prepared:PreparedMapping|undefined,refusal:string|undefined
  const source:ImportDoorRawSource={format:'raw',mapping:{version:MAPPING_VERSION,map(record){
   if(!prepared)throw new Error('move_in_mapping_not_prepared')
@@ -19,9 +22,9 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
   return result
  }},async readRaw(upload,limits){
   try{
-   const indexed=await uploadIdentities(projectId,'zendesk',upload.name,upload.bytes)
+   const indexed=await uploadIdentities(projectId,vendor,upload.name,upload.bytes)
    if(await erasedUpload(env,projectId,indexed.links)||!indexed.complete&&await env.DB.prepare('SELECT 1 FROM move_in_erased_identities WHERE project_id=? LIMIT 1').bind(projectId).first())throw new Error('source_erased')
-   if(await env.DB.prepare("SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor='zendesk' AND state='erased' AND identity_audited<>1 LIMIT 1").bind(projectId).first())throw new Error('source_erased')
+   if(await env.DB.prepare("SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor=? AND state='erased' AND identity_audited<>1 LIMIT 1").bind(projectId,vendor).first())throw new Error('source_erased')
    // This reader runs only after Base consumes the valid grant. Reconcile a
    // bounded contact-key page here, never from the pre-nonce source resolver.
    const stale=(await env.DB.prepare('SELECT k.contact_id,c.email FROM move_in_contact_keys k JOIN contacts c ON c.id=k.contact_id AND c.project_id=k.project_id WHERE k.project_id=? AND k.email_digest IS NULL ORDER BY k.contact_id LIMIT 101').bind(projectId).all<{contact_id:string;email:string}>()).results
@@ -36,9 +39,9 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
    const bundle:SourceBundle={records:[],artifacts:[],diagnostics:[]};let cursor=0,positions=0,bytes=0
    do{const chunk=await archiveChunk(upload.name,upload.bytes,cursor)
     for(const file of chunk.files){bytes+=file.bytes.length;if(bytes>Math.min(LIMITS.expandedBytes,limits.maxBytes))throw new Error('source_byte_limit')
-     const index=indexFile(file,'zendesk',Math.min(LIMITS.records,limits.maxRecords)-positions);positions+=index.length
+     const index=indexFile(file,vendor,Math.min(LIMITS.records,limits.maxRecords)-positions);positions+=index.length
      if(positions>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
-     for(const item of parseFile(file,'zendesk',0,LIMITS.records,index)){
+     for(const item of parseFile(file,vendor,0,LIMITS.records,index)){
       if(item.diagnostic&&!item.record)throw new Error(item.diagnostic.code)
       if(item.record)bundle.records.push(item.record)
       if(item.diagnostic)bundle.diagnostics.push(item.diagnostic)
@@ -48,7 +51,7 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
     if(chunk.done)break;cursor=chunk.next
    }while(true)
    // Shared collision and ownership passes use only the server-bound workspace.
-   const run={project_id:projectId,actor_id:ownerId,vendor:'zendesk'} as Run
+   const run={project_id:projectId,actor_id:ownerId,vendor} as Run
    // The kit counts repeats. Map one representative per ID so an identical
    // repeated user cannot look like two owners of the same mailbox.
    const unique=new Map<string,SourceRecord>(),duplicates:SourceRecord[]=[],conflicts=new Set<string>()
@@ -58,7 +61,7 @@ export function zendeskSource(env:Env,projectId:string,ownerId:string,onPrepared
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts)
+   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements))
    result.source.records.push(...duplicates)
    prepared=result.prepared;onPrepared()
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')

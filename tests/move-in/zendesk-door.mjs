@@ -4,6 +4,8 @@ import {webcrypto,randomUUID,createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {nativeHarness} from './harness.mjs'
 import {generateDoorZendesk} from './generator.mjs'
+import {customer as helpScoutCustomer} from './helpscout-fixtures.mjs'
+import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 const origin='https://app.example',issuer='https://business.example.test',installation='synthetic-hh-installation',email='synthetic-hh-owner@example.test',password='synthetic-hh-password-12345'
 const json=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const actions=['uploads','plan','apply','status','reconcile','undo','cancel','archive','restore-check']
@@ -11,7 +13,7 @@ const actions=['uploads','plan','apply','status','reconcile','undo','cancel','ar
  * is test-only; product code never gains signing keys or mock grant behavior. */
 export async function zendeskDoorJourney(){
  const keys=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),jwk=await webcrypto.subtle.exportKey('jwk',keys.publicKey),ring={current:jwk,revoked:jwk}
- const bindings={APP_ORIGIN:origin,OWNER_EMAIL:email,H2H_SETUP_TOKEN:'synthetic-hh-setup-token',RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installation,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(ring),RER_IMPORT_DOOR:'on',RER_INSTALLATION_ID:installation,RER_MANAGEMENT_ORIGIN:issuer,INBOUND_EMAIL_TOKEN:'synthetic-hh-gateway'}
+ const bindings={APP_ORIGIN:origin,OWNER_EMAIL:email,H2H_SETUP_TOKEN:'synthetic-hh-setup-token',RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installation,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(ring),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installation,email,keys:ring}),INTEGRATION_ENCRYPTION_KEY:randomUUID(),RER_IMPORT_DOOR:'on',RER_INSTALLATION_ID:installation,RER_MANAGEMENT_ORIGIN:issuer,INBOUND_EMAIL_TOKEN:'synthetic-hh-gateway'}
  async function grant(action,changes={},kid='current',signer=keys.privateKey){
   const now=Math.floor(Date.now()/1000),header=Buffer.from(JSON.stringify({alg:'ES256',typ:'rer-import-grant+jwt',kid})).toString('base64url'),body=Buffer.from(JSON.stringify({v:1,iss:issuer,aud:origin,installationId:installation,email,jti:randomUUID(),iat:now,exp:now+300,action,namespace:'zendesk',maxBytes:2*1024*1024,maxChunks:32,maxRecords:5000,...changes})).toString('base64url'),signed=header+'.'+body
   return signed+'.'+Buffer.from(await webcrypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},signer,Buffer.from(signed))).toString('base64url')
@@ -154,9 +156,52 @@ export async function zendeskDoorJourney(){
   assert.equal(repeatPlan.counts.duplicates,1)
   assert.equal(repeatPlan.counts.rejected,0)
   assert.equal(repeatPlan.counts.effects,1)
+  await businessAgentMove(clean,keys.privateKey,actor.projectId)
  }finally{await clean.close()}
  const catalogue=JSON.parse(await readFile('importers.json','utf8'));validateSchema(catalogue,JSON.parse(await readFile('src/modules/import-kit/schema/importers.schema.json','utf8')));const row=catalogue.importers.find(row=>row.incumbent==='Zendesk'&&row.product==='HappyToHelp');assert.ok(row);assert.ok(catalogue.importers.some(row=>row.incumbent==='HappyToHelp'&&row.product==='HappyToHelp'));assert.equal(row.incumbent,'Zendesk');assert.equal(row.product,'HappyToHelp');assert.equal(row.status,'documented format');assert.equal(row.evidence.validation,'synthetic-only');assert.equal(row.evidence.realExport,'not-supplied')
  const evidence=await readFile(row.evidence.link.replace(/^evidence:/,''));assert.equal(evidence.length,row.evidence.size);assert.equal(sha(evidence),row.evidence.sha256);assert.equal(sha(await readFile(row.evidence.sourcePath)),row.evidence.sourceSha256)
+}
+
+export async function businessAgentMove(h,privateKey,projectId,appOrigin=origin){
+ const business='synthetic-hh-business',sub=randomUUID(),scope='happytohelp.import',iat=seconds()
+ const context={origin:appOrigin,signer:{issuer,installationId:installation,kid:'current',privateKey},person:{email,sub},business,agentId:randomUUID(),consent:randomUUID(),seq:0,revision:0,surface:{specialist:'support agent',tools:[{scope}]}}
+ const settings=await signJws(privateKey,'current','rer-business-settings+jwt',{v:1,iss:issuer,aud:appOrigin,sub:installation,business,email,owner_id:sub,jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})
+ await h.call('/api/rer/business-settings',json({settings}))
+ const {policy}=await policyEnvelope(context,autonomousPolicy())
+ await h.call('/api/rer/agent-policy',json({policy}))
+ const outbound=h.outbound
+ let bearer=await accessToken(context)
+ const vendor='helpscout',bytes=Buffer.from(JSON.stringify(helpScoutCustomer(9811,'synthetic-hh-agent-import@example.test'))),hash=sha(bytes)
+ const upload={name:'customers.json',bundleSha256:hash,totalBytes:bytes.length,totalChunks:1,index:0,chunkSha256:hash,base64:bytes.toString('base64')}
+ const stage=(authorization,body=upload)=>h.raw('/api/rer/agent-import/uploads',{...json(body),headers:{'Content-Type':'application/json','X-Import-Vendor':vendor,Authorization:'Bearer '+authorization}})
+ assert.equal((await stage(await accessToken(context,{scope:'events:read'}))).response.status,403)
+ const staged=await stage(bearer);assert.equal(staged.response.status,200,JSON.stringify(staged.data));assert.equal(staged.data.complete,true)
+ const other=await accessToken({...context,agentId:randomUUID(),consent:randomUUID()})
+ const rpcRequest=(action,args,key,token=bearer)=>h.raw('/mcp',{...json({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:`happytohelp.import.${action}`,arguments:{vendor,idempotency_key:key,...args}}}),headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18',Authorization:'Bearer '+token}})
+ const rpc=async(action,args,key=randomUUID())=>{
+  const wire=await rpcRequest(action,args,key)
+  assert.equal(wire.response.status,200,JSON.stringify(wire.data))
+  assert.equal(wire.data.result.isError,false,JSON.stringify(wire.data))
+  return wire.data.result.structuredContent
+ }
+ const contacts=async()=>Number((await h.db.prepare('SELECT count(*) n FROM contacts WHERE project_id=? AND email=?').bind(projectId,'synthetic-hh-agent-import@example.test').first()).n)
+ const preview=await rpc('plan',{uploadId:staged.data.uploadId});assert.equal(preview.bundleSha256,hash);assert.equal(await contacts(),0)
+ for(const [action,args] of [['plan',{uploadId:staged.data.uploadId}],['status',{planId:preview.planId}]]){
+  const refused=await rpcRequest(action,args,randomUUID(),other)
+  assert.equal(refused.data.result._meta['com.runeditrun/error'].code,'not_found')
+ }
+ bearer=await accessToken({...context,consent:randomUUID()})
+ const applyArgs={planId:preview.planId,reviewedFingerprint:preview.fingerprint},key=randomUUID()
+ let completed=await rpc('apply',applyArgs,key)
+ for(let i=0;completed.job.state!=='completed'&&i<10;i++)completed=await rpc('apply',applyArgs)
+ assert.equal(completed.job.state,'completed');assert.equal(await contacts(),1)
+ assert.equal((await rpc('apply',applyArgs)).job.id,completed.job.id);assert.equal(await contacts(),1)
+ assert.equal((await rpc('status',{planId:preview.planId})).job.state,'completed')
+ let undone=await rpc('undo',{planId:preview.planId})
+ for(let i=0;undone.job.state!=='undone'&&i<10;i++)undone=await rpc('undo',{planId:preview.planId})
+ assert.equal(undone.job.state,'undone');assert.equal(await contacts(),0)
+ assert.ok(await h.db.prepare("SELECT 1 FROM agent_door_audit WHERE agent=? AND json_extract(row,'$.tool')='happytohelp.import.apply'").bind(context.agentId).first())
+ assert.equal(h.outbound,outbound)
 }
 
 // Only the JSON Schema vocabulary used by the vendored v1 catalogue. The schema

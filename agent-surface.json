@@ -574,6 +574,229 @@
       }
     },
     {
+      "name": "happytohelp.import.apply",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "access"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "reviewedFingerprint": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "vendor",
+          "planId",
+          "reviewedFingerprint"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      },
+      "sponsorEscalation": false
+    },
+    {
+      "name": "happytohelp.import.plan",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          },
+          "uploadId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "vendor",
+          "uploadId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.status",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "vendor",
+          "planId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.undo",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "destructive"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          },
+          "planId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "vendor",
+          "planId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.upload",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "sensitive"
+      ],
+      "clauses": [
+        "MOVE-IN-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "uploadId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "bundleSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "totalBytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2097152
+          },
+          "totalChunks": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 32
+          },
+          "chunkSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "base64": {
+            "type": "string",
+            "maxLength": 87384
+          }
+        },
+        "required": [
+          "vendor",
+          "name",
+          "bundleSha256",
+          "totalBytes",
+          "totalChunks",
+          "index",
+          "chunkSha256",
+          "base64"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "happytohelp.integrations.read",
       "scope": "happytohelp.integrations.read",
       "readOnly": true,
@@ -943,13 +1166,6 @@
         "IDENTITY-002"
       ],
       "reason": "installation"
-    },
-    {
-      "clauses": [
-        "MOVE-IN-001",
-        "MIGRATION-001"
-      ],
-      "reason": "import-door"
     },
     {
       "clauses": [
@@ -1620,6 +1836,123 @@
           }
         }
       ]
+    },
+    {
+      "id": "import-upload",
+      "tool": "happytohelp.import.upload",
+      "args": {
+        "vendor": "zendesk",
+        "name": "export.json",
+        "bundleSha256": {
+          "$fixture": "moveIn",
+          "pointer": "/bundleSha256"
+        },
+        "totalBytes": {
+          "$fixture": "moveIn",
+          "pointer": "/totalBytes"
+        },
+        "totalChunks": 1,
+        "index": 0,
+        "chunkSha256": {
+          "$fixture": "moveIn",
+          "pointer": "/bundleSha256"
+        },
+        "base64": {
+          "$fixture": "moveIn",
+          "pointer": "/base64"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "support export chunk"
+          }
+        }
+      ]
+    },
+    {
+      "id": "import-plan",
+      "tool": "happytohelp.import.plan",
+      "args": {
+        "vendor": "zendesk",
+        "uploadId": {
+          "$from": "import-upload",
+          "pointer": "/uploadId"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "support export review"
+          }
+        }
+      ]
+    },
+    {
+      "id": "import-apply",
+      "tool": "happytohelp.import.apply",
+      "args": {
+        "vendor": "zendesk",
+        "planId": {
+          "$from": "import-plan",
+          "pointer": "/planId"
+        },
+        "reviewedFingerprint": {
+          "$from": "import-plan",
+          "pointer": "/fingerprint"
+        }
+      },
+      "expect": [
+        {
+          "class": "access",
+          "facts": {
+            "measure": 1,
+            "direction": "widens"
+          }
+        }
+      ]
+    },
+    {
+      "id": "import-status",
+      "tool": "happytohelp.import.status",
+      "args": {
+        "vendor": "zendesk",
+        "planId": {
+          "$from": "import-plan",
+          "pointer": "/planId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "import-undo",
+      "tool": "happytohelp.import.undo",
+      "args": {
+        "vendor": "zendesk",
+        "planId": {
+          "$from": "import-plan",
+          "pointer": "/planId"
+        }
+      },
+      "expect": [
+        {
+          "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ],
   "verification": {
@@ -1627,7 +1960,10 @@
       "tokenField": "H2H_SETUP_TOKEN",
       "emailField": "H2H_SETUP_OWNER_EMAIL",
       "bindings": {
-        "RER_INSTALLATION_ID": "installationId"
+        "RER_INSTALLATION_ID": "installationId",
+        "RER_IMPORT_DOOR": {
+          "module": "tests/helpers/agent-door/import-door-binding.mjs"
+        }
       },
       "initializer": "tests/helpers/agent-door/initialize-owner.mjs"
     },
@@ -1646,6 +1982,7 @@
     },
     "fixtures": {
       "module": "tests/helpers/agent-door/support-phase-fixtures.mjs"
-    }
+    },
+    "journey": "tests/helpers/agent-door/import-journey.mjs"
   }
 }

@@ -19,6 +19,17 @@ export async function prepareHelpScout({projectId,source,tagIds}:MappingInput):P
   for(const issue of auditShape('helpscout',record.kind,p).issues){omissions.push(shapeReason(issue));source.diagnostics.push({severity:'warning',code:issue.code,message:shapeReason(issue),kind:record.kind,sourceId:record.sourceId,location:{...record.location,pointer:`${record.location.pointer??''}${issue.path}`}})}
   try{
    if(listIssues.has(key))throw new Error(listIssues.get(key))
+   if(kind==='user'){
+    // The user list includes pending invitations. Even a last visit only proves
+    // historical use; this response does not include effective inbox grants.
+    let held='helpscout_staff_access_unproven'
+    if(p.type!=='user'||!['owner','admin','user','light user'].includes(p.role))held='helpscout_staff_type_unrepresentable'
+    else if(p.lastVisit==null)held='helpscout_staff_invitation_unproven'
+    ;(result.heldBack??=new Map()).set(key,held)
+    result.effects.set(key,[])
+    result.omissions.set(key,[...omissions,held])
+    continue
+   }
    if(kind==='tag-name'){kind='tag';target=tagIds.get(record.sourceId)??id('tag',record.sourceId);if(tagIds.has(record.sourceId)){result.effects.set(key,[]);result.omissions.set(key,['existing_workspace_tag_reused']);continue}tables.workspace_tags=[{id:target,project_id:projectId,name:p.name,normalized_name:record.sourceId}]}
    else if(kind==='contact'){const customer=helpScoutCustomer(p);tables.contacts=[{id:target,project_id:projectId,name:customer.name,email:customer.email,external_id:`import:helpscout:${record.sourceId}`,created_at:customer.created,is_verified:0,metadata_json:JSON.stringify({imported_tags:[]})}];tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]}
    else if(kind==='conversation'){

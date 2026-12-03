@@ -1,11 +1,11 @@
-# HappyToHelp 0.4.60
+# HappyToHelp 0.4.61
 
-A new company's first HappyToHelp setup now finishes from its own answers, and the owner can sign in without mail on any Cloudflare account.
+The company’s agent can move Zendesk and Help Scout support history using its Business installation credential.
 
-- **Hosted sign-in without mail on a new account.** `scripts/hosted-signin.mjs` now sends each D1 statement as a single query, which every Cloudflare account accepts. On a new company's account it used to fail with `provider-http-400` (D1 7500, "No SQL statements were provided") and issue no sign-in link.
-- **Setup finished from the company's answers.** A hosted deploy carries setup's website, workspace name, owner name, brand colour and chat greeting to the live copy, so the first workspace is named from them and allows the chat widget on the company's website, instead of coming up as "My workspace" on its workers.dev address. A first owner set up by the company's signed Business enters without a separate first sign-in.
-- **Settings shows the website.** The first workspace stores setup's website, so Settings' Website field is filled in.
+- Stage the export, review its source counts and omissions, apply the reviewed fingerprint, repeat safely and undo from the same agent identity.
+- Zendesk Full JSON ZIP and NDJSON retain supported ticket history, private notes, organizations and customer status. A standard active staff member with a verified source identity and supported permissions carries their workspace access. Suspended, inactive and unproven staff stay held. The import sends no invitations or messages.
+- Help Scout accepts Inbox and Docs API responses, including standard thread page links. Staff whose account status or inbox access cannot be established appear as held.
 
-Update from v0.4.59 without resetting: the update adds no D1 or Wrangler migration and changes no Durable Object class or binding. From an earlier version, first follow the steps of each version between. Back up D1, R2, Durable Object state, private settings and installation encryption custody. Stop the old Worker before updating and retain native owners, memberships, permissions, support history, files, erasure fences and all applied migration identities. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.179. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. Run `rer deploy --dry-run` against the retained installation before deploying. An already claimed workspace keeps its name, website and settings: setup's answers are read only by the first owner claim. To roll back this update, redeploy v0.4.59; no data change needs undoing.
+Update from v0.4.60 without resetting. This update adds no D1 or Wrangler migration and changes no Durable Object class or binding. Back up D1, R2, Durable Object state, settings and installation encryption custody. Use Node 22.20.0, pnpm 10.12.4 and rer 0.2.179. Keep Wrangler migration `v1` and the `CONVERSATIONS` binding. Run `rer deploy --dry-run` with the retained installation before deploying. To reverse an import, use its reviewed undo on this version before rolling back. To roll back the application, redeploy v0.4.60.
 
 _Run Edit Run fleet, 2026-12-03._

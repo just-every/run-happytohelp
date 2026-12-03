@@ -28,6 +28,9 @@ export async function uploadIdentities(project:string,vendor:Vendor,name:string,
    // Help Scout user and customer IDs are separate provider identity spaces.
    const prefix=vendor==='helpscout'&&['user','team','system_user'].includes(person.type)?`staff:${person.type}:`:'',source=ref(person.id,prefix)
    if(typeof person.email==='string'&&person.email.trim()){const email=digest('email',person.email.trim().toLowerCase());add(source?.hash??email,email)}
+   if(vendor==='helpscout'&&prefix&&Array.isArray(person.alternateEmails))for(const address of person.alternateEmails){
+    if(typeof address==='string'&&address.trim()){const email=digest('email',address.trim().toLowerCase());add(source?.hash??email,email)}
+   }
    if(typeof person.external_id==='string'&&person.external_id){const external=digest('external',person.external_id);add(source?.hash??external,external)}
    if(source)add(source.hash,digest('external',`import:${vendor}:${source.value}`))
   }

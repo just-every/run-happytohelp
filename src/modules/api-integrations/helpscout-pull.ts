@@ -30,7 +30,7 @@ export async function pullScout(env:Env,who:Issuer,headers:Headers,execution:Par
     if(!Number.isSafeInteger(customerId)||customerId<1||detail.data.id!==item.id||String(detail.data.mailboxId)!==row.mailbox_id)throw new ScoutError('response_invalid')
     const customer=await client.get('/v2/customers/'+customerId,token),parts=[customer.raw,detail.raw],threadSeen=new Set<string>()
     let threadPath='/v2/conversations/'+item.id+'/threads'
-    while(threadPath){if(threadSeen.has(threadPath))throw new ScoutError('pagination_invalid');threadSeen.add(threadPath);const threads=await client.get(threadPath,token);parts.push(threads.raw);threadPath=next(threads.data,'/v2/conversations/'+item.id+'/threads')}
+    while(threadPath){if(threadSeen.has(threadPath))throw new ScoutError('pagination_invalid');threadSeen.add(threadPath);const threads=await client.get(threadPath,token);parts.push(threads.raw);threadPath=next(threads.data,'/v2/conversations/'+item.id+'/threads',true)}
     // Recheck both connection generation and reviewer before entering immutable import custody.
     if(!await env.DB.prepare(`SELECT 1 FROM helpscout_connections WHERE project_id=? AND revision=? AND claim=? AND secret_ciphertext IS NOT NULL AND EXISTS(${guard.sql})`).bind(project,row.revision,claim,...guard.params).first())throw new ScoutError('authority_changed')
     const result=await moveInRoutes.fetch(new Request('https://import.internal/projects/'+encodeURIComponent(project)+'/imports?vendor=helpscout',{method:'POST',headers:{Authorization:headers.get('Authorization')??'',Cookie:headers.get('Cookie')??'','Content-Type':'application/json','X-Import-Filename':'helpscout-sync.json'},body:'['+parts.join(',')+']'}),env,execution)
@@ -52,8 +52,8 @@ export async function pullScout(env:Env,who:Issuer,headers:Headers,execution:Par
   return {runs,skips:Array.from({length:skipped},()=>({reason:'erased_identity_match'})),skipped_erased:skipped,cursor:nextPage?row.cursor:start,has_more:!!nextPage,review_required:true}
  }catch(error){const code=error instanceof ScoutError?error.code:'pull_failed';await env.DB.prepare('UPDATE helpscout_connections SET error_class=?,claim=NULL,claim_until=NULL WHERE project_id=? AND revision=? AND claim=?').bind(code,project,row.revision,claim).run();throw new ScoutError(code)}
 }
-function next(data:any,path:string):string{
+function next(data:any,path:string,allowTrailingSlash=false):string{
  const link=data._links?.next?.href
  if(link===undefined)return ''
- try{const url=new URL(link);if(url.origin!=='https://api.helpscout.net'||url.pathname!==path||url.username||url.password)throw Error();return url.href}catch{throw new ScoutError('pagination_invalid')}
+ try{const url=new URL(link);if(url.origin!=='https://api.helpscout.net'||(url.pathname!==path&&!(allowTrailingSlash&&url.pathname===path+'/'))||url.username||url.password)throw Error();return url.href}catch{throw new ScoutError('pagination_invalid')}
 }

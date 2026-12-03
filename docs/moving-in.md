@@ -1,10 +1,10 @@
 # Move in your support history
 
-Open **Settings → Move in existing support history**, or use the optional **Move in** link on the Setup page. A workspace owner or admin uploads and reviews each import. Its original files, plan and report are private to that reviewer in that workspace.
+Open **Settings → Move in existing support history**, or use the optional **Move in** link on the Setup page. A workspace owner or admin can use this page. The company’s Business agent can also move Zendesk or Help Scout history through its own installation credential. Original files, plans and reports are private to the installation.
 
 Choose the format, follow the steps the page shows for it, upload the file, and wait for **Ready for review**. The review appears on the page straight away: how many records will be imported, which records **need fixing** first (with the file, line and reason), and what is **imported with notes**, such as fields that stay in your original file. **Approve and import** appears only when the file has something to import. Processing continues in bounded background batches. The report links to imported conversations, contacts, saved replies and articles. If processing stops, resolve the reported issue and choose **Resume import**; committed progress is retained. An import is finished when its own row under **Your imports** reads `<file> — Complete` (a space, an em dash and a space between them); while it runs the row reads `<file> — Importing`. The reviewer must still have a current owner/admin session and membership when a batch executes.
 
-An import is inert: it does not send mail or widget messages, run AI, assign staff, activate staff access, or send notifications. Imported contacts are unverified and have no automation consent. Historical staff are retained as source authors only. Conversations solved or closed in the source land **closed**; their closing time is the source's own when the export records one, otherwise the source's last update, and the review says which. Assignment is not activated. Imported messages are history, so they never count as unread. Imported history is excluded from Reports.
+An import sends no invitations, mail, widget messages or notifications. It runs no AI and grants no automation consent. Source staff keep their authorship. Supported Zendesk staff with proven active access can also become workspace members. Held staff get no account or access, and existing accounts and permissions are preserved. The move creates no sign-in session. Conversations solved or closed in the source land **closed**; their closing time is the source's own when the export records one, otherwise the source's last update, and the review says which. Assignment is not activated. Imported messages are history, so they never count as unread. Imported history is excluded from Reports.
 
 ## Move from an older HappyToHelp workspace
 
@@ -33,11 +33,11 @@ notes are still private. Keep your original export until you finish checking.
 
 Hosted imports require the Workers Paid D1 query budget. D1 Free permits only 50 queries per invocation and is not supported by this importer. Local trials use the local runtime. The importer enforces at most 1,000 statements per invocation, 100 bound values and 100 KB SQL per statement, and 2 MB values/parameter payloads. See the [D1 platform limits](https://developers.cloudflare.com/d1/platform/limits/); D1 also bounds query/batch duration at 30 seconds.
 
-Uploads are limited to 2 MiB, with at most 2 MiB of expanded source bytes, 64 ZIP entries, 5,000 source and derived-tag records and 128 KiB per record. ZIP is a packaging option for supported files. It is not a claim that either vendor's export service produces ZIP. Split larger exports into smaller complete batches, each including the contacts needed by its conversations. Keep the source files until you have checked the report.
+Uploads are limited to 2 MiB, with at most 2 MiB of expanded source bytes, 64 ZIP entries, 5,000 source and derived-tag records and 128 KiB per record. Zendesk Admin Center delivers ZIP archives directly. Help Scout supplies JSON API responses that can also be uploaded as a ZIP. Split larger exports into smaller complete batches, each including the contacts needed by its conversations. Keep the source files until you have checked the report.
 
 Planning reads only candidate native identities and complete related target bundles. A persisted email index preserves Unicode comparisons and reconciles at most 100 changed native contacts per background turn; unrelated workspace history is not accumulated in memory. A native target larger than 512 KiB, or combined native candidates larger than 8 MiB, is reported as a review-size conflict before its content is loaded. Parsing indexes structural source offsets and physical lines once per file, then stages at most 100 records per batch from those saved positions. Archive extraction stages at most 20 entries per batch. One immutable review covers the whole import. Internally, reviewed plans contain at most twenty source records, 512 KiB of estimated decision material and 1 MiB of serialized plan data; an individual decision beyond that bound is refused. Large conversation bundles get a plan of their own; any record needing more than 750 native SQL writes is rejected during review with its source location. A review supports at most 300 internal plans; a larger expansion is refused before approval. Application and undo process at most twenty source records or target bundles per batch, with an additional whole-invocation D1 statement cap. Durable child journals apply in dependency order and undo in reverse order while the report shows global progress. Original uploads and extracted source bytes are retained in private object storage. The global review binds the exact original upload and parsed files by private object key, size and digest; every apply/undo invocation verifies those bytes again. Each smaller Base journal retains its reviewed decisions, source digests and provenance, and explicitly marks original bytes unavailable within that child journal. Exact bytes live in the private group custody, not duplicated in every child journal. Erasure fences the entire group before removing all child journals and source objects.
 
-Unsupported records and fields are reported rather than turned into guessed data. Attachment metadata stays in the original unless explicitly supplied Freshdesk or offline Zendesk bytes pass the checks below. Intercom and Help Scout do not yet attach bytes to native messages. Automation, assignment rules, external actions, company and segment rules, and unsupported conversation parts are not activated. Inspect the report's source filename, physical line and JSON pointer to locate a problem. Invalid JSON, duplicate JSON members (including equivalent escaped names), invalid UTF-8, excessive nesting, oversized records, excess source positions and exhausted identity work budgets refuse the entire upload before private R2 and D1 custody or native effects. The refusal gives the source file, physical line, JSON path and reason. Every ZIP member is checked first, including directories and later extraction batches; no partial upload is retained. An export with no source records is refused after the complete bounded scan. Blank files, supported empty record lists and empty stored or deflated directories can accompany actual records, including records in later archive batches. Directories must first pass header, empty-body and checksum validation. Unsupported record kinds still count as source records and reach the reasoned plan. ZIP32 stored or deflated members and checked 32-bit data descriptors are supported. Opaque archive comments or extra fields, undeclared bytes, encrypted, multidisk or ZIP64 members and unsupported compression are refused; repackage the source files without that metadata. Correct the export and upload again. Valid JSON with unsupported kinds or mapping errors still reaches the reasoned plan; those decisions have no fabricated source ID or native effect. Input counts include repeated records and derived tags; per-kind counts describe distinct identified decisions plus invalid positions. The progress total counts only identified source decisions.
+Unsupported records and fields are reported rather than turned into guessed data. Attachment metadata stays in the original unless explicitly supplied Freshdesk or offline Zendesk bytes pass the checks below. Intercom and Help Scout do not yet attach bytes to native messages. Automation, assignment rules, external actions, company and segment rules, and unsupported conversation parts are not activated. Inspect the report's source filename, physical line and JSON pointer to locate a problem. Invalid JSON, duplicate JSON members (including equivalent escaped names), invalid UTF-8, excessive nesting, oversized records, excess source positions and exhausted identity work budgets refuse the entire upload before private R2 and D1 custody or native effects. The refusal gives the source file, physical line, JSON path and reason. Every ZIP member is checked first, including directories and later extraction batches; no partial upload is retained. An export with no source records is refused after the complete bounded scan. Blank files, supported empty record lists and empty stored or deflated directories can accompany actual records, including records in later archive batches. Directories must first pass header, empty-body and checksum validation. Unsupported record kinds still count as source records and reach the reasoned plan. ZIP32 stored or deflated members and checked 32-bit data descriptors are supported. Standard Info-ZIP timestamp and Unix ownership fields are checked and accepted. Other opaque ZIP metadata, undeclared bytes, encrypted, multidisk or ZIP64 members and unsupported compression are refused. Correct the export and upload again. Valid JSON with unsupported kinds or mapping errors still reaches the reasoned plan; those decisions have no fabricated source ID or native effect. Input counts include repeated records and derived tags; per-kind counts describe distinct identified decisions plus invalid positions. The progress total counts only identified source decisions.
 
 ## Zendesk
 
@@ -49,12 +49,12 @@ Written by Run Edit Run fleet, 2026-11-17. This field ledger describes a wholly 
 
 Zendesk Admin Center offers **JSON, CSV and XML** exports in a ZIP. Its JSON files contain newline-delimited singular records such as `{"ticket":{...}}`; the official guide also documents `{"tickets":[{"ticket":{...}}]}`. Move in accepts those layouts, arrays of singular wrappers, and API JSON collections such as `{"users":[{...}],"next_page":null}`, including pretty-printed files. Existing JSONL/NDJSON keeps working. CSV and XML are not accepted. CSV lacks comments and descriptions and uses the account timezone; do not rename it to JSON.
 
-The API returns tickets without their conversation. Gather every comments page and the referenced users, and use the local packer below to bind comments/audits to their ticket IDs. A bare API ticket with no comments is refused; its description is never substituted for the missing conversation. The admin export itself can omit comments for tickets over 1 MB. These also need complete comment files. Current per-upload and per-record limits still apply; split at whole-ticket boundaries. File import does not retrieve another page or download any URL. API list pagination describes only the supplied page, so gather all pages before moving. Macros, rules, forms, views, SLA policies, identities and Help Center content are separate API objects; the Admin Center JSON export is not a full backup of those features.
+The API returns tickets without their conversation. Gather every comments page and the referenced users, and use the local packer below to bind comments/audits to their ticket IDs. A bare API ticket with no comments is refused; its description is never substituted for the missing conversation. For tickets over 1 MB, the export can include a separate `MaximumCommentsSizeExceeded` report. It is listed at its source location and does not conflict with the ticket row. Supply complete comments before moving those tickets. Current per-upload and per-record limits still apply; split at whole-ticket boundaries. File import does not retrieve another page or download any URL. API list pagination describes only the supplied page, so gather all pages before moving. Macros, rules, forms, views, SLA policies, identities and Help Center content are separate API objects; the Admin Center JSON export is not a full backup of those features.
 
 Before approving, review these losses:
 
-- **People:** customers keep their name, email, phone, locale and recognized IANA timezone. Suspended and deleted customers arrive blocked. A verified source address can identify the imported contact on a later ordinary portal sign-in when the person proves possession of that same mailbox. Move in sends no challenge or invitation. Alternate identities, custom user fields and notes remain in the original. The review lists historical staff names, roles and states. Only existing workspace members can hold an assignment.
-- **Ticket collaboration and outcomes:** Include each referenced group with its original `is_public` value. Only an explicitly public group and its tickets can move. Private, missing and ambiguous group visibility is reported per record. Connect Zendesk reads group visibility with each incremental ticket page before fetching comments. When a separate satisfaction ratings list is supplied, a unique rating for the same ticket and requester carries its original timestamps. Conflicting feedback stays in the original. The imported-history panel shows the supplied Zendesk satisfaction score and comment. CCs, ticket followers, custom status labels, form/brand links, problem/follow-up and merge relationships stay in the original. Explicit merge comments survive in the two historical tickets.
+- **People:** customers keep their name, email, phone, locale and recognized IANA timezone. Suspended and deleted customers arrive blocked. A verified source address can identify the imported contact on a later ordinary portal sign-in when the person proves possession of that same mailbox. Move in sends no challenge or invitation. Alternate identities, custom user fields and notes remain in the original. The review lists source staff roles, states and whether access carries or is held. A standard active agent or admin needs a matching verified email identity, and a group-scoped role needs its explicit group memberships and group visibility. Custom, light, shared and assignment-only roles are held when their permissions cannot be represented. Importing staff does not activate their old per-ticket assignments.
+- **Ticket collaboration and outcomes:** Include each referenced group with its original `is_public` value. Only an explicitly public group and its tickets can move. An imported staff member keeps supported group memberships and group-scoped ticket visibility. Private, missing and ambiguous group visibility is reported per record. Connect Zendesk reads group visibility with each incremental ticket page before fetching comments. When a separate satisfaction ratings list is supplied, a unique rating for the same ticket and requester carries its original timestamps. Conflicting feedback stays in the original. The imported-history panel shows the supplied Zendesk satisfaction score and comment. CCs, ticket followers, custom status labels, form/brand links, problem/follow-up and merge relationships stay in the original. Explicit merge comments survive in the two historical tickets.
 - **Files and conversation presentation:** local supplied bytes are verified and kept with their message or private note. URL-only files remain missing bytes. Download URLs are removed by packing. Comment metadata, voice recording/call controls and HTML presentation are not recreated; supplied voice/chat transcript text comes across as ordinary historical messages.
 - **Configuration:** unsupported field types (partial credit card, lookup and multi-lookup), extra company memberships, group memberships/default routing, view columns/grouping, source access restrictions and unsupported rule/macro semantics do not become working settings. Numeric field strings become numbers only under a numeric definition and within native precision; unsafe values refuse the ticket. Rules arrive as drafts, forms disabled, views personal. SLA policies need an explicitly reviewed calendar and stay inactive when supported.
 - **Knowledge and historical reporting:** put category, section, article and article translation API pages in the same ZIP as the account export. Categories and nested sections preserve ancestry, descriptions and positions. An ancestor appears publicly only when it has a published article with a public audience. Restricted content stays out. Published and draft translations follow their parent and locale. Outdated translations arrive in draft. Configure the destination Help Center languages before importing. Category and section translations, article labels, source author attribution and legacy URLs stay in the original. Historical ratings and SLA events remain outside native surveys and Reports.
@@ -78,7 +78,7 @@ The table lists **every field path present in the synthetic source**, including 
 | user | `notes` | Dropped | Source custody only; no native profile field or permission is set | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `organization_id` | Changed | contact_companies: default organization only, no portal entitlement | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `phone` | Kept | contacts.metadata_json.phone, the existing contact phone field; AFTER.json contacts | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
-| user | `role` | Changed | End users become contacts; agents/admins remain historical authors without logins | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
+| user | `role` | Changed | End users become contacts; supported active agents/admins can become members with their source access; other staff stay historical authors | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `shared_phone_number` | Dropped | Source custody only; no native profile field or permission is set | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `suspended` | Changed | True blocks the historical contact in native access and outbound selection. | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `tags[]` | Kept | contacts.metadata_json.imported_tags | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
@@ -90,7 +90,7 @@ The table lists **every field path present in the synthetic source**, including 
 | user | `user_fields.renewal_date` | Dropped | Source custody only; no native profile field or permission is set | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `user_fields.seats` | Dropped | Source custody only; no native profile field or permission is set | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
 | user | `verified` | Changed | Only exact source-confirmed mailbox association and eligible follows. No session is created. | Move in review: user/source ID, source location and omissions; native query receipt where a target exists |
-| ticket | `assignee_id` | Changed | Source ownership kept for review. Assignee binds only on a unique current-member email match; groups need explicit ownership approval. No source membership/access is created | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
+| ticket | `assignee_id` | Changed | Source ownership is kept for review. An assignee binds on a unique existing-member email match. Group visibility stays scoped to supported public groups. | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `brand_id` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `collaborator_ids[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `comments[].attachments[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
@@ -123,7 +123,7 @@ The table lists **every field path present in the synthetic source**, including 
 | ticket | `external_id` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `follower_ids[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `followup_ids[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
-| ticket | `group_id` | Changed | Source ownership kept for review. Assignee binds only on a unique current-member email match; groups need explicit ownership approval. No source membership/access is created | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
+| ticket | `group_id` | Changed | A supported group with carried memberships is linked to its imported conversations. Other source routing stays in the review. | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `id` | Changed | move_in_conversations.source_id; stable native conversation ID | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `organization_id` | Changed | The private ticket history shows the original Zendesk organization ID. Native company access follows the requester’s approved memberships. | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `priority` | Kept | conversations: same instants and priority; AFTER.json native tickets | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
@@ -186,12 +186,12 @@ The table lists **every field path present in the synthetic source**, including 
 | group | `is_public` | Changed | Only explicitly public groups and their tickets are eligible | Move in review: group/source ID, source location and omissions; native query receipt where a target exists |
 | group | `name` | Kept | ticket_groups; no memberships, default routing or access created | Move in review: group/source ID, source location and omissions; native query receipt where a target exists |
 | group | `updated_at` | Kept | ticket_groups; no memberships, default routing or access created | Move in review: group/source ID, source location and omissions; native query receipt where a target exists |
-| group_membership | `created_at` | Dropped | Whole staff membership stays in private original; never grants staff access | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
-| group_membership | `default` | Dropped | Whole staff membership stays in private original; never grants staff access | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
-| group_membership | `group_id` | Dropped | Whole staff membership stays in private original; never grants staff access | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
+| group_membership | `created_at` | Dropped | Edge timestamps and default routing stay in the original | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
+| group_membership | `default` | Dropped | Edge timestamps and default routing stay in the original | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
+| group_membership | `group_id` | Changed | A verified eligible member joins the matching public group | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
 | group_membership | `id` | Changed | Source identity and private original; native target exists only if the whole record maps | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
-| group_membership | `updated_at` | Dropped | Whole staff membership stays in private original; never grants staff access | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
-| group_membership | `user_id` | Dropped | Whole staff membership stays in private original; never grants staff access | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
+| group_membership | `updated_at` | Dropped | Edge timestamps and default routing stay in the original | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
+| group_membership | `user_id` | Changed | A verified eligible member joins the matching public group | Move in review: group_membership/source ID, source location and omissions; native query receipt where a target exists |
 | ticket_field | `active` | Changed | Inactive or noneditable definitions are refused | Move in review: ticket_field/source ID, source location and omissions; native query receipt where a target exists |
 | ticket_field | `agent_can_edit` | Changed | Inactive or noneditable definitions are refused | Move in review: ticket_field/source ID, source location and omissions; native query receipt where a target exists |
 | ticket_field | `created_at` | Dropped | Source custody only; native field presentation, defaults and tag side effects require review | Move in review: ticket_field/source ID, source location and omissions; native query receipt where a target exists |
@@ -339,22 +339,40 @@ The table lists **every field path present in the synthetic source**, including 
 
 Format references: [Zendesk account exports](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-ticket-user-or-organization-data-from-your-account), [Tickets](https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/), [Ticket comments](https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_comments/), [Ticket fields](https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_fields/), [User identities](https://developer.zendesk.com/api-reference/ticketing/users/user_identities/), [Organization memberships](https://developer.zendesk.com/api-reference/ticketing/organizations/organization_memberships/). The evidence report lists all object references consulted.
 
-### Move an offline Zendesk workspace with a local agent
+### Move an offline workspace with the company’s agent
 
-Run from a started `rer dev` checkout. The command signs in through the checkout’s local owner entry, uses **Move in**, waits for its own import row and prints a JSON receipt. Each affected source ID has its rejection or omission reasons. Keep the receipt private. For an installation with data, stop dev and take a restore point with `rer export --output BACKUP.rer` before the move. Start dev again before reviewing.
-
-```sh
-pnpm --silent run move-in workspace.zip > review.json
-pnpm --silent run move-in workspace.zip --apply "$(jq -r .fingerprint review.json)" > receipt.json
-```
-
-Review writes no customer records. Apply accepts only the fingerprint the first command reviewed. Repeating the same file returns the completed import. A native edit or changed source in a repackaged export goes through conflict review. Earlier completed imports retain their original mapping. Check the original receipt before planning a corrective import.
-
-The committed Lantern Wharf fixture combines one Admin Center JSON export with API list responses. It contains 120 customers, eight staff, six organizations, three groups, 150 tickets, 450 comments and one repeated ticket. The ZIP root should contain the files directly. To rehearse with it:
+Use the Business-issued agent access token for this installation with the
+`happytohelp.import` scope. Save the token in a private file that only you can
+read. Point `H2H_AGENT_TOKEN_FILE` at that file and `H2H_AGENT_ORIGIN` at the
+installation origin. The command reads the token file again on every request,
+so the Business can renew it during a larger import. With the company’s standing
+approval, the same agent stages, reviews, applies and can reverse the move.
 
 ```sh
-(cd tests/fixtures/zendesk/lantern-wharf && zip -Xq "$HOME/lantern-wharf.zip" *.json *.ndjson)
+pnpm --silent run move-in --vendor zendesk review export.zip
+pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
+pnpm --silent run move-in --vendor zendesk status PLAN_ID
+pnpm --silent run move-in --vendor zendesk undo PLAN_ID
 ```
+
+Use `helpscout` with its Inbox or Docs API responses. Review prints the plan ID,
+source counts, omissions and reviewed fingerprint. Apply takes that exact
+fingerprint. Reviewing identical bytes again returns the same completed plan.
+An undo keeps later native edits by refusing a conflicting reversal. Take a
+private restore point before moving data into an installation that already has
+customers, and keep outputs and original files inside the company’s workspace.
+
+The Zendesk Admin Center ZIP uses NDJSON in each `.json` member. It contains the
+records exported for the selected entity. A full move needs the user and
+organization records referenced by the tickets, every comment, and the API
+records that establish group visibility and staff access. For API data, supply
+the original list responses for groups, group memberships and user identities,
+alongside the comments for each ticket. A ticket missing
+its required source records is held for that reason.
+
+The Lantern Wharf rehearsal below used the committed mixed Admin Center and
+API fixtures through the earlier owner UI. Its staff rows lack the verified
+identity and permissions evidence needed to carry native access.
 
 #### Initial Lantern Wharf rehearsal, 2 December 2026
 
@@ -687,11 +705,11 @@ intended mailbox and `status=all`, retain every page and its scope, and include
 customer details with `_embedded.emails[].value`. One customer email is required
 for a native contact; additional emails are identity-indexed but an ambiguous
 native contact is rejected. Inline `primaryCustomer.email` alone is not a
-customer detail. Staff authors never create users, memberships or assignments.
+customer detail. The v2 users list includes pending invitations and does not establish effective permissions or inbox access. Supplied staff rows are shown as held, and historical staff authorship carries. The move sends no invitations.
 
 Each conversation requires every separate thread-list page with original
 `page.number`, `size`, `totalElements`, `totalPages`, and `_links.self.href` under
-`https://api.helpscout.net/v2/conversations/{id}/threads`. Intermediate pages need
+`https://api.helpscout.net/v2/conversations/{id}/threads` with or without a final slash. Intermediate pages need
 the correct `next` link; the terminal page must have no `next`. Page numbers,
 counts and distinct thread IDs must reconcile. The conversation's `threads`
 count reconciles **published non-note threads only**. It cannot prove note or
@@ -798,18 +816,19 @@ Business imports without an extra owner task. The claim's original live workspac
 is bound on the server. Ordinary self-host leaves the variable unset; hosting
 mode and a self-attested claim alone supply no authority. A genuinely linked,
 claimed self-host installation needs the same Business-authorized trust and flag.
-Actual Business linkage and platform-minted grants remain externally unqualified.
+The Business agent uses bearer-only file staging at
+`POST /api/rer/agent-import/uploads` or `happytohelp.import.upload`. The installed MCP tools
+`happytohelp.import.plan`, `happytohelp.import.apply`, `happytohelp.import.status`
+and `happytohelp.import.undo`. The upload is private import custody. The tools
+operate in the Business-linked workspace and enforce its current policy at
+commit. A policy configured to require a review still applies. An autonomous
+move uses the reviewed fingerprint under the company’s standing authority.
 
-Business uses Base's ES256, action-bound, single-use grants at
+The action-bound Base grant routes remain at
 `POST /api/rer/import/{uploads,plan,apply,status,reconcile,undo,cancel,archive,restore-check}`.
-Only `zendesk` is accepted. Upload one complete documented offline NDJSON or ZIP
-bundle inside the existing 2 MiB, 5,000-record and 128 KiB-per-ticket limits.
-The preview reports source counts by kind and the exact bundle digest and
-review fingerprint. Apply requires that reviewed fingerprint and Business's
-opaque agent-policy approval record. The approval does not represent an owner
-click. Imports retain historical messages and private notes, send nothing, grant
-historical staff no access, and stay excluded from Reports. Strict undo preserves
-native edits by refusing a conflicting reversal.
+Zendesk and Help Scout can use the same programmatic review and reversal limits
+as the UI. Imports remain excluded from Reports. The move does not reconnect a
+support channel or apply any draft automation.
 
 The claimed owner can read or POST `{enabled, revokedKids?}` to
 `/api/move-in/projects/:projectId/business-imports`. Admins and operators cannot

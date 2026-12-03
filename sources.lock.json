@@ -2057,7 +2057,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "29c0206f66c8155751403ea90993558e40f5a070e0ae08454cc43a6b43c47f8c",
+      "sha256": "e889ac411176978dab91ef12fab0c53cb944d964aaeb7d4844b9ede795ed9611",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "86b82f8fbed825e7649d283171702c4573cb4ea653975600648438a542c63285",
+      "sha256": "2780b7a27643cb46fe15baefef6c337235b0c8c88f2f5158d88fce43afbeffaa",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -2974,6 +2974,10 @@
     },
     "migrations/353_owner_mail_proof.sql": {
       "sha256": "679eebd8245947a3120b5c8c1835f52dcde409a78ce6f8fea89bde8b9d63ce7e",
+      "executable": false
+    },
+    "migrations/354_owner_mailboxes.sql": {
+      "sha256": "cad82a114ace59d73bb94ffe1d4bac61c3e689faf2a30a9e33ffc87cfc361462",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -4161,7 +4165,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "628badd6032e1db9fd8f1d664963b2caa14d3354463e00745e9e403b77584da3",
+      "sha256": "bb58999c32159fc36115061483f36119411354a2b2fb6e402d4facd343e22d1e",
       "executable": false
     },
     "scripts/installer/provider-preflight-summary.mjs": {
@@ -6189,7 +6193,7 @@
       "executable": false
     },
     "src/modules/identity/magic-link.ts": {
-      "sha256": "4573203532c711302959fe51afa3c9968588579f7de5bef884a8f80acdaf9e10",
+      "sha256": "4a2e5ed6f9329ca6371bd2bce5e21d6e4263a9c0263bea6c45e985e008e182ab",
       "executable": false
     },
     "src/modules/identity/mail-proof.ts": {
@@ -8889,7 +8893,7 @@
       "executable": false
     },
     "src/modules/management/member-erasure.ts": {
-      "sha256": "62e240cb592932b0d806fa14a565a47a547f72918d74b860a6bae1e9da7801be",
+      "sha256": "b775fb3f44a74bf1e5f9d8438787d6fff2d2b6c91e7e666ee9f515fbf608adbc",
       "executable": false
     },
     "src/modules/management/member-updates.ts": {

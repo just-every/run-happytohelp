@@ -1320,6 +1320,12 @@
       "name": "353_owner_mail_proof.sql",
       "sha256": "679eebd8245947a3120b5c8c1835f52dcde409a78ce6f8fea89bde8b9d63ce7e",
       "sql": "-- Base's deployment proof reserves each signed nonce once before sending.\nCREATE TABLE oa_limits (key TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "354_owner_mailboxes.sql",
+      "sha256": "cad82a114ace59d73bb94ffe1d4bac61c3e689faf2a30a9e33ffc87cfc361462",
+      "sql": "-- HappyToHelp uses native membership and workspace authority for the current\n-- owner. The operator projection keeps the candidate's identity and epoch.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,lower(o.email) AS email FROM h2h_first_owner o\n JOIN oa_owner_mailboxes m ON m.operator_id=o.id AND m.project_id=o.project_id;\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

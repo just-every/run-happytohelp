@@ -7,12 +7,17 @@ import type {PeopleAdapter,Person} from '../../vendor/agent-base/modules/agent-d
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
-export async function nativePerson(env:Env,id:string):Promise<Person|null>{
+/** Signed, applied Business settings bind the initial owner even before their first human sign-in. */
+export async function nativePerson(env:Env,id:string,allowBusinessOwner=true):Promise<Person|null>{
  const row=await env.DB.prepare(`SELECT u.id,u.email,u.name,m.role,ps.settings_json,
- (EXISTS(SELECT 1 FROM credentials credential WHERE credential.user_id=u.id) OR EXISTS(SELECT 1 FROM sessions session JOIN session_factors proof ON proof.token_hash=session.token_hash WHERE session.actor_id=u.id AND session.revoked_at IS NULL AND session.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))) admitted,
+ ((?=1 AND m.role='owner' AND b.owner_user_id=u.id AND EXISTS(
+   SELECT 1 FROM owner_setup o JOIN bs_settings bs ON bs.singleton=1
+   WHERE o.singleton=1 AND o.claim_id=u.id AND bs.stopped=0 AND bs.owner_id IS NOT NULL
+   AND json_extract(bs.document,'$.email')=u.email
+  )) OR EXISTS(SELECT 1 FROM credentials credential WHERE credential.user_id=u.id) OR EXISTS(SELECT 1 FROM sessions session JOIN session_factors proof ON proof.token_hash=session.token_hash WHERE session.actor_id=u.id AND session.revoked_at IS NULL AND session.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))) admitted,
  EXISTS(SELECT 1 FROM user_factors f WHERE f.user_id=u.id AND f.confirmed_at IS NOT NULL) has_factor
  FROM h2h_business_project b JOIN users u ON u.id=? JOIN memberships m ON m.project_id=b.project_id AND m.user_id=u.id JOIN projects p ON p.id=m.project_id
- LEFT JOIN project_settings ps ON ps.project_id=p.id WHERE b.singleton=1 AND json_extract(COALESCE(ps.settings_json,'{}'),'$.deleted_at') IS NULL AND json_extract(COALESCE(ps.settings_json,'{}'),'$.suspended_at') IS NULL`).bind(id).first<{id:string;email:string;name:string;role:string;settings_json:string|null;has_factor:number;admitted:number}>()
+ LEFT JOIN project_settings ps ON ps.project_id=p.id WHERE b.singleton=1 AND json_extract(COALESCE(ps.settings_json,'{}'),'$.deleted_at') IS NULL AND json_extract(COALESCE(ps.settings_json,'{}'),'$.suspended_at') IS NULL`).bind(Number(allowBusinessOwner),id).first<{id:string;email:string;name:string;role:string;settings_json:string|null;has_factor:number;admitted:number}>()
  if(!row||!row.admitted)return null
  const link=await linkedProject(env),access=await memberAccess(env.DB,link!.project_id,id)
  if(!access)return null
@@ -45,7 +50,7 @@ export function happyPeople(env:Env):PeopleAdapter {
    const rows=await env.DB.prepare("SELECT operator_id FROM bs_team WHERE business_id=? AND state<>'conflict'").bind(sub).all<{operator_id:string|null}>()
    return rows.results.length===1&&rows.results[0].operator_id?read(rows.results[0].operator_id):null
   },
-  async session(request){const actor=await nativeSession(env,request),link=await linkedProject(env);return actor&&link&&actor.projectId===link.project_id?read(actor.id):null},
+  async session(request){const actor=await nativeSession(env,request),link=await linkedProject(env);return actor&&link&&actor.projectId===link.project_id?nativePerson(env,actor.id,false):null},
   businessRole:person=>person.role==='owner'?'owner':person.role==='admin'?'editor':null,
   async businessMember(person){
    const link=await linkedProject(env),state=await env.DB.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1 AND stopped=0').first<{owner_id:string|null}>()

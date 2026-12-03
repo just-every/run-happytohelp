@@ -500,7 +500,7 @@ address and sign in as the owner. With outbound email enabled, choose **Email me
 a sign-in link** and open the message in that owner's mailbox. With
 `MAIL_PROVIDER=none`, use [Sign in without mail](#sign-in-without-mail) with the
 original owner's email; a native password already set also works. No sender
-repair or mail provider is needed for that command. Sign-in opens **Setup**.
+repair or mail provider is needed for that command. Sign-in opens **Inbox**.
 On the first deploy, pass the owner's display name with `--owner-name` if the
 checkout has no saved owner name. A `workers.dev` website defaults to **My workspace**.
 An explicitly chosen native workspace name takes precedence. You can set the

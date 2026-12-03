@@ -11,3 +11,9 @@ import {companyContentJourney,companyContactHostJourney} from '../helpers/first-
 test('first content opens the installation help center and preserves the owner’s edits across setups',companyContentJourney)
 import '../helpers/first-run/company-offers.mjs'
 test('the contact shortcut on a published help host selects the same workspace as its help center',companyContactHostJourney)
+
+import {companyInstall,hostedProfile,hostedProfileOwnerConflict,hostedProfileLoopback} from '../helpers/first-run/company-install.mjs'
+test('installation answers prepare customer chat and a signed Business agent can work before the native owner signs in',companyInstall)
+test('a hosted declaration carries saved company answers only for the same owner',hostedProfile)
+test('a hosted declaration uses the actual owner binding to scope saved company answers',hostedProfileOwnerConflict)
+test('a hosted declaration does not inherit a local widget address',hostedProfileLoopback)

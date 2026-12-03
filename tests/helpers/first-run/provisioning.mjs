@@ -34,7 +34,9 @@ export async function provisioningJourney(){
   throw new Error('Unexpected first-run provider '+url.hostname)
  }})
  try{
-  const owner=(await app.call('/api/identity/bootstrap',{body:{name:'Returns desk',ownerName:'Returns owner',email:'owner@owner.example',password:'synthetic-happytohelp-6',allowedOrigin:'https://owner.example',setupToken:'synthetic-happytohelp-1'},status:201})).data
+  const entry={email:'owner@owner.example',password:'synthetic-happytohelp-6',allowedOrigin:'https://owner.example',setupToken:'synthetic-happytohelp-1'}
+  await app.call('/api/identity/bootstrap',{body:{...entry,welcomeMessage:'x'.repeat(1001)},status:400})
+  const owner=(await app.call('/api/identity/bootstrap',{body:{name:'Returns desk',ownerName:'Returns owner',...entry,welcomeMessage:'Start your return here.'},status:201})).data
   const p=owner.projectId,token=owner.token,manage=`/api/management/projects/${p}`
   const get=async suffix=>(await app.call(manage+suffix,{token,status:200})).data.data
   const setup=async(suffix='',body)=>getSetup(suffix,body)
@@ -43,6 +45,9 @@ export async function provisioningJourney(){
   const settings=await get('/settings'),assistants=await get('/ais'),mailbox=await get('/email-settings')
   assert.equal(settings.name,'Returns desk','the explicit workspace answer wins over the installer default')
   assert.equal((await app.call('/api/management/profile',{token,status:200})).data.data.name,'Returns owner','the explicit owner answer wins over the installer default')
+  const widget=(await app.call(manage+'/widget-settings',{token,status:200})).data
+  assert.equal(widget.previewBrand.greeting,'Start your return here.')
+  assert.deepEqual((await app.call(manage+'/widget-owner-name',{token,status:200})).data,{name:'Returns owner',confirmed:true})
   assert.equal(assistants.length,1);const starter=assistants[0]
   assert.ok(starter.is_enabled);assert.equal(settings.default_visitor_ai_id,starter.id);assert.equal((await get('/ai')).assistant.id,starter.id)
   assert.ok(mailbox.inbound_address,'the workspace has a provisioned mailbox; local transport suppression is checked through sends below')

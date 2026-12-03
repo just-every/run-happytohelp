@@ -22,8 +22,8 @@ export async function ownerInstallationBrowser() {
   assert.equal(initialWidget.previewAgent.name,owner.name+' support','a placeholder account is presented to customers as business support');
   assert.equal((await api(manage+'/widget-owner-name',undefined,token)).name,'Owner','the public fallback leaves the actual account name for onboarding');
   await runtime.presenceAwayOff(projectId);await context.addCookies([{name:'h2h_session',value:token,url:origin}]);
-  await page.goto(origin+`/projects/${projectId}/activation`);await page.getByLabel('Your name',{exact:true}).waitFor();assert.equal(await page.getByLabel('Your name',{exact:true}).inputValue(),'');await proof('setup-name');
-  await page.getByLabel('Your name',{exact:true}).fill('Sam Ortiz');await page.getByRole('button',{name:'Save and continue',exact:true}).click();await page.getByTestId('setup-list').waitFor();
+  await page.goto(origin+`/projects/${projectId}/activation`);await page.getByLabel('Your name',{exact:true}).waitFor();assert.equal(await page.getByLabel('Your name',{exact:true}).inputValue(),'');await page.getByTestId('setup-list').waitFor();await proof('setup-name');
+  await page.getByLabel('Your name',{exact:true}).fill('Sam Ortiz');await page.getByRole('button',{name:'Save name',exact:true}).click();await page.getByTestId('setup-list').waitFor();
   assert.equal((await api(manage+'/widget-owner-name',undefined,token)).name,'Sam Ortiz');assert.equal((await api(manage+'/widget-settings',undefined,token)).previewAgent.name,'Sam Ortiz','the actual reply name is retained after onboarding');
   await page.locator('.navbar-profile-name').filter({hasText:'Sam Ortiz'}).waitFor();
   await page.locator('[data-local-trial]').click();

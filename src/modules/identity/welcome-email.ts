@@ -16,7 +16,7 @@ export type WelcomeOutcome = 'suppressed' | 'sent' | 'not_configured' | 'failed'
 export async function sendWelcomeEmail(env: Env, welcome: {projectId: string; workspaceName: string; ownerEmail: string}): Promise<WelcomeOutcome> {
  if (!emailConfigured(env)) return 'not_configured'
  const origin = linkOrigin(env), idempotencyKey = `welcome:${welcome.projectId}`
- const open = origin ? `Open it here: ${new URL(`/projects/${encodeURIComponent(welcome.projectId)}/activation`, origin).href}` : 'Sign in to open it.'
+ const open = origin ? `Open it here: ${new URL(`/projects/${encodeURIComponent(welcome.projectId)}/conversations`, origin).href}` : 'Sign in to open it.'
  try {
   const product = await serviceSuffix(env) !== ''
   const receipt=await sendEmail(env, {

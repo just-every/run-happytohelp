@@ -91,7 +91,7 @@ export default function WidgetSettings({ projectId }) {
                 <LocalMailBanner projectId={projectId}/>
                 {saveError && <p role="alert">{saveError}</p>}{saved && <p role="status">Saved.</p>}
                 <Tabs activeKey={activeTab} onSelect={setActiveTab} id="widget-settings-tabs" transition={false}>
-                    <Tab eventKey="code" title="Code" mountOnEnter unmountOnExit><CustomerNameStep projectId={projectId}><WebsiteAddress projectId={projectId} register={register} value={watch('allowed_origin')} numbered/><WidgetInstallationCode website={savedWebsite === watch('allowed_origin') ? savedWebsite : null}/></CustomerNameStep></Tab>
+                    <Tab eventKey="code" title="Code" mountOnEnter unmountOnExit><CustomerNameStep key={projectId} projectId={projectId}/><WebsiteAddress projectId={projectId} register={register} value={watch('allowed_origin')} numbered/><WidgetInstallationCode website={savedWebsite === watch('allowed_origin') ? savedWebsite : null}/></Tab>
                     <Tab eventKey="theme" title="Theme"><WidgetAppearanceFields register={register} /></Tab>
                     <Tab eventKey="settings" title="Settings" mountOnEnter unmountOnExit><WebsiteAddress projectId={projectId} register={register} value={watch('allowed_origin')}/ ><WidgetBehaviorFields register={register} projectId={projectId} /></Tab>
                     <Tab eventKey="campaigns" title="Campaigns"><CampaignSettings projectId={projectId}/></Tab>

@@ -12,8 +12,7 @@ The command gets HappyToHelp, installs its dependencies, prepares its database
 and creates your local owner account.
 A first local start usually takes about a minute. On a busy computer it can take
 longer: `rer dev` prints progress every 20 seconds, with the limit to allow.
-Wait for `RER_READY`, then open the `RER_OPEN` link to enter signed in and finish
-your workspace setup.
+Wait for `RER_READY`, then open the `RER_OPEN` link to enter the Inbox as the local owner.
 
 This copy runs on your computer. Nobody else can open it, and it sends no email
 until you configure a mail provider. No email or AI account is needed to begin.

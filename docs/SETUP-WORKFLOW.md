@@ -2,8 +2,8 @@
 
 The [one-command installer](INSTALLER.md) creates your local owner account and
 first workspace. Continue in the app it opens, or open the private `RER_OPEN`
-link it prints to go straight to **Setup**. To start again later, run
-`cd run-happytohelp && rer dev`. You can finish setup in the app.
+link it prints to go straight to **Inbox**. To start again later, run
+`cd run-happytohelp && rer dev`.
 
 ## Do you need this page?
 
@@ -13,11 +13,10 @@ If you installed locally, you already have an owner account. Go to
 ## Hosted or scripted setup
 
 For a scripted setup of a fresh checkout, create a
-[private answers file](INSTALLER.md#private-setup-answers) with your website and
-owner password. With the installer’s `rer` command available, run from the checkout:
+[private answers file](INSTALLER.md#private-setup-answers) with the company website, owner's identity and optional chat greeting. With the installer’s `rer` command available, run from the checkout:
 
 ```sh
-rer setup --owner-email you@example.com --answers .seed/local-answers.json
+rer setup --answers .seed/local-answers.json --non-interactive
 rer dev
 ```
 
@@ -87,8 +86,8 @@ registration; never a demo workspace) is provisioned in one step with:
   is written and none is public. Existing drafts from earlier reads are left as
   they are.
 
-Sign-in opens the workspace's **Setup** page: **Needs you** lists only what cannot
-be done for you, widget first (adding the widget to your website), then connecting
+Sign-in opens the Inbox. In **Settings → Setup**, **Needs you** lists optional connections,
+starting with adding the widget to your website, then connecting
 an AI service and, with a hosted email provider, the DNS records for your sending
 domain. **What we've set** lists the rest, each with a **Change** link. The system
 runs its own checks while the page is open: observations of mail to you, sender

@@ -21,19 +21,19 @@ ownerClaim.post('/bootstrap', async c => {
  const email = c.env.H2H_SETUP_OWNER_EMAIL || c.env.OWNER_EMAIL
  if (typeof email !== 'string' || !email.trim()) throw new HTTPException(503, {message: 'Configure the installation owner email'})
  if (email.trim().toLowerCase() === 'owner@run-happytohelp.test') throw new HTTPException(503, {message: 'Configure a real OWNER_EMAIL that can receive hosted sign-in mail; the local trial owner has no mailbox'})
- // An absolute URL may be accepted only on this app's origin; malformed or external destinations go to Setup.
- let returnTo = '/setup'
+ // An explicit return address must belong to the installation.
+ let returnTo = '/conversations'
  if (typeof body.returnTo === 'string') {
   try {
    const destination = new URL(body.returnTo, c.req.url)
    if (destination.origin === new URL(c.req.url).origin && !destination.username && !destination.password && !destination.pathname.startsWith('//'))
     returnTo = destination.pathname + destination.search + destination.hash
-  } catch { /* Setup is the safe destination. */ }
+  } catch { /* Keep the Inbox destination. */ }
  }
  try {
   await createNativeOwner(c, {
    email, allowedOrigin: c.env.WIDGET_ORIGIN || c.env.APP_ORIGIN || new URL(c.req.url).origin,
-   ownerName: body.displayName,
+   ownerName: body.displayName === 'Owner' ? undefined : body.displayName,
   }, {emailClaim:true})
  } catch (error) {
   if (error instanceof HTTPException && error.status === 409){await healImportDoor(c.env);return c.json({error: 'already_initialized'}, 409)}

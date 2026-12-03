@@ -26,7 +26,7 @@ public publication and owner release approval remain separate.
 - Base onboarding owns private custody, locks, process cleanup, readiness and
   bounded work. Internal `build:app`, `build:assets`, `verify:app` are real adapter
   targets. Build collects immutable migrations, assets and delivery output.
-- Setup says "we did these, you approve". First-run setup is one screen
+- The installer provisions the native owner, widget identity and welcome message from company answers. Owner sign-in opens the Inbox. Manual first-run setup is one screen
   (`src/ui/native/Setup.tsx`, `src/modules/identity/setup.ts`) that derives the
   workspace name and colour and sends the owner one welcome email through the
   durable send path. `src/modules/management/provisioning` gives every new workspace

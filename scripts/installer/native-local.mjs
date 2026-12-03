@@ -67,6 +67,10 @@ export async function prepareNativeLocal(context){
  if(context.input.EMAIL_PROVIDER&&!['later','development'].includes(context.input.EMAIL_PROVIDER))throw Error('Local command setup suppresses email during development. Configure remote mail in the installed workspace.');
  context.input.EMAIL_PROVIDER='development';
  refuseUnchosenAiKeys(context);
+ // Only the local installer creates a password. Both the browser installer and explicit CLI setup
+ // pass through here before rer stores entered secrets in the checkout's private settings.
+ context.input.OWNER_PASSWORD ||= saved.values.OWNER_PASSWORD || process.env.OWNER_PASSWORD || randomBytes(32).toString('hex');
+ context.store.addSecrets([context.input.OWNER_PASSWORD]);
  await addMissingTokens(context,saved);
  await writeBranding(context.root,context.input);
 }
@@ -83,8 +87,9 @@ export async function nativeOwner(context){
  const input=context.demo?{...context.vars,...context.input}:context.input;
  // Optional answers that were not given are left out, so the server derives them. Base fills an unanswered OWNER_NAME with its
  // declared default, which is empty here, so an empty answer means not given.
- const answers={name:input.WORKSPACE_NAME,ownerName:input.OWNER_NAME,email:input.OWNER_EMAIL,password:input.OWNER_PASSWORD,allowedOrigin:input.WIDGET_ORIGIN,primaryColor:input.PRIMARY_COLOR,setupToken:context.vars.H2H_SETUP_TOKEN};
- const result=await request('/api/identity/bootstrap',Object.fromEntries(Object.entries(answers).filter(([,value])=>typeof value==='string'&&value!=='')));
+ const answers={name:input.WORKSPACE_NAME,ownerName:input.OWNER_NAME,email:input.OWNER_EMAIL,password:input.OWNER_PASSWORD,allowedOrigin:input.WIDGET_ORIGIN,primaryColor:input.PRIMARY_COLOR,welcomeMessage:input.WELCOME_MESSAGE,setupToken:context.vars.H2H_SETUP_TOKEN};
+ const supplied=Object.fromEntries(Object.entries(answers).filter(([,value])=>typeof value==='string'&&value!==''));
+ const result=await request('/api/identity/bootstrap',{...supplied,useSetupAnswers:true});
  if(result.status!==201)throw context.fail('setup');
  const owner=await result.json();context.store.addSecrets(owner.token);
  await context.artworkBridge?.attach({origin:context.origin,token:owner.token,userId:owner.userId,projectId:owner.projectId});

@@ -20,8 +20,7 @@ The first launch downloads Playwright’s headless Chromium if it is missing fro
 your browser cache. Rer uses it to check that the owner can enter the app. Dev
 uses its local address for the chat widget and generates a private owner password.
 Continue in the app, or open the private `RER_OPEN` link to enter as the owner.
-If Setup asks what customers should call you, enter your name and select
-**Save and continue** to open the checklist.
+The owner arrives in the Inbox. The optional connection checks are under **Settings → Setup**.
 No private answers, email service or AI account are needed. Use `rer dev --stop`
 from the checkout to stop the managed app.
 
@@ -54,25 +53,32 @@ This installs frozen dependencies without creating an owner or starting the app.
 
 For scripted setup of a fresh checkout, create `.seed` with mode 0700 and
 `.seed/local-answers.json` with mode 0600 using
-your editor. Keep the file inside the checkout. Use your own values. Explicit
-`rer setup` requires the website, owner email and owner password:
+your editor. Keep the file inside the checkout. The company agent can supply the owner's
+identity, the company profile and the first text customers will see in chat. For example,
 
 ```json
 {
-  "WIDGET_ORIGIN": "https://example.com",
-  "OWNER_PASSWORD": "Enter your own password of at least 12 characters"
+  "WIDGET_ORIGIN": "https://harbor.example",
+  "OWNER_EMAIL": "mira@harbor.example",
+  "OWNER_NAME": "Mira Vale",
+  "WORKSPACE_NAME": "Harbor Lantern Repairs",
+  "PRIMARY_COLOR": "#285c68",
+  "WELCOME_MESSAGE": "Tell us which lantern needs a repair."
 }
 ```
 
-The email comes from `--owner-email` below. An `OWNER_EMAIL` in the file must
-agree with that flag. These answers are optional; a missing one is not sent and
-the workspace derives it:
+Use the installation owner's email. If you also give `--owner-email`, both addresses must match.
+A fresh local setup generates a private native password. The agent can finish without asking for it.
+Choose the installation’s own loopback address with no AI provider to use the local chat trial. A visitor can send a message at `/contact` before the owner signs in.
+The following answers are optional.
 
 | Answer | Left out |
 | --- | --- |
 | `WORKSPACE_NAME` | named from the website or company email domain, otherwise `My workspace`; change it in Project settings |
 | `PRIMARY_COLOR` | a colour is chosen for you; change it in Widget settings |
 | `OWNER_NAME` | taken from the first part of the owner email |
+| `WELCOME_MESSAGE` | the default chat greeting is used |
+| `OWNER_PASSWORD` | a private local password is generated. An owner who supplies their own password can still use it |
 | `AI_PROVIDER` | `later`: no AI key is stored and no provider is contacted |
 
 Setup writes a given `WORKSPACE_NAME` and `PRIMARY_COLOR` to `src/branding.json`. A hosted deploy builds from that
@@ -124,12 +130,12 @@ overwrite a saved remote provider.
 
 ## Generated and optional settings
 
-Automatic `rer dev` setup uses the selected local origin as `WIDGET_ORIGIN` and
-generates `OWNER_PASSWORD` when unanswered. The password is stored only in the
+Automatic `rer dev` setup uses the selected local origin as `WIDGET_ORIGIN`. Both local setup commands
+generate `OWNER_PASSWORD` when unanswered. The password is stored only in the
 checkout's private `.dev.vars`, never printed. Supplied private answers and saved
 settings take precedence; an `OWNER_PASSWORD` environment value is used when no
-password was saved or answered. These local defaults do not relax explicit setup
-or hosted owner password requirements.
+password was saved or answered. Hosted bootstrap binds the configured owner email. The owner uses
+email sign-in or the installation’s mail-off sign-in link.
 
 Setup generates three private secrets in `.dev.vars`: `H2H_SETUP_TOKEN`,
 `INTEGRATION_ENCRYPTION_KEY` and `INBOUND_EMAIL_TOKEN`. None is printed in
@@ -162,7 +168,7 @@ name takes precedence; you can change it in Project settings.
 ## Run a scripted setup
 
 ```sh
-rer setup --owner-email you@example.com --answers .seed/local-answers.json
+rer setup --answers .seed/local-answers.json --non-interactive
 rer dev --foreground
 ```
 
@@ -180,8 +186,7 @@ stop with Ctrl+C.
 
 Choose an explicit loopback port with `--port 8788` when you start a fresh
 checkout. For an existing installation with a busy port, follow the
-[local restart guidance](../RUN-LOCALLY.md). If Setup asks for your customer-facing
-name, save it to open the checklist described in [First-run setup](SETUP-WORKFLOW.md).
+[local restart guidance](../RUN-LOCALLY.md). For the optional connection checks, see [First-run setup](SETUP-WORKFLOW.md).
 
 ## Try the customer widget locally
 

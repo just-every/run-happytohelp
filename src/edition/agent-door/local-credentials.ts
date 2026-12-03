@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {activeGrantSql,type Grant} from '../delegation/common'
 import type {Principal} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import {linkedProject} from './people.ts'
+import {linkedProject,nativePerson} from './people.ts'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {memberAccess} from '../../modules/access/gate'
 export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
@@ -13,13 +13,15 @@ export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
 }[scope]??[]))
 export async function currentGrant(env:Env,id:string){
  if(typeof env.RER_INSTALLATION_ID!=='string')return null
- return env.DB.prepare(activeGrantSql+' AND g.id=?').bind(Date.now(),env.RER_INSTALLATION_ID,id).first<Grant>()
+ const grant=await env.DB.prepare(activeGrantSql+' AND g.id=?').bind(Date.now(),env.RER_INSTALLATION_ID,id).first<Grant>()
+ return grant&&await nativePerson(env,grant.principal_id,false)?grant:null
 }
 export async function localCredential(env:Env,request:Request){
  const authorization=request.headers.get('authorization')
  if(!authorization?.startsWith('Bearer ')||request.headers.has('cookie')||typeof env.RER_INSTALLATION_ID!=='string')return null
  const grant=await env.DB.prepare(activeGrantSql+' AND g.token_hash=?').bind(Date.now(),env.RER_INSTALLATION_ID,await hashToken(authorization.slice(7))).first<Grant>(),link=await linkedProject(env)
- if(!grant||grant.project_id!==link?.project_id)return null
+ // A signed Business binding cannot provide native proof for a connected application.
+ if(!grant||grant.project_id!==link?.project_id||!await nativePerson(env,grant.principal_id,false))return null
  return {sponsor:{id:grant.principal_id},agent:{id:'edition:'+grant.client_id,name:'Connected application '+grant.client_id},scopes:grantScopes(JSON.parse(grant.scopes)),clientId:'edition:'+grant.id}
 }
 export async function selectedTarget(env:Env,who:Pick<Principal,'person'|'clientId'>,kind:'articles'|'conversations',id:string){

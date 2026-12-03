@@ -1408,6 +1408,12 @@
         "name": "352_first_content_native_setup.sql",
         "sha256": "481bae87223134f092882cf7c413c433f8168f1659dc79736e97594153046fbb",
         "sql": "-- Existing claims keep their content. Only the native bootstrap enables seeding.\nALTER TABLE owner_setup ADD COLUMN first_content INTEGER NOT NULL DEFAULT 0 CHECK(first_content IN (0,1));\n"
+      },
+      {
+        "binding": "DB",
+        "name": "353_owner_mail_proof.sql",
+        "sha256": "679eebd8245947a3120b5c8c1835f52dcde409a78ce6f8fea89bde8b9d63ce7e",
+        "sql": "-- Base's deployment proof reserves each signed nonce once before sending.\nCREATE TABLE oa_limits (key TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL);\n"
       }
     ],
     "compatibilityDate": "2026-09-08",

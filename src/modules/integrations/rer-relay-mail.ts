@@ -16,10 +16,10 @@ export function relayConfigured(env:Env){
 /** Claim the attempt before sending, recording recipient and subject as the provider path does (the activation
  * check matches a used sign-in link to its delivery by recipient). Acceptance leaves the error column empty; any
  * other answer stores the relay's HTTP status and machine-readable error code there. The message is never stored. */
-export async function sendRelayMail(env:Env,input:Pick<EmailInput,'to'|'subject'|'text'|'idempotencyKey'>){
+export async function sendRelayMail(env:Env,input:Pick<EmailInput,'to'|'subject'|'text'|'idempotencyKey'>&{messageKey?:string}){
  const relay=mailService(env.MAIL_RELAY_URL)
- const {idempotencyKey,to,subject,text}=input
- const body=JSON.stringify({to,subject,text}),intentHash=await hashToken(body),now=Date.now()
+ const {idempotencyKey,to,subject,text,messageKey}=input
+ const body=JSON.stringify({to,subject,text,messageKey}),intentHash=await hashToken(body),now=Date.now()
  const claim=await env.DB.prepare(`INSERT INTO email_deliveries
   (id,project_id,recipient,subject,intent_hash,state,provider_id,error,created_at,updated_at)
   VALUES(?,NULL,?,?,?,'sending',NULL,NULL,?,?) ON CONFLICT(id) DO NOTHING`).bind(idempotencyKey,to,subject,intentHash,now,now).run()

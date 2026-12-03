@@ -41,10 +41,16 @@ async function route(request:Request,env:Env,execution:ExecutionContext,path:str
 async function entry(request:Request,env:Env,execution:ExecutionContext):Promise<Response>{
  if(import.meta.env.DEV&&import.meta.env.RER_LOCAL_ORIGIN&&env.H2H_LOCAL==='true'&&!env.RER_INSTALLATION_ID)
   env={...env,APP_ORIGIN:import.meta.env.RER_LOCAL_ORIGIN}
+ const url=new URL(request.url)
  // Unlike other compiled files, the widget script embeds this installation's origin and has its own validator.
- if(new URL(request.url).pathname==='/widget.js'){
+ if(url.pathname==='/widget.js'){
   const asset=await staticAssetResponse(widgetAssetRequest(request,env.APP_ORIGIN),env)
   if(asset)return withDocumentHeaders(await widgetAssetOrigin(request,asset,env.APP_ORIGIN))
+ }
+ if(url.pathname==='/auth/rer-mail-proof'&&url.origin===env.APP_ORIGIN){
+  const {ownerMailProof}=await import('./modules/identity/mail-proof')
+  const response=await ownerMailProof(request,env)
+  if(response)return response
  }
  const documentation=legacyDocumentationResponse(request)
  if(documentation)return withDocumentHeaders(withSecurityHeaders(documentation,'application',env))
@@ -52,7 +58,7 @@ async function entry(request:Request,env:Env,execution:ExecutionContext):Promise
   const helpHost=await (await import('./modules/public-site/help-host')).publicHelpHostResponse(request,env)
   if(helpHost)return withDocumentHeaders(withSecurityHeaders(await withInstallationContact(request,helpHost,env,true),'embeddable',env))
  }
- const path=new URL(request.url).pathname
+ const path=url.pathname
  if((request.method==='GET'||request.method==='HEAD')&&(path==='/run'||path==='/contract')){
   const page=(await import('./modules/public-site/runtime-pages')).runtimeSitePage(request)
   if(page)return withDocumentHeaders(withSecurityHeaders(await withInstallationContact(request,page,env),'application',env))

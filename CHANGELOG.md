@@ -8,8 +8,9 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
-## Unreleased
+## 0.4.60 — 2026-12-03
 
+- A new company's first setup finishes from its own answers: a hosted deploy carries setup's website, workspace name, owner name, brand colour and chat greeting to the live copy, and a first owner set up by the company's signed Business enters without a separate first sign-in.
 - Hosted sign-in without mail works on a new company's Cloudflare account: `scripts/hosted-signin.mjs` sends each D1 statement as a single query, which every account accepts. It used to send a one-statement batch, which such an account refused with `provider-http-400` (D1 7500, "No SQL statements were provided"), so no sign-in link was issued. The first workspace also stores setup's website, so Settings shows it instead of an empty Website field.
 
 ## 0.4.59 — 2026-12-02

@@ -92,7 +92,7 @@ export const archivePolicy={
   // the restored installation canonicalises before nonmember disclosure.
   ...privateKnowledgeTables,
   'portal_links','portal_session_proofs',
-  'sessions','session_factors','webauthn_challenges','audit_purges','conversation_outbox','identity_tokens','magic_signins','oa_owner_signins','oa_operators','oa_tokens','registrations','login_attempts',
+  'sessions','session_factors','webauthn_challenges','audit_purges','conversation_outbox','identity_tokens','magic_signins','oa_owner_signins','oa_owner_mailboxes','oa_operators','oa_tokens','registrations','login_attempts',
   // Who has the dashboard open is live state: a restore never claims a teammate is online.
   'operator_presence',
   // Derived device authority and offline command/frontier receipts never travel.

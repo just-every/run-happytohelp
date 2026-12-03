@@ -70,6 +70,7 @@ const memberPolicies:Record<string,RegistryEntry>={
  ...Object.fromEntries(['teammate_slack_consent','teammate_slack_links','teammate_slack_preferences','teammate_slack_deliveries'].map(table=>[table,workspaceDelete()])),
  ...Object.fromEntries(['teammate_teams_consent','teammate_teams_codes','teammate_teams_links','teammate_teams_preferences','teammate_teams_deliveries'].map(table=>[table,workspaceDelete()])),
  oa_owner_signins:{erase:{column:'operator_id',nullable:true}},
+ oa_owner_mailboxes:{erase:{column:'operator_id'}},
  oa_operators:{erase:{column:'id'}},
  magic_signins:{erase:{column:'user_id',nullable:true}},
  sessions:{erase:{column:'actor_id',nullable:true,predicate:"actor_id=? AND role<>'contact'",args:c=>[c.user]}},

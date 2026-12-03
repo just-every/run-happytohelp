@@ -6193,7 +6193,7 @@
       "executable": false
     },
     "src/modules/identity/magic-link.ts": {
-      "sha256": "4a2e5ed6f9329ca6371bd2bce5e21d6e4263a9c0263bea6c45e985e008e182ab",
+      "sha256": "7d94e556230097b3f8a0817a2e4a6c5b8c824d33901ecc5244113687ccb6c553",
       "executable": false
     },
     "src/modules/identity/mail-proof.ts": {

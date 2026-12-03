@@ -1,8 +1,8 @@
 import { constantEqual, hashToken, validToken } from './crypto.mjs';
 import { deny } from './errors.mjs';
 import { requirePost } from './http.mjs';
-import { safeProviderMessageId } from "../../../base/modules/mail/src/core/transport.mjs";
-import { sendSenderTest } from "../../../base/modules/mail/src/sender-test.mjs";
+import { safeProviderMessageId } from '../mail/src/core/transport.mjs';
+import { sendSenderTest } from '../mail/src/sender-test.mjs';
 
 export const MAIL_PROOF_PATH = '/auth/rer-mail-proof';
 export const MAIL_PROOF_PROTOCOL = 'rer-mail-proof/1';

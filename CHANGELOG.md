@@ -8,6 +8,12 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.63 — 2026-12-03
+
+Hosted mail smoke can verify the managed relay after the installation owner signs in through an emailed link. Command-line owner links grant access without verifying the mailbox. The empty-installation restore walkthrough now follows rer 0.2.189.
+
+When upgrading from v0.4.60, back up D1 and apply `migrations/353_owner_mail_proof.sql` and `migrations/354_owner_mailboxes.sql` before starting the Worker.
+
 ## 0.4.62 — 2026-12-03
 
 - Hosted smoke uses a signed owner-mail endpoint. Production managed-relay verification requires a durable Base identity claim for the current owner.

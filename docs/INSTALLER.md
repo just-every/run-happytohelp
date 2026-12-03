@@ -252,9 +252,9 @@ also installs the system libraries the browser needs.
 
 Export before destructive reset
 if you need the data. Reset requires `rer reset --yes` after
-reviewing its printed inventory. Export/import use `--output FILE` and
-`--input FILE --yes`; import requires an empty destination. Native owners survive
-restore. Re-enter private configuration before setup/dev. See
+reviewing its printed inventory. Export uses `--output FILE`. Import with
+`--input FILE` requires an empty destination. Native owners survive restore.
+Re-enter private configuration before setup/dev. See
 [Operations](../OPERATIONS.md#local-data-and-backups).
 
 ## Deploy and inspect

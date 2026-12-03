@@ -1741,7 +1741,7 @@
       "executable": false
     },
     "docs/INSTALLER.md": {
-      "sha256": "2eadc74d136e92614e65ab5c18b804438d49555addb59cdb0a1c1fa04d62f4ab",
+      "sha256": "c9bccc94b1ec4f7a84c1cea3c8d46ac6aa19af84a97a99cb21bd6081ceded27a",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -17713,7 +17713,7 @@
       "executable": false
     },
     "tests/helpers/installer/readme-restore.mjs": {
-      "sha256": "461a9760a7af75264709a3c204cdad6ae608c36f74c5cf48b5587a40862393cc",
+      "sha256": "44600f62903443006e5009e61c99e02282e25e4435554e64d7a06beab5b73eab",
       "executable": false
     },
     "tests/helpers/installer/reproducible.mjs": {

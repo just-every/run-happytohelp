@@ -62,8 +62,9 @@ try{
  const retainedArchive=join(directory,'support.jsonl');await copyFile(join(root,'exports/support.jsonl'),retainedArchive);await rm(root,{recursive:true,force:true});
  await assert.rejects(stat(root),{code:'ENOENT'},'the disposable source and its native state are destroyed before restore');
  const target=await fresh('restored');await mkdir(join(target,'exports'));await copyFile(retainedArchive,join(target,'exports/support.jsonl'));
- await command(target,['import','--input','exports/support.jsonl','--non-interactive'],env,4);
- await command(target,['import','--input','exports/support.jsonl','--yes','--non-interactive'],env);
+ await command(target,['import','--input','exports/support.jsonl','--non-interactive'],env);
+ const occupied=await command(target,['import','--input','exports/support.jsonl','--non-interactive'],env,4);
+ assert.match(occupied,/target_not_empty/,'a populated destination refuses a second import');
  await command(target,['export','--output','exports/restored.jsonl','--non-interactive'],env);
  const restored=(await readFile(join(target,'exports/restored.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);assert.equal(restored.at(-1).contentHash,records.at(-1).contentHash,'complete D1 and R2 round trip retains semantic content');
  await verifyPortableWork(target,portable);

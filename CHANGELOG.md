@@ -8,6 +8,10 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.62 — 2026-12-03
+
+- Hosted smoke uses a signed owner-mail endpoint. Production managed-relay verification requires a durable Base identity claim for the current owner.
+
 ## 0.4.61 — 2026-12-03
 
 The company’s agent can move Zendesk and Help Scout support history using its Business installation credential.

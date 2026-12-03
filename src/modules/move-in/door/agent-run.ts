@@ -8,11 +8,12 @@ import {plan} from '../../import-kit/src/door/planning'
 import {authorized,doorFence,erasures,loadSnapshot,planRow,schemaCurrent,sql} from '../../import-kit/src/door/store'
 import {DoorError,type DoorAction,type DoorRequest} from '../../import-kit/src/door/index'
 import {sha256} from '../../import-kit/src/provenance/identity'
-import {nativeTargets} from '../targets'
+import {nativeTargetsFor} from '../targets'
 import {LIMITS} from '../types'
 import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
 import {protectPlan} from './publication'
+import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
 export const agentUploadPrefix=(ctx:ToolContext,installationId:string,vendor:DoorVendor)=>
@@ -46,13 +47,13 @@ export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVend
  const fence=doorFence(claim.installationId,vendor,binding.project_id,epoch)
  const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,()=>{
   extra.push(sql('NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',binding.project_id))
- })
+ },actor.id)
  const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:LIMITS.recordBytes}
- const request:DoorRequest={options:{...reader.source,database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets:nativeTargets,limits,reversalPolicy:'strict'},via:'grant',epoch,
+ const request:DoorRequest={options:{...reader.source,database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets:nativeTargetsFor(actor.id),limits,reversalPolicy:'strict'},via:'grant',epoch,
   access:{installationId:claim.installationId,namespace:vendor,action,email:actor.id===binding.owner_id?claim.expectedEmail:ctx.person.email,maxBytes:limits.maxBytes,maxRecords:limits.maxRecords,maxChunks:32},
   authority:sql(`(${authority.sql}) AND (${fence.sql})`,...authority.params??[],...fence.params??[])}
  await authorized(request)
- return {request,extra,reader}
+ return {request,extra,reader,actor}
 }
 
 const actions={plan,apply,status,undo}
@@ -83,10 +84,10 @@ export async function reviewedAgentImportMeasure(env:Env,ctx:ToolContext,vendor:
 
 export async function runAgentImport(env:Env,ctx:ToolContext,vendor:DoorVendor,action:AgentImportAction,input:Record<string,string>){
  await assertAgentImportTarget(env,ctx,vendor,action,input.planId??input.uploadId)
- const {request,extra,reader}=await agentImportRequest(env,ctx,vendor,action)
+ const {request,extra,reader,actor}=await agentImportRequest(env,ctx,vendor,action)
  const {database}=request.options
  try{
-  if(action==='apply'||action==='undo')extra.push(...await protectPlan(request,action,input.planId))
+  if(action==='apply'||action==='undo')extra.push(...await protectPlan(request,action,input.planId,actor.id))
   if(action==='apply'){
    const approval=await database.prepare('SELECT a.approval_id,a.approved_at FROM ik_door_approvals a JOIN ik_door_plans p ON p.id=a.plan_id WHERE p.id=? AND p.installation_id=? AND p.namespace=?').bind(input.planId,request.access.installationId,vendor).first<{approval_id:string;approved_at:string}>()
    const approvalRecordId='agent:'+sha256(JSON.stringify([ctx.person.id,ctx.agent.id,ctx.clientId,input.planId,input.reviewedFingerprint]))
@@ -101,7 +102,11 @@ export async function runAgentImport(env:Env,ctx:ToolContext,vendor:DoorVendor,a
     if(action==='status'&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null
     throw error
    })
-   if(snapshot)return {...result,unmapped:snapshot.plan.entries.filter(entry=>entry.unmapped.length).map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))}
+   if(snapshot){
+    const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
+    return {...result,...(action==='plan'?{counts,diagnostics}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+     unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))}
+   }
   }
   return result
  }catch(error){

@@ -12,6 +12,8 @@ import {publishArticleAncestors,zendeskHelp} from './readers/zendesk-help'
 import {prepareMapping,withDerivedRecords} from './readers/normalise'
 import {STAFF_REQUESTER} from './readers/staff-requesters'
 import {nativeId} from './readers/common'
+import {staffGrantAccess} from './staff-target'
+import {settleStaffReview} from './staff-review'
 import {recordKey,type Run} from './types'
 import type {Vendor} from './types'
 const requesterOf=(vendor:Vendor,p:any)=>String(vendor==='zendesk'||vendor==='freshdesk'||vendor==='mailbox'?p.requester_id:vendor==='helpscout'?p.primaryCustomer?.id:p.contacts?.contacts?.[0]?.id)
@@ -24,7 +26,7 @@ const keepsChanged=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','
 const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,`${STAFF_REQUESTER}/${id}`]:[`contact/${id}`]
 // A usable address only: a person with none, or a malformed one, shares nobody's address.
 const address=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
-export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements)){
+export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements),grantor=run.actor_id){
  if(bundle.records.some(r=>((run.vendor==='zendesk'&&r.kind==='ticket')||(run.vendor==='mailbox'&&r.kind==='conversation'))&&(r.payload as any)?.requester_id==null))await write(noRequesterStatements(env,run.project_id))
  // A ticket and its derived tags must share the same visibility decision.
  const unavailableGroupTickets=new Set<string>()
@@ -41,6 +43,17 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  const source:SourceBundle=withDerivedRecords(bundle,run.vendor,conflicts,unavailableGroupTickets),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,unavailableGroupTickets,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined})
  for(const key of conflicts)prepared.rejections.set(key,'conflicting_duplicate_id')
  if(run.vendor==='zendesk'){
+  const staff=[...prepared.effects.entries()].filter(([,effects])=>effects.some(effect=>effect.targetKind==='staff'))
+  if(staff.length){
+   const grants=await staffGrantAccess(env.DB,run.project_id,grantor)
+   for(const [key,effects] of staff){
+    const member=effects.find(effect=>effect.targetKind==='staff')!
+    const role=(member.value as any).tables.memberships[0].role as 'admin'|'operator'
+    if(grants?.[role])continue
+    prepared.effects.set(key,effects.filter(effect=>effect!==member))
+    prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'staff_grant_exceeds_importer'])
+   }
+  }
   const groupedStaff=new Set(source.records.flatMap(record=>(prepared.effects.get(recordKey(record))??[])
    .filter(effect=>effect.targetKind==='staff').flatMap(effect=>(effect.value as any).tables.ticket_group_members.map((member:{group_id:string})=>member.group_id))))
   for(const record of source.records.filter(record=>record.kind==='ticket'&&!prepared.rejections.has(recordKey(record)))){
@@ -130,6 +143,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  for(const record of source.records)if(run.vendor==='mailbox'&&record.kind==='conversation'&&((record.payload as any).messages||[]).some((m:any)=>prepared.rejections.has(`contact/${m.sender_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict')
  if(run.vendor==='helpscout'){const usableAncestry=retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById);for(const record of source.records){const p=record.payload as any,dependencies=record.kind==='category'?[`collection/${p.collectionId}`]:record.kind==='article'?[`collection/${p.collectionId}`,...(Array.isArray(p.categories)?p.categories.map((id:any)=>`category/${id}`):[])]:[];if(dependencies.some(key=>prepared.rejections.has(key)&&!usableAncestry.has(key)))prepared.rejections.set(recordKey(record),'article_ancestry_incomplete_or_conflicting')}}
  retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById)
+ settleStaffReview(source,prepared)
  return {source,prepared}
 }
 /** A reply attaches to the conversation an earlier import holds for its ticket, and

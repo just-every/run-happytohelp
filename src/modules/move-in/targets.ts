@@ -164,7 +164,7 @@ async function readSelected(db:D1Database,destination:string,keys:readonly {kind
  }
  return keys.map(({kind,id})=>decodeRead(destination,kind,id,rows.get(JSON.stringify([kind,id]))))
 }
-export const nativeTargets:D1TargetAdapter={
+export function nativeTargetsFor(actor:string|null):D1TargetAdapter{return {
  async read(db,destination,kind,id){
   const defs=definitions(kind),row:any=await db.prepare(`SELECT ${defs.map((t,i)=>`${select(t)} AS t${i}`).join(',')},(SELECT source_json FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?) AS source,(SELECT revision FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?) AS revision`).bind(...defs.flatMap(t=>params(t,destination,id)),destination,kind,id,destination,kind,id).first()
   return decodeRead(destination,kind,id,row)
@@ -174,7 +174,7 @@ export const nativeTargets:D1TargetAdapter={
  matchesMany:matchesOwnedSet,
  write(row){const value=row.value as unknown as NativeValue,statements:D1Sql[]=[]
   if(row.targetKind==='reply')return replyWrite(row.destination,row.targetId,value,row.revision)
-  if(row.targetKind==='staff')statements.push(newStaffGuard(row.destination,value))
+  if(row.targetKind==='staff')statements.push(newStaffGuard(row.destination,value,actor))
   if(row.targetKind==='conversation')statements.push({sql:'INSERT INTO move_in_native_fences(project_id,conversation_id) VALUES(?,?)',params:[row.destination,row.targetId]})
   if(row.targetKind==='conversation'&&value.tables.conversations[0].group_id)statements.push({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM ticket_groups WHERE project_id=? AND id=?) THEN 1 ELSE 0 END',params:[row.destination,value.tables.conversations[0].group_id]})
   if(row.targetKind==='conversation'&&value.source.ticket_fields===1&&value.tables.conversations[0].assigned_to)statements.push({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM memberships WHERE project_id=? AND user_id=?) THEN 1 ELSE 0 END',params:[row.destination,value.tables.conversations[0].assigned_to]})
@@ -193,7 +193,9 @@ export const nativeTargets:D1TargetAdapter={
   return snapshotsForOrigins(db,destination,origins)
  },
  matchesCount(count,destination){return {sql:'(SELECT COUNT(*) FROM move_in_origins WHERE project_id=?)=?',params:[destination,count]}}
-}
+}}
+
+export const nativeTargets=nativeTargetsFor(null)
 
 /** Preserve the adapter's complete owned-set export contract, while planning can
  * request only this upload's candidate targets. Never return a partial bundle. */

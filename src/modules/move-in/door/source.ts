@@ -13,7 +13,7 @@ export const doorVendor=(namespace:string):namespace is DoorVendor=>namespace===
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */
-export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:()=>void=()=>{}){
+export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:()=>void=()=>{},grantor=ownerId){
  let prepared:PreparedMapping|undefined,refusal:string|undefined
  const source:ImportDoorRawSource={format:'raw',mapping:{version:MAPPING_VERSION,map(record){
   if(!prepared)throw new Error('move_in_mapping_not_prepared')
@@ -61,7 +61,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements))
+   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements),grantor)
    result.source.records.push(...duplicates)
    prepared=result.prepared;onPrepared()
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')

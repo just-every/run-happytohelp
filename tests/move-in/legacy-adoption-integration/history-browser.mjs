@@ -11,9 +11,15 @@ export async function historyBrowserFlow({page,runtime,source,inspect}){
  await collapsed.first().scrollIntoViewIfNeeded()
  await inspect('history-collapsed')
  while(await collapsed.count())await collapsed.first().press('Enter')
- await page.getByText('Historical escalation in the original thread.',{exact:true}).waitFor()
- await page.getByText('Historical note-only thread with its original author.',{exact:true}).waitFor()
- assert.ok(await page.getByText('Former staff',{exact:true}).count()>0)
+ for(const [body,author] of [
+  ['Historical escalation in the original thread.','Historical support lead'],
+  ['Historical note-only thread with its original author.','Retired billing manager'],
+ ]){
+  const group=page.locator('.transcript-actor-group').filter({has:page.getByText(body,{exact:true})})
+  const sender=group.locator('.transcript-message-sender')
+  await sender.waitFor()
+  assert.equal(await sender.innerText(),author)
+ }
  await page.getByText('Historical note-only thread with its original author.',{exact:true}).scrollIntoViewIfNeeded()
  await inspect('history-expanded')
  const ticket=page.getByRole('tab',{name:'Ticket',exact:true}),toggle=page.getByRole('button',{name:'Show conversation panel',exact:true})

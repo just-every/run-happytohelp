@@ -23,7 +23,7 @@ export async function afterStep(input){
   assert.ok(!people.some(person=>person.email===staffEmail))
   assert.equal(result.complete,true)
   assert.equal(result.bundleSha256,args.bundleSha256)
-  staged.set(key,{sponsorId:sponsor.id,staffEmail,sponsorSourceId:String(records[2].user.id)})
+  staged.set(key,{sponsorId:sponsor.id,staffEmail,identitySourceId:String(records[1].identity.id),sponsorSourceId:String(records[2].user.id)})
   return
  }
  const witness=staged.get(key)
@@ -33,6 +33,7 @@ export async function afterStep(input){
  if(step.id==='import-plan'){
   assert.equal(staff.length,0)
   assert.ok(result.unmapped.some(item=>item.sourceId===witness.sponsorSourceId&&item.reasons.includes('staff_existing_identity_held')))
+  assert.ok(!result.unmapped.some(item=>item.kind==='identity'&&item.sourceId===witness.identitySourceId))
  }else if(step.id==='import-undo'){
   assert.equal(result.job.state,'undone')
   assert.equal(staff.length,0)
@@ -42,6 +43,7 @@ export async function afterStep(input){
   assert.equal(staff.length,1)
   assert.equal(staff[0].role,'admin')
   assert.ok(!staff[0].pending)
+  if(step.id==='import-status')assert.ok(!result.unmapped.some(item=>item.kind==='identity'&&item.sourceId===witness.identitySourceId))
   if(step.id==='import-apply'&&phase==='autonomous'){
    const repeated=await tool(step.tool,args)
    assert.equal(repeated.result?.isError,false)

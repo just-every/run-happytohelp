@@ -6,8 +6,9 @@ import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
 import {loadSnapshot} from '../../import-kit/src/door/store'
 import {importedTargets} from '../../import-kit/src/door/inventory'
 import type {DoorPlanRow} from '../../import-kit/src/door/types'
+import {reviewedStaffGrant,staffGrantAccess} from '../staff-target'
 
-export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:string){
+export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:string,grantor=request.options.ownerPrincipalId){
  const {database,destination}=request.options,{installationId,namespace}=request.access
  const row=await database.prepare('SELECT * FROM ik_door_plans WHERE id=? AND installation_id=? AND namespace=? AND complete=1').bind(id,installationId,namespace).first<DoorPlanRow>()
  if(!row)return []
@@ -15,7 +16,11 @@ export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:s
  if(action==='apply'){
   if(job&&job.state==='completed')return []
   const snapshot=await loadSnapshot(request,row),effects=snapshot.plan.entries.flatMap(entry=>entry.effects)
+  const staff=effects.filter(effect=>effect.targetKind==='staff')
+  const role=staff.some(effect=>(effect.value as any).tables.memberships[0].role==='admin')?'admin':'operator'
+  if(staff.length&&!(await staffGrantAccess(database,destination,grantor))?.[role])throw new DoorError('permission_denied',403)
   return [
+   ...(staff.length?[reviewedStaffGrant(destination,grantor,role)]:[]),
    ...categoryPublicationPredicates(destination,effects.filter(effect=>effect.targetKind==='category').map(effect=>publicationCategory(effect.value))),
    ...publicationPredicates(destination,effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(destination,effect.targetId,effect.value)))
   ]

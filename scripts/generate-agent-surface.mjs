@@ -18,8 +18,8 @@ try{
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
  journey.verification.fixtures={module:'tests/helpers/agent-door/support-phase-fixtures.mjs'}
  journey.verification.journey='tests/helpers/agent-door/import-journey.mjs'
- // Existing-account guards fence the sponsor's verified address before the
- // review and again before any membership write. The journey exercises this.
+ // Staff grants cannot exceed the sponsor's native invitation permissions.
+ // The same predicate runs at review and inside every staff write.
  const apply=registry.tools.find(tool=>tool.name==='happytohelp.import.apply')
  apply.sponsorEscalation=false
  const surface={schema:'rer-agent-surface/1',seed:'happytohelp',specialist:'support agent',...registry,tools:[...registry.tools,{name:'happytohelp.events.list',scope:'events:read',readOnly:true,classes:['standard'],clauses:['BASE-AGENT-010']}],...journey}

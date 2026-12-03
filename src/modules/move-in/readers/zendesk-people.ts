@@ -29,7 +29,7 @@ export function zendeskContactProfile(person: Record<string, any>, omissions: st
  return profile
 }
 
-type StaffMapping={target:string;tables:NativeValue['tables']}|{held:string}
+type StaffMapping={target:string;tables:NativeValue['tables'];evidenceKeys:string[]}|{held:string}
 
 /** A source bundle can contain many agents and identity/group edges. Build
  * their reverse index once while preparing the reviewed plan. */
@@ -55,23 +55,24 @@ function verifiedStaffAddress(person:any,related:SourceRecord[],conflicts?:Reado
  if(person.verified!==true||!email)return null
  const primaries=related.filter(record=>record.kind==='identity'&&(record.payload as any).type==='email'&&(record.payload as any).primary===true)
  if(primaries.length!==1||conflicts?.has(recordKey(primaries[0])))return null
- const identity=primaries[0].payload as any
- return identity.verified===true&&asciiAddress(identity.value)===email?email:null
+ const primary=primaries[0],identity=primary.payload as any
+ return identity.verified===true&&asciiAddress(identity.value)===email?{email,key:recordKey(primary)}:null
 }
 
 /** Only reviewed, currently active membership edges name a destination group.
  * A default group is not proof of access and never grants a membership alone. */
 function staffGroups(person:any,related:SourceRecord[],records:ReadonlyMap<string,SourceRecord>,conflicts?:ReadonlySet<string>){
- const ids=new Set<string>()
+ const ids=new Set<string>(),keys:string[]=[]
  for(const record of related){
   if(record.kind!=='group_membership')continue
   const membership=record.payload as any,id=String(membership.group_id),key='group/'+id
   const group=records.get(key)?.payload as any
   if(conflicts?.has(recordKey(record))||conflicts?.has(key)||!group||group.is_public!==true||group.deleted!==false)return null
   ids.add(id)
+  keys.push(recordKey(record))
  }
  if(person.default_group_id!=null&&!ids.has(String(person.default_group_id)))return null
- return [...ids].sort()
+ return {ids:[...ids].sort(),keys}
 }
 
 /** Ordinary agents can work tickets. Source role alone supplies no authority
@@ -88,14 +89,14 @@ export function zendeskStaff(record:SourceRecord,projectId:string,records:Readon
  const grouped=p.ticket_restriction==='groups'
  if(grouped?admin||p.restricted_agent!==true:p.ticket_restriction!==null||p.restricted_agent!==false)return {held:'zendesk_staff_scope_unrepresentable'}
  const related=evidence.get(record.sourceId)??[]
- const email=verifiedStaffAddress(p,related,conflicts)
- if(!email||typeof p.name!=='string'||!p.name.trim()||p.name.length>500)return {held:'zendesk_staff_identity_unproven'}
- const groupIds=staffGroups(p,related,records,conflicts)
- if(!groupIds||grouped&&!groupIds.length)return {held:'zendesk_staff_group_unavailable'}
- const nativeGroups=groupIds.map(id=>nativeId(projectId,'zendesk','group',id)).sort()
+ const identity=verifiedStaffAddress(p,related,conflicts)
+ if(!identity||typeof p.name!=='string'||!p.name.trim()||p.name.length>500)return {held:'zendesk_staff_identity_unproven'}
+ const groups=staffGroups(p,related,records,conflicts)
+ if(!groups||grouped&&!groups.ids.length)return {held:'zendesk_staff_group_unavailable'}
+ const nativeGroups=groups.ids.map(id=>nativeId(projectId,'zendesk','group',id)).sort()
  const target=nativeId(projectId,'zendesk','staff',record.sourceId),created=time(p.created_at,'iso')
  const tables:NativeValue['tables']={
-  users:[{id:target,email,name:p.name,created_at:created}],
+  users:[{id:target,email:identity.email,name:p.name,created_at:created}],
   memberships:[{project_id:projectId,user_id:target,role:admin?'admin':'operator'}],
   project_roles:[],member_roles:[],
   ticket_group_members:nativeGroups.map(group_id=>({project_id:projectId,user_id:target,group_id})),
@@ -107,5 +108,5 @@ export function zendeskStaff(record:SourceRecord,projectId:string,records:Readon
    created_at:created,updated_at:time(p.updated_at,'iso')})
   tables.member_roles.push({project_id:projectId,user_id:target,role_key:target,assigned_at:created})
  }
- return {target,tables}
+ return {target,tables,evidenceKeys:[identity.key,...groups.keys]}
 }

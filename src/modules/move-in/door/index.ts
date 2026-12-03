@@ -4,12 +4,13 @@ import type {DoorRequest,DoorPlanRow} from '../../import-kit/src/door/types'
 import type {Env} from '../../../platform/env'
 import {createImportDoorHandler} from '../../import-kit/src/door/index'
 import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase} from './authority'
-import {nativeTargets} from '../targets'
+import {nativeTargetsFor} from '../targets'
 import {doorVendor,importDoorSource,type DoorVendor} from './source'
 import {LIMITS} from '../types'
 import type {D1Sql} from '../../import-kit/src/d1/types'
 import {doorBody,discardUnreadRequest} from './request-body'
 import {protectPlan} from './publication'
+import {doorReviewDispositions} from '../staff-review'
 
 const closed=()=>Response.json({error:'not_found'},{status:404,headers:{'Cache-Control':'no-store'}})
 export async function handleImportDoor(request:Request,env:Env):Promise<Response|null>{
@@ -21,7 +22,8 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  const extra:D1Sql[]=[],freshIndex:D1Sql={sql:'NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',params:[binding.project_id]};let prepared=false
  const native=ownerPredicate(claim,binding),database=authorizedDatabase(env.DB,native,()=>extra)
  const selected:{vendor?:DoorVendor;reader?:ReturnType<typeof importDoorSource>}={}
- const handler=createImportDoorHandler({database,targets:nativeTargets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:LIMITS.recordBytes},
+ const targets=nativeTargetsFor(binding.owner_id)
+ const handler=createImportDoorHandler({database,targets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:LIMITS.recordBytes},
   async source(namespace){
    if(!doorVendor(namespace))return null
    const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,namespace,()=>{prepared=true;extra.push(freshIndex)})
@@ -31,7 +33,7 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
    if(action==='apply'||action==='undo'){
     const body=await doorBody(request)
     if(typeof body.planId==='string'){
-     const inspection={options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets:nativeTargets,mapping:reader.source.mapping},access:{installationId:claim.installationId,namespace},authority:native} as DoorRequest
+     const inspection={options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets,mapping:reader.source.mapping},access:{installationId:claim.installationId,namespace},authority:native} as DoorRequest
      extra.push(...await protectPlan(inspection,action,body.planId))
     }
    }
@@ -61,8 +63,10 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
   if(!row)return Response.json({error:'plan_not_found'},{status:404,headers:response.headers})
   const snapshot=await loadSnapshot({options:{database,destination:binding.project_id,ownerPrincipalId:binding.owner_id},access:{installationId:claim.installationId,namespace}} as DoorRequest,row).catch(error=>{if(action==='status'&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null;throw error})
   if(!snapshot)return Response.json(body,{headers:response.headers})
-  if(body.job)body.job.counts=snapshot.plan.counts
-  body.unmapped=snapshot.plan.entries.filter(entry=>entry.unmapped.length).map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reason:entry.unmapped.map(item=>item.reason).join('; ')}))
+  const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
+  if(action==='plan')Object.assign(body,{counts,diagnostics})
+  if(body.job)body.job.counts=counts
+  body.unmapped=unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reason:entry.unmapped.map(item=>item.reason).join('; ')}))
   return Response.json(body,{headers:response.headers})
  }
  if(response.ok&&action==='reconcile'){

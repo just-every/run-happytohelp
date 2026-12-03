@@ -27,7 +27,7 @@ export async function openDeployment({root,environment,env,fetch}){
  if(!live||!sameDeployment(live,state.receipt.provider))throw refuse(`The ${environment} Worker is no longer the one this checkout deployed, so no sign-in link was issued. Run rer deploy --environment ${environment} first.`);
  const ids=Object.values(state.owned.d1).filter(entry=>entry.status==='created'&&entry.id).map(entry=>entry.id);
  if(ids.length!==1)throw refuse(`The ${environment} deployment record names ${ids.length} D1 databases; expected one.`);
- const db=hostedD1({accountId:env.CLOUDFLARE_ACCOUNT_ID,databaseId:ids[0],token:env.CLOUDFLARE_API_TOKEN});
+ const db=hostedD1({accountId:env.CLOUDFLARE_ACCOUNT_ID,databaseId:ids[0],token:env.CLOUDFLARE_API_TOKEN,...(fetch?{fetch}:{})});
  const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='magic_signins'").first();
  if(!table)throw refuse(`The ${environment} installation has no sign-in links yet. Run rer deploy --environment ${environment} to upgrade it first.`);
  return {db,origin:state.receipt.origin??target.origin};

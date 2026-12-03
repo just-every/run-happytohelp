@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "232ab57d5797117e92cc568e2a3d482bd1ee707d307c7ce88ac42fbd1a4f468f",
+      "sha256": "bdd505664b9352e120338b20a10da6ad839a9b85b0f7e6959e3a69d7f7ce7bd9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -4033,7 +4033,7 @@
       "executable": false
     },
     "scripts/hosted-signin/deployment.mjs": {
-      "sha256": "8a11c62b631c9ffe9d3d30e091bdfda61b6eb8d8276d92e9d723d03c84155d9b",
+      "sha256": "707b262d889368937d7060d00de6df1e547210ba49f3938f0823c9eccf9da0fc",
       "executable": false
     },
     "scripts/hosted-signin/grant.mjs": {
@@ -4097,7 +4097,7 @@
       "executable": false
     },
     "scripts/installer/hosted-d1.mjs": {
-      "sha256": "27e51d539fe67628d5e1cbb06ddca2433f983a8916fbccc6c6ad76d96ed683f2",
+      "sha256": "c7ab85e2b0c4e828631ab1c193bd383557c8539168cde4c5438633292ee7d8e0",
       "executable": false
     },
     "scripts/installer/hosted-deploy.mjs": {
@@ -6285,7 +6285,7 @@
       "executable": false
     },
     "src/modules/identity/setup.ts": {
-      "sha256": "d8d81f6296d78d0ce3b3e21e65668e7fb73718dbb85506e77ac450ecb70da8de",
+      "sha256": "8de0260c29e36a7bc3bfb1d676005ca81176a9b2b093f178a314f981221619d6",
       "executable": false
     },
     "src/modules/identity/signout.ts": {
@@ -17165,11 +17165,11 @@
       "executable": false
     },
     "tests/helpers/identity/mail-off.mjs": {
-      "sha256": "a3bab46c8003b04aa2462fd9c4422cf9e74a00f7133739505a7f015f7b2ab834",
+      "sha256": "7627c5b0c24d2d2a6b968c25c44c6a340bd6f57726586f584b320d7ef301e76e",
       "executable": false
     },
     "tests/helpers/identity/native-account.mjs": {
-      "sha256": "4740e8bcdb1919ca892d6031a91b2abd41bc2f43c38d1ddb7f64098f7aeecace",
+      "sha256": "5ef6b53c953ff0e1218b0c53d549b21b77d003a1813f49321532425bdb0a34c0",
       "executable": false
     },
     "tests/helpers/identity/native-settings-authority.mjs": {

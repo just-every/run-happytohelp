@@ -8,6 +8,10 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## Unreleased
+
+- Hosted sign-in without mail works on a new company's Cloudflare account: `scripts/hosted-signin.mjs` sends each D1 statement as a single query, which every account accepts. It used to send a one-statement batch, which such an account refused with `provider-http-400` (D1 7500, "No SQL statements were provided"), so no sign-in link was issued. The first workspace also stores setup's website, so Settings shows it instead of an empty Website field.
+
 ## 0.4.59 — 2026-12-02
 
 This release carries everything in 0.4.58, which stayed a prerelease, and deploys with rer 0.2.179. Its own change is to the deploy journeys: they now follow rer's deploy contract, which refuses a production deploy that still holds the seed's company defaults, and changes a Worker's held mail only through the one `rer deploy --set-secret` step rer names. Nothing changes for an agent or customer doing their normal job.

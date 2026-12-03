@@ -103,6 +103,7 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
  // Record the two deferred checks in the claim transaction, leaving observations to the actual services.
  const localTrial = body.useSetupAnswers === true && allowedOrigin === localMailOrigin(c.env) && !installedProvider(c.env)
  const settings = {
+  website: allowedOrigin,
   ...(localTrial ? {activation_skips: Object.fromEntries(localTrialSteps.map(step => [step, now]))} : {}),
   primary_color: (primaryColor ?? DEFAULT_WORKSPACE_COLOUR).toLowerCase(),
   derived: {name: derivedName, colour: primaryColor === undefined},

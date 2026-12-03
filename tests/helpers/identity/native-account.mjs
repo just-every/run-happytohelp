@@ -22,6 +22,9 @@ export async function nativeAccountJourney(){
   const initial=(await manage('/bootstrap',owner.token)).data
   assert.equal(initial.project.name,app.bindings.WORKSPACE_NAME)
   assert.equal(initial.currentAgent.name,app.bindings.OWNER_NAME)
+  // Setup's website is the widget's origin and the website Settings shows.
+  const claimed=(await manage(`/projects/${project}/settings`,owner.token)).data.data
+  assert.deepEqual([claimed.allowed_origin,claimed.website],[entry.allowedOrigin,entry.allowedOrigin])
   assert.equal((await identity('/setup')).data.available,false)
   assert.equal((await identity('/bootstrap',entry)).status,409)
   assert.equal((await manage('/profile',owner.token,{name:'Mara C.'},'PUT')).status,200)

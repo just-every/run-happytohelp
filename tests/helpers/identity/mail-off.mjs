@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {memberFor,issueGrant,signInLink,SigninRefusal} from '../../../scripts/hosted-signin/grant.mjs'
+import {hostedD1} from '../../../scripts/installer/hosted-d1.mjs'
 
 // An installation that sends nothing: every request that would send refuses in words, no mail
 // provider is ever contacted, and a grant written the way scripts/hosted-signin.mjs writes it
@@ -33,6 +34,18 @@ export async function mailOffJourney(){
   const session=await app.call('/api/identity/session',{headers:{Cookie:entered.headers.get('set-cookie').split(';')[0]}})
   assert.equal(session.data.id,workspace.users.owner);assert.equal(session.data.projectId,workspace.projectId)
   assert.equal((await identity('/magic-link/consume',{token:grant.token})).status,400)
+
+  // The same grant through scripts/hosted-signin.mjs's transport, D1's REST query API, faked only at Cloudflare's edge:
+  // like the new company's account on the 12ui walk, it refuses a {batch} body with 7500 and runs a {sql,params} one.
+  const sent=[],edge=async(url,init)=>{
+   const body=JSON.parse(init.body);sent.push(Object.keys(body).sort().join(','))
+   if(typeof body.sql!=='string')return Response.json({success:false,errors:[{code:7500,message:'No SQL statements were provided.'}],messages:[],result:null},{status:400})
+   return Response.json({success:true,errors:[],messages:[],result:[await app.db.prepare(body.sql).bind(...body.params).all()]})
+  }
+  const rest=hostedD1({accountId:'a'.repeat(32),databaseId:'00000000-0000-4000-8000-000000000000',token:'synthetic-token',fetch:edge})
+  const hosted=await issueGrant(rest,await memberFor(rest,{email:owner}))
+  assert.ok(sent.length>=3);assert.ok(sent.every(keys=>keys==='params,sql'),'every sign-in statement is a single query')
+  assert.equal((await identity('/magic-link/consume',{token:hosted.token})).data.signedIn,true)
 
   // A role that changed after the lookup writes no grant.
   await app.db.prepare("UPDATE memberships SET role='operator' WHERE project_id=? AND user_id=?").bind(workspace.projectId,workspace.users.owner).run()

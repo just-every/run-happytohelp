@@ -24,6 +24,7 @@ for(const entry of await readdir(modulesRoot,{withFileTypes:true,recursive:true}
 }
 const runtime=new Miniflare(convertV4MiniflareOptions({
  host:'127.0.0.1',port:Number(port),
+ upstream:process.env.H2H_TEST_UPSTREAM_ORIGIN,
  ...(inspectorPort?{inspectorPort:Number(inspectorPort),inspectorHost:'127.0.0.1'}:{}),
  resourcePersistencePath:join(persist,'v3'),
  resourceTmpPath:join(persist,'tmp'),

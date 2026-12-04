@@ -9,8 +9,11 @@ import {join,resolve} from 'node:path'
 import {createRuntime} from '../helpers/emitted-runtime.mjs'
 import {admissionRaces} from '../helpers/conversation/admission-races.mjs'
 import {proxyFaultProbe} from '../helpers/emitted-runtime-proxy-fault.mjs'
+import {managedOwnerMailProof} from '../helpers/identity/managed-mail-proof.mjs'
 import {client} from './kit/http.mjs'
 const exec=promisify(execFile)
+
+test('managed relay owner mail proof requires the owner to consume a delivered sign-in link',managedOwnerMailProof)
 
 // Real transport, with a pong barrier so absence/duplicate assertions see all replayed frames.
 async function deliverySocket(origin,conversationId,token,after=0){

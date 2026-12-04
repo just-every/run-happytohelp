@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "aab8cf484d4358bb4f8bad8d3c21ba67657e6b84d68cb903b7f021e9fed80df9",
+      "sha256": "ee48ed841b5897f9b09f618b423861fbe4e4c38cfa9902aea464fb80ea931e86",
       "executable": false
     },
     "CLAUDE.md": {
@@ -2057,7 +2057,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e889ac411176978dab91ef12fab0c53cb944d964aaeb7d4844b9ede795ed9611",
+      "sha256": "95e9164156a7699acbc5271226e4fed1a94d42a00c3fb5e6ba68fd0a2e9d1bce",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2089,7 +2089,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "2780b7a27643cb46fe15baefef6c337235b0c8c88f2f5158d88fce43afbeffaa",
+      "sha256": "4e92184e220b397b616d0e6d4c46b05e3e14be04b4b4359626691d6bbcc2913c",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -2980,6 +2980,10 @@
       "sha256": "cad82a114ace59d73bb94ffe1d4bac61c3e689faf2a30a9e33ffc87cfc361462",
       "executable": false
     },
+    "migrations/355_local_mail_authority.sql": {
+      "sha256": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
+      "executable": false
+    },
     "OPERATIONS.json": {
       "sha256": "7e329ca7ef7078ddfd3d57e0e685056275d4ebc9ef18a5a8aae129ca2efe33ec",
       "executable": false
@@ -3069,11 +3073,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "81c56fa52b777149be513a5a189ff77bf4f870448cb8265023b55597af8811e4",
+      "sha256": "04ca4bcbb4470b75ba7bef7d088d2becb20d5bdc5f45ffe131074f4a1b0c2252",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "afe0342003742f57c36d97487cb0e25b46f1ec81373b042bfb75550aa67a8070",
+      "sha256": "888878b7b5e3dfc781efbf2b87df973e148acbdd931773a082333af74e73c39d",
       "executable": false
     },
     "rer-project.json": {
@@ -6197,7 +6201,7 @@
       "executable": false
     },
     "src/modules/identity/magic-link.ts": {
-      "sha256": "7d94e556230097b3f8a0817a2e4a6c5b8c824d33901ecc5244113687ccb6c553",
+      "sha256": "76d3d3412ffa840d739f55083885e8dd6d5d57cad342821f8ac4a953836eb99b",
       "executable": false
     },
     "src/modules/identity/mail-proof.ts": {
@@ -6225,7 +6229,7 @@
       "executable": false
     },
     "src/modules/identity/owner-signin-mail.ts": {
-      "sha256": "4fae973fcee1e69c0def07e26e6547e7025ce17327d81aba9c3a910e7d956763",
+      "sha256": "4f54a04c637acaf68620d3851c608cf7b7f18a13a702951dc28cb72288471ee1",
       "executable": false
     },
     "src/modules/identity/owner-signin.d.mts": {
@@ -17277,11 +17281,11 @@
       "executable": false
     },
     "tests/helpers/emitted-runtime-server.mjs": {
-      "sha256": "e9ccc0a3796d46f17f9b1fdf603a2ec58db4d8132169f8cd71a0e3811d85a5b1",
+      "sha256": "22fa361deb7ca80f51e62b3facaf98a30a74e1db8c1b8bb6fadcdc10229c67de",
       "executable": false
     },
     "tests/helpers/emitted-runtime.mjs": {
-      "sha256": "6cd1edb085b51bce6b25116ed7e664348f559c21b2366862d43685606cad3da0",
+      "sha256": "dd10ad1e5c5465f452425a33a9674557973ea72b39525e0b014b0cb1e1231326",
       "executable": false
     },
     "tests/helpers/erasure/outcomes.mjs": {
@@ -17462,6 +17466,10 @@
     },
     "tests/helpers/identity/mail-off.mjs": {
       "sha256": "7627c5b0c24d2d2a6b968c25c44c6a340bd6f57726586f584b320d7ef301e76e",
+      "executable": false
+    },
+    "tests/helpers/identity/managed-mail-proof.mjs": {
+      "sha256": "03b89cbedc060ff0681b74dd453174a9482d7fd386d4acd9fa94e8ee4dc4302c",
       "executable": false
     },
     "tests/helpers/identity/native-account.mjs": {
@@ -18465,7 +18473,7 @@
       "executable": false
     },
     "tests/journeys/runtime.mjs": {
-      "sha256": "78f81340d8039872a58bd1f733cfa7e552c0ff2657ff10d9ce0a42dcf1a51857",
+      "sha256": "5cec3a00298ba2c8784171686d321eccf3be934e62ba89e166b80b60d67361e2",
       "executable": false
     },
     "tests/journeys/upgrade-nightly.mjs": {

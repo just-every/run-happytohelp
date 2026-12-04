@@ -23,3 +23,24 @@ export async function sendOwnerSignin(env:Env,input:Pick<EmailInput,'to'|'subjec
  if(ownerRelayMail(env))return sendRelayMail(env,{...input,to:owner})
  return sendEmail(transport(env),{to:owner,subject:input.subject,text:input.text,idempotencyKey:input.idempotencyKey})
 }
+
+/** A hosted sign-in grant can create a session without mailing a link. Both proof
+ * rows therefore require the delivery for the exact token this owner consumed. */
+export function ownerMailboxProofStatements(db:D1Database, sessionHash:string, tokenHash:string, owner:string) {
+ const verifiedOwner = `FROM h2h_first_owner o
+   JOIN oa_operators x ON x.id=o.id
+   JOIN sessions s ON s.actor_id=o.id AND s.project_id=o.project_id AND s.role='owner'
+   JOIN magic_signins t ON t.user_id=o.id AND t.project_id=o.project_id AND t.email=o.email
+   JOIN email_deliveries d ON d.id='magic-signin:'||t.token_hash AND d.recipient=lower(o.email)
+   WHERE s.token_hash=? AND t.token_hash=? AND lower(o.email)=?`
+ return [
+  db.prepare(`INSERT INTO oa_owner_mailboxes(operator_id,project_id,operator_version,email)
+    SELECT o.id,o.project_id,o.version,lower(o.email) ${verifiedOwner}
+    ON CONFLICT(operator_id) DO UPDATE SET project_id=excluded.project_id,operator_version=excluded.operator_version,email=excluded.email`)
+    .bind(sessionHash,tokenHash,owner),
+  db.prepare(`INSERT INTO oa_local_mail_authority(operator_id,operator_version)
+    SELECT o.id,o.version ${verifiedOwner}
+    ON CONFLICT(operator_id) DO UPDATE SET operator_version=excluded.operator_version`)
+    .bind(sessionHash,tokenHash,owner),
+ ]
+}

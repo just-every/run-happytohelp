@@ -6,7 +6,12 @@
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.194 and the retained deployment settings. Keep the installed D1 and its migration ledger. This release adds no migrations. To put back v0.4.63, restore the previous serving Worker version with the existing D1 and settings.",
-  "publicReleaseNotes": "HappyToHelp owner deployments accept the Business pairing settings through rer 0.2.194. Run Edit Run can verify the installation's native owner with a signed grant. Offline Zendesk packs omit mapped attachment URLs.\n\n### Upgrading from 0.4.63\n\nBack up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.194 and the retained deployment settings. Keep the installed D1 and its migration ledger. This release adds no migrations. To put back v0.4.63, restore the previous serving Worker version with the existing D1 and settings.",
-  "migrations": []
+  "agentUpdateInstructions": "Back up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.194 and the retained deployment settings. Apply `migrations/355_local_mail_authority.sql` on the installed D1 before starting the updated Worker. To verify the managed mail relay, sign in with a fresh emailed owner link. To put back v0.4.63, restore the previous serving Worker version and settings on the same D1. Keep the migration ledger and the new table in place.",
+  "publicReleaseNotes": "HappyToHelp owner deployments accept the Business pairing settings through rer 0.2.194. Run Edit Run can verify the installation's native owner with a signed grant. Offline Zendesk packs omit mapped attachment URLs.\n\n### Upgrading from 0.4.63\n\nBack up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.194 and the retained deployment settings. Apply `migrations/355_local_mail_authority.sql` on the installed D1 before starting the updated Worker. To verify the managed mail relay, sign in with a fresh emailed owner link. To put back v0.4.63, restore the previous serving Worker version and settings on the same D1. Keep the migration ledger and the new table in place.",
+  "migrations": [
+    {
+      "id": "355_local_mail_authority.sql",
+      "buyerSteps": "Apply the additive migration on the existing D1. The new table starts empty. A fresh emailed owner sign-in link records proof for the managed relay."
+    }
+  ]
 }

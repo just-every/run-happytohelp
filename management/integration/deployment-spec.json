@@ -1326,6 +1326,12 @@
       "name": "354_owner_mailboxes.sql",
       "sha256": "cad82a114ace59d73bb94ffe1d4bac61c3e689faf2a30a9e33ffc87cfc361462",
       "sql": "-- HappyToHelp uses native membership and workspace authority for the current\n-- owner. The operator projection keeps the candidate's identity and epoch.\nCREATE TABLE oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES oa_operators(id) ON DELETE CASCADE,\n project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL,\n email TEXT NOT NULL\n);\nCREATE TRIGGER oa_owner_mailbox_address_changed AFTER UPDATE OF email ON oa_operators\n WHEN NEW.email<>OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW oa_mail_proof_owner AS\n SELECT o.id,o.version,lower(o.email) AS email FROM h2h_first_owner o\n JOIN oa_owner_mailboxes m ON m.operator_id=o.id AND m.project_id=o.project_id;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "355_local_mail_authority.sql",
+      "sha256": "06c952e8b55cfed24e12ed1bb8f6652e5544dec0c4bc2175ddaa87a94dc68f8f",
+      "sql": "-- Installation-local proof of the current owner mailbox. Never backfill\n-- this table from a consumed claim or grant ledger. Apply after owner-mailboxes.\nCREATE TABLE IF NOT EXISTS oa_local_mail_authority (\n operator_id TEXT PRIMARY KEY REFERENCES oa_owner_mailboxes(operator_id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

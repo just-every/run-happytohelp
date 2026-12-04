@@ -8,7 +8,7 @@ import { serverSecret } from '../../platform/db'
 import { emailConfigured, sendEmail } from '../integrations/email'
 import {emailMode,emailOffMessage} from '../integrations/email-provider'
 import { sessionCookie } from './session'
-import { ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
+import { ownerMailboxProofStatements, ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
 import { installationName } from './installation-name'
 import { signInFactor } from './two-factor/sign-in'
 import { sessionFactorStatement } from './two-factor/state'
@@ -86,18 +86,7 @@ magicLink.post('/magic-link/consume', async c => {
  const results = await c.env.DB.batch([
   c.env.DB.prepare(`INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at) SELECT ?,t.user_id,t.project_id,coalesce(m.role,'operator'),? FROM magic_signins t JOIN users u ON u.id=t.user_id AND u.email=t.email LEFT JOIN memberships m ON m.user_id=t.user_id AND m.project_id=t.project_id LEFT JOIN projects p ON p.id=t.project_id WHERE t.token_hash=? AND t.consumed_at IS NULL AND t.expires_at>? AND ((t.project_id IS NULL AND NOT EXISTS(SELECT 1 FROM memberships WHERE user_id=t.user_id)) OR (m.user_id IS NOT NULL AND p.id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=p.id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL))) RETURNING actor_id`).bind(sessionHash, now + 86400000, hash, now),
   c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?) RETURNING user_id').bind(now, hash, sessionHash),
-  // Only a link this Worker mailed to the owner's address proves the mailbox. A hosted sign-in grant
-  // (scripts/hosted-signin) writes the same magic_signins row without sending anything, so it has no delivery.
-  // The operator row carries the address-change trigger that withdraws this proof.
-  ...(owner ? [c.env.DB.prepare(`INSERT INTO oa_owner_mailboxes(operator_id,project_id,operator_version,email)
-    SELECT o.id,o.project_id,o.version,lower(o.email) FROM h2h_first_owner o
-    JOIN oa_operators x ON x.id=o.id
-    JOIN sessions s ON s.actor_id=o.id AND s.project_id=o.project_id AND s.role='owner'
-    JOIN magic_signins t ON t.user_id=o.id AND t.project_id=o.project_id AND t.email=o.email
-    JOIN email_deliveries d ON d.id='magic-signin:'||t.token_hash AND d.recipient=lower(o.email)
-    WHERE s.token_hash=? AND t.token_hash=? AND lower(o.email)=?
-    ON CONFLICT(operator_id) DO UPDATE SET project_id=excluded.project_id,operator_version=excluded.operator_version,email=excluded.email`)
-    .bind(sessionHash, hash, owner)] : []),
+  ...(owner ? ownerMailboxProofStatements(c.env.DB, sessionHash, hash, owner) : []),
  ])
  // D1's changes count includes authority-trigger writes. Admission is the
  // authenticated row returned by each atomic statement, never that aggregate.

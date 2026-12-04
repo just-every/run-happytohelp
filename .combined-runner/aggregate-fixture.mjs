@@ -13,9 +13,10 @@ export const digest = value => createHash('sha256').update(value).digest('hex')
 export const bytes = value => Buffer.byteLength(JSON.stringify(value))
 export const person = id => ({id, role: 'end-user', name: `Synthetic ${id}`,
   email: `synthetic-${id}@example.test`, created_at: stamp, updated_at: stamp})
-export const requester = person(501)
+const requesterFor = id => person(501 + id)
 
 export function ticket(id, count, size = 0) {
+  const requester = requesterFor(id)
   const comments = Array.from({length: count}, (_, index) => {
     const body = `Synthetic message ${id}/${index + 1}. `
     return {id: id * 100 + index, author_id: requester.id, public: true, body,
@@ -24,6 +25,9 @@ export function ticket(id, count, size = 0) {
   const result = {id, requester_id: requester.id, subject: `Synthetic ticket ${id}`, status: 'closed',
     priority: 'normal', created_at: stamp, updated_at: comments.at(-1).created_at,
     via: {channel: 'email'}, comment_count: comments.length, comments}
+  if (id === 7806) {
+    comments[0].attachments = [{id: 6201, file_name: 'packing-slip.txt', content_type: 'text/plain', size: 1200}]
+  }
   if (size) {
     const extra = size - bytes({ticket: result})
     assert.ok(extra >= 0)
@@ -40,7 +44,7 @@ export function ticket(id, count, size = 0) {
 
 export const tickets = rawKiB.map((size, index) => ticket(7800 + index, counts[index], size * 1024))
 
-export async function pack(directory, prefix, tickets, users = [requester]) {
+export async function pack(directory, prefix, tickets, users = tickets.map(t => person(t.requester_id))) {
   const files = [{kind: 'user', path: `${prefix}-users.json`}, {kind: 'ticket', path: `${prefix}-tickets.json`}]
   const manifest = join(directory, `${prefix}.manifest.json`)
   await Promise.all([

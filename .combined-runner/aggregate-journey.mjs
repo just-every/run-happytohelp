@@ -78,6 +78,10 @@ try {
   assert.equal(await confirmHistory(h, tickets), 102)
   assert.equal((await rows(h, 'SELECT COUNT(*) n FROM conversations'))[0].n, 8)
   assert.equal((await rows(h, 'SELECT COUNT(*) n FROM messages'))[0].n, 103)
+  const importedRequesters = await rows(h, `SELECT COUNT(DISTINCT c.contact_id) n FROM conversations c
+     JOIN move_in_conversations i ON i.conversation_id=c.id WHERE i.source_id IN ('7800','7801','7802','7803','7804','7805','7806')`)
+  assert.equal(importedRequesters[0].n, 7)
+  assert.equal((await rows(h, 'SELECT COUNT(*) n FROM move_in_attachment_bytes'))[0].n, 0)
   const landed = await checkpoint(h)
   assert.notDeepEqual(landed, baseline)
   report('published', {conversationsAdded: 7, publicCommentsAdded: 102, recorders: await recorders(h)})
@@ -109,7 +113,13 @@ try {
   assert.deepEqual(end, baseline, 'exact business equality after undo of corrected import')
   assert.equal(await confirmHistory(h, [earlierTicket]), 1)
   assert.equal((await h.call(`/api/management/projects/p/contacts/${native.id}`)).data.email, 'unrelated@example.test')
-  report('pass', {head, rawBytes, packedBytes, packBytes: Buffer.byteLength(body), tickets: 7, comments: 102,
+  const maxRun = await stage(h, 'maximum-record', boundary.exact)
+  await transition(h, 'maximum-record', maxRun, 'apply')
+  const maxTicket = boundary.exact.trimEnd().split('\n').map(JSON.parse).find(r => r.ticket).ticket
+  assert.equal(await confirmHistory(h, [maxTicket]), maxTicket.comments.length)
+  await transition(h, 'maximum-record', maxRun, 'undo')
+  assert.deepEqual(await checkpoint(h), baseline, 'exact-limit undo preserves earlier rows')
+  report('pass', {head, distinctRequesters: 7, metadataOnlyAttachments: 1, exactLimitAppliedAndUndone: recordLimit, rawBytes, packedBytes, packBytes: Buffer.byteLength(body), tickets: 7, comments: 102,
     supersededDiscarded: 8, identicalRepeatWrites: identical.writes, repackedBusinessEqual: true,
     repeatUndo: repeatUndo.report, correctedUndo: correctedUndo.report, businessTables: Object.keys(end).length,
     earlierAndUnrelatedBefore: digest(JSON.stringify(baseline)), afterUndo: digest(JSON.stringify(end)), recorders: await recorders(h)})

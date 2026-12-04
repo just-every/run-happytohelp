@@ -53,17 +53,25 @@ export async function healImportDoor(env:Env,principalId?:string,afterBusinessSe
 }
 /** Base checks its grant predicate inside every batch; this adds HH's current
  * native owner/workspace authority to that same atomic transaction. */
-export function authorizedDatabase(db:D1Database,predicate:D1Sql,additional:()=>D1Sql[]=()=>[],admitted=false):KitDatabase {
+export function authorizedDatabase(db:D1Database,predicate:D1Sql,additional:(queries:string[])=>D1Sql[]=()=>[],admitted=false):KitDatabase {
  const statements=new WeakMap<object,{sql:string;raw:D1PreparedStatement}>()
  const track=(raw:D1PreparedStatement,sql:string):ReturnType<KitDatabase['prepare']>=>{
   const statement={bind:(...params:any[])=>track(raw.bind(...params),sql),first:<T>()=>raw.first<T>(),all:<T>()=>raw.all<T>()}
   statements.set(statement,{sql,raw});return statement
  }
- const guards=()=>[predicate,...(admitted?additional():[])].map(p=>db.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN (${p.sql}) THEN 1 ELSE 0 END`).bind(...p.params??[]))
+ const guards=(queries:string[])=>[predicate,...(admitted?additional(queries):[])].map(p=>db.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN (${p.sql}) THEN 1 ELSE 0 END`).bind(...p.params??[]))
  return {prepare:sql=>track(db.prepare(sql),sql),async batch(input){
   const raw=input.map(statement=>{const found=statements.get(statement);if(!found)throw new Error('import_statement_untracked');return found})
-  const before=guards(),after=guards(),results=await db.batch([...before,...raw.map(row=>row.raw),...after,db.prepare('DELETE FROM ik_d1_assertions')])
+  const queries=raw.map(row=>row.sql),before=guards(queries),after=guards(queries),results=await db.batch([...before,...raw.map(row=>row.raw),...after,db.prepare('DELETE FROM ik_d1_assertions')])
   if(raw.some(row=>/^INSERT INTO ik_door_grants\b/.test(row.sql)))admitted=true
   return results.slice(before.length,-after.length-1)
  }}
+}
+
+/** The kit checks upload custody while writing snapshot chunks. Also fence its
+ * initial plan row, so a request that read bytes before discard cannot leave
+ * an incomplete plan behind afterward. Other batches may remove custody. */
+export function newPlanSource(queries:string[],installation:string,vendor:string,uploadId:unknown,hash?:string):D1Sql[]{
+ if(typeof uploadId!=='string'||!hash||!queries.some(query=>query.startsWith('INSERT INTO ik_door_plans(')))return []
+ return [{sql:'EXISTS(SELECT 1 FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=? AND bundle_sha256=?)',params:[uploadId,installation,vendor,hash]}]
 }

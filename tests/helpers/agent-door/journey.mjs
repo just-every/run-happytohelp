@@ -4,6 +4,8 @@ import {webcrypto,randomUUID,randomBytes} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {protectedFeedback} from './feedback.mjs'
 import {supportToolsJourney} from './support-tools.mjs'
+import {externalActionsJourney,externalMailEdge} from './external-actions.mjs'
+import {externalSafetyJourney} from './external-safety.mjs'
 import {agentDoorTicketScope} from './ticket-scope.mjs'
 import initializeReviewer from './initialize-reviewer.mjs'
 import {checkAgentArtifacts} from '../../../src/vendor/agent-base/modules/agent-door/erasure.ts'
@@ -15,7 +17,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../..
 export async function agentDoorJourney(){
  await cutoverStatusJourney()
  const pair=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),kid=randomUUID(),issuer='https://business.example.test',installationId=randomUUID(),origin='https://app.example',email='morgan@example.test',sub=randomUUID(),publicKeys={[kid]:await webcrypto.subtle.exportKey('jwk',pair.publicKey)},token=randomUUID()
- const app=await startApp({bindings:{APP_ORIGIN:origin,H2H_SETUP_TOKEN:token,H2H_SETUP_OWNER_EMAIL:email,RER_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(publicKeys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,email,keys:publicKeys}),INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')},outbound:slackEdge})
+ const app=await startApp({bindings:{APP_ORIGIN:origin,H2H_SETUP_TOKEN:token,H2H_SETUP_OWNER_EMAIL:email,RER_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(publicKeys),RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,email,keys:publicKeys}),INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')},outbound:request=>externalMailEdge(request)??slackEdge(request)})
  try{
   await checkAgentArtifacts(app.db,contactAgentArtifacts)
   await checkAgentArtifacts(app.db,memberAgentArtifacts)
@@ -48,8 +50,8 @@ export async function agentDoorJourney(){
   const conversation=await native('/api/conversations',{body:{projectId:project,contactId:contact.id}})
   const article=await native(`/api/knowledge/${project}/articles`,{body:{title:'Shipping answer',content:'Orders ship within two business days.',status:'draft'}})
   const context={origin,signer:{issuer,installationId,kid,privateKey:pair.privateKey},person:{email,sub},agentId:randomUUID(),business:'support-company',consent:randomUUID(),revision:0,seq:0,surface:JSON.parse(await readFile(new URL('../../../agent-surface.json',import.meta.url),'utf8'))}
-  const rpc=async(method,params={},credential)=>{
-   const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'support-native-journey',version:'1'}}}},headers:{'Mcp-Method':method,...(['tools/call','resources/read'].includes(method)?{'Mcp-Name':params.name??params.uri}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+(credential??await accessToken(context))}})
+  const rpc=async(method,params={},credential,headers={})=>{
+   const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'support-native-journey',version:'1'}}}},headers:{'Mcp-Method':method,...(['tools/call','resources/read'].includes(method)?{'Mcp-Name':params.name??params.uri}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+(credential??await accessToken(context)),...headers}})
    return response
   }
   const catalogue=await rpc('tools/list')
@@ -123,6 +125,7 @@ export async function agentDoorJourney(){
   ]){const read=await call('happytohelp.'+name,args);assert.equal(read.outcome,'done',name+': '+JSON.stringify(read))}
   await agentDoorTicketScope({app,native,call,rpc,context,owner,member,memberSub,memberEmail})
   await supportToolsJourney({app,native,call,rpc,adopt,context,owner,settings,existingMemberSub:memberSub,existingMemberEmail:memberEmail,person,reviewerSub,reviewerEmail})
+  await externalActionsJourney({app,native,call,rpc,adopt,context,owner,person,reviewerSub,reviewerId:reviewerSession.id})
   const observedJob=(await call('happytohelp.jobs.read',{id:job.id})).result.job
   assert.equal(observedJob.status,'queued');assert.match(observedJob.observation,/unconfirmed/)
   const report=await rpc('tools/call',{name:'happytohelp.reports.read',arguments:{start:day(Date.now()-86400000),end:day(Date.now()+86400000)}})
@@ -223,7 +226,9 @@ export async function agentDoorJourney(){
   const executedAudit=audit.find(row=>row.decision_id===heldAudit.id)
   assert.deepEqual(executedAudit.resource,{kind:'conversation',id:conversation.id});assert.equal(executedAudit.outcome,'done')
   assert.ok(executedAudit.approval.by.includes(reviewerSession.id))
-  assert.equal(app.requests.filter(request=>!['GET','HEAD'].includes(request.method)).length,0,'the configured network boundary receives no mutating provider request')
+  assert.deepEqual(app.requests.filter(request=>!['GET','HEAD'].includes(request.method)).map(request=>request.url),
+   ['https://api.resend.com/emails','https://api.resend.com/emails'],'only the two authorized customer replies reach a mutating provider edge')
+  await externalSafetyJourney({app,native,owner,rpc,call,adopt})
   await doorCustody({app,owner,project,native,person,context,call,rpc,adopt,settings,conversation})
   // The seed's real pre-authentication router exposes only signed, bounded pulls.
   const claims={v:1,iss:issuer,aud:origin,sub:installationId,business:context.business,after:0,limit:200,iat:seconds(),exp:seconds()+60,jti:randomUUID()}

@@ -1,12 +1,21 @@
 {
-  "version": "0.4.64",
-  "previousVersion": "0.4.63",
+  "version": "0.4.65",
+  "previousVersion": "0.4.64",
   "date": "2026-12-04",
   "contractChanges": {},
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "Back up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.192 and the retained deployment settings. Keep the installed D1 and its migration ledger. This release adds no migrations. To put back v0.4.63, restore the previous serving Worker version with the existing D1 and settings.",
-  "publicReleaseNotes": "HappyToHelp owner deployments accept the Business pairing settings through rer 0.2.192. Run Edit Run can verify the installation's native owner with a signed grant. Offline Zendesk packs omit mapped attachment URLs.\n\n### Upgrading from 0.4.63\n\nBack up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.192 and the retained deployment settings. Keep the installed D1 and its migration ledger. This release adds no migrations. To put back v0.4.63, restore the previous serving Worker version with the existing D1 and settings.",
-  "migrations": []
+  "agentUpdateInstructions": "Record the serving Worker version and bindings, and back up the installation. Use the pinned rer package and retained settings for `rer install` and `rer deploy --dry-run`. Preserve the paired installation, its import setting, D1, migration ledger and encryption custody. Apply 355_agent_reply_approval_erasure.sql and then 356_agent_reply_approval_upgrade.sql before serving the update. Resubmit any prerelease Business reply approval closed because its original recipients could not be verified. To reverse an import, use its reviewed undo on this version. To return to v0.4.64, restore the recorded serving Worker version and bindings on the same D1 with the forward migration ledger intact.",
+  "publicReleaseNotes": "Zendesk move-in accepts ticket records up to 960 KiB. Owners and authorized agents can discard an unapplied Ready review. Re-importing an unchanged record keeps its identity when the source filename changes. Business agents can submit support replies and Help Center articles under the installation’s approval policy.\n\n### Upgrading from 0.4.64\n\nRecord the serving Worker version and bindings, and back up the installation. Use the pinned rer package and retained settings for `rer install` and `rer deploy --dry-run`. Preserve the paired installation, its import setting, D1, migration ledger and encryption custody. Apply 355_agent_reply_approval_erasure.sql and then 356_agent_reply_approval_upgrade.sql before serving the update. Resubmit any prerelease Business reply approval closed because its original recipients could not be verified. To reverse an import, use its reviewed undo on this version. To return to v0.4.64, restore the recorded serving Worker version and bindings on the same D1 with the forward migration ledger intact.",
+  "migrations": [
+    {
+      "id": "355_agent_reply_approval_erasure.sql",
+      "buyerSteps": "Apply the approval erasure fence after 354_owner_mailboxes.sql."
+    },
+    {
+      "id": "356_agent_reply_approval_upgrade.sql",
+      "buyerSteps": "Apply the approval cleanup after 355_agent_reply_approval_erasure.sql. Resubmit any prerelease Business agent reply approval that the cleanup closes because its original recipients could not be verified."
+    }
+  ]
 }

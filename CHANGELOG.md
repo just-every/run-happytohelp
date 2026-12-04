@@ -8,6 +8,14 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.65 — 2026-12-04
+
+Zendesk move-in accepts ticket records up to 960 KiB. Owners and authorized agents can discard an unapplied Ready review. Re-importing an unchanged record keeps its identity when the source filename changes. Business agents can submit support replies and Help Center articles under the installation’s approval policy.
+
+### Upgrading from 0.4.64
+
+Record the serving Worker version and bindings, and back up the installation. Use the pinned rer package and retained settings for `rer install` and `rer deploy --dry-run`. Preserve the paired installation, its import setting, D1, migration ledger and encryption custody. Apply 355_agent_reply_approval_erasure.sql and then 356_agent_reply_approval_upgrade.sql before serving the update. Resubmit any prerelease Business reply approval closed because its original recipients could not be verified. To reverse an import, use its reviewed undo on this version. To return to v0.4.64, restore the recorded serving Worker version and bindings on the same D1 with the forward migration ledger intact.
+
 ## 0.4.64 — 2026-12-04
 
 HappyToHelp owner deployments accept the Business pairing settings through rer 0.2.192. Run Edit Run can verify the installation's native owner with a signed grant. Offline Zendesk packs omit mapped attachment URLs.

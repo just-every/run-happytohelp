@@ -1,4 +1,4 @@
-import {PULL_LIMITS} from '../types'
+import {RECORD_LIMITS} from '../types'
 import {auditShape} from '../readers/shapes'
 import {Deferred,type PullContext} from './context'
 import {afterCursor,list,sourceGet} from './requests'
@@ -31,14 +31,14 @@ export async function readComments(ctx:PullContext){
     if(data===null){outcome='gone';break}
     ticket.comments.push(...(sanitize(list(data,'comments'),ctx.counts as {redacted:number}) as unknown[]))
     cursor=afterCursor(data)
-    if(bytesOf(JSON.stringify({ticket}))>PULL_LIMITS.recordBytes){outcome='oversized';break}
+    if(bytesOf(JSON.stringify({ticket}))>RECORD_LIMITS.recordBytes){outcome='oversized';break}
     if(!cursor){outcome='complete';break}
    }
   }catch(error){if(error instanceof Deferred)ctx.statements.push(partial(ctx,id,ticket,cursor));throw error}
   if(outcome==='gone')ctx.statements.push(stage(ctx,'ticket',id,'deleted',null))
   else if(outcome==='oversized')refuse(ctx,'ticket',id,'ticket_size_limit')
   else if(outcome==='complete'){
-   if(auditShape('zendesk','ticket',ticket,PULL_LIMITS.shapeNodes).exhausted!==undefined)refuse(ctx,'ticket',id,'source_identity_node_limit')
+   if(auditShape('zendesk','ticket',ticket,RECORD_LIMITS.shapeNodes).exhausted!==undefined)refuse(ctx,'ticket',id,'source_identity_node_limit')
    else ctx.statements.push(stage(ctx,'ticket',id,'ready',ticket,ticketRefs(ticket)))
   }else ctx.statements.push(partial(ctx,id,ticket,cursor))
  }

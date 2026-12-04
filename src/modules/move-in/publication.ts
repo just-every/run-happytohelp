@@ -2,7 +2,7 @@ import {planFingerprint} from '../import-kit/src/plan/index'
 import type {D1Sql,ImportPlan} from '../import-kit/src/d1/index'
 import type {Env} from '../../platform/env'
 import type {ReviewManifest} from './plans'
-import {LIMITS} from './types'
+import {LIMITS,RECORD_LIMITS} from './types'
 import {emailKey} from './contact-keys'
 /** email: the digest of the contact's address, or null for a contact with none (it then
  * has no contact-key row and is matched by external id alone). */
@@ -16,7 +16,7 @@ export function publicationContact(project:string,id:string,value:any):Publicati
 export async function reviewedContacts(env:Env,review:ReviewManifest){
  if(review.contacts!==undefined){if(!Array.isArray(review.contacts)||review.contacts.length>LIMITS.records||review.contacts.some(c=>typeof c.id!=='string'||c.email!==null&&(typeof c.email!=='string'||!/^([a-f0-9]{64})$/.test(c.email))||typeof c.external!=='string'&&c.external!==null))throw new Error('reviewed_plan_changed');return review.contacts}
  const contacts:PublicationContact[]=[]
- for(const child of review.batches){const object=await env.FILES.get(child.key);if(!object||object.size!==child.bytes||object.size>LIMITS.planBytes)throw new Error('reviewed_plan_changed');const plan=await object.json<ImportPlan>();if(planFingerprint(plan)!==child.fingerprint||plan.fingerprint!==child.fingerprint||plan.entries.length!==child.total||plan.destination!==review.projectId||plan.namespace!==review.vendor)throw new Error('reviewed_plan_changed');for(const entry of plan.entries)for(const effect of entry.effects)if(effect.targetKind==='contact')contacts.push(publicationContact(review.projectId,effect.targetId,effect.value))}
+ for(const child of review.batches){const object=await env.FILES.get(child.key);if(!object||object.size!==child.bytes||object.size>RECORD_LIMITS.planBytes)throw new Error('reviewed_plan_changed');const plan=await object.json<ImportPlan>();if(planFingerprint(plan)!==child.fingerprint||plan.fingerprint!==child.fingerprint||plan.entries.length!==child.total||plan.destination!==review.projectId||plan.namespace!==review.vendor)throw new Error('reviewed_plan_changed');for(const entry of plan.entries)for(const effect of entry.effects)if(effect.targetKind==='contact')contacts.push(publicationContact(review.projectId,effect.targetId,effect.value))}
  return contacts
 }
 /** Every predicate fits a separate statement even at the largest accepted input.

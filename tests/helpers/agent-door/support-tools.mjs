@@ -185,7 +185,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  assert.equal((await flow(allowlist[5],{id:ticket.id})).result.draft.content,reply.content)
  assert.deepEqual(await app.takeJobs(),[]);assert.equal(app.requests.length,networkAt)
  assert.deepEqual(await app.sql('SELECT id,content,revision FROM messages ORDER BY id'),messagesBefore)
- for(const name of ['happytohelp.conversations.note','happytohelp.conversations.send']){const denied=await rpc('tools/call',{name,arguments:{id:ticket.id,content:'Must not send',idempotency_key:randomUUID()}},credential);assert.equal(denied.status,name.endsWith('.send')?400:403);assert.equal(denied.data.error.data.code,name.endsWith('.send')?'tool_not_found':'insufficient_scope')}
+ for(const name of ['happytohelp.conversations.note','happytohelp.conversations.reply']){const denied=await rpc('tools/call',{name,arguments:{id:ticket.id,content:'Must not send',idempotency_key:randomUUID()}},credential);assert.equal(denied.status,403);assert.equal(denied.data.error.data.code,'insufficient_scope')}
  const wrongScope=await accessToken(context,{scope:'events:read'})
  for(const [name,args] of [[newNames[0],{}],[newNames[1],{id:shared.id}],[newNames[2],{project_id:owner.projectId}],[newNames[3],{id:ticket.id}],[newNames[4],{id:ticket.id,content:'Must have own scope',draft_id:null,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()}]]){
   const refused=await rpc('tools/call',{name,arguments:args},wrongScope);assert.equal(refused.status,403);assert.equal(refused.data.error.data.code,'insufficient_scope')

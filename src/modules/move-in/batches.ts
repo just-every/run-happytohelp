@@ -6,7 +6,7 @@ import {createD1ImportJob,applyD1ImportBatches,undoD1Import,rollbackD1Import,typ
 import {assertAuthority,importContext} from './context'
 import {assertUndoReferences} from './undo-references'
 import {objectKey,updateRun} from './run-store'
-import {runLimits,type Run} from './types'
+import {RECORD_LIMITS,type Run} from './types'
 import {readReview,verifyGroupCustody,verifyApprovedCustody} from './review-custody'
 import {reconcileContactKeys} from './contact-keys'
 import {publicationPredicates,publicationDatabase,reviewedContacts,checkPublication} from './publication'
@@ -21,7 +21,7 @@ export async function approveReview(env:Env,run:Run,fingerprint:string){
  const review=await readReview(env,run,fingerprint)
  if(review.staffRole&&!(await staffGrantAccess(env.DB,run.project_id,run.actor_id))?.[review.staffRole])throw new HTTPException(409,{message:'Your staff grant permissions changed. Upload and review again.'})
  await verifyGroupCustody(env,run,review)
- const statements=review.batches.map((batch,index)=>{if(batch.ordinal!==index||batch.bytes>runLimits(run).planBytes||batch.key!==objectKey(run,`plans/${batch.fingerprint}`))throw new Error('reviewed_plan_changed');return env.DB.prepare('INSERT INTO move_in_batches(run_id,ordinal,plan_key,fingerprint,total) VALUES(?,?,?,?,?)').bind(run.id,index,batch.key,batch.fingerprint,batch.total)})
+ const statements=review.batches.map((batch,index)=>{if(batch.ordinal!==index||batch.bytes>RECORD_LIMITS.planBytes||batch.key!==objectKey(run,`plans/${batch.fingerprint}`))throw new Error('reviewed_plan_changed');return env.DB.prepare('INSERT INTO move_in_batches(run_id,ordinal,plan_key,fingerprint,total) VALUES(?,?,?,?,?)').bind(run.id,index,batch.key,batch.fingerprint,batch.total)})
  await updateRun(env,run,{state:'applying',cursor:0,error:null,session_hash:run.session_hash},statements)
 }
 async function publishCheckpoint(env:Env,run:Run,batch:Batch,job:ImportJob){
@@ -47,7 +47,7 @@ export async function advanceBatch(env:Env,run:Run){
  await checkPublication(env.DB,[{predicates:categoryPredicates,error:'native_category_changed_since_review'},{predicates:retained,error:'retained_source_changed_since_review'},{predicates:publication,error:'native_contact_changed_since_review'},{predicates:staff,error:'staff_grant_exceeds_importer'}])
  const predicates=[...publication,...categoryPredicates,...retained,...staff]
  const context={...importContext({...env,DB:publicationDatabase(env.DB,predicates)},{...run,kit_job_id:batch.kit_job_id},fence),operationKey:`${run.id}/${batch.ordinal}`}
- if(!batch.kit_job_id){if(undo)throw new Error('import_job_missing');const object=await env.FILES.get(batch.plan_key);if(!object||object.size>runLimits(run).planBytes)throw new Error('reviewed_plan_missing');const plan=await object.json<ImportPlan>();if(plan.fingerprint!==batch.fingerprint||plan.entries.length!==batch.total)throw new Error('reviewed_plan_changed');const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:batch.fingerprint});await publishCheckpoint(env,run,batch,job);return}
+ if(!batch.kit_job_id){if(undo)throw new Error('import_job_missing');const object=await env.FILES.get(batch.plan_key);if(!object||object.size>RECORD_LIMITS.planBytes)throw new Error('reviewed_plan_missing');const plan=await object.json<ImportPlan>();if(plan.fingerprint!==batch.fingerprint||plan.entries.length!==batch.total)throw new Error('reviewed_plan_changed');const job=await createD1ImportJob(plan,{...context,reviewedFingerprint:batch.fingerprint});await publishCheckpoint(env,run,batch,job);return}
  // Both entry points perform Base current authorization, stored-plan validation,
  // custody/inventory checks and atomic fences. No redundant read-and-reload.
  // A stopped child can own a queued or partially applied job. Base rollback

@@ -5,7 +5,8 @@ import {readFile,lstat,realpath} from 'node:fs/promises'
 import {resolve,dirname,relative,isAbsolute} from 'node:path'
 import {createHash} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
-const LIMIT=2*1024*1024,RECORD=128*1024,FORMAT='happytohelp-zendesk-offline-v1'
+// RECORD is the door's one record bound (RECORD_LIMITS.recordBytes), for uploads and pulls alike.
+const LIMIT=2*1024*1024,RECORD=960*1024,FORMAT='happytohelp-zendesk-offline-v1'
 const canonical=value=>JSON.stringify(value&&typeof value==='object'?Array.isArray(value)?value.map(v=>JSON.parse(canonical(v))):Object.fromEntries(Object.keys(value).sort().map(k=>[k,JSON.parse(canonical(value[k]))])):value)
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const id=value=>{if(!(typeof value==='number'&&Number.isSafeInteger(value)&&value>0||typeof value==='string'&&/^[1-9][0-9]*$/.test(value)))throw Error('positive Zendesk ID required');return String(value)}
@@ -31,7 +32,7 @@ export async function packZendesk(manifestPath){
  const info=await lstat(manifestPath);if(!info.isFile()||info.isSymbolicLink()||info.size>LIMIT)throw Error('local manifest exceeds input bound or is not a regular file')
  const root=await realpath(dirname(resolve(manifestPath))),manifest=parseJson(await readFile(manifestPath,'utf8'))
  if(manifest.format!==FORMAT||!Array.isArray(manifest.files)||manifest.files.length>64)throw Error('offline manifest format or file count invalid')
- let readBytes=0,redacted=0
+ let readBytes=0
  const local=async path=>{
   if(typeof path!=='string'||isAbsolute(path)||path.includes('\\')||path.split('/').some(p=>!p||p==='.'||p==='..'))throw Error('local relative file path required')
   const file=resolve(root,path),stat=await lstat(file),actual=await realpath(file),rel=relative(root,actual)
@@ -39,9 +40,9 @@ export async function packZendesk(manifestPath){
   readBytes+=stat.size;return readFile(file)
  }
  const clean=value=>{
-  if(typeof value==='string'&&/^https?:\/\//i.test(value)){try{const url=new URL(value);if(url.username||url.password||url.search||url.hash){url.username='';url.password='';url.search='';url.hash='';redacted++;return url.href}return value}catch{return value}}
+  if(typeof value==='string'&&/^https?:\/\//i.test(value)){try{const url=new URL(value);if(url.username||url.password||url.search||url.hash){url.username='';url.password='';url.search='';url.hash='';return url.href}return value}catch{return value}}
   if(Array.isArray(value))return value.map(clean)
-  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).flatMap(([key,child])=>{if(/^(?:content_url|mapped_content_url|download_url|original_url)$/i.test(key)&&typeof child==='string'&&/^(?:https?:\/\/|\/)/i.test(child)){redacted++;return []}return [[key,clean(child)]]}))
+  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).flatMap(([key,child])=>{if(/^(?:content_url|mapped_content_url|download_url|original_url)$/i.test(key)&&typeof child==='string'&&/^(?:https?:\/\/|\/)/i.test(child)){return []}return [[key,clean(child)]]}))
   return value
  }
  const records=[],tickets=new Map(),otherRecords=new Map(),comments=new Map(),metrics=new Map(),audits=new Map()
@@ -52,15 +53,28 @@ export async function packZendesk(manifestPath){
   comments:'comments',metrics:'ticket_metric_events',audits:'audits'
  }
  const components=new Map([['comments',comments],['metrics',metrics],['audits',audits]])
+ // A repeat of a listed record is packed again; a side-loaded repeat (the same
+ // group on every ticket page, say) is not. A changed repeat is refused.
+ const addRecord=(kind,record,source,listed)=>{
+  if(record._offline_provenance!==undefined)throw Error('source record must not contain packing provenance')
+  const key=`${kind}/${id(record.id)}`,prior=otherRecords.get(key)
+  if(prior){
+   if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated source ID')
+   prior.packed._offline_provenance.push(source)
+   if(listed)records.push({[kind]:prior.packed})
+   return
+  }
+  const packed={...record,_offline_provenance:[source]};otherRecords.set(key,{original:record,packed});records.push({[kind]:packed})
+ }
  const pagedLists=new Map()
  for(const file of manifest.files){
   if(!Object.hasOwn(plural,file.kind))throw Error('unsupported source file kind')
   const bytes=await local(file.path),raw=bytes.toString('utf8'),sha256=digest(bytes);if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
   const component=components.get(file.kind)
   if(component&&file.ticket_id!==undefined){const target=component;target.set(id(file.ticket_id),target.get(id(file.ticket_id))??[])}
-  const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,i)=>line.trim()?[{value:parseJson(line),row:i+1,pointer:''}]:[]):[{value:parseJson(raw),row:1,pointer:''}]
-  for(const piece of pieces){
-   const value=piece.value
+  const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,index)=>line.trim()?[{value:parseJson(line),row:index+1}]:[]):[{value:parseJson(raw),row:1}]
+  for(const {value,row} of pieces){
+   const location=pointer=>({file:file.path,sha256,row,pointer})
    if(file.kind!=='comments'&&(file.page!==undefined||file.pages!==undefined||hasNextPage(value)||value?.previous_page!=null)){
     const {page,pages}=file
     if(pieces.length!==1||!Array.isArray(value?.[plural[file.kind]])||!Number.isSafeInteger(page)||!Number.isSafeInteger(pages)||page<1||page>pages||pages>manifest.files.length||hasNextPage(value)!==(page<pages)||value.previous_page!=null&&page===1)throw Error(`source collection is incomplete: ${file.path}`)
@@ -76,13 +90,13 @@ export async function packZendesk(manifestPath){
    // that the preceding nonempty page was the end of this ticket's thread.
    if(file.kind==='comments'&&!list.length){
     const tid=id(file.ticket_id)
-    comments.get(tid).push({record:null,source:{file:file.path,sha256,row:piece.row,pointer:'/comments'},...commentPage})
+    comments.get(tid).push({record:null,source:location('/comments'),...commentPage})
    }
-   for(let i=0;i<list.length;i++){
-    const item=list[i]
+   for(const [index,item] of list.entries()){
     const wrapped=item&&typeof item==='object'&&Object.keys(item).length===1&&Object.hasOwn(item,file.kind)
-    const record=clean(wrapped?item[file.kind]:item),source={file:file.path,sha256,row:piece.row,pointer:Array.isArray(value)?`/${i}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${i}`:piece.pointer}
-    if(wrapped)source.pointer+='/'+file.kind
+    const record=clean(wrapped?item[file.kind]:item)
+    const pointer=Array.isArray(value)?`/${index}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${index}`:''
+    const source=location(wrapped?pointer+'/'+file.kind:pointer)
     if(!component){
      id(record.id)
      if(file.kind==='ticket'){
@@ -90,17 +104,20 @@ export async function packZendesk(manifestPath){
       if(tickets.has(id(record.id))){const prior=tickets.get(id(record.id));if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated ticket ID');prior.packed._offline.provenance.push(source);records.push({ticket:prior.packed});continue}
       const packed={...record,_offline:{format:FORMAT,attachments:[],history:{metrics:'missing',audits:'missing'},metric_events:[],audits:[],provenance:[source]}}
       tickets.set(id(record.id),{packed,original:record});records.push({ticket:packed})
-     }else {
-      if(record._offline_provenance!==undefined)throw Error('source record must not contain packing provenance')
-      const key=`${file.kind}/${id(record.id)}`,prior=otherRecords.get(key)
-      if(prior){if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated source ID');prior.packed._offline_provenance.push(source);records.push({[file.kind]:prior.packed})}
-      else {const packed={...record,_offline_provenance:[source]};otherRecords.set(key,{original:record,packed});records.push({[file.kind]:packed})}
-     }
+     }else addRecord(file.kind,record,source,true)
     }else{
      if(record.ticket_id!=null&&file.ticket_id!=null&&id(record.ticket_id)!==id(file.ticket_id))throw Error('source component ticket mismatch')
      const tid=id(record.ticket_id??file.ticket_id),target=component
      const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?commentPage:{})});target.set(tid,entries)
     }
+   }
+   // Zendesk's ticket endpoints side-load the people, groups and organizations
+   // of their tickets (include=users,groups,organizations). A grant that cannot
+   // list groups or organizations reads them this way, as the pull does.
+   if(file.kind==='ticket'&&(Array.isArray(value?.tickets)||value?.ticket&&typeof value.ticket==='object'))for(const [kind,key] of [['user','users'],['group','groups'],['organization','organizations']]){
+    if(value[key]===undefined)continue
+    if(!Array.isArray(value[key]))throw Error(`side-loaded ${key} must be a list`)
+    for(const [index,item] of value[key].entries()){const record=clean(item);id(record?.id);addRecord(kind,record,location(`/${key}/${index}`),false)}
    }
   }
  }
@@ -148,8 +165,7 @@ export async function packZendesk(manifestPath){
   if(!bytes.length||bytes.length>48*1024||attachment.size!==bytes.length||binding.size!==bytes.length||binding.sha256!==digest(bytes))throw Error('attachment digest or size mismatch')
   ticket._offline.attachments.push({attachment_id:attachment.id,comment_id:comment.id,path:binding.path,sha256:binding.sha256,base64:bytes.toString('base64')})
  }
- if(redacted)for(const {packed} of tickets.values())packed._offline.redacted_urls=redacted
- const lines=records.map(record=>JSON.stringify(record));if(lines.length>5000)throw Error('split complete tickets: record count bound exceeded');if(lines.some(line=>Buffer.byteLength(line)>RECORD))throw Error('complete source record exceeds 128 KiB; this bounded slice cannot import it')
+ const lines=records.map(record=>JSON.stringify(record));if(lines.length>5000)throw Error('split complete tickets: record count bound exceeded');if(lines.some(line=>Buffer.byteLength(line)>RECORD))throw Error('complete source record exceeds 960 KiB; the import door cannot import it')
  const output=lines.join('\n')+'\n';if(Buffer.byteLength(output)>LIMIT)throw Error('split export: packed upload exceeds 2 MiB')
  return output
 }

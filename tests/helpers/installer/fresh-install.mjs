@@ -2,6 +2,7 @@ import {seedVoicePortable,verifyVoicePortable} from '../voice/portable.mjs';
 import { fileURLToPath as __rerTestEntryPath } from 'node:url';
 import assert from 'node:assert/strict';
 import {hostedExportJourney} from './hosted-export.mjs';
+import {waitForLocalSiteRead} from './site-read.mjs';
 import {MAX_LINE_BYTES} from '@runeditrun/rer/modules/portability';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -187,12 +188,14 @@ try{
  assert.equal(installed.project.name,'Rer support');assert.equal(installed.currentAgent.name,'Rer owner');
  const project=await json('/api/management/projects',{name:'Retained workspace',allowedOrigin:origin},login.token);
  await run(root,['reset','--yes'],4); // Active-state refusal.
+ await waitForLocalSiteRead(root,project.id);
  await stop();await run(root,setup);
  assert.ok(privateBefore.equals(await readFile(join(root,'.dev.vars'))),'setup must preserve exact private bytes');
  await start();const retained=await json('/api/identity/login',{email,password,projectId:project.id});
  assert.equal(retained.actor.id,actor.id);assert.equal(retained.actor.projectId,project.id);
  assert.ok((await json('/api/management/projects',undefined,retained.token)).data.some(row=>row.id===project.id));
  const portable=await seedPortableData(origin,project.id,retained.token,json);
+ await waitForLocalSiteRead(root,portable.workProjectId);
  await stop();
  const presenceRows=()=>archiveStorage(root,async({DB})=>(await DB.prepare('SELECT count(*) n FROM operator_presence').first()).n);
  assert.ok(await presenceRows()>0,'the owner\'s dashboard presence was recorded');

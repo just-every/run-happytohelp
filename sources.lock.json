@@ -17813,7 +17813,7 @@
       "executable": false
     },
     "tests/helpers/installer/fresh-install.mjs": {
-      "sha256": "eed6a8b9e9c422b6198a334cf0a06b53606b53c14dc963aa301790333a161498",
+      "sha256": "c0b5498b559c5f1d69d5be5e9626895282154e9edc15b979cf86cd44b086c400",
       "executable": false
     },
     "tests/helpers/installer/hosted-export-live.mjs": {
@@ -17834,6 +17834,10 @@
     },
     "tests/helpers/installer/reproducible.mjs": {
       "sha256": "f7ee25c253895102b56a42c61c14976c10ce9c2b0386bd65bdf20cb9fe93816d",
+      "executable": false
+    },
+    "tests/helpers/installer/site-read.mjs": {
+      "sha256": "50fd05f790beeda486fc3f6f423a22d7fa6d2a6acf6c1790cbc867ce9f53f043",
       "executable": false
     },
     "tests/helpers/isolated-queues.mjs": {

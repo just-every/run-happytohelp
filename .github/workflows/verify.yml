@@ -5,7 +5,7 @@ on:
       task:
         description: Synthetic journey
         type: choice
-        options: [browser, aggregate, reverse]
+        options: [browser, aggregate, reverse, emitted-import, agent-cli]
         required: true
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: ${{ fromJSON(inputs.task == 'browser' && '["door-browser","discard-browser","saved-reply"]' || inputs.task == 'aggregate' && '["aggregate"]' || '["reverse"]') }}
+        task: ${{ fromJSON(inputs.task == 'browser' && '["door-browser","discard-browser","saved-reply"]' || inputs.task == 'aggregate' && '["aggregate"]' || inputs.task == 'emitted-import' && '["emitted-import"]' || inputs.task == 'agent-cli' && '["agent-cli"]' || '["reverse"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,8 +28,10 @@ jobs:
       - name: Check out and identify the product revision
         run: |
           cp -R .combined-runner "$RUNNER_TEMP/scripts"
-          git checkout --detach dc5d7747b154b523e3abb4cfa22793c1c63ca981
-          test "$(git rev-parse HEAD)" = dc5d7747b154b523e3abb4cfa22793c1c63ca981
+          git checkout --detach ed7467b84acc3035bb858df9134f1da6404ed09c
+          test "$(git rev-parse HEAD)" = ed7467b84acc3035bb858df9134f1da6404ed09c
+          test "$(git rev-parse HEAD^)" = 297ff38c591d200a6d3ca34b649d130ca2b3bfd2
+          test "$(git rev-parse v0.4.64^{commit})" = "$(git rev-parse HEAD^)"
           echo "H2H_EVIDENCE_DIR=$RUNNER_TEMP/results" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/results" "$RUNNER_TEMP/rer-apt/archives"
       - uses: pnpm/action-setup@v4
@@ -57,6 +59,10 @@ jobs:
             saved-reply)
               cp "$RUNNER_TEMP/scripts/saved-reply.mjs" tests/combined-saved-reply.mjs
               node tests/combined-saved-reply.mjs ;;
+            emitted-import)
+              cp "$RUNNER_TEMP/scripts"/{aggregate-fixture,emitted-import,outbound-recorder}.mjs .
+              node emitted-import.mjs ;;
+            agent-cli) node node_modules/@runeditrun/rer/cli/agent-door.mjs . ;;
             aggregate) bash "$RUNNER_TEMP/scripts/aggregate.sh" ;;
             reverse) bash "$RUNNER_TEMP/scripts/reverse.sh" ;;
           esac | tee "$H2H_EVIDENCE_DIR/journey.log"

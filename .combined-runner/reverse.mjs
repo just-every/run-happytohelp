@@ -15,8 +15,10 @@ const {createRuntime:deployParent}=await import(pathToFileURL(join(parent,'tests
 const readJson=async path=>JSON.parse(await readFile(path,'utf8'))
 const inventory=async root=>(await readJson(join(root,'management/integration/deployment-spec.json'))).migrations
 const prior=await inventory(parent),next=await inventory(process.cwd())
+assert.equal(prior.at(-1).name,'355_local_mail_authority.sql')
+assert.equal(parentSha,'297ff38c591d200a6d3ca34b649d130ca2b3bfd2')
 assert.deepEqual(next.slice(0,prior.length),prior)
-const additions=['355_agent_reply_approval_erasure.sql','356_agent_reply_approval_upgrade.sql']
+const additions=['356_agent_reply_approval_erasure.sql','357_agent_reply_approval_upgrade.sql']
 assert.deepEqual(next.slice(prior.length).map(m=>m.name),additions)
 const portFinder=createServer().listen(0,'127.0.0.1')
 await once(portFinder,'listening')

@@ -17537,7 +17537,7 @@
       "executable": false
     },
     "tests/helpers/identity/roles-audit.mjs": {
-      "sha256": "c4723dedddf5c704b3f9e8ee57eb625747a9d902a35c5be9cf05ce2d80121178",
+      "sha256": "fc5d07e1bf7580a6adb58f56399f0cd08aa99f52c40d0fbaf8c7998fe23e13cc",
       "executable": false
     },
     "tests/helpers/identity/scoped-authority.mjs": {
@@ -18109,7 +18109,7 @@
       "executable": false
     },
     "tests/helpers/rer-command.mjs": {
-      "sha256": "238ed05d0265dac1002d3bc2186fe8aa7805cb97fce7012263f0918be60acd4d",
+      "sha256": "c08fc2b8239b65006ead3b6c1a336edbae144531b83606975ed2138a103e59b5",
       "executable": false
     },
     "tests/helpers/rer-data.mjs": {

@@ -43,6 +43,7 @@ export function command(root,args,{timeout=1200000,env={}}={}){
  child.stdout.on('data',chunk=>{output+=chunk;});
  child.stderr.resume(); // Rer owns private, redacted diagnostics; never print captures.
  const completion=once(child,'exit').then(([code,signal])=>{exited=true;return {code,signal};});
+ const outputClosed=once(child.stdout,'end');
  const events=()=>output.split('\n').flatMap(line=>{try{return [JSON.parse(line)];}catch{return [];}});
  const failure=message=>{
   const event=events().find(event=>event.event==='error');
@@ -70,16 +71,35 @@ export function command(root,args,{timeout=1200000,env={}}={}){
  }
  async function result(){
   const timer=setTimeout(()=>child.kill('SIGTERM'),timeout);
-  try{const status=await completion;return {...status,events:events()};}finally{clearTimeout(timer);}
+  try{
+   const status=await completion;
+   await outputClosed;
+   return {...status,events:events()};
+  }finally{clearTimeout(timer);}
  }
  return {child,events,waitFor,result,stop};
+}
+
+// A transfer refusal names its reason and stage. Child-command failures can
+// also carry private stderr, SQL and arguments after their first line.
+function exportDiagnostic(events){
+ const error=events.findLast(record=>record.event==='error');
+ const code=/^[a-z_]{1,64}$/.test(error?.code??'')?error.code:'unknown';
+ const headline=error?.message?.split('\n')[0]??'';
+ const workerFailure=code==='transfer_failed'&&
+  /^(The portability module refused or failed the archive operation \(|Archive operation refused \(|Migration history check |Local portability ended before it finished \()/.test(headline);
+ const commandFailure=/^(Collecting local migrations|Applying local data migrations|Recording Durable Object storage): exit (?:[0-9]+|none), signal (?:SIG[A-Z]+|none)\.$/.test(headline);
+ return workerFailure||commandFailure?`${code}: ${headline}`:code;
 }
 
 export async function run(root,args,expected=0,options={}){
  const process=command(root,args,options);
  try{
   const result=await process.result();
-  if(result.code!==expected)throw Error(`Rer ${args[0]} exited ${result.code}; expected ${expected}`);
+  if(result.code!==expected){
+   const detail=args[0]==='export'?'\nExport diagnostic: '+exportDiagnostic(result.events):'';
+   throw Error(`Rer ${args[0]} exited ${result.code}; expected ${expected}${detail}`);
+  }
   return result;
  }finally{await process.stop();}
 }

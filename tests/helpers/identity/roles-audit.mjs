@@ -176,7 +176,12 @@ export async function rolesAuditJourney(){
   assert.equal((await app.first('SELECT count(*) n FROM credentials WHERE user_id=?',w.users.owner)).n,0);assert.equal((await app.first('SELECT count(*) n FROM sessions WHERE actor_id=? AND revoked_at IS NOT NULL',w.users.owner)).n,0)
   // Installing a connected application with an aged proof is refused too: registering one, and approving its access.
   const ownerConsent=await consentPage(browser,consent,w.tokens.owner)
-  for(const refused of [await browser('/delegation/settings/clients',{cookie:w.tokens.owner,body:{...register,id:'docs'}}),await decide(browser,ownerConsent,'approve',w.tokens.owner)]){assert.equal(refused.status,403);assert.equal((await refused.json()).code,'step_up_required')}
+  const registration=await browser('/delegation/settings/clients',{cookie:w.tokens.owner,body:{...register,id:'docs'}})
+  assert.equal(registration.status,403)
+  assert.equal((await registration.json()).code,'step_up_required')
+  const approval=await decide(browser,ownerConsent,'approve',w.tokens.owner)
+  assert.equal(approval.status,403)
+  assert.equal((await approval.json()).code,'step_up_required')
   assert.equal((await app.first("SELECT count(*) n FROM edition_clients WHERE id='docs'")).n,0);assert.equal((await app.first('SELECT count(*) n FROM edition_grants WHERE principal_id=?',w.users.owner)).n,0)
   await app.db.prepare("INSERT INTO credentials(user_id,password_hash,updated_at) VALUES(?,?,1)").bind(w.users.owner,(await app.first('SELECT password_hash FROM credentials WHERE user_id=?',collaborator.actor.id)).password_hash).run()
   assert.equal((await call('/api/identity/step-up',{password:'collab-correct-horse-battery'},w.tokens.owner)).status,200,'an account without a factor steps up with its password')

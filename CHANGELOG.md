@@ -8,6 +8,14 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.64 — 2026-12-04
+
+HappyToHelp owner deployments accept the Business pairing settings through rer 0.2.192. Run Edit Run can verify the installation's native owner with a signed grant. Offline Zendesk packs omit mapped attachment URLs.
+
+### Upgrading from 0.4.63
+
+Back up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.192 and the retained deployment settings. Keep the installed D1 and its migration ledger. This release adds no migrations. To put back v0.4.63, restore the previous serving Worker version with the existing D1 and settings.
+
 ## 0.4.63 — 2026-12-03
 
 Hosted mail smoke can verify the managed relay after the installation owner signs in through an emailed link. Command-line owner links grant access without verifying the mailbox. The empty-installation restore walkthrough now follows rer 0.2.189.

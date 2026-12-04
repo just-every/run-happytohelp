@@ -1,0 +1,83 @@
+{
+  "journey": [
+    {
+      "id": "send-customer-reply",
+      "tool": "happytohelp.conversations.reply",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        },
+        "content": "Synthetic case 321-54-6789 is ready for follow-up.",
+        "revision": {
+          "$fixture": "external",
+          "pointer": "/revision"
+        },
+        "last_message_id": {
+          "$fixture": "external",
+          "pointer": "/last_message_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        }
+      }
+    },
+    {
+      "id": "publish-help-article",
+      "tool": "happytohelp.articles.publish",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        },
+        "source_revision": {
+          "$fixture": "external",
+          "pointer": "/source_revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      }
+    }
+  ]
+}

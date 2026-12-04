@@ -1,6 +1,6 @@
 /** A syntax scanner, not a second parsed object graph. Offsets remain relative to
  * the original bytes decoded as UTF-8, including leading whitespace/newlines. */
-import {LIMITS} from '../types'
+import {LIMITS,RECORD_LIMITS} from '../types'
 import {IndexLimitError} from './admission-error'
 import {auditShape} from './shapes'
 import {collectionNames,intercomDocument,RecordStructureError,zendeskCollections,signedLink} from './classification'
@@ -58,8 +58,8 @@ export function jsonPositions(raw:string,maxRecords:number=LIMITS.records,record
  if(error&&!recordOnly&&properties.length){try{expanded=isEnvelope()}catch{expanded=false}}
  if(expanded){output.length=0;for(const property of properties){const known=zendesk?zendeskCollections.has(property.key):collectionNames.has(property.key);if(known&&property.children)output.push(...property.children.map(position=>zendesk?{...position,sourceKind:zendeskCollections.get(property.key)}:position));else {
   const metadata=(zendesk?['count','next_page','previous_page','meta','links','end_of_stream','after_cursor','after_url','end_time']:['type','kind','total_count','pages']).includes(property.key),body=raw.slice(property.position.start,property.position.end)
-  if(!error&&zendesk&&body.length<=LIMITS.recordBytes&&signedLink(JSON.parse(body),'',true)!==null){output.push({...property.position,error:'signed_download_link_not_accepted'});continue}
-  if(!error&&metadata&&body.length<=LIMITS.recordBytes&&auditShape(zendesk?'zendesk':'intercom','$envelope',{[property.key]:JSON.parse(body)}).complete)continue
+  if(!error&&zendesk&&body.length<=RECORD_LIMITS.recordBytes&&signedLink(JSON.parse(body),'',true)!==null){output.push({...property.position,error:'signed_download_link_not_accepted'});continue}
+  if(!error&&metadata&&body.length<=RECORD_LIMITS.recordBytes&&auditShape(zendesk?'zendesk':'intercom','$envelope',{[property.key]:JSON.parse(body)}).complete)continue
   if(property.children?.length)output.push(...property.children.map(position=>({...position,unsupported:property.key})));else output.push({...property.position,unsupported:property.key})
  }}}
  if(error)output.push({start:0,end:0,row:row(error.offset),pointer:error.pointer,error:error.message})

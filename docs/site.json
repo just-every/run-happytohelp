@@ -38,6 +38,11 @@
           "slug": "agent-door",
           "source": "docs/AGENT-DOOR.md",
           "label": "Support agent access"
+        },
+        {
+          "slug": "agents",
+          "source": "docs/agents.md",
+          "label": "Agent tools"
         }
       ]
     },

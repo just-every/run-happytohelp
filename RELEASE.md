@@ -1,7 +1,7 @@
-# HappyToHelp 0.4.64
+# HappyToHelp 0.4.65
 
-HappyToHelp owner deployments accept the Business pairing settings through rer 0.2.194. Run Edit Run can verify the installation's native owner with a signed grant. Offline Zendesk packs omit mapped attachment URLs.
+Zendesk move-in accepts ticket records up to 960 KiB. Owners and authorized agents can discard an unapplied Ready review. Re-importing an unchanged record keeps its identity when the source filename changes. Business agents can submit support replies and Help Center articles under the installation’s approval policy.
 
-### Upgrading from 0.4.63
+### Upgrading from 0.4.64
 
-Back up the installation. Run `rer install` and `rer deploy --dry-run` using rer 0.2.194 and the retained deployment settings. Apply `migrations/355_local_mail_authority.sql` on the installed D1 before starting the updated Worker. To verify the managed mail relay, sign in with a fresh emailed owner link. To put back v0.4.63, restore the previous serving Worker version and settings on the same D1. Keep the migration ledger and the new table in place.
+Record the serving Worker version and bindings, and back up the installation. Use rer 0.2.194 and the retained settings for `rer install` and `rer deploy --dry-run`. Preserve the paired installation, its import setting, D1, migration ledger, local mail authority and encryption custody. Apply 356_agent_reply_approval_erasure.sql and then 357_agent_reply_approval_upgrade.sql before serving the update. Resubmit any prerelease Business reply approval closed because its original recipients could not be verified. To reverse an import, use its reviewed undo on this version. To return to v0.4.64, restore the recorded serving Worker version and bindings on the same D1 with the forward migration ledger intact.

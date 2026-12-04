@@ -1,0 +1,54 @@
+import type {Actor,Env} from '../../platform/env'
+import {agentOperation,nativeAgentAuthority} from '../../platform/agent-authority'
+import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
+import {connectedArticlePublic,connectedArticleSnapshot} from '../../modules/knowledge/connected-articles'
+import {writeArticle} from '../../modules/knowledge/article-write'
+import type {ExternalAction} from './external-tools'
+import {targetId} from './input'
+
+interface Article {
+ id:string
+ slug:string
+ title:string
+ content:string
+ summary:string
+ status:string
+ source_revision:number
+ publication_version:string
+}
+
+export function publicationAction(env:Env):ExternalAction<Article>{
+ async function target(actor:Actor,id:string):Promise<Article>{
+  const snapshot=await connectedArticleSnapshot(env,actor.projectId,id,actor.id).catch(error=>{
+   if(error?.status===403)throw new ToolRefusal('not_found')
+   throw error
+  })
+  if(!snapshot)throw new ToolRefusal('not_found')
+  return snapshot.row
+ }
+
+ return {
+  name:'articles.publish',title:'Publish a help article',
+  description:'Publish the current draft to the public help center under its existing collection settings.',
+  kind:'article',permission:'knowledge.publish',clauses:['KNOWLEDGE-001','SURFACE-001','SURFACE-002'],
+  input:{id:targetId,source_revision:{type:'integer',minimum:1}},required:['id','source_revision'],
+  output:{article:{type:'object',properties:{id:targetId,status:{const:'published'}},required:['id','status'],additionalProperties:false}},
+  target,
+  async prepare(actor,args){
+   const article=await target(actor,String(args.id))
+   if(article.status!=='draft'||article.source_revision!==args.source_revision)throw new ToolRefusal('revision_conflict')
+   if(!await connectedArticlePublic(env,actor.projectId,article.id))throw new ToolRefusal('article_not_public')
+   return {state:article,counterparty:'public',measure:1,content:[article.title,article.summary,article.content],
+    summary:{target:{id:article.id,name:article.title},items:[`Public help article at /help/${actor.projectId}/${article.slug}`,article.summary,article.content].filter(item=>item.trim())}}
+  },
+  async execute(actor,_args,authority,article){
+   const {sql,params}=authority[nativeAgentAuthority]
+   const guard={sql:`SELECT 1 WHERE EXISTS(${sql}) AND EXISTS(SELECT 1 FROM knowledge_articles
+    WHERE id=? AND project_id=? AND status='draft' AND publication_version=?)`,
+    params:[...params,article.id,actor.projectId,article.publication_version]}
+   const {id}=await writeArticle(env,actor.projectId,{...article,status:'published'},guard,true,actor.id,
+    id=>agentOperation(env,authority,'article',id,{sql:'changes()=1',params:[]}))
+   return {article:{id,status:'published'}}
+  },
+ }
+}

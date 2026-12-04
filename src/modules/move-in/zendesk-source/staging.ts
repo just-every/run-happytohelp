@@ -1,4 +1,4 @@
-import {PULL_LIMITS} from '../types'
+import {RECORD_LIMITS} from '../types'
 import {sourceId} from '../readers/common'
 import {ZendeskError} from '../zendesk-connection/errors'
 import type {PullContext} from './context'
@@ -17,6 +17,6 @@ export function refuse(ctx:PullContext,kind:StagedKind,id:string,reason:string){
 /** Clean and stage one ready record of a kind the reader takes whole. */
 export function stageRecord(ctx:PullContext,kind:StagedKind,raw:unknown,shape:(record:any)=>any=record=>record){
  const record=shape(sanitize(raw,ctx.counts as {redacted:number})),id=zendeskId((record as any)?.id)
- if(bytesOf(JSON.stringify({[kind]:record}))>PULL_LIMITS.recordBytes){refuse(ctx,kind,id,`${kind}_size_limit`);return}
+ if(bytesOf(JSON.stringify({[kind]:record}))>RECORD_LIMITS.recordBytes){refuse(ctx,kind,id,`${kind}_size_limit`);return}
  ctx.statements.push(stage(ctx,kind,id,'ready',record))
 }

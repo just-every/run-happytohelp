@@ -13,12 +13,12 @@ export const doorVendor=(namespace:string):namespace is DoorVendor=>namespace===
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */
-export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:()=>void=()=>{},grantor=ownerId){
+export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:(hash:string)=>void=()=>{},grantor=ownerId){
  let prepared:PreparedMapping|undefined,refusal:string|undefined
  const source:ImportDoorRawSource={format:'raw',mapping:{version:MAPPING_VERSION,map(record){
   if(!prepared)throw new Error('move_in_mapping_not_prepared')
   const key=recordKey(record),rejection=prepared.rejections.get(key)
-  const result:MappingResult={effects:rejection?[]:prepared.effects.get(key)??[],unmapped:(prepared.omissions.get(key)??[]).map(reason=>({reason})),...(rejection?{rejection}:{})}
+  const result:MappingResult={effects:rejection||prepared.known.has(key)?[]:prepared.effects.get(key)??[],unmapped:(prepared.omissions.get(key)??[]).map(reason=>({reason})),...(rejection?{rejection}:{})}
   return result
  }},async readRaw(upload,limits){
   try{
@@ -33,7 +33,9 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
    // Only hashes enter this private admission journal. Native erasure follows
    // these aliases even for rejected records or a pre-existing native contact.
    for(let start=0;start<indexed.links.length;start+=500){
-    const data=JSON.stringify(indexed.links.slice(start,start+500)),guard=()=>env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM json_each(?2) x JOIN move_in_erased_identities e ON e.project_id=?1 AND e.digest=json_extract(x.value,'$.digest')) THEN 1 ELSE 0 END`).bind(projectId,data)
+    const data=JSON.stringify(indexed.links.slice(start,start+500)),guard=()=>env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM json_each(?2) x JOIN move_in_erased_identities e ON e.project_id=?1 AND e.digest=json_extract(x.value,'$.digest'))
+     AND EXISTS(SELECT 1 FROM ik_door_uploads u JOIN h2h_import_door_claim c ON c.installation_id=u.installation_id WHERE c.project_id=?1 AND u.namespace=?3 AND u.bundle_sha256=?4)
+     THEN 1 ELSE 0 END`).bind(projectId,data,vendor,upload.sha256)
     try{await env.DB.batch([guard(),env.DB.prepare(`INSERT OR IGNORE INTO h2h_import_door_identities(project_id,bundle_sha256,digest,source_digest) SELECT ?1,?2,json_extract(value,'$.digest'),json_extract(value,'$.source') FROM json_each(?3)`).bind(projectId,upload.sha256,data),guard(),env.DB.prepare('DELETE FROM ik_d1_assertions')])}catch{if(await erasedUpload(env,projectId,indexed.links))throw new Error('source_erased');throw new Error('move_in_identity_index_retry')}
    }
    const bundle:SourceBundle={records:[],artifacts:[],diagnostics:[]};let cursor=0,positions=0,bytes=0
@@ -63,7 +65,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
    }
    const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements),grantor)
    result.source.records.push(...duplicates)
-   prepared=result.prepared;onPrepared()
+   prepared=result.prepared;onPrepared(upload.sha256)
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))
   }catch(error){refusal=error instanceof Error?error.message:'move_in_source_refused';throw error}

@@ -17,11 +17,12 @@ import {demoEffect} from '../../vendor/base/modules/demo/index.mjs'
 import {prepareConversationEmail,operatorTicketMessage} from './email-preparation'
 import {sendViaMailbox,mailboxSender} from './mailboxes/send'
 import {mailboxForDelivery} from './mailboxes/store'
+import {businessReplyMail,type BusinessReplyMail} from './business-reply-mail'
 
 /** `headers` are extra message headers (loop suppression on notifications); like every
  * other field they are part of the delivery identity. */
 export interface EmailAttachment {filename:string;content:string;contentType:string;contentId?:string}
-export interface EmailInput {[operatorTicketMessage]?:boolean;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
+export interface EmailInput {[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
 /** The host retains provider execution only after every sending claim is durable. */
 export type DeferEmailDelivery=(delivery:Promise<unknown>)=>void
 type DeliveryRow={state:string;provider_id:string|null;intent_hash:string}
@@ -151,7 +152,11 @@ export async function sendEmail(env:Env,input:EmailInput,defer?:DeferEmailDelive
   throw new HTTPException(409,{message:`Email delivery ${existing.state}; reconcile before retrying`})
  }
  const now=Date.now(),guard=await mailClaimSql(env,input),claimed=await env.DB.prepare(`${guard.prefix}INSERT OR IGNORE INTO email_deliveries SELECT ?,?,?,?,?,'sending',NULL,NULL,?,? WHERE ${guard.sql}`).bind(...guard.params,input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now).run()
- if(!claimed.meta.changes){await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,?,?,?,'failed',NULL,'Knowledge access changed; edit and resend',?,?)").bind(input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now).run();throw new HTTPException(409,{message:'Knowledge access changed; edit and resend'})}
+ if(!claimed.meta.changes){
+  if(input[businessReplyMail])throw new HTTPException(409,{message:'Business reply delivery is no longer authorized'})
+  await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,?,?,?,'failed',NULL,'Knowledge access changed; edit and resend',?,?)").bind(input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now).run()
+  throw new HTTPException(409,{message:'Knowledge access changed; edit and resend'})
+ }
  const delivery=withNotificationSendWindow([input.idempotencyKey],now,()=>submitClaimed(env,input,from,holdable?{}:undefined))
  if(defer){defer(delivery);return {id:null,state:'sending'}}
  return delivery

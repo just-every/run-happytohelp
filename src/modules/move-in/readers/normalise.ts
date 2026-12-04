@@ -14,7 +14,7 @@ import {zendeskConfiguration,configurationTags} from './zendesk-configuration'
 import {zendeskMacroBody,zendeskMacroActions} from './zendesk-macro'
 import {importedEmailThreadKeys} from '../email-threading'
 import type { SourceBundle, SourceRecord } from '../../import-kit/src/types'
-import type { MappingInput, PreparedMapping, Vendor } from '../types'
+import type { MappingInput, MoveInSourceRecord, PreparedMapping, Vendor } from '../types'
 import { recordKey,LIMITS } from '../types'
 import { completeNativeValue,nativeStatementCount } from '../targets'
 import {prepareHelpScout,helpScoutTags} from './helpscout-mapping'
@@ -213,8 +213,9 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     result.effects.set(key,[]);result.omissions.set(key,[...omissions,String(p.source_type).toLowerCase()==='article'&&records.has('article/'+p.source_id)?'translation_follows_parent_article_decision:'+p.source_id:'translation_parent_unsupported_or_missing']);continue
    }else{result.effects.set(key,[]);result.omissions.set(key,[`unsupported_record_kind:${record.kind}`]);continue}
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,vendor,record,tables.conversations[0].created_at)
-   const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions,ratingFor!(p,omissions)):undefined
-   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&Array.isArray(p._offline_provenance)?{packedProvenance:p._offline_provenance}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
+   const packed=(record as MoveInSourceRecord).packingLocations
+   const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions,ratingFor!(p,omissions),packed):undefined
+   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&record.kind!=='ticket'&&Array.isArray(packed)?{packedProvenance:packed}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
    if(nativeStatementCount(kind,value)>LIMITS.nativeStatements)throw new Error('native_record_statement_limit');result.effects.set(key,[{targetKind:kind,targetId:target,value:completeNativeValue(kind,value) as any}]);if(omissions.length)result.omissions.set(key,omissions)
    if(staffEvidenceKeys)(result.staffEvidence??=new Map()).set(key,staffEvidenceKeys)
   }catch(error){result.rejections.set(key,error instanceof Error?error.message:'record_mapping_failed');result.effects.set(key,[]);if(omissions.length)result.omissions.set(key,omissions)}

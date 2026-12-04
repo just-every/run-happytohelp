@@ -5,6 +5,7 @@ import {canonicaliseFields,ticketCustody} from './canonicaliser'
 import {referenceAdmissionPolicy} from './reference-policy'
 import {referenceIds,renderKnowledgeFields,renderKnowledge} from './reference-store'
 import {literal} from './door'
+import {businessReplyMail,businessReplyMailSql} from '../integrations/business-reply-mail'
 export async function mailConversation(env:Env,input:EmailInput){
  const message=/^message:([^:]+):/.exec(input.idempotencyKey)
  if(message&&input.projectId)return (await env.DB.prepare('SELECT conversation_id FROM messages WHERE id=? AND project_id=?').bind(message[1],input.projectId).first<{conversation_id:string}>())?.conversation_id
@@ -25,9 +26,9 @@ export async function mailClaimSql(env:Env,input:EmailInput){
  const content=JSON.stringify({subject:input.subject,text:input.text,html:input.html})
  const ids=referenceIds(content)
  if(!input.projectId)return {prefix:'',sql:ids.length?'0=1':'1=1',params:[] as unknown[]}
- if(!ids.length)return referenceAdmissionPolicy(ids,literal(input.projectId),{sql:"SELECT 'anonymous' kind,NULL id"})
- const readers=envelopeReaders(input.projectId,await mailConversation(env,input),[input.to,...(input.cc||[]),...(input.bcc||[])])
- return referenceAdmissionPolicy(ids,literal(input.projectId),readers)
+ const readers=ids.length?envelopeReaders(input.projectId,await mailConversation(env,input),[input.to,...(input.cc||[]),...(input.bcc||[])]):{sql:"SELECT 'anonymous' kind,NULL id"}
+ const guard=referenceAdmissionPolicy(ids,literal(input.projectId),readers),authorization=input[businessReplyMail]
+ return authorization?{...guard,sql:`(${guard.sql}) AND ${businessReplyMailSql(input.projectId,authorization)}`}:guard
 }
 export async function renderMail(env:Env,input:EmailInput):Promise<EmailInput>{
  if(!input.projectId||!referenceIds(JSON.stringify({subject:input.subject,text:input.text,html:input.html})).length)return input

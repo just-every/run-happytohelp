@@ -192,6 +192,8 @@ body.conversation-workspace {
     #chat .chat > .chat-body.has-start-sheet { padding-bottom: var(--start-sheet-room, 0px); }
 
     #chat .chat-footer .chat-entry-form:has(> .saved-replies-picker) {
+        // Let the footer scroll before the preview can overflow into the composer buttons.
+        flex-shrink: 0;
         flex-direction: column;
         gap: .75rem;
     }

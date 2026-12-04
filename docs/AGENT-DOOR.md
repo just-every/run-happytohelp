@@ -21,8 +21,10 @@ complete native onboarding before it receives active agent sponsorship.
 The current tools read tickets, customer context, knowledge, connector job
 status, native operations, reports, customer identities, routing rules,
 assistant configuration and email readiness. They can also save a persistent reply draft, update a ticket's
-subject or priority, assign a current teammate and add an internal note.
-`agent-surface.json` lists the exact names, scopes and schemas. Tool names use
+subject or priority, assign a current teammate, add an internal note, send a
+customer reply and publish a help-center draft.
+The [agent tool registry](agents.md) lists the names and scopes.
+`agent-surface.json` records the input and output schemas. Tool names use
 `happytohelp.<area>.<verb>`; retained changes use `happytohelp.events.list`.
 Ticket and article searches return at most 100 records. Transcript reads return
 the first 1,000 messages and up to 200 attributed operations; they do not promise
@@ -53,13 +55,42 @@ summary and require a named person's decision. Current people can continue to
 use the native dashboard while agents are paused. Provider spending caps remain
 unenforced; saving a cap does not impose a spending guarantee.
 
-This MCP surface does not yet send or forward customer replies,
-publish or edit articles, request connector work, change access or
-connections, erase records, or activate procedures and routing. Those native
-jobs remain in their existing authorized doors while their agent adapters are
-completed. Device pairing, local process execution, connector claims/results,
-imports and installation retain their separate native credentials and authority.
+Forwarding, article editing, connector work requests, access and connection
+changes, erasure, and procedure or routing activation remain in their native
+doors. Device pairing, local process execution, connector claims and results,
+imports and installation retain their native credentials and authority.
 
+## Send a reply or publish a draft
+
+- `happytohelp.conversations.reply` requires its exact Business scope and the
+  sponsor’s current reply permission on the conversation. Supply `id`,
+  `content`, `revision`, `last_message_id` and `idempotency_key`. Take the
+  revision and last message ID from the current transcript. Optional
+  `media_ids` refer to up to 20 unattached uploads owned by the sponsor in that
+  conversation. The agent door supports email and widget conversations. The
+  reply uses the console’s thread, attachment checks and delivery path. Email
+  identifies the agent and follows the workspace’s verified and operator-approved
+  address preferences. The tool returns the committed message ID and
+  revision. Check the conversation’s delivery status for the mail outcome.
+- `happytohelp.articles.publish` requires its exact Business scope, current
+  publication permission and access to the selected article. Supply the
+  draft’s `id` and `source_revision` and an `idempotency_key`. The draft
+  must already be eligible for public access under its collections and their
+  ancestors. Publication preserves those collections and exposes the saved
+  article through the help center.
+
+Business policy classifies replies as `external` to known recipients and
+publication as `external` to the public. Detected protected content in the reply,
+ticket subject or article also carries the `sensitive` class. Replies with
+attachments always carry that class because attachment contents cannot be
+classified from the reply text. When policy requires approval, the tool returns
+a pending result with a link to the existing signed-in approval page. The page
+shows the reply, its email, widget and customer portal audience and attachments,
+or the article to publish. Widget access follows the requester, including on
+email-origin tickets. A change to the reply frontier, its reviewed audience or
+the draft requires a fresh call and approval. On success, the native records attribute
+the work to the agent, its sponsor and any approvers. Retrying the same
+arguments and key uses the saved outcome under current authority and policy.
 
 ## Draft-only support preparation
 

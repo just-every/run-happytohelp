@@ -1,5 +1,7 @@
 import {isNoRequester} from '../customers/no-requester'
+import {hashToken} from '../../platform/auth'
 import {mailboxAddress} from '../../platform/mailbox'
+export const agentRecipientsChanged='Customer email recipients changed after the agent reply was authorized'
 export type NotificationContact={id:string;project_id?:string;email:string|null;metadata_json?:string;is_verified?:number;external_id?:string|null;notice_grant_proven?:number;notice_eligible?:number;widget_contact_id?:string}
 const mailbox=(value:unknown)=>typeof value==='string'&&value.length<=254&&/^[^\s@<>(),:;"\\]+@[^\s@<>(),:;"\\]+\.[^\s@<>(),:;"\\]+$/.test(value.trim())?value.trim().toLowerCase():null
 const metadata=(contact:NotificationContact)=>JSON.parse(contact.metadata_json||'{}')
@@ -24,7 +26,8 @@ export function customerNoticeAddress(contact:NotificationContact,widgetContactI
 
 /** Only an actual teammate's persisted message may honour an unproven Reply-To.
  * AI may run as a person, and API messages carry an operator role without a user;
- * neither conveys human recipient choice. Unknown authors fail closed. */
+ * neither conveys human recipient choice. Business-authored messages use the
+ * same verified or operator-approved address policy as other automated mail. */
 export function messageNotificationRecipients(contacts:NotificationContact[],sender:NotificationContact|undefined,role:string,senderContactId?:string){
  const human=!!sender&&['owner','admin','operator'].includes(role)
  return notificationRecipients(human?contacts:contacts.filter(contact=>contact.notice_eligible===1),sender,senderContactId,
@@ -46,4 +49,11 @@ export function notificationRecipients(contacts:NotificationContact[],sender:Not
   if(email&&!excluded.has(email)){recipients.push({id:contact.id,email});excluded.add(email)}
  }
  return {recipients,state:recipients.length?'not_recorded':senderAddress?'sender_address':'no_recipient'}
+}
+
+export const businessReplyChannel=(channel:string)=>channel==='email'||channel==='widget'
+
+/** Bind a Business reply's native fan-out without retaining a second address list. */
+export function notificationRecipientDigest(channel:string,recipients:readonly {id:string;email:string}[]){
+ return hashToken(JSON.stringify([channel,recipients.map(({id,email})=>[id,email])]))
 }

@@ -41,7 +41,7 @@ test('legacy Business approval principals survive upgrade, execute while running
 test('Business relay pulls require durable running state and stop after signed detachment while the native owner retains access',relayStopJourney)
 
 // The production router, native owner/password and shared policy run over real D1.
-test('the support agent door binds Business ids to native people, preserves scoped reads and native transactions, enforces policy, replay, revision, Pause and consent, keeps agent ticket work off customer threads and erases its copies of erased people and customers',async()=>{
+test('the support agent door binds Business ids to native people, preserves scoped reads and native transactions, enforces policy, replay, revision, Pause and consent, keeps internal work private, sends approved customer replies, publishes articles and erases its copies of erased people and customers',async()=>{
  const {agentDoorJourney}=await import('../helpers/agent-door/journey.mjs')
  await agentDoorJourney()
 })

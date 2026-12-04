@@ -3,10 +3,10 @@ import {loadSnapshot} from '../../import-kit/src/door/store'
 import type {DoorRequest,DoorPlanRow} from '../../import-kit/src/door/types'
 import type {Env} from '../../../platform/env'
 import {createImportDoorHandler} from '../../import-kit/src/door/index'
-import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase} from './authority'
+import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource} from './authority'
 import {nativeTargetsFor} from '../targets'
 import {doorVendor,importDoorSource,type DoorVendor} from './source'
-import {LIMITS} from '../types'
+import {LIMITS,RECORD_LIMITS} from '../types'
 import type {D1Sql} from '../../import-kit/src/d1/types'
 import {doorBody,discardUnreadRequest} from './request-body'
 import {protectPlan} from './publication'
@@ -20,16 +20,20 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  const claim=claimConfiguration(env,url.origin);if(!claim){await discardUnreadRequest(request);return closed()}
  const binding=await claimedDestination(env,claim);if(!binding){await discardUnreadRequest(request);return closed()}
  const extra:D1Sql[]=[],freshIndex:D1Sql={sql:'NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',params:[binding.project_id]};let prepared=false
- const native=ownerPredicate(claim,binding),database=authorizedDatabase(env.DB,native,()=>extra)
  const selected:{vendor?:DoorVendor;reader?:ReturnType<typeof importDoorSource>}={}
+ let sourceHash:string|undefined,uploadId:unknown
+ const native=ownerPredicate(claim,binding),database=authorizedDatabase(env.DB,native,queries=>[...extra,...newPlanSource(queries,claim.installationId,selected.vendor??'',uploadId,sourceHash)])
  const targets=nativeTargetsFor(binding.owner_id)
- const handler=createImportDoorHandler({database,targets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:LIMITS.recordBytes},
+ const handler=createImportDoorHandler({database,targets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes},
   async source(namespace){
    if(!doorVendor(namespace))return null
-   const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,namespace,()=>{prepared=true;extra.push(freshIndex)})
+   const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,namespace,hash=>{sourceHash=hash;prepared=true;extra.push(freshIndex)})
    selected.vendor=namespace
    selected.reader=reader
-   if(action==='plan'&&(await doorBody(request)).catchup===true)throw new DoorError('happytohelp_catchup_requires_proposal',409)
+   if(action==='plan'){
+    const body=await doorBody(request);uploadId=body.uploadId
+    if(body.catchup===true)throw new DoorError('happytohelp_catchup_requires_proposal',409)
+   }
    if(action==='apply'||action==='undo'){
     const body=await doorBody(request)
     if(typeof body.planId==='string'){

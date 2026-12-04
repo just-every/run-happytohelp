@@ -16,7 +16,7 @@ import {assignmentHistoryStatement} from '../outcomes/assignment-history.ts'
 import {inboundAuthority,provenAddressSql,type InboundAuthority} from '../integrations/inbound-authority.ts'
 import {contactAvailableSql} from './contact-privacy.ts'
 import {tokenGuard,type TokenAuthority} from '../../platform/integration-authority.ts'
-import {authoringSource,authorshipStatement,type Authoring} from '../outcomes/provenance.ts'
+import {authoringSource,authorshipStatement,type Authoring,type Authorship} from '../outcomes/provenance.ts'
 import {trackingStatement} from '../outcomes/tracking.ts'
 import {requiredToSolve,solving} from '../tickets/fields.ts'
 import {memberAccess} from '../access/gate.ts'
@@ -28,8 +28,9 @@ import {writableConversationSql} from '../conversation-actions/merge-read'
 import {customerAiSql} from '../ai-support/reply-mode'
 /** Local ids the server mints: `email:` identifies an inbound email claim, `erased:`
  * replaces a client-supplied id when its contact is erased (contact-erasure/statements.ts)
- * and `away:` is the workspace's away reply (management/away-reply.ts). Clients may use none. */
-export const reservedLocalId=(localId:unknown)=>typeof localId==='string'&&/^(?:email|erased|away|schedule|problem):/.test(localId)
+ * `away:` identifies an away reply and `agent-door:` identifies a Business operation.
+ * Browser clients may use none of these prefixes. */
+export const reservedLocalId=(localId:unknown)=>typeof localId==='string'&&/^(?:email|erased|away|schedule|problem|agent-door):/.test(localId)
 /** An internal authority may add a transaction predicate; JSON callers cannot mint this symbol. */
 export const messageAuthority=Symbol('messageAuthority')
 /** Operator ticket reservation has already chosen its assignment, including unassigned. */
@@ -38,8 +39,9 @@ export const messageCommit=Symbol('messageCommit')
 /** Internal atomic receipt updates; never populated from request JSON. */
 export const messageCommitStatements=Symbol('messageCommitStatements')
 export const messageOutbox=Symbol('messageOutbox')
+export const messageAuthorship=Symbol('messageAuthorship')
 export const sharedChannelParticipant=Symbol('sharedChannelParticipant')
-export interface MessageInput {[preserveAssignment]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
+export interface MessageInput {[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
 export interface MessageResult {accepted:boolean;duplicate?:boolean;message?:any;reason?:string;content?:string;blockedReferences?:unknown[];followupConversationId?:string;[messageOutbox]?:number}
 export const atomicMessage=Symbol('atomicMessage')
 export interface AtomicMessageInput {
@@ -110,7 +112,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const targetId=followup?await followupId(projectId,conversationId,actor.id,localId):conversationId
  if(followup){const replay=await env.DB.prepare('SELECT * FROM messages WHERE project_id=? AND conversation_id=? AND local_id=?').bind(projectId,targetId,localId).first<any>();if(replay){if(replay.actor_id!==writerId||replay.intent_hash!==intentHash)return {accepted:false,reason:'local_id_conflict'};return replayAdmitted(replay,targetId)}}
  const autoAssign=input[preserveAssignment]!==true&&actor.role!=='contact'&&!input.generationId&&!input.tokenAuthority&&!await preservesMacroAssignment(env,projectId,conversationId,scope.assigned_to)&&(!scope.group_id||!!await env.DB.prepare('SELECT 1 FROM ticket_group_members WHERE project_id=? AND group_id=? AND user_id=?').bind(projectId,scope.group_id,actor.id).first())
- const authorship=await authoringSource(env,actor,conversationId,input.authoring,input.generationId)
+ const authorship=input[messageAuthorship]??await authoringSource(env,actor,conversationId,input.authoring,input.generationId)
  const issued=input.generationId?(await env.DB.prepare('SELECT source_id id,source_version sourceVersion FROM ai_generation_sources WHERE generation_id=? AND project_id=?').bind(input.generationId,projectId).all<PublicReference>()).results:[]
  for(const source of issued)if(!await readKnowledgeSource(env,projectId,source,currentTicketReaders(projectId,conversationId,{contacts:email?.cc,localId})))return {accepted:false,reason:'knowledge_authority_changed'}
  const citations=refs.length?await resolvePublicCitations(env,projectId,input.generationId!,refs,currentTicketReaders(projectId,conversationId,{contacts:email?.cc,localId})):[]
@@ -195,14 +197,13 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  if(actor.role!=='contact'&&!input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='cancelled',updated_at=? WHERE conversation_id=? AND project_id=? AND state IN ('queued','running') AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(new Date(now).toISOString(),conversationId,projectId,messageId))
  if(mediaIds.length)statements.push(env.DB.prepare(`UPDATE media SET message_id=?,conversation_id=? WHERE id IN (${mediaIds.map(()=>'?').join(',')}) AND EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(messageId,targetId,...mediaIds,messageId))
  if(input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='completed' WHERE id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(input.generationId,messageId))
- // Read the admitted row and any competing same-command replay in the same
- // transaction. This preserves their authoritative predicates and avoids a
- // separate D1 round trip after the guarded write.
+ // The guarded insert owns this fresh ID. Its own writes can change the
+ // conversation evidence that authorized it, so only a replay rechecks it.
  if(actor.role!=='contact')statements.push(env.DB.prepare('DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(projectId,conversationId,actor.id,messageId))
  if(input[messageCommitStatements])statements.push(...input[messageCommitStatements]!(messageId))
  const committedIndex=statements.length
  statements.push(
-  env.DB.prepare(`SELECT * FROM messages WHERE id=? ${replayPredicate}`).bind(messageId,...replayArgs),
+  env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(messageId),
   env.DB.prepare(`SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id=? ${replayPredicate}`).bind(conversationId,projectId,localId,...replayArgs)
  )
  const committed=await env.DB.batch<any>(statements),message=committed[committedIndex].results[0]

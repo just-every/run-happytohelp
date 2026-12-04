@@ -187,7 +187,8 @@ export async function businessAgentMove(h,privateKey,projectId,appOrigin=origin)
  const contacts=async()=>Number((await h.db.prepare('SELECT count(*) n FROM contacts WHERE project_id=? AND email=?').bind(projectId,'synthetic-hh-agent-import@example.test').first()).n)
  const first=await rpc('plan',{uploadId:staged.data.uploadId})
  const webUpload=(await h.call(`/api/move-in/projects/${projectId}/imports?vendor=helpscout`,{method:'POST',headers:{'X-Import-Filename':'owner-customers.json'},body:bytes})).data
- await h.drain()
+ const webJob=job=>job.type==='move-in'&&job.id===webUpload.id
+ while(h.queued.some(webJob))await h.step(h.queued.splice(h.queued.findIndex(webJob),1))
  const listed=await rpc('reviews',{})
  assert.ok(listed.reviews.some(review=>review.kind==='plan'&&review.id===first.planId))
  assert.ok(listed.reviews.some(review=>review.kind==='upload'&&review.id===webUpload.id))

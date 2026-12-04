@@ -18821,7 +18821,7 @@
       "executable": false
     },
     "tests/move-in/zendesk-door.mjs": {
-      "sha256": "e3f3798732ce6261c7a6384b5f2e4253bd8ef9fefbe57fc571e61eff3e510ebc",
+      "sha256": "d9de4aca343d28774630860f144683b01f71cfc63bb0ec0ceb9bac2e5e4f24ea",
       "executable": false
     },
     "tests/move-in/zendesk-fidelity-fixture.mjs": {

@@ -16812,6 +16812,10 @@
       "sha256": "4689233d493b8e8accb14195c7940e57ad3635370f92438b76f71fa5a34d2b1e",
       "executable": false
     },
+    "tests/helpers/agent-door/external-safety.mjs": {
+      "sha256": "33513666d93d691c536f0944fb99f2fce816eb5f26123ebf2a8c8d4cbc179988",
+      "executable": false
+    },
     "tests/helpers/agent-door/external-surface-journey.json": {
       "sha256": "de53a7fc094b08a416cc1d8ab3f91ff4d0694d15c048fa338ead067f4f44f839",
       "executable": false

@@ -41,7 +41,7 @@ export async function packZendesk(manifestPath){
  const clean=value=>{
   if(typeof value==='string'&&/^https?:\/\//i.test(value)){try{const url=new URL(value);if(url.username||url.password||url.search||url.hash){url.username='';url.password='';url.search='';url.hash='';redacted++;return url.href}return value}catch{return value}}
   if(Array.isArray(value))return value.map(clean)
-  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).flatMap(([key,child])=>{if(/^(?:content_url|download_url|original_url)$/i.test(key)&&typeof child==='string'&&/^(?:https?:\/\/|\/)/i.test(child)){redacted++;return []}return [[key,clean(child)]]}))
+  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).flatMap(([key,child])=>{if(/^(?:content_url|mapped_content_url|download_url|original_url)$/i.test(key)&&typeof child==='string'&&/^(?:https?:\/\/|\/)/i.test(child)){redacted++;return []}return [[key,clean(child)]]}))
   return value
  }
  const records=[],tickets=new Map(),otherRecords=new Map(),comments=new Map(),metrics=new Map(),audits=new Map()

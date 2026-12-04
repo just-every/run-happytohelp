@@ -4413,7 +4413,7 @@
       "executable": true
     },
     "scripts/pack-zendesk-offline.mjs": {
-      "sha256": "822ee7b9195c4f15252716b0a2f2778aef4f44e0e70c5334c44037d36a576f63",
+      "sha256": "3b0226553b6bdb08cd4e94d46ba92d6d4c114c764e0251e85647bf278ba95591",
       "executable": false
     },
     "scripts/scan-legacy-package.mjs": {
@@ -18821,7 +18821,7 @@
       "executable": false
     },
     "tests/move-in/zendesk-offline-fixture.mjs": {
-      "sha256": "344ebc3878a554d62a4d841df214011641111ff9e5f5d1be9d8996e281e1ff88",
+      "sha256": "4d6dd90feb62b562d1e420a7aaf338595051a23b396b40341ec4df77618f5bbf",
       "executable": false
     },
     "tests/move-in/zendesk-offline.mjs": {

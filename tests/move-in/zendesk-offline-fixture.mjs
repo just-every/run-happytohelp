@@ -14,7 +14,14 @@ export async function zendeskCorpus(){
   const at='2024-01-01T00:00:00Z',updated='2024-01-02T00:00:00Z'
   const users=[{id:1,role:'end-user',name:'synthetic-hh-1',email:'synthetic-hh-1@example.test',organization_id:7,created_at:at},{id:2,role:'agent',name:'synthetic-hh-2',email:'synthetic-hh-2@example.test',created_at:at}]
   const attachment=(id,bytes)=>({id,file_name:'receipt.txt',content_type:'text/plain',size:bytes.length,content_url:`https://files.example.test/attachments/token/synthetic-hh-${id}/?name=receipt.txt`})
-  const comments=[{id:101,author_id:1,body:'synthetic-hh-1 public request',public:true,created_at:at,attachments:[attachment(501,publicBytes)]},{id:102,author_id:2,body:'synthetic-hh-2 private note',public:false,created_at:updated,attachments:[attachment(502,privateBytes)]},{id:103,author_id:2,body:'synthetic-hh-3 public answer',public:true,created_at:updated,attachments:[{id:503,file_name:'url-only.txt',content_type:'text/plain',size:10,content_url:'https://files.example.test/503'}]}]
+  const image=(id,name,size)=>({
+   id,file_name:name,content_type:'image/png',size,
+   url:`https://desk.example.test/api/v2/attachments/${id}.json`,
+   content_url:`https://files.example.test/attachments/token/synthetic-hh-${id}/?name=${name}`,
+   mapped_content_url:`https://desk.example.test/attachments/token/synthetic-hh-${id}/?name=${name}`,
+  })
+  const urlOnly={...image(503,'url-only.png',1024),thumbnails:[image(504,'url-only-thumb.png',128)]}
+  const comments=[{id:101,author_id:1,body:'synthetic-hh-1 public request',public:true,created_at:at,attachments:[attachment(501,publicBytes)]},{id:102,author_id:2,body:'synthetic-hh-2 private note',public:false,created_at:updated,attachments:[attachment(502,privateBytes)]},{id:103,author_id:2,body:'synthetic-hh-3 public answer',public:true,created_at:updated,attachments:[urlOnly]}]
   const tickets=Array.from({length:6},(_,i)=>({id:1001+i,requester_id:1,subject:`synthetic-hh-${i+1} ${['open','new','pending','hold','solved','closed'][i]}`,status:['open','new','pending','hold','solved','closed'][i],created_at:at,updated_at:updated,via:{channel:'email'},comment_count:i===0?3:1,comments:i===0?[]:[{id:200+i,author_id:1,body:`synthetic-hh-${i+1} history`,public:true,created_at:at}],tags:['synthetic-hh-90'],custom_fields:[{id:70,value:true}]}))
   tickets[0].synthetic_hh_unknown='synthetic-hh-998'
   tickets.push({...tickets[1],id:2001,subject:'synthetic-hh-7 incomplete',comments_truncated:true,comment_count:25})

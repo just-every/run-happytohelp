@@ -6,7 +6,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {randomBytes} from 'node:crypto'
 import {createServer} from 'node:net'
-import {command,run,stopOwnedServer} from '../../rer-command.mjs'
+import {command,run,stopCheckpointedServer} from '../../rer-command.mjs'
 import {recoveryStorage} from './storage.mjs'
 import {totp} from '../two-factor.mjs'
 const rootPath='/api/identity/owner-recovery'
@@ -20,7 +20,11 @@ export async function recoveryRestoreJourney(){
  const call=async(path,body,token,capability)=>{const response=await fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{}),...(capability?{'X-Recovery-Capability':capability}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const data=await response.json();return {response,data}}
  const ok=async(...args)=>{const result=await call(...args);assert.ok(result.response.ok,`${args[0]} returned ${result.response.status}`);return result.data}
  const start=async()=>{serverReady=false;server=command(checkout,['dev']);await server.waitFor(event=>event.event==='ready',240000);serverReady=true}
- const stop=async()=>{if(!server)return;try{if(serverReady){await stopOwnedServer(server.child);await server.result()}}finally{await server.stop();server=undefined;serverReady=false}}
+ const stop=async()=>{
+  if(!server)return
+  try{if(serverReady)await stopCheckpointedServer(checkout,server)}
+  finally{await server.stop();server=undefined;serverReady=false}
+ }
  try{
   await promisify(execFile)('git',['clone','--quiet','--no-local','--depth','1',resolve('.'),checkout])
   await run(checkout,['install'])

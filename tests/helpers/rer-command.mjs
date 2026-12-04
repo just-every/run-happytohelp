@@ -7,6 +7,7 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createConnection} from 'node:net';
+import {stopAndCheckpoint} from './conversation-checkpoint.mjs';
 import {readOwnedTree} from '@runeditrun/rer/internal/onboarding/process-tree.mjs';
 
 // A foreground rer launcher can start the checkout's server in a child process.
@@ -18,13 +19,30 @@ export async function stopOwnedServer(child,env=process.env){
  const matches=state.running.filter(record=>owned.has(record.owner.pid));
  if(matches.length!==1)throw Error('Expected one owned journey server control socket');
  const [record]=matches;
- await new Promise((resolve,reject)=>{
+ return new Promise((resolve,reject)=>{
   const socket=createConnection(record.control);let reply='';
   socket.setTimeout(35000,()=>socket.destroy(Error('Owned server cleanup timed out')));
   socket.on('connect',()=>socket.end(JSON.stringify({token:record.token,checkout:record.checkout,generation:record.generation,action:'stop'})));
   socket.on('data',chunk=>{reply+=chunk;if(reply.length>16384)socket.destroy(Error('Invalid owned server reply'));});
-  socket.on('end',()=>{try{const response=JSON.parse(reply);if(response.token!==record.token||response.checkout!==record.checkout||response.generation!==record.generation)throw Error('Unverified owned server');resolve();}catch(error){reject(error);}});
+  socket.on('end',()=>{
+   try{
+    const response=JSON.parse(reply);
+    if(response.token!==record.token||response.checkout!==record.checkout||response.generation!==record.generation)throw Error('Unverified owned server');
+    resolve(response);
+   }catch(error){reject(error);}
+  });
   socket.on('error',reject);
+ });
+}
+
+// A synthetic installation that will export owns its storage from creation.
+export async function stopCheckpointedServer(root,server){
+ await stopAndCheckpoint(join(root,'.wrangler/state'),async()=>{
+  const response=await stopOwnedServer(server.child);
+  if(response.unclosed?.length||response.livePids?.length)throw Error('Owned server could not confirm that every helper stopped');
+  const result=await server.result();
+  if(![0,130,143].includes(result.code))throw Error('Owned server exited unexpectedly during shutdown');
+  await server.stop();
  });
 }
 

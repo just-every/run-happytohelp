@@ -9,7 +9,7 @@ import {createRuntime} from '../emitted-runtime.mjs'
 import {archiveSnapshot} from '../rer-archive.mjs'
 import {run} from '../rer-command.mjs'
 import {suppliedFreshdesk,publicBytes,privateBytes} from '../../move-in/supplied-attachments.mjs'
-import {stopAndCheckpoint} from './checkpoint.mjs'
+import {stopAndCheckpoint} from '../conversation-checkpoint.mjs'
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 async function archive(path){

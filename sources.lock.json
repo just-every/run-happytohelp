@@ -17140,6 +17140,10 @@
       "sha256": "e8c2e3b662d0ddb123689d5d567640e1788e6211a052d0c3d31290f31f0a8c05",
       "executable": false
     },
+    "tests/helpers/conversation-checkpoint.mjs": {
+      "sha256": "53848d7a68c7483052445689775bcf541dd4eb529c8e2faea67ef059f230fc00",
+      "executable": false
+    },
     "tests/helpers/conversation/admission-races.mjs": {
       "sha256": "43670b28a6b26150f2f8c60790a51d682bdb0a8e170c5b858713f35d14f06613",
       "executable": false
@@ -17372,12 +17376,8 @@
       "sha256": "5c12deb84e58e21c589bb03b15bee2644c74a50809265561d194d0045ffcbfe0",
       "executable": false
     },
-    "tests/helpers/erasure/checkpoint.mjs": {
-      "sha256": "4743ca59ad56361ba2fdb3396a53af955b345502cda486beceaa5211267a2fc0",
-      "executable": false
-    },
     "tests/helpers/erasure/outcomes.mjs": {
-      "sha256": "5ce49c14898908f5d5a75a5ff69d6f59106d5a92f085e30fb15314970278be0b",
+      "sha256": "171ac76c7277049fc0ba40801b9e7e3fbd18c6e222c37dd9193368861967fb97",
       "executable": false
     },
     "tests/helpers/escalations/edge.mjs": {
@@ -17621,7 +17621,7 @@
       "executable": false
     },
     "tests/helpers/identity/recovery-restore/journey.mjs": {
-      "sha256": "483908f4cdb05eaada0739de3f00c6de9fcad010dbf73a89d9fafea586b09811",
+      "sha256": "cde33833106e6721860a63286a371140503530de59292a724765b22aa7b7beb2",
       "executable": false
     },
     "tests/helpers/identity/recovery-restore/storage.mjs": {
@@ -17813,7 +17813,7 @@
       "executable": false
     },
     "tests/helpers/installer/fresh-install.mjs": {
-      "sha256": "4dd32a33fc86594831b3537846b8f4a0aae2a386488fcc7ff42e85e5c53d0366",
+      "sha256": "eed6a8b9e9c422b6198a334cf0a06b53606b53c14dc963aa301790333a161498",
       "executable": false
     },
     "tests/helpers/installer/hosted-export-live.mjs": {
@@ -18205,7 +18205,7 @@
       "executable": false
     },
     "tests/helpers/rer-command.mjs": {
-      "sha256": "c2039ed686ee553f17b248c3123117d6091b3d6927af47a4026edbc223d1ff72",
+      "sha256": "a43f0e4b73a36db8ba029b48ca2e98030c696343057a687b5ce8a757b48ce89f",
       "executable": false
     },
     "tests/helpers/rer-data.mjs": {

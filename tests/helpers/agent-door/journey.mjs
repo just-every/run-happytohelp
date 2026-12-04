@@ -67,7 +67,7 @@ export async function agentDoorJourney(){
   assert.match(unbound.headers.get('www-authenticate')??'',/resource_metadata=/)
   const chunk=importPhaseFixture({email,now:Date.now()})
   const unboundUpload=await rpc('tools/call',{name:'happytohelp.import.upload',arguments:{
-   vendor:'zendesk',name:'export.json',...chunk,totalChunks:1,index:0,chunkSha256:chunk.bundleSha256
+   vendor:'zendesk',name:'export.json',...chunk,totalChunks:1,index:0,chunkSha256:chunk.bundleSha256,idempotency_key:randomUUID()
   }},credential)
   assert.equal(unboundUpload.status,401,JSON.stringify(unboundUpload.data))
   assert.equal(unboundUpload.headers.get('www-authenticate'),unbound.headers.get('www-authenticate'))

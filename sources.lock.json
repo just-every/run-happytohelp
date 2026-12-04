@@ -16909,7 +16909,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/journey.mjs": {
-      "sha256": "a2a0718d13d3cfcd4f80b801d8f94a51ba90981237457f104fcda589d321cd18",
+      "sha256": "24951dc04eb904ec6914e5c73de6d08b7bf09f3248b1f1830bf3d204fdc32955",
       "executable": false
     },
     "tests/helpers/agent-door/legacy-upgrade.mjs": {

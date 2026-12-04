@@ -2,11 +2,12 @@ import type {Actor,Env} from './env'
 import type {ToolContext} from '../vendor/agent-base/modules/agent-door/index.ts'
 import {ToolRefusal} from '../vendor/agent-base/modules/agent-door/index.ts'
 import {memberAccess} from '../modules/access/gate'
+import type {SqlGuard} from './integration-authority'
 import type {Permission} from '../modules/access/catalogue'
 /** A server-only capability; no JSON/header/cookie can create this symbol. */
 export const nativeAgentAuthority=Symbol('native agent authority')
 export interface NativeAgentAuthority {
- [nativeAgentAuthority]:{sql:string;params:unknown[];ctx:ToolContext;tool:string;projectId:string;operationId:string}
+ [nativeAgentAuthority]:SqlGuard&{ctx:ToolContext;tool:string;projectId:string;operationId:string}
 }
 export function agentOperation(env:Env,authority:NativeAgentAuthority,type:string,id:string,guard:{sql:string;params:unknown[]},nativeReceipt:Record<string,string>={}){
  const {ctx,tool,operationId,projectId}=authority[nativeAgentAuthority]

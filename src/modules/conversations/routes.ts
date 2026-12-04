@@ -8,13 +8,13 @@ import {hasSuppliedAttachmentSchema} from '../move-in/attachment-schema'
 import {Buffer} from 'node:buffer'
 import {workflowNow,workflowEnvironment} from '../workflows/clock'
 import {widgetConversationState} from '../widget/conversation-state'
-import {trackingStatement,resolutionState,publishResolution} from '../outcomes/state'
+import {trackingStatement,resolutionState} from '../outcomes/state'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { AppEnv,Env,Actor } from '../../platform/env'
 import { requireActor,requireProject } from '../../platform/auth'
 import { requiredString,id } from '../../platform/db'
-import { admitMessage,messageOutbox,reservedLocalId } from './admission'
+import { messageOutbox,reservedLocalId } from './admission'
 import { attachInboundOrigins } from '../integrations/inbound-origin'
 import { clientAddress,enforceRateLimits } from '../../platform/rate-limits'
 import { mediaResponseHeaders } from './media-response'
@@ -24,7 +24,7 @@ import type {DeferEmailDelivery} from '../integrations/email'
 import {emailConfigured} from '../integrations/email-config'
 import {customerMergeTarget,assertWritableConversation} from '../conversation-actions/merge-read'
 import {macroAttachmentAvailableSql} from '../macros/attachments'
-import {stageEmailMessageOptions} from '../integrations/email-command-options'
+import {broadcastConversationMessage,sendConversationMessage} from './send-message'
 import {upgradeSocket} from './socket-door'
 /** `responderReady` says whether an assistant's model can reach its provider. Without it every default assistant is assigned. */
 export function createConversationRoutes(onCommittedMessage?:(env:Env,message:Record<string,unknown>,actor:Actor,defer?:DeferEmailDelivery)=>Promise<unknown>,responderReady?:(env:Env,model:string)=>boolean){
@@ -73,13 +73,10 @@ routes.post('/:id/messages',async c=>{
  // Dashboard sends identify the rendered ticket separately from the route.
  // Existing API and widget clients can still address their ticket by URL alone.
  if(b?.expectedConversationId!==undefined&&b.expectedConversationId!==conversation.id)return c.json({accepted:false,reason:'composer_target_mismatch'},409)
- // `email:` local ids identify inbound email claims; a client may not mint one to
- // pre-empt an inbound message's admission or borrow its classification. `erased:`
- // ids are written by contact erasure and must stay unique within a conversation.
+ // Caller-chosen ids cannot pre-empt native commands or borrow their attribution.
  if(reservedLocalId(b?.localId))throw new HTTPException(400,{message:'Reserved local id prefix'})
  if(actor.role==='contact')await enforceRateLimits(c.env,[['messagesPerConversationMinute',conversation.id],['messagesPerContactHour',actor.contactId!]])
- await stageEmailMessageOptions(c.env,actor,conversation,b)
- const admitting=performance.now(),result=await admitMessage(c.env,{...b,actor,projectId:actor.projectId,conversationId:conversation.id,generationId:undefined,sessionHash:c.get('sessionHash')}),admitted=performance.now()
+ const admitting=performance.now(),result=await sendConversationMessage(c.env,actor,conversation,{...b,sessionHash:c.get('sessionHash')}),admitted=performance.now()
  // Ordinary chat uses its outbox row. Configured mail and workspace actions
  // whose recipients or timing depend on the current ticket still run inline.
  if(actor.role==='contact'&&onCommittedMessage&&!conversation.inline_effects&&!emailConfigured(c.env)){
@@ -107,7 +104,7 @@ routes.post('/:id/messages',async c=>{
  if(result.accepted&&!result.duplicate&&onCommittedMessage){try{await onCommittedMessage(c.env,result.message!,actor,defer)}catch(error){generationError=error instanceof Error?error.message:String(error)}}
  const effected=performance.now()
  const committedId=String(result.message?.conversation_id??conversation.id)
- if(result.accepted)c.executionCtx.waitUntil(Promise.all([publishResolution(c.env,actor.projectId,committedId),...[committedId,`project:${actor.projectId}`].map(key=>c.env.CONVERSATIONS.get(c.env.CONVERSATIONS.idFromName(key)).fetch('https://conversation.internal/broadcast',{method:'POST'}))]))
+ if(result.accepted)c.executionCtx.waitUntil(broadcastConversationMessage(c.env,actor.projectId,committedId))
  const dashboardMessage=result.accepted&&actor.role!=='contact'?await messageData(c.env,result.message!,conversation.channel):undefined,hydrated=performance.now()
  c.header('Server-Timing',`access;dur=${(accessed-started).toFixed(1)},admission;dur=${(admitted-admitting).toFixed(1)},effects;dur=${(effected-admitted).toFixed(1)},hydrate;dur=${(hydrated-effected).toFixed(1)}`)
  return c.json({...result,...(dashboardMessage?{dashboardMessage}:{}),...(generationError?{generationError}: {})},result.accepted?200:409)

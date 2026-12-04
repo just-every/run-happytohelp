@@ -1,0 +1,90 @@
+import type {Actor,Env} from '../../platform/env'
+import {agentOperation,nativeAgentAuthority} from '../../platform/agent-authority'
+import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
+import {messageAuthority,messageAuthorship,messageCommit} from '../../modules/conversations/admission'
+import {broadcastConversationMessage,sendConversationMessage} from '../../modules/conversations/send-message'
+import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
+import {ticketScopeSql} from '../../modules/access/ticket-scope'
+import {messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {notificationContactsSql} from '../../modules/integrations/notification-contacts'
+import {applyMessageEffects} from '../../message-effects'
+import type {ExternalAction} from './external-tools'
+import {targetId} from './input'
+
+interface Conversation {
+ id:string
+ contact_id:string
+ mailbox_id:string|null
+ channel:string
+ subject:string
+ revision:number
+ last_message_id:string|null
+ status_category:string
+}
+
+export function replyAction(env:Env):ExternalAction<{conversation:Conversation;recipientDigest:string}>{
+ async function target(actor:Actor,id:string){
+  const conversation=await env.DB.prepare(`SELECT c.id,c.contact_id,c.mailbox_id,c.channel,c.subject,c.revision,c.last_message_id,c.status_category
+   FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}`).bind(id,actor.projectId,actor.id).first<Conversation>()
+  if(!conversation)throw new ToolRefusal('not_found')
+  return conversation
+ }
+
+ return {
+  name:'conversations.reply',title:'Send a customer reply',
+  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key.',
+  kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
+  input:{id:targetId,content:{type:'string',maxLength:100000},revision:{type:'integer',minimum:0},
+   last_message_id:{type:['string','null'],maxLength:200},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true}},
+  required:['id','content','revision','last_message_id'],
+  output:{message:{type:'object',properties:{id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']}},required:['id','revision','effects'],additionalProperties:false}},
+  target,
+  async prepare(actor,args){
+   const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]
+   if(!content.trim()&&!media.length)throw new ToolRefusal('invalid_arguments')
+   if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
+   if(conversation.status_category==='closed')throw new ToolRefusal('ticket_closed_followup_required')
+   const [contacts,sender,attachments]=await env.DB.batch<NotificationContact&{filename:string}>([
+    env.DB.prepare(`${notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
+    env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
+    env.DB.prepare(`SELECT id,filename FROM media WHERE id IN (SELECT value FROM json_each(?))
+     AND conversation_id=? AND project_id=? AND uploaded_by=? AND message_id IS NULL
+     AND NOT EXISTS(SELECT 1 FROM conversation_note_media WHERE media_id=media.id) ORDER BY id`).bind(JSON.stringify(media),conversation.id,actor.projectId,actor.id),
+   ])
+   if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
+   const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
+   const usesMail=['widget','email'].includes(conversation.channel)
+   return {
+    state:{conversation,recipientDigest:await notificationRecipientDigest(recipients)},counterparty:'known',
+    measure:usesMail?Math.max(1,recipients.length):1,content,
+    summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
+     ...(usesMail?{recipients:recipients.map(recipient=>recipient.email)}:{}),
+     items:[`Reply on ${conversation.channel}`,content,...attachments.results.map(file=>`Attachment ${file.filename}`)]},
+   }
+  },
+  async execute(actor,args,authority,{conversation,recipientDigest}){
+   const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
+   const result=await sendConversationMessage(env,actor,conversation,{
+    localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:Number(args.revision),
+    expectedLastMessageId:args.last_message_id as string|null,mediaIds:args.media_ids as string[]|undefined,
+    requireAvailableRequester:true,
+    [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND mailbox_id IS ? AND channel=? AND subject IS ?)`,
+     args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject]},
+    [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
+    [messageCommit]:messageId=>[agentOperation(env,authority,'conversation',conversation.id,
+     {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
+     {message_id:messageId,notification_recipient_digest:recipientDigest})],
+   })
+   if(!result.accepted)throw new ToolRefusal(result.reason==='conversation_changed'?'revision_conflict':result.reason??'admission_denied')
+   const {id,revision}=result.message
+   // Once admitted, the outbox owns recovery. A later effect failure cannot
+   // turn a committed message into a refused command that invites a new send.
+   let effects='processed'
+   if(!result.duplicate){
+    try{await applyMessageEffects(env,result.message,actor)}catch{effects='pending'}
+   }
+   try{await broadcastConversationMessage(env,actor.projectId,conversation.id)}catch{effects='pending'}
+   return {message:{id,revision,effects}}
+  },
+ }
+}

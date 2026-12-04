@@ -25,7 +25,17 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   // The outer native erasure already checkpoints and invalidates transfers once.
   checkpoint:async()=>[]})
  // Native held work still closes as refused; its content and replay handle are tombstones.
- return [...statements,env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId)]
+ return [
+  ...statements,
+  env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
+  // Remove fingerprints that may include the customer's address. A native
+  // agent reply with a removed fingerprint cannot be dispatched by recovery.
+  env.DB.prepare(`UPDATE h2h_agent_operations SET result_json=json_remove(result_json,'$.notification_recipient_digest')
+   WHERE project_id=?1 AND tool='happytohelp.conversations.reply' AND target_id IN (
+    SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2
+    UNION SELECT cp.conversation_id FROM conversation_participants cp JOIN conversations c ON c.id=cp.conversation_id
+    WHERE c.project_id=?1 AND cp.contact_id=?2)`).bind(projectId,contactId),
+ ]
 }
 
 const quoted=(value:string)=>JSON.stringify(value)

@@ -1,0 +1,79 @@
+import {HTTPException} from 'hono/http-exception'
+import type {Actor,Env} from '../../platform/env'
+import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
+import {ToolRefusal,type ToolContext,type ToolDefinition,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
+import {actorFor,readClasses} from './read'
+import {replyAction} from './reply'
+import {publicationAction} from './publication'
+import type {Permission} from '../../modules/access/catalogue'
+import {targetId} from './input'
+export interface ExternalAction<State> {
+ name:string
+ title:string
+ description:string
+ kind:'conversation'|'article'
+ permission:Permission
+ clauses:string[]
+ input:Record<string,JsonSchema>
+ required:string[]
+ output:Record<string,JsonSchema>
+ target(actor:Actor,id:string):Promise<unknown>
+ prepare(actor:Actor,args:Record<string,unknown>):Promise<{
+  state:State
+  counterparty:'known'|'public'
+  measure:number
+  summary:{target:{id:string;name:string};items:string[];recipients?:string[]}
+  content:string
+ }>
+ execute(actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority,state:State):Promise<Record<string,unknown>>
+}
+
+function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
+ const name='happytohelp.'+action.name
+ const access=(ctx:ToolContext)=>{
+  if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
+  return actorFor(env,ctx,action.permission)
+ }
+ const prepared=new WeakMap<Record<string,unknown>,Awaited<ReturnType<typeof action.prepare>>>()
+ return {
+  name,scope:name,title:action.title,description:action.description,readOnly:false,
+  inputSchema:{type:'object',properties:action.input,required:action.required,additionalProperties:false},
+  outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output),'operation'],additionalProperties:false},
+  classes:['external','sensitive'],clauses:action.clauses,
+  async target(args,ctx){
+   await action.target(await access(ctx),String(args.id))
+   return {kind:action.kind,id:String(args.id)}
+  },
+  async classify(args,ctx,completed){
+   const actor=await access(ctx)
+   if(completed){await action.target(actor,String(args.id));return [...completed]}
+   const snapshot=await action.prepare(actor,args)
+   prepared.set(args,snapshot)
+   return [{class:'external',facts:{counterparty:snapshot.counterparty,measure:snapshot.measure}},
+    ...readClasses(snapshot.content).filter(item=>item.class==='sensitive')]
+  },
+  summary(args){
+   const snapshot=prepared.get(args)
+   if(!snapshot)throw new ToolRefusal('native_evidence_changed')
+   return snapshot.summary
+  },
+  async run(args,ctx){
+   const actor=await access(ctx),snapshot=prepared.get(args)
+   if(!snapshot)throw new ToolRefusal('native_evidence_changed')
+   const authority=await agentAuthority(env,actor,ctx,name,action.permission)
+   let result:Record<string,unknown>
+   try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){
+    const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
+    if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status])
+    throw error
+   }
+   const operation=authority[nativeAgentAuthority].operationId
+   const uri=`happytohelp://projects/${actor.projectId}/${action.kind}s/${args.id}`
+   ctx.emit(action.kind+'.changed',uri,{operation})
+   return {result:{...result,operation},resources:[{uri,name:action.kind==='conversation'?'Support ticket':'Help article'},
+    {uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
+  },
+ }
+}
+
+export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,publicationAction(env))]}

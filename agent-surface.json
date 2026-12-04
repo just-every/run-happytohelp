@@ -76,6 +76,72 @@
       }
     },
     {
+      "name": "happytohelp.articles.publish",
+      "scope": "happytohelp.articles.publish",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "sensitive"
+      ],
+      "clauses": [
+        "KNOWLEDGE-001",
+        "SURFACE-001",
+        "SURFACE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "source_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "source_revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "const": "published"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "article",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.articles.read",
       "scope": "happytohelp.articles.read",
       "readOnly": true,
@@ -466,6 +532,103 @@
           "attachments",
           "activity",
           "jobs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.reply",
+      "scope": "happytohelp.conversations.reply",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "MAIL-001",
+        "SURFACE-001",
+        "SURFACE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_message_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "media_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 20,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "content",
+          "revision",
+          "last_message_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "revision": {
+                "type": "integer"
+              },
+              "effects": {
+                "enum": [
+                  "processed",
+                  "pending"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "effects"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "message",
+          "operation"
         ],
         "additionalProperties": false
       }
@@ -1836,6 +1999,85 @@
           }
         }
       ]
+    },
+    {
+      "id": "send-customer-reply",
+      "tool": "happytohelp.conversations.reply",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        },
+        "content": "Synthetic case 321-54-6789 is ready for follow-up.",
+        "revision": {
+          "$fixture": "external",
+          "pointer": "/revision"
+        },
+        "last_message_id": {
+          "$fixture": "external",
+          "pointer": "/last_message_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        }
+      }
+    },
+    {
+      "id": "publish-help-article",
+      "tool": "happytohelp.articles.publish",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        },
+        "source_revision": {
+          "$fixture": "external",
+          "pointer": "/source_revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "article",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/article_id"
+        }
+      }
     },
     {
       "id": "import-upload",

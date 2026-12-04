@@ -15,6 +15,14 @@ export default async function(input){
  const ticket=await native('/api/conversations',{projectId:project,contactId:contact.id})
  const reply=(await native(P+'/macros',{title:'Synthetic operator preparation',content:'Synthetic patient record 321-54-6789 response.'})).data
  await native(P+'/settings',{unavailable_message:'Synthetic patient record 321-54-6789 office notice.'},'PUT')
+ const externalTicket=await native('/api/conversations',{projectId:project,contactId:contact.id})
+ const draft=await native(`/api/knowledge/${project}/articles`,{
+  title:`Synthetic publication ${externalTicket.id}`,content:'Synthetic identity-format example 321-54-6789 for the disposable help center.',status:'draft',
+ })
+ const articles=await native(`/api/knowledge/${project}/articles`)
+ const article=articles.find(article=>article.id===draft.id)
+ const external={ticket_id:externalTicket.id,revision:externalTicket.revision,last_message_id:externalTicket.last_message_id,
+  article_id:article.id,source_revision:article.source_revision}
  const retained=await adoptionFixtures(input)
- return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),support:{project_id:project,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id}}}
+ return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,support:{project_id:project,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id}}}
 }

@@ -4,7 +4,7 @@ import type {SqlGuard} from '../../platform/integration-authority'
 import {requiredString} from '../../platform/db'
 /** Shared dashboard/API publication path. Category links follow the same guarded
  * receipt as the article; current category ownership is rechecked in the batch. */
-export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuard,preserveCategories=false,editorId?:string){
+export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuard,preserveCategories=false,editorId?:string,recordWrite?:(articleId:string)=>D1PreparedStatement){
  const articleId=b.id||crypto.randomUUID(),status=b.status||(b.is_published?'published':'draft')
  const existing=await env.DB.prepare('SELECT project_id,slug FROM knowledge_articles WHERE id=?').bind(articleId).first<{project_id:string;slug:string}>()
  // Omitted category fields are a content-only edit. Preserve the current fence
@@ -29,6 +29,8 @@ export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuar
  // An API edit without category fields leaves both the primary category and links
  // untouched at commit, including category changes made after its initial read.
  const statements=[env.DB.prepare(`INSERT INTO knowledge_articles(id,project_id,category_id,slug,title,content,summary,status,updated_at,editor_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${predicate} ON CONFLICT(id) DO UPDATE SET ${preserveCategories?'':'category_id=excluded.category_id,'}slug=excluded.slug,title=excluded.title,content=excluded.content,summary=excluded.summary,status=excluded.status,updated_at=excluded.updated_at,editor_id=excluded.editor_id WHERE knowledge_articles.project_id=excluded.project_id`).bind(articleId,projectId,categories[0]||null,requiredString(slug,'slug',200),requiredString(b.title,'title',500),requiredString(b.content,'content',100000),b.summary||'',status,now,editorId||null,...args)]
+ // A receipt may use changes() from the immediately preceding article write.
+ if(recordWrite)statements.push(recordWrite(articleId))
  if(!preserveCategories)statements.push(
   env.DB.prepare(`DELETE FROM knowledge_article_categories WHERE article_id=? AND EXISTS(SELECT 1 FROM knowledge_articles WHERE id=? AND project_id=?) AND ${predicate}`).bind(articleId,articleId,projectId,...args),
   ...categories.map((category:string)=>env.DB.prepare(`INSERT INTO knowledge_article_categories(article_id,category_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM knowledge_articles WHERE id=? AND project_id=?) AND ${predicate}`).bind(articleId,category,articleId,projectId,...args)))

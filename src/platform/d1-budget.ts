@@ -6,6 +6,7 @@ export function utf8Length(text:string){let bytes=text.length;for(let i=0;i<text
 /** A queue delivery's statement budget: Workers Paid D1 allows 1000 queries an invocation, and
  * twenty stay back so a job that exhausts the rest can still record its failure. */
 export const queueStatements={limit:1000,reserve:20} as const
+export const d1ParameterBytes=2_000_000
 /** Workers Paid D1 limits, shared by every operation in one invocation. Work stops
  * `reserve` statements short of the limit; the reserve opens once that happens, so the
  * handler can still record why it stopped instead of failing silently. */
@@ -21,7 +22,7 @@ export function boundedDatabase(db:D1Database,limit=1000,reserve=0){
    maxValue=Math.max(maxValue,size)
    total+=size
   }
-  if(total>2000000)throw new Error('WORKER_D1_VALUE_LIMIT')
+  if(total>d1ParameterBytes)throw new Error('WORKER_D1_VALUE_LIMIT')
   metrics.maxSqlBytes=Math.max(metrics.maxSqlBytes,sqlBytes)
   metrics.maxBindings=Math.max(metrics.maxBindings,params.length)
   metrics.maxValueBytes=Math.max(metrics.maxValueBytes,maxValue)

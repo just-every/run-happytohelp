@@ -74,7 +74,7 @@
         "vendor": "zendesk",
         "id": {"$from": "reviews-plan", "pointer": "/planId"}
       },
-      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+      "expect": [{"class": "destructive", "facts": {"measure": 1}}]
     }
   ]
 }

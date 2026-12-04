@@ -104,6 +104,9 @@ export async function packBatch(ctx:PullContext){
  const bytes=await admissible(ctx,batch.lines)
  const result=await admitExport(ctx.env,{project_id:ctx.pull.project_id,actor_id:ctx.pull.actor_id,session_hash:ctx.pull.session_hash},'zendesk',`zendesk-pull-${ctx.pull.id.slice(0,8)}-${ordinal+1}.jsonl`,bytes,'zendesk-pull')
  if(result.status===200||result.status===201){
+  // If an interactive upload won the admission race, leave it in the owner's
+  // custody and try the next distinct file spelling on the next delivery.
+  if(result.body.data.source!=='zendesk-pull'){ctx.more=true;return}
   const runId=String(result.body.data.id)
   ctx.statements.push(ctx.env.DB.prepare('INSERT INTO move_in_zendesk_pull_runs(pull_id,ordinal,run_id) VALUES(?,?,?) ON CONFLICT(pull_id,ordinal) DO NOTHING').bind(ctx.pull.id,ordinal,runId))
   const primary=[...new Set(batch.primary.map(p=>p.kind))].map(kind=>[kind,batch.primary.filter(p=>p.kind===kind).map(p=>p.id)])
@@ -118,7 +121,7 @@ export async function packBatch(ctx:PullContext){
  ctx.more=true
 }
 /** The same bytes as an earlier run return that run while it can still carry them
- * for this pull's member: one of theirs ready for review or completed, or this step
+ * for this pull's member: a pulled batch ready for review or completed, or this step
  * repeated finding its own batch still being admitted or prepared under this pull's
  * session, without a stop. Any other earlier run (another member's, stopped, left
  * importing by a stopped pull, undone, erased, or left in preparation by another
@@ -128,8 +131,8 @@ const CARRIES=['ready','completed'],PREPARING=['uploading','uploaded','parsing',
 async function admissible(ctx:PullContext,lines:string[]){
  for(let blank=0;blank<READMISSIONS;blank++){
   const bytes=new TextEncoder().encode(lines.join('\n')+'\n'+'\n'.repeat(blank))
-  const prior=await ctx.env.DB.prepare("SELECT actor_id,state,error,session_hash FROM move_in_runs WHERE project_id=? AND vendor='zendesk' AND artifact_hash=?").bind(ctx.pull.project_id,sha256(bytes)).first<{actor_id:string;state:string;error:string|null;session_hash:string}>()
-  if(!prior||prior.actor_id===ctx.pull.actor_id&&!prior.error&&(CARRIES.includes(prior.state)||PREPARING.includes(prior.state)&&prior.session_hash===ctx.pull.session_hash))return bytes
+  const prior=await ctx.env.DB.prepare("SELECT actor_id,state,error,session_hash,source FROM move_in_runs WHERE project_id=? AND vendor='zendesk' AND artifact_hash=?").bind(ctx.pull.project_id,sha256(bytes)).first<{actor_id:string;state:string;error:string|null;session_hash:string;source:string}>()
+  if(!prior||prior.source==='zendesk-pull'&&prior.actor_id===ctx.pull.actor_id&&!prior.error&&(CARRIES.includes(prior.state)||PREPARING.includes(prior.state)&&prior.session_hash===ctx.pull.session_hash))return bytes
  }
  throw new ZendeskError('zendesk_batch_readmission_limit')
 }

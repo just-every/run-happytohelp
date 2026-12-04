@@ -620,7 +620,7 @@
       "scope": "happytohelp.import",
       "readOnly": false,
       "classes": [
-        "standard"
+        "destructive"
       ],
       "clauses": [
         "MOVE-IN-001",
@@ -2067,7 +2067,7 @@
       },
       "expect": [
         {
-          "class": "standard",
+          "class": "destructive",
           "facts": {
             "measure": 1
           }

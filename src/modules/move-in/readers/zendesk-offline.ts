@@ -10,9 +10,10 @@ export const OFFLINE_FORMAT='happytohelp-zendesk-offline-v1'
  * upload, but they never enter the source hash or a native value. */
 export function withoutPackingProvenance(kind:string,payload:any){
  if(!object(payload))return payload
- if(kind==='ticket'&&object(payload._offline)&&['provenance','redacted_urls'].some(key=>Object.hasOwn(payload._offline,key))){const {provenance,redacted_urls,...offline}=payload._offline;return {...payload,_offline:offline}}
- if(Object.hasOwn(payload,'_offline_provenance')){const {_offline_provenance,...record}=payload;return record}
- return payload
+ if(!Object.hasOwn(payload,'_offline_provenance')&&!(kind==='ticket'&&object(payload._offline)&&['provenance','redacted_urls'].some(key=>Object.hasOwn(payload._offline,key))))return payload
+ const {_offline_provenance,...record}=payload
+ if(kind==='ticket'&&object(record._offline)&&['provenance','redacted_urls'].some(key=>Object.hasOwn(record._offline,key))){const {provenance,redacted_urls,...offline}=record._offline;return {...record,_offline:offline}}
+ return record
 }
 /** Packing data is deliberately separate from Zendesk's original attachment metadata.
  * It is reviewed, hashed and erased with the ticket, never a second import door. */

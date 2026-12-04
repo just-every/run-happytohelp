@@ -58,18 +58,17 @@ export async function packZendesk(manifestPath){
  const addRecord=(kind,record,listed)=>{
   if(record._offline_provenance!==undefined)throw Error('source record must not contain packing provenance')
   const key=`${kind}/${id(record.id)}`,prior=otherRecords.get(key)
-  if(prior){if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated source ID');if(listed)records.push({[kind]:prior.packed});return}
-  otherRecords.set(key,{original:record,packed:record});records.push({[kind]:record})
+  if(prior){if(canonical(prior)!==canonical(record))throw Error('conflicting repeated source ID');if(listed)records.push({[kind]:prior});return}
+  otherRecords.set(key,record);records.push({[kind]:record})
  }
  const pagedLists=new Map()
  for(const file of manifest.files){
   if(!Object.hasOwn(plural,file.kind))throw Error('unsupported source file kind')
-  const bytes=await local(file.path),raw=bytes.toString('utf8'),sha256=digest(bytes);if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
+  const bytes=await local(file.path),raw=bytes.toString('utf8');if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
   const component=components.get(file.kind)
   if(component&&file.ticket_id!==undefined){const target=component;target.set(id(file.ticket_id),target.get(id(file.ticket_id))??[])}
-  const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,i)=>line.trim()?[{value:parseJson(line),row:i+1,pointer:''}]:[]):[{value:parseJson(raw),row:1,pointer:''}]
-  for(const piece of pieces){
-   const value=piece.value
+  const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').filter(line=>line.trim()).map(parseJson):[parseJson(raw)]
+  for(const value of pieces){
    if(file.kind!=='comments'&&(file.page!==undefined||file.pages!==undefined||hasNextPage(value)||value?.previous_page!=null)){
     const {page,pages}=file
     if(pieces.length!==1||!Array.isArray(value?.[plural[file.kind]])||!Number.isSafeInteger(page)||!Number.isSafeInteger(pages)||page<1||page>pages||pages>manifest.files.length||hasNextPage(value)!==(page<pages)||value.previous_page!=null&&page===1)throw Error(`source collection is incomplete: ${file.path}`)
@@ -85,13 +84,11 @@ export async function packZendesk(manifestPath){
    // that the preceding nonempty page was the end of this ticket's thread.
    if(file.kind==='comments'&&!list.length){
     const tid=id(file.ticket_id)
-    comments.get(tid).push({record:null,source:{file:file.path,sha256,row:piece.row,pointer:'/comments'},...commentPage})
+    comments.get(tid).push({record:null,file:file.path,...commentPage})
    }
-   for(let i=0;i<list.length;i++){
-    const item=list[i]
+   for(const item of list){
     const wrapped=item&&typeof item==='object'&&Object.keys(item).length===1&&Object.hasOwn(item,file.kind)
-    const record=clean(wrapped?item[file.kind]:item),source={file:file.path,sha256,row:piece.row,pointer:Array.isArray(value)?`/${i}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${i}`:piece.pointer}
-    if(wrapped)source.pointer+='/'+file.kind
+    const record=clean(wrapped?item[file.kind]:item)
     if(!component){
      id(record.id)
      if(file.kind==='ticket'){
@@ -103,7 +100,7 @@ export async function packZendesk(manifestPath){
     }else{
      if(record.ticket_id!=null&&file.ticket_id!=null&&id(record.ticket_id)!==id(file.ticket_id))throw Error('source component ticket mismatch')
      const tid=id(record.ticket_id??file.ticket_id),target=component
-     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?commentPage:{})});target.set(tid,entries)
+     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},...(file.kind==='comments'?{file:file.path,...commentPage}:{})});target.set(tid,entries)
     }
    }
    // Zendesk's ticket endpoints side-load the people, groups and organizations
@@ -123,8 +120,8 @@ export async function packZendesk(manifestPath){
    if(!pages.some(part=>part.record))throw Error('empty supplied comment component')
    pages.sort((a,b)=>a.page-b.page)
    const group=new Map();for(const part of pages){
-    if(group.has(part.page)&&group.get(part.page)!==part.source.file)throw Error('duplicate comment page')
-    group.set(part.page,part.source.file)
+    if(group.has(part.page)&&group.get(part.page)!==part.file)throw Error('duplicate comment page')
+    group.set(part.page,part.file)
    }
    const expected=pages[0].pages
    packed._offline.comments_complete=pages.every(p=>p.complete&&p.pages===expected)&&Number.isSafeInteger(expected)&&expected>0&&group.size===expected&&Array.from({length:expected},(_,i)=>i+1).every(i=>group.has(i))

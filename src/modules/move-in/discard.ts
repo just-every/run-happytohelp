@@ -8,6 +8,9 @@ import type {Run} from './types'
 export interface DiscardWriter {prepare(sql:string):{bind(...params:unknown[]):unknown};batch(statements:any[]):Promise<{meta:{changes?:number}}[]>}
 /** The owner's signed-in session guards an owner-route discard. */
 export const sessionWriter=(env:Env,run:Run):DiscardWriter=>({prepare:sql=>env.DB.prepare(sql),batch:async statements=>(await guarded(env,run,statements)).slice(1,-2)})
+export const discardableUpload=`source='upload' AND identity_audited=1 AND kit_job_id IS NULL
+ AND NOT EXISTS(SELECT 1 FROM move_in_batches WHERE run_id=move_in_runs.id)
+ AND NOT EXISTS(SELECT 1 FROM move_in_zendesk_pull_runs WHERE run_id=move_in_runs.id)`
 
 /** A reviewed upload nobody approved is discarded whole: its private files, staged
  * records, identity index and run go, so the same file can be uploaded and
@@ -19,19 +22,17 @@ export const sessionWriter=(env:Env,run:Run):DiscardWriter=>({prepare:sql=>env.D
 export async function discardReview(env:Env,run:Run,db:DiscardWriter):Promise<void>{
  if(run.source==='zendesk-pull')throw new HTTPException(409,{message:'A pulled batch is managed by its Zendesk pull'})
  if(!['ready','discarding'].includes(run.state))throw new HTTPException(409,{message:'Only a review that was never approved can be discarded'})
- const unapproved=`kit_job_id IS NULL AND NOT EXISTS(SELECT 1 FROM move_in_batches WHERE run_id=?1)`
+ if(run.identity_audited!==1)throw new HTTPException(409,{message:'This older review needs a complete identity audit before it can be discarded'})
  const changed=()=>new HTTPException(409,{message:'This import changed while it was being discarded'})
- if(run.state==='ready'){
-  const [marked]=await db.batch([db.prepare(`UPDATE move_in_runs SET state='discarding',updated_at=MAX(updated_at+1,?2) WHERE id=?1 AND state='ready' AND ${unapproved}`).bind(run.id,Date.now())])
-  if(!marked.meta.changes)throw changed()
- }
+ const [marked]=await db.batch([db.prepare(`UPDATE move_in_runs SET state='discarding',updated_at=MAX(updated_at+1,?2) WHERE id=?1 AND state IN ('ready','discarding') AND ${discardableUpload}`).bind(run.id,Date.now())])
+ if(!marked.meta.changes)throw changed()
  const prefix=`move-in/${run.project_id}/${run.id}/`
  let cursor:string|undefined
  do{const listed=await env.FILES.list({prefix,cursor,limit:100});if(listed.objects.length)await env.FILES.delete(listed.objects.map(object=>object.key));cursor=listed.truncated?listed.cursor:undefined}while(cursor)
- const held=`EXISTS(SELECT 1 FROM move_in_runs WHERE id=?1 AND state='discarding' AND ${unapproved})`
+ const held=`EXISTS(SELECT 1 FROM move_in_runs WHERE id=?1 AND state='discarding' AND ${discardableUpload})`
  const [,,removed]=await db.batch([
   db.prepare(`DELETE FROM move_in_records WHERE run_id=?1 AND ${held}`).bind(run.id),
   db.prepare(`DELETE FROM move_in_identity_links WHERE run_id=?1 AND ${held}`).bind(run.id),
-  db.prepare(`DELETE FROM move_in_runs WHERE id=?1 AND state='discarding' AND ${unapproved}`).bind(run.id)])
+  db.prepare(`DELETE FROM move_in_runs WHERE id=?1 AND state='discarding' AND ${discardableUpload}`).bind(run.id)])
  if(!removed.meta.changes)throw changed()
 }

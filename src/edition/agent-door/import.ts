@@ -60,9 +60,9 @@ function reviewTools(env:Env):ToolDefinition[]{
   async summary(args){return {items:[String(args.vendor)]}},
   async run(args,ctx){return {result:await agentReviews(env,ctx,valid(args))}}
  },{
-  name:'happytohelp.import.discard',title:'Discard an import review nobody approved',description:'Discard an import review nobody approved, by the id the reviews list gives. Nothing is written to the workspace; the review and its private source files go.',scope:agentImportScope,
-  readOnly:false,inputSchema:{type:'object',properties:{vendor,id},required:['vendor','id'],additionalProperties:false},outputSchema:{type:'object'},classes:['standard'],clauses:['MOVE-IN-001','MIGRATION-001'],
-  async classify(args,ctx,completed){await agentImportAccess(env,ctx);valid(args);if(completed)return [...completed];return [{class:'standard',facts:{measure:1}}]},
+  name:'happytohelp.import.discard',title:'Discard an import review nobody approved',description:'Discard an import review nobody approved, by the id the reviews list gives. Remove its private files unless another plan still needs them. Workspace content is unchanged.',scope:agentImportScope,
+  readOnly:false,inputSchema:{type:'object',properties:{vendor,id},required:['vendor','id'],additionalProperties:false},outputSchema:{type:'object'},classes:['destructive'],clauses:['MOVE-IN-001','MIGRATION-001'],
+  async classify(args,ctx,completed){await agentImportAccess(env,ctx);valid(args);if(completed)return [...completed];return [{class:'destructive',facts:{measure:1}}]},
   async summary(args){return {items:[String(args.vendor),String(args.id)]}},
   async run(args,ctx){return {result:await agentDiscard(env,ctx,valid(args),String(args.id))}}
  }]

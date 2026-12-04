@@ -8,12 +8,12 @@
       "status": "documented format",
       "evidence": {
         "link": "evidence:docs/moving-in.md",
-        "sha256": "7e2ede651a6fea8b2b2cb4e8bc1fedaf6fe9067f2f0d64935e551e12c0f2d0e6",
-        "size": 148080,
+        "sha256": "4558218b6f459aba6095d91ade3300093bf089d845c14133b341f4bde194e2d6",
+        "size": 148161,
         "sourceRepository": "just-every/run-happytohelp",
         "sourceRevision": "b8ad130172ba93661687df8843ab57862fa7bc45",
         "sourcePath": "src/modules/move-in/readers/zendesk-offline.ts",
-        "sourceSha256": "ac4d9ef9d95b540ed68c96fa7c7a401f169e23c28530987037dc28f24849bee2",
+        "sourceSha256": "d0a4bb3e4aa1bf0aad08042f6e895722a8c4e15c66c5539d2ffe0753c3759baa",
         "validation": "synthetic-only",
         "realExport": "not-supplied"
       }

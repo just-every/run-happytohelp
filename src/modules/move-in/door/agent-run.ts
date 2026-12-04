@@ -10,7 +10,7 @@ import {DoorError,type DoorAction,type DoorRequest} from '../../import-kit/src/d
 import {sha256} from '../../import-kit/src/provenance/identity'
 import {nativeTargetsFor} from '../targets'
 import {LIMITS,RECORD_LIMITS} from '../types'
-import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase} from './authority'
+import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
 import {protectPlan} from './publication'
 import {doorReviewDispositions} from '../staff-review'
@@ -30,7 +30,7 @@ export async function agentImportAccess(env:Env,ctx:ToolContext){
 }
 
 /** Native predicates survive the awaited planning and commit with every kit batch. */
-export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,action:DoorAction){
+export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,action:DoorAction,uploadId?:string){
  const {actor,claim,binding}=await agentImportAccess(env,ctx)
  const capability=await agentAuthority(env,actor,ctx,agentImportScope,'data.import')
  const sponsor=capability[nativeAgentAuthority],owner=ownerPredicate(claim,binding)
@@ -40,12 +40,14 @@ export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVend
   AND (?=? OR EXISTS(SELECT 1 FROM bs_team WHERE operator_id=? AND business_id IS NOT NULL AND state IN ('active','invited')))
   AND EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1)`,...owner.params??[],...sponsor.params,binding.project_id,binding.owner_id,actor.id,binding.owner_id,actor.id,claim.installationId)
  const extra:ReturnType<typeof sql>[]=[]
- const db=authorizedDatabase(env.DB,authority,()=>extra,true)
+ let sourceHash:string|undefined
+ const db=authorizedDatabase(env.DB,authority,queries=>[...extra,...newPlanSource(queries,claim.installationId,vendor,uploadId,sourceHash)],true)
  const database=requestDatabase(db)
  await schemaCurrent(database)
  const epoch=await erasures(database,binding.project_id)
  const fence=doorFence(claim.installationId,vendor,binding.project_id,epoch)
- const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,()=>{
+ const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,hash=>{
+  sourceHash=hash
   extra.push(sql('NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',binding.project_id))
  },actor.id)
  const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes}
@@ -84,7 +86,7 @@ export async function reviewedAgentImportMeasure(env:Env,ctx:ToolContext,vendor:
 
 export async function runAgentImport(env:Env,ctx:ToolContext,vendor:DoorVendor,action:AgentImportAction,input:Record<string,string>){
  await assertAgentImportTarget(env,ctx,vendor,action,input.planId??input.uploadId)
- const {request,extra,reader,actor}=await agentImportRequest(env,ctx,vendor,action)
+ const {request,extra,reader,actor}=await agentImportRequest(env,ctx,vendor,action,input.uploadId)
  const {database}=request.options
  try{
   if(action==='apply'||action==='undo')extra.push(...await protectPlan(request,action,input.planId,actor.id))

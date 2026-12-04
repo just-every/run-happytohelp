@@ -823,10 +823,11 @@ claimed self-host installation needs the same Business-authorized trust and flag
 The Business agent uses bearer-only file staging at
 `POST /api/rer/agent-import/uploads` or `happytohelp.import.upload`. The installed MCP tools
 `happytohelp.import.plan`, `happytohelp.import.apply`, `happytohelp.import.status`
-and `happytohelp.import.undo`. `happytohelp.import.reviews` lists the reviews nobody
+and `happytohelp.import.undo` handle review and import. `happytohelp.import.reviews` lists the reviews nobody
 approved: the agent's own never-applied plans and the acting person's Ready uploads
-under **Your imports**; `happytohelp.import.discard` removes one by its id and
-writes nothing to the workspace. The upload is private import custody. The tools
+under **Your imports**. `happytohelp.import.discard` removes one by its ID under
+the Business's destructive-action policy. It deletes that review's private source
+files unless another plan still uses them. The tools
 operate in the Business-linked workspace and enforce its current policy at
 commit. A policy configured to require a review still applies. An autonomous
 move uses the reviewed fingerprint under the company’s standing authority.

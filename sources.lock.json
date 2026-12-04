@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "c1b8daf855ca5a6c0785437107d89c179b02415e0e2e775c723a5bff68ee34be",
+      "sha256": "80b8b78c0e446eca743c4959b21f4ae081bda4cd609eebe59f7cd1df73087cb4",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3001,7 +3001,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "db25404737d178e5f23761eb0c25bde866f7c5c2d614f23c59797673e0826610",
+      "sha256": "72f5043859464debb3bbdbd9658d59bf2ab3edac0cce7a43fc9561e3d3760fff",
       "executable": false
     },
     "package.json": {
@@ -3085,11 +3085,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ec8a1caf6f9d6871dc47ccc436cb5443efbb90136038485fd28df74910050deb",
+      "sha256": "f0d8c042b887419a9d55f56866bfa795611b9b6295bfe2a9868f3a5f6b819c45",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "d60d44ebf0dac0094ccf2abd0d702cf4a95d6cabf1d9250ee378022f743fa192",
+      "sha256": "73e00916005f01bf5e8dd8128d524947406e29e42ce8842c1349ec3a0a7a96fc",
       "executable": false
     },
     "rer-project.json": {
@@ -4101,7 +4101,7 @@
       "executable": false
     },
     "scripts/installer/durable-objects.mjs": {
-      "sha256": "10417a2582c68522302f915a589197f7cf2fdae5ccb8650962d6283e8a5f1bb4",
+      "sha256": "bf02ee53bb07f1ba7b87e9f6bdf49bc6445f27202d02174d467aa4b3f17b2e17",
       "executable": false
     },
     "scripts/installer/email-archive-policy.mjs": {
@@ -4149,7 +4149,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "060248e0608aa0d33d5bcb726703d11a72ad0802396d31da8af1c2aca189d97d",
+      "sha256": "4457d7f4f43f0a6e3f4e900f38e4a07a8044ac009ec8da2e9d5f8ef7f50bf444",
       "executable": false
     },
     "scripts/installer/mail-default.mjs": {
@@ -4229,7 +4229,7 @@
       "executable": false
     },
     "scripts/installer/stopped-sqlite.mjs": {
-      "sha256": "37fbc00c84841ec6ab8c9762bc0d46b5db43f7d1a0992cd3f89c20e6d91e85a6",
+      "sha256": "5b26cd4f3131ae0c6fa8ce0299e5055f9d19ad638d9e754dc2c558d359384597",
       "executable": false
     },
     "scripts/installer/support-channel-archive.mjs": {
@@ -17365,15 +17365,19 @@
       "executable": false
     },
     "tests/helpers/emitted-runtime-server.mjs": {
-      "sha256": "22fa361deb7ca80f51e62b3facaf98a30a74e1db8c1b8bb6fadcdc10229c67de",
+      "sha256": "0d04a85c842edfa578633e800866948a0876acc7f25371ddcee8b59b5107c331",
       "executable": false
     },
     "tests/helpers/emitted-runtime.mjs": {
-      "sha256": "dd10ad1e5c5465f452425a33a9674557973ea72b39525e0b014b0cb1e1231326",
+      "sha256": "5c12deb84e58e21c589bb03b15bee2644c74a50809265561d194d0045ffcbfe0",
+      "executable": false
+    },
+    "tests/helpers/erasure/checkpoint.mjs": {
+      "sha256": "4743ca59ad56361ba2fdb3396a53af955b345502cda486beceaa5211267a2fc0",
       "executable": false
     },
     "tests/helpers/erasure/outcomes.mjs": {
-      "sha256": "ab0a107f3923e4ad9f98086dcacbcc89f4ceb268bcd29f83746917b13cc1cf97",
+      "sha256": "5ce49c14898908f5d5a75a5ff69d6f59106d5a92f085e30fb15314970278be0b",
       "executable": false
     },
     "tests/helpers/escalations/edge.mjs": {

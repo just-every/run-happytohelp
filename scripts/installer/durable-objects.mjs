@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import {readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileRecords} from '@runeditrun/rer/modules/portability/files';
+import {refuse} from '@runeditrun/rer/errors';
 import {readStoppedSqlite} from './stopped-sqlite.mjs';
 
 // rer export carries Durable Object storage as a D1 table, so it travels inside the
@@ -24,8 +25,15 @@ export async function readDurableObjects(root){
  const snapshots=[];
  for(const {binding,className} of NAMESPACES){
   const records=[];let instances=0;
-  for(const directory of directories.filter(entry=>entry.isDirectory()&&entry.name.endsWith(`-${className}`))){
-   for(const file of (await readdir(join(base,directory.name))).filter(name=>name.endsWith('.sqlite')).sort()){
+  for(const directory of directories.filter(entry=>entry.name.endsWith(`-${className}`))){
+   if(!directory.isDirectory())throw refuse('Export refused: Durable Object storage is not a directory. Preserve the original installation.');
+   const names=await readdir(join(base,directory.name));
+   const files=new Set(names.filter(name=>name.endsWith('.sqlite')));
+   for(const name of names){
+    const sidecar=/^(.+\.sqlite)-(?:journal|wal|shm)$/.exec(name);
+    if(sidecar&&!files.has(sidecar[1]))throw refuse('Export refused: Durable Object recovery files have no main database. Preserve the original installation.');
+   }
+   for(const file of [...files].sort()){
     instances++;
     await readStoppedSqlite(join(base,directory.name,file),db=>{
      const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row=>row.name).filter(name=>!INTERNAL.has(name));

@@ -13,6 +13,7 @@ import {randomUUID,createHash} from 'node:crypto'
 // Server start to a healthy /health took 1.5-3.6 s (6 local rounds, load 33-46, 20 Oct 2026); migrations (24-57 s) run before this window.
 // A failed start exits and ends the wait at once; the bound only ends a start that neither reports ready nor exits.
 const WORKER_READY_MS=40_000
+const WORKER_STOP_MS=10_000
 export async function createRuntime({port=Number(process.env.H2H_RUNTIME_PORT||process.env.H2H_TEST_PORT)||0,inspectorPort=process.env.H2H_RUNTIME_INSPECTOR_PORT?Number(process.env.H2H_RUNTIME_INSPECTOR_PORT):undefined,vars={},workerFirst=false,outboundFixture,upstreamOrigin,persist:existing,databaseId='isolated-test-only',bucketName='isolated-files',queueConsumers}={}){
  const root=resolve(new URL('../..',import.meta.url).pathname),directory=await mkdtemp(join(tmpdir(),'h2h-native-runtime-')),persist=existing||join(directory,'state'),migrations=join(directory,'migrations'),configPath=join(directory,'wrangler.json');await mkdir(migrations)
  const emitted=JSON.parse(await readFile(join(root,'dist/server/wrangler.json'),'utf8'));const moduleDirs=(await readdir(join(root,'src/modules'),{withFileTypes:true})).filter(d=>d.isDirectory()).map(d=>join(root,'src/modules',d.name,'migrations'));const names=new Set();for(const dir of[join(root,'migrations'),...moduleDirs]){let files;try{files=await readdir(dir)}catch(error){if(error.code==='ENOENT')continue;throw error}for(const name of files.filter(f=>f.endsWith('.sql'))){if(names.has(name))throw new Error('Duplicate migration '+name);names.add(name);await writeFile(join(migrations,name),await readFile(join(dir,name)))}}
@@ -21,9 +22,39 @@ export async function createRuntime({port=Number(process.env.H2H_RUNTIME_PORT||p
  await writeFile(configPath,JSON.stringify(config,null,2));const wrangler=join(root,'node_modules/wrangler/bin/wrangler.js'),env={PATH:process.env.PATH,TMPDIR:process.env.TMPDIR,WRANGLER_LOG_PATH:process.env.WRANGLER_LOG_PATH,H2H_TEST_BINDINGS:JSON.stringify(vars),H2H_TEST_UPSTREAM_ORIGIN:upstreamOrigin,...(outboundFixture?{H2H_TEST_OUTBOUND_FIXTURE:outboundFixture}:{}),CI:'1',WRANGLER_SEND_METRICS:'false',CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV:'false'};let logs='';const run=async args=>new Promise((resolveRun,reject)=>{const processRun=spawn(process.execPath,[wrangler,...args],{cwd:directory,env,stdio:['ignore','pipe','pipe']});let output='';processRun.stdout.on('data',b=>output+=b);processRun.stderr.on('data',b=>output+=b);processRun.on('error',reject);processRun.on('exit',async code=>{logs+=output;if(code===0)resolveRun(output);else{await writeFile(join(directory,'runtime.log'),logs);reject(new Error(`Wrangler command failed (${code}); preserved logs: ${directory}/runtime.log`))}})});
  // Preserve native runtime diagnostics even when a browser step is terminated.
  const record=bytes=>{logs+=bytes;appendFileSync(join(directory,'runtime.log'),bytes)}
- await run(['d1','migrations','apply','DB','--local','--config',configPath,'--persist-to',persist]);await writeFile(join(directory,'runtime.log'),logs);let child=spawn(process.execPath,[join(root,'tests/helpers/emitted-runtime-server.mjs'),configPath,persist,String(port),...(inspectorPort!==undefined?[String(inspectorPort)]:[])],{cwd:directory,env,stdio:['ignore','pipe','pipe']});child.stdout.on('data',record);child.stderr.on('data',record)
- let origin;let ready=false;const readyBy=Date.now()+WORKER_READY_MS;while(Date.now()<readyBy){if(child.exitCode!==null)break;const match=logs.match(/Ready on (http:\/\/(?:localhost|127\.0\.0\.1):\d+)/);if(match){const candidate=`http://127.0.0.1:${match[1].split(':').pop()}`;try{const response=await fetch(candidate+'/health');const health=await response.json();ready=response.ok&&health?.status==='ok'&&health?.runtime==='native-rer'&&health?.database==='reachable'&&health?.files==='reachable';if(ready)origin=candidate}catch{}}if(ready)break;await new Promise(r=>setTimeout(r,250))}
- const close=async(success)=>{child.kill('SIGTERM');await Promise.race([new Promise(r=>child.exitCode!==null?r():child.once('exit',r)),new Promise(r=>setTimeout(r,3000))]);if(child.exitCode===null)child.kill('SIGKILL');await writeFile(join(directory,'runtime.log'),logs);if(success)await rm(directory,{recursive:true,force:true});else console.error('Native runtime failure artifacts retained:',directory)}
+ const spawnServer=serverPort=>{
+  const child=spawn(process.execPath,[join(root,'tests/helpers/emitted-runtime-server.mjs'),configPath,persist,String(serverPort),...(inspectorPort!==undefined?[String(inspectorPort)]:[])],{cwd:directory,env,stdio:['ignore','pipe','pipe','ipc']})
+  const server={child,disposed:false,closed:new Promise(resolveClose=>child.once('close',resolveClose))}
+  child.stdout.on('data',record)
+  child.stderr.on('data',record)
+  child.on('error',error=>record(`Native runtime controller error: ${error.message}\n`))
+  child.on('message',message=>{if(message?.type==='h2h-emitted-runtime-disposed')server.disposed=true})
+  return server
+ }
+ const running=child=>child.exitCode===null&&child.signalCode===null
+ // Miniflare's own signal hook can exit Node before asynchronous disposal.
+ const stopServer=async server=>{
+  const {child,closed}=server
+  if(child.connected&&running(child))child.send({type:'h2h-emitted-runtime-dispose'},error=>{
+   if(error)record(`Native runtime disposal request failed: ${error.message}\n`)
+  })
+  let deadline,completed
+  try{completed=await Promise.race([closed.then(()=>true),new Promise(resolveWait=>{deadline=setTimeout(()=>resolveWait(false),WORKER_STOP_MS)})])}
+  finally{clearTimeout(deadline)}
+  if(!completed&&running(child)){child.kill('SIGKILL');await closed}
+  return completed&&server.disposed&&child.exitCode===0
+ }
+ const disposalError=({child})=>new Error(`Native runtime did not confirm disposal (${child.signalCode??child.exitCode}); preserved logs: ${directory}/runtime.log`)
+ await run(['d1','migrations','apply','DB','--local','--config',configPath,'--persist-to',persist]);await writeFile(join(directory,'runtime.log'),logs)
+ let serverProcess=spawnServer(port)
+ let origin;let ready=false;const readyBy=Date.now()+WORKER_READY_MS;while(Date.now()<readyBy){if(!running(serverProcess.child))break;const match=logs.match(/Ready on (http:\/\/(?:localhost|127\.0\.0\.1):\d+)/);if(match){const candidate=`http://127.0.0.1:${match[1].split(':').pop()}`;try{const response=await fetch(candidate+'/health');const health=await response.json();ready=response.ok&&health?.status==='ok'&&health?.runtime==='native-rer'&&health?.database==='reachable'&&health?.files==='reachable';if(ready)origin=candidate}catch{}}if(ready)break;await new Promise(r=>setTimeout(r,250))}
+ const close=async(success)=>{
+  const disposed=await stopServer(serverProcess)
+  await writeFile(join(directory,'runtime.log'),logs)
+  if(success&&disposed)await rm(directory,{recursive:true,force:true})
+  else console.error('Native runtime failure artifacts retained:',directory)
+  if(success&&!disposed)throw disposalError(serverProcess)
+ }
  if(!ready){await close(false);throw new Error('Emitted Worker did not start:\n'+logs)}
  // Seed a separate tenant directly in the isolated test database; public setup is first-owner only.
  const seedTenant=async({name,email,allowedOrigin,platformAdmin=false})=>{
@@ -37,15 +68,13 @@ export async function createRuntime({port=Number(process.env.H2H_RUNTIME_PORT||p
  // without the dashboard open. Presence itself: tests/helpers/widget/presence-browser.mjs.
  const presenceAwayOff=projectId=>execute(`INSERT INTO project_settings(project_id,settings_json,updated_at) VALUES('${String(projectId).replaceAll("'","''")}',json_object('is_presence_away_enabled',json('false')),${Date.now()}) ON CONFLICT(project_id) DO UPDATE SET settings_json=json_set(settings_json,'$.is_presence_away_enabled',json('false'))`)
  const restart=async(beforeStart)=>{
-  child.kill('SIGTERM');await Promise.race([new Promise(resolveStop=>child.exitCode!==null?resolveStop():child.once('exit',resolveStop)),new Promise(resolveStop=>setTimeout(resolveStop,3000))]);
-  if(child.exitCode===null){child.kill('SIGKILL');await new Promise(resolveStop=>child.exitCode!==null?resolveStop():child.once('exit',resolveStop));}
+  if(!await stopServer(serverProcess))throw disposalError(serverProcess)
   // Historical fixture mutations use a separate D1 owner only while the
   // application is fully stopped, then return through the emitted Worker.
   if(beforeStart)await beforeStart();
-  child=spawn(process.execPath,[join(root,'tests/helpers/emitted-runtime-server.mjs'),configPath,persist,new URL(origin).port,...(inspectorPort!==undefined?[String(inspectorPort)]:[])],{cwd:directory,env,stdio:['ignore','pipe','pipe']});
-  child.stdout.on('data',record);child.stderr.on('data',record);
+  serverProcess=spawnServer(new URL(origin).port)
   const deadline=Date.now()+60000;
-  while(Date.now()<deadline&&child.exitCode===null){try{const response=await fetch(origin+'/health',{signal:AbortSignal.timeout(2000)});if(response.ok)return}catch{}await new Promise(resolveWait=>setTimeout(resolveWait,500))}
+  while(Date.now()<deadline&&running(serverProcess.child)){try{const response=await fetch(origin+'/health',{signal:AbortSignal.timeout(2000)});if(response.ok)return}catch{}await new Promise(resolveWait=>setTimeout(resolveWait,500))}
   throw Error('Restarted native Worker did not become healthy');
  }
  return {origin,close,restart,directory,seedTenant,execute,presenceAwayOff,migrationCount:names.size,get logs(){return logs}}

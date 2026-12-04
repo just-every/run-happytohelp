@@ -91,6 +91,13 @@ before anything is restored and refuses records it cannot put back, rather than
 dropping them. Exporting a restored copy reproduces the original content hash.
 Full Base-data equivalence (resizable ArrayBuffer preservation) remains held.
 
+For local export, each stopped ConversationSocket SQLite file must be a complete
+checkpoint. If a nonempty rollback journal, WAL or shared-memory file remains,
+the exporter refuses before recording the snapshot. Preserve the entire file
+set together. Open the original installation with its own storage, let it
+finish checkpointing, stop it, and export again. If the files’ origin is
+uncertain, use a verified backup of the original installation.
+
 Reset prints its inventory and requires explicit confirmation. It removes only
 local state, owners/sessions, `.rer/local`, `.seed/installer` and declared
 private settings/recovery copies. Source, dependencies, lockfiles, manifest,

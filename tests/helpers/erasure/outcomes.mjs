@@ -9,6 +9,7 @@ import {createRuntime} from '../emitted-runtime.mjs'
 import {archiveSnapshot} from '../rer-archive.mjs'
 import {run} from '../rer-command.mjs'
 import {suppliedFreshdesk,publicBytes,privateBytes} from '../../move-in/supplied-attachments.mjs'
+import {stopAndCheckpoint} from './checkpoint.mjs'
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 async function archive(path){
@@ -41,8 +42,9 @@ export async function erasureOutcomes(){
  }
  try{
   const root=await fixture('source'),config=parseJsonc(await readFile(join(root,'wrangler.jsonc'),'utf8'))
-  const start=async()=>{runtime=await createRuntime({persist:join(root,'.wrangler/state'),databaseId:config.d1_databases[0].database_id,bucketName:config.r2_buckets[0].bucket_name,queueConsumers:true})}
-  const stop=async()=>{await runtime.close(true);runtime=undefined}
+  const persist=join(root,'.wrangler/state')
+  const start=async()=>{runtime=await createRuntime({persist,databaseId:config.d1_databases[0].database_id,bucketName:config.r2_buckets[0].bucket_name,queueConsumers:true})}
+  const stop=()=>stopAndCheckpoint(persist,async()=>{await runtime.close(true);runtime=undefined})
   const request=async(path,{token,body,method=body===undefined?'GET':'POST',headers={},status=200,raw=false}={})=>{
    const response=await fetch(runtime.origin+path,{method,headers:{...(token?{Authorization:`Bearer ${token}`} :{}),...(body===undefined||raw?{}:{'Content-Type':'application/json'}),...headers},body:body===undefined?undefined:raw?body:JSON.stringify(body)})
    const text=await response.text()

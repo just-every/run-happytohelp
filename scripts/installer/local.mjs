@@ -79,8 +79,8 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
  let snapshots;
  if(verb==='export'){
   // Durable Object storage enters the archive as a D1 table with its schema and digest.
-  if(await nativeMigrationDecision(context))await context.store.run('Applying local data migrations','pnpm',['exec','wrangler','d1','migrations','apply','DB','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc'],{cwd:context.root,signal:context.signal});
   snapshots=await readDurableObjects(context.root);
+  if(await nativeMigrationDecision(context))await context.store.run('Applying local data migrations','pnpm',['exec','wrangler','d1','migrations','apply','DB','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc'],{cwd:context.root,signal:context.signal});
   await d1(context,'Recording Durable Object storage',snapshotSql(snapshots));
  }else snapshots=await archiveInput(context.path);
  let selected=transfer,upgradeWorkflows=false;

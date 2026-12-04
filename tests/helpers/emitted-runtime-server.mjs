@@ -31,7 +31,19 @@ const runtime=new Miniflare(convertV4MiniflareOptions({
  workers:[{...options,...(process.env.H2H_TEST_OUTBOUND_FIXTURE?{outboundService:(await import(process.env.H2H_TEST_OUTBOUND_FIXTURE)).default}:{}),bindings:{...options.bindings,...JSON.parse(process.env.H2H_TEST_BINDINGS||'{}')},name:'happytohelp-native-isolated-test',modulesRoot,modules:[...modules.filter(module=>module.path===main),...modules.filter(module=>module.path!==main)]},...externalWorkers],
  unsafeTriggerHandlers:true,logRequests:true,log:new Log(LogLevel.INFO),
 }))
-let closing=false
-const close=async()=>{if(closing)return;closing=true;await runtime.dispose()}
-for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{close().then(()=>process.exit(0),error=>{console.error(error);process.exit(1)})})
-try{console.log('Native emitted workerd HTTP transport; no Wrangler development ProxyWorker');console.log('Ready on '+await runtime.ready)}catch(error){console.error(error);await close();process.exitCode=1}
+let closing
+const close=(exitCode,acknowledge=false)=>closing??=(async()=>{
+ try{
+  await runtime.dispose()
+  if(acknowledge)await new Promise((resolve,reject)=>{
+   process.send({type:'h2h-emitted-runtime-disposed'},error=>error?reject(error):resolve())
+  })
+ }catch(error){console.error(error);exitCode=1}
+ process.exit(exitCode)
+})()
+process.on('message',message=>{
+ if(message?.type==='h2h-emitted-runtime-dispose')void close(0,true)
+})
+process.once('disconnect',()=>void close(0))
+for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>void close(0))
+try{console.log('Native emitted workerd HTTP transport; no Wrangler development ProxyWorker');console.log('Ready on '+await runtime.ready)}catch(error){console.error(error);await close(1)}

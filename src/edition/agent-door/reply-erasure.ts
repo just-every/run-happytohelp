@@ -1,5 +1,4 @@
 import type {Env} from '../../platform/env'
-import {livePortalContact} from '../../modules/portal/identity'
 
 const erasedContacts=`SELECT ?2 AS id UNION SELECT contact_id FROM mailbox_contact_aliases WHERE project_id=?1 AND canonical_id=?2`
 const replyTool="'happytohelp.conversations.reply'"
@@ -13,28 +12,9 @@ const historicalMail=`SELECT d.id,d.recipient,op.target_id AS conversation_id
   CASE WHEN recipient.key=0 THEN '' ELSE ':contact:'||recipient.value END
  WHERE op.project_id=?1 AND op.tool=${replyTool} AND recipient.value IN (${erasedContacts})`
 
-export async function historicalReplyAddresses(db:Env['DB'],projectId:string,contactId:string){
- const {results}=await db.prepare(`SELECT DISTINCT recipient FROM (${historicalMail}) WHERE recipient<>''`).bind(projectId,contactId).all<{recipient:string}>()
- return results.map(({recipient})=>recipient)
-}
-
-export async function heldReplyErasureRefs(db:Env['DB'],projectId:string,contactId:string){
- // Older approvals recorded addresses without every contact ID. Retire any
- // stale address on their own ticket that can no longer be verified. This
- // also covers address changes that preceded a mailbox reconciliation.
- const {results}=await db.prepare(`SELECT id FROM (${erasedContacts})
-  UNION SELECT json_extract(a.saved,'$.decision_id') FROM agent_door_approvals a
-   JOIN conversations c ON c.id=json_extract(a.saved,'$.args.id') AND c.project_id=?1
-   WHERE json_extract(a.saved,'$.tool')=${replyTool} AND (
-    EXISTS(SELECT 1 FROM json_each(a.saved,'$.summary.recipients') address WHERE NOT EXISTS(
-     SELECT 1 FROM contacts ct WHERE ct.project_id=c.project_id AND ${livePortalContact()}
-      AND (ct.id=c.contact_id OR EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=c.id AND cp.contact_id=ct.id))
-      AND (lower(trim(ct.email))=lower(address.value) OR lower(trim(json_extract(ct.metadata_json,'$.provided_email')))=lower(address.value))))
-    OR EXISTS(SELECT 1 FROM json_each(a.saved,'$.summary.items') item
-     WHERE item.value GLOB 'Customer portal: *' AND instr(item.value,' (')=0 AND NOT EXISTS(
-      SELECT 1 FROM portal_identities pi JOIN contacts ct ON ct.id=pi.contact_id AND ct.project_id=pi.project_id
-       WHERE pi.project_id=c.project_id AND ${livePortalContact()} AND pi.email=substr(item.value,length('Customer portal: ')+1))))`).bind(projectId,contactId).all<{id:string}>()
- return results.map(({id})=>id)
+export async function replyErasureContactRefs(db:Env['DB'],projectId:string,contactId:string){
+ const {results}=await db.prepare(erasedContacts).bind(projectId,contactId).all<{id:string}>()
+ return results.map(({id})=>({sourceUserId:id}))
 }
 
 export function replyErasureStatements(db:Env['DB'],projectId:string,contactId:string){

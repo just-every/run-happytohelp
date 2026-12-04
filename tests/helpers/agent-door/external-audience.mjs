@@ -55,7 +55,7 @@ export async function externalAudienceChecks({app,native,owner,rpc,call,adopt,ch
   assert.equal(mail().length,before)
  })
 
- await heldReplyErasure({app,native,owner,rpc,call,check,argsFor,emailTicket,mail})
+ await heldReplyErasure({app,native,owner,rpc,call,adopt,check,argsFor,emailTicket,mail})
 
  await adopt()
  await check('erasure follows a mailbox alias to its original admitted recipient',async()=>{

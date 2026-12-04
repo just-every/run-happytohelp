@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
@@ -11,8 +12,16 @@ import {stepIds} from '../../src/modules/management/activation/types.ts';
 // Open real D1/R2 only after rer has stopped its application owner.
 export async function archiveStorage(root,visit){
  const {getPlatformProxy}=createRequire(join(root,'package.json'))('wrangler');
- const proxy=await getPlatformProxy({configPath:join(root,'wrangler.jsonc'),envFiles:[],remoteBindings:false,persist:{path:join(root,'.wrangler/state/v3')}});
- try{return await visit(proxy.env)}finally{await proxy.dispose()}
+ const {name,compatibility_date,compatibility_flags,d1_databases,r2_buckets}=parseJsonc(await readFile(join(root,'wrangler.jsonc'),'utf8'));
+ // Opening the application's other bindings would start a second ConversationSocket
+ // storage owner after the fixture has already checkpointed it.
+ const directory=await mkdtemp(join(tmpdir(),'h2h-archive-bindings-'));
+ try{
+  const configPath=join(directory,'wrangler.json');
+  await writeFile(configPath,JSON.stringify({name,compatibility_date,compatibility_flags,d1_databases,r2_buckets}),{mode:0o600});
+  const proxy=await getPlatformProxy({configPath,envFiles:[],remoteBindings:false,persist:{path:join(root,'.wrangler/state/v3')}});
+  try{return await visit(proxy.env)}finally{await proxy.dispose()}
+ }finally{await rm(directory,{recursive:true,force:true})}
 }
 export async function archiveSnapshot(root){return archiveStorage(root,async({DB,FILES})=>{
  const config=policy(archivePolicy),inventory=await catalogue(DB,config),rows={};

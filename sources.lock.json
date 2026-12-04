@@ -18201,7 +18201,7 @@
       "executable": false
     },
     "tests/helpers/rer-archive.mjs": {
-      "sha256": "c2b49c403fe365ba77165fe71bd0545e5ff1c7b2d518e0200ecf37290d7e4d63",
+      "sha256": "31103391549d2643ae987b0ab4bcb66f6b1a5ca1f799c6c8e18a4a6579576f1f",
       "executable": false
     },
     "tests/helpers/rer-command.mjs": {

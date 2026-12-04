@@ -8421,6 +8421,34 @@
       "originFiles": [
         "modules/sendgrid-email/src/sender.ts"
       ]
+    },
+    {
+      "path": "src/vendor/owner-claim-base/foundation/runtime/deployment-health.ts",
+      "originPath": "foundation/runtime/deployment-health.ts",
+      "revision": "2b7e96eb292c8e73f3dc4d08a6fb2b62df7ad81a",
+      "files": {
+        "src/vendor/owner-claim-base/foundation/runtime/deployment-health.ts": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31"
+      },
+      "modes": {
+        "src/vendor/owner-claim-base/foundation/runtime/deployment-health.ts": "100644"
+      },
+      "originFiles": [
+        "foundation/runtime/deployment-health.ts"
+      ]
+    },
+    {
+      "path": "src/vendor/owner-claim-base/foundation/runtime/owner-claim-status.ts",
+      "originPath": "foundation/runtime/owner-claim-status.ts",
+      "revision": "2b7e96eb292c8e73f3dc4d08a6fb2b62df7ad81a",
+      "files": {
+        "src/vendor/owner-claim-base/foundation/runtime/owner-claim-status.ts": "c4cecefeb05b1e3d9f329a51a676b3fbedf0258ccbb6398e81100f43a0234b26"
+      },
+      "modes": {
+        "src/vendor/owner-claim-base/foundation/runtime/owner-claim-status.ts": "100644"
+      },
+      "originFiles": [
+        "foundation/runtime/owner-claim-status.ts"
+      ]
     }
   ],
   "ignore": [

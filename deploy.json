@@ -210,36 +210,6 @@
       "optional": true
     },
     {
-      "binding": "RER_OWNER_CLAIM_ISSUER",
-      "environment": "RER_OWNER_CLAIM_ISSUER",
-      "optional": true
-    },
-    {
-      "binding": "RER_OWNER_CLAIM_INSTALLATION_ID",
-      "environment": "RER_OWNER_CLAIM_INSTALLATION_ID",
-      "optional": true
-    },
-    {
-      "binding": "RER_OWNER_CLAIM_APP_ORIGIN",
-      "environment": "RER_OWNER_CLAIM_APP_ORIGIN",
-      "optional": true
-    },
-    {
-      "binding": "RER_OWNER_CLAIM_PUBLIC_KEYS",
-      "environment": "RER_OWNER_CLAIM_PUBLIC_KEYS",
-      "optional": true
-    },
-    {
-      "binding": "RER_IMPORT_DOOR",
-      "environment": "RER_IMPORT_DOOR",
-      "optional": true
-    },
-    {
-      "binding": "RER_BUSINESS_TRUST",
-      "environment": "RER_BUSINESS_TRUST",
-      "optional": true
-    },
-    {
       "binding": "MAIL_PROVIDER",
       "environment": "MAIL_PROVIDER",
       "optional": true

@@ -1605,7 +1605,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "8ac647c91b531f7fe9ebd7927fbecadddec02fab93ce710cff171e3368866f6a",
+      "sha256": "7866c2cabaec154141447d568a9b4bbe3ea45f7e93eca8f4ac59256d1d220e72",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1633,7 +1633,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "90bbf754220fb8c21d6881306460219bccdb451ea4cde451fb2c5888dd5d12bc",
+      "sha256": "034d7a601d681c6e3c3f2054d7cd36263f28e0173d4f475c67fc727806c85d65",
       "executable": false
     },
     "docs/ACCESSIBILITY-AUDIT-2026-09-30.md": {
@@ -2073,7 +2073,7 @@
       "executable": false
     },
     "management/integration/managed-deploy.json": {
-      "sha256": "e1d0889ee6e006c64c6d1c5a25b46c68844ffb701ffa3c7c02428dfedcc4fe7c",
+      "sha256": "a4601de2be524b512506b0adea017e05ebae8b825c2f6dd2cb0cc376ba27327c",
       "executable": false
     },
     "management/integration/native-setup.json": {
@@ -2989,11 +2989,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "34e7b9d315feb951240a3a3cdb96546c724acd7b9f64f8eb116cac8b1b5084b7",
+      "sha256": "419ec0440f1f6c7dd49ab20861aece6e4849b0868b5b15cfe2aaa7f5830d0edf",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "e304399b49623afa7314a1ed583f844e5d3f311a026952c075cfba8e0734ea9c",
+      "sha256": "94043a509985318888057bf3b11a585c0f72a1a9df051943e9ea6b678fe507f7",
       "executable": false
     },
     "public/fonts/fonts.css": {
@@ -4457,7 +4457,7 @@
       "executable": false
     },
     "src/app.ts": {
-      "sha256": "00705aa50a2f9e36c77e6fb9651bc184c15f745fb94067c4172680d0574da3a0",
+      "sha256": "004f2895f7920dc137519730aba87aaf93c2f1cb4415ddf411fd2cb718b97a61",
       "executable": false
     },
     "src/base/contract-anchor.mjs": {
@@ -4638,6 +4638,10 @@
     },
     "src/edition/agent-door/member-business-erasure.ts": {
       "sha256": "300b2c23f3b069e8868290c341b66dd0f643ae480b4fff0b3b40e3e425904891",
+      "executable": false
+    },
+    "src/edition/agent-door/owner-claim-status.ts": {
+      "sha256": "7f6e6e8abb23e017bcca35dd023822e59016c5dfaa352e4989c88b54b7a2a378",
       "executable": false
     },
     "src/edition/agent-door/path.ts": {
@@ -16648,6 +16652,14 @@
       "sha256": "03012f6d403842f8d7527f0f5d86d9c0afd4e8f63430cbe34fbe4adfc977dff6",
       "executable": false
     },
+    "src/vendor/owner-claim-base/foundation/runtime/deployment-health.ts": {
+      "sha256": "91c415c88e78c5136f489f12b20582939187be59f7933ad7e218cd548c9e2f31",
+      "executable": false
+    },
+    "src/vendor/owner-claim-base/foundation/runtime/owner-claim-status.ts": {
+      "sha256": "c4cecefeb05b1e3d9f329a51a676b3fbedf0258ccbb6398e81100f43a0234b26",
+      "executable": false
+    },
     "test-budget.json": {
       "sha256": "7962454dfd02f23d5e024c44c4f0658081e4b107f6c4feeeddc024460c14a355",
       "executable": false
@@ -17366,6 +17378,10 @@
     },
     "tests/helpers/first-run/outcomes.mjs": {
       "sha256": "4b248aa062fbf60820fa373dd844c57a632d18a0424e83fe27f999d75ee7bc8d",
+      "executable": false
+    },
+    "tests/helpers/first-run/owner-claim-status.mjs": {
+      "sha256": "9509d854f4f615b098cd42dc5f34f26b46c8433e1e089880ae5aa92ae3122da3",
       "executable": false
     },
     "tests/helpers/first-run/provisioning.mjs": {
@@ -18345,7 +18361,7 @@
       "executable": false
     },
     "tests/journeys/first-run.mjs": {
-      "sha256": "cdd0fc2c3598a9d1284ade241d8c0247643d06dcb7cb312061e585830ff5fbbb",
+      "sha256": "c2498835f6686f61ffc05d588e118a8122b6577f36377141c7f7298385e5e50e",
       "executable": false
     },
     "tests/journeys/identity-browser.mjs": {

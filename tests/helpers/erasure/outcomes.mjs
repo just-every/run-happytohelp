@@ -31,6 +31,7 @@ async function archive(path){
 // are inspected only after stopping the application that owns those stores.
 export async function erasureOutcomes(){
  const source=resolve('.'),scratch=await mkdtemp(join(tmpdir(),'h2h-erasure-outcomes-'))
+ const exportOptions={exportFailureFile:join(scratch,'export-failure.json')}
  let runtime,success=false
  async function fixture(name){
   const root=join(scratch,name);await mkdir(root)
@@ -84,7 +85,7 @@ export async function erasureOutcomes(){
   assert.ok(messages.length>=3);assert.equal(media.length,2)
   assert.ok(before.rows.move_in_notes.map(JSON.parse).some(row=>row.conversation_id===conversation.id))
   assert.ok(before.rows.move_in_records.length>0)
-  await run(root,['export','--output','exports/before.rer'])
+  await run(root,['export','--output','exports/before.rer'],0,exportOptions)
   const oldPath=join(root,'exports/before.rer'),oldBytes=await readFile(oldPath),oldHash=digest(oldBytes),old=await archive(oldPath)
   assert.ok(JSON.stringify(old.rows).includes('ada@example.test'))
   for(const file of media){
@@ -126,7 +127,7 @@ export async function erasureOutcomes(){
   const peer=row=>JSON.parse(row).conversation_id===keptConversation.id
   assert.deepEqual(after.rows.messages.filter(peer),before.rows.messages.filter(peer))
   assert.deepEqual(after.objects.filter(object=>object.key.includes(keptMedia.id)),before.objects.filter(object=>object.key.includes(keptMedia.id)))
-  await run(root,['export','--output','exports/after.rer'])
+  await run(root,['export','--output','exports/after.rer'],0,exportOptions)
   const current=await archive(join(root,'exports/after.rer'))
   for(const marker of ['Ada Customer','ada@example.test','ada.alt@example.test','Where is my refund?','Private triage','Refund sent.','Thanks!'])assert.ok(!JSON.stringify(current).includes(marker),`erased imported content remains in export: ${marker}`)
   assert.ok(current.rows.contacts.some(row=>row.id===customer.id&&row.email===null))

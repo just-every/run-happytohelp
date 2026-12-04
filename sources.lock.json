@@ -3085,7 +3085,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8c0f2d77eefb5537675def2da65a0bf86a660b05ab00baae26611bdf952a9239",
+      "sha256": "ec8a1caf6f9d6871dc47ccc436cb5443efbb90136038485fd28df74910050deb",
       "executable": false
     },
     "RELEASE.md": {
@@ -9241,7 +9241,7 @@
       "executable": false
     },
     "src/modules/move-in/door/agent-upload.ts": {
-      "sha256": "d2b538515a28c15aa7674b57b1ba28b185bdb5527fc4ab5ddd46ea99c1844a90",
+      "sha256": "06ade3630929eca16415c03ca2777ca8bfdb9d215ce5cedd5467bbd99fc42e0f",
       "executable": false
     },
     "src/modules/move-in/door/authority.ts": {
@@ -16853,7 +16853,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/cutover-status.mjs": {
-      "sha256": "12d56d1b1baa4bf22b0ae5059ffd0e2bc1dc999a49096ab6c1ed58ece9bb8369",
+      "sha256": "6bcce6859c871a34b6d6502be72e5f2d0ac48fc94e334018cb7f53cd1f6c625d",
       "executable": false
     },
     "tests/helpers/agent-door/draft-upgrade.mjs": {
@@ -16909,7 +16909,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/journey.mjs": {
-      "sha256": "a5198cd5a37f27f658879fc869a8ecd657335f5a1b5171be986b6973e1be45ed",
+      "sha256": "a2a0718d13d3cfcd4f80b801d8f94a51ba90981237457f104fcda589d321cd18",
       "executable": false
     },
     "tests/helpers/agent-door/legacy-upgrade.mjs": {
@@ -17369,7 +17369,7 @@
       "executable": false
     },
     "tests/helpers/erasure/outcomes.mjs": {
-      "sha256": "5b53bde4862f345104d277332816dcd7ca903bd4cca83a14b59049697528feee",
+      "sha256": "ab0a107f3923e4ad9f98086dcacbcc89f4ceb268bcd29f83746917b13cc1cf97",
       "executable": false
     },
     "tests/helpers/escalations/edge.mjs": {
@@ -18197,7 +18197,7 @@
       "executable": false
     },
     "tests/helpers/rer-command.mjs": {
-      "sha256": "c08fc2b8239b65006ead3b6c1a336edbae144531b83606975ed2138a103e59b5",
+      "sha256": "c2039ed686ee553f17b248c3123117d6091b3d6927af47a4026edbc223d1ff72",
       "executable": false
     },
     "tests/helpers/rer-data.mjs": {

@@ -12,6 +12,7 @@ import {checkAgentArtifacts} from '../../../src/vendor/agent-base/modules/agent-
 import {contactAgentArtifacts,memberAgentArtifacts} from '../../../src/edition/agent-door/artifacts.ts'
 import {doorCustody,slackEdge} from './custody.mjs'
 import {cutoverStatusJourney} from './cutover-status.mjs'
+import {importPhaseFixture} from './import-phase-fixtures.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 export async function agentDoorJourney(){
@@ -64,6 +65,13 @@ export async function agentDoorJourney(){
   const unbound=await rpc('tools/list',{},credential)
   assert.equal(unbound.status,401,JSON.stringify(unbound.data))
   assert.match(unbound.headers.get('www-authenticate')??'',/resource_metadata=/)
+  const chunk=importPhaseFixture({email,now:Date.now()})
+  const unboundUpload=await rpc('tools/call',{name:'happytohelp.import.upload',arguments:{
+   vendor:'zendesk',name:'export.json',...chunk,totalChunks:1,index:0,chunkSha256:chunk.bundleSha256
+  }},credential)
+  assert.equal(unboundUpload.status,401,JSON.stringify(unboundUpload.data))
+  assert.equal(unboundUpload.headers.get('www-authenticate'),unbound.headers.get('www-authenticate'))
+  assert.equal((await app.first('SELECT count(*) n FROM ik_door_chunks')).n,0)
   await adopt(null,{revision:null})
   const catalogue=await rpc('tools/list',{},credential)
   assert.equal(catalogue.status,200,JSON.stringify(catalogue.data))

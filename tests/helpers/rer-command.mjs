@@ -3,7 +3,7 @@ const __rerTestEntry = __rerTestEntryPath(import.meta.resolve('@runeditrun/rer/i
 const __rerTestEntryArgs = args => args[1] === 'dev' && !args.some(arg => ['--foreground', '--detach', '--stop', '--help'].includes(arg)) ? [...args, '--foreground'] : args;
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {createConnection} from 'node:net';
@@ -80,16 +80,25 @@ export function command(root,args,{timeout=1200000,env={}}={}){
  return {child,events,waitFor,result,stop};
 }
 
-// A transfer refusal names its reason and stage. Child-command failures can
-// also carry private stderr, SQL and arguments after their first line.
-function exportDiagnostic(events){
- const error=events.findLast(record=>record.event==='error');
+// Keep the CLI's classified headline in CI and its full error event in the
+// private scratch checkout. Command output can contain SQL and arguments.
+async function exportDiagnostic(result,file){
+ const error=result.events.findLast(record=>record.event==='error'&&record.verb==='export');
  const code=/^[a-z_]{1,64}$/.test(error?.code??'')?error.code:'unknown';
  const headline=error?.message?.split('\n')[0]??'';
  const workerFailure=code==='transfer_failed'&&
   /^(The portability module refused or failed the archive operation \(|Archive operation refused \(|Migration history check |Local portability ended before it finished \()/.test(headline);
  const commandFailure=/^(Collecting local migrations|Applying local data migrations|Recording Durable Object storage): exit (?:[0-9]+|none), signal (?:SIG[A-Z]+|none)\.$/.test(headline);
- return workerFailure||commandFailure?`${code}: ${headline}`:code;
+ const nativeFailure=/^(Local lifecycle|Local export|Collecting local migrations|Applying local data migrations|Checking migration history(?: for local installation data)?|Recording Durable Object storage|Checking archive policy local installation data|Exporting local installation data) failed \([A-Za-z][A-Za-z0-9_]{0,63}(?:, code [A-Za-z0-9_.-]{1,64})?\)\.$/.test(headline);
+ const boundedFailure=headline==='Bounded command ended before its result; owned children and private files were recovered.';
+ const diagnostic=workerFailure||commandFailure||nativeFailure||boundedFailure?`${code}: ${headline}`:code;
+ if(!file)return diagnostic;
+ try{
+  await writeFile(file,JSON.stringify({exitCode:result.code,signal:result.signal,error:error??null},null,2)+'\n',{mode:0o600,flag:'wx'});
+ }catch{
+  return `${diagnostic}\nThe private export error event could not be retained.`;
+ }
+ return `${diagnostic}\nPrivate export error event: ${file}`;
 }
 
 export async function run(root,args,expected=0,options={}){
@@ -97,7 +106,7 @@ export async function run(root,args,expected=0,options={}){
  try{
   const result=await process.result();
   if(result.code!==expected){
-   const detail=args[0]==='export'?'\nExport diagnostic: '+exportDiagnostic(result.events):'';
+   const detail=args[0]==='export'?'\nExport diagnostic: '+await exportDiagnostic(result,options.exportFailureFile):'';
    throw Error(`Rer ${args[0]} exited ${result.code}; expected ${expected}${detail}`);
   }
   return result;

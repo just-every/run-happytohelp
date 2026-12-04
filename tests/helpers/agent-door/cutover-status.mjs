@@ -15,12 +15,11 @@ export async function cutoverStatusJourney(){
   const other=await app.seedWorkspace('synthetic-happytohelp-2',{allowedOrigin:origin})
   const path='/api/rer/cutover-status',since=new Date(Date.now()-1).toISOString()
   const grant=async(overrides={},key=pair.privateKey)=>{const now=seconds();return signJws(key,kid,'rer-import-grant+jwt',{v:1,iss:issuer,aud:origin,installationId,email,jti:randomUUID(),iat:now,exp:now+120,action:'cutover-status',...(typeof overrides==='function'?overrides(now):overrides)})}
-  const token=await grant(),read=(body={since},credential=token,options={})=>app.call(path,{body,token:credential,...options})
   const tables=await app.sql("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '_cf_%' ORDER BY name")
   const inventory=async()=>(await app.db.batch(tables.map(({name})=>app.db.prepare(`SELECT count(*) n FROM "${name.replaceAll('"','""')}"`))))
    .map((row,i)=>({name:tables[i].name,n:row.results[0].n}))
-  const pureRead=async(body={since},credential=token,options={})=>{
-   const before=await inventory(),result=await read(body,credential,options)
+  const pureRead=async(body={since},credential,options={})=>{
+   const before=await inventory(),result=await app.call(path,{body,token:credential??await grant(),...options})
    assert.deepEqual(await inventory(),before,'the read/refusal changes no table record count')
    assert.equal(result.headers.get('Cache-Control'),'no-store')
    return result
@@ -45,9 +44,9 @@ export async function cutoverStatusJourney(){
   assert.equal(accepted.accepted,true)
   assert.equal((await app.ok(messagePath(own),{token:own.session.token,body:command})).duplicate,true)
   const event=await app.first('SELECT created_at FROM conversation_outbox WHERE message_id=?',accepted.message.id)
-  const after=await pureRead();assert.equal(after.status,200)
+  const replayGrant=await grant(),after=await pureRead({since},replayGrant);assert.equal(after.status,200)
   assert.deepEqual(after.data,{created_since:{conversations:1,messages:1},events_since:1,last_event_at:new Date(event.created_at).toISOString()})
-  assert.deepEqual((await pureRead()).data,after.data,'a read grant can be repeated without a nonce write')
+  assert.deepEqual((await pureRead({since},replayGrant)).data,after.data,'a read grant can be repeated without a nonce write')
   // The owner's Cutover page counts the visitor's widget conversation from migration 318's derived sets, equal to
   // every row recomputed; D1's overload at any of its calls is retried to the same answer, or answers 503, never 500.
   const cutover=`/api/move-in/projects/${owner.projectId}/cutover`,calm=await app.call(cutover,{token:owner.token})
@@ -77,7 +76,7 @@ export async function cutoverStatusJourney(){
   }
   const untrusted=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
   assert.equal((await pureRead({since},await grant({},untrusted.privateKey))).status,403)
-  assert.equal((await pureRead({since},token,{base:'https://foreign.example.test'})).status,403,'request origin is bound independently')
+  assert.equal((await pureRead({since},undefined,{base:'https://foreign.example.test'})).status,403,'request origin is bound independently')
   for(const body of [null,[],{}, {since:null},{since:0},{since:'yesterday'},{since:'2026-11-05'},{since,projectId:other.projectId}])assert.equal((await pureRead(body)).status,400,JSON.stringify(body))
   assert.equal((await app.call(path,{method:'GET'})).status,405)
   await app.configure({RER_OWNER_CLAIM_PUBLIC_KEYS:undefined})

@@ -5,6 +5,7 @@ import {createAgentDoor,ToolRefusal,type AgentDoorOptions} from '../../../vendor
 import {authenticate} from '../../../vendor/agent-base/modules/agent-door/credentials'
 import {context} from '../../../vendor/agent-base/modules/agent-door/execution'
 import {policyState} from '../../../vendor/agent-base/modules/agent-door/policy-store'
+import {challenge,rpcError} from '../../../vendor/agent-base/modules/agent-door/wire'
 import {createDoorHandler} from '../../import-kit/src/door/handler'
 import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
 import {sql} from '../../import-kit/src/door/store'
@@ -28,12 +29,13 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
   if(url.search||request.headers.has('Cookie')||origin&&origin!==url.origin)return refuse('invalid_upload_request',400)
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return refuse('json_body_required',400)
   const trust=installationTrust(env,url.origin)
-  if(!trust||!authorization||authorization.length>8192)return refuse('unauthenticated',401)
   const options:AgentDoorOptions={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin:url.origin,trust,people:happyPeople(env),tools:[uploadAdmissionTool(env)]}
   const rt={options,tools:options.tools,now:Date.now}
+  const unauthenticated=()=>envelope?rpcError(null,-32001,'Unauthorized',401,undefined,challenge(rt)):refuse('unauthenticated',401)
+  if(!trust||!authorization||authorization.length>8192)return unauthenticated()
   const state=await policyState(rt)
   const principal=await authenticate(options,request,state.business)
-  if(principal?.source!=='business')return refuse('unauthenticated',401)
+  if(principal?.source!=='business')return unauthenticated()
   const {vendor:mcpVendor,idempotency_key:_,...mcpBody}=envelope?.params.arguments??{}
   const vendor=envelope?mcpVendor:request.headers.get('X-Import-Vendor')
   if(typeof vendor!=='string'||!doorVendor(vendor))return refuse('invalid_upload_request',400)

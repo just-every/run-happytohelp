@@ -88,7 +88,24 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
    }
    if(claim&&claim!==record.payloadHash&&keepsChanged(run,record.kind)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
    if(claim&&claim!==record.payloadHash){if(emptyClaim&&!mapped&&!prepared.rejections.has(key))prepared.known.add(key);else prepared.rejections.set(key,'source_changed_conflict');continue}
-   for(const effect of prepared.effects.get(key)??[]){const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`);if(run.vendor==='zendesk'&&effect.targetKind==='conversation'&&claim===record.payloadHash&&existing&&(existing.value as any).source.ticket_fields!==1){const value=effect.value as any;delete value.source.ticket_fields;value.tables.conversations[0].assigned_to=null;effect.value=completeNativeValue('conversation',value) as any;prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'earlier_ticket_fields_preserved'])}if((existing||claim)&&!nativeIds.get(effect.targetKind)?.has(effect.targetId)){prepared.rejections.set(key,'native_target_missing');continue}if(existing&&effect.targetKind==='company'&&(effect.value as any).source.created_at===null){const prior=(existing.value as any).tables.companies[0],company=(effect.value as any).tables.companies[0];company.created_at=prior.created_at;company.updated_at=prior.updated_at}if(existing&&effect.targetKind==='article'){const prior=(existing.value as any).tables.knowledge_articles[0],article=(effect.value as any).tables.knowledge_articles[0];article.source_incarnation=prior.source_incarnation;article.publication_version=`${prior.source_incarnation}:${article.source_revision}`;for(const tr of (effect.value as any).tables.knowledge_translations??[]){tr.source_version=article.publication_version;tr.published_source_version=tr.published_json?tr.source_version:null}}
+   for(const effect of prepared.effects.get(key)??[]){
+    const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`)
+    if(run.vendor==='zendesk'&&claim===record.payloadHash&&existing){
+     // Keep the file locations that were recorded when this source was imported.
+     const value=effect.value as any,prior=(existing.value as any).source
+     if(Object.hasOwn(prior,'packedProvenance'))value.source.packedProvenance=prior.packedProvenance
+     else delete value.source.packedProvenance
+     if(value.source.history&&prior.history){
+      if(Object.hasOwn(prior.history,'provenance'))value.source.history.provenance=prior.history.provenance
+      else delete value.source.history.provenance
+     }
+     if(effect.targetKind==='conversation'&&prior.ticket_fields!==1){
+      delete value.source.ticket_fields;value.tables.conversations[0].assigned_to=null
+      effect.value=completeNativeValue('conversation',value) as any
+      prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'earlier_ticket_fields_preserved'])
+     }
+    }
+    if((existing||claim)&&!nativeIds.get(effect.targetKind)?.has(effect.targetId)){prepared.rejections.set(key,'native_target_missing');continue}if(existing&&effect.targetKind==='company'&&(effect.value as any).source.created_at===null){const prior=(existing.value as any).tables.companies[0],company=(effect.value as any).tables.companies[0];company.created_at=prior.created_at;company.updated_at=prior.updated_at}if(existing&&effect.targetKind==='article'){const prior=(existing.value as any).tables.knowledge_articles[0],article=(effect.value as any).tables.knowledge_articles[0];article.source_incarnation=prior.source_incarnation;article.publication_version=`${prior.source_incarnation}:${article.source_revision}`;for(const tr of (effect.value as any).tables.knowledge_translations??[]){tr.source_version=article.publication_version;tr.published_source_version=tr.published_json?tr.source_version:null}}
     if(run.vendor==='zendesk'&&effect.targetKind==='contact'&&existing&&claim===record.payloadHash){
      const contact=(effect.value as any).tables.contacts[0],prior=(existing.value as any).tables.contacts[0]
      // Contact metadata is stored as text. API pages can list the same follows

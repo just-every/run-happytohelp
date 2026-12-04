@@ -1,14 +1,14 @@
-import type { Diagnostic, SourceRecord } from '../../import-kit/src/types'
+import type { Diagnostic } from '../../import-kit/src/types'
 import { sha256 } from '../../import-kit/src/provenance/identity'
-import { LIMITS, RECORD_LIMITS, type Vendor } from '../types'
+import { LIMITS, RECORD_LIMITS, type MoveInSourceRecord, type Vendor } from '../types'
 import { issue, sourceRecord, wrappedVendor } from './common'
 import {lowerPosition,recordSourceId,RecordStructureError} from './classification'
 import type { ExportFile } from './archive'
-export interface ParsedItem { record?:SourceRecord; diagnostic?:Diagnostic; ordinal:number;serialized?:string }
+export interface ParsedItem { record?:MoveInSourceRecord; diagnostic?:Diagnostic; ordinal:number;serialized?:string }
 import {helpScoutPositions} from './helpscout-input'
 import {IndexLimitError} from './admission-error'
 import {jsonPositions,type JsonPosition} from './json-index'
-import {withoutPackingProvenance} from './zendesk-offline'
+import {packingLocations,withoutPackingProvenance} from './zendesk-offline'
 interface Item extends JsonPosition {raw:string}
 export interface RecordPosition extends JsonPosition {}
 function* items(file:ExportFile,vendor:Vendor,maxRecords:number):Generator<Item> {
@@ -57,7 +57,8 @@ export function* parseFile(file:ExportFile,vendor:Vendor,start=0,limit:number=LI
   if(new TextEncoder().encode(body).length>recordBytes){yield {ordinal,diagnostic:issue('record_size_limit',file.name,item.row,item.pointer)};continue}
   try{const value=JSON.parse(body),classified=classify(value,vendor,item),parsed=vendor==='zendesk'?{...classified,payload:withoutPackingProvenance(classified.kind,classified.payload)}:classified,record=sourceRecord(vendor,parsed.kind,parsed.id,parsed.payload,file.name,hash,item.row,item.pointer)
    const diagnostic=item.unsupported!==undefined&&!parsed.omittedField?{...issue('unsupported_source_field',file.name,item.row,item.pointer),severity:'warning' as const,kind:parsed.kind,sourceId:parsed.id,message:`unsupported_envelope_field:${item.unsupported}`} : undefined
-   yield {ordinal,record:{...record,...(vendor==='zendesk'&&(item.sourceKind||parsed.kind==='ticket-export-error')?{payloadPrefix:parsed.prefix}:{}),payload:parsed.payload},serialized:JSON.stringify(parsed.payload),...(diagnostic?{diagnostic}:{})}
+   const locations=vendor==='zendesk'?packingLocations(classified.kind,classified.payload):undefined
+   yield {ordinal,record:{...record,...(vendor==='zendesk'&&(item.sourceKind||parsed.kind==='ticket-export-error')?{payloadPrefix:parsed.prefix}:{}),...(locations!==undefined?{packingLocations:locations}:{})},serialized:JSON.stringify(parsed.payload),...(diagnostic?{diagnostic}:{})}
   }catch(error){yield {ordinal,diagnostic:issue(error instanceof Error?error.message:'invalid_record',file.name,item.row,item.pointer+(error instanceof RecordStructureError?error.pointer:''))}}
  }
 }

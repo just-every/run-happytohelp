@@ -55,20 +55,26 @@ export async function packZendesk(manifestPath){
  const components=new Map([['comments',comments],['metrics',metrics],['audits',audits]])
  // A repeat of a listed record is packed again; a side-loaded repeat (the same
  // group on every ticket page, say) is not. A changed repeat is refused.
- const addRecord=(kind,record,listed)=>{
+ const addRecord=(kind,record,source,listed)=>{
   if(record._offline_provenance!==undefined)throw Error('source record must not contain packing provenance')
   const key=`${kind}/${id(record.id)}`,prior=otherRecords.get(key)
-  if(prior){if(canonical(prior)!==canonical(record))throw Error('conflicting repeated source ID');if(listed)records.push({[kind]:prior});return}
-  otherRecords.set(key,record);records.push({[kind]:record})
+  if(prior){
+   if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated source ID')
+   prior.packed._offline_provenance.push(source)
+   if(listed)records.push({[kind]:prior.packed})
+   return
+  }
+  const packed={...record,_offline_provenance:[source]};otherRecords.set(key,{original:record,packed});records.push({[kind]:packed})
  }
  const pagedLists=new Map()
  for(const file of manifest.files){
   if(!Object.hasOwn(plural,file.kind))throw Error('unsupported source file kind')
-  const bytes=await local(file.path),raw=bytes.toString('utf8');if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
+  const bytes=await local(file.path),raw=bytes.toString('utf8'),sha256=digest(bytes);if(!bytes.equals(Buffer.from(raw)))throw Error('invalid UTF-8')
   const component=components.get(file.kind)
   if(component&&file.ticket_id!==undefined){const target=component;target.set(id(file.ticket_id),target.get(id(file.ticket_id))??[])}
-  const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').filter(line=>line.trim()).map(parseJson):[parseJson(raw)]
-  for(const value of pieces){
+  const pieces=/\.(?:jsonl|ndjson)$/i.test(file.path)?raw.split('\n').flatMap((line,index)=>line.trim()?[{value:parseJson(line),row:index+1}]:[]):[{value:parseJson(raw),row:1}]
+  for(const {value,row} of pieces){
+   const location=pointer=>({file:file.path,sha256,row,pointer})
    if(file.kind!=='comments'&&(file.page!==undefined||file.pages!==undefined||hasNextPage(value)||value?.previous_page!=null)){
     const {page,pages}=file
     if(pieces.length!==1||!Array.isArray(value?.[plural[file.kind]])||!Number.isSafeInteger(page)||!Number.isSafeInteger(pages)||page<1||page>pages||pages>manifest.files.length||hasNextPage(value)!==(page<pages)||value.previous_page!=null&&page===1)throw Error(`source collection is incomplete: ${file.path}`)
@@ -84,23 +90,25 @@ export async function packZendesk(manifestPath){
    // that the preceding nonempty page was the end of this ticket's thread.
    if(file.kind==='comments'&&!list.length){
     const tid=id(file.ticket_id)
-    comments.get(tid).push({record:null,file:file.path,...commentPage})
+    comments.get(tid).push({record:null,source:location('/comments'),...commentPage})
    }
-   for(const item of list){
+   for(const [index,item] of list.entries()){
     const wrapped=item&&typeof item==='object'&&Object.keys(item).length===1&&Object.hasOwn(item,file.kind)
     const record=clean(wrapped?item[file.kind]:item)
+    const pointer=Array.isArray(value)?`/${index}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${index}`:''
+    const source=location(wrapped?pointer+'/'+file.kind:pointer)
     if(!component){
      id(record.id)
      if(file.kind==='ticket'){
       if(record._offline!==undefined)throw Error('source ticket must not contain packing data')
-      if(tickets.has(id(record.id))){const prior=tickets.get(id(record.id));if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated ticket ID');records.push({ticket:prior.packed});continue}
-      const packed={...record,_offline:{format:FORMAT,attachments:[],history:{metrics:'missing',audits:'missing'},metric_events:[],audits:[]}}
+      if(tickets.has(id(record.id))){const prior=tickets.get(id(record.id));if(canonical(prior.original)!==canonical(record))throw Error('conflicting repeated ticket ID');prior.packed._offline.provenance.push(source);records.push({ticket:prior.packed});continue}
+      const packed={...record,_offline:{format:FORMAT,attachments:[],history:{metrics:'missing',audits:'missing'},metric_events:[],audits:[],provenance:[source]}}
       tickets.set(id(record.id),{packed,original:record});records.push({ticket:packed})
-     }else addRecord(file.kind,record,true)
+     }else addRecord(file.kind,record,source,true)
     }else{
      if(record.ticket_id!=null&&file.ticket_id!=null&&id(record.ticket_id)!==id(file.ticket_id))throw Error('source component ticket mismatch')
      const tid=id(record.ticket_id??file.ticket_id),target=component
-     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},...(file.kind==='comments'?{file:file.path,...commentPage}:{})});target.set(tid,entries)
+     const entries=target.get(tid)??[];entries.push({record:{...record,ticket_id:tid},source,...(file.kind==='comments'?commentPage:{})});target.set(tid,entries)
     }
    }
    // Zendesk's ticket endpoints side-load the people, groups and organizations
@@ -109,7 +117,7 @@ export async function packZendesk(manifestPath){
    if(file.kind==='ticket'&&(Array.isArray(value?.tickets)||value?.ticket&&typeof value.ticket==='object'))for(const [kind,key] of [['user','users'],['group','groups'],['organization','organizations']]){
     if(value[key]===undefined)continue
     if(!Array.isArray(value[key]))throw Error(`side-loaded ${key} must be a list`)
-    for(const item of value[key]){const record=clean(item);id(record?.id);addRecord(kind,record,false)}
+    for(const [index,item] of value[key].entries()){const record=clean(item);id(record?.id);addRecord(kind,record,location(`/${key}/${index}`),false)}
    }
   }
  }
@@ -120,14 +128,15 @@ export async function packZendesk(manifestPath){
    if(!pages.some(part=>part.record))throw Error('empty supplied comment component')
    pages.sort((a,b)=>a.page-b.page)
    const group=new Map();for(const part of pages){
-    if(group.has(part.page)&&group.get(part.page)!==part.file)throw Error('duplicate comment page')
-    group.set(part.page,part.file)
+    if(group.has(part.page)&&group.get(part.page)!==part.source.file)throw Error('duplicate comment page')
+    group.set(part.page,part.source.file)
    }
    const expected=pages[0].pages
    packed._offline.comments_complete=pages.every(p=>p.complete&&p.pages===expected)&&Number.isSafeInteger(expected)&&expected>0&&group.size===expected&&Array.from({length:expected},(_,i)=>i+1).every(i=>group.has(i))
    const originalComments=packed.comments??[]
    const supplied=new Map()
    for(const part of pages){
+    packed._offline.provenance.push(part.source)
     if(!part.record)continue
     const {ticket_id,...comment}=part.record,cid=id(comment.id)
     if(supplied.has(cid))throw Error('duplicate supplied comment ID')
@@ -141,7 +150,7 @@ export async function packZendesk(manifestPath){
    }
   }
   for(const [kind,map,key] of [['metrics',metrics,'metric_events'],['audits',audits,'audits']])if(map.has(tid)){
-   packed._offline.history[kind]='supplied';packed._offline[key]=map.get(tid).map(entry=>entry.record)
+   packed._offline.history[kind]='supplied';packed._offline[key]=map.get(tid).map(entry=>entry.record);packed._offline.provenance.push(...map.get(tid).map(entry=>entry.source))
   }
  }
  for(const map of [comments,metrics,audits])for(const tid of map.keys())if(!tickets.has(tid))throw Error('source component references a missing ticket')

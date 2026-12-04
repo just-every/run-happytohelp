@@ -538,10 +538,10 @@ required fields in an untouched Zendesk export. The review identifies packed
 file/row/pointer and source ticket ID. Where the packer read a record is not part
 of the record: a person, organization or ticket repeated unchanged in a later
 packed file is the same source and imports as unchanged, while a really changed
-one is still refused as `source_changed_conflict`. Packs from earlier releases
-carry `_offline.provenance`, `_offline.redacted_urls` and `_offline_provenance`;
-they stay in the private original upload and never enter the source digest or a
-native record. The exact packed bytes bind the reviewed fingerprint.
+one is still refused as `source_changed_conflict`. The door shows the first
+import's original file locations in the ticket history. The locations and
+earlier packs' removed-link counts stay outside the source digest. The exact
+packed bytes bind the reviewed fingerprint.
 
 Supplied bytes use the existing native media store and access rules, at most
 48 KiB per file and 20 supplied files per ticket. Public comments keep public

@@ -1645,7 +1645,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "e9539c47bb7d9a147dbd16026b9ccb84859ab6b2bd37394545f46131ba0fd24c",
+      "sha256": "232d5c6c824ea0c22bedb09aeab236202206cdc70e5fa4347b04f5393b3c73de",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -4625,7 +4625,7 @@
       "executable": false
     },
     "src/edition/agent-door/erasure.ts": {
-      "sha256": "1d319ace27d63c35b976bff6472ccb692ecd772bb1fb64ec9b4abc0c71e07025",
+      "sha256": "7ec8c12d7a4b8a47c5c84cb97d6ba40a7b982874a39264a478d9ff83d7bdacce",
       "executable": false
     },
     "src/edition/agent-door/external-tools.ts": {
@@ -4673,11 +4673,15 @@
       "executable": false
     },
     "src/edition/agent-door/reply-audience.ts": {
-      "sha256": "5e6b080ed8ceced27e59ca883f237467632312df6b70aec30f67b816c6b16545",
+      "sha256": "e5633b149f3eae071c63c1c077bfb56a90fcd8a11e224562df00d61f9fe5e469",
+      "executable": false
+    },
+    "src/edition/agent-door/reply-erasure.ts": {
+      "sha256": "f330289601e283b64a42cc3a022fed2ff9330d708da1be6872e59494608703b5",
       "executable": false
     },
     "src/edition/agent-door/reply.ts": {
-      "sha256": "75b9620484630ec77cd28166530281ac4c73e9ef4c41ef729873eb28636b9361",
+      "sha256": "f8c3c1d1836cdf7242351d93fcce752bbedd352d8eca6e66ce0b4311f1b36770",
       "executable": false
     },
     "src/edition/agent-door/resources.ts": {
@@ -16821,11 +16825,11 @@
       "executable": false
     },
     "tests/helpers/agent-door/external-audience.mjs": {
-      "sha256": "6b275a26b849772639d551c46a29b49182b8fdba255a1c9276b230560deff9a5",
+      "sha256": "9429b9fc9c65834ea5194640f703811287bd377499f7e2cdda596a8d2af0bb0a",
       "executable": false
     },
     "tests/helpers/agent-door/external-safety.mjs": {
-      "sha256": "f1793c949cb3cedfad3560f85c73689d98c2fbbbbd88fbb0ee4b0f0901d0769b",
+      "sha256": "562b46f250285f40dc6d405f369d381d091cadd9362e992ba8db1ead98df5371",
       "executable": false
     },
     "tests/helpers/agent-door/external-surface-journey.json": {

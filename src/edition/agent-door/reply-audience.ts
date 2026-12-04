@@ -21,9 +21,10 @@ export const replyReadersSql=`SELECT ct.id AS id,'portal' AS channel,identity.em
  JOIN contacts ct ON ct.id IN (SELECT c.contact_id UNION ${companyMembers})
  JOIN portal_identities identity ON identity.contact_id=ct.id AND identity.project_id=ct.project_id
  WHERE ${eligible}
+ -- The widget transcript follows the requester, including email-origin tickets.
  UNION ALL SELECT ct.id AS id,'widget' AS channel,coalesce(nullif(trim(ct.name),''),'Customer')||' ('||ct.id||')' AS label
  FROM conversations c JOIN contacts ct ON ct.id=c.contact_id
- WHERE ${eligible} AND c.channel='widget' ORDER BY channel,id`
+ WHERE ${eligible} ORDER BY channel,id`
 
 export const replyReadersParams=(id:string,projectId:string)=>[id,projectId,id,projectId]
 export const replyReadersGuard=(readers:readonly ReplyReader[])=>({

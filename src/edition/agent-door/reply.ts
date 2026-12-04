@@ -67,6 +67,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
    const readers=readerRows.results
+   // Match the positional mail delivery keys before adding other readers.
    const recipientIds=[...new Set([...recipients,...readers].map(recipient=>recipient.id))]
    if(!recipientIds.length)throw new ToolRefusal('recipient_unavailable')
    return {
@@ -74,7 +75,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[`Reply on ${conversation.channel}`,...readers.map(reader=>`${reader.channel==='widget'?'Widget chat':'Customer portal'}: ${reader.label}`),
+     items:[conversation.channel==='email'?'Email ticket':'Widget ticket',...readers.map(reader=>`${reader.channel==='widget'?'Widget chat':'Customer portal'}: ${reader.label}`),
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },

@@ -86,8 +86,9 @@ attachments always carry that class because attachment contents cannot be
 classified from the reply text. When policy requires approval, the tool returns
 a pending result with a link to the existing signed-in approval page. The page
 shows the reply, its email, widget and customer portal audience and attachments,
-or the article to publish. A change to the reply frontier, its reviewed audience or the draft
-requires a fresh call and approval. On success, the native records attribute
+or the article to publish. Widget access follows the requester, including on
+email-origin tickets. A change to the reply frontier, its reviewed audience or
+the draft requires a fresh call and approval. On success, the native records attribute
 the work to the agent, its sponsor and any approvers. Retrying the same
 arguments and key uses the saved outcome under current authority and policy.
 

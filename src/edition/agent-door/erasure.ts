@@ -1,6 +1,7 @@
 import {agentErasureStatements,checkAgentArtifacts,operatorPolicyRefs} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import type {Env} from '../../platform/env'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
+import {historicalReplyAddresses,replyErasureStatements} from './reply-erasure'
 /**
  * The agent door keeps its own copies of people and customer records: native attribution
  * (h2h_agent_operations) and Base's agents, audit, events, approvals, reviews and saved
@@ -18,7 +19,8 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  const contact=await env.DB.prepare('SELECT email,external_id FROM contacts WHERE project_id=? AND id=?').bind(projectId,contactId).first<{email:string|null;external_id:string|null}>()
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
  const operations=(await env.DB.prepare("SELECT id FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<{id:string}>()).results
- const values=[contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operations.map(row=>row.id)]
+ const historical=await historicalReplyAddresses(env.DB,projectId,contactId)
+ const values=[contactId,...new Set([...emails,...historical,...(contact?.email?[contact.email]:[])]),...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operations.map(row=>row.id)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
   tombstone:{erasure_id:erasureId,at:new Date(now).toISOString()},
@@ -28,16 +30,7 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  return [
   ...statements,
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
-  // Use the original admitted recipients, including people since removed
-  // from the thread. A reply with a removed fingerprint cannot dispatch again.
-  env.DB.prepare(`UPDATE h2h_agent_operations SET result_json=json_remove(result_json,
-    '$.notification_recipient_digest','$.notification_recipient_ids','$.notification_subject_digest')
-   WHERE project_id=?1 AND tool='happytohelp.conversations.reply'
-    AND json_extract(result_json,'$.notification_recipient_digest') IS NOT NULL
-    AND (target_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)
-     OR EXISTS(SELECT 1 FROM json_each(result_json,'$.notification_recipient_ids') WHERE value IN (
-      SELECT ?2 UNION SELECT contact_id FROM mailbox_contact_aliases WHERE project_id=?1 AND canonical_id=?2))
-     OR json_type(result_json,'$.notification_recipient_ids') IS NULL)`).bind(projectId,contactId),
+  ...replyErasureStatements(env.DB,projectId,contactId),
  ]
 }
 

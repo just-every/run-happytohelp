@@ -86,7 +86,7 @@ export async function externalSafetyJourney({app,native,owner,rpc,call,adopt}){
    await app.db.prepare('DELETE FROM conversation_participants WHERE conversation_id=? AND contact_id=?').bind(retained.id,participant.id).run()
    await native(management+`/contacts/${participant.id}/erase`,{body:{}})
    const receipt=await app.first('SELECT result_json FROM h2h_agent_operations WHERE id=?',operation)
-   assert.deepEqual(JSON.parse(receipt.result_json),{message_id:messageId})
+   assert.deepEqual(JSON.parse(receipt.result_json),{message_id:messageId,notification_recipient_ids:[contact,null]})
   })
   await check('erasure clears retained mail subjects',async()=>{
    const key=`message:${messageId}:notification`

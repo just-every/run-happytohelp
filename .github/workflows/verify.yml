@@ -28,13 +28,14 @@ jobs:
       - name: Check out and identify the product revision
         run: |
           cp -R .combined-runner "$RUNNER_TEMP/scripts"
-          git checkout --detach e704c22a1033fc40391d79a120947c90b60221d3
-          test "$(git rev-parse HEAD)" = e704c22a1033fc40391d79a120947c90b60221d3
-          test "$(git rev-parse HEAD^)" = 44068a7c0639b6a668aa3bd50803b4b00ae3f63d
-          test "$(git rev-parse HEAD^^)" = 7b7cd2ad1dc4d902d696881123295d78e3b7c408
-          test "$(git rev-parse HEAD^^^)" = ed7467b84acc3035bb858df9134f1da6404ed09c
-          test "$(git rev-parse HEAD^^^^)" = 297ff38c591d200a6d3ca34b649d130ca2b3bfd2
-          test "$(git rev-parse v0.4.64^{commit})" = "$(git rev-parse HEAD^^^^)"
+          git checkout --detach b87e9050886e0b392fcd1c260479217c218c6c53
+          test "$(git rev-parse HEAD)" = b87e9050886e0b392fcd1c260479217c218c6c53
+          test "$(git rev-parse HEAD^)" = e704c22a1033fc40391d79a120947c90b60221d3
+          test "$(git rev-parse HEAD^^)" = 44068a7c0639b6a668aa3bd50803b4b00ae3f63d
+          test "$(git rev-parse HEAD^^^)" = 7b7cd2ad1dc4d902d696881123295d78e3b7c408
+          test "$(git rev-parse HEAD^^^^)" = ed7467b84acc3035bb858df9134f1da6404ed09c
+          test "$(git rev-parse HEAD^^^^^)" = 297ff38c591d200a6d3ca34b649d130ca2b3bfd2
+          test "$(git rev-parse v0.4.64^{commit})" = "$(git rev-parse HEAD^^^^^)"
           echo "H2H_EVIDENCE_DIR=$RUNNER_TEMP/results" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/results" "$RUNNER_TEMP/rer-apt/archives"
       - uses: pnpm/action-setup@v4

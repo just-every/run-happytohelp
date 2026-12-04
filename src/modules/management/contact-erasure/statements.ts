@@ -68,10 +68,12 @@ ON CONFLICT(project_id,contact_id) DO UPDATE SET last_erased_at=excluded.last_er
  messages=messages+excluded.messages,attachments=attachments+excluded.attachments,tracked_events=tracked_events+excluded.tracked_events,
  context_records=context_records+excluded.context_records,sessions=sessions+excluded.sessions,ticket_records=ticket_records+excluded.ticket_records`
 
-/** Email delivery logs keep their idempotency identity; the recipient address is removed. */
+/** Keep the delivery identity while removing recipient and conversation text. */
 function emailDeliveries(env: Env, request: Pick<ErasureRequest,'projectId'|'contactId'|'emails'>) {
-  return env.DB.prepare(`UPDATE email_deliveries SET recipient='' WHERE project_id=?1 AND recipient<>'' AND (
-   id IN (SELECT 'message:'||id||':notification' FROM messages WHERE ${messages}) OR lower(recipient) IN (SELECT value FROM json_each(?3)))`)
+  return env.DB.prepare(`UPDATE email_deliveries SET recipient='',subject='' WHERE project_id=?1 AND (recipient<>'' OR subject<>'') AND (
+   id IN (SELECT 'message:'||id||':notification' FROM messages WHERE ${messages})
+   OR (id GLOB 'message:*:notification:*' AND substr(id,9,instr(substr(id,9),':')-1) IN (SELECT id FROM messages WHERE ${messages}))
+   OR lower(recipient) IN (SELECT value FROM json_each(?3)))`)
     .bind(request.projectId, request.contactId, JSON.stringify(request.emails))
 }
 export function emailEvidenceStatements(env:Env,request:Pick<ErasureRequest,'projectId'|'contactId'|'emails'>){return [emailDeliveries(env,request),...erasureInboundEvidenceStatements(env.DB,request)]}

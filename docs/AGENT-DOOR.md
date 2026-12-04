@@ -67,8 +67,9 @@ imports and installation retain their native credentials and authority.
   `content`, `revision`, `last_message_id` and `idempotency_key`. Take the
   revision and last message ID from the current transcript. Optional
   `media_ids` refer to up to 20 unattached uploads owned by the sponsor in that
-  conversation. The reply uses the console’s thread, attachment checks and
-  delivery path. Email follows the workspace’s verified and operator-approved
+  conversation. The agent door supports email and widget conversations. The
+  reply uses the console’s thread, attachment checks and delivery path. Email
+  identifies the agent and follows the workspace’s verified and operator-approved
   address preferences. The tool returns the committed message ID and
   revision. Check the conversation’s delivery status for the mail outcome.
 - `happytohelp.articles.publish` requires its exact Business scope, current
@@ -79,8 +80,10 @@ imports and installation retain their native credentials and authority.
   article through the help center.
 
 Business policy classifies replies as `external` to known recipients and
-publication as `external` to the public. Detected protected content also
-carries the `sensitive` class. When policy requires approval, the tool returns
+publication as `external` to the public. Detected protected content in the reply,
+ticket subject or article also carries the `sensitive` class. Replies with
+attachments always carry that class because attachment contents cannot be
+classified from the reply text. When policy requires approval, the tool returns
 a pending result with a link to the existing signed-in approval page. The page
 shows the reply, its mail recipients and attachments, or the article to publish.
 A change to the reply frontier, its reviewed mail recipients or the draft

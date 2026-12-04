@@ -5,6 +5,7 @@ import {startApp} from '../../journeys/kit/app.mjs'
 import {protectedFeedback} from './feedback.mjs'
 import {supportToolsJourney} from './support-tools.mjs'
 import {externalActionsJourney,externalMailEdge} from './external-actions.mjs'
+import {externalSafetyJourney} from './external-safety.mjs'
 import {agentDoorTicketScope} from './ticket-scope.mjs'
 import initializeReviewer from './initialize-reviewer.mjs'
 import {checkAgentArtifacts} from '../../../src/vendor/agent-base/modules/agent-door/erasure.ts'
@@ -49,8 +50,8 @@ export async function agentDoorJourney(){
   const conversation=await native('/api/conversations',{body:{projectId:project,contactId:contact.id}})
   const article=await native(`/api/knowledge/${project}/articles`,{body:{title:'Shipping answer',content:'Orders ship within two business days.',status:'draft'}})
   const context={origin,signer:{issuer,installationId,kid,privateKey:pair.privateKey},person:{email,sub},agentId:randomUUID(),business:'support-company',consent:randomUUID(),revision:0,seq:0,surface:JSON.parse(await readFile(new URL('../../../agent-surface.json',import.meta.url),'utf8'))}
-  const rpc=async(method,params={},credential)=>{
-   const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'support-native-journey',version:'1'}}}},headers:{'Mcp-Method':method,...(['tools/call','resources/read'].includes(method)?{'Mcp-Name':params.name??params.uri}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+(credential??await accessToken(context))}})
+  const rpc=async(method,params={},credential,headers={})=>{
+   const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'support-native-journey',version:'1'}}}},headers:{'Mcp-Method':method,...(['tools/call','resources/read'].includes(method)?{'Mcp-Name':params.name??params.uri}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+(credential??await accessToken(context)),...headers}})
    return response
   }
   const catalogue=await rpc('tools/list')
@@ -227,6 +228,7 @@ export async function agentDoorJourney(){
   assert.ok(executedAudit.approval.by.includes(reviewerSession.id))
   assert.deepEqual(app.requests.filter(request=>!['GET','HEAD'].includes(request.method)).map(request=>request.url),
    ['https://api.resend.com/emails','https://api.resend.com/emails'],'only the two authorized customer replies reach a mutating provider edge')
+  await externalSafetyJourney({app,native,owner,rpc,call,adopt})
   await doorCustody({app,owner,project,native,person,context,call,rpc,adopt,settings,conversation})
   // The seed's real pre-authentication router exposes only signed, bounded pulls.
   const claims={v:1,iss:issuer,aud:origin,sub:installationId,business:context.business,after:0,limit:200,iat:seconds(),exp:seconds()+60,jti:randomUUID()}

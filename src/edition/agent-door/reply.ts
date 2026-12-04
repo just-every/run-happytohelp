@@ -5,9 +5,10 @@ import {messageAuthority,messageAuthorship,messageCommit} from '../../modules/co
 import {broadcastConversationMessage,sendConversationMessage} from '../../modules/conversations/send-message'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
-import {messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {businessReplyChannel,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
 import {notificationContactsSql} from '../../modules/integrations/notification-contacts'
 import {applyMessageEffects} from '../../message-effects'
+import {hashToken} from '../../platform/auth'
 import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
 
@@ -22,7 +23,14 @@ interface Conversation {
  status_category:string
 }
 
-export function replyAction(env:Env):ExternalAction<{conversation:Conversation;recipientDigest:string}>{
+interface ReplyPreparation {
+ conversation:Conversation
+ recipientDigest:string
+ recipientIds:string[]
+ subjectDigest:string
+}
+
+export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
  async function target(actor:Actor,id:string){
   const conversation=await env.DB.prepare(`SELECT c.id,c.contact_id,c.mailbox_id,c.channel,c.subject,c.revision,c.last_message_id,c.status_category
    FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}`).bind(id,actor.projectId,actor.id).first<Conversation>()
@@ -41,6 +49,8 @@ export function replyAction(env:Env):ExternalAction<{conversation:Conversation;r
   target,
   async prepare(actor,args){
    const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]
+   // Provider threads can have a shared audience which ticket contacts do not describe.
+   if(!businessReplyChannel(conversation.channel))throw new ToolRefusal('reply_channel_unsupported')
    if(!content.trim()&&!media.length)throw new ToolRefusal('invalid_arguments')
    if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
    if(conversation.status_category==='closed')throw new ToolRefusal('ticket_closed_followup_required')
@@ -53,16 +63,17 @@ export function replyAction(env:Env):ExternalAction<{conversation:Conversation;r
    ])
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
-   const usesMail=['widget','email'].includes(conversation.channel)
+   const recipientIds=[...new Set([...recipients.map(recipient=>recipient.id),...(conversation.channel==='widget'?[conversation.contact_id]:[])])]
+   if(!recipientIds.length)throw new ToolRefusal('recipient_unavailable')
    return {
-    state:{conversation,recipientDigest:await notificationRecipientDigest(recipients)},counterparty:'known',
-    measure:usesMail?Math.max(1,recipients.length):1,content,
+    state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    measure:recipientIds.length,content:[conversation.subject,content].join('\n'),hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
-     ...(usesMail?{recipients:recipients.map(recipient=>recipient.email)}:{}),
-     items:[`Reply on ${conversation.channel}`,content,...attachments.results.map(file=>`Attachment ${file.filename}`)]},
+     recipients:recipients.map(recipient=>recipient.email),
+     items:[`Reply on ${conversation.channel}`,content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },
-  async execute(actor,args,authority,{conversation,recipientDigest}){
+  async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    const result=await sendConversationMessage(env,actor,conversation,{
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:Number(args.revision),
@@ -73,7 +84,7 @@ export function replyAction(env:Env):ExternalAction<{conversation:Conversation;r
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
     [messageCommit]:messageId=>[agentOperation(env,authority,'conversation',conversation.id,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
-     {message_id:messageId,notification_recipient_digest:recipientDigest})],
+     {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest})],
    })
    if(!result.accepted)throw new ToolRefusal(result.reason==='conversation_changed'?'revision_conflict':result.reason??'admission_denied')
    const {id,revision}=result.message

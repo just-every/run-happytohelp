@@ -1,6 +1,7 @@
 import type {Actor,Env} from './env'
 import type {ToolContext} from '../vendor/agent-base/modules/agent-door/index.ts'
 import {ToolRefusal} from '../vendor/agent-base/modules/agent-door/index.ts'
+import {canonical} from '../vendor/agent-base/modules/agent-door/policy/document.ts'
 import {memberAccess} from '../modules/access/gate'
 import type {SqlGuard} from './integration-authority'
 import type {Permission} from '../modules/access/catalogue'
@@ -9,12 +10,12 @@ export const nativeAgentAuthority=Symbol('native agent authority')
 export interface NativeAgentAuthority {
  [nativeAgentAuthority]:SqlGuard&{ctx:ToolContext;tool:string;projectId:string;operationId:string}
 }
-export function agentOperation(env:Env,authority:NativeAgentAuthority,type:string,id:string,guard:{sql:string;params:unknown[]},nativeReceipt:Record<string,string>={}){
+export function agentOperation(env:Env,authority:NativeAgentAuthority,type:string,id:string,guard:{sql:string;params:unknown[]},nativeReceipt:Record<string,string|readonly string[]>={}){
  const {ctx,tool,operationId,projectId}=authority[nativeAgentAuthority]
  return env.DB.prepare(`INSERT INTO h2h_agent_operations(id,project_id,tool,target_type,target_id,agent_id,agent_name,sponsor_id,sponsor_name,approvers_json,at,result_json) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard.sql}`).bind(operationId,projectId,tool,type,id,ctx.agent.id,ctx.agent.name,ctx.person.id,ctx.person.name,JSON.stringify(ctx.approvers),Date.now(),JSON.stringify(nativeReceipt),...guard.params)
 }
 /** Preserve membership/role/policy snapshots in the native write transaction. */
-export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission):Promise<NativeAgentAuthority>{
+export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access?.permissions.has(permission))throw new ToolRefusal('permission_denied')
  const role=await env.DB.prepare('SELECT mr.role_key,pr.updated_at FROM member_roles mr LEFT JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=? AND mr.user_id=?').bind(actor.projectId,actor.id).first<any>()
@@ -24,6 +25,14 @@ export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:st
  if(envelope?.paused)throw new ToolRefusal('agents_paused')
  if(envelope?.exp&&envelope.exp*1000<=Date.now())throw new ToolRefusal('policy_unavailable')
  if(envelope?.revoked?.agents?.includes(ctx.agent.id)||ctx.consent&&envelope?.revoked?.consents?.includes(ctx.consent))throw new ToolRefusal('consent_revoked')
+ if(policy==='signed-business'){
+  // The door writes this audit by operation ID before it releases admission.
+  // Held calls keep that ID and recheck the same approved policy at execution.
+  const decision=await env.DB.prepare(`SELECT json_extract(row,'$.revision') revision,json_extract(evidence,'$.document') document
+   FROM agent_door_audit WHERE id=? AND agent=? AND json_extract(row,'$.tool')=?
+   AND json_extract(row,'$.sponsor.id')=? AND json_extract(row,'$.consent')=?`).bind(ctx.operationId,ctx.agent.id,tool,actor.id,ctx.consent).first<{revision:number;document:string|null}>()
+  if(!envelope?.document||!decision?.document||envelope.revision!==decision.revision||canonical(envelope.document)!==canonical(JSON.parse(decision.document)))throw new ToolRefusal('policy_changed')
+ }
  const projectSettings=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>()
  const sql=`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND m.role=?
  AND (SELECT role_key FROM member_roles WHERE project_id=m.project_id AND user_id=m.user_id) IS ?

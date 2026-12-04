@@ -51,7 +51,9 @@ export function notificationRecipients(contacts:NotificationContact[],sender:Not
  return {recipients,state:recipients.length?'not_recorded':senderAddress?'sender_address':'no_recipient'}
 }
 
+export const businessReplyChannel=(channel:string)=>channel==='email'||channel==='widget'
+
 /** Bind a Business reply's native fan-out without retaining a second address list. */
-export function notificationRecipientDigest(recipients:readonly {id:string;email:string}[]){
- return hashToken(JSON.stringify(recipients.map(({id,email})=>[id,email])))
+export function notificationRecipientDigest(channel:string,recipients:readonly {id:string;email:string}[]){
+ return hashToken(JSON.stringify([channel,recipients.map(({id,email})=>[id,email])]))
 }

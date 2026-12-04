@@ -19,9 +19,12 @@ export async function applyMessageEffects(env:Env,message:Record<string,unknown>
  env=await workflowEnvironment(env)
  // Select the channel in the existing active-project read. Ordinary messages
  // must not spend the scheduler's bounded effect allocation probing channel stores.
- const project=await env.DB.prepare("SELECT (SELECT channel FROM conversations c WHERE c.id=? AND c.project_id=p.id) channel FROM projects p WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND json_extract(s.settings_json,'$.deleted_at') IS NOT NULL)").bind(message.conversation_id,actor.projectId).first<{channel:string|null}>()
+ const project=await env.DB.prepare(`SELECT (SELECT channel FROM conversations c WHERE c.id=? AND c.project_id=p.id) channel,
+  EXISTS(SELECT 1 FROM message_authorship a WHERE a.message_id=? AND a.project_id=p.id AND a.source_kind='business-agent') business_reply
+  FROM projects p WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND json_extract(s.settings_json,'$.deleted_at') IS NOT NULL)`)
+  .bind(message.conversation_id,message.id,actor.projectId).first<{channel:string|null;business_reply:number}>()
  if(!project)return
- if(['sms','whatsapp','instagram','messenger','slack','teams'].includes(project.channel??'')&&await channelMessage(env,message,actor))return
+ if(!project.business_reply&&['sms','whatsapp','instagram','messenger','slack','teams'].includes(project.channel??'')&&await channelMessage(env,message,actor))return
  if(await isAutomaticInboundEmail(env,actor.projectId,message))return
  await dispatchTriage(env,String(message.conversation_id)).catch(()=>console.error('Triage dispatch deferred to recovery'))
  if(options.workflow!==false)await processWorkflowEvents(env,String(message.conversation_id),20)

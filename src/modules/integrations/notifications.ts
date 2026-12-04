@@ -97,7 +97,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
    :data[5]?.results[0]):undefined
  const recipientRole=observed.source_kind??message.actor_role
  const {recipients,state}=messageNotificationRecipients(contacts,sender,recipientRole,message.actor_role==='contact'?senderId:undefined)
- if(observed.source_kind&&observed.recipient_digest!==await notificationRecipientDigest(recipients)){
+ if(observed.source_kind&&observed.recipient_digest!==await notificationRecipientDigest(conversation.channel,recipients)){
   if(prior){await endRerMailHolds(env,deliveryId,agentRecipientsChanged,{action:'email.agent_recipients_changed',outcome:'refused',detail:{reason:'recipient_changed'}});return recorded(env,deliveryId)}
   const now=Date.now()
   await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,'','','consent-refused','failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,agentRecipientsChanged,now,now).run()

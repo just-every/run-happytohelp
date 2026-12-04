@@ -28,13 +28,15 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  return [
   ...statements,
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
-  // Remove fingerprints that may include the customer's address. A native
-  // agent reply with a removed fingerprint cannot be dispatched by recovery.
-  env.DB.prepare(`UPDATE h2h_agent_operations SET result_json=json_remove(result_json,'$.notification_recipient_digest')
-   WHERE project_id=?1 AND tool='happytohelp.conversations.reply' AND target_id IN (
-    SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2
-    UNION SELECT cp.conversation_id FROM conversation_participants cp JOIN conversations c ON c.id=cp.conversation_id
-    WHERE c.project_id=?1 AND cp.contact_id=?2)`).bind(projectId,contactId),
+  // Use the original admitted recipients, including people since removed
+  // from the thread. A reply with a removed fingerprint cannot dispatch again.
+  env.DB.prepare(`UPDATE h2h_agent_operations SET result_json=json_remove(result_json,
+    '$.notification_recipient_digest','$.notification_recipient_ids','$.notification_subject_digest')
+   WHERE project_id=?1 AND tool='happytohelp.conversations.reply'
+    AND json_extract(result_json,'$.notification_recipient_digest') IS NOT NULL
+    AND (target_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)
+     OR EXISTS(SELECT 1 FROM json_each(result_json,'$.notification_recipient_ids') WHERE value=?2)
+     OR json_type(result_json,'$.notification_recipient_ids') IS NULL)`).bind(projectId,contactId),
  ]
 }
 

@@ -197,14 +197,13 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  if(actor.role!=='contact'&&!input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='cancelled',updated_at=? WHERE conversation_id=? AND project_id=? AND state IN ('queued','running') AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(new Date(now).toISOString(),conversationId,projectId,messageId))
  if(mediaIds.length)statements.push(env.DB.prepare(`UPDATE media SET message_id=?,conversation_id=? WHERE id IN (${mediaIds.map(()=>'?').join(',')}) AND EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(messageId,targetId,...mediaIds,messageId))
  if(input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='completed' WHERE id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(input.generationId,messageId))
- // Read the admitted row and any competing same-command replay in the same
- // transaction. This preserves their authoritative predicates and avoids a
- // separate D1 round trip after the guarded write.
+ // The guarded insert owns this fresh ID. Its own writes can change the
+ // conversation evidence that authorized it, so only a replay rechecks it.
  if(actor.role!=='contact')statements.push(env.DB.prepare('DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(projectId,conversationId,actor.id,messageId))
  if(input[messageCommitStatements])statements.push(...input[messageCommitStatements]!(messageId))
  const committedIndex=statements.length
  statements.push(
-  env.DB.prepare(`SELECT * FROM messages WHERE id=? ${replayPredicate}`).bind(messageId,...replayArgs),
+  env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(messageId),
   env.DB.prepare(`SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id=? ${replayPredicate}`).bind(conversationId,projectId,localId,...replayArgs)
  )
  const committed=await env.DB.batch<any>(statements),message=committed[committedIndex].results[0]

@@ -11,7 +11,7 @@ import {messageCitations} from '../conversations/citations.js'
 type MailMessage={id:string;actor_id?:string;actor_role:string;content:unknown;citations_json?:string|null;citations?:unknown[];created_at?:number;erased_at?:number|null;source_author?:{name?:string|null;role?:string}|null}
 type RenderInput={projectId:string;conversationId:string;messages:readonly MailMessage[]}
 type Media={id:string;object_key:string;filename:string;content_type:string;size:number}
-type Author={message_index:number;author_json:string|null;actor_found:string|null;name:string|null;email:string|null;metadata_json:string|null}
+type Author={message_index:number;author_json:string|null;actor_found:string|null;name:string|null;email:string|null;metadata_json:string|null;business_agent_name:string|null}
 /** A file the email names and links instead of carrying. */
 export type OmittedFile={filename:string;reason:'too_large'|'unavailable';url?:string}
 const inlineImages=new Set(['image/png','image/jpeg','image/gif','image/webp','image/avif','image/bmp'])
@@ -21,24 +21,9 @@ const escape=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const maxFileBytes=8*1024*1024,maxEncodedBytes=20*1024*1024
 function base64(bytes:Uint8Array){let binary='';for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));return btoa(binary)}
 function markdown(content:string){return renderToStaticMarkup(createElement(Markdown,{remarkPlugins:[gfm],children:content,urlTransform:(uri,key)=>((key==='src'?/^https?:\/\//i:/^(?:https?:\/\/|mailto:)/i).test(uri)?uri:'')}))}
-async function authorName(env:Env,projectId:string,conversationId:string,message:MailMessage){
+function authorName(message:MailMessage,row?:Author){
  if(message.source_author)return message.source_author.name||(message.source_author.role==='contact'?'Customer':'Imported author')
- if(message.actor_id?.startsWith('import:')){
-  const imported=await env.DB.prepare('SELECT author_json FROM move_in_message_sources WHERE message_id=? AND project_id=?').bind(message.id,projectId).first<{author_json:string}>()
-  if(imported)return JSON.parse(imported.author_json).name||'Imported author'
- }
- if(message.actor_id){
-  const row=message.actor_role==='contact'
-   ?await env.DB.prepare('SELECT name,email,metadata_json FROM contacts WHERE id=? AND project_id=?').bind(message.actor_id,projectId).first<{name:string|null;email:string|null;metadata_json:string}>()
-   :message.actor_role==='ai'
-    ?await env.DB.prepare('SELECT name FROM ai_profiles WHERE id=? AND project_id=?').bind(message.actor_id,projectId).first<{name:string}>()
-    :await env.DB.prepare('SELECT u.name FROM users u JOIN messages m ON m.actor_id=u.id WHERE u.id=? AND m.id=? AND m.project_id=? AND m.conversation_id=?').bind(message.actor_id,message.id,projectId,conversationId).first<{name:string}>()
-  if(row){const contact=row as {name?:string;email?:string;metadata_json?:string};const metadata=contact.metadata_json?JSON.parse(contact.metadata_json):{};return String(metadata.provided_name||contact.name||contact.email||(message.actor_role==='contact'?'Customer':'Support'))}
- }
- return message.actor_role==='contact'?'Customer':'Support'
-}
-function digestAuthorName(message:MailMessage,row?:Author){
- if(message.source_author)return message.source_author.name||(message.source_author.role==='contact'?'Customer':'Imported author')
+ if(row?.business_agent_name!=null)return row.business_agent_name
  if(row?.author_json!=null)return JSON.parse(row.author_json).name||'Imported author'
  if(row?.actor_found!=null){const metadata=row.metadata_json?JSON.parse(row.metadata_json):{};return String(metadata.provided_name||row.name||row.email||(message.actor_role==='contact'?'Customer':'Support'))}
  return message.actor_role==='contact'?'Customer':'Support'
@@ -50,7 +35,7 @@ async function renderData(env:Env,input:{projectId:string;conversationId:string}
  if(!messages.length)return {authors,media}
  const selected=messages.map((message,index)=>({index,id:message.id,actor_id:message.actor_id,actor_role:message.actor_role})).filter(row=>!messages[row.index].source_author&&row.actor_id)
  const [authorRows,mediaRows]=await Promise.all([
-  selected.length?env.DB.prepare(`SELECT json_extract(selected.value,'$.index') message_index,imported.author_json,
+  selected.length?env.DB.prepare(`SELECT json_extract(selected.value,'$.index') message_index,imported.author_json,business.agent_name business_agent_name,
    coalesce(contact.id,ai.id,operator.id) actor_found,
    CASE json_extract(selected.value,'$.actor_role') WHEN 'contact' THEN contact.name WHEN 'ai' THEN ai.name ELSE operator.name END name,
    contact.email,contact.metadata_json FROM json_each(?) selected
@@ -58,8 +43,10 @@ async function renderData(env:Env,input:{projectId:string;conversationId:string}
    LEFT JOIN contacts contact ON contact.id=json_extract(selected.value,'$.actor_id') AND contact.project_id=? AND json_extract(selected.value,'$.actor_role')='contact'
    LEFT JOIN ai_profiles ai ON ai.id=json_extract(selected.value,'$.actor_id') AND ai.project_id=? AND json_extract(selected.value,'$.actor_role')='ai'
    LEFT JOIN users operator ON operator.id=json_extract(selected.value,'$.actor_id') AND json_extract(selected.value,'$.actor_role') NOT IN ('contact','ai')
-    AND EXISTS(SELECT 1 FROM messages m WHERE m.actor_id=operator.id AND m.id=json_extract(selected.value,'$.id') AND m.project_id=? AND m.conversation_id=?)`)
-   .bind(JSON.stringify(selected),input.projectId,input.projectId,input.projectId,input.projectId,input.conversationId).all<Author>():Promise.resolve({results:[] as Author[]}),
+    AND EXISTS(SELECT 1 FROM messages m WHERE m.actor_id=operator.id AND m.id=json_extract(selected.value,'$.id') AND m.project_id=? AND m.conversation_id=?)
+   LEFT JOIN message_authorship a ON a.message_id=json_extract(selected.value,'$.id') AND a.project_id=? AND a.source_kind='business-agent'
+   LEFT JOIN h2h_agent_operations business ON business.id=a.source_id AND business.project_id=a.project_id AND business.target_id=?`)
+   .bind(JSON.stringify(selected),input.projectId,input.projectId,input.projectId,input.projectId,input.conversationId,input.projectId,input.conversationId).all<Author>():Promise.resolve({results:[] as Author[]}),
   env.DB.prepare(`SELECT a.message_id,a.id,a.object_key,a.filename,a.content_type,a.size FROM media a
    JOIN messages m ON m.id=a.message_id AND m.project_id=a.project_id AND m.conversation_id=a.conversation_id
    WHERE m.id IN (SELECT value FROM json_each(?)) AND m.project_id=? AND m.conversation_id=? ORDER BY a.created_at,a.id`)
@@ -75,28 +62,22 @@ const megabytes=(size:number)=>`${(size/1024/1024).toFixed(1)} MB`
  * The email always renders: a file over the provider limit, or one that cannot be
  * read, is left out and named with a link to it in the conversation. */
 export async function renderConversationEmail(env:Env,input:RenderInput){
- return renderConversation(env,input,async message=>{
-  const [name,media]=await Promise.all([
-   authorName(env,input.projectId,input.conversationId,message),
-   env.DB.prepare('SELECT a.id,a.object_key,a.filename,a.content_type,a.size FROM media a JOIN messages m ON m.id=a.message_id AND m.project_id=a.project_id AND m.conversation_id=a.conversation_id WHERE m.id=? AND m.project_id=? AND m.conversation_id=? ORDER BY a.created_at,a.id').bind(message.id,input.projectId,input.conversationId).all<Media>(),
-  ])
-  return {name,media:media.results}
+ const messages=input.messages.filter(message=>!message.erased_at&&message.actor_role!=='system'),data=await renderData(env,input,messages)
+ return renderConversation(env,{...input,messages},(message,index)=>{
+  const author=data.authors.get(index)
+  return {name:authorName(message,author),automated:message.actor_role==='ai'||author?.business_agent_name!=null,media:data.media.get(message.id)||[]}
  })
 }
-/** Only the bounded unread digest uses bulk metadata reads. Ordinary mail keeps
- * its existing per-message reads and the same formatting and attachment loop. */
-export async function renderConversationDigest(env:Env,input:RenderInput){
- const messages=input.messages.filter(message=>!message.erased_at&&message.actor_role!=='system'),data=await renderData(env,input,messages)
- return renderConversation(env,{...input,messages},async(message,index)=>({name:digestAuthorName(message,data.authors.get(index)),media:data.media.get(message.id)||[]}))
-}
-async function renderConversation(env:Env,input:RenderInput,loadMetadata:(message:MailMessage,index:number)=>Promise<{name:string;media:readonly Media[]}>){
+export const renderConversationDigest=renderConversationEmail
+
+async function renderConversation(env:Env,input:RenderInput,metadata:(message:MailMessage,index:number)=>{name:string;automated:boolean;media:readonly Media[]}){
  const attachments:EmailAttachment[]=[],omitted:OmittedFile[]=[],text:string[]=[],html:string[]=[]
  let encodedBytes=0
  for(const [index,message] of input.messages.entries()){
   if(message.erased_at||message.actor_role==='system')continue
-  const {name,media}=await loadMetadata(message,index)
+  const {name,automated,media}=metadata(message,index)
   const content=String(message.content??''),body:string[]=[],files:string[]=[]
-  const disclosure=message.actor_role==='ai'?'This reply was written by an AI assistant.':''
+  const disclosure=automated?'This reply was written by an AI assistant.':''
   const citations:{title:string;url:string}[]=message.actor_role==='ai'?messageCitations(message):[]
   if(disclosure)body.push(`<p>${disclosure}</p>`)
   body.push(markdown(content))

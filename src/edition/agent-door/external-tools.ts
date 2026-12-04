@@ -24,6 +24,7 @@ export interface ExternalAction<State> {
   measure:number
   summary:{target:{id:string;name:string};items:string[];recipients?:string[]}
   content:string
+  hasAttachments?:boolean
  }>
  execute(actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority,state:State):Promise<Record<string,unknown>>
 }
@@ -31,7 +32,7 @@ export interface ExternalAction<State> {
 function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  const name='happytohelp.'+action.name
  const access=(ctx:ToolContext)=>{
-  if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
+  if(!ctx.consent||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
   return actorFor(env,ctx,action.permission)
  }
  const prepared=new WeakMap<Record<string,unknown>,Awaited<ReturnType<typeof action.prepare>>>()
@@ -49,8 +50,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    if(completed){await action.target(actor,String(args.id));return [...completed]}
    const snapshot=await action.prepare(actor,args)
    prepared.set(args,snapshot)
+   const sensitive=snapshot.hasAttachments
+    ? [{class:'sensitive' as const,facts:{measure:1,kind:'protected-content'}}]
+    : readClasses(snapshot.content).filter(item=>item.class==='sensitive')
    return [{class:'external',facts:{counterparty:snapshot.counterparty,measure:snapshot.measure}},
-    ...readClasses(snapshot.content).filter(item=>item.class==='sensitive')]
+    ...sensitive]
   },
   summary(args){
    const snapshot=prepared.get(args)
@@ -60,7 +64,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   async run(args,ctx){
    const actor=await access(ctx),snapshot=prepared.get(args)
    if(!snapshot)throw new ToolRefusal('native_evidence_changed')
-   const authority=await agentAuthority(env,actor,ctx,name,action.permission)
+   const authority=await agentAuthority(env,actor,ctx,name,action.permission,'signed-business')
    let result:Record<string,unknown>
    try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){
     const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}

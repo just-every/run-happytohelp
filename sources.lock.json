@@ -1557,7 +1557,7 @@
       "executable": false
     },
     ".github/workflows/installer-journeys.yml": {
-      "sha256": "add065518ab6ce0042b011038a378098848bde96f4f90e50d98d3270d640aabd",
+      "sha256": "7763596dc11e47b5ca02e3da3ce5c0d04aae69183e5eedf7d10f95cf2b918811",
       "executable": false
     },
     ".github/workflows/live-proof.yml": {
@@ -1573,7 +1573,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "b810c037239aec85b1b5a2b52e99a245112d8ec31f9febe3cc9a86652accf5a9",
+      "sha256": "00d7b437c10590cf6acb317c5c8bdb441ad2bc7a368b4671c44da8ddda7e4baf",
       "executable": false
     },
     ".gitignore": {
@@ -3133,11 +3133,11 @@
       "executable": false
     },
     "scripts/ci/verify-inventory.mjs": {
-      "sha256": "dbe515ab34b59f6bcadaa2003c0a3a52d9e417e32bf2a81b1d55aa6a3430c3c6",
+      "sha256": "1a75db41399a37395ecb4764a02f2050d1017d9bd8f86692bd3322a0f27a3b03",
       "executable": false
     },
     "scripts/ci/verify-lifecycle.mjs": {
-      "sha256": "2800fb9cb4b9b9af72b83bb3447b8f094a802872e3e20bcc687db7f6f4881c02",
+      "sha256": "7f00b882021fe48437c8f46e42ef70577202f805f7af520149c3c7f649a90934",
       "executable": false
     },
     "scripts/ci/verify-light.mjs": {
@@ -18085,7 +18085,7 @@
       "executable": false
     },
     "tests/helpers/release-upgrade.mjs": {
-      "sha256": "1a98a1498a5b3403323395f0566b0752f4f7cad8df150778eea362aa1cf6454a",
+      "sha256": "ffe32dd9a1fe6f2cb62770dbee54d00f7d0efbbda8a472f9f373f719c609be4f",
       "executable": false
     },
     "tests/helpers/reports-portable.mjs": {
@@ -18469,7 +18469,7 @@
       "executable": false
     },
     "tests/journeys/upgrade-nightly.mjs": {
-      "sha256": "3b6641131c42eea63f73c8b7e6be5cf9a4dc70700e7783e16a97e204418cd553",
+      "sha256": "95deeb6011900f910c702b8b3ea201eff2a3d719d0d1ff8e55bfe18884008abd",
       "executable": false
     },
     "tests/journeys/upgrade.mjs": {

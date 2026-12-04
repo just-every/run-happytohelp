@@ -2,7 +2,7 @@ import {appendFile, readFile} from 'node:fs/promises';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {planVerification} from './verify-plan.mjs';
 import {githubEvidence} from './verify-evidence.mjs';
-import {checkPushInventory, pushProof, verificationPlan} from './verify-inventory.mjs';
+import {checkPushInventory, pushProof, readVerificationPlan} from './verify-inventory.mjs';
 
 const shaShape = value => /^[a-f0-9]{40}$/.test(value ?? '') && !/^0+$/.test(value);
 // Queries live throughout the server and module code, including selected Base
@@ -35,7 +35,7 @@ async function sizeCheckRequired(tier, env = process.env) {
  }
 }
 
-async function sizeAwarePlan() {
+async function sizeAwarePlan(verificationPlan) {
  let decision = await planVerification({plan: verificationPlan});
  const selected = await sizeCheckRequired(decision.tier);
  if (selected && decision.tier === 'push' && decision.coverage !== 'full') {
@@ -57,7 +57,8 @@ if (mode === '--plan') {
  const journeys = checkPushInventory(await readFile('.github/workflows/verify.yml', 'utf8'),
   JSON.parse(await readFile('package.json', 'utf8')).scripts);
  console.log(`Verify inventory covers ${journeys.length} journey files exactly once`);
- const decision = await sizeAwarePlan();
+ const verificationPlan = readVerificationPlan(await readFile('.github/workflows/installer-journeys.yml', 'utf8'));
+ const decision = await sizeAwarePlan(verificationPlan);
  const output = Object.entries({...decision, matrix: JSON.stringify(decision.matrix), readers: JSON.stringify(decision.readers)})
   .map(([key, value]) => `${key}=${value}\n`).join('');
  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, output);

@@ -171,7 +171,21 @@ async function upgrade(label) {
   }
 }
 
-export async function releaseUpgrades(labels = [release.previousVersion, ...Object.keys(baselines)]) {
-  for (const label of new Set(labels)) await upgrade(label);
+export function selectReleaseUpgrades(labels, shard) {
+  assert.ok(!(labels && shard), 'Select either explicit releases or a release upgrade shard');
+  const releases = [...new Set(labels ?? [release.previousVersion, ...Object.keys(baselines)])];
+  if (!shard) return releases;
+  const match = /^(\d+)\/(\d+)$/.exec(shard);
+  assert.ok(match, 'RELEASE_UPGRADE_SHARD must have the form index/count');
+  const index = Number(match[1]), count = Number(match[2]);
+  assert.ok(Number.isSafeInteger(index) && Number.isSafeInteger(count) && index >= 1 && index <= count,
+    'RELEASE_UPGRADE_SHARD index must be between 1 and count');
+  return releases.filter((_, position) => position % count === index - 1);
+}
+
+export async function releaseUpgrades(labels, shard) {
+  const releases = selectReleaseUpgrades(labels, shard);
+  if (shard) console.log(`Release upgrade shard ${shard}: ${releases.join(', ')}`);
+  for (const label of releases) await upgrade(label);
 }
 

@@ -52,9 +52,26 @@ jobs:
           - name: configured-live-provider
             browser: true
             command: pnpm run test:live
-          - name: release-upgrades
+          - name: release-upgrades-1
             browser: false
-            command: pnpm run test:installer-nightly --test-name-pattern=every.published.release
+            release-upgrade-shard: 1/5
+            command: &upgrade-command pnpm run test:installer-nightly --test-name-pattern=every.published.release
+          - name: release-upgrades-2
+            browser: false
+            release-upgrade-shard: 2/5
+            command: *upgrade-command
+          - name: release-upgrades-3
+            browser: false
+            release-upgrade-shard: 3/5
+            command: *upgrade-command
+          - name: release-upgrades-4
+            browser: false
+            release-upgrade-shard: 4/5
+            command: *upgrade-command
+          - name: release-upgrades-5
+            browser: false
+            release-upgrade-shard: 5/5
+            command: *upgrade-command
     steps:
       - name: Configure evidence directory
         run: echo "H2H_EVIDENCE_DIR=$RUNNER_TEMP/happytohelp-evidence" >> "$GITHUB_ENV"
@@ -90,11 +107,12 @@ jobs:
         if: ${{ matrix.browser }}
         run: |
           bash scripts/ci/install-chromium.sh
-      - if: ${{ matrix.name == 'release-upgrades' }}
+      - if: ${{ matrix.release-upgrade-shard }}
         run: pnpm run build
       - name: Run complete fresh-clone journey
         env:
           H2H_CI_COMMANDS: ${{ matrix.command }}
+          RELEASE_UPGRADE_SHARD: ${{ matrix.release-upgrade-shard }}
         run: node scripts/ci/run-checks.mjs
       - name: Confirm journey preserves source
         if: ${{ !cancelled() }}

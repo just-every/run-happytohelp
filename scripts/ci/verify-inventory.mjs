@@ -12,19 +12,18 @@ export const pushNames = [
   "identity-and-repair-browser",
   "public-and-import-browser"
 ];
-export const slowNames = [
-  "native-command-and-portability",
-  "readme-clone-and-restore",
-  "reproducible-build",
-  "delegation-fresh-clone-browser",
-  "offline-deployment-preflight",
-  "portable-installation-compatibility",
-  "import-and-report-scale",
-  "configured-live-provider",
-  "release-upgrades"
-];
-export const pushProof = ['plan', 'build', 'full-push-proof', 'verify', ...pushNames.map(name => `Verify / ${name}`)];
-export const verificationPlan = { push: pushNames.map(name => ({name})), slow: slowNames.map(name => ({name})) };
+export const pushProof = ['plan', 'build', 'fresh-clone', 'full-push-proof', 'verify', ...pushNames.map(name => `Verify / ${name}`)];
+
+export function readVerificationPlan(installerWorkflow) {
+  const jobs = parse(installerWorkflow).jobs.journeys.strategy.matrix.include;
+  const upgrades = jobs.filter(job => job.name.startsWith('release-upgrades'));
+  assert.ok(upgrades.length > 0, 'Installer journeys must include release upgrades');
+  const selectors = new Set(upgrades.map(job => job['release-upgrade-shard']));
+  for (let index = 1; index <= upgrades.length; index++) {
+    assert.ok(selectors.has(`${index}/${upgrades.length}`), 'Release upgrade shards must partition the complete list');
+  }
+  return {push: pushNames.map(name => ({name})), slow: jobs.map(({name}) => ({name}))};
+}
 
 export function checkPushInventory(workflow, scripts) {
   const shards = parse(workflow).jobs.checks.strategy.matrix.include;

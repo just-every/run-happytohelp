@@ -152,6 +152,9 @@ jobs:
     name: Verify / ${{ matrix.name }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier == 'push' && 60 || 30 }}
+    env:
+      CHECK_BROWSER: ${{ matrix.browser && 'true' || 'false' }}
+      CHECK_NAME: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
@@ -189,40 +192,50 @@ jobs:
             commands: |
               node --test --test-concurrency=1 tests/journeys/public-browser.mjs tests/journeys/move-in-browser.mjs tests/journeys/erasure-browser.mjs tests/journeys/restore.mjs
     steps:
-      - name: Configure evidence directory
+      - &evidence-directory
+        name: Configure evidence directory
         run: echo "H2H_EVIDENCE_DIR=$RUNNER_TEMP/happytohelp-evidence" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      - &checkout
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - &pnpm
+        uses: pnpm/action-setup@v4
         with:
           version: 10.12.4
           run_install: false
-      - uses: actions/setup-node@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: 22.20.0
-      - name: Set runner-owned caches
+      - &runner-caches
+        name: Set runner-owned caches
         run: |
           pnpm config set store-dir "$RUNNER_TEMP/pnpm-store"
           printf 'PLAYWRIGHT_BROWSERS_PATH=%s/ms-playwright\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/pnpm-store" "$RUNNER_TEMP/ms-playwright" "$RUNNER_TEMP/rer-apt/archives"
-      - name: Cache frozen dependencies and Chromium
+      - &dependency-cache
+        name: Cache frozen dependencies and Chromium
         uses: actions/cache@v4
         with:
           path: |
             ${{ runner.temp }}/pnpm-store
             ${{ runner.temp }}/ms-playwright
             ${{ runner.temp }}/rer-apt/archives/*.deb
-          key: h2h-ubuntu24-temp-v1-${{ runner.arch }}-browser-${{ matrix.browser }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+          key: h2h-ubuntu24-temp-v1-${{ runner.arch }}-browser-${{ env.CHECK_BROWSER }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
+      - &frozen-install
+        run: pnpm install --frozen-lockfile
+      - &download-build
+        uses: actions/download-artifact@v4
         with:
           name: verify-build-${{ github.run_id }}
           path: ${{ runner.temp }}/verify-build
-      - name: Restore the build from this workflow's exact checkout
+      - &restore-build
+        name: Restore the build from this workflow's exact checkout
         run: tar -xzf "$RUNNER_TEMP/verify-build/happytohelp-build.tar.gz"
-      - name: Install Chromium
-        if: ${{ matrix.browser }}
+      - &chromium
+        name: Install Chromium
+        if: ${{ env.CHECK_BROWSER == 'true' }}
         run: |
           bash scripts/ci/install-chromium.sh
       # Every command in a shard runs even after another check fails.
@@ -235,35 +248,60 @@ jobs:
         run: |
           previous_release=$(node -p "require('./RELEASE.json').previousVersion")
           H2H_UPGRADE_RELEASES="$previous_release" node --test tests/journeys/upgrade-nightly.mjs
-      - name: Run complete fresh-clone journey
-        if: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier == 'push' && github.event_name == 'push' }}
-        env:
-          H2H_CI_COMMANDS: pnpm run test:installer-nightly --test-name-pattern=installs.with.the.rer
-        run: |
-          bash scripts/ci/ensure-disk-space.sh
-          node scripts/ci/run-checks.mjs
-      - name: Confirm checks preserve source
+      - &source-preservation
+        name: Confirm checks preserve source
         if: ${{ !cancelled() }}
         run: git diff --exit-code && test -z "$(git ls-files --others --exclude-standard)"
-      - name: Upload browser evidence
+      - &browser-evidence
+        name: Upload browser evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
-          name: browser-evidence-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: browser-evidence-${{ env.CHECK_NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/happytohelp-evidence
           if-no-files-found: ignore
           retention-days: 14
-      - name: Upload failure diagnostics
+      - &failure-diagnostics
+        name: Upload failure diagnostics
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: failure-diagnostics-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: failure-diagnostics-${{ env.CHECK_NAME }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             /tmp/h2h-native-runtime-*/runtime.log
             /tmp/h2h-independent-*/runtime.log
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  fresh-clone:
+    needs: [plan, build]
+    if: ${{ needs.plan.outputs.coverage == 'full' && needs.plan.outputs.tier == 'push' && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CHECK_BROWSER: 'true'
+      CHECK_NAME: fresh-clone
+    steps:
+      - *evidence-directory
+      - *checkout
+      - *pnpm
+      - *node
+      - *runner-caches
+      - *dependency-cache
+      - *frozen-install
+      - *download-build
+      - *restore-build
+      - *chromium
+      - name: Run complete fresh-clone journey
+        env:
+          H2H_CI_COMMANDS: pnpm run test:installer-nightly --test-name-pattern=installs.with.the.rer
+        run: |
+          bash scripts/ci/ensure-disk-space.sh
+          node scripts/ci/run-checks.mjs
+      - *source-preservation
+      - *browser-evidence
+      - *failure-diagnostics
 
   size-check:
     needs: [plan, build]
@@ -324,15 +362,15 @@ jobs:
     uses: ./.github/workflows/installer-journeys.yml
 
   full-push-proof:
-    needs: [plan, build, checks, size-check]
-    if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' && needs.build.result == 'success' && needs.checks.result == 'success' && (needs.plan.outputs.size_check != 'true' || needs.size-check.result == 'success') }}
+    needs: [plan, build, checks, fresh-clone, size-check]
+    if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' && needs.build.result == 'success' && needs.checks.result == 'success' && needs.fresh-clone.result == 'success' && (needs.plan.outputs.size_check != 'true' || needs.size-check.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
-      - run: test '${{ needs.build.result }}:${{ needs.checks.result }}' = success:success
+      - run: test '${{ needs.build.result }}:${{ needs.checks.result }}:${{ needs.fresh-clone.result }}' = success:success:success
 
   verify:
-    needs: [plan, contract-docs, build, checks, size-check, slow, full-push-proof]
+    needs: [plan, contract-docs, build, checks, fresh-clone, size-check, slow, full-push-proof]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -348,6 +386,7 @@ jobs:
           SIZE: ${{ needs.size-check.result }}
           BUILD: ${{ needs.build.result }}
           CHECKS: ${{ needs.checks.result }}
+          FRESH_CLONE: ${{ needs.fresh-clone.result }}
           SLOW: ${{ needs.slow.result }}
           PUSH_PROOF: ${{ needs.full-push-proof.result }}
         run: |
@@ -359,6 +398,10 @@ jobs:
             *) exit 1 ;;
           esac
           case "$PUSH_PROOF" in failure|cancelled) exit 1 ;; esac
+          case "$COVERAGE:$TIER:$GITHUB_EVENT_NAME" in
+            full:push:push) test "$FRESH_CLONE" = success ;;
+            *) test "$FRESH_CLONE" = skipped ;;
+          esac
           case "$COVERAGE:$TIER" in
             reuse:push)
               test "$SKIP:$BUILD:$CHECKS:$SLOW" = true:skipped:skipped:skipped ;;

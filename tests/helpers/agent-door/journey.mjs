@@ -54,7 +54,18 @@ export async function agentDoorJourney(){
    const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'support-native-journey',version:'1'}}}},headers:{'Mcp-Method':method,...(['tools/call','resources/read'].includes(method)?{'Mcp-Name':params.name??params.uri}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+(credential??await accessToken(context)),...headers}})
    return response
   }
-  const catalogue=await rpc('tools/list')
+  const adopt=async(document=autonomousPolicy(),options={})=>{
+   const envelope=await policyEnvelope(context,document,options),response=await app.call('/api/rer/agent-policy',{body:{policy:envelope.policy}})
+   assert.equal(response.status,200,JSON.stringify(response.data));context.revision=envelope.payload.revision;context.seq=envelope.payload.seq
+   assert.deepEqual(Object.keys(response.data).sort(),['adopted','door'])
+   return response
+  }
+  const credential=await accessToken(context)
+  const unbound=await rpc('tools/list',{},credential)
+  assert.equal(unbound.status,401,JSON.stringify(unbound.data))
+  assert.match(unbound.headers.get('www-authenticate')??'',/resource_metadata=/)
+  await adopt(null,{revision:null})
+  const catalogue=await rpc('tools/list',{},credential)
   assert.equal(catalogue.status,200,JSON.stringify(catalogue.data))
   const tools=catalogue.data.result.tools
   assert.equal(new Set(tools.map(tool=>tool.name)).size,tools.length)
@@ -69,12 +80,6 @@ export async function agentDoorJourney(){
   assert.equal((await app.first('SELECT count(*) n FROM conversation_notes WHERE conversation_id=?',conversation.id)).n,0)
   assert.equal((await call('happytohelp.conversations.draft',{id:conversation.id,content:'Unset policy must not save a draft',draft_id:null,revision:conversation.revision,last_message_id:conversation.last_message_id,idempotency_key:randomUUID()})).code,'policy_unset')
   assert.equal((await app.first('SELECT count(*) n FROM macro_drafts')).n,0)
-  const adopt=async(document=autonomousPolicy(),options={})=>{
-   const envelope=await policyEnvelope(context,document,options),response=await app.call('/api/rer/agent-policy',{body:{policy:envelope.policy}})
-   assert.equal(response.status,200,JSON.stringify(response.data));context.revision=envelope.payload.revision;context.seq=envelope.payload.seq
-   assert.deepEqual(Object.keys(response.data).sort(),['adopted','door'])
-   return response
-  }
   await adopt()
   const applied=(await app.first('SELECT envelope FROM agent_door_state WHERE id=1')).envelope
   for(const overrides of [{aud:'https://another-installation.example.test'},{exp:seconds()-1}]){

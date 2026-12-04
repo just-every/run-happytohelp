@@ -1,5 +1,5 @@
 import type {Env} from '../../../platform/env'
-import {ToolRefusal,type ToolDefinition} from '../../../vendor/agent-base/modules/agent-door/index'
+import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../../vendor/agent-base/modules/agent-door/index'
 import {agentImportAccess,agentImportScope} from './agent-run'
 
 export const uploadAdmissionName='happytohelp.import.upload'
@@ -11,8 +11,7 @@ export function uploadTransportTool(env:Env):ToolDefinition{
  const properties={vendor:{enum:['zendesk','helpscout']},name:{type:'string',minLength:1,maxLength:256},uploadId:{type:'string',minLength:1,maxLength:256},
   bundleSha256:hex,totalBytes:{type:'integer',minimum:1,maximum:2_097_152},totalChunks:chunk,index:chunk,chunkSha256:hex,base64:{type:'string',maxLength:87384}}
  return {...uploadAdmissionTool(env),description:'Stage a private Zendesk or Help Scout export chunk. The policy audit retains only its digest.',
-  inputSchema:{type:'object',properties,required:Object.keys(properties).filter(key=>key!=='uploadId'),additionalProperties:false},
-  async classify(){throw new ToolRefusal('upload_transport_required')},async run(){throw new ToolRefusal('upload_transport_required')}}
+  inputSchema:{type:'object',properties,required:Object.keys(properties).filter(key=>key!=='uploadId'),additionalProperties:false}}
 }
 
 /** Approved arguments retain only a digest. The actual request must send the
@@ -22,8 +21,15 @@ export function uploadAdmissionTool(env:Env):ToolDefinition{
   name:uploadAdmissionName,title:'Stage a private import chunk',description:'Authorize the exact body of a private import upload request.',scope:agentImportScope,readOnly:false,
   inputSchema:{type:'object',properties:{vendor:{enum:['zendesk','helpscout']},digest:{type:'string',pattern:'^[a-f0-9]{64}$'}},required:['vendor','digest'],additionalProperties:false},
   outputSchema:{type:'object'},classes:['sensitive'],clauses:['MOVE-IN-001'],
-  async classify(_args,ctx){await agentImportAccess(env,ctx);return [{class:'sensitive',facts:{measure:1,kind:'support export chunk'}}]},
+  async classify(args,ctx){await admittedDigest(env,args,ctx);return [{class:'sensitive',facts:{measure:1,kind:'support export chunk'}}]},
   async summary(args){return {items:['Stage a private '+args.vendor+' import chunk',String(args.digest)]}},
-  async run(_args,ctx){await agentImportAccess(env,ctx);return {result:{authorized:true}}}
+  async run(args,ctx){await admittedDigest(env,args,ctx);return {result:{authorized:true}}}
  }
+}
+
+// The person door resolves saved approvals by their public tool name. Only
+// server-projected digest arguments can execute there or on a matching retry.
+async function admittedDigest(env:Env,args:Record<string,unknown>,ctx:ToolContext){
+ if(typeof args.digest!=='string'||!/^[a-f0-9]{64}$/.test(args.digest)||Object.keys(args).some(key=>key!=='digest'&&key!=='vendor'))throw new ToolRefusal('upload_transport_required')
+ await agentImportAccess(env,ctx)
 }

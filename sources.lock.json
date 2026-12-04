@@ -2061,7 +2061,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "6837ca05cf007693e5f08bfaa33be74dcc185b8cf4b32622cea5602d8c51a518",
+      "sha256": "da9fac3124c7b1a4944d99dddc223e77d468aebbcced9f77ee79d67a45ec070b",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2093,7 +2093,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "b28d45b3e9a4eb75193aeebc664206a60613aafadac3fc27c2e0a0c03ffa610a",
+      "sha256": "bc69bb171a929a4e692239deca67faca0ef5a5cc3c97d8bef24751868ceddf9d",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -2985,7 +2985,11 @@
       "executable": false
     },
     "migrations/355_agent_reply_approval_erasure.sql": {
-      "sha256": "963212dcacec67863f02f769479fdb6ecd79659908810939d61af911ede22c1d",
+      "sha256": "67062f290e3be209295ba7ee63fc60cf11436d29e338d2de67e89d2bb4799885",
+      "executable": false
+    },
+    "migrations/356_agent_reply_approval_upgrade.sql": {
+      "sha256": "6fad86f02d216fbff5e87474ff5e918e1714db2ef2b8c9fc2c7e2db7cc76cbaf",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -3077,7 +3081,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e8f3b86b9eeb3b6b0541899d8a3287ffa27becd2ff76037d654603293820e2e4",
+      "sha256": "a501b0d54c03c63136c457ad0e8854c2f05f16adc89553d4034279114659fbdd",
       "executable": false
     },
     "RELEASE.md": {
@@ -16845,7 +16849,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/held-reply-erasure.mjs": {
-      "sha256": "705b7e52497dfacb973fe4d19ac66ae71fcc48db82b234a4306464b9747467e1",
+      "sha256": "e61c9f3d572552025a079c7f26445ab2e8d561c90456ecec4cc6a5bbd4c092b3",
       "executable": false
     },
     "tests/helpers/agent-door/import-door-binding.mjs": {

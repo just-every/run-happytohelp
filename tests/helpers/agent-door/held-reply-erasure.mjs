@@ -8,8 +8,8 @@ const reply='happytohelp.conversations.reply'
 export async function heldReplyErasure({app,native,owner,rpc,call,adopt,check,argsFor,emailTicket,mail}){
  const project=owner.projectId,management=`/api/management/projects/${project}`
  const headers={Origin:app.origin,Cookie:'h2h_session='+owner.token}
- const hold=async(id)=>{
-  const args=await argsFor(id)
+ const hold=async(id,content)=>{
+  const args=await argsFor(id,content)
   const result=(await rpc('tools/call',{name:reply,arguments:args})).data.result
   assert.equal(result.resultType,'input_required')
   const approvalId=result._meta['com.runeditrun/approval'].id
@@ -25,7 +25,7 @@ export async function heldReplyErasure({app,native,owner,rpc,call,adopt,check,ar
   const unchanged=await emailTicket('held-unchanged'),controlAddress='safety-unchanged-cc@example.test'
   const controlCc=(await native(management+'/contacts',{body:{name:'Copy recipient',email:controlAddress}})).data
   await participant(unchanged.id,controlCc.id)
-  const unchangedHold=await hold(unchanged.id)
+  const unchangedHold=await hold(unchanged.id,`Email recipient: Copy recipient (${controlCc.id})`)
   const held=[]
   for(const legacy of [true,false]){
    const ticket=await emailTicket('held-erasure-'+legacy)
@@ -55,7 +55,9 @@ export async function heldReplyErasure({app,native,owner,rpc,call,adopt,check,ar
   assert.ok((await app.ok(held[0].path,{headers})).approval.summary.recipients.includes(oldAddress))
   // Apply the first shipping migration to a persisted old approval after erasure.
   // It never guesses who held an address that has since been assigned again.
-  await applyMigrations(app.db,name=>name==='355_agent_reply_approval_erasure.sql')
+  const upgrade=name=>name==='356_agent_reply_approval_upgrade.sql'
+  await applyMigrations(app.db,upgrade)
+  await applyMigrations(app.db,upgrade)
   const after=await app.ok(unrelatedHold.path,{headers})
   assert.equal(after.approval.state,'pending','an unrelated stale approval remains available')
   assert.deepEqual(after.approval.summary.recipients,[unrelated.from])

@@ -42,8 +42,22 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
  const context=importContext(env,run),ranges:[number,number][]=[],limits=RECORD_LIMITS
  const childPlan=(records:typeof source.records)=>{const plan=buildImportPlan({records,artifacts:source.artifacts,diagnostics:[]},{version:MAPPING_VERSION,map},context),body=canonicalJson(plan),bytes=Buffer.byteLength(body);if(bytes>limits.planBytes)throw new Error('review_plan_size_limit');return {plan,body,bytes}}
  let cursor=0
- do{if(batches.length>=LIMITS.planChildren)throw new Error('review_partition_limit');const batchRecords:typeof source.records=[];let size=0,nativeTotal=0
-  while(cursor<records.length&&batchRecords.length<limits.planBatch){const record=records[cursor],nativeStatements=map(record).effects.reduce((n,effect)=>n+nativeStatementCount(effect.targetKind,effect.value as any),0),cost=Buffer.byteLength(canonicalJson(record))*2+Buffer.byteLength(canonicalJson(map(record)))+2048;if(cost>limits.recordReviewBytes)throw new Error('record_review_size_limit');if(batchRecords.length&&(size+cost>LIMITS.planContentBytes||nativeTotal+nativeStatements>LIMITS.nativeStatements||nativeStatements>40))break;batchRecords.push(record);size+=cost;nativeTotal+=nativeStatements;cursor++;if(nativeStatements>40)break}
+ do{if(batches.length>=LIMITS.planChildren)throw new Error('review_partition_limit');const batchRecords:typeof source.records=[];let size=0,nativeTotal=0,childWritesArticles=false,childWritesOther=false
+  while(cursor<records.length&&batchRecords.length<limits.planBatch){
+   const record=records[cursor],mapping=map(record)
+   const nativeStatements=mapping.effects.reduce((n,effect)=>n+nativeStatementCount(effect.targetKind,effect.value as any),0)
+   const cost=Buffer.byteLength(canonicalJson(record))*2+Buffer.byteLength(canonicalJson(mapping))+2048
+   if(cost>limits.recordReviewBytes)throw new Error('record_review_size_limit')
+   const writesArticles=mapping.effects.some(effect=>effect.targetKind==='article')
+   const writesOtherNative=mapping.effects.some(effect=>effect.targetKind!=='article')
+   // An article dirties the knowledge index inside its transaction. Other
+   // native text writes need the updated index, which the queue refreshes
+   // between child plans.
+   const crossesKnowledgeBoundary=childWritesArticles&&writesOtherNative||childWritesOther&&writesArticles
+   if(batchRecords.length&&(crossesKnowledgeBoundary||size+cost>LIMITS.planContentBytes||nativeTotal+nativeStatements>LIMITS.nativeStatements||nativeStatements>40))break
+   batchRecords.push(record);size+=cost;nativeTotal+=nativeStatements;childWritesArticles||=writesArticles;childWritesOther||=writesOtherNative;cursor++
+   if(nativeStatements>40)break
+  }
   const {plan,bytes}=childPlan(batchRecords);ranges.push([cursor-batchRecords.length,cursor])
   batches.push({ordinal:batches.length,key:objectKey(run,`plans/${plan.fingerprint}`),fingerprint:plan.fingerprint,total:plan.entries.length,bytes})
   for(const key of Object.keys(counts).filter(key=>key!=='byKind'))counts[key]+=plan.counts[key as keyof typeof plan.counts] as number

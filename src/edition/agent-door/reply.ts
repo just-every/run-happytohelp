@@ -11,6 +11,7 @@ import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
 import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
+import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
 
 interface Conversation {
  id:string
@@ -28,6 +29,7 @@ interface ReplyPreparation {
  recipientDigest:string
  recipientIds:string[]
  subjectDigest:string
+ readers:ReplyReader[]
 }
 
 export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
@@ -54,33 +56,38 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    if(!content.trim()&&!media.length)throw new ToolRefusal('invalid_arguments')
    if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
    if(conversation.status_category==='closed')throw new ToolRefusal('ticket_closed_followup_required')
-   const [contacts,sender,attachments]=await env.DB.batch<NotificationContact&{filename:string}>([
+   const [contacts,sender,attachments,readerRows]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string}>([
     env.DB.prepare(`${notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
     env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
     env.DB.prepare(`SELECT id,filename FROM media WHERE id IN (SELECT value FROM json_each(?))
      AND conversation_id=? AND project_id=? AND uploaded_by=? AND message_id IS NULL
      AND NOT EXISTS(SELECT 1 FROM conversation_note_media WHERE media_id=media.id) ORDER BY id`).bind(JSON.stringify(media),conversation.id,actor.projectId,actor.id),
+    env.DB.prepare(replyReadersSql).bind(...replyReadersParams(conversation.id,actor.projectId)),
    ])
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
-   const recipientIds=[...new Set([...recipients.map(recipient=>recipient.id),...(conversation.channel==='widget'?[conversation.contact_id]:[])])]
+   const readers=readerRows.results
+   const recipientIds=[...new Set([...recipients,...readers].map(recipient=>recipient.id))]
    if(!recipientIds.length)throw new ToolRefusal('recipient_unavailable')
    return {
-    state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
-    measure:recipientIds.length,content:[conversation.subject,content].join('\n'),hasAttachments:attachments.results.length>0,
+    state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,readers,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[`Reply on ${conversation.channel}`,content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
+     items:[`Reply on ${conversation.channel}`,...readers.map(reader=>`${reader.channel==='widget'?'Widget chat':'Customer portal'}: ${reader.label}`),
+      content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },
-  async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,subjectDigest}){
+  async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,readers,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
+   const audience=replyReadersGuard(readers)
    const result=await sendConversationMessage(env,actor,conversation,{
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:Number(args.revision),
     expectedLastMessageId:args.last_message_id as string|null,mediaIds:args.media_ids as string[]|undefined,
     requireAvailableRequester:true,
-    [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND mailbox_id IS ? AND channel=? AND subject IS ?)`,
-     args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject]},
+    [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND mailbox_id IS ? AND channel=? AND subject IS ?) AND ${audience.sql}`,
+     args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,
+      ...replyReadersParams(conversation.id,actor.projectId),audience.value]},
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
     [messageCommit]:messageId=>[agentOperation(env,authority,'conversation',conversation.id,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},

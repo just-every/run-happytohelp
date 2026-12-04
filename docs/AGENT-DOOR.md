@@ -85,8 +85,8 @@ ticket subject or article also carries the `sensitive` class. Replies with
 attachments always carry that class because attachment contents cannot be
 classified from the reply text. When policy requires approval, the tool returns
 a pending result with a link to the existing signed-in approval page. The page
-shows the reply, its mail recipients and attachments, or the article to publish.
-A change to the reply frontier, its reviewed mail recipients or the draft
+shows the reply, its email, widget and customer portal audience and attachments,
+or the article to publish. A change to the reply frontier, its reviewed audience or the draft
 requires a fresh call and approval. On success, the native records attribute
 the work to the agent, its sponsor and any approvers. Retrying the same
 arguments and key uses the saved outcome under current authority and policy.

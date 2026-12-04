@@ -2,7 +2,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {ToolRefusal,type ToolContext,type ToolDefinition,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
-import {actorFor,readClasses} from './read'
+import {actorFor,protectedText} from './read'
 import {replyAction} from './reply'
 import {publicationAction} from './publication'
 import type {Permission} from '../../modules/access/catalogue'
@@ -23,7 +23,7 @@ export interface ExternalAction<State> {
   counterparty:'known'|'public'
   measure:number
   summary:{target:{id:string;name:string};items:string[];recipients?:string[]}
-  content:string
+  content:readonly string[]
   hasAttachments?:boolean
  }>
  execute(actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority,state:State):Promise<Record<string,unknown>>
@@ -50,9 +50,9 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    if(completed){await action.target(actor,String(args.id));return [...completed]}
    const snapshot=await action.prepare(actor,args)
    prepared.set(args,snapshot)
-   const sensitive=snapshot.hasAttachments
+   const sensitive=snapshot.hasAttachments||snapshot.content.some(protectedText)
     ? [{class:'sensitive' as const,facts:{measure:1,kind:'protected-content'}}]
-    : readClasses(snapshot.content).filter(item=>item.class==='sensitive')
+    : []
    return [{class:'external',facts:{counterparty:snapshot.counterparty,measure:snapshot.measure}},
     ...sensitive]
   },

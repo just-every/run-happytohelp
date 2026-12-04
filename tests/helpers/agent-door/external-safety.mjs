@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {externalAudienceChecks} from './external-audience.mjs'
 
 const reply='happytohelp.conversations.reply',publish='happytohelp.articles.publish'
 const inbound='safety-inbound@example.test',sender='safety-support@example.test'
@@ -35,10 +36,12 @@ export async function externalSafetyJourney({app,native,owner,rpc,call,adopt}){
   await adopt({...autonomousPolicy(),rules:[{id:'all',class:'*',do:'autonomous'},{id:'hold-sensitive',class:'sensitive',do:'approval',approver:['sponsor'],wait:'PT1H'}]})
   for(const fixture of [
    {name:'protected subject',subject:'Synthetic case 321-54-6789'},
+   {name:'protected text at the start of the body',body:'321-54-6789 is the synthetic reference.'},
+   {name:'protected text at the start of a new line',body:'Synthetic reference follows.\n321-54-6789'},
    {name:'protected attachment filename',filename:'synthetic-321-54-6789.txt',bytes:'Ordinary shipping notes'},
    {name:'protected opaque attachment bytes',filename:'order.txt',bytes:'Synthetic case 321-54-6789'},
   ])await check(fixture.name,async()=>{
-   const {id}=await emailTicket(fixture.name.replaceAll(' ','-'),fixture.subject),args=await argsFor(id)
+   const {id}=await emailTicket(fixture.name.replaceAll(' ','-'),fixture.subject),args=await argsFor(id,fixture.body)
    if(fixture.filename){
     const {id:mediaId}=await app.ok(`/api/conversations/${id}/media`,{token:owner.token,method:'POST',raw:true,
      headers:{'Content-Type':'text/plain','X-Filename':fixture.filename},body:fixture.bytes})
@@ -92,6 +95,8 @@ export async function externalSafetyJourney({app,native,owner,rpc,call,adopt}){
    await native(management+`/contacts/${contact}/erase`,{body:{}})
    assert.ok((await rows()).every(row=>row.recipient===''&&row.subject===''))
   })
+
+  await externalAudienceChecks({app,native,owner,rpc,call,adopt,check,argsFor,widgetTicket,emailTicket,mail})
 
   for(const tool of [reply,publish])await check(`a newer signed policy stops ${tool} before it commits`,async()=>{
    await adopt()

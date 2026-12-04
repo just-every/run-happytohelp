@@ -38,7 +38,7 @@ export function publicationAction(env:Env):ExternalAction<Article>{
    const article=await target(actor,String(args.id))
    if(article.status!=='draft'||article.source_revision!==args.source_revision)throw new ToolRefusal('revision_conflict')
    if(!await connectedArticlePublic(env,actor.projectId,article.id))throw new ToolRefusal('article_not_public')
-   return {state:article,counterparty:'public',measure:1,content:[article.title,article.summary,article.content].join('\n'),
+   return {state:article,counterparty:'public',measure:1,content:[article.title,article.summary,article.content],
     summary:{target:{id:article.id,name:article.title},items:[`Public help article at /help/${actor.projectId}/${article.slug}`,article.summary,article.content].filter(item=>item.trim())}}
   },
   async execute(actor,_args,authority,article){

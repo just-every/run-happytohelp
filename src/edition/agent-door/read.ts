@@ -26,10 +26,9 @@ export function redacted<T>(input:T):T{
  if(input&&typeof input==='object')return Object.fromEntries(Object.entries(input).filter(([key])=>!/(?:token|secret|password|authorization|object_key|key_hash|session)/i.test(key)).map(([key,value])=>[key,redacted(value)])) as T
  return input
 }
+export const protectedText=(text:string)=>/\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/.test(text)
 export function readClasses(record:unknown):ClassAndFacts[]{
- const wire=JSON.stringify(record)
- const protectedContent=/\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/.test(wire)
- return protectedContent?[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[{class:'standard',facts:{measure:1}}]
+ return protectedText(JSON.stringify(record))?[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[{class:'standard',facts:{measure:1}}]
 }
 export async function conversationRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who)

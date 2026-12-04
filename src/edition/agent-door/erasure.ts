@@ -35,7 +35,8 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
    WHERE project_id=?1 AND tool='happytohelp.conversations.reply'
     AND json_extract(result_json,'$.notification_recipient_digest') IS NOT NULL
     AND (target_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)
-     OR EXISTS(SELECT 1 FROM json_each(result_json,'$.notification_recipient_ids') WHERE value=?2)
+     OR EXISTS(SELECT 1 FROM json_each(result_json,'$.notification_recipient_ids') WHERE value IN (
+      SELECT ?2 UNION SELECT contact_id FROM mailbox_contact_aliases WHERE project_id=?1 AND canonical_id=?2))
      OR json_type(result_json,'$.notification_recipient_ids') IS NULL)`).bind(projectId,contactId),
  ]
 }

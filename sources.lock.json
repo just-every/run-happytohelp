@@ -1645,7 +1645,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "967b6046e39e7b719952c0a527222b2c12fbc86fd29845fc018cc168c483742f",
+      "sha256": "e9539c47bb7d9a147dbd16026b9ccb84859ab6b2bd37394545f46131ba0fd24c",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -4625,11 +4625,11 @@
       "executable": false
     },
     "src/edition/agent-door/erasure.ts": {
-      "sha256": "74bd792f82bddf30cefd29fe34cd107740c3ac65662f43ef4ddca50e549cf002",
+      "sha256": "1d319ace27d63c35b976bff6472ccb692ecd772bb1fb64ec9b4abc0c71e07025",
       "executable": false
     },
     "src/edition/agent-door/external-tools.ts": {
-      "sha256": "8efeea8c27ff48bad2a8b99a16ea68b0cf54d4724528cc6f3a13310e8fb2795e",
+      "sha256": "ed573ddec2a76cc6808a726d10434429993363faa621cc8f32306308bec8101a",
       "executable": false
     },
     "src/edition/agent-door/import.ts": {
@@ -4665,15 +4665,19 @@
       "executable": false
     },
     "src/edition/agent-door/publication.ts": {
-      "sha256": "3ef1c8c481386d3d5451e2580082a52d485b8da6ef8a0dfe4a142011bfdf7e29",
+      "sha256": "b5ecad7d61b41185dccd0be9a061c1a92179491f8ebed30eb6e860e3713b9b23",
       "executable": false
     },
     "src/edition/agent-door/read.ts": {
-      "sha256": "f48918a0cd9ad71489e9c8b2649621fd4de3d7f4a5c17d435f6f8a4651add3ba",
+      "sha256": "2f500f5fdef260a4710fd134902504ee4966989e30447852085f5dd1ef94b8ee",
+      "executable": false
+    },
+    "src/edition/agent-door/reply-audience.ts": {
+      "sha256": "5e6b080ed8ceced27e59ca883f237467632312df6b70aec30f67b816c6b16545",
       "executable": false
     },
     "src/edition/agent-door/reply.ts": {
-      "sha256": "94c97e734c8759f85f75c55ebdde155880cbf870b0e8ed403ffadc5c46e3cf00",
+      "sha256": "75b9620484630ec77cd28166530281ac4c73e9ef4c41ef729873eb28636b9361",
       "executable": false
     },
     "src/edition/agent-door/resources.ts": {
@@ -7252,6 +7256,10 @@
       "sha256": "ae6e52f57f4ea52914d3e7476158268d8dc4c063f3bb7983a66852c2ef9a34e0",
       "executable": false
     },
+    "src/modules/integrations/business-reply-mail.ts": {
+      "sha256": "80f382a8be972f5840d80ac396fb097f99c81ae7862064c26e58325ba40c7657",
+      "executable": false
+    },
     "src/modules/integrations/closed-ticket-mail.ts": {
       "sha256": "ceeaae332f4b7967524eae85924e9e0883dfc65945a9dd1baa57494387e4f114",
       "executable": false
@@ -7329,7 +7337,7 @@
       "executable": false
     },
     "src/modules/integrations/email.ts": {
-      "sha256": "16685ef3ace8da95db0e858e9aa743cbebb9bd5aab1fecfc36c857932721bf7e",
+      "sha256": "0ac7588b898ed559a7f440ed9d20046771bf891948c2ee8448f72f9509f418c5",
       "executable": false
     },
     "src/modules/integrations/github-discovery.ts": {
@@ -7581,7 +7589,7 @@
       "executable": false
     },
     "src/modules/integrations/notifications.ts": {
-      "sha256": "b09b6194ba1445f35031466453f59d8a425b8996d227cd5b7c3aba1bfd2d823a",
+      "sha256": "a006fbafaae8dac4db2d4dd7e6bdc92cce8034065c0a419c4f5744707e2a4959",
       "executable": false
     },
     "src/modules/integrations/operator-activity.ts": {
@@ -7949,7 +7957,7 @@
       "executable": false
     },
     "src/modules/knowledge/mail-door.ts": {
-      "sha256": "28c58af0a7ebc2ab862e7fb4d3c10fbb01b9fcc87454226e3746af6303986dad",
+      "sha256": "4555626161cdaead6ed46835e4ea4ce53de0fd0428f712d9b681a36fe85c8bc7",
       "executable": false
     },
     "src/modules/knowledge/management-guard.ts": {
@@ -16812,8 +16820,12 @@
       "sha256": "4689233d493b8e8accb14195c7940e57ad3635370f92438b76f71fa5a34d2b1e",
       "executable": false
     },
+    "tests/helpers/agent-door/external-audience.mjs": {
+      "sha256": "6b275a26b849772639d551c46a29b49182b8fdba255a1c9276b230560deff9a5",
+      "executable": false
+    },
     "tests/helpers/agent-door/external-safety.mjs": {
-      "sha256": "33513666d93d691c536f0944fb99f2fce816eb5f26123ebf2a8c8d4cbc179988",
+      "sha256": "f1793c949cb3cedfad3560f85c73689d98c2fbbbbd88fbb0ee4b0f0901d0769b",
       "executable": false
     },
     "tests/helpers/agent-door/external-surface-journey.json": {

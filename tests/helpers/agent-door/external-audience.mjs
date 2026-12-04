@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {heldReplyErasure} from './held-reply-erasure.mjs'
 
 const reply='happytohelp.conversations.reply'
 const quote=value=>"'"+value.replaceAll("'","''")+"'"
@@ -53,6 +54,8 @@ export async function externalAudienceChecks({app,native,owner,rpc,call,adopt,ch
   assert.equal((await app.ok(path,{token})).messages.length,2)
   assert.equal(mail().length,before)
  })
+
+ await heldReplyErasure({app,native,owner,rpc,call,check,argsFor,emailTicket,mail})
 
  await adopt()
  await check('erasure follows a mailbox alias to its original admitted recipient',async()=>{

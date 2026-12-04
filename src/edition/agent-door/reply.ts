@@ -56,7 +56,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    if(!content.trim()&&!media.length)throw new ToolRefusal('invalid_arguments')
    if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
    if(conversation.status_category==='closed')throw new ToolRefusal('ticket_closed_followup_required')
-   const [contacts,sender,attachments,readerRows]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string}>([
+   const [contacts,sender,attachments,readerRows]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
     env.DB.prepare(`${notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
     env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
     env.DB.prepare(`SELECT id,filename FROM media WHERE id IN (SELECT value FROM json_each(?))
@@ -70,12 +70,20 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    // Match the positional mail delivery keys before adding other readers.
    const recipientIds=[...new Set([...recipients,...readers].map(recipient=>recipient.id))]
    if(!recipientIds.length)throw new ToolRefusal('recipient_unavailable')
+   const readerIds=new Set(readers.map(reader=>reader.id))
+   const names=new Map(contacts.results.map(contact=>[contact.id,contact.name?.trim()||'Customer']))
+   const mailOnly=recipients.filter(recipient=>!readerIds.has(recipient.id))
+   // Keep a native contact reference for every recipient before an approval sends anything.
+   const audience=[
+    ...readers.map(({channel,label,id})=>`${channel==='widget'?'Widget chat':'Customer portal'}: ${label} (${id})`),
+    ...mailOnly.map(({id})=>`Email recipient: ${names.get(id)} (${id})`),
+   ]
    return {
     state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,readers,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[conversation.channel==='email'?'Email ticket':'Widget ticket',...readers.map(reader=>`${reader.channel==='widget'?'Widget chat':'Customer portal'}: ${reader.label}`),
+     items:[conversation.channel==='email'?'Email ticket':'Widget ticket',...audience,
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },

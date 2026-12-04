@@ -2061,7 +2061,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "e889ac411176978dab91ef12fab0c53cb944d964aaeb7d4844b9ede795ed9611",
+      "sha256": "b14a9c4e19024c2aee6f9aa3ea4248d45e7530aab84cef6c13eb7c91d7606179",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2093,7 +2093,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "2780b7a27643cb46fe15baefef6c337235b0c8c88f2f5158d88fce43afbeffaa",
+      "sha256": "bcac784198644f8febbe43a8cf4b40ce91b18672f28cc1db8ea403ce549e63d1",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -2982,6 +2982,10 @@
     },
     "migrations/354_owner_mailboxes.sql": {
       "sha256": "cad82a114ace59d73bb94ffe1d4bac61c3e689faf2a30a9e33ffc87cfc361462",
+      "executable": false
+    },
+    "migrations/355_agent_reply_approval_erasure.sql": {
+      "sha256": "67062f290e3be209295ba7ee63fc60cf11436d29e338d2de67e89d2bb4799885",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -4625,7 +4629,7 @@
       "executable": false
     },
     "src/edition/agent-door/erasure.ts": {
-      "sha256": "7ec8c12d7a4b8a47c5c84cb97d6ba40a7b982874a39264a478d9ff83d7bdacce",
+      "sha256": "63d0beb1f79c814130e9b9a869d8aa28778d9bcf0b3109eba36fd5f922eb0b82",
       "executable": false
     },
     "src/edition/agent-door/external-tools.ts": {
@@ -4673,15 +4677,15 @@
       "executable": false
     },
     "src/edition/agent-door/reply-audience.ts": {
-      "sha256": "e5633b149f3eae071c63c1c077bfb56a90fcd8a11e224562df00d61f9fe5e469",
+      "sha256": "ca7993460998f0772673b6f948fc4e0435bc72847a50d3bcf1a30feb3ed1467e",
       "executable": false
     },
     "src/edition/agent-door/reply-erasure.ts": {
-      "sha256": "f330289601e283b64a42cc3a022fed2ff9330d708da1be6872e59494608703b5",
+      "sha256": "a272b3236b75c63b5e46c100fe8b7d7feb6a9ec1d2c8f514eeba43b4a0ee8f33",
       "executable": false
     },
     "src/edition/agent-door/reply.ts": {
-      "sha256": "f8c3c1d1836cdf7242351d93fcce752bbedd352d8eca6e66ce0b4311f1b36770",
+      "sha256": "16d87aab7b1866efe9048b0e2a14e7688959a99adf8e4572eb3835162a2df490",
       "executable": false
     },
     "src/edition/agent-door/resources.ts": {
@@ -16825,7 +16829,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/external-audience.mjs": {
-      "sha256": "9429b9fc9c65834ea5194640f703811287bd377499f7e2cdda596a8d2af0bb0a",
+      "sha256": "064452df52046eef609c563b4ca5f2b035f424a40a44e2cd953f94ebc0d13b5d",
       "executable": false
     },
     "tests/helpers/agent-door/external-safety.mjs": {
@@ -16838,6 +16842,10 @@
     },
     "tests/helpers/agent-door/feedback.mjs": {
       "sha256": "7c2b8dddfc89a38f61258a6b3c60b8bb67970002543316d65b2ed76778639420",
+      "executable": false
+    },
+    "tests/helpers/agent-door/held-reply-erasure.mjs": {
+      "sha256": "e46a4389d927831748bd64472862cdabea49881df0a8983c0c05af10ab8f0444",
       "executable": false
     },
     "tests/helpers/agent-door/import-door-binding.mjs": {

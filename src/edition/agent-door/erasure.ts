@@ -1,7 +1,7 @@
 import {agentErasureStatements,checkAgentArtifacts,operatorPolicyRefs} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import type {Env} from '../../platform/env'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
-import {historicalReplyAddresses,replyErasureStatements} from './reply-erasure'
+import {heldReplyErasureRefs,historicalReplyAddresses,replyErasureStatements} from './reply-erasure'
 /**
  * The agent door keeps its own copies of people and customer records: native attribution
  * (h2h_agent_operations) and Base's agents, audit, events, approvals, reviews and saved
@@ -19,8 +19,10 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  const contact=await env.DB.prepare('SELECT email,external_id FROM contacts WHERE project_id=? AND id=?').bind(projectId,contactId).first<{email:string|null;external_id:string|null}>()
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
  const operations=(await env.DB.prepare("SELECT id FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<{id:string}>()).results
- const historical=await historicalReplyAddresses(env.DB,projectId,contactId)
- const values=[contactId,...new Set([...emails,...historical,...(contact?.email?[contact.email]:[])]),...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operations.map(row=>row.id)]
+ const [historical,heldRefs]=await Promise.all([
+  historicalReplyAddresses(env.DB,projectId,contactId),heldReplyErasureRefs(env.DB,projectId,contactId),
+ ])
+ const values=[...new Set([...heldRefs,...emails,...historical,...(contact?.email?[contact.email]:[])]),...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operations.map(row=>row.id)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
   tombstone:{erasure_id:erasureId,at:new Date(now).toISOString()},

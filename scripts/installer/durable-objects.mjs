@@ -1,8 +1,8 @@
 import {createHash} from 'node:crypto';
 import {readdir} from 'node:fs/promises';
 import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {fileRecords} from '@runeditrun/rer/modules/portability/files';
+import {readStoppedSqlite} from './stopped-sqlite.mjs';
 
 // rer export carries Durable Object storage as a D1 table, so it travels inside the
 // archive's schema, content hash and erasure fences. Workerd keeps each namespace's
@@ -27,12 +27,11 @@ export async function readDurableObjects(root){
   for(const directory of directories.filter(entry=>entry.isDirectory()&&entry.name.endsWith(`-${className}`))){
    for(const file of (await readdir(join(base,directory.name))).filter(name=>name.endsWith('.sqlite')).sort()){
     instances++;
-    const db=new DatabaseSync(join(base,directory.name,file),{readOnly:true});
-    try{
+    await readStoppedSqlite(join(base,directory.name,file),db=>{
      const tables=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map(row=>row.name).filter(name=>!INTERNAL.has(name));
      for(const table of tables)for(const row of db.prepare(`SELECT * FROM "${table.replaceAll('"','""')}"`).all())
       records.push({instance:file.slice(0,-'.sqlite'.length),table,row:Object.fromEntries(Object.entries(row).map(([key,value])=>[key,cell(value)]))});
-    }finally{db.close();}
+    });
    }
   }
   records.sort((a,b)=>canonical(a)<canonical(b)?-1:1);

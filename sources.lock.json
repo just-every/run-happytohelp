@@ -4101,7 +4101,7 @@
       "executable": false
     },
     "scripts/installer/durable-objects.mjs": {
-      "sha256": "0c5c8609fe104f2be9671885ba88cebaef24d632327e0ee09ed71a364f8f782f",
+      "sha256": "10417a2582c68522302f915a589197f7cf2fdae5ccb8650962d6283e8a5f1bb4",
       "executable": false
     },
     "scripts/installer/email-archive-policy.mjs": {
@@ -4226,6 +4226,10 @@
     },
     "scripts/installer/sql-trigger-order.mjs": {
       "sha256": "890758219153cc3fe76355af139f944cb050b811e59780f975c39edb65fc08aa",
+      "executable": false
+    },
+    "scripts/installer/stopped-sqlite.mjs": {
+      "sha256": "37fbc00c84841ec6ab8c9762bc0d46b5db43f7d1a0992cd3f89c20e6d91e85a6",
       "executable": false
     },
     "scripts/installer/support-channel-archive.mjs": {

@@ -12873,7 +12873,7 @@
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-composer.scss": {
-      "sha256": "43fcbfffbf0a5f70572651297277d4812dcbc59aee1f5e7d0f5a23f2041684c7",
+      "sha256": "8af8d5a9601e518d001305c09b4fa450fc898240541cd70d8486e3c0696a106c",
       "executable": false
     },
     "src/ui/dashboard/styles/layouts/_conversation-delegation-results.scss": {

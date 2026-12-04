@@ -2989,11 +2989,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "34e7b9d315feb951240a3a3cdb96546c724acd7b9f64f8eb116cac8b1b5084b7",
+      "sha256": "419ec0440f1f6c7dd49ab20861aece6e4849b0868b5b15cfe2aaa7f5830d0edf",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "e304399b49623afa7314a1ed583f844e5d3f311a026952c075cfba8e0734ea9c",
+      "sha256": "94043a509985318888057bf3b11a585c0f72a1a9df051943e9ea6b678fe507f7",
       "executable": false
     },
     "public/fonts/fonts.css": {

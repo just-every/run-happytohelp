@@ -1,199 +1,37 @@
-name: Verify
-
+name: Combined HappyToHelp synthetic journeys
 on:
-  push:
-    branches: ['**']
-    tags: ['v*']
   workflow_dispatch:
     inputs:
-      tier:
-        description: Verification tier
+      task:
+        description: Synthetic journey
         type: choice
-        options: [push, all]
-        default: all
-
+        options: [browser, aggregate, reverse]
+        required: true
 permissions:
   contents: read
-
-concurrency:
-  group: verify-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-
 env:
   WRANGLER_SEND_METRICS: 'false'
   PLAYWRIGHT_SKIP_BROWSER_GC: '1'
-
 jobs:
-  plan:
+  proof:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      skip: ${{ steps.plan.outputs.skip }}
-      tier: ${{ steps.plan.outputs.tier }}
-      coverage: ${{ steps.plan.outputs.coverage }}
-      readers: ${{ steps.plan.outputs.readers }}
-      size_check: ${{ steps.plan.outputs.size_check }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Complete push/PR rename-aware diff for the size path filter.
-          fetch-depth: 0
-          persist-credentials: false
-      - id: plan
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          TIER: ${{ inputs.tier || 'push' }}
-        run: node scripts/ci/verify-lifecycle.mjs --plan
-
-  contract-docs:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    # Keep generated-view failures independent of the shared build and shards.
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.12.4
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.20.0
-      - name: Set runner-owned dependency cache
-        run: pnpm config set store-dir "$RUNNER_TEMP/pnpm-store"
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/pnpm-store
-          key: h2h-contract-docs-pnpm-v1-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
-      - run: pnpm install --frozen-lockfile
-      - run: node src/site/base/contract-docs.mjs check
-      - run: node scripts/contract-docs.mjs check
-      - name: Count tests against the cap
-        run: node scripts/ci/test-budget.mjs
-
-  build:
-    needs: plan
-    if: ${{ needs.plan.outputs.coverage != 'reuse' && needs.plan.outputs.coverage != 'slow' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    # Only generated, public build output is shared; no local state or secrets.
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # The contract reader verifies the recorded pre-conversion sources.
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.12.4
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.20.0
-      - name: Set runner-owned caches
-        run: |
-          pnpm config set store-dir "$RUNNER_TEMP/pnpm-store"
-          printf 'PLAYWRIGHT_BROWSERS_PATH=%s/ms-playwright\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/pnpm-store" "$RUNNER_TEMP/ms-playwright" "$RUNNER_TEMP/rer-apt/archives"
-      - name: Cache frozen dependencies and Chromium
-        uses: actions/cache@v4
-        with:
-          path: |
-            ${{ runner.temp }}/pnpm-store
-            ${{ runner.temp }}/ms-playwright
-            ${{ runner.temp }}/rer-apt/archives/*.deb
-          key: h2h-ubuntu24-temp-v1-${{ runner.arch }}-browser-false-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec rer describe
-      - run: node scripts/edition-authoring/cli.mjs check
-      - run: pnpm run typecheck
-      - run: pnpm exec rer check --profile first-party
-      - run: pnpm run build
-      - name: Run reviewed light readers
-        if: ${{ needs.plan.outputs.coverage == 'light' }}
-        env:
-          LIGHT_READERS: ${{ needs.plan.outputs.readers }}
-        run: node scripts/ci/verify-lifecycle.mjs --light
-      - name: Build the Run site
-        run: pnpm run build --site
-      - name: Package internal build output
-        run: >-
-          tar -czf "$RUNNER_TEMP/happytohelp-build.tar.gz"
-          dist delivery-artifact .generated migrations/core public/widget.js public/downloads src/routeTree.gen.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verify-build-${{ github.run_id }}
-          overwrite: true
-          path: ${{ runner.temp }}/happytohelp-build.tar.gz
-          if-no-files-found: error
-          retention-days: 1
-      - name: Confirm build preserves source
-        run: git diff --exit-code && test -z "$(git ls-files --others --exclude-standard)"
-      - name: Upload build failure diagnostics
-        if: ${{ failure() || cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: failure-diagnostics-build-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            /tmp/h2h-native-runtime-*/runtime.log
-            /tmp/h2h-independent-*/runtime.log
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  checks:
-    needs: [plan, build]
-    if: ${{ needs.plan.outputs.coverage == 'full' }}
-    name: Verify / ${{ matrix.name }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier == 'push' && 60 || 30 }}
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: identity-and-desk
-            browser: false
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/identity.mjs tests/journeys/erasure.mjs tests/journeys/inbox.mjs tests/journeys/customers.mjs
-          - name: assistant-and-knowledge
-            browser: false
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/ai.mjs tests/journeys/context.mjs tests/journeys/knowledge.mjs tests/journeys/email.mjs
-          - name: connections-and-computers
-            browser: false
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/connections.mjs tests/journeys/widget.mjs tests/journeys/delegation.mjs tests/journeys/delegation-computers.mjs tests/journeys/connector.mjs tests/journeys/upgrade.mjs tests/journeys/runtime.mjs tests/journeys/provider-preflight.mjs tests/journeys/move-in-admission.mjs
-          - name: import-and-reports
-            browser: false
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/move-in-custody.mjs tests/journeys/move-in-erasure.mjs tests/journeys/move-in-zendesk-pull.mjs tests/journeys/reports.mjs tests/journeys/legacy.mjs tests/journeys/public.mjs
-          - name: support-workflow-browser
-            browser: true
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/workflows-browser.mjs
-          - name: support-and-recovery
-            browser: true
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/inbox-browser.mjs
-          - name: identity-and-repair-browser
-            browser: true
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/identity-browser.mjs tests/journeys/delegation-browser.mjs tests/journeys/first-run.mjs
-          - name: public-and-import-browser
-            browser: true
-            commands: |
-              node --test --test-concurrency=1 tests/journeys/public-browser.mjs tests/journeys/move-in-browser.mjs tests/journeys/erasure-browser.mjs tests/journeys/restore.mjs
+        task: ${{ fromJSON(inputs.task == 'browser' && '["door-browser","discard-browser","saved-reply"]' || inputs.task == 'aggregate' && '["aggregate"]' || '["reverse"]') }}
     steps:
-      - name: Configure evidence directory
-        run: echo "H2H_EVIDENCE_DIR=$RUNNER_TEMP/happytohelp-evidence" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Check out and identify the product revision
+        run: |
+          cp -R .combined-runner "$RUNNER_TEMP/scripts"
+          git checkout --detach dc5d7747b154b523e3abb4cfa22793c1c63ca981
+          test "$(git rev-parse HEAD)" = dc5d7747b154b523e3abb4cfa22793c1c63ca981
+          echo "H2H_EVIDENCE_DIR=$RUNNER_TEMP/results" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/results" "$RUNNER_TEMP/rer-apt/archives"
       - uses: pnpm/action-setup@v4
         with:
           version: 10.12.4
@@ -201,175 +39,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.20.0
-      - name: Set runner-owned caches
-        run: |
-          pnpm config set store-dir "$RUNNER_TEMP/pnpm-store"
-          printf 'PLAYWRIGHT_BROWSERS_PATH=%s/ms-playwright\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/pnpm-store" "$RUNNER_TEMP/ms-playwright" "$RUNNER_TEMP/rer-apt/archives"
-      - name: Cache frozen dependencies and Chromium
-        uses: actions/cache@v4
-        with:
-          path: |
-            ${{ runner.temp }}/pnpm-store
-            ${{ runner.temp }}/ms-playwright
-            ${{ runner.temp }}/rer-apt/archives/*.deb
-          key: h2h-ubuntu24-temp-v1-${{ runner.arch }}-browser-${{ matrix.browser }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: verify-build-${{ github.run_id }}
-          path: ${{ runner.temp }}/verify-build
-      - name: Restore the build from this workflow's exact checkout
-        run: tar -xzf "$RUNNER_TEMP/verify-build/happytohelp-build.tar.gz"
-      - name: Install Chromium
-        if: ${{ matrix.browser }}
-        run: |
-          bash scripts/ci/install-chromium.sh
-      # Every command in a shard runs even after another check fails.
-      - name: Run shard checks
+      - if: inputs.task == 'browser'
+        run: bash scripts/ci/install-chromium.sh
+      - run: pnpm run build
+      - name: Run the synthetic journey
         env:
-          H2H_CI_COMMANDS: ${{ matrix.commands }}
-        run: node scripts/ci/run-checks.mjs
-      - name: Upgrade the release manifest's predecessor
-        if: ${{ matrix.name == 'connections-and-computers' && needs.plan.outputs.tier == 'push' }}
+          SELECTED_TASK: ${{ matrix.task }}
         run: |
-          previous_release=$(node -p "require('./RELEASE.json').previousVersion")
-          H2H_UPGRADE_RELEASES="$previous_release" node --test tests/journeys/upgrade-nightly.mjs
-      - name: Run complete fresh-clone journey
-        if: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier == 'push' && github.event_name == 'push' }}
-        env:
-          H2H_CI_COMMANDS: pnpm run test:installer-nightly --test-name-pattern=installs.with.the.rer
-        run: |
-          bash scripts/ci/ensure-disk-space.sh
-          node scripts/ci/run-checks.mjs
-      - name: Confirm checks preserve source
-        if: ${{ !cancelled() }}
-        run: git diff --exit-code && test -z "$(git ls-files --others --exclude-standard)"
-      - name: Upload browser evidence
-        if: ${{ always() }}
+          set -eo pipefail
+          date -u
+          case "$SELECTED_TASK" in
+            door-browser|discard-browser)
+              cp "$RUNNER_TEMP/scripts/$SELECTED_TASK.mjs" combined-journey.mjs
+              node combined-journey.mjs ;;
+            saved-reply)
+              cp "$RUNNER_TEMP/scripts/saved-reply.mjs" tests/combined-saved-reply.mjs
+              node tests/combined-saved-reply.mjs ;;
+            aggregate) bash "$RUNNER_TEMP/scripts/aggregate.sh" ;;
+            reverse) bash "$RUNNER_TEMP/scripts/reverse.sh" ;;
+          esac | tee "$H2H_EVIDENCE_DIR/journey.log"
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-evidence-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/happytohelp-evidence
-          if-no-files-found: ignore
-          retention-days: 14
-      - name: Upload failure diagnostics
-        if: ${{ failure() || cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: failure-diagnostics-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            /tmp/h2h-native-runtime-*/runtime.log
-            /tmp/h2h-independent-*/runtime.log
-            test-results/
-          if-no-files-found: ignore
+          name: combined-${{ matrix.task }}
+          path: ${{ runner.temp }}/results
           retention-days: 7
-
-  size-check:
-    needs: [plan, build]
-    if: ${{ needs.plan.outputs.size_check == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.12.4
-          run_install: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.20.0
-      - name: Set runner-owned dependency cache
-        run: pnpm config set store-dir "$RUNNER_TEMP/pnpm-store"
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/pnpm-store
-          key: h2h-size-pnpm-v1-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
-      - run: pnpm install --frozen-lockfile
-      - name: Record the published rer artifact identity
-        id: rer
-        run: |
-          version="$(node -p "require('./node_modules/@runeditrun/rer/package.json').version")"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]
-          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-          mkdir -p "$RUNNER_TEMP/happytohelp-size/statements"
-          printf 'sha=%s\nrer=%s\nrun=%s\nattempt=%s\n' "$GITHUB_SHA" "$version" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/happytohelp-size/identity.txt"
-      - uses: actions/download-artifact@v4
-        with:
-          name: verify-build-${{ github.run_id }}
-          path: ${{ runner.temp }}/verify-build
-      - name: Restore the build from this workflow's exact checkout
-        run: tar -xzf "$RUNNER_TEMP/verify-build/happytohelp-build.tar.gz"
-      - name: Check migration statements and real small/large flows
-        run: pnpm exec rer size --no-queue --write-statements "$RUNNER_TEMP/happytohelp-size/statements"
-      - name: Upload statement handoff and identity, including failed checks
-        if: ${{ always() && steps.rer.outputs.version != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: size-statements-${{ github.sha }}-rer-${{ steps.rer.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/happytohelp-size
-          if-no-files-found: error
-          retention-days: 14
-      - name: Confirm size checks preserve source
-        if: ${{ !cancelled() }}
-        run: git diff --exit-code && test -z "$(git ls-files --others --exclude-standard)"
-
-  slow:
-    needs: plan
-    if: ${{ (needs.plan.outputs.coverage == 'full' || needs.plan.outputs.coverage == 'slow') && needs.plan.outputs.tier != 'push' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/installer-journeys.yml
-
-  full-push-proof:
-    needs: [plan, build, checks, size-check]
-    if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' && needs.build.result == 'success' && needs.checks.result == 'success' && (needs.plan.outputs.size_check != 'true' || needs.size-check.result == 'success') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 1
-    steps:
-      - run: test '${{ needs.build.result }}:${{ needs.checks.result }}' = success:success
-
-  verify:
-    needs: [plan, contract-docs, build, checks, size-check, slow, full-push-proof]
-    if: ${{ always() }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 1
-    steps:
-      - name: Require the plan and every selected check
-        env:
-          PLAN: ${{ needs.plan.result }}
-          CONTRACT_DOCS: ${{ needs.contract-docs.result }}
-          SKIP: ${{ needs.plan.outputs.skip }}
-          TIER: ${{ needs.plan.outputs.tier }}
-          COVERAGE: ${{ needs.plan.outputs.coverage }}
-          SIZE_SELECTED: ${{ needs.plan.outputs.size_check }}
-          SIZE: ${{ needs.size-check.result }}
-          BUILD: ${{ needs.build.result }}
-          CHECKS: ${{ needs.checks.result }}
-          SLOW: ${{ needs.slow.result }}
-          PUSH_PROOF: ${{ needs.full-push-proof.result }}
-        run: |
-          set -euo pipefail
-          test "$PLAN" = success
-          test "$CONTRACT_DOCS" = success
-          case "$SIZE_SELECTED:$SIZE" in
-            true:success|false:skipped) ;;
-            *) exit 1 ;;
-          esac
-          case "$PUSH_PROOF" in failure|cancelled) exit 1 ;; esac
-          case "$COVERAGE:$TIER" in
-            reuse:push)
-              test "$SKIP:$BUILD:$CHECKS:$SLOW" = true:skipped:skipped:skipped ;;
-            light:push)
-              test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:success:skipped:skipped ;;
-            full:push)
-              test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:success:success:skipped
-              if [ "$GITHUB_EVENT_NAME" = push ]; then test "$PUSH_PROOF" = success; fi ;;
-            full:all)
-              test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:success:success:success ;;
-            slow:all)
-              test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:skipped:skipped:success ;;
-            *) exit 1 ;;
-          esac

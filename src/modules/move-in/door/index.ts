@@ -6,7 +6,7 @@ import {createImportDoorHandler} from '../../import-kit/src/door/index'
 import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase} from './authority'
 import {nativeTargetsFor} from '../targets'
 import {doorVendor,importDoorSource,type DoorVendor} from './source'
-import {LIMITS} from '../types'
+import {LIMITS,RECORD_LIMITS} from '../types'
 import type {D1Sql} from '../../import-kit/src/d1/types'
 import {doorBody,discardUnreadRequest} from './request-body'
 import {protectPlan} from './publication'
@@ -23,7 +23,7 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  const native=ownerPredicate(claim,binding),database=authorizedDatabase(env.DB,native,()=>extra)
  const selected:{vendor?:DoorVendor;reader?:ReturnType<typeof importDoorSource>}={}
  const targets=nativeTargetsFor(binding.owner_id)
- const handler=createImportDoorHandler({database,targets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:LIMITS.recordBytes},
+ const handler=createImportDoorHandler({database,targets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes},
   async source(namespace){
    if(!doorVendor(namespace))return null
    const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,namespace,()=>{prepared=true;extra.push(freshIndex)})

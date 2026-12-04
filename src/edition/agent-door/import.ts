@@ -3,6 +3,7 @@ import {agentImportAccess,agentImportScope,assertAgentImportTarget,reviewedAgent
 import {doorVendor} from '../../modules/move-in/door/source'
 import {ToolRefusal,type ClassAndFacts,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {uploadTransportTool} from '../../modules/move-in/door/upload-policy'
+import {agentDiscard,agentReviews} from '../../modules/move-in/door/agent-discard'
 
 const definitions={
  plan:{title:'Preview a private import',class:'sensitive',input:'uploadId'},
@@ -44,5 +45,25 @@ export function importTools(env:Env):ToolDefinition[]{
    }
   }
  })
- return [...actions,uploadTransportTool(env)]
+ return [...actions,...reviewTools(env),uploadTransportTool(env)]
+}
+
+/** Reviews nobody approved, and their discard. A discard writes nothing to the
+ * workspace: it removes a never-applied review and its private source custody. */
+function reviewTools(env:Env):ToolDefinition[]{
+ const vendor={enum:['zendesk','helpscout']},id={type:'string',minLength:1,maxLength:256}
+ const valid=(args:Record<string,unknown>)=>{const value=String(args.vendor);if(!doorVendor(value))throw new ToolRefusal('invalid_arguments');return value}
+ return [{
+  name:'happytohelp.import.reviews',title:'List import reviews nobody approved',description:'List import reviews nobody approved in the Business-linked workspace: this agent\'s never-applied plans and your own Ready uploads under Your imports.',scope:agentImportScope,
+  readOnly:true,inputSchema:{type:'object',properties:{vendor},required:['vendor'],additionalProperties:false},outputSchema:{type:'object'},classes:['standard'],clauses:['MOVE-IN-001','MIGRATION-001'],
+  async classify(args,ctx){await agentImportAccess(env,ctx);valid(args);return [{class:'standard',facts:{measure:1}}]},
+  async summary(args){return {items:[String(args.vendor)]}},
+  async run(args,ctx){return {result:await agentReviews(env,ctx,valid(args))}}
+ },{
+  name:'happytohelp.import.discard',title:'Discard an import review nobody approved',description:'Discard an import review nobody approved, by the id the reviews list gives. Nothing is written to the workspace; the review and its private source files go.',scope:agentImportScope,
+  readOnly:false,inputSchema:{type:'object',properties:{vendor,id},required:['vendor','id'],additionalProperties:false},outputSchema:{type:'object'},classes:['standard'],clauses:['MOVE-IN-001','MIGRATION-001'],
+  async classify(args,ctx,completed){await agentImportAccess(env,ctx);valid(args);if(completed)return [...completed];return [{class:'standard',facts:{measure:1}}]},
+  async summary(args){return {items:[String(args.vendor),String(args.id)]}},
+  async run(args,ctx){return {result:await agentDiscard(env,ctx,valid(args),String(args.id))}}
+ }]
 }

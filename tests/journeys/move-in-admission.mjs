@@ -40,6 +40,11 @@ await test('move Lantern Wharf from its Zendesk account and Help Center files, r
  await phases([zendeskStaffJourney,lanternWharfJourney])
 })
 
+await test('move in through several packed files, discard an unwanted review without workspace effects and review the file again',{timeout:480_000},async()=>{
+ const {packedMoveAndDiscardJourney}=await import('../move-in/discard-review.mjs')
+ await packedMoveAndDiscardJourney()
+})
+
 await test('pack complete Zendesk API pages in source thread order and refuse missing or repeated list pages',async()=>{
  const {paginatedZendeskFiles}=await import('../move-in/zendesk-packing.mjs')
  await paginatedZendeskFiles()

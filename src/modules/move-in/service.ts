@@ -7,7 +7,7 @@ import { archiveChunk } from './readers/archive'
 import { parseFile,indexFile,type RecordPosition } from './readers/records'
 import { assertAuthority } from './context'
 import {approveReview,advanceBatch} from './batches'
-import { LIMITS,runLimits,type Run } from './types'
+import { LIMITS,RECORD_LIMITS,type Run } from './types'
 import {failRun,getRun,getWorkRun,objectKey,touchRun,updateRun} from './run-store'
 import {preparePlan} from './plan'
 import {notifyPull} from './zendesk-source/notify'
@@ -22,7 +22,7 @@ async function unpack(env:Env,run:Run){const original=await env.FILES.get(run.ob
 async function parsedStatements(env:Env,run:Run,file:{key:string;name:string;sha256:string;index:RecordPosition[]}){
  const object=await env.FILES.get(file.key);if(!object)throw new Error('source_file_missing');const bytes=new Uint8Array(await object.arrayBuffer());if(sha256(bytes)!==file.sha256)throw new Error('source_file_changed')
  const statements:D1PreparedStatement[]=[],diagnostics=JSON.parse(run.diagnostics_json);let consumed=0
- for(const item of parseFile({name:file.name,bytes},run.vendor,run.cursor,LIMITS.parseBatch,file.index,runLimits(run).recordBytes)){consumed++;if(item.diagnostic)diagnostics.push(item.record?item.diagnostic:{...item.diagnostic,kind:'invalid-record'});if(item.record)statements.push(env.DB.prepare('INSERT INTO move_in_records(run_id,ordinal,record_json,serialized) VALUES(?,?,?,?)').bind(run.id,run.parsed_total+statements.length,JSON.stringify(item.record),item.serialized))}
+ for(const item of parseFile({name:file.name,bytes},run.vendor,run.cursor,LIMITS.parseBatch,file.index,RECORD_LIMITS.recordBytes)){consumed++;if(item.diagnostic)diagnostics.push(item.record?item.diagnostic:{...item.diagnostic,kind:'invalid-record'});if(item.record)statements.push(env.DB.prepare('INSERT INTO move_in_records(run_id,ordinal,record_json,serialized) VALUES(?,?,?,?)').bind(run.id,run.parsed_total+statements.length,JSON.stringify(item.record),item.serialized))}
  return {statements,diagnostics,consumed}
 }
 async function parseChunk(env:Env,run:Run){const files=JSON.parse(run.files_json),file=files[run.file_index];if(!file){await updateRun(env,run,{state:'planning',cursor:0});return}

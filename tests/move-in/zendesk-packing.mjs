@@ -25,6 +25,13 @@ export async function paginatedZendeskFiles(){
   const [wrapped]=await pack([ticket,...parts])
   assert.deepEqual(wrapped.ticket.comments.map(c=>c.id),[1,2])
   assert.equal(wrapped.ticket._offline.comments_complete,true)
+  // Ticket pages side-load their groups and organizations once each, for a grant that cannot list them.
+  const group={id:77,name:'synthetic-group',is_public:true},sided=[1,2].map(page=>({kind:'ticket',path:'sided'+page+'.json',page,pages:2}))
+  await save(sided[0].path,{tickets:[{id:11,group_id:77}],groups:[group],organizations:[{id:88,name:'synthetic-org'}],next_page:'https://desk.example.org/tickets?page=2'})
+  await save(sided[1].path,{tickets:[{id:12,group_id:77}],groups:[group],next_page:null})
+  assert.deepEqual((await pack(sided)).map(r=>Object.keys(r)[0]),['ticket','group','organization','ticket'])
+  await save(sided[1].path,{tickets:[{id:12,group_id:77}],groups:[{...group,name:'synthetic-renamed'}],next_page:null})
+  await assert.rejects(pack(sided),/conflicting repeated source ID/)
  }finally{await rm(dir,{recursive:true,force:true})}
 }
 

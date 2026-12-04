@@ -22,7 +22,7 @@ const LABELS={
  'contact.erased':'Customer erased','audit.exported':'Security log exported','reports.exported':'Report exported','conversation.transcript_sent':'Transcript emailed','project.deleted':'Workspace deleted',
  'widget.address_allowed':'Website address allowed','widget.address_removed':'Website address removed','widget.primary_address_changed':'Main website address changed',
  'availability.presence_changed':'Away when nobody is online changed',
- 'import.started':'Import started','import.apply':'Import applied','import.resume':'Import resumed','import.undo':'Import undone',
+ 'import.started':'Import started','import.apply':'Import applied','import.resume':'Import resumed','import.undo':'Import undone','import.discard':'Import review discarded',
  'conversation.assigned':'Conversation assigned','conversation.unassigned':'Conversation unassigned','conversation.resolved':'Conversation resolved','conversation.reopened':'Conversation reopened',
  'delegation.approved':'Connected application approved','delegation.reply_sent':'Reply from delegated work approved and sent','local_computer.pairing':'Computer pairing started','local_computer.authorized':'Computer authorized',
  'audit.purged':'Old entries removed by retention','audit.retention_changed':'Retention changed','audit.hold_placed':'Legal hold placed','audit.hold_released':'Legal hold released',

@@ -133,7 +133,7 @@ diagnostics plus a truncation notice, while continuing to extract every understo
 identity. A presentation limit cannot hide later people or references. It
 does not recurse through unknown or opaque subtrees; the erasure index hashes
 their values without interpreting them. Those limits supplement
-the 2 MiB upload/expanded-byte, 5,000 source-position and 128 KiB record bounds.
+the 2 MiB upload/expanded-byte, 5,000 source-position and 960 KiB record bounds.
 
 The upgrade migration conservatively clears completeness claims saved by earlier
 reader versions. It preserves original files, native rows and all other journal

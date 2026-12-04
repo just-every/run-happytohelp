@@ -3,6 +3,17 @@ import {nativeId,object,sourceId,time} from './common'
 import {suppliedAttachments} from '../supplied-attachments'
 
 export const OFFLINE_FORMAT='happytohelp-zendesk-offline-v1'
+/** Where a packer read a record (its local file, digest, row and pointer) and how
+ * many links it removed from its whole file are not part of the record: the same
+ * Zendesk record packed into a second file is the same source. Older packs carry
+ * them; the shape still accepts them and they stay in the private original
+ * upload, but they never enter the source hash or a native value. */
+export function withoutPackingProvenance(kind:string,payload:any){
+ if(!object(payload))return payload
+ if(kind==='ticket'&&object(payload._offline)&&['provenance','redacted_urls'].some(key=>Object.hasOwn(payload._offline,key))){const {provenance,redacted_urls,...offline}=payload._offline;return {...payload,_offline:offline}}
+ if(Object.hasOwn(payload,'_offline_provenance')){const {_offline_provenance,...record}=payload;return record}
+ return payload
+}
 /** Packing data is deliberately separate from Zendesk's original attachment metadata.
  * It is reviewed, hashed and erased with the ticket, never a second import door. */
 export function zendeskOffline(p:Record<string,any>,projectId:string,conversationId:string,tables:Record<string,any[]>,omissions:string[],rating:unknown){
@@ -11,7 +22,6 @@ export function zendeskOffline(p:Record<string,any>,projectId:string,conversatio
  if(['comments_truncated','comments_incomplete','has_more'].some(key=>Object.hasOwn(p,key)&&typeof p[key]!=='boolean')||offline?.comments_complete!==undefined&&typeof offline.comments_complete!=='boolean')throw new Error('zendesk_comments_incomplete')
  if(p.comments_truncated===true||p.comments_incomplete===true||p.has_more===true||p.next_page!=null||offline?.comments_complete===false)throw new Error('zendesk_comments_incomplete')
  if(p.comment_count!==undefined&&(!Number.isSafeInteger(p.comment_count)||p.comment_count!==p.comments?.length))throw new Error('zendesk_comments_incomplete')
- if(offline?.provenance!==undefined&&(!Array.isArray(offline.provenance)||offline.provenance.some((s:any)=>!object(s)||typeof s.file!=='string'||typeof s.sha256!=='string'||! /^[a-f0-9]{64}$/.test(s.sha256)||!Number.isSafeInteger(s.row)||s.row<1||typeof s.pointer!=='string')))throw new Error('zendesk_offline_format_invalid')
  if(offline?.history!==undefined&&!object(offline.history))throw new Error('zendesk_history_availability_invalid')
  const bindings=offline?.attachments??[]
  if(!Array.isArray(bindings))throw new Error('attachment_binding_invalid')
@@ -37,7 +47,7 @@ export function zendeskOffline(p:Record<string,any>,projectId:string,conversatio
  if(!offline&&rating==null&&p.organization_id==null)return undefined
  const metricEvents=offline?.metric_events??[],audits=offline?.audits??[]
  if(!Array.isArray(metricEvents)||!Array.isArray(audits))throw new Error('zendesk_history_invalid')
- const history:any={metrics:offline?.history?.metrics??'missing',audits:offline?.history?.audits??'missing',events:[],provenance:offline?.provenance??[]}
+ const history:any={metrics:offline?.history?.metrics??'missing',audits:offline?.history?.audits??'missing',events:[]}
  if(p.organization_id!=null){
   history.organizationId=sourceId(p.organization_id,'zendesk')
   omissions.push('ticket_organization_in_history_only')

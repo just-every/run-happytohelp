@@ -616,6 +616,42 @@
       "sponsorEscalation": false
     },
     {
+      "name": "happytohelp.import.discard",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "vendor",
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "happytohelp.import.plan",
       "scope": "happytohelp.import",
       "readOnly": false,
@@ -644,6 +680,36 @@
         "required": [
           "vendor",
           "uploadId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.reviews",
+      "scope": "happytohelp.import",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "enum": [
+              "zendesk",
+              "helpscout"
+            ]
+          }
+        },
+        "required": [
+          "vendor"
         ],
         "additionalProperties": false
       },
@@ -1948,6 +2014,60 @@
       "expect": [
         {
           "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "reviews-plan",
+      "tool": "happytohelp.import.plan",
+      "args": {
+        "vendor": "zendesk",
+        "uploadId": {
+          "$from": "import-upload",
+          "pointer": "/uploadId"
+        }
+      },
+      "expect": [
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "support export review"
+          }
+        }
+      ]
+    },
+    {
+      "id": "reviews-list",
+      "tool": "happytohelp.import.reviews",
+      "args": {
+        "vendor": "zendesk"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "reviews-discard",
+      "tool": "happytohelp.import.discard",
+      "args": {
+        "vendor": "zendesk",
+        "id": {
+          "$from": "reviews-plan",
+          "pointer": "/planId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
           "facts": {
             "measure": 1
           }

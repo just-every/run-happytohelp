@@ -9,7 +9,7 @@ import {authorized,doorFence,erasures,loadSnapshot,planRow,schemaCurrent,sql} fr
 import {DoorError,type DoorAction,type DoorRequest} from '../../import-kit/src/door/index'
 import {sha256} from '../../import-kit/src/provenance/identity'
 import {nativeTargetsFor} from '../targets'
-import {LIMITS} from '../types'
+import {LIMITS,RECORD_LIMITS} from '../types'
 import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
 import {protectPlan} from './publication'
@@ -48,7 +48,7 @@ export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVend
  const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,()=>{
   extra.push(sql('NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',binding.project_id))
  },actor.id)
- const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:LIMITS.recordBytes}
+ const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes}
  const request:DoorRequest={options:{...reader.source,database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets:nativeTargetsFor(actor.id),limits,reversalPolicy:'strict'},via:'grant',epoch,
   access:{installationId:claim.installationId,namespace:vendor,action,email:actor.id===binding.owner_id?claim.expectedEmail:ctx.person.email,maxBytes:limits.maxBytes,maxRecords:limits.maxRecords,maxChunks:32},
   authority:sql(`(${authority.sql}) AND (${fence.sql})`,...authority.params??[],...fence.params??[])}

@@ -160,7 +160,9 @@ A registered connected application can request the single permission
 `support.drafts.prepare` for `projects/<workspace-id>/draft-jobs/next` through
 HappyToHelp’s native consent and PKCE flow. The sponsor must have permission to
 reply in that workspace. The application uses its grant bearer at `/mcp`.
-The tool and MCP scope are both `happytohelp.drafts.prepare`.
+The tool and MCP scope are both `happytohelp.drafts.prepare`. Its policy classes
+are `standard` for the draft write and `sensitive` for inspecting private support
+content, including when the search finds no eligible work.
 
 Call `tools/call` with a fresh opaque `idempotency_key` for each logical job.
 HappyToHelp selects an eligible waiting conversation within the sponsor’s

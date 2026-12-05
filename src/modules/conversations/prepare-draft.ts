@@ -6,7 +6,7 @@ import {realContactSql} from '../customers/no-requester'
 import {writableConversationSql} from '../conversation-actions/merge-read'
 import {livePortalContact} from '../portal/identity'
 import {readMacro} from '../macros/store'
-import {actionableRequest,draftReplySources,matchDraftReply} from './draft-reply-match'
+import {actionableRequest,draftReplySources,matchDraftReply,standaloneReply} from './draft-reply-match'
 import {clarificationFor,missingDetailSql} from './draft-clarification'
 
 interface WaitingTicket {
@@ -37,7 +37,12 @@ async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<
  if(source){
   try{
    const {row,guard}=await readMacro(env,actor,source.id,brand)
-   if(row.version===source.version)return {source,content:String(row.content),sql:`EXISTS(${guard.sql})`,params:guard.params}
+   if(row.version===source.version&&row.title===source.title&&standaloneReply(row.content))return {
+    source,content:String(row.content),
+    sql:`EXISTS(${guard.sql}) AND EXISTS(SELECT 1 FROM macro_versions v WHERE v.project_id=c.project_id
+     AND v.macro_id=? AND v.version=? AND v.content=? AND v.title=? AND v.actions_json=? AND v.scope_json=?)`,
+    params:[...guard.params,source.id,source.version,row.content,row.title,row.actions_json,row.scope_json],
+   }
   }catch(error){if(!(error instanceof HTTPException)||![403,404].includes(error.status))throw error}
  }
  const clarification=clarificationFor(ticket.content)
@@ -58,7 +63,7 @@ export async function prepareDraft(env:Env,actor:Actor,authority:NativeAgentAuth
   for(const ticket of tickets.results){
    const reply=await compose(env,actor,ticket,sources)
    if(!reply)continue
-   const now=Date.now()
+   const now=Date.now(),draftId=crypto.randomUUID()
    // One native attribution row admits the operation. Every following insert
    // depends on the immediately preceding insert in the same transaction.
    const admit={sql:`NOT EXISTS(SELECT 1 FROM h2h_agent_operations WHERE id=?) AND EXISTS(${guard.sql})
@@ -67,12 +72,12 @@ export async function prepareDraft(env:Env,actor:Actor,authority:NativeAgentAuth
      AND ${reply.sql})`,
     params:[id,...guard.params,actor.projectId,actor.id,ticket.id,ticket.revision,ticket.ticket_version,ticket.last_message_id,ticket.content,ticket.contact_id,ticket.brand_id,...reply.params]}
    const result=await env.DB.batch([
-    agentOperation(env,receiptAuthority,'conversation',ticket.id,admit,{draft_id:id}),
+    agentOperation(env,receiptAuthority,'conversation',ticket.id,admit,{draft_id:draftId}),
     ...(reply.source?[env.DB.prepare(`INSERT INTO macro_usage(id,project_id,macro_id,version,conversation_id,actor_id,command_id,created_at)
-     SELECT ?,?,?,?,?,?,?,? WHERE changes()=1`).bind(id,actor.projectId,reply.source.id,reply.source.version,ticket.id,actor.id,id,now)]:[]),
+     SELECT ?,?,?,?,?,?,?,? WHERE changes()=1`).bind(draftId,actor.projectId,reply.source.id,reply.source.version,ticket.id,actor.id,id,now)]:[]),
     env.DB.prepare(`INSERT INTO macro_drafts(project_id,conversation_id,actor_id,usage_id,draft_id,content,reply_type,unresolved_json,media_ids_json,updated_at)
      SELECT ?,?,?,?,?,?,'public','[]','[]',? WHERE changes()=1`)
-     .bind(actor.projectId,ticket.id,actor.id,reply.source?id:null,reply.source?null:id,reply.content,now),
+     .bind(actor.projectId,ticket.id,actor.id,reply.source?draftId:null,reply.source?null:draftId,reply.content,now),
    ])
    if(result.at(-1)!.meta.changes||await replay.first())return 1
   }

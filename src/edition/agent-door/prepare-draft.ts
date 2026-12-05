@@ -18,8 +18,13 @@ export function prepareDraftTool(env:Env):ToolDefinition {
   readOnly:false,inputSchema:{type:'object',properties:{},additionalProperties:false},
   outputSchema:{type:'object',additionalProperties:false,required:['persisted_draft_delta','delivery_delta'],
    properties:{persisted_draft_delta:{type:'integer',minimum:0,maximum:1},delivery_delta:{const:0}}},
-  classes:['standard'],clauses:['CONVERSATION-001','IDENTITY-001'],
-  async classify(_args,ctx){await access(ctx);return [{class:'standard',facts:{measure:1}}]},
+  classes:['standard','sensitive'],clauses:['CONVERSATION-001','IDENTITY-001'],
+  // Request permission to inspect private support content before selecting any
+  // record. Empty and occupied workspaces disclose the same policy facts.
+  async classify(_args,ctx){
+   await access(ctx)
+   return [{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]
+  },
   async summary(){return {items:['Prepare at most one unsent reply in the authorized workspace.']}},
   async run(_args,ctx){
    const {actor,grant}=await access(ctx)

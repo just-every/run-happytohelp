@@ -31,6 +31,8 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   if (rpc instanceof Response) return rpc
   if (revoked(state, principal) && rpc.method !== 'tools/call') return rpcError(rpc.id, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   if (!methods.includes(rpc.method) && !rpc.method.startsWith('notifications/')) return rpcError(rpc.id, -32601, 'Method not found', 404)
+  if (principal.ownerSponsor && ['prompts/get','subscriptions/listen'].includes(rpc.method))
+    return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' })
   if (rpc.method === 'server/discover') return rpcResult(rpc, discovery(rt))
   if (rpc.method === 'initialize') return rpcResult(rpc, { protocolVersion: protocolVersion(request, rpc), capabilities: doorCapabilities(rt), serverInfo: { name: rt.options.name, version: rt.options.version ?? '1' }, instructions: discovery(rt).instructions })
   const capacity = revoked(state, principal) ? 'revoked' : await admit(rt, principal)
@@ -47,7 +49,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
     return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
-  if (rpc.method === 'tools/list') return rpcResult(rpc, { ...cache, tools: policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && tool.classes.every(cls => answered(state.document, cls))).map(describeTool) })
+  if (rpc.method === 'tools/list') return rpcResult(rpc, { ...cache, tools: policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && (!principal.ownerSponsor || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))).map(describeTool) })
   if (rpc.method === 'resources/templates/list') return rpcResult(rpc, { ...cache, resourceTemplates: !offers(rt.options.capabilities, 'resources') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.resources ?? []].filter(resource => !resource.scope || principal.scopes.includes(resource.scope)).sort((a, b) => a.uriTemplate.localeCompare(b.uriTemplate)).map(({ read: _read, classify: _classify, classes: _classes, scope: _scope, ...resource }) => resource) })
   if (rpc.method === 'prompts/list') return rpcResult(rpc, { ...cache, prompts: !offers(rt.options.capabilities, 'prompts') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.prompts ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(({ messages: _messages, ...prompt }) => prompt) })
   if (rpc.method === 'resources/read') {

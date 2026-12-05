@@ -4,7 +4,7 @@ import type { Principal, Runtime, ToolContext } from './types.ts'
 export async function narrowPrincipal(rt: Runtime, principal: Principal): Promise<Principal> {
   const current = rt.options.currentScopes ? await rt.options.currentScopes(principal) : principal.scopes
   if (!Array.isArray(current) || current.some(scope => typeof scope !== 'string')) throw new TypeError('Invalid current scopes')
-  return { ...principal, scopes: [...new Set(principal.scopes)].filter(scope => current.includes(scope)) }
+  return { ...principal, scopes: [...new Set(principal.scopes)].filter(scope => current.includes(scope) && (!principal.ownerSponsor || rt.options.ownerSponsor?.scopes.includes(scope))) }
 }
 
 /**

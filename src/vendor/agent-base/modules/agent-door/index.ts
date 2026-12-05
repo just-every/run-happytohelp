@@ -2,6 +2,7 @@ import type { AgentDoor, AgentDoorOptions, Runtime } from './types.ts'
 import { capabilitySet, offers } from './capabilities.mjs'
 import { registry } from './registry.ts'
 import { eventsTool, appendEvents } from './events.ts'
+import { bindOwner } from './bind-owner.ts'
 import { personDoor } from './person-doors.ts'
 import { agentPage } from './pages.ts'
 import { mcp } from './transport.ts'
@@ -40,6 +41,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
     async handle(request) {
       const path = new URL(request.url).pathname
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'] })
+      if (path === '/api/rer/agent-sponsor-binding') return bindOwner(rt, request)
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
       if (path === '/api/rer/agent-policy') {
         const response = await adoptPolicy(rt, request)

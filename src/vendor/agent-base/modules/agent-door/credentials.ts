@@ -1,4 +1,4 @@
-import { businessRunning } from './business-state.ts'
+import { ownerAdmission } from './owner-sponsor.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
 
 const encoder = new TextEncoder()
@@ -73,8 +73,6 @@ export async function authenticate(
     const bearer = authorization?.match(/^Bearer[ \t]+([^\s]+)/i)?.[1]
     if (bearer && isBusinessCredential(bearer)) {
       if (!options.trust || !/^Bearer[ \t]+[^\s]+$/i.test(authorization!)) return null
-      // A stopped Business admits no token, whoever its subject is.
-      if (!await businessRunning(options.people)) return null
       const claims = await verifyJws(bearer, 'at+jwt', options.trust.publicKeys)
       const now = (options.now ?? Date.now)() / 1000
       if (!claims || claims.iss !== options.trust.issuer || claims.aud !== `${options.origin}/mcp` ||
@@ -90,11 +88,14 @@ export async function authenticate(
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + 30 ||
         claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 900) return null
       if (!nonempty(claims.consent)) return null
-      const person = await options.people.sponsor({ sub: claims.sub })
+      const stopped = await options.people.businessStopped()
+      if (typeof stopped !== 'boolean') return null
+      const admission = stopped ? await ownerAdmission(options, claims.business, claims.sub, claims.email) : null
+      const person = stopped ? admission?.person : await options.people.sponsor({ sub: claims.sub })
       // A token outlives no change of address: its email must still be the subject's current native email.
       if (!person?.active || person.email.trim().toLowerCase() !== claims.email) return null
       return {
-        person, source: 'business',
+        person, source: 'business', ...(admission && { ownerSponsor: admission.ownerSponsor }),
         agent: { id: claims.act.sub, name: claims.act.name, specialist: claims.act.specialist as string | null | undefined },
         scopes: claims.scope === '' ? [] : claims.scope.split(' '), clientId: claims.client_id, consent: claims.consent,
       }

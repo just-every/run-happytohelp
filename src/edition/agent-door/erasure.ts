@@ -109,6 +109,7 @@ export async function memberDoorErasure(env:Env,userId:string,now:number,erasure
  const label=(agent:string)=>`${agent}||' for '||?2`
  return [
   ...tombstones,
+  db.prepare("UPDATE agent_door_owner_sponsors SET email='erased:'||native_owner_id,ended=coalesce(ended,'owner_erased'),ended_at=coalesce(ended_at,unixepoch()) WHERE native_owner_id=?").bind(userId),
   ...known.flatMap(name=>[
    ...outputs(quoted(name),quoted(formerTeammate)),
    ...outputs(' for '+quoted(name).slice(1),' for '+quoted(formerTeammate).slice(1)),

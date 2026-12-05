@@ -1,16 +1,24 @@
 import {installationTrust} from './trust'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import {isAgentPath} from './path'
+import {isAgentPath,ownerSponsorPath} from './path'
 import type {Env} from '../../platform/env'
-import {happyPeople} from './people.ts'
+import {happyPeople,nativePerson} from './people.ts'
 import {happySettings} from './settings.ts'
 import {happyTools,notTools} from './tools.ts'
 import {happyResources} from './resources.ts'
 import {localCredential,currentGrantScopes} from './local-credentials.ts'
 import {healImportDoor} from '../../modules/move-in/door/authority'
 import {handleAgentMcpUpload} from '../../modules/move-in/door/agent-upload'
+import {ownerClaimStatus,sponsorNativeOwner} from './owner-claim-status'
 export function happyDoor(env:Env,origin:string){
  return createAgentDoor({seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people:happyPeople(env),tools:happyTools(env),resources:happyResources(env),notTools,
+  ...(env.RER_DEMO==='1'?{}:{ownerSponsor:{
+   status:request=>ownerClaimStatus(request,env),
+   nativeOwner:sponsorNativeOwner(env),
+   doorKey:String(env.RER_OWNER_CLAIM_INSTALLATION_ID??''),
+   scopes:['happytohelp.conversations.list','happytohelp.conversations.read','happytohelp.conversations.draft'],
+   person:(id,guard)=>nativePerson(env,id,false,guard),
+  }}),
   erasure:{secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),async fenced(_name,args){
    if(typeof args.id!=='string')return false
    return !!await env.DB.prepare("SELECT 1 FROM contacts contact JOIN conversations ticket ON ticket.project_id=contact.project_id AND ticket.contact_id=contact.id JOIN h2h_business_project link ON link.project_id=ticket.project_id WHERE ticket.id=? AND json_extract(contact.metadata_json,'$.is_erasing')=1").bind(args.id).first()
@@ -31,5 +39,6 @@ export async function handleAgentRequest(request:Request,env:Env){
   if(response?.ok||acknowledged)await healImportDoor(env,undefined,true)
   return response
  }
+ if(path===ownerSponsorPath)return await happyDoor(env,origin).handle(request)
  return await handleAgentMcpUpload(request,env)??await happyDoor(env,origin).handle(request)}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }

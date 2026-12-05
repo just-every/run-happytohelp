@@ -37,6 +37,9 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (optional && !offers(rt.options.capabilities, optional)) return refuse('capability_not_declared', { capability: optional })
     const tool = resourceTool ?? rt.tools.find(tool => tool.name === name && (door !== 'mcp' || tool.exposure !== 'invoke'))
     if (!tool) { status = 400; return refuse('tool_not_found') }
+    if (principal.ownerSponsor && (!tool.scope || !principal.scopes.includes(tool.scope))) {
+      status = 403; scope = tool.scope; return refuse('insufficient_scope')
+    }
     if (tool.authority === 'none') row.authority = 'none'
     const raw = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : null
     const properties = tool.inputSchema.properties ?? {}

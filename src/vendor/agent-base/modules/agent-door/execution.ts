@@ -1,3 +1,4 @@
+import { boundPerson, ownerSponsorGuard } from './owner-sponsor.ts'
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS, captureFence } from './erasure.ts'
@@ -17,7 +18,9 @@ import { continuationItem } from './operation.ts'
 export interface Effect { type: string; uri: string; data?: Record<string, unknown> }
 export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = []): ToolContext {
   const actor = preparedBy(principal)
-  return Object.freeze({ db: rt.options.db, person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
+  return Object.freeze({ db: rt.options.db,
+    ...(principal.ownerSponsor && { ownerSponsorGuard: ownerSponsorGuard(rt.options, principal.ownerSponsor, principal.person.id) }),
+    person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
     consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
@@ -35,10 +38,14 @@ export async function classify(tool: ToolDefinition, args: Record<string, unknow
 export const digest = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)))), byte => byte.toString(16).padStart(2, '0')).join('')
 export const sameFacts = (a: ClassAndFacts[], b: ClassAndFacts[]) => canonical([...a].sort((x, y) => x.class.localeCompare(y.class))) === canonical([...b].sort((x, y) => x.class.localeCompare(y.class)))
 /** A Business-admitted principal ends with the Business that admitted it, wherever its call was held. */
-export const businessEnded = async (rt: Runtime, principal: Pick<Principal, 'source'>) => principal.source === 'business' && !await businessRunning(rt.options.people)
+export async function businessEnded(rt: Runtime, principal: Principal) {
+  if (principal.source !== 'business') return false
+  if (principal.ownerSponsor) return !(await boundPerson(rt.options, principal.ownerSponsor, principal.person.id))?.active
+  return !await businessRunning(rt.options.people)
+}
 export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Principal | null> {
-  if (await businessEnded(rt, saved)) return null
-  const person = await rt.options.people.person(saved.person.id)
+  if (saved.source === 'business' && !saved.ownerSponsor && !await businessRunning(rt.options.people)) return null
+  const person = saved.ownerSponsor ? await boundPerson(rt.options, saved.ownerSponsor, saved.person.id) : await rt.options.people.person(saved.person.id)
   const agent = await rt.options.db.prepare('SELECT revoked FROM agent_door_agents WHERE id=?').bind(saved.agent.id).first<{ revoked: number }>()
   const state = await policyState(rt)
   if (revoked(state, saved)) return null

@@ -699,7 +699,8 @@
       "scope": "happytohelp.drafts.prepare",
       "readOnly": false,
       "classes": [
-        "standard"
+        "standard",
+        "sensitive"
       ],
       "clauses": [
         "CONVERSATION-001",
@@ -2361,6 +2362,13 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "support-content"
           }
         }
       ]

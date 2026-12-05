@@ -22,14 +22,15 @@ interface WaitingTicket {
 const eligibleTicket=`FROM conversations c
  JOIN messages m ON m.id=c.last_message_id AND m.project_id=c.project_id AND m.conversation_id=c.id
  JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
- WHERE c.project_id=? AND ${ticketScopeSql('?','c','c.group_id',false)}
+ WHERE c.project_id=?
  AND c.resolved_at IS NULL AND c.status_category IN ('new','open') AND ${writableConversationSql()}
  AND m.actor_role='contact' AND m.actor_id=ct.id AND c.requester_id=ct.id AND m.erased_at IS NULL AND length(trim(m.content))>0
  AND ${livePortalContact('ct')} AND ${realContactSql('ct')}
  AND NOT EXISTS(SELECT 1 FROM move_in_conversations imported JOIN move_in_message_sources source ON source.message_id=m.id
   WHERE imported.conversation_id=c.id AND imported.project_id=c.project_id AND imported.source_state='spam')
  AND NOT EXISTS(SELECT 1 FROM workflow_schedules s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.state IN ('pending','sending'))
- AND NOT EXISTS(SELECT 1 FROM macro_drafts d WHERE d.project_id=c.project_id AND d.conversation_id=c.id)`
+ AND NOT EXISTS(SELECT 1 FROM macro_drafts d WHERE d.project_id=c.project_id AND d.conversation_id=c.id)
+ AND ${ticketScopeSql('?','c','c.group_id',false)}`
 
 async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<ReturnType<typeof draftReplySources>>){
  if(!actionableRequest(ticket.content))return null

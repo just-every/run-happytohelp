@@ -35,7 +35,9 @@ export function prepareDraftTool(env:Env):ToolDefinition {
    const policy=`SELECT 1 FROM agent_door_audit a JOIN agent_door_state s ON s.id=1
     WHERE a.id=? AND json_extract(a.row,'$.revision')=coalesce(json_extract(s.envelope,'$.revision'),s.local_revision)
     AND json_extract(a.evidence,'$.document')=coalesce(json_extract(s.envelope,'$.document'),json(s.local_document))`
-   const sql=`SELECT 1 WHERE EXISTS(${native.sql}) AND EXISTS(${grant.sql}) AND EXISTS(${policy})`
+   const sql=`WITH member_access AS MATERIALIZED (${native.sql}),
+    job_access AS MATERIALIZED (${grant.sql}), admitted_policy AS MATERIALIZED (${policy})
+    SELECT 1 FROM member_access,job_access,admitted_policy`
    const params=[...native.params,...grant.params,ctx.operationId]
    const guarded={[nativeAgentAuthority]:{...native,sql,params}}
    const delta=await prepareDraft(env,actor,guarded)

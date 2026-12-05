@@ -52,7 +52,10 @@ export async function discardDraft(env:Env,actor:Actor,conversationId:string,usa
  return result.meta.changes>0
 }
 export async function readDraft(env:Env,actor:Actor,conversationId:string,brandId:string){
- const row=await env.DB.prepare('SELECT * FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=?').bind(actor.projectId,conversationId,actor.id).first<any>()
+ const row=await env.DB.prepare(`SELECT d.*,EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.project_id=d.project_id AND op.target_type='conversation'
+  AND op.target_id=d.conversation_id AND op.sponsor_id=d.actor_id AND op.tool='happytohelp.drafts.prepare'
+  AND json_extract(op.result_json,'$.draft_id')=coalesce(d.draft_id,d.usage_id)) prepared_by_job
+  FROM macro_drafts d WHERE d.project_id=? AND d.conversation_id=? AND d.actor_id=?`).bind(actor.projectId,conversationId,actor.id).first<any>()
  if(!row)return null
  if(row.usage_id){
   try{
@@ -69,5 +72,5 @@ export async function readDraft(env:Env,actor:Actor,conversationId:string,brandI
   }
  }
  const media=(await env.DB.prepare(`SELECT media.id,media.filename,media.content_type,media.size FROM media WHERE media.project_id=? AND media.conversation_id=? AND media.uploaded_by=? AND media.id IN(SELECT value FROM json_each(?)) AND ${macroAttachmentAvailableSql()}`).bind(actor.projectId,conversationId,actor.id,row.media_ids_json).all<any>()).results
- return {content:row.content,reply_type:row.reply_type,unresolved:JSON.parse(row.unresolved_json),media_ids:media.map(m=>m.id),media,usage_id:row.draft_id??row.usage_id}
+ return {...(row.prepared_by_job?{prepared_by_job:true}:{}),content:row.content,reply_type:row.reply_type,unresolved:JSON.parse(row.unresolved_json),media_ids:media.map(m=>m.id),media,usage_id:row.draft_id??row.usage_id}
 }

@@ -27,6 +27,7 @@ import { HandleTimerProvider } from './tickets/useHandleTimer';
 import TicketActionDialogs from './composer/TicketActionDialogs';
 import {nativeRequest} from '../../native/transport';
 import {mergeReferences} from '../../native/knowledge-references/reference-text';
+import {openReplyEditor} from '../utils/replyEditor';
 import {clearSentReplyEdit, readSavedReplyEdit, savedReplyEditKey, writeSavedReplyEdit} from '../utils/savedReplyEdit';
 
 // A request can outlive a ticket view, including a return through the Inbox list.
@@ -416,11 +417,17 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
         }
         let active = true;
         const editVersion = draftEditVersion.current;
-        const read = () => nativeRequest(draftPath);
+        const editor = canReply && savedEditKey ? openReplyEditor(draftPath, savedEditKey) : null;
+        let reserved = !editor;
+        const read = () => {
+            reserved = true;
+            return nativeRequest(draftPath);
+        };
         // A pending write can change the stored draft. On return, read it
         // once the write has settled and only while this view still needs it.
         const pending = pendingReplySends.get(savedEditKey) ?? pendingReplyUploads.get(savedEditKey) ?? pendingMacroApplies.get(savedEditKey);
-        const result = pending ? pending.catch(() => {}).then(() => active ? read() : undefined) : read();
+        // Always observe reservation errors, even if a previous send is still settling.
+        const result = Promise.all([editor?.ready, pending?.catch(() => {})]).then(() => active ? read() : undefined);
         result.then(result => {
                 if (!active || draftView.discarded) return;
                 setDraftRead({key: savedEditKey});
@@ -431,6 +438,14 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
                 // clear already reached the server, restore only what we typed
                 // afterward, without reviving the discarded template or media.
                 const matches = local && (draft ? draft.usage_id === local.id : local.id === null || local.discarded);
+                // An older tab can predate editor reservations. Recover its independent
+                // reply over the prepared version, retaining the native CAS for discard.
+                if (draft?.prepared_by_job && local?.id === null && (local.content.trim() || local.files?.length)) {
+                    savedReplyRef.current = {id: draft.usage_id, discarded: false};
+                    writeSavedReplyEdit(savedEditKey, {...local, ...savedReplyRef.current});
+                    restoreLocalReply(local);
+                    return;
+                }
                 if (local && !matches) writeSavedReplyEdit(savedEditKey, null);
                 if (draft?.reply_type === 'note') setNoteMacro({content:draft.content,media:draft.media || []});
                 else if (matches) {
@@ -444,13 +459,17 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
                 }
             }).catch(error => {
                 if (!active || draftView.discarded) return;
+                if (!reserved) {
+                    setDraftRead({key:savedEditKey, locked:true, reservationFailed:true, error:'Couldn’t open the reply editor. Retry to keep your edits protected.'});
+                    return;
+                }
                 const definitive = error.status >= 400 && error.status < 500;
                 const locked = !definitive && draftReadAttempt?.key !== savedEditKey;
                 if (!locked && draftEditVersion.current === editVersion) restorePlainReply();
                 setDraftRead({key: savedEditKey, locked, error: `Couldn’t load your saved macro draft: ${error.message}`});
             });
-        return () => { active = false; };
-    }, [draftPath,isConversationReady,isContactErased,savedEditKey,draftReadAttempt]);
+        return () => { active = false; editor?.close(); };
+    }, [draftPath,isConversationReady,isContactErased,savedEditKey,draftReadAttempt,canReply]);
 
     const updateDraftContent = (nextContent, attachments, origin, escalation = escalationDraftId) => {
         if (draftView.discarded) return;
@@ -638,7 +657,7 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
                             isSendingReply={ isSendingReply }
                             draftLoadState={ draftLoadState }
                             onRetryDraftRead={ retryDraftRead }
-                            onContinueWithoutDraft={ continueWithoutDraft }
+                            onContinueWithoutDraft={ currentDraftRead?.reservationFailed ? undefined : continueWithoutDraft }
                             presence={ presence }
                             noteDraft={ noteDraft }
                             draftError={ draftError || draftReadError }

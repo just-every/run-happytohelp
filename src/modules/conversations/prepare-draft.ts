@@ -29,6 +29,9 @@ const eligibleTicket=`FROM conversations c
  AND NOT EXISTS(SELECT 1 FROM move_in_conversations imported JOIN move_in_message_sources source ON source.message_id=m.id
   WHERE imported.conversation_id=c.id AND imported.project_id=c.project_id AND imported.source_state='spam')
  AND NOT EXISTS(SELECT 1 FROM workflow_schedules s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.state IN ('pending','sending'))
+ AND NOT EXISTS(SELECT 1 FROM reply_draft_editors editor JOIN sessions s ON s.token_hash=editor.session_hash
+  WHERE editor.project_id=c.project_id AND editor.conversation_id=c.id AND s.actor_id=editor.actor_id
+  AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))
  AND NOT EXISTS(SELECT 1 FROM macro_drafts d WHERE d.project_id=c.project_id AND d.conversation_id=c.id)
  AND ${ticketScopeSql('?','c','c.group_id',false)}`
 

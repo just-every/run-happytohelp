@@ -16,6 +16,7 @@ export function r4RouteRule(method:string,path:string):Rule|undefined{
  if(/^\/macros\/:macroId(?:\/(?:versions|usage))?$/.test(tail))return 'self'
  if(/^\/macros\/:macroId\/(?:preview|apply)$/.test(tail))return 'conversations.manage'
  if(/^\/conversations\/:conversationId\/(?:macro-draft|collaboration)$/.test(tail))return 'self'
+ if(tail==='/conversations/:conversationId/macro-draft/editors/:editorId')return 'conversations.reply'
  if(tail==='/conversations/:conversationId/followers'&&method==='PUT')return 'conversations.manage'
  if(/^\/conversations\/:conversationId\/(?:merge(?:\/preview)?|merges(?:\/:mergeId\/undo)?)$/.test(tail))return method==='GET'?'self':'conversations.manage'
  if(tail==='/conversations/:conversationId/merged-history')return 'self'

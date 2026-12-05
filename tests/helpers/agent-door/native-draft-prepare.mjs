@@ -145,6 +145,13 @@ export async function nativeDraftPrepareJourney() {
       const listed = await callTool(app, reader, 'happytohelp.conversations.list', {})
       assert.ok(listed.data.result?.structuredContent?.conversations.some(row => row.id === selectable && row.status === 'open'))
       scopeRefused(await callTool(app, reader, tool, {idempotency_key:randomUUID()}))
+      // An open human editor can contain unsynced typing before any native draft exists.
+      const editor = `/api/dashboard/projects/${project}/conversations/${selectable}/macro-draft/editors/${randomUUID()}`
+      assert.deepEqual(await native(editor, {method:'PUT',token:operator.token}), {reserved:true})
+      assert.deepEqual(successful(await prepare(ownerGrant)), result(0))
+      assert.deepEqual(await native(editor, {method:'DELETE'}), {released:false})
+      assert.deepEqual(await draftOwners(selectable), [])
+      assert.deepEqual(await native(editor, {method:'DELETE',token:operator.token}), {released:true})
       const key = randomUUID(), response = await prepare(ownerGrant, key)
       const stored = await readDraft(selectable, owner.token)
       assert.equal(stored?.content, answer)

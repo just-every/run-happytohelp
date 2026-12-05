@@ -13,7 +13,9 @@ import {assertMacroFieldsReadable} from './read-access'
 import {listMacros,readMacro,macroData,saveMacro,archiveMacro} from './store'
 import {prepareMacro,type MacroSelection} from './preview'
 import {applyMacro,readDraft,discardDraft} from './apply'
+import {draftEditorRoutes} from './editor-routes'
 export const macroRoutes=new Hono<AppEnv>()
+macroRoutes.route('/',draftEditorRoutes)
 const base='/projects/:projectId/macros'
 const authority=(c:any)=>({sessionHash:c.get('sessionHash'),source:requestSource(c)})
 macroRoutes.get(base,async c=>{const actor=await scope(c) as Actor;return c.json(await listMacros(c.env,actor,c.req.query('search')??'',Number(c.req.query('page')??1),Number(c.req.query('limit')??50),c.req.query('sort')??'title',c.req.query('direction')??'asc'))})

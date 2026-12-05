@@ -275,7 +275,7 @@ export default function ConversationForm({
             { draftError && <p className="conversation-composer__error" role="alert">
                 { draftError }{ draftLoadState === 'error' && <>
                     <button type="button" className="btn btn-link btn-sm" onClick={onRetryDraftRead}>Retry</button>
-                    <button type="button" className="btn btn-link btn-sm" onClick={onContinueWithoutDraft}>Continue without the saved draft</button>
+                    {onContinueWithoutDraft && <button type="button" className="btn btn-link btn-sm" onClick={onContinueWithoutDraft}>Continue without the saved draft</button>}
                 </> }
             </p> }
             <RecipientChips cc={ emailRecipients.cc } bcc={ emailRecipients.bcc } sender={ sender } mailboxes={ mailboxes }

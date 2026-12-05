@@ -6,7 +6,7 @@ Zendesk uploads and connected imports accept records up to 960 KiB. A review can
 
 Back up the installation and record the serving Worker version, bindings and settings. Keep the same D1, R2, encryption keys, local mail authority and import setting. Run `pnpm exec rer install` and `pnpm exec rer deploy --dry-run` using the retained settings.
 
-An installation on 0.4.65 already has all migrations for this update. From 0.4.64, apply `356_agent_reply_approval_erasure.sql` and then `357_agent_reply_approval_upgrade.sql` before the new Worker receives requests or queue messages. Resubmit any prerelease Business reply approval that the cleanup closed because its original recipients could not be verified.
+From 0.4.64, apply `356_agent_reply_approval_erasure.sql` and `357_agent_reply_approval_upgrade.sql` in order. From either version, apply `358_reply_draft_editors.sql` before the new Worker receives requests or queue messages. It reserves open reply editors for their signed-in sessions. Operators with an existing Inbox tab should reload it to register their editor. Resubmit any prerelease Business reply approval that the cleanup closed because its original recipients could not be verified.
 
 To reverse a move, complete its reviewed Undo before rolling back the Worker. To return to 0.4.64, restore the recorded 0.4.64 Worker and bindings on the same D1. Keep the forward migration ledger.
 

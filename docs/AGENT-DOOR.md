@@ -167,7 +167,7 @@ content, including when the search finds no eligible work.
 Call `tools/call` with a fresh opaque `idempotency_key` for each logical job.
 HappyToHelp selects an eligible waiting conversation within the sponsor’s
 current ticket scope, composes a reply locally and checks every operator’s
-draft slot before saving. The sponsor can read the result in the conversation’s
+draft slot and open editor before saving. The sponsor can read the result in the conversation’s
 reply composer. Existing migrated conversations can be selected while import is off.
 
 ```json

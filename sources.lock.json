@@ -3025,11 +3025,11 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "53d71e857c51f74670deb291352d7fe20a1705ecc840ccbb11ed60273b11bde5",
+      "sha256": "d7c4eafd8ede2a70daf7dec50ee98c0ed72a5ff3009c92a0384e0016dc1996fb",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "3419cfe00dfdf1f1b0a0c596f7014b10ea6c91ad2d54f6e258420f36dabae24a",
+      "sha256": "bf369dbf24c247baa92e2fc52274f6f9f3c725d0abb54794af91ddbb6a7fb642",
       "executable": false
     },
     "public/fonts/fonts.css": {

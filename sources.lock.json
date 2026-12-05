@@ -2061,7 +2061,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "40fad67724cd86a5a6746788b7f61bc574c9f33e8699efa961de3bf246f6c0b0",
+      "sha256": "2a907e3098ad4e2c89ecff986ff00eb14510d425e184f26140a30fd4b7d604a7",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2093,7 +2093,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "7dc6650b8e8483b89dad4459a414ad6867d533e34897f334a4e46ca941b6d29d",
+      "sha256": "c01af7c6b1638eb53fb493f9ee2cabe9e095a7e7e4061c905358eb3adcc37e98",
       "executable": false
     },
     "management/integration/revision.ts": {

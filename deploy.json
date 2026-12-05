@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "installerJob": "support-drafts",
   "project": "just-every/happytohelp",
   "compatibilityDate": "2026-09-08",
   "compatibilityFlags": [

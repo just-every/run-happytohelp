@@ -109,15 +109,15 @@ the [exact-path ignore rule](../catalogue-ordering/ADOPTING.md#fresh-schema-and-
 
 The tagged schemas in `rer-v0.2.93` and `rer-v0.2.94` are identical.
 `rer-v0.2.95` adds erasure/replay custody (reference migrations `0038` and
-`0039`); `rer-v0.2.96` adds the relay (`0040`). The current source additionally needs policy-reference suppression (`0041`) and relay privacy (`0043`).
+`0039`); `rer-v0.2.96` adds the relay (`0040`). The current source additionally needs policy-reference suppression (`0041`), relay privacy (`0043`) and installer grants (`0048_agent_installer_grants.sql`).
 These are the additive upgrades to the current schema:
 
 | Starting Base release | Additive SQL needed for current source |
 | --- | --- |
-| 0.2.93 | The older-schema SQL below, then the relay SQL and retirement SQL below. |
-| 0.2.94 | The same older-schema SQL below, then the relay SQL and retirement SQL below. |
-| 0.2.95 | The relay SQL and retirement SQL below; both columns, the expiry index and replay-alias objects already exist. |
-| 0.2.96 | The retirement SQL below, then the relay privacy SQL below; relay and replay custody already exist. |
+| 0.2.93 | The older-schema SQL below, then the relay SQL and retirement SQL below, then the relay privacy and installer grant SQL. |
+| 0.2.94 | The same older-schema SQL below, then the relay SQL and retirement SQL below, then the relay privacy and installer grant SQL. |
+| 0.2.95 | The relay SQL and retirement SQL below; both columns, the expiry index and replay-alias objects already exist. Then the relay privacy and installer grant SQL. |
+| 0.2.96 | The retirement SQL below, then the relay privacy SQL below; relay and replay custody already exist. Then the installer grant SQL. |
 
 Write only the deltas the seed's applied schema lacks. SQLite has no
 `ADD COLUMN IF NOT EXISTS`: check `PRAGMA table_info(agent_door_agents)` and
@@ -230,6 +230,7 @@ Business owner is owner, Business team admin is editor, member has no policy
 role. The native role may differ. A custom adapter must expose `businessStopped()` according to the
 [Business stop contract](README.md#wire-and-authority): the shared runtime uses that one
 positive-false rule for token admission, Business references, held calls and relay pulls.
+Absent paired state is a stop: a reader that finds no settings record must return `true`, never `false`.
 Adopt the runtime update without a migration; `operatorAuthPeople` already supplies the reader.
 Keep `sponsor()` resolving subjects after a stop so signed policy naming Business people is still adopted.
 Local credentials return `sponsor: { id }`,
@@ -1028,6 +1029,16 @@ fixture module and fail when their value or client is absent. Audit verification
 checks each client's own agent, sponsor, client ID and null Business consent;
 Business credential and consent negatives still use the Business credential.
 
+For a named write client that must be denied event reads, declare
+`"eventWitness": {"type":"record.changed","resourceScope":"records:read"}`
+on its journey step. Prepare a fresh record that the step will actually change.
+The verifier reads through the Business conformance principal using only
+`events:read` and the optional resource read scope. It checks that the write
+client gets HTTP 403 for the same method and that a new event names the
+declared type, the writer and its sponsor. Both reads participate in ordinary
+audit reconciliation. Steps without this declaration keep their caller's
+post-write event snapshot.
+
 The initial unanswered-policy round can return only clients: its refusal probes
 use unresolved arguments just as they do for `$from` references. Successful
 journeys require the real prepared values. Later preparation runs with the
@@ -1563,6 +1574,68 @@ or second-host scenario must be separated before that family can be scoped.
 Keep the corresponding seed contract clauses partial until independently proved;
 a subset declaration never promotes contract statuses.
 
+## Installer-issued agent grants
+
+The agent that installs a seed can give itself the seed's own scoped grant for a job, with no person's
+click and no hand database write. Install authority is a P-256 key ring that only whoever deploys the
+installation can set. The Worker binding `RER_AGENT_INSTALLER_KEYS` contains public JWKs indexed by kid.
+Without a ring the route answers an empty 404.
+
+For a Business-managed installation, set the top-level `installerJob` in `deploy.json` to the door's
+declared job ID. Leave the key binding to the deployer. On a claimed installation the ordinary
+Business-granted deploy checks the pairing, active installation and manager's account grant, then
+publishes the public ring. The manager reads `installerKey.{job,kid,keyFile}` from the private
+`.rer/deploy/<environment>.json` in its deployment control directory. Resolve the filename beside
+that state file and pass the absolute path to `rer agent-grant issue --key`. The live version and
+`receipt.config.vars.RER_AGENT_INSTALLER_KEYS` identify the public key. Updates reuse the same
+private file. A missing file or another manager's authority holds the update.
+
+Wire it by passing `installer` to `createAgentDoor`:
+
+```ts
+installer: {
+  keys: env.RER_AGENT_INSTALLER_KEYS ? JSON.parse(env.RER_AGENT_INSTALLER_KEYS) : null,
+  sponsor: () => currentOwner(env),            // the native person every grant acts for
+  jobs: [{ id: 'support-drafts', title: 'Prepare reply drafts', scopes: ['support.drafts.prepare'] }],
+}
+```
+
+Route `POST /api/rer/agent-grants` to `door.handle` beside `/api/rer/agent-policy` wherever the edition filters door
+paths, and declare `RER_AGENT_INSTALLER_KEYS` as an optional deploy secret. Declare each job with the narrowest scopes that do it. `createAgentDoor` refuses a job naming a scope no
+tool or resource serves. Apply `agent_door_installer_grants` from `schema/agent-door.sql` in one new
+numbered migration (Base's is `default-seed/migrations/core/0048_agent_installer_grants.sql`). Classify the
+table as installation authority, `unrelated` in the native artifact map. Portability's bookkeeping already
+excludes it from archives and exports, so a restored copy gets a fresh grant from its own installer.
+
+`rer agent-grant issue --origin <app> --key <file> --job <id> --scope "<scopes>" --agent-id <id>
+--agent-name <name> [--expires-in <seconds>] --out <grant.json>` posts
+`POST /api/rer/agent-grants` with exactly `{"request":"<JWS>"}`. The JWS has header
+`{alg:"ES256",typ:"rer-agent-installer-grant+jwt",kid}` and closed claims
+`{v:1,aud:"<origin>/api/rer/agent-grants",job,scope,agent:{id,name},expires_in,iat,exp,jti}`, with
+`exp-iat` at most 60 seconds and `expires_in` between 3600 seconds and 90 days. A person's cookie or an
+Authorization header refuses the request. Answers:
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 201 | — | `{grant:{id,agent,job,scopes,sponsor,issued_at,expires_at,token}}`; the `rerg_` token is shown once and only its SHA-256 is kept. |
+| 401 | `grant_unauthenticated` | Not signed by a configured key, wrong audience, expired or malformed claims. |
+| 400 / 403 | `job_not_declared` / `scope_not_declared` | Unknown job, or a scope wider than the job declares. |
+| 409 | `grant_request_replayed` | That `jti` already minted a grant. |
+| 403 | `agent_revoked` | The owner revoked this agent; install authority cannot undo that. |
+| 409 | `sponsor_changed` | This agent already acts for an earlier sponsor; mint under a new agent id. |
+| 503 | `sponsor_unavailable` | The seed has no active native sponsor. |
+
+The grant's principal is the installer agent `installer:<agent id>` acting for the sponsor, with
+`source:'local'`, `clientId:'installer-grant:<grant id>'` and the granted scopes, intersected at every call
+with the job's current declaration and the seed's `currentScopes`. Policy, approval, review, audit,
+idempotency and native authority apply as for any local credential. A Business stop does not end it.
+A new grant for the same agent and job supersedes the last. A grant admits only while its key's kid is still in the
+ring (removing a kid ends every grant it minted), its job is still declared and `sponsor()` still names its sponsor.
+The list reports each grant's state in the same terms: `active`, `revoked`, `superseded`, `expired`,
+`key_withdrawn`, `job_withdrawn` or `sponsor_changed`. Issuance writes an `agent-door.grants.issue`
+audit row. The owner sees every grant (never its token) in `GET /agents/api/agents` (`grants`, owner only) and on the
+Agents page. `POST /agents/api/agents/:id/revoke` ends the agent's grants at once and refuses new ones.
+
 ## Native subject erasure custody
 
 Verified native erasure wins over personal payload retention. Reuse the seed's
@@ -1704,3 +1777,19 @@ and restore checks. Prove each subject type through its public erasure/restore
 doors, scan every mapped column, replay the old key at now, 24 hours plus 1 ms
 and the replay horizon plus 1 ms (a new request), and compare a peer's records byte for byte except references retired to the erasure's marker. Generic module tests
 alone do not qualify an adopting seed.
+
+## Binding a paired manager to the native owner
+
+An edition may expose `POST /api/rer/agent-sponsor-binding` for a manager with a specific set of quiet scopes. Apply `schema/owner-sponsor.sql` after the agent-door, Business settings and import-kit door migrations. Set `ownerSponsor.scopes` to those individual MCP scopes. Supply the existing signed owner-status handler, its installation door key, a parameterized native owner SELECT returning the current id and email, and a person lookup applying the supplied SQL guard along with native role and factor checks. Include the guard in the same transaction as each native write. End live rows on native owner transfer, mailbox change and loss of custody. Keep this installation authority out of portable exports and handle its owner identifiers in your erasure inventory.
+
+The Business first adopts the signed policy, then requests signed owner status for the installation and checks its challenge, native owner and origin. Once it has established that the current Business owner is the owner who confirmed the adopted revision, it signs a second, purpose-specific ES256 JWS with type `rer-agent-sponsor-binding+jwt` and the status grant's key. Use the status grant as the Authorization bearer on the binding POST. The JSON body has one member, `binding`, containing the second JWS.
+
+| Signed field | Required value |
+| --- | --- |
+| `v`, `iss`, `aud`, `sub` | 1, paired issuer, exact app origin, installation ID |
+| `business`, `seq`, `revision` | Adopted running Business policy |
+| `owner_id` | Business owner subject, matching signed revision `confirmed_by` |
+| `native_owner_id`, `email`, `jti` | Attested native owner ID, configured lowercase owner mailbox, status challenge |
+| `iat`, `exp` | Current integer Unix seconds and expiry within 300 seconds |
+
+A successful request returns HTTP 200 with `bound`, `seq` and `revision`. The consumed challenge identifies the audit row. Duplicate consumption returns 409. A fresh challenge is required after Pause, a sequence change, a custody transfer or a signing-ring change. Repeating native status remains read-only, and a same-sequence renewal retains the binding. A settings singleton takes precedence and prevents new sponsor-only grants, including after Stop. A bound Business bearer still needs its own valid signature, consent, matching owner, email, policy and scopes. The receiver intersects its token scopes with the edition's list. Full Business settings, decisions relay and connected-app consent retain their own authority paths.

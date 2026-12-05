@@ -182,3 +182,15 @@ Policy can hold or refuse a call. Approval describes the drafting job without
 including the ticket, customer or reply. The grant authorizes only this job.
 
 For help connecting a support agent, use **Contact support in chat** in the app’s Help Center.
+
+### Installer-issued draft preparation
+
+An already-claimed managed deployment declares the installer job `support-drafts`.
+The installer signs the Base grant request using its retained deployment state.
+The service returns the bearer once. Its only MCP scope is `happytohelp.drafts.prepare`.
+The same bearer reads `/api/delegation/v1/identity` for the native scope
+`support.drafts.prepare` and its sole target `projects/<workspace>/draft-jobs/next`.
+Read `happytohelp://draft-jobs/next` and pass the returned wake key as the
+prepare call's idempotency key. A completed replay returns the original receipt.
+The workspace owner can list and revoke this grant in Agents. Keep the private
+installer key and retained bearer in the manager's own custody.

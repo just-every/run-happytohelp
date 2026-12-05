@@ -1,5 +1,6 @@
 import { ownerAdmission } from './owner-sponsor.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
+import { INSTALLER_TOKEN, installerPrincipal } from './installer-grants.ts'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -100,6 +101,8 @@ export async function authenticate(
         scopes: claims.scope === '' ? [] : claims.scope.split(' '), clientId: claims.client_id, consent: claims.consent,
       }
     }
+    // An installer grant token is answered only by its own table, never by the seed's credentials.
+    if (bearer && INSTALLER_TOKEN.test(bearer)) return /^Bearer[ \t]+[^\s]+$/i.test(authorization!) ? await installerPrincipal(options, bearer) : null
     const local = await options.localCredentials?.(request)
     if (!local || !nonempty(local.sponsor.id) || !nonempty(local.agent.id) || !nonempty(local.agent.name) ||
       (local.agent.specialist !== undefined && local.agent.specialist !== null && !nonempty(local.agent.specialist)) ||

@@ -59,6 +59,7 @@ const shared:AgentArtifactMap['artifacts']=[
  {table:'agent_door_reviews',columns:['id','state','saved','marked_by','marked_at'],match:match(`json_extract(saved,'$.decision_id') IN (${decisions}) OR ${reviews}`)},
  {table:'agent_door_events',columns:['sequence','id','uri','event'],match:match(`${mentions('agent_door_events',['uri','event'])} OR json_extract(event,'$.decision_id') IN (${decisions})`)},
  {table:'agent_door_usage',columns:['decision_id','at','seed','specialist','agent','classes'],match:match(`decision_id IN (${decisions}) OR ${mentions('agent_door_usage',['classes'])}`)},
+ {table:'agent_door_installer_grants',columns:['id','token_hash','request_jti','kid','agent','agent_name','job','scopes','sponsor','issued_at','expires_at','revoked_at','revoked_by','revoked_person','project_id'],unrelated:'Installer agent grants and the native owner who sponsors them; customer subjects are never sponsors. Excluded from all archives and exports.'},
  {table:'agent_door_replay_aliases',columns:['agent','alias','call_id','tombstone'],unrelated:'Installation-private HMAC replay aliases, bounded by the original call expiry; excluded from all archives and exports.'},
 ]
 const agents=['id','name','specialist','sponsor','sponsor_name','revoked','window','requests','tombstone']

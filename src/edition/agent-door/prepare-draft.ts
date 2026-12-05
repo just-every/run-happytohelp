@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import {draftOperationUri} from '../../modules/conversations/draft-operation'
+import {isInstallerGrant} from './installer'
 import {draftWake} from '../../modules/conversations/draft-work'
 import {prepareDraft} from '../../modules/conversations/prepare-draft'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
@@ -14,6 +15,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
   const actor=await actorFor(env,ctx,'conversations.reply')
   const grant=await draftJobGrant(env,ctx,actor.projectId)
   const wake=await draftWake(env,ctx.idempotencyKey,grant.grantId)
+  if(isInstallerGrant(ctx.clientId)&&!wake)throw new ToolRefusal('invalid_arguments')
   return {actor,grant,wake}
  }
  return {

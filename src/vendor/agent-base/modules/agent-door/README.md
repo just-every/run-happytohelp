@@ -10,9 +10,11 @@ embedded agents, and `emit(event)` for native person actions. `handle` returns
 `null` outside its routes; the edition keeps its existing router. Public exports
 also include `defineTool`, `ToolRefusal`, `operatorAuthPeople` and runtime types.
 Keep this code out of browser bundles. Apply `schema/agent-door.sql` through a
-new numbered edition migration before using the database-backed runtime. The policy singleton is
-created only by an adopted policy or a person changing a setting, so a fresh
-or reset installation remains empty for archive restore.
+new numbered edition migration before using the database-backed runtime. The policy singleton
+is created on demand when recording policy or pause state or acquiring a decision lease.
+A fresh or reset installation has no policy row before one of these operations.
+
+An approved local agent can use its granted tool scopes immediately. The default local policy requires owner approval for payments and personal provider steps. A company can configure approval, review or denial for its other tools through the local policy endpoint. A paired installation uses the Business’s signed policy and honors its revocation, pause and expiry.
 
 ## Routes
 
@@ -21,7 +23,9 @@ or reset installation remains empty for archive restore.
 | `POST /mcp` | Discovery, tools, resources, prompts and subscription streams. `paths` can add aliases; the token audience remains the canonical `/mcp` URI. |
 | `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` | Canonical MCP resource, trusted authorization server and scopes. |
 | `POST /api/rer/agent-decisions` | Signed Business pull of public decision projections; see the relay wire below. |
+| `POST /api/rer/agent-sponsor-binding` | Opt-in owner binding for a paired manager. See [the signed request and native custody checks](ADOPTING.md#binding-a-paired-manager-to-the-native-owner). |
 | `POST /api/rer/agent-policy` | Signed Business policy envelope; body `{"policy":"<JWS>"}`. |
+| `POST /api/rer/agent-grants` | Installer-issued agent grant; body `{"request":"<JWS>"}` signed by the deployer-set `installer` key ring. Dark without one. |
 | `GET /agents` and `GET /agents/approvals/:id` | Signed-in Agents page and exact pending action. |
 | `GET /agents/api/state`, `/agents/api/audit`, `/agents/api/agents` | Private person-session state, audit and agent inventory reads. |
 | `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. |
@@ -89,7 +93,9 @@ mapping and re-reads each native operator with the same admission predicate as
 native sessions, including `AUTH_ALLOW_LIST`. Later reads use `people.person(id)`;
 changes of email cannot transfer an agent or pending approval. Local credentials require an explicit edition adapter; a rejected
 recognizable Business credential cannot fall through to it. Local credential
-issuance remains adopter work. When Business is stopped (a signed `detached:true` document or the owner's stop)
+issuance remains adopter work, except the installer-issued agent grant: with an `installer` option the
+door mints the installing agent its own scoped, audited, owner-revocable grant for a declared job
+([ADOPTING.md](ADOPTING.md#installer-issued-agent-grants)). When Business is stopped (a signed `detached:true` document or the owner's stop)
 the door ends everything it derived from Business: no Business token is admitted for any subject (every method
 answers 401 with its resource-metadata challenge and open subscriptions close on their next tick), a call admitted
 with a Business token (`Principal.source: 'business'`) that was held for approval or waiting for admission is refused
@@ -298,7 +304,7 @@ browser and native journey are separate evidence.
 
 Remaining work includes full clause and tier and role and UI parity, Business delivery of grant narrowing,
 Business revocation delivery, provider-spend caps and byte budgets, long jobs,
-outside-mail attribution, standalone credential issuance,
+outside-mail attribution, standalone credential issuance beyond installer grants,
 self-host delivery, stranger-specialist completion, generated agent docs, and
 adoption of this shared policy source by the platform. Editions must report
 these gaps rather than infer them from passing module checks.

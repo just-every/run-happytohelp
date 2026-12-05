@@ -11,7 +11,7 @@ export async function slackEdge(request){
  if(url.pathname==='/api/conversations.info')return Response.json({ok:true,channel:{id:url.searchParams.get('channel'),is_member:true,is_ext_shared:true}})
  return Response.json({ok:true,ts:'1710000000.2'})
 }
-const doorTables=['h2h_agent_operations','agent_door_agents','agent_door_audit','agent_door_events','agent_door_calls','agent_door_approvals','agent_door_reviews','agent_door_usage','agent_door_state','agent_door_relay','agent_door_replay_aliases']
+const doorTables=['h2h_agent_operations','agent_door_agents','agent_door_audit','agent_door_events','agent_door_calls','agent_door_approvals','agent_door_reviews','agent_door_usage','agent_door_state','agent_door_relay','agent_door_replay_aliases','agent_door_installer_grants']
 
 /** Erasure reaches every door copy, and an agent's ticket work stays internal. */
 export async function doorCustody({app,owner,project,native,person,context,call,rpc,adopt,settings,conversation}){

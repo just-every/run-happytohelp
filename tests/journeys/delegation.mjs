@@ -11,6 +11,7 @@ import {push001Outcomes} from '../helpers/delegation/push-001-outcomes.mjs'
 import {consentJourney} from '../helpers/delegation/consent.mjs'
 import {relayStopJourney} from '../helpers/agent-door/relay-stop.mjs'
 import {legacyApprovalUpgradeJourney} from '../helpers/agent-door/legacy-upgrade.mjs'
+import {installerDraftJourney} from '../helpers/agent-door/installer-draft.mjs'
 import {nativeDraftPrepareJourney} from '../helpers/agent-door/native-draft-prepare.mjs'
 
 // The agent-fix journey runs the real packaged connector, paired to the real
@@ -48,3 +49,5 @@ test('the support agent door binds Business ids to native people, preserves scop
  const {agentDoorJourney}=await import('../helpers/agent-door/journey.mjs')
  await agentDoorJourney()
 })
+
+test('the installer prepares its exact workspace draft once and loses access on revocation', installerDraftJourney)

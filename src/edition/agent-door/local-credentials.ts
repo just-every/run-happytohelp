@@ -8,6 +8,7 @@ import type {SqlGuard} from '../../platform/integration-authority'
 import type {Principal,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {linkedProject,nativePerson} from './people.ts'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index.ts'
+import {installerDraftAccess,isInstallerGrant} from './installer'
 import {memberAccess} from '../../modules/access/gate'
 export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
  [draftJobScope]:[draftJobTool],
@@ -41,6 +42,9 @@ export async function selectedTarget(env:Env,who:Pick<Principal,'person'|'client
  if(!grant||grant.principal_id!==who.person.id||grant.project_id!==link.project_id||!JSON.parse(grant.targets).includes(`projects/${link.project_id}/${kind}/${id}`))throw new ToolRefusal('not_found')
 }
 export async function currentGrantScopes(env:Env,principal:Principal){
+ if(isInstallerGrant(principal.clientId)){
+  return principal.source==='local'&&await installerDraftAccess(env,principal)?[draftJobTool]:[]
+ }
  if(!principal.clientId?.startsWith('edition:'))return principal.scopes.filter(scope=>scope!==draftJobTool)
  const grant=await currentGrant(env,principal.clientId.slice(8))
  if(!grant||grant.principal_id!==principal.person.id)return []
@@ -56,6 +60,11 @@ export async function currentGrantScopes(env:Env,principal:Principal){
 
 /** Re-evaluate the native job grant in the same transaction as the composer write. */
 export async function draftJobGrant(env:Env,ctx:Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'>,projectId:string):Promise<SqlGuard&{grantId:string}>{
+ if(isInstallerGrant(ctx.clientId)){
+  const access=ctx.door==='mcp'&&!ctx.consent&&await installerDraftAccess(env,ctx,projectId)
+  if(!access)throw new ToolRefusal('insufficient_scope')
+  return access
+ }
  if(ctx.door!=='mcp'||ctx.consent||!ctx.scopes.includes(draftJobTool)||!ctx.clientId?.startsWith('edition:')||
     !ctx.agent.id.startsWith('edition:')||!env.RER_INSTALLATION_ID)throw new ToolRefusal('insufficient_scope')
  const sql=`SELECT 1 WHERE EXISTS(${activeGrantSql}

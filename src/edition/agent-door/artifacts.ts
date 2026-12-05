@@ -48,6 +48,7 @@ const decisions=`SELECT decision_id FROM agent_door_calls WHERE ${calls}
  UNION SELECT id FROM agent_door_audit WHERE ${audits}`
 const match=(sql:string)=>({sql,params:['values']})
 const shared:AgentArtifactMap['artifacts']=[
+ {table:'agent_door_owner_sponsors',columns:['challenge','business','owner_id','native_owner_id','email','issuer','installation','origin','key_ring','door_key','binding_kid','revision_kid','seq','revision','revision_signature','bound_at','ended','ended_at'],unrelated:'Installation owner custody. Customer erasure leaves it intact and native member erasure retires by native owner id.'},
  {table:'agent_door_retired_refs',columns:['digest','marker'],unrelated:'Value-free suppression digests and erasure markers preserve retirement across restore.'},
  {table:'agent_door_relay',columns:['sequence','decision_id','business'],unrelated:'Value-free decision ids and installation Business id; projections are computed from erasure-aware audit. Installation-private, never portable.'},
  {table:'agent_door_calls',columns:['agent','key','digest','decision_id','created_at','state','outcome','expires_at'],match:match(`decision_id IN (${decisions})`)},

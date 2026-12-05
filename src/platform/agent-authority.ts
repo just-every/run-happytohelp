@@ -5,6 +5,7 @@ import {canonical} from '../vendor/agent-base/modules/agent-door/policy/document
 import {memberAccess} from '../modules/access/gate'
 import type {SqlGuard} from './integration-authority'
 import type {Permission} from '../modules/access/catalogue'
+import {workspaceFactorMetSql} from '../modules/identity/two-factor/workspace-policy'
 /** A server-only capability; no JSON/header/cookie can create this symbol. */
 export const nativeAgentAuthority=Symbol('native agent authority')
 export interface NativeAgentAuthority {
@@ -16,6 +17,7 @@ export function agentOperation(env:Env,authority:NativeAgentAuthority,type:strin
 }
 /** Preserve membership/role/policy snapshots in the native write transaction. */
 export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{
+ const sponsor=ctx.ownerSponsorGuard
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access?.permissions.has(permission))throw new ToolRefusal('permission_denied')
  const role=await env.DB.prepare('SELECT mr.role_key,pr.updated_at FROM member_roles mr LEFT JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=? AND mr.user_id=?').bind(actor.projectId,actor.id).first<any>()
@@ -25,7 +27,7 @@ export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:st
  if(envelope?.paused)throw new ToolRefusal('agents_paused')
  if(envelope?.exp&&envelope.exp*1000<=Date.now())throw new ToolRefusal('policy_unavailable')
  if(envelope?.revoked?.agents?.includes(ctx.agent.id)||ctx.consent&&envelope?.revoked?.consents?.includes(ctx.consent))throw new ToolRefusal('consent_revoked')
- if(policy==='signed-business'){
+ if(policy==='signed-business'||sponsor){
   // The door writes this audit by operation ID before it releases admission.
   // Held calls keep that ID and recheck the same approved policy at execution.
   const decision=await env.DB.prepare(`SELECT json_extract(row,'$.revision') revision,json_extract(evidence,'$.document') document
@@ -42,6 +44,7 @@ export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:st
  AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND envelope IS ? AND local_document IS ? AND local_revision=?
   AND (envelope IS NULL OR json_extract(envelope,'$.exp')*1000>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)))
  ${ctx.consent?"AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)":''}
- AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)`
- return {[nativeAgentAuthority]:{sql,operationId:crypto.randomUUID(),projectId:actor.projectId,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id],ctx,tool}}
+ AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)
+ ${sponsor?`AND EXISTS(${sponsor.sql}) AND ${workspaceFactorMetSql('m.project_id','m.user_id')}`:''}`
+ return {[nativeAgentAuthority]:{sql,operationId:crypto.randomUUID(),projectId:actor.projectId,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id,...(sponsor?.params??[])],ctx,tool}}
 }

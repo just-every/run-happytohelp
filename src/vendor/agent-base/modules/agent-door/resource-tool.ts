@@ -5,7 +5,7 @@ import { policyState } from './policy-store.ts'
 import { canonical } from './policy/document.ts'
 
 const resourceContext = (ctx: ToolContext): ResourceContext => ({ person: ctx.person, agent: ctx.agent, scopes: [...ctx.scopes], clientId: ctx.clientId, db: ctx.db,
-  consent: ctx.consent, operationId: ctx.operationId, idempotencyKey: ctx.idempotencyKey, continuationItemId: ctx.continuationItemId })
+  ownerSponsorGuard: ctx.ownerSponsorGuard, consent: ctx.consent, operationId: ctx.operationId, idempotencyKey: ctx.idempotencyKey, continuationItemId: ctx.continuationItemId })
 const projection = (record: NonNullable<Awaited<ReturnType<ResourceDefinition['read']>>>) => {
   // Retain classifier inputs and serialize the JSON fallback once for comparison and serving.
   const value = record.json, text = record.text, untrusted = !!record.untrusted

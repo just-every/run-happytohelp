@@ -10,7 +10,7 @@ export interface Person { id: string; email: string; name: string; role: string;
 export interface Agent { id: string; name: string; specialist?: string | null }
 /** Where admission came from: a signed Business token, or the seed's own credential. Embedded invocations carry none. */
 export type PrincipalSource = 'business' | 'local'
-export interface Principal { person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
+export interface Principal { ownerSponsor?: string; person: Person; agent: Agent; source?: PrincipalSource; scopes: string[]; clientId?: string; consent?: string; nativeProof?: { kind: string; reference: string }; operationId?: string; idempotencyKey?: string | null; continuationItemId?: string }
 export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
@@ -27,6 +27,8 @@ export interface PreparedBy { agent: { id: string; name: string }; for: { id: st
 export type EventActor = ({ kind: 'agent' } & PreparedBy) | { kind: 'person'; person: { id: string; name: string } } | { kind: 'business' }
 export interface AgentEvent { id: string; type: string; uri: string; actor: EventActor; at: string; [key: string]: unknown }
 export interface ToolContext {
+  /** Native writes under an attested sponsor include this live SELECT in their transaction. */
+  readonly ownerSponsorGuard?: import('./owner-sponsor.ts').SponsorGuard
   readonly db: D1Database
   readonly person: Readonly<Person>; readonly agent: Readonly<Agent>
   readonly consent?: string; readonly scopes: readonly string[]; readonly clientId?: string
@@ -78,7 +80,7 @@ export interface ToolDefinition {
   widens?: false; narrowing?: { effect: 'revoke' | 'narrow'; target: string | string[] }
   untrusted?: boolean
 }
-export type ResourceContext = Principal & { db: D1Database }
+export type ResourceContext = Principal & Pick<ToolContext, 'ownerSponsorGuard'> & { db: D1Database }
 export interface ResourceDefinition {
   uriTemplate: string; name: string; description?: string; mimeType?: string; scope?: string; classes: ClassId[]
   classify(record: { json?: unknown; text?: string }, ctx: ResourceContext): ClassAndFacts[] | Promise<ClassAndFacts[]>
@@ -100,6 +102,7 @@ export interface AgentDoorOptions {
   tools: ToolDefinition[]; resources?: ResourceDefinition[]
   prompts?: Array<{ name: string; title?: string; description: string; clauses?: string[]; messages(args: Record<string, string>): unknown[] }>
   notTools?: Array<{ clauses: string[]; reason: 'device' | 'screen' | 'connector' | 'import-door' | 'installation' }>
+  ownerSponsor?: import('./owner-sponsor.ts').OwnerSponsorOptions
   people: PeopleAdapter
   localCredentials?(request: Request): Promise<{ sponsor: { id: string }; agent: Agent; scopes: string[]; clientId?: string } | null>
   nativeProof?: {

@@ -73,7 +73,7 @@ export const archivePolicy={
   // Consumed ik_door_grants are portable replay fences, never authority.
   // ik_door_settings is neutralized on export, import and staged validation.
   // Installation-private pull membership and replay custody never transfer.
-  'agent_door_relay','agent_door_replay_aliases',
+  'agent_door_relay','agent_door_replay_aliases','agent_door_owner_sponsors',
   // Mailgun signature replay fences are short-lived and never travel.
   'mailgun_inbound_tokens',
   // The Amazon SES reader lists again after a restore; its last-list time belongs to this installation.

@@ -13989,7 +13989,7 @@
       "executable": false
     },
     "src/ui/native/pages/DelegationAuthorize.jsx": {
-      "sha256": "28e8ed67da497934aa90bbfdbbf18176aa4f2ddb852e98c227de064ce9b72d57",
+      "sha256": "52de25a54465fb5af1563ee060832e2acb13c27b1b5d74b6f99dee212006b86b",
       "executable": false
     },
     "src/ui/native/pages/DelegationExits.jsx": {
@@ -14761,7 +14761,7 @@
       "executable": false
     },
     "src/ui/native/WorkspacePages.jsx": {
-      "sha256": "fc04cff512bc40596c6b0e6d8aeecb0d3b7d0ca22c7c3086572d9d93a9c3c355",
+      "sha256": "1bc7a08af3e1aefd7be8fd6d4a710af9b828c98c34b27ea821b569169e997ac1",
       "executable": false
     },
     "src/ui/native/WorkspaceSidebarArtwork.jsx": {

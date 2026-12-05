@@ -56,7 +56,13 @@ export default function WorkspacePages({ settings, pages = {} }) {
     if(section==='macros'&&recordId==='create')title='Save a Reply';
     if(section==='agents'&&recordId==='create')title='Invite Agent';
     if(section==='activation')title=<SetupTitle projectId={projectId}/>;
-    if(section==='delegation')title=recordId==='authorize'?'Connect to Slate':'Connected applications';
+    if(section==='delegation') {
+        title='Connected applications';
+        if(recordId==='authorize') {
+            const scopes=settings.delegationConsent?.request?.request?.scope;
+            title=scopes?.includes('support.drafts.prepare')?'Authorize draft preparation':'Connect to Slate';
+        }
+    }
     if(section==='github-settings')title='Workspace';
     if(section==='admin')title=settings.isPlatformAdmin?adminTitles[segments[1]||'projects']||'Admin':'Administration';
     if(settings.projectUnavailable)title='Workspace not found';

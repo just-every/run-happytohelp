@@ -35,16 +35,17 @@ export default function DelegationAuthorize({ projectId }) {
     if (delegationConsent.problem) return <div className="workspace-settings delegation-page"><div role="alert" className="alert alert-danger">{problems[delegationConsent.problem.code] || delegationConsent.problem.message}</div>
         <DelegationExits projectId={projectId}/></div>;
     const { request, principal, project, issued, csrf } = delegationConsent.request;
+    const draftJob = request.scope.includes('support.drafts.prepare');
     return <div className="workspace-settings delegation-page delegation-consent">
         <Section title={request.origin} description={`Requests access as ${principal.name || principal.email || principal.id} in ${project.name}.`}>
             <p>Access lasts 30 days. You can revoke it at any time in <Link to="/delegation/settings" search={{ account_id: project.id }}>Connected applications</Link>.</p>
         </Section>
-        <Section title="Selected records">
+        <Section title={draftJob ? 'Selected job' : 'Selected records'}>
             <ul className="delegation-grant__list">{request.targets.map(target => <li key={target}><code>{target}</code></li>)}</ul>
         </Section>
         <Section title="Permissions">
             <ul className="delegation-grant__list">{request.scope.map(scope => <li key={scope}>{scopeLabels[scope] || scope}<code>{scope}</code></li>)}</ul>
-            <p className="delegation-page__empty">No support replies, customer account changes or SSO activation are permitted.</p>
+            <p className="delegation-page__empty">{draftJob ? 'Drafts stay in the HappyToHelp reply composer for staff to review.' : 'No support replies, customer account changes or SSO activation are permitted.'}</p>
         </Section>
         <form method="post" action="/delegation/authorize" className="delegation-consent__actions" onSubmit={decide}>
             <input type="hidden" name="request" value={JSON.stringify(request)}/>

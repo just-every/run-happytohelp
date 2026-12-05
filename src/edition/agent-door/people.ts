@@ -5,6 +5,7 @@ import {memberAccess} from '../../modules/access/gate'
 import {policyRoles} from '../../modules/identity/two-factor/state'
 import type {PeopleAdapter,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {sponsorNativeOwner} from './owner-claim-status'
+import {installerApprovalGrant} from './hosted-approvals'
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
@@ -48,11 +49,6 @@ export async function nativeSession(env:Env,request:Request):Promise<Actor|null>
  return actor&&((actor as Actor).role!=='contact')?actor:null
 }
 
-export function isGrantInventory(request:Request){
- const path=new URL(request.url).pathname
- return request.method==='GET'&&(path==='/agents'||path==='/agents/api/agents')
-}
-
 function hostedOwnerAdmission(env:Env,request:Request){
  if(env.RER_DEMO==='1'||!env.RER_INSTALLATION_ID||env.RER_INSTALLATION_ID!==env.RER_OWNER_CLAIM_INSTALLATION_ID||
   env.RER_OWNER_CLAIM_APP_ORIGIN!==new URL(request.url).origin)return null
@@ -64,25 +60,23 @@ function sessionOwnerAdmission(env:Env,request:Request){
  const owner=hostedOwnerAdmission(env,request)
  if(!owner)return null
  const path=new URL(request.url).pathname
- if(isGrantInventory(request)||request.method==='GET'&&path==='/agents/api/approvals')return owner
- if(request.method==='POST'&&/^\/agents\/api\/agents\/installer(?:%3a|:)[a-z0-9._-]+\/revoke$/i.test(path))return owner
  const approval=request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path):
   request.method==='POST'?/^\/agents\/api\/approvals\/([^/]+)\/(?:approve|reject)$/.exec(path):null
  if(!approval)return null
  return {sql:`${owner.sql} AND EXISTS(SELECT 1 FROM agent_door_approvals a JOIN agent_door_installer_grants g
-  ON json_extract(a.saved,'$.principal.clientId')='installer-grant:'||g.id
-  WHERE a.id=? AND json_extract(a.saved,'$.principal.source')='local' AND g.sponsor=u.id AND g.project_id=p.id)`,params:[...owner.params,approval[1]!]}
+  ON ${installerApprovalGrant}
+  WHERE a.id=? AND g.sponsor=u.id AND g.project_id=p.id)`,params:[...owner.params,approval[1]!]}
 }
 
-// The inventory shows the durable grant's owner even while policy blocks work.
-// Base calls this only after authenticating the viewer and checking the owner role.
-export async function inventoryOwner(env:Env,request:Request){
- const owner=isGrantInventory(request)&&hostedOwnerAdmission(env,request)
+// Independently authenticated native people keep the ordinary Agents surface.
+export async function hostedManagementSession(env:Env,request:Request){
+ const owner=hostedOwnerAdmission(env,request)
  if(!owner)return null
- const link=await linkedProject(env)
- if(!link)return null
- const current=await projectPerson(env,link.owner_user_id,owner.sql,owner.params)
- return current?.projectId===link.project_id?current.person:null
+ const actor=await nativeSession(env,request)
+ if(actor?.role!=='owner')return null
+ if(await projectPerson(env,actor.id,nativeCredential,[]))return null
+ const linked=await projectPerson(env,actor.id,owner.sql,owner.params)
+ return linked?.projectId===actor.projectId&&linked.person.role==='owner'?linked:null
 }
 
 async function sessionPerson(env:Env,request:Request){

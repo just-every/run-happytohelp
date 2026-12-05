@@ -4168,6 +4168,10 @@
       "sha256": "d757de07d47c809b58503f9b9cefcd65a493701e1852eaf02249350d34630b10",
       "executable": false
     },
+    "scripts/installer/isolated-prepare.mjs": {
+      "sha256": "b71d3aa69fd9a0974dd586548064ebe75cc142fb9c2b640be7ae99a0963bab4e",
+      "executable": false
+    },
     "scripts/installer/local.mjs": {
       "sha256": "4457d7f4f43f0a6e3f4e900f38e4a07a8044ac009ec8da2e9d5f8ef7f50bf444",
       "executable": false
@@ -4680,12 +4684,32 @@
       "sha256": "ed573ddec2a76cc6808a726d10434429993363faa621cc8f32306308bec8101a",
       "executable": false
     },
+    "src/edition/agent-door/hosted-approvals.ts": {
+      "sha256": "eaf651807f62b518ed33a04f6570161342e3c126252227122c60ecfda5ae8e70",
+      "executable": false
+    },
+    "src/edition/agent-door/hosted-management-grants.ts": {
+      "sha256": "d164ef972419058413a59dddc05ed67f9999b60e41e1afb9d87c1277dad5a8f5",
+      "executable": false
+    },
+    "src/edition/agent-door/hosted-management-page.ts": {
+      "sha256": "9654160449d0d9ef257fe0b3bdc3346d52caed82a508a142787151607a0a1eed",
+      "executable": false
+    },
+    "src/edition/agent-door/hosted-management-scope.ts": {
+      "sha256": "e5d098da1e2741865d2de1f1d332601648a14977701990738210586dc8711cb8",
+      "executable": false
+    },
+    "src/edition/agent-door/hosted-management.ts": {
+      "sha256": "8624c9161db758e4658b26a81be7388c3d64fc7cfd832bc23bc872b5da095112",
+      "executable": false
+    },
     "src/edition/agent-door/import.ts": {
       "sha256": "c00186be7a1c032a488a30d4dda285ffbe5d26ff50c01e414c51bcb0ce082b8b",
       "executable": false
     },
     "src/edition/agent-door/index.ts": {
-      "sha256": "2a2fba26325e2d736175b1488d6330b55bac9c5b119201f4dbf106fff22a8340",
+      "sha256": "6199bd2df98d6606b1b72780adbc4d3a4680151d97d9835ae70635723e5b5dd5",
       "executable": false
     },
     "src/edition/agent-door/input.ts": {
@@ -4725,7 +4749,7 @@
       "executable": false
     },
     "src/edition/agent-door/people.ts": {
-      "sha256": "04ecc368ffa999155ae64d1f56589653189ab7789b3eee2807a20559c719c186",
+      "sha256": "d248b424cc63fb46992d0ee615a4736ece01a56e6212a129c972c8682bcca93c",
       "executable": false
     },
     "src/edition/agent-door/prepare-draft.ts": {

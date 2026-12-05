@@ -9,8 +9,9 @@ import {installationTrust} from './trust'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {isAgentPath,ownerSponsorPath} from './path'
 import type {Env} from '../../platform/env'
-import {happyPeople,nativePerson,inventoryOwner,isGrantInventory} from './people.ts'
+import {happyPeople,nativePerson} from './people.ts'
 import {happySettings} from './settings.ts'
+import {handleHostedManagement} from './hosted-management'
 import {happyTools,notTools} from './tools.ts'
 import {happyResources} from './resources.ts'
 import {localCredential,currentGrantScopes} from './local-credentials.ts'
@@ -57,6 +58,10 @@ export async function handleAgentRequest(request:Request,env:Env){
   return response
  }
  if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
+ if(path==='/agents'||path.startsWith('/agents/')){
+  const managed=await handleHostedManagement(env,request,happyDoorOptions(env,origin))
+  if(managed)return managed
+ }
  if(path===ownerSponsorPath)return await happyDoor(env,origin).handle(request)
  const response=await handleAgentMcpUpload(request,env)??await happyDoor(env,origin,request).handle(request)
  return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}

@@ -7,7 +7,6 @@ import {processRun,command,serve} from '../../first-run/cli-kit.mjs';
 import {signIn,beforeHydration} from '../../first-run/cli-sign-in.mjs';
 import {freePort,post} from '../../first-run/browser-kit.mjs';
 import {launchBrowser} from '../../journeys/kit/browser.mjs';
-import {stopAndCheckpoint} from '../conversation-checkpoint.mjs';
 import {waitForLocalSiteRead} from './site-read.mjs';
 import {seedPortableData,verifyPortableData} from '../rer-data.mjs';
 import {interruptPortableTraining} from '../training-portable.mjs';
@@ -60,7 +59,8 @@ try{
  const portable=await seedPortableData(origin,project.id,logged.token,json);
  await command(root,['reset','--yes','--non-interactive'],env,4);
  await waitForLocalSiteRead(root,portable.workProjectId);
- await stopAndCheckpoint(join(root,'.wrangler/state'),()=>runtime.close());
+ await command(root,['dev','--stop','--non-interactive'],env);
+ assert.equal((await runtime.done).code,0,'the source launcher finished before export');
  runtime=null;
  await seedReportClaimedRecovery(root,portable.reports);await interruptPortableTraining(root,portable.training);await interruptPortableWork(root,portable,logged.actor.id);
  await command(root,['export','--output','exports/support.jsonl','--non-interactive'],env);const records=(await readFile(join(root,'exports/support.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);assert.ok(!JSON.stringify(records).includes(password),'entered private password is not archived');assert.ok(!JSON.stringify(records).includes(grant.token)&&!JSON.stringify(records).includes(destination.secret),'external grants and receiver credentials are not archived');

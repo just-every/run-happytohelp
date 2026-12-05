@@ -16793,7 +16793,7 @@
       "executable": false
     },
     "tests/first-run/cli-kit.mjs": {
-      "sha256": "add8a5a9b46a96cffaaf76a2bf4afa8dfd6f967e63bf50dd26c6b8b932170072",
+      "sha256": "845c77b0d0daf106bb3102a79c15d2da777311db0e5742b9de3ef3583b28d7ab",
       "executable": false
     },
     "tests/first-run/cli-sign-in.mjs": {
@@ -17829,7 +17829,7 @@
       "executable": false
     },
     "tests/helpers/installer/readme-restore.mjs": {
-      "sha256": "d9b53ca877b2f9eac84178e355e2625c324204ae3391539071f8d4fe583ad214",
+      "sha256": "af812e845cf26e402e5bb0027b4ef024994d1ae167a29b8955d444c54f40edc6",
       "executable": false
     },
     "tests/helpers/installer/reproducible.mjs": {

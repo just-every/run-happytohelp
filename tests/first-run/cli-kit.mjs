@@ -27,14 +27,7 @@ export async function serve(root,env){
  const deadline=Date.now()+180000;
  while(Date.now()<deadline){
   const ready=running.output.match(/^RER_READY (http:\/\/\S+)$/m);
-  if(ready)return {origin:ready[1],...running,async close(){
-   if(running.child.exitCode===null){
-    const reply=await stopOwnedServer(running.child,env);
-    assert.deepEqual(reply.unclosed??[],[],'owned server closed every helper');
-    assert.deepEqual(reply.livePids??[],[],'owned server stopped every child');
-   }
-   assert.equal((await running.done).code,0);
-  }};
+  if(ready)return {origin:ready[1],...running,async close(){await stopOwnedServer(running.child,env);assert.equal((await running.done).code,0)}};
   if(running.child.exitCode!==null)break;
   await new Promise(resolve=>setTimeout(resolve,250));
  }

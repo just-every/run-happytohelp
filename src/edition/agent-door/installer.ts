@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import type {InstallerGrantOptions,ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {workspaceFactorMetSql} from '../../modules/identity/two-factor/workspace-policy'
 import {draftJobTool} from '../delegation/draft-job'
-import {nativePerson} from './people'
+import {installerOwner,installerPerson} from './installer-owner'
 
 const job='support-drafts'
 const prefix='installer-grant:'
@@ -15,7 +15,7 @@ export function happyInstaller(env:Env):InstallerGrantOptions{
   async sponsor(){
    if(!env.RER_INSTALLATION_ID)return null
    const owner=await env.DB.prepare('SELECT id FROM h2h_agent_sponsor_owner').first<{id:string}>()
-   return owner?nativePerson(env,owner.id,false):null
+   return owner?installerPerson(env,owner.id):null
   }}
 }
 
@@ -25,6 +25,7 @@ export async function installerDraftAccess(env:Env,who:Pick<ToolContext,'clientI
  if(env.RER_DEMO==='1'||!env.RER_INSTALLATION_ID||!isInstallerGrant(who.clientId)||!who.agent.id.startsWith('installer:')||
     !who.scopes.includes(draftJobTool))return null
  const grantId=who.clientId!.slice(prefix.length)
+ const owner=installerOwner(env)
  const sql=`SELECT g.project_id,g.expires_at FROM agent_door_installer_grants g
   JOIN h2h_agent_sponsor_owner owner ON owner.id=g.sponsor AND owner.project_id=g.project_id
   WHERE g.id=? AND g.agent=? AND g.sponsor=? AND (? IS NULL OR g.project_id=?)
@@ -33,10 +34,8 @@ export async function installerDraftAccess(env:Env,who:Pick<ToolContext,'clientI
   AND g.kid IN (SELECT value FROM json_each(?))
   AND NOT EXISTS(SELECT 1 FROM agent_door_agents a WHERE a.id=g.agent AND (a.revoked=1 OR a.sponsor<>g.sponsor))
   AND ${workspaceFactorMetSql('g.project_id','g.sponsor')}
-  AND (EXISTS(SELECT 1 FROM credentials cr WHERE cr.user_id=g.sponsor)
-    OR EXISTS(SELECT 1 FROM sessions s JOIN session_factors f ON f.token_hash=s.token_hash
-              WHERE s.actor_id=g.sponsor AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)))`
- const params=[grantId,who.agent.id,who.person.id,projectId??null,projectId??null,job,draftJobTool,JSON.stringify(Object.keys(keyRing(env)??{}))]
+  AND EXISTS(SELECT 1 FROM (${owner.sql}) claimed WHERE claimed.id=g.sponsor)`
+ const params=[grantId,who.agent.id,who.person.id,projectId??null,projectId??null,job,draftJobTool,JSON.stringify(Object.keys(keyRing(env)??{})),...owner.params]
  const row=await env.DB.prepare(sql).bind(...params).first<{project_id:string;expires_at:number}>()
  return row?{sql,params,grantId,projectId:row.project_id,expiresAt:row.expires_at}:null
 }

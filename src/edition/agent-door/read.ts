@@ -8,12 +8,15 @@ import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {getTicket} from '../../modules/tickets/model'
 import {getContextPacket} from '../../modules/customer-context/service'
 import {redactRepositoryContent} from '../../modules/integrations/repository'
+import {installerPersonGuard} from './installer-owner'
+import {isInstallerGrant} from './installer'
 import {nativeProjectPerson} from './people.ts'
 import {selectedTarget} from './local-credentials.ts'
 import type {Permission} from '../../modules/access/catalogue'
 export type Who=Pick<Principal,'person'|'clientId'>&Pick<ToolContext,'ownerSponsorGuard'>&{scopes:readonly string[]}
 export async function actorFor(env:Env,who:Who,permission?:Permission):Promise<Actor>{
- const native=await nativeProjectPerson(env,who.person.id,true,who.ownerSponsorGuard)
+ const guard=isInstallerGrant(who.clientId)?installerPersonGuard(env,who.person.id):who.ownerSponsorGuard
+ const native=await nativeProjectPerson(env,who.person.id,true,guard)
  if(!native)throw new ToolRefusal('sponsor_unavailable')
  const {person,projectId}=native
  const access=await memberAccess(env.DB,projectId,person.id)

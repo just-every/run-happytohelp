@@ -11,7 +11,7 @@ export async function installerIdentity(c:Context<AppEnv>){
  if(!token||!INSTALLER_TOKEN.test(token))return null
  if(c.req.header('Cookie'))fail('DELEGATION_INVALID',401)
  const origin=new URL(String(c.env.APP_ORIGIN??c.req.url)).origin
- const principal=await installerPrincipal(happyDoorOptions(c.env,origin),token)
+ const principal=await installerPrincipal(happyDoorOptions(c.env,origin,true),token)
  const access=principal&&await installerDraftAccess(c.env,principal)
  if(!principal||!access)fail('DELEGATION_INVALID',401)
  return c.json({protocol:'rer-delegation/1',provider:'happytohelp',installationId:installation(c.env),accountId:access.projectId,

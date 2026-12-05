@@ -1,4 +1,5 @@
 import {draftExecutionReceipt} from './draft-execution-receipt'
+import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import {installationTrust} from './trust'
@@ -13,8 +14,10 @@ import {localCredential,currentGrantScopes} from './local-credentials.ts'
 import {healImportDoor} from '../../modules/move-in/door/authority'
 import {handleAgentMcpUpload} from '../../modules/move-in/door/agent-upload'
 import {ownerClaimStatus,sponsorNativeOwner} from './owner-claim-status'
-export function happyDoorOptions(env:Env,origin:string):AgentDoorOptions{
- return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people:happyPeople(env),tools:happyTools(env),resources:happyResources(env),notTools,
+export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):AgentDoorOptions{
+ const people=happyPeople(env)
+ if(installerIdentity)people.person=id=>installerPerson(env,id)
+ return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
   ...(env.RER_DEMO==='1'?{}:{installer:happyInstaller(env),ownerSponsor:{
    status:request=>ownerClaimStatus(request,env),
    nativeOwner:sponsorNativeOwner(env),
@@ -30,7 +33,7 @@ export function happyDoorOptions(env:Env,origin:string):AgentDoorOptions{
   prompts:[{name:'support-shift',title:'Support shift',description:'Read the selected ticket and current context, preserve private notes, prepare internal work and inspect native outcomes. Connector execution, sending and publication retain their native authority.',clauses:['CONVERSATION-001','CONTEXT-001','DELEGATION-001'],messages:()=>[{role:'user',content:{type:'text',text:'Find the customer ticket, read its transcript and context, then assign and add an internal note under current company policy. Read the ticket again to confirm the native effect. Never infer recovery or customer delivery from a connector claim.'}}]}],
  }
 }
-export const happyDoor=(env:Env,origin:string)=>createAgentDoor(happyDoorOptions(env,origin))
+export const happyDoor=(env:Env,origin:string,request?:Request)=>createAgentDoor(happyDoorOptions(env,origin,request&&usesInstallerIdentity(request)))
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
@@ -44,6 +47,6 @@ export async function handleAgentRequest(request:Request,env:Env){
   return response
  }
  if(path===ownerSponsorPath)return await happyDoor(env,origin).handle(request)
- const response=await handleAgentMcpUpload(request,env)??await happyDoor(env,origin).handle(request)
+ const response=await handleAgentMcpUpload(request,env)??await happyDoor(env,origin,request).handle(request)
  return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }

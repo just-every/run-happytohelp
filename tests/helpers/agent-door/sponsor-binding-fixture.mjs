@@ -36,13 +36,14 @@ export async function sponsorBindingFixture() {
       body:{localId:randomUUID(), content:question, expectedRevision:0}})
     assert.equal(message.accepted, true)
 
-    const seq = 1, revision = 1, iat = seconds() - 2
+    let seq = 1
+    const revision = 1, iat = seconds() - 2
     const digest = createHash('sha256').update(canonical(document)).digest('hex')
     const pair = {v:1, iss:issuer, aud:origin, sub:installationId, business}
     const revisionSignature = await sign('rer-agent-policy-revision+jwt', {v:1, iss:issuer, catalogue:CATALOGUE,
       business, revision, document_sha256:digest, confirmed_by:sub, confirmed_at:new Date(iat * 1000).toISOString(), iat})
-    const adopt = async (issued = iat) => {
-      const policy = await sign('rer-agent-policy+jwt', {...pair, seq, revision, paused:false, catalogue:CATALOGUE,
+    const adopt = async (issued = iat, paused = false) => {
+      const policy = await sign('rer-agent-policy+jwt', {...pair, seq, revision, paused, catalogue:CATALOGUE,
         document, revision_signature:revisionSignature, iat:issued, exp:issued + 300})
       const response = await app.ok('/api/rer/agent-policy', {body:{policy}})
       assert.deepEqual(response.adopted, {seq, revision})
@@ -76,6 +77,7 @@ export async function sponsorBindingFixture() {
     }
     return {app, owner, native, email, password, ticket, question, context, revision,
       adopt, renew:() => adopt(seconds()), statusGrant, makeBinding, bind, detach,
+      setPaused:paused => { seq++; return adopt(seconds(), paused) },
       bearer:scopes => accessToken(context, {scope:scopes.join(' ')})}
   } catch (error) {
     await app.close()

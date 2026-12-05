@@ -1,5 +1,4 @@
 import { ownerAdmission } from './owner-sponsor.ts'
-import { businessRunning } from './business-state.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
 
 const encoder = new TextEncoder()
@@ -31,14 +30,6 @@ export function isBusinessCredential(token: string): boolean {
   } catch {
     return false
   }
-}
-
-/** Key selection alone never authenticates a token. Compare only after both JWS proofs verify. */
-export function jwsKeyId(token: string): string | null {
-  try {
-    const header = json(token.split('.')[0] ?? '')
-    return record(header) && nonempty(header.kid) ? header.kid : null
-  } catch { return null }
 }
 
 /** ES256 uses the fixed-width IEEE P1363 signature accepted by Web Crypto. */
@@ -97,9 +88,10 @@ export async function authenticate(
         typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + 30 ||
         claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 900) return null
       if (!nonempty(claims.consent)) return null
-      const running = await businessRunning(options.people)
-      const admission = running ? null : await ownerAdmission(options, claims.business, claims.sub, claims.email)
-      const person = running ? await options.people.sponsor({ sub: claims.sub }) : admission?.person
+      const stopped = await options.people.businessStopped()
+      if (typeof stopped !== 'boolean') return null
+      const admission = stopped ? await ownerAdmission(options, claims.business, claims.sub, claims.email) : null
+      const person = stopped ? admission?.person : await options.people.sponsor({ sub: claims.sub })
       // A token outlives no change of address: its email must still be the subject's current native email.
       if (!person?.active || person.email.trim().toLowerCase() !== claims.email) return null
       return {

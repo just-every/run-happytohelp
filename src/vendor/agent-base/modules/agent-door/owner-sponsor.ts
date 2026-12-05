@@ -60,7 +60,7 @@ export async function ownerAdmission(options: AgentDoorOptions, business: string
   const row = await options.db.prepare(query.sql + ' AND binding.business=? AND binding.owner_id=? AND binding.email=?')
     .bind(...query.params, business, subject, email).first<{ challenge: string; native_owner_id: string }>()
   if (!row) return null
-  const person = await boundPerson(options, row.challenge, row.native_owner_id)
+  const person = await options.ownerSponsor.person(row.native_owner_id, ownerSponsorGuard(options, row.challenge, row.native_owner_id))
   return person?.active && person.id === row.native_owner_id ? { person, ownerSponsor: row.challenge } : null
 }
 

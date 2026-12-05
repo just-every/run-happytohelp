@@ -120,6 +120,16 @@ test('an import-off installation binds its attested owner for signed support rea
       assert.deepEqual(await app.sql('SELECT * FROM conversation_notes'), [])
       assert.deepEqual(await settings(), beforeSettings, 'read and draft ran without applying Business settings')
 
+      await fixture.setPaused(true)
+      assert.equal((await read()).status, 401)
+      const businessPaused = await fixture.statusGrant()
+      bindingRefused(await fixture.bind(businessPaused, await fixture.makeBinding(businessPaused)), 'paused Business')
+      await fixture.setPaused(false)
+      assert.equal((await read()).status, 401)
+      const resumed = await fixture.statusGrant()
+      await fixture.bind(resumed, await fixture.makeBinding(resumed), 200)
+      completed(await read(), revision, ['sensitive', 'standard'])
+
       // Exercise the existing public stop with a detach-only command after proving settings-free access.
       await fixture.detach()
       assert.deepEqual(await app.first('SELECT stopped, document FROM bs_settings WHERE singleton=1'), {stopped:1, document:null})

@@ -1,4 +1,4 @@
-import { verifyJws, jwsKeyId } from './credentials.ts'
+import { verifyJws } from './credentials.ts'
 import { error, json } from './errors.ts'
 import { currentPolicy, freshBusiness, publicRing } from './owner-sponsor.ts'
 import { document_sha256, validateDocument } from './policy/document.ts'
@@ -7,6 +7,15 @@ import type { Runtime } from './types.ts'
 const fields = ['v','iss','aud','sub','business','seq','revision','owner_id','native_owner_id','email','jti','iat','exp']
 const id = (value: unknown): value is string => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 512
 const integer = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value)
+
+// Both tokens are verified under the paired ring. Match their signing keys as well as their challenges.
+function jwsKeyId(token: string): string | null {
+  try {
+    const bytes = Uint8Array.from(atob(token.split('.')[0]!.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0))
+    const { kid } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    return id(kid) ? kid : null
+  } catch { return null }
+}
 
 export async function bindOwner(rt: Runtime, request: Request): Promise<Response> {
   const { trust, db, ownerSponsor: owner, origin } = rt.options

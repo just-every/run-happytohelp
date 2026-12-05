@@ -1,5 +1,31 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomUUID, webcrypto} from 'node:crypto'
+
+import {policyEnvelope, seconds, signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+
+export async function pairedDraftPolicy(email){
+  const origin='https://app.example', issuer='https://business.example.test', installationId=randomUUID(), kid=randomUUID()
+  const keys=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+  const publicKeys={[kid]:await webcrypto.subtle.exportKey('jwk',keys.publicKey)}
+  const signer={privateKey:keys.privateKey,issuer,kid,installationId}
+  const context={origin,signer,business:'synthetic-support',seq:0,revision:0}
+  return {
+    bindings:{APP_ORIGIN:origin,RER_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_ISSUER:issuer,
+      RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(publicKeys),
+      RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,email,keys:publicKeys})},
+    async bind(app){
+      const iat=seconds(),settings=await signJws(keys.privateKey,kid,'rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installationId,
+        business:context.business,email,owner_id:randomUUID(),jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})
+      await app.ok('/api/rer/business-settings',{body:{settings}})
+    },
+    async adopt(app,document){
+      const {policy,payload}=await policyEnvelope(context,document)
+      await app.ok('/api/rer/agent-policy',{body:{policy}})
+      context.seq=payload.seq
+      context.revision=payload.revision
+    }
+  }
+}
 
 export async function seedMigratedRequest(app, project, question) {
   const contact = randomUUID(), ticket = randomUUID(), message = randomUUID()

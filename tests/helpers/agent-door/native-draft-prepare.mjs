@@ -3,7 +3,7 @@ import {randomBytes, randomUUID} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {connectDraftClient} from './draft-client.mjs'
-import {confirmNoDelivery, seedMigratedRequest} from './native-draft-fixtures.mjs'
+import {confirmNoDelivery, pairedDraftPolicy, seedMigratedRequest} from './native-draft-fixtures.mjs'
 
 const tool = 'happytohelp.drafts.prepare'
 const question = 'How do I reset my password?'
@@ -23,8 +23,9 @@ function callTool(app, token, name, args) {
 
 export async function nativeDraftPrepareJourney() {
   const setupToken = randomUUID(), password = randomUUID(), email = 'draft-owner@example.test'
+  const paired = await pairedDraftPolicy(email)
   const app = await startApp({captureQueue:true, bindings:{
-    H2H_SETUP_TOKEN:setupToken, RER_INSTALLATION_ID:randomUUID(), RER_IMPORT_DOOR:'off',
+    ...paired.bindings, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email, RER_IMPORT_DOOR:'off',
     INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')
   }})
   try {
@@ -51,8 +52,11 @@ export async function nativeDraftPrepareJourney() {
     const operatorGrant = await connect('prepare-teammate', {cookie:`h2h_session=${operator.token}`})
     assert.equal(await connect('prepare-cancelled', {decision:'cancel'}), null)
 
-    const definition = autonomousPolicy()
-    const policy = document => person('/agents/api/policy', {method:'PUT', body:{document}})
+    await paired.bind(app)
+    const definition = {...autonomousPolicy(),rules:[
+      {id:'draft',class:'standard',do:'autonomous'},{id:'inspect',class:'sensitive',do:'autonomous'},{id:'rest',class:'*',do:'blocked'}
+    ]}
+    const policy = document => paired.adopt(app,document)
     await policy(definition)
     const macro = (await native(`${management}/macros`, {body:{title, content:answer, scope:{visibility:'shared'}}})).data
     const teammateMacro = (await native(`${management}/macros`, {body:{title:'Operator prepared response', content:occupiedContent}})).data
@@ -147,6 +151,8 @@ export async function nativeDraftPrepareJourney() {
       assert.deepEqual(successful(await prepare(ownerGrant)), result(0))
       assert.deepEqual(await readDraft(selectable, owner.token), stored)
       assert.deepEqual(await draftOwners(selectable), [{actor_id:owner.actor.id}])
+      const attribution=await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_id=?',project,selectable)
+      assert.deepEqual(attribution,{agent_id:ownerGrant.agent.id,sponsor_id:owner.actor.id,tool})
     })
 
     const heldTicket = await requestTicket('approval-race')

@@ -21,7 +21,7 @@ export async function installerDraftJourney() {
   const ring = await webcrypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign', 'verify'])
   const kid = 'installer-1', appOrigin = new URL(paired.bindings.APP_ORIGIN).origin
   const app = await startApp({captureQueue:true, bindings:{
-    ...paired.bindings, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email, RER_IMPORT_DOOR:'off',
+    ...paired.bindings, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email, RER_IMPORT_DOOR:'off', MAIL_MODE:'off',
     INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),
     RER_AGENT_INSTALLER_KEYS:JSON.stringify({[kid]:await webcrypto.subtle.exportKey('jwk', ring.publicKey)})
   }})
@@ -36,11 +36,26 @@ export async function installerDraftJourney() {
     await paired.adopt(app, {...autonomousPolicy(), rules:[
       {id:'draft', class:'standard', do:'autonomous'}, {id:'inspect', class:'sensitive', do:'autonomous'}, {id:'rest', class:'*', do:'blocked'}
     ]})
+    await native(`${management}/availability`, {method:'PUT',body:{
+      is_availability_schedule_enabled:false, is_presence_away_enabled:true,
+      presence_away_message:'We are away. We can help you find an invoice for your billing period when we return.'
+    }})
     await native(`${management}/macros`, {body:{title:'Password reset', content:answer, scope:{visibility:'shared'}}})
     const {widgetKey} = await native(`${management}/widget-settings`)
-    const visitor = await app.ok('/api/identity/widget/session', {body:{widgetKey, name:'Synthetic Installer Requester'}})
-    const ticket = await app.ok('/api/conversations', {token:visitor.token, body:{projectId:project}})
-    assert.equal((await app.ok(`/api/conversations/${ticket.id}/messages`, {token:visitor.token, body:{localId:randomUUID(), content:question, expectedRevision:0}})).accepted, true)
+    const intake = async content => {
+      const visitor = await app.ok('/api/identity/widget/session', {body:{widgetKey, name:'Synthetic Installer Requester'}})
+      const ticket = await app.ok('/api/conversations', {token:visitor.token, body:{projectId:project}})
+      const path = `/api/conversations/${ticket.id}/messages`
+      assert.equal((await app.ok(path, {token:visitor.token, body:{localId:randomUUID(), content, expectedRevision:0}})).accepted, true)
+      // Run this chat's outbox job. Bootstrap also queues a website read.
+      const jobs = (await app.takeJobs()).filter(job => job.type === 'outbox.recover' && job.conversationId === ticket.id)
+      assert.equal(jobs.length, 1)
+      assert.deepEqual(await app.runJobs(jobs), {acked:[0],retried:[]})
+      const transcript = await app.ok(path, {token:visitor.token})
+      assert.equal(transcript.messages.at(-1)?.actor_role, 'system', 'the away notice is visible in the widget transcript')
+      return {ticket,path,transcript}
+    }
+    const {ticket} = await intake(question)
 
     const claims = (overrides = {}) => {
       const iat = Math.floor(Date.now() / 1000)
@@ -96,6 +111,21 @@ export async function installerDraftJourney() {
         {persisted_draft_delta:1, delivery_delta:0}, 'a replay returns the original receipt')
       const attribution = await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_id=?', project, ticket.id)
       assert.deepEqual(attribution, {agent_id:'installer:chargedesk-manager', sponsor_id:owner.actor.id, tool})
+    })
+
+    const followup = await intake('I need a copy of my invoice. Where can I get it?')
+    const poll = () => mcp(app, grant.token, 'resources/read', {uri:'happytohelp://draft-jobs/next'})
+    const waiting = JSON.parse((await poll()).data.result.contents[0].text).pending
+    assert.ok(waiting?.wake_key, 'the away notice did not supply the requested billing period')
+    assert.equal((await native(followup.path, {body:{
+      localId:randomUUID(), content:'I can help with your invoice.',
+      expectedRevision:followup.transcript.revision, expectedLastMessageId:followup.transcript.lastMessageId
+    }})).accepted, true)
+    await confirmNoDelivery(app, async () => {
+      assert.equal(JSON.parse((await poll()).data.result.contents[0].text).pending, null)
+      const stale = await mcp(app, grant.token, 'tools/call', {name:tool, arguments:{idempotency_key:waiting.wake_key}})
+      assert.deepEqual(stale.data.result.structuredContent, {persisted_draft_delta:0, delivery_delta:0})
+      assert.equal(await app.first('SELECT 1 FROM macro_drafts WHERE conversation_id=?',followup.ticket.id), null)
     })
 
     // The owner sees the grant in the normal Agents screen and revokes it; install authority cannot undo that.

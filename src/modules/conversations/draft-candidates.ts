@@ -17,11 +17,18 @@ interface WaitingTicket {
  ticket_version:number
  created_at:number
  last_message_id:string
+ request_message_id:string
  content:string
 }
 
+// Workspace notices leave the current request unanswered. Look behind a
+// notice by message revision, then check who authored the resulting turn.
 const eligibleTicket=`FROM conversations c
- JOIN messages m ON m.id=c.last_message_id AND m.project_id=c.project_id AND m.conversation_id=c.id
+ JOIN messages latest ON latest.id=c.last_message_id AND latest.project_id=c.project_id AND latest.conversation_id=c.id
+ JOIN messages m ON m.id=CASE WHEN latest.actor_role='system' THEN (
+  SELECT prior.id FROM messages prior WHERE prior.project_id=c.project_id AND prior.conversation_id=c.id
+   AND prior.revision<latest.revision AND prior.actor_role<>'system' ORDER BY prior.revision DESC LIMIT 1
+ ) ELSE latest.id END AND m.project_id=c.project_id AND m.conversation_id=c.id
  JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
  WHERE c.project_id=?
  AND c.resolved_at IS NULL AND c.status_category IN ('new','open') AND ${writableConversationSql()}
@@ -61,7 +68,7 @@ export async function* draftCandidates(env:Env,actor:Actor,guard?:SqlGuard,conve
  const targetParams=conversationId===undefined?[]:[conversationId]
  const sources=await draftReplySources(env,actor),pageSize=32
  for(let offset=0;;offset+=pageSize){
-  const tickets=await env.DB.prepare(`SELECT c.id,c.contact_id,c.brand_id,c.revision,c.ticket_version,c.last_message_id,m.content,m.created_at
+  const tickets=await env.DB.prepare(`SELECT c.id,c.contact_id,c.brand_id,c.revision,c.ticket_version,c.last_message_id,m.id AS request_message_id,m.content,m.created_at
    ${eligibleTicket} ${target} ${guard?`AND EXISTS(${guard.sql})`:''}
    ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
    m.created_at,c.id LIMIT ? OFFSET ?`).bind(actor.projectId,actor.id,...targetParams,...(guard?.params??[]),pageSize,offset).all<WaitingTicket>()
@@ -70,9 +77,9 @@ export async function* draftCandidates(env:Env,actor:Actor,guard?:SqlGuard,conve
    if(!reply)continue
    const check={
     sql:`SELECT 1 ${eligibleTicket}
-     AND (c.id,c.revision,c.ticket_version,c.last_message_id,m.created_at,m.content,c.contact_id,c.brand_id) IS (?,?,?,?,?,?,?,?)
+     AND (c.id,c.revision,c.ticket_version,c.last_message_id,m.id,m.created_at,m.content,c.contact_id,c.brand_id) IS (?,?,?,?,?,?,?,?,?)
      AND ${reply.sql}`,
-    params:[actor.projectId,actor.id,ticket.id,ticket.revision,ticket.ticket_version,ticket.last_message_id,ticket.created_at,ticket.content,ticket.contact_id,ticket.brand_id,...reply.params],
+    params:[actor.projectId,actor.id,ticket.id,ticket.revision,ticket.ticket_version,ticket.last_message_id,ticket.request_message_id,ticket.created_at,ticket.content,ticket.contact_id,ticket.brand_id,...reply.params],
    }
    yield {ticket,reply,check}
   }

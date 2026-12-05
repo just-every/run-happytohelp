@@ -38,6 +38,8 @@ export function clarificationFor(message:string){
 
 // Evaluate in the same transaction as the write. Earlier turns, including a
 // teammate's previous request for this detail, can make the question redundant.
+// Workspace notices do not supply details about the issue.
 export const missingDetailSql=`NOT EXISTS(SELECT 1 FROM messages history, json_each(?) clue
  WHERE history.project_id=c.project_id AND history.conversation_id=c.id AND history.erased_at IS NULL
+ AND history.actor_role<>'system'
  AND (instr(lower(history.content),clue.value)>0 OR history.content GLOB '*[0-9][0-9][0-9][0-9]*' OR history.content GLOB '*[0-9]/[0-9]*'))`

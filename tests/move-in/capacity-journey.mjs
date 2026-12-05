@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {randomBytes,createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {generateCapacity as generate} from './generator.mjs';
+import {measureImportBatches} from './capacity-batches.mjs';
 import {snapshotDatabase} from './snapshot.mjs';
 import {assertBusinessEquality,businessSnapshot,journalAccounting} from './business-equality.mjs';
 import {children as processChildren,identifyWorkerd,assertWorkerdStopped} from './owned-workerd.mjs';
@@ -37,22 +38,8 @@ try{
  async function drain(){let iterations=0;while(queued.length){assert.ok(iterations++<2000);const job=queued.shift(),result=await call('/_test/queue','POST',JSON.stringify([job]),{'Content-Type':'application/json'});maxStatements=Math.max(maxStatements,result.statements);recordLimits(result);assert.deepEqual(result.effects,{widget:0});assert.deepEqual(result.retried,[]);queued.push(...result.queue)}run=(await call(`${base}/${run.id}`)).data;assert.equal(run.error,null)}
  await drain();assert.equal(run.state,'ready');assert.equal(run.plan.counts.rejected,0,JSON.stringify(run.plan));console.log(JSON.stringify({vendor,count,phase:'reviewed',heap:await sampler.snapshot()}));
  await call(`${base}/${run.id}/apply`,'POST',JSON.stringify({fingerprint:run.plan.fingerprint}),{'Content-Type':'application/json'});await drain();assert.equal(run.state,'completed');assert.equal(run.cursor,run.plan.counts.unique);
- const children=(await db.prepare('SELECT total,plan_key FROM move_in_batches WHERE run_id=? ORDER BY ordinal').bind(run.id).all()).results;
- assert.ok(children.length>=(count>=100?2:1));
- let maxPlanBytes=0;
- for(const child of children){
-  assert.ok(child.total<=100,'a stored review child contains at most 100 entries');
-  const object=await (await mf.getR2Bucket('FILES')).get(child.plan_key);
-  assert.ok(object.size<=4*1024*1024,'a serialized review child fits the plan budget');
-  assert.ok(object.size<=1024*1024,'small fixture records fit in sub-megabyte plans');
-  maxPlanBytes=Math.max(maxPlanBytes,object.size);
- }
- const applied=await db.prepare(`SELECT MIN(end_position-position) AS smallest,
-   MAX(end_position-position) AS largest, SUM(end_position-position) AS entries
-   FROM ik_batches JOIN move_in_batches ON ik_batches.job_id=move_in_batches.kit_job_id
-   WHERE run_id=? AND action='apply'`).bind(run.id).first();
- assert.equal(applied.entries,run.cursor,'the transaction journal covers every applied entry');
- assert.ok(applied.smallest>0 && applied.largest<=20,'each apply transaction commits 1 to 20 entries');
+ const batches=await measureImportBatches(db,await mf.getR2Bucket('FILES'),run);
+ assert.ok(batches.childJobs>=(count>=100?2:1));
  console.log(JSON.stringify({vendor,count,phase:'applied',heap:await sampler.snapshot()}));
  assert.equal((await db.prepare('SELECT count(*) n FROM conversations').first()).n,count+1);assert.equal((await db.prepare('SELECT count(*) n FROM messages').first()).n,count*2+1);assert.equal((await db.prepare('SELECT count(*) n FROM move_in_notes').first()).n,count);assert.equal((await db.prepare('SELECT count(*) n FROM knowledge_articles').first()).n,2);
  if(vendor==='zendesk'){const history=(await db.prepare("SELECT source_json FROM move_in_origins WHERE target_kind='conversation' LIMIT 1").first());assert.equal(JSON.parse(history.source_json).history.events.length,1);assert.equal((await db.prepare('SELECT count(*) n FROM ticket_sla_state').first()).n,0)}
@@ -66,7 +53,7 @@ try{
  const undone=await snapshot();assertBusinessEquality(before,undone);assert.equal(outbound,0);assert.ok(maxStatements<=1000);assert.ok(limits.maxSqlBytes<=100000);assert.ok(limits.maxBindings<=100);assert.ok(limits.maxValueBytes<=2000000);assert.ok(limits.maxParameterBytes<=2000000);assert.ok(limits.maxDurationMs<30000);assert.ok(maxRequestMs<30000,'each local invocation finishes within 30 seconds including D1/R2 waits');heap=await sampler.close();sampler=null;console.log(JSON.stringify({vendor,count,phase:'undone',heap,maxStatements,maxRequestMs,limits}));assert.ok(heap.livePeak<LIVE_LIMIT,'live application isolate memory (heap and buffers after a full collection) stays below 64 MiB');
  const retainedJournals=journalAccounting(before,undone);assert.ok(retainedJournals.some(row=>!row.identical&&row.afterRows>0),'undo retains explicit private import journals');
  const digest=value=>createHash('sha256').update(JSON.stringify(businessSnapshot(value))).digest('hex');
- const receipt={vendor,count,maxStatements,maxRequestMs,limits,heap,businessRepeatEquality:'FULFILLED',businessUndoEquality:'FULFILLED',businessTables:Object.keys(businessSnapshot(after)),beforeRepeatHash:digest(after),afterRepeatHash:digest(repeatedSnapshot),beforeImportHash:digest(before),afterUndoHash:digest(undone),retainedJournals,repeatReadStatements,uploadRequestMs,childJobs:children.length,maxChildEntries:Math.max(...children.map(child=>child.total)),maxApplyEntries:applied.largest,maxPlanBytes,importAndUndo:'passed',outbound};
+ const receipt={vendor,count,maxStatements,maxRequestMs,limits,heap,businessRepeatEquality:'FULFILLED',businessUndoEquality:'FULFILLED',businessTables:Object.keys(businessSnapshot(after)),beforeRepeatHash:digest(after),afterRepeatHash:digest(repeatedSnapshot),beforeImportHash:digest(before),afterUndoHash:digest(undone),retainedJournals,repeatReadStatements,uploadRequestMs,...batches,importAndUndo:'passed',outbound};
  await writeFile(join(evidence,`${vendor}-${count}-business-equality.json`),JSON.stringify(receipt,null,2)+'\n');console.log(JSON.stringify(receipt));
 }finally{try{await sampler?.close()}finally{await mf?.dispose();if(workerdPid)await assertWorkerdStopped(workerdPid);await rm(directory,{recursive:true,force:true})}}
 

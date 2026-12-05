@@ -1797,7 +1797,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "c532d49d5dd191f7a0cf386510455ebd5c03f8edc6aabde369e808bf39a17093",
+      "sha256": "ba93289fef23d1d541daea3e0d60a7b6a9d8cdd4914bc3eea0e42bbd3dc15bda",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -18720,8 +18720,12 @@
       "sha256": "46ccb35680a53087acd45d60adcba62de8aecec0b430006adda05abb63f5a70f",
       "executable": false
     },
+    "tests/move-in/capacity-batches.mjs": {
+      "sha256": "6e3f8fa75f19e7d9cd8353a88b473ad20f0222379d7cebcb258f8a7212bf5846",
+      "executable": false
+    },
     "tests/move-in/capacity-journey.mjs": {
-      "sha256": "1ed49f1a4dd896202a5486cfddc4637bed916dd8050263976d0c20b2f4d82d52",
+      "sha256": "8b21daf48b1bc2b20dd6250349cdc89dbcaada38512c26b3b192b394fd25a08f",
       "executable": false
     },
     "tests/move-in/configuration-review.mjs": {

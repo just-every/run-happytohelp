@@ -13,10 +13,11 @@ interface ReplySource {id:string;version:number;topics:Set<string>;brands:string
 
 // A standalone self-service instruction can be used without asserting that a
 // teammate checked an account, issued a refund, sent a file, or ran a macro.
-function selfServiceReply(content:string){
+function standaloneReply(content:string){
  if(!content.trim()||/[{}⟦⟧]|<[^>]+>|\[[^\]]+\]/u.test(content)||redactRepositoryContent(content)!==content)return false
- if(/\b(?:I|we|guarantee\w*|promise\w*)\b|\b(?:you(?:['’]ll| will)|has been|have been)\b/i.test(content))return false
- return /^(?:open|select|choose|click|tap|visit|go to|navigate to|sign in|log in|enter|use|follow|check|download|upload|turn on|turn off|look for|you can)\b/i.test(content.trim())
+ // A reusable policy or instruction may start with a greeting or explanation.
+ // Exclude claims about work, delivery or account state that need case verification.
+ return !/\b(?:I|we|our team)(?:['’](?:ll|ve)|\s+(?:will|have|already|just|sent|issued|processed|approved|cancelled|canceled|refunded|updated|escalated|checked|confirmed|applied|fixed|resolved))\b|\b(?:you(?:['’]ll| will) receive|(?:has|have) been|guarantee\w*|promise\w*)\b/i.test(content)
 }
 
 export async function draftReplySources(env:Env,actor:Actor){
@@ -24,7 +25,7 @@ export async function draftReplySources(env:Env,actor:Actor){
  for(let page=1;;page++){
   const replies=await listMacros(env,actor,'',page,100)
   for(const reply of replies.data){
-   if(Object.keys(reply.actions).some(key=>key!=='reply_type')||reply.actions.reply_type==='note'||!selfServiceReply(reply.content))continue
+   if(Object.keys(reply.actions).some(key=>key!=='reply_type')||reply.actions.reply_type==='note'||!standaloneReply(reply.content))continue
    const topics=terms(reply.title)
    if(topics.size>=2)sources.push({id:reply.id,version:reply.version,topics,brands:reply.scope.brands})
   }
@@ -32,9 +33,12 @@ export async function draftReplySources(env:Env,actor:Actor){
  }
 }
 
+export function actionableRequest(message:string){
+ if(/\b(never ?mind|no longer|already (fixed|resolved)|figured it out|ignore (this|my)|do not need|don['’]t need)\b/i.test(message))return false
+ return /[?？]|\b(how|where|please|need|cannot|unable|help|fail\w*|stuck|missing|error|trouble)\b|can['’]t|doesn['’]t work/i.test(message)
+}
+
 export function matchDraftReply(message:string,brand:string,sources:ReplySource[]){
- if(!/\?|\b(how|where|please|need|cannot|unable|help)\b|can['’]t/i.test(message))return null
- if(/\b(never ?mind|no longer|already (fixed|resolved)|figured it out|ignore (this|my)|do not need|don['’]t need)\b/i.test(message))return null
  const words=terms(message)
  let best:ReplySource|null=null,score=0,ambiguous=false
  for(const source of sources){

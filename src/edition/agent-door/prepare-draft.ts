@@ -1,12 +1,12 @@
 import type {Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import {prepareDraft} from '../../modules/conversations/prepare-draft'
-import type {ToolContext,ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor} from './read'
 import {draftJobGrant} from './local-credentials'
+import {draftJobTool as name} from '../delegation/draft-job'
 
 export function prepareDraftTool(env:Env):ToolDefinition {
- const name='happytohelp.drafts.prepare'
  const access=async(ctx:ToolContext)=>{
   const actor=await actorFor(env,ctx,'conversations.reply')
   const grant=await draftJobGrant(env,ctx,actor.projectId)
@@ -14,7 +14,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
  }
  return {
   name,scope:name,title:'Prepare an unsent support reply',
-  description:'Select one eligible conversation in the authorized workspace and prepare an internal reply from a matching saved reply. Return only the draft and delivery counts for this operation.',
+  description:'Select one eligible conversation in the authorized workspace and compose an unsent reply inside HappyToHelp. Return only the draft and delivery counts for this operation.',
   readOnly:false,inputSchema:{type:'object',properties:{},additionalProperties:false},
   outputSchema:{type:'object',additionalProperties:false,required:['persisted_draft_delta','delivery_delta'],
    properties:{persisted_draft_delta:{type:'integer',minimum:0,maximum:1},delivery_delta:{const:0}}},
@@ -25,8 +25,17 @@ export function prepareDraftTool(env:Env):ToolDefinition {
    const {actor,grant}=await access(ctx)
    const authority=await agentAuthority(env,actor,ctx,name,'conversations.reply')
    const native=authority[nativeAgentAuthority]
-   const guarded={[nativeAgentAuthority]:{...native,sql:`SELECT 1 WHERE EXISTS(${native.sql}) AND EXISTS(${grant.sql})`,params:[...native.params,...grant.params]}}
-   return {result:{persisted_draft_delta:await prepareDraft(env,actor,guarded),delivery_delta:0}}
+   // Admission releases its policy lock before native execution. Bind this write
+   // to the admitted document as well as the native role and live grant.
+   const policy=`SELECT 1 FROM agent_door_audit a JOIN agent_door_state s ON s.id=1
+    WHERE a.id=? AND json_extract(a.row,'$.revision')=coalesce(json_extract(s.envelope,'$.revision'),s.local_revision)
+    AND json_extract(a.evidence,'$.document')=coalesce(json_extract(s.envelope,'$.document'),json(s.local_document))`
+   const sql=`SELECT 1 WHERE EXISTS(${native.sql}) AND EXISTS(${grant.sql}) AND EXISTS(${policy})`
+   const params=[...native.params,...grant.params,ctx.operationId]
+   const guarded={[nativeAgentAuthority]:{...native,sql,params}}
+   const delta=await prepareDraft(env,actor,guarded)
+   if(!delta&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
+   return {result:{persisted_draft_delta:delta,delivery_delta:0}}
   },
  }
 }

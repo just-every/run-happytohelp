@@ -154,4 +154,29 @@ drafts and anonymizes their draft-operation attribution while preserving other
 sponsors and approvers. Operational identifiers remain. Native exports retain
 the draft content, ownership and opaque version; restoring them admits no send.
 
+## Prepare the next unsent reply
+
+A registered connected application can request the single permission
+`support.drafts.prepare` for `projects/<workspace-id>/draft-jobs/next` through
+HappyToHelp’s native consent and PKCE flow. The sponsor must have permission to
+reply in that workspace. The application uses its grant bearer at `/mcp`.
+The tool and MCP scope are both `happytohelp.drafts.prepare`.
+
+Call `tools/call` with a fresh opaque `idempotency_key` for each logical job.
+HappyToHelp selects an eligible waiting conversation within the sponsor’s
+current ticket scope, composes a reply locally and checks every operator’s
+draft slot before saving. The sponsor can read the result in the conversation’s
+reply composer. Existing migrated conversations can be selected while import is off.
+
+```json
+{"name":"happytohelp.drafts.prepare","arguments":{"idempotency_key":"<opaque-job-key>"}}
+```
+
+A completed call returns `persisted_draft_delta` (0 or 1) and `delivery_delta`
+(0) in MCP structured content. A zero draft count means the call saved nothing.
+Retrying the same key under the same valid grant returns the original decision’s
+counts during the 30-day replay window. Count each logical job once.
+Policy can hold or refuse a call. Approval describes the drafting job without
+including the ticket, customer or reply. The grant authorizes only this job.
+
 For help connecting a support agent, use **Contact support in chat** in the app’s Help Center.

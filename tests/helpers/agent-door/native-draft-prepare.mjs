@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {randomBytes, randomUUID} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {connectDraftClient} from './draft-client.mjs'
+import {confirmNoDelivery, seedMigratedRequest} from './native-draft-fixtures.mjs'
 
 const tool = 'happytohelp.drafts.prepare'
 const question = 'How do I reset my password?'
@@ -20,21 +21,12 @@ function callTool(app, token, name, args) {
   })
 }
 
-async function confirmNoDelivery(app, exercise) {
-  const tables = ['messages', 'conversation_outbox', 'email_deliveries', 'integration_deliveries', 'rer_mailbox_outbox', 'local_jobs']
-  const counts = () => app.first(`SELECT ${tables.map(table => `(SELECT count(*) FROM ${table}) AS ${table}`).join(', ')}`)
-  const [before, transcript] = await Promise.all([counts(), app.sql('SELECT * FROM messages ORDER BY id')])
-  await app.takeJobs() // The synthetic visitors' original messages enqueue their own chat recovery.
-  await exercise()
-  assert.deepEqual(await app.takeJobs(), [], 'draft preparation enqueued no jobs')
-  assert.deepEqual(await counts(), before, 'draft preparation changed no message, delivery, outbox or job counts')
-  assert.deepEqual(await app.sql('SELECT * FROM messages ORDER BY id'), transcript, 'the visitor transcript remained intact')
-  assert.equal(app.requests.length, 0, 'no outbound provider request was made')
-}
-
 export async function nativeDraftPrepareJourney() {
   const setupToken = randomUUID(), password = randomUUID(), email = 'draft-owner@example.test'
-  const app = await startApp({captureQueue:true, bindings:{H2H_SETUP_TOKEN:setupToken, RER_INSTALLATION_ID:randomUUID()}})
+  const app = await startApp({captureQueue:true, bindings:{
+    H2H_SETUP_TOKEN:setupToken, RER_INSTALLATION_ID:randomUUID(), RER_IMPORT_DOOR:'off',
+    INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')
+  }})
   try {
     const {projectId:project} = await app.ok('/api/identity/bootstrap', {body:{setupToken, password, email, allowedOrigin:app.origin}})
     const owner = await app.ok('/api/identity/login', {body:{email, password}})
@@ -96,40 +88,53 @@ export async function nativeDraftPrepareJourney() {
       return response.data.result.structuredContent
     }
     const result = persisted_draft_delta => ({persisted_draft_delta, delivery_delta:0})
-
+    const saveTeammateDraft = async id => {
+      const ticket = await native(`/api/conversations/${id}`)
+      const applied = await native(`${management}/macros/${teammateMacro.id}/apply`, {token:operator.token, body:{
+        conversation_id:id, expected_ticket_version:ticket.ticket_version, version:teammateMacro.version, command_id:randomUUID()
+      }})
+      assert.equal(applied.data.results[0].status, 'applied')
+      const stored = await readDraft(id, operator.token)
+      assert.equal(stored?.content, occupiedContent)
+      protectedFields.set(`teammate draft ID ${protectedFields.size}`, stored.usage_id)
+      return stored
+    }
+    const scopeRefused = response => {
+      assert.equal(response.status, 403)
+      assert.equal(response.data.error.data.code, 'insufficient_scope')
+      verifyRedacted(response.data)
+    }
     const occupied = await requestTicket('occupied')
-    const initialTicket = await native(`/api/conversations/${occupied}`)
-    const applied = await native(`${management}/macros/${teammateMacro.id}/apply`, {token:operator.token, body:{
-      conversation_id:occupied, expected_ticket_version:initialTicket.ticket_version, version:teammateMacro.version, command_id:randomUUID()
-    }})
-    assert.equal(applied.data.results[0].status, 'applied')
-    const teammateDraft = await readDraft(occupied, operator.token)
-    assert.equal(teammateDraft.content, occupiedContent)
-    protectedFields.set('teammate draft ID', teammateDraft.usage_id)
+    const teammateDraft = await saveTeammateDraft(occupied)
     const recordTarget = `projects/${project}/conversations/${occupied}`
     const readGrant = await connect('prepare-read-only', {scope:'support.conversation.read', targets:[recordTarget]})
     const occupiedKey = randomUUID()
     await confirmNoDelivery(app, async () => {
-      const refused = await prepare(readGrant)
-      assert.equal(refused.status, 403)
-      assert.equal(refused.data.error.data.code, 'insufficient_scope')
-      verifyRedacted(refused.data)
-      const evidence = await app.call(`/api/delegation/v1/evidence?${new URLSearchParams({target:recordTarget})}`, {token:ownerGrant.token})
-      assert.equal(evidence.status, 403)
-      verifyRedacted(evidence.data)
-      const read = await callTool(app, ownerGrant.token, 'happytohelp.conversations.read', {id:occupied})
-      assert.equal(read.status, 403)
-      verifyRedacted(read.data)
+      scopeRefused(await prepare(readGrant))
+      for (const target of [recordTarget, `projects/${project}/draft-jobs/next`]) {
+        const evidence = await app.call(`/api/delegation/v1/evidence?${new URLSearchParams({target})}`, {token:ownerGrant.token})
+        assert.equal(evidence.status, 403)
+        verifyRedacted(evidence.data)
+      }
+      for (const [name, args] of [
+        ['happytohelp.conversations.read', {id:occupied}], ['happytohelp.events.list', {}],
+        ['happytohelp.import.apply', {idempotency_key:randomUUID()}],
+        ['happytohelp.conversations.reply', {id:occupied, content:question, idempotency_key:randomUUID()}]
+      ]) scopeRefused(await callTool(app, ownerGrant.token, name, args))
       const suppliedRecord = await callTool(app, ownerGrant.token, tool, {idempotency_key:randomUUID(), id:occupied, content:question})
-      assert.equal(suppliedRecord.data.result?._meta?.['com.runeditrun/error']?.code, 'invalid_arguments')
-      verifyRedacted(suppliedRecord.data)
+      assert.deepEqual(successful(suppliedRecord), result(0))
+      const invalid = await callTool(app, ownerGrant.token, tool, {})
+      assert.equal(invalid.data.result?._meta?.['com.runeditrun/error']?.code, 'idempotency_key_required')
+      verifyRedacted(invalid.data)
       assert.deepEqual(successful(await prepare(ownerGrant, occupiedKey)), result(0))
       assert.deepEqual(await readDraft(occupied, operator.token), teammateDraft)
       assert.deepEqual(await draftOwners(occupied), [{actor_id:operator.actor.id}])
     })
 
-    const selectable = await requestTicket('available')
+    const migrated = await seedMigratedRequest(app, project, question), selectable = migrated.ticket
+    for (const [label, value] of Object.entries(migrated.protectedFields)) protectedFields.set(`migrated ${label}`, value)
     await confirmNoDelivery(app, async () => {
+      assert.equal(await app.first('SELECT 1 FROM h2h_import_door_claim'), null, 'the import door was never enabled')
       assert.deepEqual(successful(await prepare(ownerGrant, occupiedKey)), result(0), 'a replay stays bound to the original no-op')
       assert.deepEqual(await draftOwners(selectable), [])
       const key = randomUUID(), response = await prepare(ownerGrant, key)
@@ -144,7 +149,7 @@ export async function nativeDraftPrepareJourney() {
       assert.deepEqual(await draftOwners(selectable), [{actor_id:owner.actor.id}])
     })
 
-    const raced = await requestTicket('race')
+    const heldTicket = await requestTicket('approval-race')
     await confirmNoDelivery(app, async () => {
       await policy({...definition, rules:[{id:'hold', class:'*', do:'approval', approver:['sponsor'], wait:'PT1H'}]})
       const key = randomUUID(), held = await prepare(ownerGrant, key)
@@ -157,14 +162,33 @@ export async function nativeDraftPrepareJourney() {
       assert.equal(review.state, 'pending')
       assert.ok(review.summary)
       verifyRedacted(review.summary)
-      assert.deepEqual(await draftOwners(raced), [])
+      assert.deepEqual(await draftOwners(heldTicket), [])
       const rejected = await person(`${path}/reject`, {body:{revision:review.revision, summary_sha256:review.summary_sha256}})
       assert.equal(rejected.approval.state, 'rejected')
       const refusal = await prepare(ownerGrant, key)
       assert.equal(refusal.data.result?._meta?.['com.runeditrun/error']?.code, 'approval_rejected')
       verifyRedacted(refusal.data)
-      assert.deepEqual(await draftOwners(raced), [])
+      assert.deepEqual(await draftOwners(heldTicket), [])
 
+      const crossedKey = randomUUID(), waiting = await prepare(ownerGrant, crossedKey)
+      const secondId = waiting.data.result?._meta?.['com.runeditrun/approval']?.id
+      assert.ok(secondId)
+      verifyRedacted(waiting.data)
+      const secondPath = `/agents/api/approvals/${secondId}`
+      const ready = (await person(secondPath)).approval
+      assert.equal(ready.state, 'pending')
+      verifyRedacted(ready.summary)
+      const edited = await saveTeammateDraft(heldTicket)
+      const approved = await person(`${secondPath}/approve`, {body:{revision:ready.revision, summary_sha256:ready.summary_sha256}})
+      assert.equal(approved.approval.state, 'executed')
+      verifyRedacted(approved.approval.summary)
+      assert.deepEqual(successful(await prepare(ownerGrant, crossedKey)), result(0), 'a teammate draft wins before the held request executes')
+      assert.deepEqual(await readDraft(heldTicket, operator.token), edited)
+      assert.deepEqual(await draftOwners(heldTicket), [{actor_id:operator.actor.id}])
+    })
+
+    const raced = await requestTicket('two-sponsor-race')
+    await confirmNoDelivery(app, async () => {
       await policy(definition)
       const responses = await Promise.all([prepare(ownerGrant), prepare(operatorGrant)])
       const owners = await draftOwners(raced)

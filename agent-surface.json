@@ -695,6 +695,41 @@
       }
     },
     {
+      "name": "happytohelp.drafts.prepare",
+      "scope": "happytohelp.drafts.prepare",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persisted_draft_delta",
+          "delivery_delta"
+        ],
+        "properties": {
+          "persisted_draft_delta": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "delivery_delta": {
+            "const": 0
+          }
+        }
+      }
+    },
+    {
       "name": "happytohelp.drafts.read",
       "scope": "happytohelp.drafts.read",
       "readOnly": true,
@@ -2315,6 +2350,20 @@
           }
         }
       ]
+    },
+    {
+      "id": "prepare-next-draft",
+      "tool": "happytohelp.drafts.prepare",
+      "client": "draft",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ],
   "verification": {
@@ -2343,7 +2392,7 @@
       ]
     },
     "fixtures": {
-      "module": "tests/helpers/agent-door/support-phase-fixtures.mjs"
+      "module": "tests/helpers/agent-door/draft-phase-fixtures.mjs"
     },
     "journey": "tests/helpers/agent-door/import-journey.mjs"
   }

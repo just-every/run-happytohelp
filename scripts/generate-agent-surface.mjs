@@ -15,9 +15,10 @@ try{
  const support=JSON.parse(await readFile('tests/helpers/agent-door/support-surface-journey.json','utf8'))
  const external=JSON.parse(await readFile('tests/helpers/agent-door/external-surface-journey.json','utf8'))
  const moveIn=JSON.parse(await readFile('tests/helpers/agent-door/import-surface-journey.json','utf8'))
- journey.journey=[...journey.journey,...support.journey,...external.journey,...moveIn.journey]
+ journey.journey=[...journey.journey,...support.journey,...external.journey,...moveIn.journey,
+  {id:'prepare-next-draft',tool:'happytohelp.drafts.prepare',client:'draft',args:{},expect:[{class:'standard',facts:{measure:1}}]}]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
- journey.verification.fixtures={module:'tests/helpers/agent-door/support-phase-fixtures.mjs'}
+ journey.verification.fixtures={module:'tests/helpers/agent-door/draft-phase-fixtures.mjs'}
  journey.verification.journey='tests/helpers/agent-door/import-journey.mjs'
  // Staff grants cannot exceed the sponsor's native invitation permissions.
  // The same predicate runs at review and inside every staff write.

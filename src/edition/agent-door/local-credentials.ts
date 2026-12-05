@@ -1,11 +1,16 @@
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {activeGrantSql,type Grant} from '../delegation/common'
-import type {Principal} from '../../vendor/agent-base/modules/agent-door/index.ts'
+import {draftJobScope,draftJobTarget,draftJobTool,isDraftJobGrant} from '../delegation/draft-job'
+import {mayReplySql} from '../../modules/access/reply-sql'
+import {workspaceFactorMetSql} from '../../modules/identity/two-factor/workspace-policy'
+import type {SqlGuard} from '../../platform/integration-authority'
+import type {Principal,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {linkedProject,nativePerson} from './people.ts'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {memberAccess} from '../../modules/access/gate'
 export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
+ [draftJobScope]:[draftJobTool],
  'support.conversation.read':['happytohelp.conversations.read','happytohelp.context.read'],
  'knowledge.article.read':['happytohelp.articles.read'],
  'knowledge.article.update':['happytohelp.articles.update'],
@@ -22,7 +27,11 @@ export async function localCredential(env:Env,request:Request){
  const grant=await env.DB.prepare(activeGrantSql+' AND g.token_hash=?').bind(Date.now(),env.RER_INSTALLATION_ID,await hashToken(authorization.slice(7))).first<Grant>(),link=await linkedProject(env)
  // A signed Business binding cannot provide native proof for a connected application.
  if(!grant||grant.project_id!==link?.project_id||!await nativePerson(env,grant.principal_id,false))return null
- return {sponsor:{id:grant.principal_id},agent:{id:'edition:'+grant.client_id,name:'Connected application '+grant.client_id},scopes:grantScopes(JSON.parse(grant.scopes)),clientId:'edition:'+grant.id}
+ const scopes:string[]=JSON.parse(grant.scopes)
+ const draftJob=isDraftJobGrant(grant.project_id,scopes,JSON.parse(grant.targets))
+ if(scopes.includes(draftJobScope)&&!draftJob)return null
+ const agent={id:'edition:'+grant.client_id,name:'Connected application '+grant.client_id,...(draftJob?{specialist:'support agent'}:{})}
+ return {sponsor:{id:grant.principal_id},agent,scopes:grantScopes(scopes),clientId:'edition:'+grant.id}
 }
 export async function selectedTarget(env:Env,who:Pick<Principal,'person'|'clientId'>,kind:'articles'|'conversations',id:string){
  const link=await linkedProject(env)
@@ -32,10 +41,33 @@ export async function selectedTarget(env:Env,who:Pick<Principal,'person'|'client
  if(!grant||grant.principal_id!==who.person.id||grant.project_id!==link.project_id||!JSON.parse(grant.targets).includes(`projects/${link.project_id}/${kind}/${id}`))throw new ToolRefusal('not_found')
 }
 export async function currentGrantScopes(env:Env,principal:Principal){
- if(!principal.clientId)return principal.scopes
- if(!principal.clientId.startsWith('edition:'))return principal.scopes
+ if(!principal.clientId?.startsWith('edition:'))return principal.scopes.filter(scope=>scope!==draftJobTool)
  const grant=await currentGrant(env,principal.clientId.slice(8))
  if(!grant||grant.principal_id!==principal.person.id)return []
  const access=await memberAccess(env.DB,grant.project_id,principal.person.id)
- return grantScopes(JSON.parse(grant.scopes)).filter(scope=>!scope.includes('.articles.')||(scope.endsWith('.read')?(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit')):access?.permissions.has(scope.endsWith('.publish')?'knowledge.publish':'knowledge.edit')))
+ const scopes:string[]=JSON.parse(grant.scopes)
+ if(scopes.includes(draftJobScope)){
+  const allowed=principal.source==='local'&&principal.agent.id==='edition:'+grant.client_id&&
+   access?.permissions.has('conversations.reply')&&isDraftJobGrant(grant.project_id,scopes,JSON.parse(grant.targets))
+  return allowed?[draftJobTool]:[]
+ }
+ return grantScopes(scopes).filter(scope=>!scope.includes('.articles.')||(scope.endsWith('.read')?(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit')):access?.permissions.has(scope.endsWith('.publish')?'knowledge.publish':'knowledge.edit')))
+}
+
+/** Re-evaluate the native job grant in the same transaction as the composer write. */
+export async function draftJobGrant(env:Env,ctx:ToolContext,projectId:string):Promise<SqlGuard>{
+ if(ctx.door!=='mcp'||ctx.consent||!ctx.scopes.includes(draftJobTool)||!ctx.clientId?.startsWith('edition:')||
+    !ctx.agent.id.startsWith('edition:')||!env.RER_INSTALLATION_ID)throw new ToolRefusal('insufficient_scope')
+ const sql=`SELECT 1 WHERE EXISTS(${activeGrantSql}
+  AND g.id=? AND g.project_id=? AND g.principal_id=? AND g.client_id=? AND g.token_hash IS NOT NULL
+  AND json(g.scopes)=json_array(?) AND json(g.targets)=json_array(?)
+  AND EXISTS(SELECT 1 FROM h2h_business_project link WHERE link.singleton=1 AND link.project_id=g.project_id)
+  AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=g.project_id AND json_extract(ps.settings_json,'$.suspended_at') IS NOT NULL)
+  AND (m.role='owner' OR ${mayReplySql('m')}) AND ${workspaceFactorMetSql('g.project_id','g.principal_id')}
+  AND (EXISTS(SELECT 1 FROM credentials cr WHERE cr.user_id=g.principal_id)
+       OR EXISTS(SELECT 1 FROM sessions s JOIN session_factors f ON f.token_hash=s.token_hash
+                 WHERE s.actor_id=g.principal_id AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))))`
+ const params=[Date.now(),env.RER_INSTALLATION_ID,ctx.clientId.slice(8),projectId,ctx.person.id,ctx.agent.id.slice(8),draftJobScope,draftJobTarget(projectId)]
+ if(!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('insufficient_scope')
+ return {sql,params}
 }

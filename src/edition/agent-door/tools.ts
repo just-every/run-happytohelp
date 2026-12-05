@@ -11,6 +11,7 @@ import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authorit
 import {savedReplies,savedReply,projectSettings,ownDraft,staffProject} from './support-reads'
 import {saveReplyDraft} from '../../modules/conversations/drafts'
 import {contactWritable} from '../../platform/contact-state'
+import {prepareDraftTool} from './prepare-draft'
 import {importTools} from './import'
 import {externalTools} from './external-tools'
 import {targetId as string} from './input'
@@ -122,5 +123,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.assign','Assign a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},user_id:{type:['string','null']}},['id','version','user_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,agent_id:a.user_id},{...authority,source:'api'})})),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,...externalTools(env),...importTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...externalTools(env),...importTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

@@ -56,15 +56,15 @@ async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<
 
 // Both the signal and the composer evaluate this final condition. It includes
 // transcript-wide clarification suitability and live access to any saved reply.
-export async function* draftCandidates(env:Env,actor:Actor,guard:SqlGuard,conversationId?:string){
+export async function* draftCandidates(env:Env,actor:Actor,guard?:SqlGuard,conversationId?:string){
  const target=conversationId===undefined?'':'AND c.id=?'
  const targetParams=conversationId===undefined?[]:[conversationId]
  const sources=await draftReplySources(env,actor),pageSize=32
  for(let offset=0;;offset+=pageSize){
   const tickets=await env.DB.prepare(`SELECT c.id,c.contact_id,c.brand_id,c.revision,c.ticket_version,c.last_message_id,m.content,m.created_at
-   ${eligibleTicket} ${target} AND EXISTS(${guard.sql})
+   ${eligibleTicket} ${target} ${guard?`AND EXISTS(${guard.sql})`:''}
    ORDER BY CASE c.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-   m.created_at,c.id LIMIT ? OFFSET ?`).bind(actor.projectId,actor.id,...targetParams,...guard.params,pageSize,offset).all<WaitingTicket>()
+   m.created_at,c.id LIMIT ? OFFSET ?`).bind(actor.projectId,actor.id,...targetParams,...(guard?.params??[]),pageSize,offset).all<WaitingTicket>()
   for(const ticket of tickets.results){
    const reply=await compose(env,actor,ticket,sources)
    if(!reply)continue

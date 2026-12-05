@@ -17,13 +17,16 @@ export async function draftWake(env:Env,key:string|null,grantId:string){
 }
 
 export async function observeDraft(env:Env,actor:Actor,guard:SqlGuard,grantId:string){
- for await(const {ticket,check} of draftCandidates(env,actor,guard)){
-  const row=await env.DB.prepare(`SELECT (SELECT wake_key FROM h2h_draft_work_wakes
-   WHERE current=1 AND grant_id=? AND conversation_id=?) wake_key
-   WHERE EXISTS(${check.sql}) AND EXISTS(${guard.sql})`)
-   .bind(grantId,ticket.id,...check.params,...guard.params).first<{wake_key:string|null}>()
-  if(!row)continue
-  if(!row.wake_key)throw new ToolRefusal('resource_unavailable')
+ for await(const {ticket,check} of draftCandidates(env,actor)){
+  const [access,eligible,binding]=await env.DB.batch([
+   env.DB.prepare(guard.sql).bind(...guard.params),
+   env.DB.prepare(check.sql).bind(...check.params),
+   env.DB.prepare('SELECT wake_key FROM h2h_draft_work_wakes WHERE current=1 AND grant_id=? AND conversation_id=?').bind(grantId,ticket.id),
+  ])
+  if(!access.results.length)throw new ToolRefusal('authority_changed')
+  if(!eligible.results.length)continue
+  const row=binding.results[0]
+  if(typeof row?.wake_key!=='string')throw new ToolRefusal('resource_unavailable')
   return {pending:{source_utc:new Date(ticket.created_at).toISOString(),wake_key:row.wake_key}}
  }
  // The source schema and live authority must both be available to report empty.

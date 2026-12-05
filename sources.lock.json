@@ -1797,7 +1797,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "9ffc1a83f063a25c2a64f2740b757779ed734c23da409e0f81356c58ebd532b0",
+      "sha256": "c532d49d5dd191f7a0cf386510455ebd5c03f8edc6aabde369e808bf39a17093",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -16793,7 +16793,7 @@
       "executable": false
     },
     "tests/first-run/cli-kit.mjs": {
-      "sha256": "845c77b0d0daf106bb3102a79c15d2da777311db0e5742b9de3ef3583b28d7ab",
+      "sha256": "8ae8641a980a68f517c67f7a416a91e64912b92e0abdde8db36186c9884fd645",
       "executable": false
     },
     "tests/first-run/cli-sign-in.mjs": {
@@ -17829,7 +17829,7 @@
       "executable": false
     },
     "tests/helpers/installer/readme-restore.mjs": {
-      "sha256": "44600f62903443006e5009e61c99e02282e25e4435554e64d7a06beab5b73eab",
+      "sha256": "d9b53ca877b2f9eac84178e355e2625c324204ae3391539071f8d4fe583ad214",
       "executable": false
     },
     "tests/helpers/installer/reproducible.mjs": {
@@ -18721,7 +18721,7 @@
       "executable": false
     },
     "tests/move-in/capacity-journey.mjs": {
-      "sha256": "eeabc24fb04635f4b3dc0b338b07754216f67cf6274f2da5bc6edcec458eb87f",
+      "sha256": "1ed49f1a4dd896202a5486cfddc4637bed916dd8050263976d0c20b2f4d82d52",
       "executable": false
     },
     "tests/move-in/configuration-review.mjs": {

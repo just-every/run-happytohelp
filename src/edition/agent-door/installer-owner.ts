@@ -13,15 +13,17 @@ export function usesInstallerIdentity(request:Request){
 }
 
 export function installerOwner(env:Env){
+ const installation=env.RER_INSTALLATION_ID,origin=env.APP_ORIGIN,issuer=env.RER_OWNER_CLAIM_ISSUER
+ if(!installation||env.RER_OWNER_CLAIM_INSTALLATION_ID!==installation||!origin||env.RER_OWNER_CLAIM_APP_ORIGIN!==origin||!issuer)
+  return {sql:'SELECT NULL AS id WHERE 0',params:[]}
  const owner=sponsorNativeOwner(env)
  return {sql:`SELECT claimed.id FROM (${owner.sql}) claimed JOIN agent_door_state policy ON policy.id=1
    WHERE policy.local_paused=0 AND json_extract(policy.envelope,'$.paused')=0
    AND json_extract(policy.envelope,'$.document') IS NOT NULL AND json_extract(policy.envelope,'$.exp')>unixepoch()
    AND json_extract(policy.envelope,'$.iss')=? AND json_extract(policy.envelope,'$.aud')=?
-   AND json_extract(policy.envelope,'$.sub')=? AND ?=? AND ?<>''
+   AND json_extract(policy.envelope,'$.sub')=?
    AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)`,
-   params:[...owner.params,String(env.RER_OWNER_CLAIM_ISSUER??''),String(env.APP_ORIGIN??''),String(env.RER_INSTALLATION_ID??''),
-    String(env.RER_OWNER_CLAIM_INSTALLATION_ID??''),String(env.RER_INSTALLATION_ID??''),String(env.RER_INSTALLATION_ID??'')]}
+   params:[...owner.params,String(issuer),String(origin),installation]}
 }
 
 export function installerPersonGuard(env:Env,id:string){

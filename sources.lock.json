@@ -4692,6 +4692,10 @@
       "sha256": "3e3bb74722436e51749afa3e8c70a4fe07199c3d8a53a2391b73127ac09c4034",
       "executable": false
     },
+    "src/edition/agent-door/installer-owner.ts": {
+      "sha256": "37a0b4d2d193fd37495cf4420cefc8a728d85448c23546d93649c3762111b534",
+      "executable": false
+    },
     "src/edition/agent-door/installer.ts": {
       "sha256": "91d27d324842eb1b453ddf0641ad3ba8dcab3f093128d00e4e5b1f7342d43321",
       "executable": false

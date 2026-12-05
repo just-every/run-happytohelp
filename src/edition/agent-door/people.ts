@@ -82,8 +82,7 @@ export async function hostedManagementSession(env:Env,request:Request){
 async function sessionPerson(env:Env,request:Request){
  const actor=await nativeSession(env,request)
  if(!actor)return null
- // requireActor checked this cookie and its workspace factor. The current
- // hosted owner can still withdraw a grant when its policy has expired or stopped.
+ // Individual installer decisions use this cookie's own workspace factor.
  const owner=actor.role==='owner'?sessionOwnerAdmission(env,request):null
  const admission=owner?`${nativeCredential} OR ${owner.sql}`:nativeCredential
  const linked=await projectPerson(env,actor.id,admission,owner?.params??[])

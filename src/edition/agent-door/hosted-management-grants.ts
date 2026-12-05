@@ -19,7 +19,9 @@ interface GrantRow {
  agent_revoked:number;owns_agent:number;enabled:number;policy_revoked:number
 }
 
-function grantState(row:GrantRow,installer:InstallerGrantOptions,now:number){
+type GrantState='active'|'revoked'|'superseded'|'expired'|'key_withdrawn'|'job_withdrawn'|'sponsor_changed'|'policy_revoked'|'suspended'
+
+function grantState(row:GrantRow,installer:InstallerGrantOptions,now:number):GrantState{
  if(row.agent_revoked||row.revoked_by==='owner')return 'revoked'
  if(row.revoked_at!==null)return 'superseded'
  if(row.expires_at<=now)return 'expired'

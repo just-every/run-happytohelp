@@ -21,5 +21,5 @@ export async function handleHostedManagement(env:Env,request:Request,options:Age
  if(path==='/agents/api/approvals')return json({approvals:await hostedApprovals(env,person.id,projectId,options)})
  const inventory=await hostedGrantInventory(env,person,projectId,options.installer)
  if(path==='/agents/api/agents')return json(inventory)
- return hostedAgentsPage(inventory.grants,await hostedApprovals(env,person.id,projectId,options))
+ return hostedAgentsPage(inventory.grants,await hostedApprovals(env,person.id,projectId,options),options)
 }

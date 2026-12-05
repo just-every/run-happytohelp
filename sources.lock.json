@@ -4689,11 +4689,11 @@
       "executable": false
     },
     "src/edition/agent-door/hosted-management-grants.ts": {
-      "sha256": "d164ef972419058413a59dddc05ed67f9999b60e41e1afb9d87c1277dad5a8f5",
+      "sha256": "0657db8b2a524bf383c3b05001214263d4e431f3fbebd113d355c86540cc7683",
       "executable": false
     },
     "src/edition/agent-door/hosted-management-page.ts": {
-      "sha256": "9654160449d0d9ef257fe0b3bdc3346d52caed82a508a142787151607a0a1eed",
+      "sha256": "8b779b2f675555b18e7c88740a7be6b2f1ec6ada87615affde1cd0afe0e330d0",
       "executable": false
     },
     "src/edition/agent-door/hosted-management-scope.ts": {
@@ -4701,7 +4701,7 @@
       "executable": false
     },
     "src/edition/agent-door/hosted-management.ts": {
-      "sha256": "8624c9161db758e4658b26a81be7388c3d64fc7cfd832bc23bc872b5da095112",
+      "sha256": "4b2aa00c638752d234e089b40b8d674fcf5a6b139cefdb7371016f8bbab1e799",
       "executable": false
     },
     "src/edition/agent-door/import.ts": {
@@ -4749,7 +4749,7 @@
       "executable": false
     },
     "src/edition/agent-door/people.ts": {
-      "sha256": "d248b424cc63fb46992d0ee615a4736ece01a56e6212a129c972c8682bcca93c",
+      "sha256": "21c6bd192494bd55c41e8a0d97cc1d66df0a9514632eafde95a4f26e99c74767",
       "executable": false
     },
     "src/edition/agent-door/prepare-draft.ts": {

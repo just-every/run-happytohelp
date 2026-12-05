@@ -1,4 +1,6 @@
 import {pageScript,pageStyle} from '../../vendor/agent-base/modules/agent-door/page-style'
+import {actionName} from '../../vendor/agent-base/modules/agent-door/page-words'
+import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import type {hostedApprovals} from './hosted-approvals'
 import type {hostedGrantInventory} from './hosted-management-grants'
 
@@ -25,12 +27,16 @@ function grantRows(grants:Grants){
  }).join('')
 }
 
-export function hostedAgentsPage(grants:Grants,approvals:Approvals){
+export function hostedAgentsPage(grants:Grants,approvals:Approvals,options:AgentDoorOptions){
  const nonce=crypto.randomUUID().replaceAll('-','')
  const pending=approvals.filter(approval=>approval.state==='pending')
- const waiting=pending.length?`<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item=>
-  `<li><a class="row-title" href="/agents/approvals/${encodeURIComponent(item.id)}" data-approval-id="${escape(item.id)}">Prepare an unsent reply draft</a>
-   <p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p></li>`).join('')}</ul></section>`:''
+ const runtime={options,tools:options.tools,now:options.now??Date.now}
+ const waiting=pending.length?`<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item=>{
+  const summary=item.summary,uri='uri' in summary?summary.uri:undefined
+  const details='items' in summary&&Array.isArray(summary.items)?summary.items.map(text=>`<li>${escape(text)}</li>`).join(''):''
+  return `<li><a class="row-title" href="/agents/approvals/${encodeURIComponent(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(runtime,item.tool,uri))}</a>
+   <p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p>${details?`<ul data-approval-summary>${details}</ul>`:''}</li>`
+ }).join('')}</ul></section>`:''
  const inventory=grants.length?`<ul class="stack">${grantRows(grants)}</ul>`:'<p class="muted">No installer grants for this workspace.</p>'
  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Agents · HappyToHelp</title><style nonce="${nonce}">${pageStyle}</style><link rel="stylesheet" href="/rer-theme.css"></head>

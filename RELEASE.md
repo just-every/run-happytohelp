@@ -4,6 +4,8 @@ An unanswered request stays eligible for a specialist’s unsent Inbox draft aft
 
 Hosted upgrades retain an existing private mail recipient policy binding. Fresh installations still use the declared public default when no override is supplied.
 
+The public source now includes `agent-contracts.json`, generated from the tool registry. Its `happytohelp.installer-drafts` revision 1 names the installer job, scope and work resource an installing agent uses to prepare unsent drafts, and Verify fails when it drifts.
+
 ### Upgrading from 0.4.67
 
 Back up the installation and verify an archive restore separately. Record the serving Worker, bindings and import setting. Keep the same D1, R2, encryption keys, saved settings, private deploy receipts and installer signer. Migration 355 is now recorded as a copy from Base. It keeps the filename and bytes already shipped in 0.4.67. This upgrade adds no migration.

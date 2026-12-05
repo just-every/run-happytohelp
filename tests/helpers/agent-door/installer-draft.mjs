@@ -70,6 +70,8 @@ export async function installerDraftJourney() {
     assert.deepEqual([(await mint(claims(), foreign.privateKey)).status], [401])
     const wider = await mint(claims({scope:`${tool} happytohelp.conversations.read`}))
     assert.deepEqual([wider.status, wider.data.code], [403, 'scope_not_declared'])
+    const undeclared = await mint(claims({job:'support-replies'}))
+    assert.deepEqual([undeclared.status, undeclared.data.code], [400, 'job_not_declared'])
     assert.equal((await mint(claims(), ring.privateKey, {Cookie:cookie})).data.code, 'grant_request_invalid')
     assert.deepEqual(await grants(), {n:0})
 
@@ -81,6 +83,21 @@ export async function installerDraftJourney() {
     const replay = await app.call('/api/rer/agent-grants', {body:{request:await signJws(ring.privateKey, kid, 'rer-agent-installer-grant+jwt', payload)}})
     assert.deepEqual([replay.status, replay.data.code], [409, 'grant_request_replayed'])
     assert.equal(await app.first('SELECT 1 AS hit FROM agent_door_installer_grants WHERE token_hash=?', grant.token), null)
+
+    // agent-contracts.json revision 1: what the installing caller reads before it drafts.
+    const health = await app.ok('/health')
+    assert.equal(health.status, 'ok')
+    assert.ok(health.release.version && 'sourceCommit' in health.release)
+    assert.deepEqual(Object.keys(health.deployment).sort(), ['fingerprint', 'sourceSha', 'versionId'])
+    const resource = await app.ok('/.well-known/oauth-protected-resource/mcp')
+    assert.equal(resource.resource, `${appOrigin}/mcp`)
+    assert.deepEqual(resource.authorization_servers, [JSON.parse(paired.bindings.RER_BUSINESS_TRUST).issuer])
+    assert.ok(resource.scopes_supported.includes(tool))
+    const identity = await app.ok('/api/delegation/v1/identity', {token:grant.token})
+    assert.deepEqual([identity.protocol, identity.provider, identity.accountId, identity.principalId, identity.grantId, identity.clientId, identity.agentId],
+      ['rer-delegation/1', 'happytohelp', project, owner.actor.id, grant.id, `installer-grant:${grant.id}`, grant.agent.id])
+    assert.ok(identity.installationId && identity.expiresAt)
+    assert.deepEqual([identity.scopes, identity.targets], [['support.drafts.prepare'], [`projects/${project}/draft-jobs/next`]])
 
     await confirmNoDelivery(app, async () => {
       // The grant sees only its job; everything else, import included, stays refused.
@@ -101,14 +118,20 @@ export async function installerDraftJourney() {
       assert.equal(arbitrary.data.result?._meta?.['com.runeditrun/error']?.code ?? arbitrary.data.error?.data?.code, 'invalid_arguments')
       const signal = await mcp(app, grant.token, 'resources/read', {uri:'happytohelp://draft-jobs/next'})
       assert.equal(signal.status, 200)
+      assert.deepEqual([signal.data.result.resultType, signal.data.result.cacheScope, signal.data.result.ttlMs], ['complete', 'private', 0])
+      assert.ok(signal.data.result._meta['com.runeditrun/decision'].id)
       const key = JSON.parse(signal.data.result.contents[0].text).pending.wake_key, drafted = await mcp(app, grant.token, 'tools/call', {name:tool, arguments:{idempotency_key:key}})
       assert.equal(drafted.status, 200)
       assert.deepEqual(drafted.data.result.structuredContent, {persisted_draft_delta:1, delivery_delta:0})
+      const receipt = JSON.parse(drafted.headers.get('Rer-Execution-Receipt'))
+      assert.deepEqual(receipt, {client_id:`installer-grant:${grant.id}`, decision_id:drafted.data.result._meta['com.runeditrun/decision'].id,
+        persisted_draft_delta:1, delivery_delta:0})
       const read = await app.call(`/api/dashboard/projects/${project}/conversations/${ticket.id}/macro-draft`, {token:owner.token})
       assert.equal(read.status, 200)
       assert.equal(read.data.data.content, answer)
-      assert.deepEqual((await mcp(app, grant.token, 'tools/call', {name:tool, arguments:{idempotency_key:key}})).data.result.structuredContent,
-        {persisted_draft_delta:1, delivery_delta:0}, 'a replay returns the original receipt')
+      const replayed = await mcp(app, grant.token, 'tools/call', {name:tool, arguments:{idempotency_key:key}})
+      assert.deepEqual(replayed.data.result.structuredContent, {persisted_draft_delta:1, delivery_delta:0}, 'a replay returns the original result')
+      assert.deepEqual(JSON.parse(replayed.headers.get('Rer-Execution-Receipt')), receipt, 'a replay returns the original receipt')
       const attribution = await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_id=?', project, ticket.id)
       assert.deepEqual(attribution, {agent_id:'installer:chargedesk-manager', sponsor_id:owner.actor.id, tool})
     })

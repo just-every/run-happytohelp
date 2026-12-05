@@ -1,0 +1,13 @@
+{
+  "schema": "rer-agent-contracts/1",
+  "seed": "happytohelp",
+  "contracts": [
+    {
+      "id": "happytohelp.installer-drafts",
+      "revision": 1,
+      "installerJob": "support-drafts",
+      "scope": "happytohelp.drafts.prepare",
+      "resource": "happytohelp://draft-jobs/next"
+    }
+  ]
+}

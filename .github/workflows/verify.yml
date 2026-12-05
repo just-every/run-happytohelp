@@ -73,6 +73,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node src/site/base/contract-docs.mjs check
       - run: node scripts/contract-docs.mjs check
+      - name: Check agent surface and contracts against the tool registry
+        run: node scripts/generate-agent-surface.mjs --check
       - name: Count tests against the cap
         run: node scripts/ci/test-budget.mjs
 

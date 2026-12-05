@@ -1573,7 +1573,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "cdbe07f986884cb74024e9c1af6865ae9918efe10a9b325bed307d2ae1a3d2c4",
+      "sha256": "57dee37ab5d619d94b99f73de0c29576f1702749cb5f333854e16a0e43a043a0",
       "executable": false
     },
     ".gitignore": {
@@ -1596,6 +1596,10 @@
       "sha256": "74768fb431f60e214e92c458f0c3844cc91ba435bda8e8d6daafc0d500184822",
       "executable": false
     },
+    "agent-contracts.json": {
+      "sha256": "bbc210b2f975bc9f036138f4bd167fe70cc7db96951292e96868c6c16ed128d5",
+      "executable": false
+    },
     "agent-surface.json": {
       "sha256": "fed1688ca8d143af2c02beda6a2dddb4445609e9b52b6a33a698814b3f33ec46",
       "executable": false
@@ -1609,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b25219c1cc1c83b22a0e578561ad10a4b20635801fb8766e2676e5689ea4db80",
+      "sha256": "12d9fa09369646072ffffe4e7944a9cb03566822734b94e394e4e2212df3cdf9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3105,11 +3109,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a294f5039cd85350551cedf050ec34e24b3c30040a55d05e5d0be264773b1c79",
+      "sha256": "dcc1999f74d46ce6426f0754dedced262bbf42fb18e88bb4bb0cac49b0914d05",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "2c52c809c63c82e2ff71ff22d54c42424b3353ceae74dd550163ec81e5f88aff",
+      "sha256": "64a1160a5c0dc9ee965f57e2e2c73f92dfc8bf38dc03aebf79b997db707cca76",
       "executable": false
     },
     "rer-project.json": {
@@ -3126,6 +3130,10 @@
     },
     "RUN-LOCALLY.md": {
       "sha256": "c559404e801882ee0850d278ef79c89fdae6691187933ad734c77d91d8970f2f",
+      "executable": false
+    },
+    "scripts/agent-contracts.mjs": {
+      "sha256": "a5a0153725a1aa380a6a3138a50d9b375c79ac9f290901d02c4150f13cb5c4e0",
       "executable": false
     },
     "scripts/build-local-agent.cjs": {
@@ -4065,7 +4073,7 @@
       "executable": false
     },
     "scripts/generate-agent-surface.mjs": {
-      "sha256": "8951ff771935cef10436bde9f7e153dbb4eef67759fb43c38357c6dbb7497352",
+      "sha256": "56224aaaca0262ef294ed5b998612242749b65e31a0784d7c0349f640545d7ba",
       "executable": false
     },
     "scripts/generate-routes.mjs": {
@@ -17061,7 +17069,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/installer-draft.mjs": {
-      "sha256": "598936317ba2282cef3d106e9901b1002880066d5ddacd51ecea032fd12688be",
+      "sha256": "22e3159310ac2d2b2fcec3c978d14275a7a734bc1f4d4c47934997beeb7115e6",
       "executable": false
     },
     "tests/helpers/agent-door/journey.mjs": {

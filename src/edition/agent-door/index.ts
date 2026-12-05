@@ -1,12 +1,15 @@
 import {draftExecutionReceipt} from './draft-execution-receipt'
 import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
+import {INSTALLER_GRANT_PATH} from '../../vendor/agent-base/modules/agent-door/installer-grants'
+import {handleInstallerIssue} from './installer-issue'
+import {approvalPeople} from './installer-approval'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import {installationTrust} from './trust'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {isAgentPath,ownerSponsorPath} from './path'
 import type {Env} from '../../platform/env'
-import {happyPeople,nativePerson} from './people.ts'
+import {happyPeople,nativePerson,inventoryOwner,isGrantInventory} from './people.ts'
 import {happySettings} from './settings.ts'
 import {happyTools,notTools} from './tools.ts'
 import {happyResources} from './resources.ts'
@@ -33,7 +36,14 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
   prompts:[{name:'support-shift',title:'Support shift',description:'Read the selected ticket and current context, preserve private notes, prepare internal work and inspect native outcomes. Connector execution, sending and publication retain their native authority.',clauses:['CONVERSATION-001','CONTEXT-001','DELEGATION-001'],messages:()=>[{role:'user',content:{type:'text',text:'Find the customer ticket, read its transcript and context, then assign and add an internal note under current company policy. Read the ticket again to confirm the native effect. Never infer recovery or customer delivery from a connector claim.'}}]}],
  }
 }
-export const happyDoor=(env:Env,origin:string,request?:Request)=>createAgentDoor(happyDoorOptions(env,origin,request&&usesInstallerIdentity(request)))
+export function happyDoor(env:Env,origin:string,request?:Request){
+ const options=happyDoorOptions(env,origin,request&&usesInstallerIdentity(request))
+ if(request?.method==='POST'){
+  const approvalId=/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(new URL(request.url).pathname)?.[1]
+  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
+ }
+ return createAgentDoor(options)
+}
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
@@ -46,6 +56,7 @@ export async function handleAgentRequest(request:Request,env:Env){
   if(response?.ok||acknowledged)await healImportDoor(env,undefined,true)
   return response
  }
+ if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
  if(path===ownerSponsorPath)return await happyDoor(env,origin).handle(request)
  const response=await handleAgentMcpUpload(request,env)??await happyDoor(env,origin,request).handle(request)
  return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}

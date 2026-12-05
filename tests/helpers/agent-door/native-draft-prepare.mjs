@@ -85,6 +85,14 @@ export async function nativeDraftPrepareJourney() {
     const readDraft = async (id, token) => (await native(`/api/dashboard/projects/${project}/conversations/${id}/macro-draft`, {token})).data
     const draftOwners = id => app.sql('SELECT actor_id FROM macro_drafts WHERE project_id=? AND conversation_id=? ORDER BY actor_id', project, id)
     const prepare = (grant, key = randomUUID()) => callTool(app, grant.token, tool, {idempotency_key:key})
+    const poll = async () => {
+      const uri = 'happytohelp://draft-jobs/next', method = 'resources/read', version = '2026-07-28'
+      const response = await app.call('/mcp', {token:ownerGrant.token, headers:{
+        'Mcp-Method':method, 'Mcp-Name':uri, 'MCP-Protocol-Version':version, Accept:'application/json, text/event-stream'
+      }, body:{jsonrpc:'2.0', id:randomUUID(), method, params:{uri, _meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
+      verifyRedacted(response.data)
+      return JSON.parse(response.data.result.contents[0].text).pending
+    }
     const successful = response => {
       assert.equal(response.status, 200)
       assert.ok(response.data.result && !response.data.result.isError, 'draft preparation completed')
@@ -147,12 +155,19 @@ export async function nativeDraftPrepareJourney() {
       scopeRefused(await callTool(app, reader, tool, {idempotency_key:randomUUID()}))
       // An open human editor can contain unsynced typing before any native draft exists.
       const editor = `/api/dashboard/projects/${project}/conversations/${selectable}/macro-draft/editors/${randomUUID()}`
+      const former = await poll()
+      assert.deepEqual(await poll(), former)
       assert.deepEqual(await native(editor, {method:'PUT',token:operator.token}), {reserved:true})
       assert.deepEqual(successful(await prepare(ownerGrant)), result(0))
       assert.deepEqual(await native(editor, {method:'DELETE'}), {released:false})
       assert.deepEqual(await draftOwners(selectable), [])
       assert.deepEqual(await native(editor, {method:'DELETE',token:operator.token}), {released:true})
-      const key = randomUUID(), response = await prepare(ownerGrant, key)
+      const next = await poll()
+      assert.notEqual(next.wake_key, former.wake_key)
+      assert.equal(next.source_utc, former.source_utc)
+      assert.deepEqual(successful(await prepare(ownerGrant, former.wake_key)), result(0))
+      const key = next.wake_key, response = await prepare(ownerGrant, key)
+      assert.equal(await poll(), null)
       const stored = await readDraft(selectable, owner.token)
       assert.equal(stored?.content, answer)
       assert.equal(stored.reply_type, 'public')

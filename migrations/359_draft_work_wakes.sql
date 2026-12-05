@@ -13,12 +13,16 @@ CREATE TABLE h2h_draft_work_wakes (
 CREATE UNIQUE INDEX draft_work_current ON h2h_draft_work_wakes(conversation_id,grant_id) WHERE current=1;
 CREATE INDEX draft_work_ticket ON h2h_draft_work_wakes(conversation_id);
 
-CREATE VIEW h2h_draft_work_sources AS
- SELECT c.id AS conversation_id,g.id AS grant_id FROM conversations c
- JOIN edition_grants g ON g.project_id=c.project_id
+CREATE VIEW h2h_draft_work_grants AS
+ SELECT g.project_id,g.id AS grant_id FROM edition_grants g
  WHERE g.revoked_at IS NULL AND g.token_hash IS NOT NULL AND g.expires_at>unixepoch()*1000
  AND json(g.scopes)=json_array('support.drafts.prepare')
- AND json(g.targets)=json_array('projects/'||g.project_id||'/draft-jobs/next')
+ AND json(g.targets)=json_array('projects/'||g.project_id||'/draft-jobs/next');
+CREATE VIEW h2h_draft_work_sources AS
+ SELECT c.id AS conversation_id,g.grant_id FROM conversations c
+ JOIN h2h_draft_work_grants g ON g.project_id=c.project_id
+ WHERE NOT EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=c.contact_id AND ct.project_id=c.project_id AND
+  (json_extract(ct.metadata_json,'$.is_erasing')=1 OR json_extract(ct.metadata_json,'$.is_erased')=1))
  AND NOT EXISTS(SELECT 1 FROM contact_erasures e WHERE e.project_id=c.project_id AND e.contact_id=c.contact_id);
 
 INSERT INTO h2h_draft_work_wakes(conversation_id,grant_id) SELECT * FROM h2h_draft_work_sources;
@@ -45,9 +49,12 @@ CREATE TRIGGER draft_work_next_generation AFTER UPDATE OF current ON h2h_draft_w
  SELECT * FROM h2h_draft_work_sources WHERE conversation_id=NEW.conversation_id AND grant_id=NEW.grant_id;
 END;
 CREATE TRIGGER draft_work_frontier AFTER UPDATE OF last_message_id,contact_id,requester_id ON conversations
- WHEN OLD.last_message_id IS NOT NULL AND (NEW.last_message_id IS NOT OLD.last_message_id
-  OR NEW.contact_id IS NOT OLD.contact_id OR NEW.requester_id IS NOT OLD.requester_id) BEGIN
+ WHEN (OLD.last_message_id IS NOT NULL AND NEW.last_message_id IS NOT OLD.last_message_id)
+  OR NEW.contact_id IS NOT OLD.contact_id OR NEW.requester_id IS NOT OLD.requester_id BEGIN
  UPDATE h2h_draft_work_wakes SET current=0 WHERE conversation_id=NEW.id AND current=1;
+ INSERT INTO h2h_draft_work_wakes(conversation_id,grant_id)
+ SELECT * FROM h2h_draft_work_sources WHERE conversation_id=NEW.id
+ ON CONFLICT(conversation_id,grant_id) WHERE current=1 DO NOTHING;
 END;
 CREATE TRIGGER draft_work_occupied AFTER INSERT ON macro_drafts BEGIN
  UPDATE h2h_draft_work_wakes SET current=0 WHERE conversation_id=NEW.conversation_id AND current=1;

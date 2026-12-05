@@ -54,7 +54,6 @@ async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<
  return clarification?{source:null,content:clarification.content,sql:missingDetailSql,params:[JSON.stringify(clarification.detail)]}:null
 }
 
-
 // Both the signal and the composer evaluate this final condition. It includes
 // transcript-wide clarification suitability and live access to any saved reply.
 export async function* draftCandidates(env:Env,actor:Actor,guard:SqlGuard,conversationId?:string){
@@ -71,9 +70,9 @@ export async function* draftCandidates(env:Env,actor:Actor,guard:SqlGuard,conver
    if(!reply)continue
    const check={
     sql:`SELECT 1 ${eligibleTicket}
-     AND c.id=? AND c.revision=? AND c.ticket_version=? AND c.last_message_id=? AND m.content=? AND c.contact_id=? AND c.brand_id IS ?
+     AND c.id=? AND c.revision=? AND c.ticket_version=? AND c.last_message_id=? AND m.created_at=? AND m.content=? AND c.contact_id=? AND c.brand_id IS ?
      AND ${reply.sql}`,
-    params:[actor.projectId,actor.id,ticket.id,ticket.revision,ticket.ticket_version,ticket.last_message_id,ticket.content,ticket.contact_id,ticket.brand_id,...reply.params],
+    params:[actor.projectId,actor.id,ticket.id,ticket.revision,ticket.ticket_version,ticket.last_message_id,ticket.created_at,ticket.content,ticket.contact_id,ticket.brand_id,...reply.params],
    }
    yield {ticket,reply,check}
   }

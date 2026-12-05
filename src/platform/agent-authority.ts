@@ -14,8 +14,8 @@ export function agentOperation(env:Env,authority:NativeAgentAuthority,type:strin
  const {ctx,tool,operationId,projectId}=authority[nativeAgentAuthority]
  return env.DB.prepare(`INSERT INTO h2h_agent_operations(id,project_id,tool,target_type,target_id,agent_id,agent_name,sponsor_id,sponsor_name,approvers_json,at,result_json) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard.sql}`).bind(operationId,projectId,tool,type,id,ctx.agent.id,ctx.agent.name,ctx.person.id,ctx.person.name,JSON.stringify(ctx.approvers),Date.now(),JSON.stringify(nativeReceipt),...guard.params)
 }
-/** Preserve membership/role/policy snapshots in the native write transaction. */
-export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{
+/** Preserve membership, role and policy snapshots when reading or writing native records. */
+export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access?.permissions.has(permission))throw new ToolRefusal('permission_denied')
  const role=await env.DB.prepare('SELECT mr.role_key,pr.updated_at FROM member_roles mr LEFT JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=? AND mr.user_id=?').bind(actor.projectId,actor.id).first<any>()
@@ -43,5 +43,10 @@ export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:st
   AND (envelope IS NULL OR json_extract(envelope,'$.exp')*1000>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)))
  ${ctx.consent?"AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)":''}
  AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)`
- return {[nativeAgentAuthority]:{sql,operationId:crypto.randomUUID(),projectId:actor.projectId,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id],ctx,tool}}
+ return {sql,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id]}
+}
+
+export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{
+ const guard=await agentAccessGuard(env,actor,ctx,tool,permission,policy)
+ return {[nativeAgentAuthority]:{...guard,operationId:crypto.randomUUID(),projectId:actor.projectId,ctx,tool}}
 }

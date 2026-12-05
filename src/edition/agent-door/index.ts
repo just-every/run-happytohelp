@@ -1,3 +1,4 @@
+import {draftExecutionReceipt} from './draft-execution-receipt'
 import {happyInstaller} from './installer'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import {installationTrust} from './trust'
@@ -43,5 +44,6 @@ export async function handleAgentRequest(request:Request,env:Env){
   return response
  }
  if(path===ownerSponsorPath)return await happyDoor(env,origin).handle(request)
- return await handleAgentMcpUpload(request,env)??await happyDoor(env,origin).handle(request)}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
+ const response=await handleAgentMcpUpload(request,env)??await happyDoor(env,origin).handle(request)
+ return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }

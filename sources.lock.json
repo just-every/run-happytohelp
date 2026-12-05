@@ -4664,6 +4664,10 @@
       "sha256": "e3548efbf21732ede448329b2ad4d28347cfcad397d57d6c3949a5a12ad17860",
       "executable": false
     },
+    "src/edition/agent-door/draft-execution-receipt.ts": {
+      "sha256": "7a064bd28b5a4968257e0b79fb013c73ddf237d68aa79a7e66f55bc049daf16f",
+      "executable": false
+    },
     "src/edition/agent-door/draft-work.ts": {
       "sha256": "c4f91a78eb5cfc620e067b71d521ca0424bf90feb8393f9cdb4f49fac7b73e9c",
       "executable": false
@@ -4681,7 +4685,7 @@
       "executable": false
     },
     "src/edition/agent-door/index.ts": {
-      "sha256": "ab5262ba8fc4ba1a70bc1fd92be0641a7f412e691d3e0fc407e5596af1e75858",
+      "sha256": "6e88ec121e0915cd980f7b70e679ce1365db2301809ad4937df5b5153860ad57",
       "executable": false
     },
     "src/edition/agent-door/input.ts": {

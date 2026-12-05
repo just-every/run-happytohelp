@@ -55,7 +55,7 @@ export async function currentGrantScopes(env:Env,principal:Principal){
 }
 
 /** Re-evaluate the native job grant in the same transaction as the composer write. */
-export async function draftJobGrant(env:Env,ctx:ToolContext,projectId:string):Promise<SqlGuard>{
+export async function draftJobGrant(env:Env,ctx:Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'>,projectId:string):Promise<SqlGuard&{grantId:string}>{
  if(ctx.door!=='mcp'||ctx.consent||!ctx.scopes.includes(draftJobTool)||!ctx.clientId?.startsWith('edition:')||
     !ctx.agent.id.startsWith('edition:')||!env.RER_INSTALLATION_ID)throw new ToolRefusal('insufficient_scope')
  const sql=`SELECT 1 WHERE EXISTS(${activeGrantSql}
@@ -67,7 +67,8 @@ export async function draftJobGrant(env:Env,ctx:ToolContext,projectId:string):Pr
   AND (EXISTS(SELECT 1 FROM credentials cr WHERE cr.user_id=g.principal_id)
        OR EXISTS(SELECT 1 FROM sessions s JOIN session_factors f ON f.token_hash=s.token_hash
                  WHERE s.actor_id=g.principal_id AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))))`
- const params=[Date.now(),env.RER_INSTALLATION_ID,ctx.clientId.slice(8),projectId,ctx.person.id,ctx.agent.id.slice(8),draftJobScope,draftJobTarget(projectId)]
+ const grantId=ctx.clientId.slice(8)
+ const params=[Date.now(),env.RER_INSTALLATION_ID,grantId,projectId,ctx.person.id,ctx.agent.id.slice(8),draftJobScope,draftJobTarget(projectId)]
  if(!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('insufficient_scope')
- return {sql,params}
+ return {sql,params,grantId}
 }

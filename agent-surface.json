@@ -1441,6 +1441,7 @@
     }
   ],
   "resources": [
+    "happytohelp://draft-jobs/next",
     "happytohelp://projects/{project}/conversations/{id}",
     "happytohelp://projects/{project}/conversations/{id}/context",
     "happytohelp://projects/{project}/articles/{id}",

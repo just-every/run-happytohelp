@@ -1,10 +1,20 @@
+import {createHash} from 'node:crypto';
+
+// Old intake keys can only be recognized as stale on a restored installation.
+function draftWakeArchiveRow(row){
+ const digest=/^[0-9a-f]{64}$/.test(row.wake_key)?row.wake_key:createHash('sha256').update(row.wake_key).digest('hex');
+ return {id:row.id,wake_key:digest,grant_id:null,conversation_id:null,current:0};
+}
+
 /** Restoring support history never restores a live procedure rollout. */
 export function agentArchiveRow(table,row){
+ if(table==='h2h_draft_work_wakes')return draftWakeArchiveRow(row);
  if(table==='procedure_releases')return {...row,state:'stopped',stopped_at:row.stopped_at??row.created_at};
  return row;
 }
 export async function agentArchiveSafety({db,tables}){
  const q=name=>'"'+tables[name].replaceAll('"','""')+'"',checks=[];
+ if(tables.h2h_draft_work_wakes)checks.push(`SELECT 1 FROM ${q('h2h_draft_work_wakes')} WHERE current<>0 OR grant_id IS NOT NULL OR conversation_id IS NOT NULL OR length(wake_key)<>64 OR wake_key GLOB '*[^0-9a-f]*' LIMIT 1`);
  for(const name of ['agent_door_relay','agent_door_replay_aliases'])if(tables[name]&&await db.prepare('SELECT 1 FROM '+q(name)+' LIMIT 1').first())throw Error('Installation-private agent custody cannot be imported');
  if(tables.followup_obligations&&tables.conversations&&tables.messages){
   checks.push(`SELECT 1 FROM ${q('followup_obligations')} o LEFT JOIN ${q('conversations')} c ON c.id=o.conversation_id AND c.project_id=o.project_id LEFT JOIN ${q('messages')} m ON m.id=o.message_id AND m.project_id=o.project_id AND m.conversation_id=o.conversation_id WHERE c.id IS NULL OR m.id IS NULL OR o.quote_start<0 OR o.quote_end<=o.quote_start OR o.quote_end>length(m.content) LIMIT 1`);

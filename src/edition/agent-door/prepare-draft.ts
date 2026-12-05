@@ -1,9 +1,11 @@
 import type {Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import {draftOperationUri} from '../../modules/conversations/draft-operation'
+import {draftWake} from '../../modules/conversations/draft-work'
 import {prepareDraft} from '../../modules/conversations/prepare-draft'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor} from './read'
+import {draftAdmission} from './draft-admission'
 import {draftJobGrant} from './local-credentials'
 import {draftJobTool as name} from '../delegation/draft-job'
 
@@ -11,7 +13,8 @@ export function prepareDraftTool(env:Env):ToolDefinition {
  const access=async(ctx:ToolContext)=>{
   const actor=await actorFor(env,ctx,'conversations.reply')
   const grant=await draftJobGrant(env,ctx,actor.projectId)
-  return {actor,grant}
+  const wake=await draftWake(env,ctx.idempotencyKey,grant.grantId)
+  return {actor,grant,wake}
  }
  return {
   name,scope:name,title:'Prepare an unsent support reply',
@@ -28,20 +31,12 @@ export function prepareDraftTool(env:Env):ToolDefinition {
   },
   async summary(){return {items:['Prepare at most one unsent reply in the authorized workspace.']}},
   async run(_args,ctx){
-   const {actor,grant}=await access(ctx)
+   const {actor,grant,wake}=await access(ctx)
    const authority=await agentAuthority(env,actor,ctx,name,'conversations.reply')
    const native=authority[nativeAgentAuthority]
-   // Admission releases its policy lock before native execution. Bind this write
-   // to the admitted document as well as the native role and live grant.
-   const policy=`SELECT 1 FROM agent_door_audit a JOIN agent_door_state s ON s.id=1
-    WHERE a.id=? AND json_extract(a.row,'$.revision')=coalesce(json_extract(s.envelope,'$.revision'),s.local_revision)
-    AND json_extract(a.evidence,'$.document')=coalesce(json_extract(s.envelope,'$.document'),json(s.local_document))`
-   const sql=`WITH member_access AS MATERIALIZED (${native.sql}),
-    job_access AS MATERIALIZED (${grant.sql}), admitted_policy AS MATERIALIZED (${policy})
-    SELECT 1 FROM member_access,job_access,admitted_policy`
-   const params=[...native.params,...grant.params,ctx.operationId]
+   const {sql,params}=draftAdmission(native,grant,ctx.operationId,'execute')
    const guarded={[nativeAgentAuthority]:{...native,sql,params}}
-   const operation=await prepareDraft(env,actor,guarded)
+   const operation=await prepareDraft(env,actor,guarded,wake)
    if(!operation&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
    if(operation)ctx.emit('draft.prepared',draftOperationUri(actor.projectId,operation))
    return {result:{persisted_draft_delta:operation?1:0,delivery_delta:0}}

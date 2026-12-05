@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
+import {draftOperationUri} from '../../modules/conversations/draft-operation'
 import {prepareDraft} from '../../modules/conversations/prepare-draft'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor} from './read'
@@ -42,7 +43,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
    const guarded={[nativeAgentAuthority]:{...native,sql,params}}
    const operation=await prepareDraft(env,actor,guarded)
    if(!operation&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
-   if(operation)ctx.emit('draft.prepared',`happytohelp://projects/${actor.projectId}/operations/${encodeURIComponent(operation)}`)
+   if(operation)ctx.emit('draft.prepared',draftOperationUri(actor.projectId,operation))
    return {result:{persisted_draft_delta:operation?1:0,delivery_delta:0}}
   },
  }

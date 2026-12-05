@@ -1,5 +1,7 @@
 import {agentErasureStatements,checkAgentArtifacts,operatorPolicyRefs} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import type {Env} from '../../platform/env'
+import {draftOperationPrefix,draftOperationUri} from '../../modules/conversations/draft-operation'
+import {draftJobTool} from '../delegation/draft-job'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
 import {replyErasureContactRefs,replyErasureStatements} from './reply-erasure'
 /**
@@ -12,16 +14,30 @@ import {replyErasureContactRefs,replyErasureStatements} from './reply-erasure'
 /** The name member erasure gives the anonymized account (management/member-erasure.ts). */
 export const formerTeammate='Former teammate'
 
+type OperationRef={id:string;project_id:string;tool:string}
+function operationRefs(operations:OperationRef[]){
+ const refs:(string|{draftDecisionId:string})[]=[]
+ for(const {id,project_id,tool} of operations){
+  refs.push(id)
+  if(tool===draftJobTool && id.startsWith(draftOperationPrefix)){
+   // The writer's aggregate receipt contains neither the ticket nor the URI.
+   // Select its exact decision separately from stored resource references.
+   refs.push(draftOperationUri(project_id,id),{draftDecisionId:id.slice(draftOperationPrefix.length)})
+  }
+ }
+ return refs
+}
+
 // The door serves one linked workspace, so another workspace's erasure never reaches its stores.
 export async function contactDoorErasure(env:Env,projectId:string,contactId:string,now:number,emails:readonly string[]){
  await checkAgentArtifacts(env.DB,contactAgentArtifacts)
  if(!await env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=?').bind(projectId).first())return []
  const contact=await env.DB.prepare('SELECT email,external_id FROM contacts WHERE project_id=? AND id=?').bind(projectId,contactId).first<{email:string|null;external_id:string|null}>()
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
- const operations=(await env.DB.prepare("SELECT id FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<{id:string}>()).results
+ const operations=(await env.DB.prepare("SELECT id,project_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<OperationRef>()).results
  const recipientRefs=await replyErasureContactRefs(env.DB,projectId,contactId)
  const values=[contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
-  ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operations.map(row=>row.id)]
+  ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operationRefs(operations)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
   tombstone:{erasure_id:erasureId,at:new Date(now).toISOString()},
@@ -32,6 +48,11 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   ...statements,
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
   ...replyErasureStatements(env.DB,projectId,contactId),
+  // Keep the native operation and its attribution. Retire its ticket and draft
+  // references even for older Workers serving this same store after put-back.
+  env.DB.prepare(`UPDATE h2h_agent_operations SET target_id='',result_json='{}'
+   WHERE project_id=?1 AND tool=?3 AND target_type='conversation' AND target_id IN
+    (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`).bind(projectId,contactId,draftJobTool),
  ]
 }
 
@@ -47,8 +68,8 @@ type Value={value:string|null;id?:string|null}
 export async function memberDoorErasure(env:Env,userId:string,now:number,erasureId:string):Promise<D1PreparedStatement[]>{
  const db=env.DB
  const member=await db.prepare('SELECT email FROM users WHERE id=?').bind(userId).first<{email:string}>()
- const operations=(await db.prepare('SELECT id FROM h2h_agent_operations WHERE sponsor_id=?').bind(userId).all<{id:string}>()).results
- const tombstones=await agentErasureStatements({db,map:memberAgentArtifacts,subject:{values:JSON.stringify([userId,member?.email,...operations.map(row=>row.id)].filter(Boolean)),operatorPolicyRefs:JSON.stringify(await operatorPolicyRefs(db,userId))},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
+ const operations=(await db.prepare('SELECT id,project_id,tool FROM h2h_agent_operations WHERE sponsor_id=?').bind(userId).all<OperationRef>()).results
+ const tombstones=await agentErasureStatements({db,map:memberAgentArtifacts,subject:{values:JSON.stringify([userId,member?.email,...operationRefs(operations)].filter(Boolean)),operatorPolicyRefs:JSON.stringify(await operatorPolicyRefs(db,userId))},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
   tombstone:{erasure_id:erasureId,at:new Date(now).toISOString()},checkpoint:async()=>[]})
  // D1 limits compound SELECTs, so each copy is its own read.
  const read=async(queries:string[])=>(await db.batch<Value>(queries.map(sql=>db.prepare(sql).bind(userId)))).flatMap(result=>result.results)

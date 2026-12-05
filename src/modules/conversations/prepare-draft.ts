@@ -7,6 +7,7 @@ import {writableConversationSql} from '../conversation-actions/merge-read'
 import {livePortalContact} from '../portal/identity'
 import {readMacro} from '../macros/store'
 import {actionableRequest,draftReplySources,matchDraftReply,standaloneReply} from './draft-reply-match'
+import {draftOperationPrefix} from './draft-operation'
 import {clarificationFor,missingDetailSql} from './draft-clarification'
 
 interface WaitingTicket {
@@ -54,9 +55,9 @@ async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<
 }
 
 export async function prepareDraft(env:Env,actor:Actor,authority:NativeAgentAuthority):Promise<string|null>{
- const guard=authority[nativeAgentAuthority],id='agent-draft:'+guard.ctx.operationId
+ const guard=authority[nativeAgentAuthority],id=draftOperationPrefix+guard.ctx.operationId
  const receiptAuthority={[nativeAgentAuthority]:{...guard,operationId:id}}
- const replay=env.DB.prepare(`SELECT 1 FROM h2h_agent_operations WHERE id=? AND project_id=? AND sponsor_id=? AND tool=? AND EXISTS(${guard.sql})`).bind(id,actor.projectId,actor.id,guard.tool,...guard.params)
+ const replay=env.DB.prepare(`SELECT 1 FROM h2h_agent_operations WHERE id=? AND project_id=? AND sponsor_id=? AND tool=? AND target_id<>'' AND EXISTS(${guard.sql})`).bind(id,actor.projectId,actor.id,guard.tool,...guard.params)
  if(await replay.first())return id
  const sources=await draftReplySources(env,actor),pageSize=32
  for(let offset=0;;offset+=pageSize){

@@ -18,7 +18,7 @@ export async function draftWake(env:Env,key:string|null,grantId:string){
 
 export async function observeDraft(env:Env,actor:Actor,guard:SqlGuard,grantId:string){
  for await(const {ticket,check} of draftCandidates(env,actor)){
-  const [access,eligible,binding]=await env.DB.batch([
+  const [access,eligible,binding]=await env.DB.batch<{wake_key?:string}>([
    env.DB.prepare(guard.sql).bind(...guard.params),
    env.DB.prepare(check.sql).bind(...check.params),
    env.DB.prepare('SELECT wake_key FROM h2h_draft_work_wakes WHERE current=1 AND grant_id=? AND conversation_id=?').bind(grantId,ticket.id),

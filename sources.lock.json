@@ -5777,7 +5777,7 @@
       "executable": false
     },
     "src/modules/conversations/draft-work.ts": {
-      "sha256": "9aa8ac2a19606fcb5d5c2275f9f8458914d721126f2dd32a4085136165ffe875",
+      "sha256": "08ee7ccebf10df51aafc5496ba23790cedd08800df0222f65188419ee61f2bce",
       "executable": false
     },
     "src/modules/conversations/drafts.ts": {

@@ -1597,7 +1597,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "637cc2dce2e67a54e316e0888eb3dfd1974796c5a2e2a4e622ad2041dc344611",
+      "sha256": "fed1688ca8d143af2c02beda6a2dddb4445609e9b52b6a33a698814b3f33ec46",
       "executable": false
     },
     "AGENTS.md": {
@@ -3000,6 +3000,10 @@
       "sha256": "b28348362a97a0b3329244157c5a78fe161da500eb9d3d3a1ee7bd9090dc51e8",
       "executable": false
     },
+    "migrations/359_draft_work_wakes.sql": {
+      "sha256": "f2bc606ae3c971013c90ab38954457851e5282486c473d0c0c98d49a11b35f2b",
+      "executable": false
+    },
     "OPERATIONS.json": {
       "sha256": "7e329ca7ef7078ddfd3d57e0e685056275d4ebc9ef18a5a8aae129ca2efe33ec",
       "executable": false
@@ -4085,7 +4089,7 @@
       "executable": false
     },
     "scripts/installer/agent-archive.mjs": {
-      "sha256": "75c7d89ac6a87e8ea558955f71a0bf434c315f86622afac93b093b04617f49b9",
+      "sha256": "9a33918209dd6c8af8da9fe5d9d9f9d86119af98cb24682644567c0d5263e10a",
       "executable": false
     },
     "scripts/installer/async-work-archive.mjs": {
@@ -4185,7 +4189,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "7e0242963a99caae63426415ec0db4b01a08d6872e1e404047587c626459101c",
+      "sha256": "e29dbdbc9182841c62798da9c8298ed1bce759f1f0cafd8d2a9852ed4a79b1c9",
       "executable": false
     },
     "scripts/installer/provider-preflight-summary.mjs": {
@@ -4644,8 +4648,12 @@
       "sha256": "b4e6ca8b3ba430ad260515674507de7eb2c8a994fb354bcaa8ddd9ec912f35f7",
       "executable": false
     },
+    "src/edition/agent-door/draft-work.ts": {
+      "sha256": "b45999ec93023f44e85f5741712672179a2f5c6a0d5a37395c1461f0766d5fb8",
+      "executable": false
+    },
     "src/edition/agent-door/erasure.ts": {
-      "sha256": "dad674bfd631341e37e82a19fce3a8ee2265d5df6d20f0d1fcb14604deb58b17",
+      "sha256": "c9d17fa89f8fcf6a2b5b996d2644637ce126f95f4fde6dd274b59a8e8212f1a0",
       "executable": false
     },
     "src/edition/agent-door/external-tools.ts": {
@@ -4665,7 +4673,7 @@
       "executable": false
     },
     "src/edition/agent-door/local-credentials.ts": {
-      "sha256": "0b221dee10cf53115fae29a65b2e7e24fcb2f65426caad7f2a1e8887f0489017",
+      "sha256": "36783576100085b1afe7c1c65add9176a424b18ede16bbde802afa4276f3e3b4",
       "executable": false
     },
     "src/edition/agent-door/member-business-erasure.ts": {
@@ -4685,7 +4693,7 @@
       "executable": false
     },
     "src/edition/agent-door/prepare-draft.ts": {
-      "sha256": "52229659af28e4fa62296c86cd0a8964a8eabfe34cd38b5b311ef0fdea760d59",
+      "sha256": "2f83309b29a9b477027296f5ba39d187e7104a7b6fa4bd51508631582cc4ae95",
       "executable": false
     },
     "src/edition/agent-door/project.ts": {
@@ -4713,7 +4721,7 @@
       "executable": false
     },
     "src/edition/agent-door/resources.ts": {
-      "sha256": "32b5c2f3e0c0f51ddb7aaeab5da4a701ceac9586dfc83da8e2def2c1d4626b36",
+      "sha256": "13a4f3ea7dbdad32f71c2771caf7bd06accbd910494239ca48e6e1b1a77ad8c3",
       "executable": false
     },
     "src/edition/agent-door/settings.ts": {
@@ -5740,6 +5748,10 @@
       "sha256": "0edd55536b6799029582e3eedd6088acfdbf9dd205bc37822742c7381835201f",
       "executable": false
     },
+    "src/modules/conversations/draft-candidates.ts": {
+      "sha256": "c6cb6063614484ededef45264feaaec148796acebf1402dc3b9ed7abd1baf4a3",
+      "executable": false
+    },
     "src/modules/conversations/draft-clarification.ts": {
       "sha256": "2dfc4d6bb8e281101c5599f205c27171a8d67cc8b7f1bdd2426d764fedf1deab",
       "executable": false
@@ -5754,6 +5766,14 @@
     },
     "src/modules/conversations/draft-reply-match.ts": {
       "sha256": "4ce0fb98fb2e9d3f2256f8b7cff27425e56c0d91f4472f57f177b8f3dedd65e7",
+      "executable": false
+    },
+    "src/modules/conversations/draft-wake-erasure.ts": {
+      "sha256": "39a151f2e64a73497053ad3df0fa9432a8cbbc1bbf15fa8ed1687076a9755c04",
+      "executable": false
+    },
+    "src/modules/conversations/draft-work.ts": {
+      "sha256": "df608f5a819f98d6307ddffe2cad5457b5b18b022b05895f9a000c4c075afaa3",
       "executable": false
     },
     "src/modules/conversations/drafts.ts": {
@@ -5773,7 +5793,7 @@
       "executable": false
     },
     "src/modules/conversations/prepare-draft.ts": {
-      "sha256": "9ad0c602aab366d76b062128ac2fdddbdfbb83ff117d682cd4124bd22c93515f",
+      "sha256": "29d780350bb4b8933662314e701ee837370bfad2b84fd1522a258d5c6cc8bcec",
       "executable": false
     },
     "src/modules/conversations/README.md": {

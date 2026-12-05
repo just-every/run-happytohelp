@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import type {ResourceDefinition} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,type Who} from './read.ts'
+import {draftWorkResource} from './draft-work'
 import {linkedProject} from './people.ts'
 export function happyResources(env:Env):ResourceDefinition[]{
  const resource=(path:string,name:string,scope:string,read:(who:Who,id:string)=>Promise<any>):ResourceDefinition=>({
@@ -15,6 +16,7 @@ export function happyResources(env:Env):ResourceDefinition[]{
   },
  })
  return [
+  draftWorkResource(env),
   resource('conversations/{id}','Support transcript','conversations.read',(who,id)=>conversationRead(env,who,id)),
   resource('conversations/{id}/context','Customer context','context.read',(who,id)=>contextRead(env,who,id)),
   resource('articles/{id}','Knowledge article','articles.read',(who,id)=>articleRead(env,who,id)),

@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import {draftOperationUri} from '../../modules/conversations/draft-operation'
+import {draftWake} from '../../modules/conversations/draft-work'
 import {prepareDraft} from '../../modules/conversations/prepare-draft'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor} from './read'
@@ -11,7 +12,8 @@ export function prepareDraftTool(env:Env):ToolDefinition {
  const access=async(ctx:ToolContext)=>{
   const actor=await actorFor(env,ctx,'conversations.reply')
   const grant=await draftJobGrant(env,ctx,actor.projectId)
-  return {actor,grant}
+  const wake=await draftWake(env,ctx.idempotencyKey,ctx.clientId!.slice(8))
+  return {actor,grant,wake}
  }
  return {
   name,scope:name,title:'Prepare an unsent support reply',
@@ -28,7 +30,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
   },
   async summary(){return {items:['Prepare at most one unsent reply in the authorized workspace.']}},
   async run(_args,ctx){
-   const {actor,grant}=await access(ctx)
+   const {actor,grant,wake}=await access(ctx)
    const authority=await agentAuthority(env,actor,ctx,name,'conversations.reply')
    const native=authority[nativeAgentAuthority]
    // Admission releases its policy lock before native execution. Bind this write
@@ -41,7 +43,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
     SELECT 1 FROM member_access,job_access,admitted_policy`
    const params=[...native.params,...grant.params,ctx.operationId]
    const guarded={[nativeAgentAuthority]:{...native,sql,params}}
-   const operation=await prepareDraft(env,actor,guarded)
+   const operation=await prepareDraft(env,actor,guarded,wake)
    if(!operation&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
    if(operation)ctx.emit('draft.prepared',draftOperationUri(actor.projectId,operation))
    return {result:{persisted_draft_delta:operation?1:0,delivery_delta:0}}

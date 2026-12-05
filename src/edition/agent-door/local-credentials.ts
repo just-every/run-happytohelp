@@ -55,7 +55,7 @@ export async function currentGrantScopes(env:Env,principal:Principal){
 }
 
 /** Re-evaluate the native job grant in the same transaction as the composer write. */
-export async function draftJobGrant(env:Env,ctx:ToolContext,projectId:string):Promise<SqlGuard>{
+export async function draftJobGrant(env:Env,ctx:Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'>,projectId:string):Promise<SqlGuard>{
  if(ctx.door!=='mcp'||ctx.consent||!ctx.scopes.includes(draftJobTool)||!ctx.clientId?.startsWith('edition:')||
     !ctx.agent.id.startsWith('edition:')||!env.RER_INSTALLATION_ID)throw new ToolRefusal('insufficient_scope')
  const sql=`SELECT 1 WHERE EXISTS(${activeGrantSql}

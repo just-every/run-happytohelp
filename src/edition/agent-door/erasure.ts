@@ -1,5 +1,6 @@
 import {agentErasureStatements,checkAgentArtifacts,operatorPolicyRefs} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import type {Env} from '../../platform/env'
+import {contactDraftWakes} from '../../modules/conversations/draft-wake-erasure'
 import {draftOperationPrefix,draftOperationUri} from '../../modules/conversations/draft-operation'
 import {draftJobTool} from '../delegation/draft-job'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
@@ -36,7 +37,8 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
  const operations=(await env.DB.prepare("SELECT id,project_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<OperationRef>()).results
  const recipientRefs=await replyErasureContactRefs(env.DB,projectId,contactId)
- const values=[contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
+ const wakes=await contactDraftWakes(env,projectId,contactId)
+ const values=[...wakes.keys,contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
   ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operationRefs(operations)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
@@ -45,7 +47,7 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   checkpoint:async()=>[]})
  // Native held work still closes as refused; its content and replay handle are tombstones.
  return [
-  ...statements,
+  ...statements,wakes.retire,
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
   ...replyErasureStatements(env.DB,projectId,contactId),
   // Keep the native operation and its attribution. Retire its ticket and draft

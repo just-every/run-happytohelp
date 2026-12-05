@@ -3,7 +3,7 @@ import {recoveryPrivateTables,recoveryArchiveRow,recoveryArchiveSafety} from './
 import {voiceArchiveRow,voiceArchiveSafety} from './voice-archive.mjs';
 import {supportChannelArchiveRow,supportChannelArchiveSafety} from './support-channel-archive.mjs';
 import {feedbackArchiveRow,feedbackArchiveSafety} from './feedback-archive.mjs';
-import {agentArchiveRow,agentArchiveSafety} from './agent-archive.mjs';
+import {agentArchiveRow,agentArchiveSafety,draftWakeArchiveRow} from './agent-archive.mjs';
 import {rerMailArchiveRow,rerMailArchiveSafety} from './rer-mail-archive.mjs';
 import {asyncWorkArchiveRow,asyncWorkArchiveStagedSafety} from './async-work-archive.mjs';
 import {triageArchiveRow,triageArchiveStagedSafety} from './triage-archive.mjs';
@@ -46,7 +46,7 @@ export const archivePolicy={
   helpscout_connections:{secret_ciphertext:[null],claim:[null],claim_until:[null]},
   crm_mappings:{context_json:[null],state:['stale'],refreshed_at:[null],checked_at:[null]},
  },
- importRow:(table,original)=>{const row=recoveryArchiveRow(table,original);return table==='ik_door_settings'?{...row,enabled:0}:table==='knowledge_upgrade_reports'?{...row,completed_at:null}:table==='helpscout_connections'?{...row,secret_ciphertext:null,claim:null,claim_until:null}:table==='crm_connections'?{...row,token_cipher:null}:table==='crm_mappings'?{...row,context_json:null,state:'stale',refreshed_at:null,checked_at:null}:['integration_tokens','api_credentials'].includes(table)&&row.revoked_at==null?{...row,revoked_at:1}:row},
+ importRow:(table,original)=>{if(table==='h2h_draft_work_wakes')return draftWakeArchiveRow(original);const row=recoveryArchiveRow(table,original);return table==='ik_door_settings'?{...row,enabled:0}:table==='knowledge_upgrade_reports'?{...row,completed_at:null}:table==='helpscout_connections'?{...row,secret_ciphertext:null,claim:null,claim_until:null}:table==='crm_connections'?{...row,token_cipher:null}:table==='crm_mappings'?{...row,context_json:null,state:'stale',refreshed_at:null,checked_at:null}:['integration_tokens','api_credentials'].includes(table)&&row.revoked_at==null?{...row,revoked_at:1}:row},
  product:'just-every/happytohelp',buckets:{FILES:{}},validateStaged:async input=>{await recoveryArchiveSafety(input);await voiceArchiveSafety(input);await supportChannelArchiveSafety(input);await feedbackArchiveSafety(input);await knowledgeArchiveSafety(input);await agentArchiveSafety(input);await rerMailArchiveSafety(input);await triageArchiveStagedSafety(input);await escalationArchiveSafety(input);await trainingArchiveStagedSafety(input);await asyncWorkArchiveStagedSafety(input);return reportArchiveStagedSafety(input)},
  // Keep invitation history, but restored archives never restore a live survey link or queued send.
  exportRow:(table,source)=>{const original=recoveryArchiveRow(table,source);const row=table==='ik_door_settings'?{...original,enabled:0}:voiceArchiveRow(table,supportChannelArchiveRow(table,feedbackArchiveRow(table,agentArchiveRow(table,original))));

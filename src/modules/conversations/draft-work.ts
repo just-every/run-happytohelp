@@ -1,0 +1,30 @@
+import type {Actor,Env} from '../../platform/env'
+import type {SqlGuard} from '../../platform/integration-authority'
+import {hashToken} from '../../platform/auth'
+import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
+import {draftCandidates} from './draft-candidates'
+
+export interface DraftWake {wake_key:string;grant_id:string|null;conversation_id:string|null;current:number}
+
+export async function draftWake(env:Env,key:string|null,grantId:string){
+ if(!key||!/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(key))return null
+ const canonical=key.toLowerCase()
+ const wake=await env.DB.prepare('SELECT wake_key,grant_id,conversation_id,current FROM h2h_draft_work_wakes WHERE wake_key IN (?,?)')
+  .bind(canonical,await hashToken(canonical)).first<DraftWake>()
+ if(wake?.grant_id && wake.grant_id!==grantId)throw new ToolRefusal('insufficient_scope')
+ return wake
+}
+
+export async function observeDraft(env:Env,actor:Actor,guard:SqlGuard,grantId:string){
+ for await(const {ticket,check} of draftCandidates(env,actor,guard)){
+  const row=await env.DB.prepare(`SELECT (SELECT wake_key FROM h2h_draft_work_wakes
+   WHERE current=1 AND grant_id=? AND conversation_id=?) wake_key
+   WHERE EXISTS(${check.sql}) AND EXISTS(${guard.sql})`)
+   .bind(grantId,ticket.id,...check.params,...guard.params).first<{wake_key:string|null}>()
+  if(!row)continue
+  if(!row.wake_key)throw new ToolRefusal('resource_unavailable')
+  return {pending:{source_utc:new Date(ticket.created_at).toISOString(),wake_key:row.wake_key}}
+ }
+ if(!await env.DB.prepare(guard.sql).bind(...guard.params).first())throw new ToolRefusal('authority_changed')
+ return {pending:null}
+}

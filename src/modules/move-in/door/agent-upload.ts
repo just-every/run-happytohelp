@@ -1,6 +1,7 @@
 import type {Env} from '../../../platform/env'
 import {installationTrust} from '../../../edition/agent-door/trust'
 import {happyPeople} from '../../../edition/agent-door/people'
+import {currentGrantScopes} from '../../../edition/agent-door/local-credentials'
 import {createAgentDoor,ToolRefusal,type AgentDoorOptions} from '../../../vendor/agent-base/modules/agent-door/index'
 import {authenticate} from '../../../vendor/agent-base/modules/agent-door/credentials'
 import {context} from '../../../vendor/agent-base/modules/agent-door/execution'
@@ -29,7 +30,10 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
   if(url.search||request.headers.has('Cookie')||origin&&origin!==url.origin)return refuse('invalid_upload_request',400)
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return refuse('json_body_required',400)
   const trust=installationTrust(env,url.origin)
-  const options:AgentDoorOptions={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin:url.origin,trust,people:happyPeople(env),tools:[uploadAdmissionTool(env)]}
+  const options:AgentDoorOptions={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin:url.origin,trust,people:happyPeople(env),tools:[uploadAdmissionTool(env)],
+   // The person door executes this approval under the main door's current scopes;
+   // admit and save the held principal under exactly the same narrowing.
+   currentScopes:principal=>currentGrantScopes(env,principal)}
   const rt={options,tools:options.tools,now:Date.now}
   const unauthenticated=()=>envelope?rpcError(null,-32001,'Unauthorized',401,undefined,challenge(rt)):refuse('unauthenticated',401)
   if(!trust||!authorization||authorization.length>8192)return unauthenticated()

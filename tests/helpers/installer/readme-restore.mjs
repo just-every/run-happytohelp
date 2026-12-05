@@ -7,6 +7,7 @@ import {processRun,command,serve} from '../../first-run/cli-kit.mjs';
 import {signIn,beforeHydration} from '../../first-run/cli-sign-in.mjs';
 import {freePort,post} from '../../first-run/browser-kit.mjs';
 import {launchBrowser} from '../../journeys/kit/browser.mjs';
+import {seedPortableReplyEditor} from './portable-reply-editor.mjs';
 import {waitForLocalSiteRead} from './site-read.mjs';
 import {seedPortableData,verifyPortableData} from '../rer-data.mjs';
 import {interruptPortableTraining} from '../training-portable.mjs';
@@ -56,6 +57,7 @@ try{
  const bytes=Buffer.from('Real FILES attachment for archive round trip');
  const uploaded=await fetch(origin+`/api/conversations/${conversation.id}/media`,{method:'POST',headers:{Authorization:'Bearer '+logged.token,Origin:origin,'X-Filename':'proof.txt','Content-Type':'text/plain'},body:bytes});assert.equal(uploaded.status,201);const media=await uploaded.json();
  const json=async(path,body,token)=>{const response=await fetch(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});assert.ok(response.ok,`Native ${path} returned HTTP ${response.status}`);return response.json()};
+ const replyEditor=await seedPortableReplyEditor({origin,project:project.id,ticket:conversation.id,token:logged.token,json});
  const portable=await seedPortableData(origin,project.id,logged.token,json);
  await command(root,['reset','--yes','--non-interactive'],env,4);
  await waitForLocalSiteRead(root,portable.workProjectId);
@@ -64,6 +66,7 @@ try{
  runtime=null;
  await seedReportClaimedRecovery(root,portable.reports);await interruptPortableTraining(root,portable.training);await interruptPortableWork(root,portable,logged.actor.id);
  await command(root,['export','--output','exports/support.jsonl','--non-interactive'],env);const records=(await readFile(join(root,'exports/support.jsonl'),'utf8')).trim().split('\n').map(JSON.parse);assert.ok(!JSON.stringify(records).includes(password),'entered private password is not archived');assert.ok(!JSON.stringify(records).includes(grant.token)&&!JSON.stringify(records).includes(destination.secret),'external grants and receiver credentials are not archived');
+ assert.ok(!JSON.stringify(records).includes(replyEditor.editorId),'the live editor reservation stays out of the portable archive');
  const retainedArchive=join(directory,'support.jsonl');await copyFile(join(root,'exports/support.jsonl'),retainedArchive);await rm(root,{recursive:true,force:true});
  await assert.rejects(stat(root),{code:'ENOENT'},'the disposable source and its native state are destroyed before restore');
  const target=await fresh('restored');await mkdir(join(target,'exports'));await copyFile(retainedArchive,join(target,'exports/support.jsonl'));
@@ -77,6 +80,7 @@ try{
  await command(target,['setup','--answers','.seed/local-answers.json','--port',String(port),'--non-interactive'],env);runtime=await serve(target,env);
  await restoredOwnerEntryReady(runtime);
  const retained=await post(origin,'/api/identity/login',{email:answer.OWNER_EMAIL,password,projectId:project.id});assert.equal(retained.actor.id,logged.actor.id,'restored native owner identity is preserved');assert.equal(retained.actor.projectId,project.id,'the owner selects the restored support workspace');
+ await replyEditor.verify(retained.token);
  await verifyPortableData(origin,portable,retained.token,json);
  assert.equal((await fetch(origin+'/api/v1/contacts',{headers:{Authorization:'Bearer '+grant.token}})).status,401,'restored install rejects old API grant');
  const configured=await (await fetch(origin+connections+'/webhooks',{headers:{Authorization:'Bearer '+retained.token}})).json();assert.deepEqual(configured.data,[],'restored install requires receiver reconfiguration');

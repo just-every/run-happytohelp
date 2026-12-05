@@ -2357,6 +2357,10 @@
       "tool": "happytohelp.drafts.prepare",
       "client": "draft",
       "args": {},
+      "eventWitness": {
+        "type": "draft.prepared",
+        "resourceScope": "happytohelp.operations.read"
+      },
       "expect": [
         {
           "class": "standard",
@@ -2402,6 +2406,6 @@
     "fixtures": {
       "module": "tests/helpers/agent-door/draft-phase-fixtures.mjs"
     },
-    "journey": "tests/helpers/agent-door/import-journey.mjs"
+    "journey": "tests/helpers/agent-door/native-journey.mjs"
   }
 }

@@ -1597,7 +1597,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "e4ab4733a60e467898ce6c55c87d02e3b712582349086be209c831ed5aa4ba67",
+      "sha256": "637cc2dce2e67a54e316e0888eb3dfd1974796c5a2e2a4e622ad2041dc344611",
       "executable": false
     },
     "AGENTS.md": {
@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "198669eb35d4edf904bc1cee5fdac3871cccdf6d3e3889fdd09c3fe7e2fb0098",
+      "sha256": "c66459c3024166b5205c6169125674e759d0642157fa64671cd2b66f96496f02",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3089,11 +3089,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4b39a265c0853861e6e69bccb1ffc66fed64267d884d713f4b165735b1f76f58",
+      "sha256": "046c01bc9908e546e1e43503d160a5eb9f2ee149cebc07414a044d6cb9a8ec57",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "a0646dc711eda1ed8d3efedc136f5c3bb74266b2783b1850041f1565610c310c",
+      "sha256": "19c98898d0876bdc23494d1a88af51a5212103de85fb9af3c6e3489674d4942f",
       "executable": false
     },
     "rer-project.json": {
@@ -4049,7 +4049,7 @@
       "executable": false
     },
     "scripts/generate-agent-surface.mjs": {
-      "sha256": "804257f967916f1d1e7183fd858c29d417ac6779c84804e947fedec407dd47e0",
+      "sha256": "8951ff771935cef10436bde9f7e153dbb4eef67759fb43c38357c6dbb7497352",
       "executable": false
     },
     "scripts/generate-routes.mjs": {
@@ -16976,6 +16976,10 @@
       "sha256": "56ef1e2c4ce217de8367561b0bf8335e80df28382aae10eb5a069a1a479c6b5b",
       "executable": false
     },
+    "tests/helpers/agent-door/native-journey.mjs": {
+      "sha256": "e7c51a7c427dd944ab21daa6ea16fdfad48eefc7ae51e0a8c5441bd5d7f4c563",
+      "executable": false
+    },
     "tests/helpers/agent-door/phase-fixtures.mjs": {
       "sha256": "f69fdd6371c4249ff5a7e3bcc8ec7be87127263891d69bba757b60b4e8d0d3d0",
       "executable": false
@@ -17876,8 +17880,12 @@
       "sha256": "cd09c628d3088c92ecd8dd0d1e99561dec7d4ee997dbf051a476b4c0e653293f",
       "executable": false
     },
+    "tests/helpers/installer/portable-reply-editor.mjs": {
+      "sha256": "44379419ae5805688b65200ac62c7c4399efcf5f597aa018d2303ae8b85eb8d3",
+      "executable": false
+    },
     "tests/helpers/installer/readme-restore.mjs": {
-      "sha256": "af812e845cf26e402e5bb0027b4ef024994d1ae167a29b8955d444c54f40edc6",
+      "sha256": "76be1503e2b44de2f48b041949bba5d20fb39ab1837971f2b8c3be034eeb6913",
       "executable": false
     },
     "tests/helpers/installer/reproducible.mjs": {

@@ -2061,7 +2061,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "50e387d24e4da3a20832eee6c7831b700d67d90eb81f459388d2b1b829f653e9",
+      "sha256": "6c438565a90be6c1195297f5d708c544fb0a6300e2ccfa2380920000de1faade",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2093,7 +2093,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "2aa91b15015531f19c8e5e2e553bdab6fcd73abd62e89c73cc8ee79ff55be236",
+      "sha256": "4e62fcaed1c1bf01246f28e451cf955cae0a7ae83d9059d3870476961121c4cf",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -3013,7 +3013,7 @@
       "executable": false
     },
     "migrations/362_installer_draft_grants.sql": {
-      "sha256": "f889eba91a940cdbefca20e753200325ca79d65c4d24a1d82d40f30d98db31c6",
+      "sha256": "f3d72f12f2b41cc544dd959fd0f22cab11c4ef355a1406209498eb8689a2f4d0",
       "executable": false
     },
     "OPERATIONS.json": {

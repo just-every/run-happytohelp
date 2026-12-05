@@ -22,8 +22,8 @@ CREATE VIEW h2h_draft_work_grants AS
  AND json(g.scopes)=json_array('happytohelp.drafts.prepare');
 
 CREATE TRIGGER h2h_installer_draft_target AFTER INSERT ON agent_door_installer_grants BEGIN
- SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM h2h_agent_sponsor_owner WHERE id=NEW.sponsor)
-  THEN RAISE(ABORT,'workspace owner changed') END;
+ SELECT RAISE(ABORT,'workspace owner changed')
+ WHERE NOT EXISTS(SELECT 1 FROM h2h_agent_sponsor_owner WHERE id=NEW.sponsor);
  UPDATE agent_door_installer_grants SET project_id=(SELECT project_id FROM h2h_agent_sponsor_owner WHERE id=NEW.sponsor) WHERE id=NEW.id;
  INSERT INTO h2h_draft_work_wakes(conversation_id,grant_id)
  SELECT * FROM h2h_draft_work_sources WHERE grant_id=NEW.id;

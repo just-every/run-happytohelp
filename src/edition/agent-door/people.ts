@@ -71,7 +71,7 @@ function sessionOwnerAdmission(env:Env,request:Request){
  if(!approval)return null
  return {sql:`${owner.sql} AND EXISTS(SELECT 1 FROM agent_door_approvals a JOIN agent_door_installer_grants g
   ON json_extract(a.saved,'$.principal.clientId')='installer-grant:'||g.id
-  WHERE a.id=? AND json_extract(a.saved,'$.principal.source')='local' AND g.sponsor=u.id)`,params:[...owner.params,approval[1]!]}
+  WHERE a.id=? AND json_extract(a.saved,'$.principal.source')='local' AND g.sponsor=u.id AND g.project_id=p.id)`,params:[...owner.params,approval[1]!]}
 }
 
 // The inventory shows the durable grant's owner even while policy blocks work.

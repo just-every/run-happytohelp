@@ -4725,7 +4725,7 @@
       "executable": false
     },
     "src/edition/agent-door/people.ts": {
-      "sha256": "53a7ac95c647ab76f6592d165114af008dd6f087e1bb92595d7c4701c4617d1c",
+      "sha256": "04ecc368ffa999155ae64d1f56589653189ab7789b3eee2807a20559c719c186",
       "executable": false
     },
     "src/edition/agent-door/prepare-draft.ts": {

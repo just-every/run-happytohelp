@@ -50,11 +50,11 @@ async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<
  return clarification?{source:null,content:clarification.content,sql:missingDetailSql,params:[JSON.stringify(clarification.detail)]}:null
 }
 
-export async function prepareDraft(env:Env,actor:Actor,authority:NativeAgentAuthority):Promise<0|1>{
+export async function prepareDraft(env:Env,actor:Actor,authority:NativeAgentAuthority):Promise<string|null>{
  const guard=authority[nativeAgentAuthority],id='agent-draft:'+guard.ctx.operationId
  const receiptAuthority={[nativeAgentAuthority]:{...guard,operationId:id}}
  const replay=env.DB.prepare(`SELECT 1 FROM h2h_agent_operations WHERE id=? AND project_id=? AND sponsor_id=? AND tool=? AND EXISTS(${guard.sql})`).bind(id,actor.projectId,actor.id,guard.tool,...guard.params)
- if(await replay.first())return 1
+ if(await replay.first())return id
  const sources=await draftReplySources(env,actor),pageSize=32
  for(let offset=0;;offset+=pageSize){
   const tickets=await env.DB.prepare(`SELECT c.id,c.contact_id,c.brand_id,c.revision,c.ticket_version,c.last_message_id,m.content
@@ -80,8 +80,8 @@ export async function prepareDraft(env:Env,actor:Actor,authority:NativeAgentAuth
      SELECT ?,?,?,?,?,?,'public','[]','[]',? WHERE changes()=1`)
      .bind(actor.projectId,ticket.id,actor.id,reply.source?draftId:null,reply.source?null:draftId,reply.content,now),
    ])
-   if(result.at(-1)!.meta.changes||await replay.first())return 1
+   if(result.at(-1)!.meta.changes||await replay.first())return id
   }
-  if(tickets.results.length<pageSize)return 0
+  if(tickets.results.length<pageSize)return null
  }
 }

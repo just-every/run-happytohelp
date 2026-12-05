@@ -40,9 +40,10 @@ export function prepareDraftTool(env:Env):ToolDefinition {
     SELECT 1 FROM member_access,job_access,admitted_policy`
    const params=[...native.params,...grant.params,ctx.operationId]
    const guarded={[nativeAgentAuthority]:{...native,sql,params}}
-   const delta=await prepareDraft(env,actor,guarded)
-   if(!delta&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
-   return {result:{persisted_draft_delta:delta,delivery_delta:0}}
+   const operation=await prepareDraft(env,actor,guarded)
+   if(!operation&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
+   if(operation)ctx.emit('draft.prepared',`happytohelp://projects/${actor.projectId}/operations/${encodeURIComponent(operation)}`)
+   return {result:{persisted_draft_delta:operation?1:0,delivery_delta:0}}
   },
  }
 }

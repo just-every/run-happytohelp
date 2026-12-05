@@ -4681,7 +4681,7 @@
       "executable": false
     },
     "src/edition/agent-door/prepare-draft.ts": {
-      "sha256": "141044c98327fb3944fb43a7156e03b02b264d09d8b6efcb444c420591434e91",
+      "sha256": "7ac6ff73e6ec5b864a9b4e6b6fad555347f33f923dbe859eb1367c529cdef171",
       "executable": false
     },
     "src/edition/agent-door/project.ts": {
@@ -5765,7 +5765,7 @@
       "executable": false
     },
     "src/modules/conversations/prepare-draft.ts": {
-      "sha256": "d3b1e6b432fcc2a4d13fae8a9558b7a19e8073c4fdcdab73ea22f5c126127772",
+      "sha256": "7afead0bf5b2136c99d38a7441727a6c27f8a1c69667b9c47311dd68de18efc6",
       "executable": false
     },
     "src/modules/conversations/README.md": {
@@ -16957,11 +16957,11 @@
       "executable": false
     },
     "tests/helpers/agent-door/native-draft-fixtures.mjs": {
-      "sha256": "be256db1bc2b4598d73c779ec616d742699b043389c2080d5e0b4552f460fd71",
+      "sha256": "2e93b352219cbf931829921f48f0476734e97d82f570d03a2d5d89e933cc5c43",
       "executable": false
     },
     "tests/helpers/agent-door/native-draft-prepare.mjs": {
-      "sha256": "958c2ef67af40c6d2803704ad5a9d49dd7282ba8b7de61d0f32be4fed18a6d7c",
+      "sha256": "5bd18cf3414f373b41335c5191c2c8666a0df39fac52e0d378cc75f742f11b50",
       "executable": false
     },
     "tests/helpers/agent-door/phase-fixtures.mjs": {

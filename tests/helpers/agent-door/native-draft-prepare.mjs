@@ -121,7 +121,7 @@ export async function nativeDraftPrepareJourney() {
         verifyRedacted(evidence.data)
       }
       for (const [name, args] of [
-        ['happytohelp.conversations.read', {id:occupied}], ['happytohelp.events.list', {}],
+        ['happytohelp.conversations.list', {}], ['happytohelp.conversations.read', {id:occupied}], ['happytohelp.events.list', {}],
         ['happytohelp.import.apply', {idempotency_key:randomUUID()}],
         ['happytohelp.conversations.reply', {id:occupied, content:question, idempotency_key:randomUUID()}]
       ]) scopeRefused(await callTool(app, ownerGrant.token, name, args))
@@ -141,6 +141,10 @@ export async function nativeDraftPrepareJourney() {
       assert.equal(await app.first('SELECT 1 FROM h2h_import_door_claim'), null, 'the import door was never enabled')
       assert.deepEqual(successful(await prepare(ownerGrant, occupiedKey)), result(0), 'a replay stays bound to the original no-op')
       assert.deepEqual(await draftOwners(selectable), [])
+      const reader = await paired.reader('happytohelp.conversations.list')
+      const listed = await callTool(app, reader, 'happytohelp.conversations.list', {})
+      assert.ok(listed.data.result?.structuredContent?.conversations.some(row => row.id === selectable && row.status === 'open'))
+      scopeRefused(await callTool(app, reader, tool, {idempotency_key:randomUUID()}))
       const key = randomUUID(), response = await prepare(ownerGrant, key)
       const stored = await readDraft(selectable, owner.token)
       assert.equal(stored?.content, answer)
@@ -153,6 +157,14 @@ export async function nativeDraftPrepareJourney() {
       assert.deepEqual(await draftOwners(selectable), [{actor_id:owner.actor.id}])
       const attribution=await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_id=?',project,selectable)
       assert.deepEqual(attribution,{agent_id:ownerGrant.agent.id,sponsor_id:owner.actor.id,tool})
+      const observer = await paired.reader('events:read happytohelp.operations.read')
+      const history = await callTool(app, observer, 'happytohelp.events.list', {})
+      const events = history.data.result?.structuredContent?.events.filter(event => event.type === 'draft.prepared')
+      assert.equal(events?.length, 1, 'only the saved draft generated a change event')
+      assert.equal(events[0].actor.agent.id, ownerGrant.agent.id)
+      assert.equal(events[0].actor.for.id, owner.actor.id)
+      verifyRedacted(events)
+      scopeRefused(await callTool(app, ownerGrant.token, 'happytohelp.events.list', {}))
     })
 
     const heldTicket = await requestTicket('approval-race')

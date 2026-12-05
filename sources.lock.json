@@ -1573,7 +1573,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "00d7b437c10590cf6acb317c5c8bdb441ad2bc7a368b4671c44da8ddda7e4baf",
+      "sha256": "cdbe07f986884cb74024e9c1af6865ae9918efe10a9b325bed307d2ae1a3d2c4",
       "executable": false
     },
     ".gitignore": {
@@ -1605,7 +1605,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "c20d57fd04a3b2b19e600dc58cfb42023982f8c9490a3f0df6c5b78e6808d6b2",
+      "sha256": "1bc433c5d6c4c403874c45b05896215d71ddfce968b6697a2a1b6be84dd6da98",
       "executable": false
     },
     "CHANGELOG.md": {

@@ -162,7 +162,7 @@ jobs:
           - name: identity-and-desk
             browser: false
             commands: |
-              node --test --test-concurrency=1 tests/journeys/identity.mjs tests/journeys/erasure.mjs tests/journeys/inbox.mjs tests/journeys/customers.mjs
+              node --test --test-concurrency=1 tests/journeys/identity.mjs tests/journeys/erasure.mjs tests/journeys/inbox.mjs tests/journeys/customers.mjs tests/journeys/agent-sponsor-binding.mjs
           - name: assistant-and-knowledge
             browser: false
             commands: |

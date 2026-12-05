@@ -8,7 +8,7 @@ interface IssueTarget {owner:string;project:string;agent:string;expires:number}
 
 // Base calls sponsor only after authenticating this exact bounded request and validating
 // its agent and time window. Use the same claims to restrict the subsequent D1 write.
-async function issueTarget(request:Request,owner:string,project:string):Promise<IssueTarget>{
+async function issueTarget(request:Pick<Request,'json'>,owner:string,project:string):Promise<IssueTarget>{
  const body=await request.json() as {request:string}
  const payload=body.request.split('.')[1]!.replace(/-/g,'+').replace(/_/g,'/')
  const bytes=Uint8Array.from(atob(payload),character=>character.charCodeAt(0))

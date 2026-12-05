@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdir,mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
+import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
+import {fileURLToPath,pathToFileURL} from 'node:url'
+import {ownerWorkerName,readOwnerState,writeOwnerState} from '@runeditrun/rer/modules/deploy-kit/owner'
 import {run as rer} from '../helpers/rer-command.mjs'
 const scratch=name=>mkdtemp(join(tmpdir(),name))
+const checkout=fileURLToPath(new URL('../../',import.meta.url))
 
 test('a native owner whose mail provider has no key is told EMAIL_API_KEY by the real rer deploy: the dry run still completes offline and lists it, and a real deploy refuses before building',async()=>{
  const root=await scratch('h2h-native-mail-')
@@ -15,26 +17,36 @@ test('a native owner whose mail provider has no key is told EMAIL_API_KEY by the
   const network=join(root,'network.mjs'),calls=join(root,'requests.txt')
   await writeFile(calls,'');await writeFile(network,`import {appendFileSync} from 'node:fs';globalThis.fetch=async()=>{appendFileSync(${JSON.stringify(calls)},'request\\n');throw Error('Deploy checks make no provider requests')}`)
   const inputs={OWNER_EMAIL:'owner@dry-run.example.com',MAIL_PROVIDER:'direct',EMAIL_PROVIDER:'resend',EMAIL_FROM:'Support <support@dry-run.example.test>',EMAIL_API_KEY:'',CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(network).href}`].filter(Boolean).join(' ')}
-  const dry=(await rer(process.cwd(),['deploy','--dry-run','--allow-seed-defaults'],0,{env:inputs})).events.at(-1)
+  const noAuthority={...inputs,RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:undefined}
+  const isolated=(await rer(checkout,['deploy','--dry-run'],4,{env:noAuthority})).events.find(event=>event.event==='error')
+  assert.equal(isolated.code,'safety_refusal')
+  assert.match(isolated.message,/\bRER_DEPLOY_CONTROL\b/)
+  // Exercise this release fixture's native mail hook with its frozen dependencies and blocked provider transport.
+  const trusted={...noAuthority,RER_DEPLOY_TRUST:'operator-trusted'}
+  const dry=(await rer(checkout,['deploy','--dry-run','--allow-seed-defaults'],0,{env:trusted})).events.at(-1)
   assert.deepEqual([dry.ok,dry.dryRun,dry.deployed,dry.providerChecked],[true,true,false,false])
   assert.match(dry.neededForRealDeploy.join('\n'),/\bEMAIL_API_KEY\b/)
-  const refused=(await rer(process.cwd(),['deploy','--allow-seed-defaults'],3,{env:inputs})).events.find(event=>event.event==='error')
+  const refused=(await rer(checkout,['deploy','--allow-seed-defaults'],3,{env:trusted})).events.find(event=>event.event==='error')
   assert.match(refused.message,/\bEMAIL_API_KEY\b/)
   assert.equal(await readFile(calls,'utf8'),'','neither door makes a provider request')
  }finally{await rm(root,{recursive:true,force:true})}
 })
 
 test('a deployed Worker switches between SendGrid and the relay in the one rer deploy --set-secret step rer names, and a plain deploy never mixes them',async()=>{
- const root=process.cwd(),fixture=await scratch('h2h-mail-switch-')
+ const root=checkout,fixture=await scratch('h2h-mail-switch-')
  const environment='mail-switch-'+process.pid,record=join(root,'.rer','deploy',environment+'.json')
  const held=join(fixture,'held.json'),inputs=join(fixture,'deploy.env'),loader=join(fixture,'loader.mjs')
  const ownerModule=import.meta.resolve('@runeditrun/rer/internal/modules/deploy-kit/owner-cli.mjs')
+ const accountId='0'.repeat(32)
  try{
-  await mkdir(join(root,'.rer','deploy'),{recursive:true})
-  await writeFile(record,JSON.stringify({receipt:{secrets:['MAIL_PROVIDER','MAIL_FROM','MAIL_API_KEY']},ownerClaim:{outcome:'kept'}}),{mode:0o600})
+  const {project}=JSON.parse(await readFile(join(root,'deploy.json'),'utf8'))
+  const state=await readOwnerState(record,{accountId,project,environment,worker:ownerWorkerName(project,environment)})
+  state.owned.worker={status:'created'}
+  await writeOwnerState(record,{...state,receipt:{secrets:['MAIL_PROVIDER','MAIL_FROM','MAIL_API_KEY']},ownerClaim:{outcome:'kept'}})
   // The Worker as a SendGrid deploy left it: the only state the owner edge below reads and changes.
   await writeFile(held,JSON.stringify({live:{MAIL_PROVIDER:'sendgrid',MAIL_FROM:'support@127.0.0.1',MAIL_API_KEY:'fixture-sendgrid'},changes:0}))
   await writeFile(loader,`import {registerHooks} from 'node:module'
+ globalThis.fetch=async()=>{throw Error('The mail-switch fixture has no provider transport')}
  registerHooks({resolve(specifier,context,next){
   const result=next(specifier,context)
   return result.url===${JSON.stringify(ownerModule)}?{url:new URL('./owner.mjs',import.meta.url).href,shortCircuit:true}:result
@@ -63,10 +75,10 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
  }
  `)
   const deploy=async(choice,extra=[],expected=0)=>{
-   const values={OWNER_EMAIL:'owner@127.0.0.1',CLOUDFLARE_ACCOUNT_ID:'fixture-account',CLOUDFLARE_API_TOKEN:'fixture-token',...choice}
+   const values={OWNER_EMAIL:'owner@127.0.0.1',CLOUDFLARE_ACCOUNT_ID:accountId,CLOUDFLARE_API_TOKEN:'fixture-token',...choice}
    await writeFile(inputs,Object.entries(values).map(([name,value])=>name+'='+value).join('\n')+'\n',{mode:0o600})
    const command=await rer(root,['deploy','--environment',environment,'--env-file',inputs,...extra],expected,{
-    env:{CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(loader).href}`].filter(Boolean).join(' ')}
+    env:{RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:'operator-trusted',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(loader).href}`].filter(Boolean).join(' ')}
    })
    return {events:command.events,worker:JSON.parse(await readFile(held,'utf8'))}
   }

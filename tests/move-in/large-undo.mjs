@@ -37,7 +37,7 @@ export async function largeUndoJourney(){
    }
    assert.ok(checks<2000)
   }
-  const undone=await state(h,run);assert.equal(undone.state,'undone');assert.deepEqual(undone.report,{state:'undone',total,checkpoint:total,removed:total,restored:0,retained:0});assert.ok(restarted)
+  const undone=await state(h,run);assert.equal(undone.state,'undone');assert.deepEqual(undone.report,{state:'undone',total,checkpoint:total,removed:total,restored:0,retained:0,referencesChecked:true});assert.ok(restarted)
   const end=await h.snapshot();assertBusinessEquality(before,end);assert.equal(h.outbound,0)
   assert.ok(Math.max(...steps)<5000,'undo yields in under five seconds per delivery');assert.ok(Math.max(...reads)<5000,'ordinary inbox reads remain usable during undo')
   const receipt={head:process.env.H2H_CANDIDATE_SHA??null,sourceBytes:Buffer.byteLength(source),customers:1000,tickets:1000,reviewRecords:ready.plan.counts.unique,nativeEffects:total,undo:undone.report,undoSteps:steps.length,maxUndoStepMs:Math.max(...steps),maxConcurrentReadMs:Math.max(...reads),maxStatements:h.maxStatements,restarted,businessTables:Object.keys(businessSnapshot(before)),beforeImportHash:hash(before),afterUndoHash:hash(end),beforeRepeatHash:hash(after),afterRepeatHash:hash(repeated),repeatWrites:0,outbound:h.outbound}
@@ -50,16 +50,28 @@ export async function partialUndoJourney(){
  try{
   const before=await h.snapshot(),source=largeUndoFixture(25),run=await review(h,'zendesk',source,'synthetic-hh-partial-undo.jsonl')
   await h.call(`${root}/${run.id}/apply`,json({fingerprint:run.plan.fingerprint}))
-  while(!(await h.db.prepare('SELECT 1 FROM contacts LIMIT 1').first()))await h.step()
-  // A database failure after a committed child is a real stopped partial apply.
-  await h.db.prepare("CREATE TRIGGER synthetic_stop BEFORE INSERT ON contacts BEGIN SELECT RAISE(ABORT,'synthetic interruption'); END").run()
-  await h.drain();assert.equal((await state(h,run)).state,'applying');assert.ok((await state(h,run)).error)
+  const plannedEffects=run.plan.counts.effects
+  const committed=async()=>(await h.db.prepare(`SELECT COUNT(*) n FROM ik_provenance
+   WHERE job_id IN (SELECT kit_job_id FROM move_in_batches WHERE run_id=?) AND reversed=0`).bind(run.id).first()).n
+  let committedEffects=await committed()
+  while(committedEffects===0&&h.queued.length){
+   const result=await h.step();assert.deepEqual(result.retried,[]);assert.deepEqual(result.effects,{widget:0})
+   committedEffects=await committed()
+  }
+  assert.ok(committedEffects>0&&committedEffects<plannedEffects,'fault requires committed effects and remaining work')
+  assert.ok(h.queued.length,'another apply delivery is pending')
+  // The next effect writes provenance in the same transaction as its native changes.
+  await h.db.prepare("CREATE TRIGGER synthetic_stop BEFORE INSERT ON ik_provenance BEGIN SELECT RAISE(ABORT,'synthetic interruption'); END").run()
+  await h.drain()
+  const stopped=await state(h,run)
+  assert.equal(stopped.state,'applying');assert.ok(stopped.error)
+  assert.equal(await committed(),committedEffects,'the failed transaction published no effects')
   await h.db.prepare('DROP TRIGGER synthetic_stop').run()
-  const {data:initial}=await h.call(`${root}/${run.id}/undo`,json({}));assert.ok(initial.report.total>0&&initial.report.total<run.plan.counts.effects)
-  const total=initial.report.total
+  const {data:initial}=await h.call(`${root}/${run.id}/undo`,json({})),total=committedEffects
+  assert.equal(initial.report.total,total)
   while(h.queued.length){await h.step();assert.equal((await state(h,run)).report.total,total)}
-  const done=await state(h,run);assert.equal(done.state,'undone');assert.equal(done.report.removed,total);assert.equal(done.report.retained,0);const after=await h.snapshot();assertBusinessEquality(before,after);assert.equal(h.outbound,0)
-  const directory=process.env.H2H_EVIDENCE_DIR||'test-results';await mkdir(directory,{recursive:true});await writeFile(join(directory,'partial-undo-business-equality.json'),JSON.stringify({head:process.env.H2H_CANDIDATE_SHA??null,plannedEffects:run.plan.counts.effects,undo:done.report,beforeImportHash:hash(before),afterUndoHash:hash(after),outbound:h.outbound},null,2)+'\n')
+  const done=await state(h,run);assert.equal(done.state,'undone');assert.deepEqual(done.report,{state:'undone',total,checkpoint:total,removed:total,restored:0,retained:0,referencesChecked:true});const after=await h.snapshot();assertBusinessEquality(before,after);assert.equal(h.outbound,0)
+  const directory=process.env.H2H_EVIDENCE_DIR||'test-results';await mkdir(directory,{recursive:true});await writeFile(join(directory,'partial-undo-business-equality.json'),JSON.stringify({head:process.env.H2H_CANDIDATE_SHA??null,plannedEffects,committedEffects,undo:done.report,beforeImportHash:hash(before),afterUndoHash:hash(after),outbound:h.outbound},null,2)+'\n')
   console.log('PARTIAL_UNDO',JSON.stringify(done.report))
  }finally{await h.close()}
 }

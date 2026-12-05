@@ -1569,7 +1569,7 @@
       "executable": false
     },
     ".github/workflows/run-demo.yml": {
-      "sha256": "d45041ac583f86d63662d387786459b3d0e754cdf9293d151772bc7c334de2bf",
+      "sha256": "66cdf3a2dd0e796ddb5d3d69386245fe0ee5d26de5f3fb09cca5cd06feb705af",
       "executable": false
     },
     ".github/workflows/verify.yml": {
@@ -1605,11 +1605,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6069ee6dc5c162c4bc7f837509f8bd7821a696ce07fef9675f03ebe79b814945",
+      "sha256": "c20d57fd04a3b2b19e600dc58cfb42023982f8c9490a3f0df6c5b78e6808d6b2",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "5fbccab6339c3bdafd53e420a5b07f480efcd444808638438a0b4eba581de8eb",
+      "sha256": "1949cdeb5382e4e7a34b05ac5ef80f4851c47a197fd9fe6fda4d575f98af91d9",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1893,7 +1893,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "b7bd805ab0bed06144f25c49129fdcbe002eff4f0e8bf0bfc468fa5e76227bc5",
+      "sha256": "738d348ae247c028ab89b10625055248de2aaa7cf211ca1998768e67d9980622",
       "executable": false
     },
     "LICENSE": {
@@ -3105,11 +3105,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "de90c5c109e963062378f2ee5450b3a6c960a7c8ab2695c160175044ad50fb74",
+      "sha256": "6de510941b30d425e726e36ab9c2b1ab12b08a2a898f8d3eff2f75f910d7960e",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "2a7b621aa9ac676a1f6878676a39d3d2e4439304c4eb619c59887898eb7a59bb",
+      "sha256": "9d4b3c2df3f22d9c1a7e9cde988d3837d326aa04c7a761b7c743161ec8b43fc3",
       "executable": false
     },
     "rer-project.json": {
@@ -9449,7 +9449,7 @@
       "executable": false
     },
     "src/modules/move-in/plans.ts": {
-      "sha256": "53d12987bbc3f0cbf36105903ea0623d9356e7cbd40d018bb412475903405243",
+      "sha256": "8d96b2ec44b1bcc21ddbb8dee2afdf4a071157927f62da19cc8eb503aaccb93f",
       "executable": false
     },
     "src/modules/move-in/preparation.ts": {
@@ -9590,6 +9590,10 @@
     },
     "src/modules/move-in/review-custody.ts": {
       "sha256": "53017a84508ec567fc06ccfecc91f82aa77eeb14d5084e3ab0ae2d7facc00c74",
+      "executable": false
+    },
+    "src/modules/move-in/review-ranges.ts": {
+      "sha256": "9d2c197f8e13128fda7fc3d8305a8a7c802c4ba4d9b1226b4ad338090041c9fe",
       "executable": false
     },
     "src/modules/move-in/review-records.ts": {
@@ -17977,7 +17981,7 @@
       "executable": false
     },
     "tests/helpers/installer/fresh-install.mjs": {
-      "sha256": "c0b5498b559c5f1d69d5be5e9626895282154e9edc15b979cf86cd44b086c400",
+      "sha256": "e3db87209488654d2528cf3e9ede883bb7360ded443fa3c512cce7237dcd957c",
       "executable": false
     },
     "tests/helpers/installer/hosted-export-live.mjs": {
@@ -18617,7 +18621,7 @@
       "executable": false
     },
     "tests/journeys/deploy-nightly.mjs": {
-      "sha256": "1c00603d82d2d9040c93d37312fe599035c905dd6d9f114f717fa3dcf2363fd5",
+      "sha256": "7fcb6fea534e43d8d763903deb474a0c8adc6718d3ce07214c283ac84701430b",
       "executable": false
     },
     "tests/journeys/email.mjs": {
@@ -18965,7 +18969,7 @@
       "executable": false
     },
     "tests/move-in/large-undo.mjs": {
-      "sha256": "c5f23b046c1182cb1b0a3185459e99d9fa4c238b81581b98b9328a4a31f21e36",
+      "sha256": "99e4c1ff70ec5c8eb0db7bffaf58d14c0d337ae766147e8ebc533b4717c71a45",
       "executable": false
     },
     "tests/move-in/legacy-adoption-integration/admission.mjs": {

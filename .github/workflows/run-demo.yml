@@ -21,15 +21,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    name: ${{ inputs.remove && 'Remove' || 'Deploy' }} ${{ inputs.test_only && 'demo.test.run-happytohelp.com' || 'demo.run-happytohelp.com' }} at ${{ github.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: run-demo
     env:
       DEMO_ENVIRONMENT: ${{ inputs.test_only && 'demo-test' || 'production' }}
     steps:
+      - name: Check the first-party release or manual ref
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REPOSITORY" != just-every/run-happytohelp ]] ||
+             ! { [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]] ||
+                 [[ "$GITHUB_EVENT_NAME" =~ ^(release|workflow_dispatch)$ && "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]]; }; then
+            echo "::error::Run demo requires the first-party release tag or a manual run on main or a version tag."
+            exit 1
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Check the event commit and demo destination
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          jq -e '.project == "just-every/happytohelp"' deploy.json >/dev/null
+          jq -e '.domain == "run-happytohelp.com"' deploy-demo.json >/dev/null
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .node-version
@@ -53,7 +69,9 @@ jobs:
           SCOPE
       # Wrangler deploys the native Worker bundle and edge assets.
       - if: ${{ !inputs.remove }}
-        run: pnpm exec rer deploy --demo --environment "$DEMO_ENVIRONMENT"
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing demo Cloudflare token}"
+          RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --demo --environment "$DEMO_ENVIRONMENT"
         env:
           # Only a hosted demo replays grouped migrations into a fresh database.
           H2H_HOSTED_DEMO_BUILD: '1'
@@ -67,16 +85,17 @@ jobs:
       # Deletes only what the demo's deploy recorded; a second run finds nothing and changes nothing.
       - if: inputs.remove
         run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing demo Cloudflare token}"
           log=$(mktemp "$RUNNER_TEMP/run-demo-remove.XXXXXX")
           trap 'rm -f "$log"' EXIT
-          if pnpm exec rer deploy --demo --remove --yes --environment "$DEMO_ENVIRONMENT" >"$log" 2>&1; then
+          if RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --demo --remove --yes --environment "$DEMO_ENVIRONMENT" >"$log" 2>&1; then
             cat "$log"
           else
             status=$?
             cat "$log"
             if grep -Eq 'malformed-response|provider-http-5[0-9]{2}([^0-9]|$)' "$log"; then
               echo "Retrying demo removal once after a transient provider failure"
-              pnpm exec rer deploy --demo --remove --yes --environment "$DEMO_ENVIRONMENT"
+              RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --demo --remove --yes --environment "$DEMO_ENVIRONMENT"
             else
               exit "$status"
             fi

@@ -10,37 +10,48 @@ updating and backing up an installation, see
 
 ## 0.4.67 — 2026-12-05
 
-An application with the workspace draft-preparation grant can check for waiting work and use its wake key to prepare one unsent Inbox draft. Repeated checks leave conversations and drafts untouched.
+An application with the workspace draft-preparation grant can check for waiting work and use its wake key to prepare one unsent Inbox draft. Repeated checks leave conversations and drafts untouched. Draft preparation skips conversations with a saved reply draft or an active editor reservation.
 
-### Upgrading from 0.4.66
-
-Back up the installation and verify the archive in a separate installation. Record the serving Worker, bindings, private settings and import setting. Keep the same D1, R2, keys and mail settings. Run `pnpm exec rer install` and `pnpm exec rer deploy --dry-run` with the retained settings.
-
-From 0.4.66, apply `359_agent_owner_sponsor.sql`, `360_agent_owner_sponsor_custody.sql`, `361_draft_work_wakes.sql` and `362_installer_draft_grants.sql` in order before enabling the updated Worker or starting the draft watcher. The first two migrations record the signed Business owner binding and retire it when native custody changes. The third seeds grant-specific wake keys for existing work. The fourth binds each installer grant to the claimed workspace. Retain the private deploy state and signer across updates and put-back. Check that the native owner can sign in and existing Inbox drafts are intact.
-
-Before returning to 0.4.66, hold the watcher under its pass lock. Stop polling and preparing drafts, retain pending keys and receipts, and reconcile in-flight calls. The older Worker treats a wake key as an ordinary idempotency key. Restore the recorded Worker and settings against the same storage, retaining the forward schema and migration ledger. Keep bound calls on hold until the compatible Worker is restored and pending work reconciled.
-
-An older exporter may refuse the forward schema. To recover writes made after put-back, stop the app, preserve a consistent copy of its storage and private settings, and run the compatible 0.4.67 exporter on that copy. Restore into a fresh 0.4.67 installation and verify the owner, conversations, unsent drafts and files. A fresh installation needs a new grant and a fresh observation.
-
-## 0.4.66 — 2026-12-05
-
-Zendesk uploads and connected imports accept records up to 960 KiB. A review can group up to 100 entries in a stored plan. Each apply transaction commits at most 20 entries. The import report shows progress across all plans.
-
-An authorized connected application can prepare one unsent reply for an eligible waiting conversation. HappyToHelp saves it in the Inbox reply composer for the sponsoring operator to review and skips conversations where an operator already has a draft or an active editor reservation.
+Zendesk uploads and connected imports accept records up to 960 KiB. New reviews group records within bounded custody chunks, and each apply transaction commits at most 20 entries. Reviewed and approved plans retain their stored grouping. The import report shows progress across all plans.
 
 ### Upgrading from 0.4.64 or 0.4.65
 
-Back up the installation and record the serving Worker version, bindings and settings. Keep the same D1, R2, encryption keys, local mail authority and import setting. Run `pnpm exec rer install` and `pnpm exec rer deploy --dry-run` using the retained settings.
+Back up the installation and verify an archive restore in a separate installation. Record the serving Worker, bindings, private settings and import setting. Keep the same D1, R2, encryption keys, private deploy receipts, installer signer and mail settings across the upgrade and put-back. Retain the existing environment's private deployment state alongside the upgrade checkout.
 
-From 0.4.64, apply `356_agent_reply_approval_erasure.sql`, `357_agent_reply_approval_upgrade.sql` and `358_reply_draft_editors.sql` in that order. From 0.4.65, apply `358_reply_draft_editors.sql`. Apply the missing migrations before the new Worker receives requests or queue messages. Resubmit any prerelease Business reply approval that the cleanup closed because its original recipients could not be verified.
+Use Node 22.20.0, pnpm 10.12.4 and the frozen dependencies, including public rer 0.2.199. Its default isolated path requires an operator-owned deployment control directory and refuses this HappyToHelp hook. The public upgrade path requires the installation operator to approve the exact first-party source, local changes, frozen dependencies and install scripts before granting them access to settings or provider credentials. A release signature authenticates the release. The installation operator grants that access.
 
-Migration 358 lets operators reserve open reply editors for their signed-in sessions. Ask operators to reload existing Inbox tabs after the upgrade so their editors can register.
+From the upgrade checkout, set `environment` to the name in your existing deployment receipt and `settings` to an absolute path to an operator-owned 0600 file outside the checkout. For preflight, use a copy of the retained settings without provider credentials. Keep `RER_DEPLOY_CONTROL` and `RER_DEPLOY_TRUST` unset in the surrounding environment. Select the trusted path on the deploy invocation only.
 
-To reverse a move, complete its reviewed Undo before rolling back the Worker. To return to 0.4.64, restore the recorded 0.4.64 Worker, bindings and settings against the same D1 and R2. Keep the forward migration ledger and schema, including the editor reservation table. Verify that the native owner can sign in and the installation has its recorded import setting.
+```sh
+pnpm install --frozen-lockfile
+RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --environment "$environment" --env-file "$settings" --dry-run --non-interactive
+```
 
-Verify a pre-upgrade archive by restoring it into a separate installation before applying migrations. After a Worker rollback, 0.4.64 can serve the retained data, but its exporter refuses the schema added by migration 358. To recover later writes, stop the installation and make a consistent copy of its complete storage and private settings. Use the 0.4.66 checkout and its pinned rer on that copy. Run `rer export --output exports/recovered.jsonl --non-interactive`, then `rer import --input exports/recovered.jsonl --non-interactive` in a fresh 0.4.66 installation. Verify the owner, retained conversations, unsent drafts and files before returning traffic. The pre-upgrade archive recovers only data present at the time it was taken.
+Check the Worker name, mail choice and required inputs against your installation. A successful dry run validates and builds locally. It leaves provider credentials, remote bindings and readiness unchecked.
 
-Before exporting locally, stop the managed app with `rer dev --stop` or `rer preview --stop` using this release’s pinned rer. Local export requires checkpointed ConversationSocket storage. If export reports SQLite recovery files, preserve the original files together. Use a verified backup of that installation if file origins are uncertain.
+From 0.4.64, apply `356_agent_reply_approval_erasure.sql` and `357_agent_reply_approval_upgrade.sql` first. From either 0.4.64 or 0.4.65, apply `358_reply_draft_editors.sql`, `359_agent_owner_sponsor.sql`, `360_agent_owner_sponsor_custody.sql`, `361_draft_work_wakes.sql` and `362_installer_draft_grants.sql` in that order. Finish the missing migrations before the new Worker receives requests or queue messages and before admitting installer grants or starting the draft watcher. Resubmit any prerelease Business reply approval that migration 357 closed because its original recipients could not be verified.
+
+For the authorized upload, supply the installation's scoped Cloudflare credentials for this command and use the retained private settings.
+
+```sh
+RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --environment "$environment" --env-file "$settings" --non-interactive
+```
+
+Check that the native owner can sign in, existing conversations and unsent drafts are intact, and the import setting matches the recorded setting. Ask staff to reload existing Inbox tabs so their editors can register reservations.
+
+### Returning to the recorded Worker
+
+Hold the draft watcher under its pass lock. Stop polling and preparing drafts, preserve the installer signer, grant, pending keys and saved results together, and reconcile in-flight calls. If you are reversing an import, complete its reviewed Undo before restoring the Worker. Restore the recorded Worker, bindings and settings against the same D1 and R2. Retain the forward schema and migration ledger.
+
+On a 0.4.64 put-back, check the native owner, original conversation, saved draft and a new requester message, and confirm the delivery count stays unchanged. Keep specialist writes held. On retake, verify that the existing grant reads eligible new work before releasing the hold.
+
+An older exporter can refuse the forward schema. To recover writes made after put-back, stop the application and preserve a consistent copy of its complete storage and private settings. Use the compatible 0.4.67 exporter on that copy, then import into a fresh 0.4.67 installation. Verify the owner, conversations, unsent drafts and files. A fresh installation needs a new grant and observation. The pre-upgrade archive recovers data up to the time it was taken.
+
+Before exporting locally, stop the managed app with `rer dev --stop` or `rer preview --stop` using this release's pinned rer. Local export requires checkpointed ConversationSocket storage. If export reports SQLite recovery files, keep the original files together.
+
+### Hosting the release demo
+
+Publishing the release from verified `main` in `just-every/run-happytohelp` triggers **Run demo**. The workflow checks out the exact release commit, installs frozen dependencies and selects rer's trusted hooks for the synthetic demo at `demo.run-happytohelp.com` through the existing `run-demo` GitHub environment. A manual dispatch on `main` or a version tag can deploy or remove the public demo or the separate test demo at `demo.test.run-happytohelp.com`. The test host uses Turnstile test keys.
 
 ## 0.4.65 — 2026-12-04
 

@@ -1,3 +1,4 @@
+import {reviewRanges} from './review-ranges'
 import {publicationCategory,type PublicationCategory} from './category-publication'
 import {putPrivateAll} from './private-custody'
 import {Buffer} from 'node:buffer'
@@ -39,11 +40,11 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
   diagnostics.push({severity:'error',code:'REJECTED',message:rejection,kind:record.kind,sourceId:record.sourceId,location:record.location})
  }
  const map=(record:any)=>{const key=recordKey(record);return {effects:prepared.rejections.has(key)?[]:prepared.effects.get(key)??[],...(prepared.rejections.has(key)?{rejection:prepared.rejections.get(key)}:{}),unmapped:(prepared.omissions.get(key)??[]).map(reason=>({reason}))}}
- const context=importContext(env,run),ranges:[number,number][]=[],limits=RECORD_LIMITS
+ const context=importContext(env,run),groups:[number,number][]=[],costs:number[]=[],limits=RECORD_LIMITS
  const childPlan=(records:typeof source.records)=>{const plan=buildImportPlan({records,artifacts:source.artifacts,diagnostics:[]},{version:MAPPING_VERSION,map},context),body=canonicalJson(plan),bytes=Buffer.byteLength(body);if(bytes>limits.planBytes)throw new Error('review_plan_size_limit');return {plan,body,bytes}}
  let cursor=0
- do{if(batches.length>=LIMITS.planChildren)throw new Error('review_partition_limit');const batchRecords:typeof source.records=[];let size=0,nativeTotal=0,childWritesArticles=false,childWritesOther=false
-  while(cursor<records.length&&batchRecords.length<limits.planBatch){
+ do{if(groups.length>=LIMITS.planChildren)throw new Error('review_partition_limit');const start=cursor;let size=0,nativeTotal=0,childWritesArticles=false,childWritesOther=false
+  while(cursor<records.length&&cursor-start<limits.planBatch){
    const record=records[cursor],mapping=map(record)
    const nativeStatements=mapping.effects.reduce((n,effect)=>n+nativeStatementCount(effect.targetKind,effect.value as any),0)
    const cost=Buffer.byteLength(canonicalJson(record))*2+Buffer.byteLength(canonicalJson(mapping))+2048
@@ -54,11 +55,15 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
    // native text writes need the updated index, which the queue refreshes
    // between child plans.
    const crossesKnowledgeBoundary=childWritesArticles&&writesOtherNative||childWritesOther&&writesArticles
-   if(batchRecords.length&&(crossesKnowledgeBoundary||size+cost>LIMITS.planContentBytes||nativeTotal+nativeStatements>LIMITS.nativeStatements||nativeStatements>40))break
-   batchRecords.push(record);size+=cost;nativeTotal+=nativeStatements;childWritesArticles||=writesArticles;childWritesOther||=writesOtherNative;cursor++
+   if(cursor>start&&(crossesKnowledgeBoundary||size+cost>LIMITS.planContentBytes||nativeTotal+nativeStatements>LIMITS.nativeStatements||nativeStatements>40))break
+   costs.push(cost);size+=cost;nativeTotal+=nativeStatements;childWritesArticles||=writesArticles;childWritesOther||=writesOtherNative;cursor++
    if(nativeStatements>40)break
   }
-  const {plan,bytes}=childPlan(batchRecords);ranges.push([cursor-batchRecords.length,cursor])
+  groups.push([start,cursor])
+ }while(cursor<records.length)
+ const ranges=reviewRanges(groups,costs)
+ for(const [start,end] of ranges){
+  const {plan,bytes}=childPlan(records.slice(start,end))
   batches.push({ordinal:batches.length,key:objectKey(run,`plans/${plan.fingerprint}`),fingerprint:plan.fingerprint,total:plan.entries.length,bytes})
   for(const key of Object.keys(counts).filter(key=>key!=='byKind'))counts[key]+=plan.counts[key as keyof typeof plan.counts] as number
   for(const [kind,n] of Object.entries(plan.counts.byKind))counts.byKind[kind]=(counts.byKind[kind]??0)+n
@@ -68,7 +73,7 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
    if(effect.targetKind==='category')categories.push(publicationCategory(effect.value))
    if(effect.targetKind==='staff'&&staffRole!=='admin')staffRole=(effect.value as any).tables.memberships[0].role
   }
- }while(cursor<records.length)
+ }
  // A malformed physical position is an input/rejection, but has no source ID,
  // kit journal entry or fabricated native effect. Keep unique as the number of
  // identified source decisions, including retained native edits. Only child

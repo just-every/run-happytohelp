@@ -26,6 +26,12 @@ export async function observeDraft(env:Env,actor:Actor,guard:SqlGuard,grantId:st
   if(!row.wake_key)throw new ToolRefusal('resource_unavailable')
   return {pending:{source_utc:new Date(ticket.created_at).toISOString(),wake_key:row.wake_key}}
  }
- if(!await env.DB.prepare(guard.sql).bind(...guard.params).first())throw new ToolRefusal('authority_changed')
+ // The source schema and live authority must both be available to report empty.
+ // D1 evaluates the two statements in one transaction, within its expression-depth limit.
+ const [source,access]=await env.DB.batch([
+  env.DB.prepare('SELECT 1 FROM h2h_draft_work_grants WHERE grant_id=?').bind(grantId),
+  env.DB.prepare(guard.sql).bind(...guard.params),
+ ])
+ if(!source.results.length||!access.results.length)throw new ToolRefusal('authority_changed')
  return {pending:null}
 }

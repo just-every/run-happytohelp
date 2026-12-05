@@ -16,10 +16,7 @@ export function draftWorkResource(env:Env):ResourceDefinition{
    const actor=await actorFor(env,ctx,'conversations.reply')
    const grant=await draftJobGrant(env,{...ctx,door:'mcp'},actor.projectId)
    const member=await agentAccessGuard(env,actor,{...ctx,operationId:ctx.operationId},draftJobTool,'conversations.reply')
-   // A missing source migration must also refuse on an empty workspace.
-   const source={sql:`SELECT 1 FROM h2h_draft_work_grants WHERE grant_id=? AND EXISTS(${grant.sql})`,
-    params:[grant.grantId,...grant.params]}
-   const guard=draftAdmission(member,source,ctx.operationId,'observe')
+   const guard=draftAdmission(member,grant,ctx.operationId,'observe')
    return {json:await observeDraft(env,actor,guard,grant.grantId)}
   },
  }

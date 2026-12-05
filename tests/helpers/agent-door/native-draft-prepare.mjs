@@ -91,6 +91,7 @@ export async function nativeDraftPrepareJourney() {
         'Mcp-Method':method, 'Mcp-Name':uri, 'MCP-Protocol-Version':version, Accept:'application/json, text/event-stream'
       }, body:{jsonrpc:'2.0', id:randomUUID(), method, params:{uri, _meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
       verifyRedacted(response.data)
+      assert.ok(response.data.result?.contents, response.data.error?.message ?? 'expected a work resource')
       return JSON.parse(response.data.result.contents[0].text).pending
     }
     const successful = response => {

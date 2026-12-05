@@ -4653,7 +4653,7 @@
       "executable": false
     },
     "src/edition/agent-door/draft-work.ts": {
-      "sha256": "54fc6bc762b2c137c7fbd113cc11781d4c0793234fe64ca27a5bb6b65c674883",
+      "sha256": "c4f91a78eb5cfc620e067b71d521ca0424bf90feb8393f9cdb4f49fac7b73e9c",
       "executable": false
     },
     "src/edition/agent-door/erasure.ts": {
@@ -5777,7 +5777,7 @@
       "executable": false
     },
     "src/modules/conversations/draft-work.ts": {
-      "sha256": "dd1bc2816a51675a27ee7a72357e3d48f10e16fc5826a7cfc0bc0f4d901f41c2",
+      "sha256": "ac38e0d76f1698a63fb0444d879be3ff821c3fa5dabf7bd457db03e291151e3e",
       "executable": false
     },
     "src/modules/conversations/drafts.ts": {
@@ -17001,7 +17001,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/native-draft-prepare.mjs": {
-      "sha256": "14ad7b3444f86a8a46d8df86b2a1342b676e47a9e65679fd9931e4ce3f37d37e",
+      "sha256": "f5a3bd33e6294f387f238a6a76d58c5c7535bcb69b5116f864047867af46a13c",
       "executable": false
     },
     "tests/helpers/agent-door/native-journey.mjs": {

@@ -16905,7 +16905,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/draft-upgrade.mjs": {
-      "sha256": "8a885cb12d1bc1fafe156320a5158ee05fb035581c92096c60932042c9e9f914",
+      "sha256": "92ae4576ba92c5708f78f87a94304d44ad6a1437fae742d7287048739d22dd22",
       "executable": false
     },
     "tests/helpers/agent-door/external-actions.mjs": {

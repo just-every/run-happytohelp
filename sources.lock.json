@@ -4693,7 +4693,7 @@
       "executable": false
     },
     "src/edition/agent-door/hosted-management-page.ts": {
-      "sha256": "01505b718032142a64304b8923feeed3561c73d627e5976c57969466574d8f66",
+      "sha256": "594a86f21df0eb923c0c9b9f64be86c56cbd68865ba7b6c471fe1a7f63824220",
       "executable": false
     },
     "src/edition/agent-door/hosted-management-scope.ts": {

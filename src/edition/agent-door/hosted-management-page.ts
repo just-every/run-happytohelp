@@ -33,8 +33,8 @@ export function hostedAgentsPage(grants:Grants,approvals:Approvals,options:Agent
  const runtime={options,tools:options.tools,now:options.now??Date.now}
  const waiting=pending.length?`<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item=>{
   const summary=item.summary,uri='uri' in summary?summary.uri:undefined
-  const items=typeof uri==='string'?[uri]:'items' in summary?summary.items:undefined
-  const details=items?.map(text=>`<li>${escape(text)}</li>`).join('')??''
+  const items=typeof uri==='string'?[uri]:'items' in summary&&Array.isArray(summary.items)?summary.items:[]
+  const details=items.filter((item):item is string=>typeof item==='string').map(text=>`<li>${escape(text)}</li>`).join('')
   return `<li><a class="row-title" href="/agents/approvals/${encodeURIComponent(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(runtime,item.tool,uri))}</a>
    <p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p>${details?`<ul data-approval-summary>${details}</ul>`:''}</li>`
  }).join('')}</ul></section>`:''

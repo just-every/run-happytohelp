@@ -16793,7 +16793,7 @@
       "executable": false
     },
     "tests/first-run/cli-kit.mjs": {
-      "sha256": "8ae8641a980a68f517c67f7a416a91e64912b92e0abdde8db36186c9884fd645",
+      "sha256": "add8a5a9b46a96cffaaf76a2bf4afa8dfd6f967e63bf50dd26c6b8b932170072",
       "executable": false
     },
     "tests/first-run/cli-sign-in.mjs": {

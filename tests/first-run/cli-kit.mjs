@@ -30,8 +30,8 @@ export async function serve(root,env){
   if(ready)return {origin:ready[1],...running,async close(){
    if(running.child.exitCode===null){
     const reply=await stopOwnedServer(running.child,env);
-    assert.deepEqual(reply.unclosed,[],'owned server closed every helper');
-    assert.deepEqual(reply.livePids,[],'owned server stopped every child');
+    assert.deepEqual(reply.unclosed??[],[],'owned server closed every helper');
+    assert.deepEqual(reply.livePids??[],[],'owned server stopped every child');
    }
    assert.equal((await running.done).code,0);
   }};

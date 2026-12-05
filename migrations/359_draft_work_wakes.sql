@@ -1,7 +1,8 @@
 -- A poll is a read. Provision random job handles alongside the grant and
 -- conversation, including both creation orders and pre-upgrade backlog.
 CREATE TABLE h2h_draft_work_wakes (
- wake_key TEXT PRIMARY KEY NOT NULL DEFAULT (
+ id INTEGER PRIMARY KEY,
+ wake_key TEXT UNIQUE NOT NULL DEFAULT (
   lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-'||
   substr('89ab',(random() & 3)+1,1)||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6)))
  ),

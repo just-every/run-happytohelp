@@ -3001,7 +3001,7 @@
       "executable": false
     },
     "migrations/359_draft_work_wakes.sql": {
-      "sha256": "715338e81971e2845e33e4cc16361eeafa7a3c2d040926cfd24d10e4145ba524",
+      "sha256": "66b2d625b77487245e28b0f9ec62d9f1e5b3b39332e442fb30f11874ae3fde55",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -4089,7 +4089,7 @@
       "executable": false
     },
     "scripts/installer/agent-archive.mjs": {
-      "sha256": "9a33918209dd6c8af8da9fe5d9d9f9d86119af98cb24682644567c0d5263e10a",
+      "sha256": "f708bc45f6f897cd90c2a0a72043324bc6d86b477835264563f9bbb0f081f20d",
       "executable": false
     },
     "scripts/installer/async-work-archive.mjs": {
@@ -4189,7 +4189,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "e29dbdbc9182841c62798da9c8298ed1bce759f1f0cafd8d2a9852ed4a79b1c9",
+      "sha256": "7e0242963a99caae63426415ec0db4b01a08d6872e1e404047587c626459101c",
       "executable": false
     },
     "scripts/installer/provider-preflight-summary.mjs": {
@@ -5777,7 +5777,7 @@
       "executable": false
     },
     "src/modules/conversations/draft-work.ts": {
-      "sha256": "df608f5a819f98d6307ddffe2cad5457b5b18b022b05895f9a000c4c075afaa3",
+      "sha256": "dd1bc2816a51675a27ee7a72357e3d48f10e16fc5826a7cfc0bc0f4d901f41c2",
       "executable": false
     },
     "src/modules/conversations/drafts.ts": {

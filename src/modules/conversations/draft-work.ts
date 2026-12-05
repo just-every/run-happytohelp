@@ -11,6 +11,7 @@ export async function draftWake(env:Env,key:string|null,grantId:string){
  const canonical=key.toLowerCase()
  const wake=await env.DB.prepare('SELECT wake_key,grant_id,conversation_id,current FROM h2h_draft_work_wakes WHERE wake_key IN (?,?)')
   .bind(canonical,await hashToken(canonical)).first<DraftWake>()
+ if(wake && canonical!==key)throw new ToolRefusal('invalid_arguments')
  if(wake?.grant_id && wake.grant_id!==grantId)throw new ToolRefusal('insufficient_scope')
  return wake
 }

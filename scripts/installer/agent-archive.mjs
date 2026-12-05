@@ -1,9 +1,9 @@
 import {createHash} from 'node:crypto';
 
 // Old intake keys can only be recognized as stale on a restored installation.
-export function draftWakeArchiveRow(row){
+function draftWakeArchiveRow(row){
  const digest=/^[0-9a-f]{64}$/.test(row.wake_key)?row.wake_key:createHash('sha256').update(row.wake_key).digest('hex');
- return {wake_key:digest,grant_id:null,conversation_id:null,current:0};
+ return {id:row.id,wake_key:digest,grant_id:null,conversation_id:null,current:0};
 }
 
 /** Restoring support history never restores a live procedure rollout. */

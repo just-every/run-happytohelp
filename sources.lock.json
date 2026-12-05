@@ -3000,7 +3000,7 @@
       "sha256": "b28348362a97a0b3329244157c5a78fe161da500eb9d3d3a1ee7bd9090dc51e8",
       "executable": false
     },
-    "migrations/359_draft_work_wakes.sql": {
+    "migrations/361_draft_work_wakes.sql": {
       "sha256": "66b2d625b77487245e28b0f9ec62d9f1e5b3b39332e442fb30f11874ae3fde55",
       "executable": false
     },

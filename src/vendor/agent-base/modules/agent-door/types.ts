@@ -83,6 +83,8 @@ export interface ToolDefinition {
 export type ResourceContext = Principal & Pick<ToolContext, 'ownerSponsorGuard'> & { db: D1Database }
 export interface ResourceDefinition {
   uriTemplate: string; name: string; description?: string; mimeType?: string; scope?: string; classes: ClassId[]
+  /** Additional scope for a local credential to list this resource template. */
+  localDiscoveryScope?: string
   classify(record: { json?: unknown; text?: string }, ctx: ResourceContext): ClassAndFacts[] | Promise<ClassAndFacts[]>
   read(uri: string, ctx: ResourceContext): Promise<{ json?: unknown; text?: string; untrusted?: boolean } | null>
 }

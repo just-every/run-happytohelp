@@ -6330,7 +6330,16 @@
       },
       "originFiles": [
         "modules/agent-door/transport.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/transport.ts": "e4fa66030cd32d88d331cf4ee58b6dc935e99383"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/transport.ts": {
+          "sha256": "78a2448ff593b160159a3b90dc44eebdb180ecda896d641d8725563863c2e4a6",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/types.ts",
@@ -6344,7 +6353,16 @@
       },
       "originFiles": [
         "modules/agent-door/types.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/types.ts": "d6184eb06810a988ae4764b2987476b3f0d8bce2"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/types.ts": {
+          "sha256": "f689a3e5f27468596f8aaa06a46bacdc3cbe68857142513d2110d46792fcfaaa",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/wire.ts",

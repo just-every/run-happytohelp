@@ -72,6 +72,9 @@ export async function installerDraftJourney() {
       const listed = await mcp(app, grant.token, 'tools/list')
       assert.equal(listed.status, 200)
       assert.deepEqual(listed.data.result.tools.map(item => item.name).filter(name => name !== 'happytohelp.events.list').length > 0, true)
+      const templates = await mcp(app, grant.token, 'resources/templates/list')
+      assert.equal(templates.status, 200)
+      assert.deepEqual(templates.data.result.resourceTemplates.map(resource => resource.uriTemplate), ['happytohelp://draft-jobs/next'])
       for (const [name, args] of [['happytohelp.conversations.list', {}], ['happytohelp.import.apply', {idempotency_key:randomUUID()}],
         ['happytohelp.conversations.reply', {id:ticket.id, content:question, idempotency_key:randomUUID()}]]) {
         const refused = await mcp(app, grant.token, 'tools/call', {name, arguments:args})

@@ -10,6 +10,7 @@ import {actorFor} from './read'
 export function draftWorkResource(env:Env):ResourceDefinition{
  return {
   uriTemplate:'happytohelp://draft-jobs/next',name:'Pending unsent reply work',
+  localDiscoveryScope:draftJobTool,
   mimeType:'application/json',classes:['standard'],classify:()=>[{class:'standard',facts:{measure:1}}],
   async read(_uri,ctx){
    if(!ctx.operationId||!ctx.scopes.includes(draftJobTool))return null

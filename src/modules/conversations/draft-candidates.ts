@@ -70,7 +70,7 @@ export async function* draftCandidates(env:Env,actor:Actor,guard?:SqlGuard,conve
    if(!reply)continue
    const check={
     sql:`SELECT 1 ${eligibleTicket}
-     AND c.id=? AND c.revision=? AND c.ticket_version=? AND c.last_message_id=? AND m.created_at=? AND m.content=? AND c.contact_id=? AND c.brand_id IS ?
+     AND (c.id,c.revision,c.ticket_version,c.last_message_id,m.created_at,m.content,c.contact_id,c.brand_id) IS (?,?,?,?,?,?,?,?)
      AND ${reply.sql}`,
     params:[actor.projectId,actor.id,ticket.id,ticket.revision,ticket.ticket_version,ticket.last_message_id,ticket.created_at,ticket.content,ticket.contact_id,ticket.brand_id,...reply.params],
    }

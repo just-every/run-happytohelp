@@ -5753,7 +5753,7 @@
       "executable": false
     },
     "src/modules/conversations/draft-candidates.ts": {
-      "sha256": "d3b5c1b551dd98cd7aa940864627e2384d44f5f63efd0bf129f9a3a8ad6998c2",
+      "sha256": "a17ab9a28250b3fc307abdf77877d7a43a7593d3c4f6799011f8e617a55bd66d",
       "executable": false
     },
     "src/modules/conversations/draft-clarification.ts": {
@@ -17001,7 +17001,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/native-draft-prepare.mjs": {
-      "sha256": "f5a3bd33e6294f387f238a6a76d58c5c7535bcb69b5116f864047867af46a13c",
+      "sha256": "140da7b66350943da733fd789db72d99c324f38960745c265555438fa5446ce9",
       "executable": false
     },
     "tests/helpers/agent-door/native-journey.mjs": {

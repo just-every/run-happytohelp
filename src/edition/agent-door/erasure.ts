@@ -3,6 +3,7 @@ import type {Env} from '../../platform/env'
 import {contactDraftWakes} from '../../modules/conversations/draft-wake-erasure'
 import {draftOperationPrefix,draftOperationUri} from '../../modules/conversations/draft-operation'
 import {draftJobTool} from '../delegation/draft-job'
+import {specialistWriteTool} from '../delegation/specialist-job'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
 import {replyErasureContactRefs,replyErasureStatements} from './reply-erasure'
 /**
@@ -20,7 +21,7 @@ function operationRefs(operations:OperationRef[]){
  const refs:(string|{draftDecisionId:string})[]=[]
  for(const {id,project_id,tool} of operations){
   refs.push(id)
-  if(tool===draftJobTool && id.startsWith(draftOperationPrefix)){
+  if((tool===draftJobTool||tool===specialistWriteTool) && id.startsWith(draftOperationPrefix)){
    // The writer's aggregate receipt contains neither the ticket nor the URI.
    // Select its exact decision separately from stored resource references.
    refs.push(draftOperationUri(project_id,id),{draftDecisionId:id.slice(draftOperationPrefix.length)})
@@ -53,8 +54,8 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   // Keep the native operation and its attribution. Retire its ticket and draft
   // references even for older Workers serving this same store after put-back.
   env.DB.prepare(`UPDATE h2h_agent_operations SET target_id='',result_json='{}'
-   WHERE project_id=?1 AND tool=?3 AND target_type='conversation' AND target_id IN
-    (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`).bind(projectId,contactId,draftJobTool),
+   WHERE project_id=?1 AND tool IN (?3,?4) AND target_type='conversation' AND target_id IN
+    (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`).bind(projectId,contactId,draftJobTool,specialistWriteTool),
  ]
 }
 

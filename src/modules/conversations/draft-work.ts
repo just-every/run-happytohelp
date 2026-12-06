@@ -16,8 +16,9 @@ export async function draftWake(env:Env,key:string|null,grantId:string){
  return wake
 }
 
-export async function observeDraft(env:Env,actor:Actor,guard:SqlGuard,grantId:string){
- for await(const {ticket,check} of draftCandidates(env,actor)){
+type Candidates=AsyncIterable<{ticket:{id:string;created_at:number};check:SqlGuard}>
+export async function observeDraft(env:Env,actor:Actor,guard:SqlGuard,grantId:string,candidates:Candidates=draftCandidates(env,actor)){
+ for await(const {ticket,check} of candidates){
   const [access,eligible,binding]=await env.DB.batch<{wake_key?:string}>([
    env.DB.prepare(guard.sql).bind(...guard.params),
    env.DB.prepare(check.sql).bind(...check.params),

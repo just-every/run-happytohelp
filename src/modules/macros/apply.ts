@@ -53,7 +53,7 @@ export async function discardDraft(env:Env,actor:Actor,conversationId:string,usa
 }
 export async function readDraft(env:Env,actor:Actor,conversationId:string,brandId:string){
  const row=await env.DB.prepare(`SELECT d.*,EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.project_id=d.project_id AND op.target_type='conversation'
-  AND op.target_id=d.conversation_id AND op.sponsor_id=d.actor_id AND op.tool='happytohelp.drafts.prepare'
+  AND op.target_id=d.conversation_id AND op.sponsor_id=d.actor_id AND op.tool IN ('happytohelp.drafts.prepare','happytohelp.drafts.write')
   AND json_extract(op.result_json,'$.draft_id')=coalesce(d.draft_id,d.usage_id)) prepared_by_job
   FROM macro_drafts d WHERE d.project_id=? AND d.conversation_id=? AND d.actor_id=?`).bind(actor.projectId,conversationId,actor.id).first<any>()
  if(!row)return null

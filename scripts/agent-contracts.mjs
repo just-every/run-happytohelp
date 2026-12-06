@@ -17,24 +17,50 @@
 //   grant's key that is not its own wake, returns persisted_draft_delta 0 or 1
 //   and delivery_delta 0 with the Rer-Execution-Receipt header, replays the
 //   original receipt and delivers nothing.
-// Changing any of these requires revision 2. tests/helpers/agent-door/installer-draft.mjs
-// exercises them in Verify.
-const id = 'happytohelp.installer-drafts'
-const revision = 1
-
+//
+// Revision 1 of happytohelp.specialist-drafts promises, beside the above:
+// - POST /api/rer/agent-grants issues job support-specialist for exactly the
+//   scopes happytohelp.drafts.context and happytohelp.drafts.write; identity
+//   returns scope support.drafts.write and target projects/<account>/specialist-drafts/next.
+// - The resource returns the same pending/wake_key shape for a conversation
+//   waiting on the team, without a saved-reply or clarification match.
+// - The context tool takes {wake_key} and returns {company, conversation:{subject,
+//   messages, question}, knowledge:{saved_replies, articles, earlier_answers}},
+//   earlier answers with the asker removed.
+// - The write tool takes {content, sources?} with the wake key as idempotency
+//   key, saves content unchanged as the sponsor's unsent reply, never over a
+//   person's draft or open reply box, returns the same counts, receipt and
+//   replay as the installer draft tool and delivers nothing.
+// Changing any promise of a contract requires its revision 2.
+// tests/helpers/agent-door/installer-draft.mjs and specialist-draft.mjs exercise them in Verify.
 const fail = reason => { throw Error(`agent-contracts.json: ${reason}`) }
 const only = (items, what) => items.length === 1 ? items[0] : fail(`expected exactly one ${what}, found ${items.length}`)
+const job = (registry, id) => only(registry.installerJobs.filter(item => item.id === id), `installer job ${id}`)
+const discovery = (registry, scope) => only(registry.discoveryResources.filter(item => item.scope === scope), `discovery resource for ${scope}`)
+const tool = (registry, scope, readOnly) => {
+  const found = registry.tools.find(item => item.name === scope)
+  if (!found || found.scope !== scope || found.readOnly !== readOnly) fail(`${scope} is not a registered ${readOnly ? 'read' : 'write'} tool`)
+  return found.name
+}
 
 export function agentContracts(registry, deploy) {
-  const job = only(registry.installerJobs, 'installer job')
-  const scope = only(job.scopes, `scope for installer job ${job.id}`)
-  const tool = registry.tools.find(item => item.name === scope)
-  if (!tool || tool.scope !== scope || tool.readOnly) fail(`installer job ${job.id} scope ${scope} is not a registered write tool`)
-  const resource = only(registry.discoveryResources.filter(item => item.scope === scope), `discovery resource for ${scope}`)
-  if (deploy.installerJob !== job.id) fail(`deploy.json installerJob ${JSON.stringify(deploy.installerJob)} differs from the registered job ${job.id}`)
+  if (registry.installerJobs.length !== 2) fail(`expected two installer jobs, found ${registry.installerJobs.length}`)
+  const drafts = job(registry, 'support-drafts')
+  const scope = only(drafts.scopes, `scope for installer job ${drafts.id}`)
+  tool(registry, scope, false)
+  if (deploy.installerJob !== drafts.id) fail(`deploy.json installerJob ${JSON.stringify(deploy.installerJob)} differs from the registered job ${drafts.id}`)
+  const specialist = job(registry, 'support-specialist')
+  const [context, write] = specialist.scopes
+  if (specialist.scopes.length !== 2) fail(`installer job ${specialist.id} must declare exactly a context and a write scope`)
+  tool(registry, context, true)
+  tool(registry, write, false)
   return {
     schema: 'rer-agent-contracts/1',
     seed: 'happytohelp',
-    contracts: [{id, revision, installerJob: job.id, scope, resource: resource.uriTemplate}],
+    contracts: [
+      {id: 'happytohelp.installer-drafts', revision: 1, installerJob: drafts.id, scope, resource: discovery(registry, scope).uriTemplate},
+      {id: 'happytohelp.specialist-drafts', revision: 1, installerJob: specialist.id, scopes: [context, write],
+        resource: discovery(registry, write).uriTemplate, tools: {context, write}},
+    ],
   }
 }

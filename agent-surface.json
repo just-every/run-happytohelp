@@ -695,6 +695,54 @@
       }
     },
     {
+      "name": "happytohelp.drafts.context",
+      "scope": "happytohelp.drafts.context",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "KNOWLEDGE-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "wake_key": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "wake_key"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "company",
+          "conversation",
+          "knowledge"
+        ],
+        "properties": {
+          "company": {
+            "type": "object"
+          },
+          "conversation": {
+            "type": "object"
+          },
+          "knowledge": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    {
       "name": "happytohelp.drafts.prepare",
       "scope": "happytohelp.drafts.prepare",
       "readOnly": false,
@@ -770,6 +818,60 @@
           "draft"
         ],
         "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.drafts.write",
+      "scope": "happytohelp.drafts.write",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 10
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persisted_draft_delta",
+          "delivery_delta"
+        ],
+        "properties": {
+          "persisted_draft_delta": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "delivery_delta": {
+            "const": 0
+          }
+        }
       }
     },
     {
@@ -1442,6 +1544,7 @@
   ],
   "resources": [
     "happytohelp://draft-jobs/next",
+    "happytohelp://specialist-drafts/next",
     "happytohelp://projects/{project}/conversations/{id}",
     "happytohelp://projects/{project}/conversations/{id}/context",
     "happytohelp://projects/{project}/articles/{id}",

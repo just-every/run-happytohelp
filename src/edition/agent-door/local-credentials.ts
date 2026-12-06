@@ -8,7 +8,8 @@ import type {SqlGuard} from '../../platform/integration-authority'
 import type {Principal,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {linkedProject,nativePerson} from './people.ts'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import {installerDraftAccess,isInstallerGrant} from './installer'
+import {installerDraftAccess,installerGrantAccess,installerJobScopes,isInstallerGrant} from './installer'
+import {specialistJob} from '../delegation/specialist-job'
 import {memberAccess} from '../../modules/access/gate'
 export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
  [draftJobScope]:[draftJobTool],
@@ -43,7 +44,9 @@ export async function selectedTarget(env:Env,who:Pick<Principal,'person'|'client
 }
 export async function currentGrantScopes(env:Env,principal:Principal){
  if(isInstallerGrant(principal.clientId)){
-  return principal.source==='local'&&await installerDraftAccess(env,principal)?[draftJobTool]:[]
+  if(principal.source!=='local')return []
+  const access=await installerGrantAccess(env,principal)
+  return !access?[]:access.job===specialistJob?installerJobScopes(specialistJob):[draftJobTool]
  }
  if(!principal.clientId?.startsWith('edition:'))return principal.scopes.filter(scope=>scope!==draftJobTool)
  const grant=await currentGrant(env,principal.clientId.slice(8))

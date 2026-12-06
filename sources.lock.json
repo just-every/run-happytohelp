@@ -18485,7 +18485,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "3f0faa4099b08c8cc5d5ffeea322c4fd512b8153e1d10029a4139b5f13749a32",
+      "sha256": "b4f9a986fcd19b980d48d9d2d497a1d894d29244e2e4e070c209b2b0b458ba75",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

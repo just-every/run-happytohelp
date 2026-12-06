@@ -25,7 +25,18 @@ const ticketProjectionMigrations=[
   }
   return {migration,replacements};
 });
+// These migrations replace a derived view with the checked-in definition.
+const viewMigrations=['363_specialist_draft_grants.sql'].map(migration=>{
+  const sql=readFileSync(new URL('../../migrations/'+migration,import.meta.url),'utf8');
+  const replacements=new Map();
+  for(const [,name] of sql.matchAll(/^DROP VIEW (\w+);$/gm)) replacements.set(name,undefined);
+  for(const [definition,name] of sql.matchAll(/^CREATE VIEW (\w+)\b[\s\S]*?;/gm)){
+    if(replacements.has(name)) replacements.set(name,{type:'view',sql:definition.slice(0,-1)});
+  }
+  return {migration,replacements};
+});
 export const schemaExceptions = [
+  {migration: '363_specialist_draft_grants.sql', names: ['h2h_draft_work_grants'], change: 'Replaces the draft-work grant view with the checked-in definition: the same two columns, adding specialist job grants beside draft preparation'},
   ...ticketProjectionMigrations.map(({migration,replacements})=>({
     migration,names:[...replacements.keys()],change:'Replaces derived indexes and triggers with the checked-in migration definitions',
   })),
@@ -110,6 +121,12 @@ export function expectedSchema(before, after, added) {
         continue;
       }
       if (name === 'edition_category_delete') wanted = {...entry, sql: categoryDelete};
+    }
+    const view=viewMigrations.findLast(item=>added.includes(item.migration)&&item.replacements.has(name));
+    if (view) {
+      const target=view.replacements.get(name);
+      if (after[name]?.sql!==target?.sql || after[name]?.type!==target?.type) changed.push(name);
+      continue;
     }
     const projection=ticketProjectionMigrations.findLast(item=>added.includes(item.migration)&&item.replacements.has(name));
     const projectedTable=entry.type==='index'&&ticketProjectionMigrations.findLast(item=>added.includes(item.migration)&&item.replacements.has(entry.tbl_name));

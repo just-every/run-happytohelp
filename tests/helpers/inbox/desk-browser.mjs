@@ -6,7 +6,7 @@ import {viewports} from '../../journeys/kit/browser.mjs'
 export async function deskBrowserProof({origin,brand,visitor,page,shot}){
  const widget=visitor.page,id=visitor.session.conversationId,path=`/api/conversations/${id}/messages`
  const transcript=async()=>{
-  const response=await browserRequest(page.request,'get',origin+path)
+  const response=await browserRequest(page.context(),'get',origin+path)
   assert.equal(response.status(),200);return response.json()
  }
  const file={name:'parcel-details.txt',mimeType:'text/plain',buffer:Buffer.from('Customer parcel details.\nReference: ALPHA-48200.\n')}
@@ -20,10 +20,10 @@ export async function deskBrowserProof({origin,brand,visitor,page,shot}){
  await page.locator('.transcript-message-content').getByText(request,{exact:true}).waitFor()
  const download=page.locator('.chat-body').getByRole('link',{name:file.name,exact:true})
  await download.waitFor()
- const bytes=await browserRequest(page.request,'get',new URL(await download.getAttribute('href'),origin).href)
+ const bytes=await browserRequest(page.context(),'get',new URL(await download.getAttribute('href'),origin).href)
  assert.equal(bytes.status(),200);assert.deepEqual(await bytes.body(),file.buffer,'the inbox downloads the exact visitor bytes')
  const reply='I have checked your parcel.',edited=reply+' A replacement leaves today.'
- const created=await browserRequest(page.request,'post',origin+`/api/dashboard/projects/${brand.id}/macros`,{data:{title:'Parcel update',content:reply}})
+ const created=await browserRequest(page.context(),'post',origin+`/api/dashboard/projects/${brand.id}/macros`,{data:{title:'Parcel update',content:reply}})
  assert.equal(created.status(),201)
  const before=await transcript(),composer=page.getByRole('textbox',{name:'Reply to conversation'})
  await page.getByRole('button',{name:'Actions',exact:true}).click()

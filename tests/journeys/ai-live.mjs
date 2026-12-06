@@ -26,7 +26,7 @@ test('live cited native answer reaches widget and the same inbox; handoff and op
   // Load a real app document so Chromium classifies localhost sockets correctly.
   widget.on('websocket',socket=>socket.on('framereceived',event=>{try{frames.push(JSON.parse(event.payload))}catch{}}))
   const mount=async()=>{await widget.addScriptTag({url:base+'/widget.js'});await widget.evaluate(options=>window.h2h('init',options),{widgetKey,apiOrigin:base,open:true,settings:{collector:{enabled:false}}})}
-  const settings=await browserRequest(widget.request,'get',`${base}/api/widget/settings?widgetKey=${encodeURIComponent(widgetKey)}`);assert.equal(settings.status(),200)
+  const settings=await browserRequest(widget.context(),'get',`${base}/api/widget/settings?widgetKey=${encodeURIComponent(widgetKey)}`);assert.equal(settings.status(),200)
   await widget.goto(`${base}/help/${(await settings.json()).projectId}`);await mount()
   const input=widget.locator('textarea[name=content]');await input.waitFor()
   await input.fill(process.env.LIVE_QUESTION||'What is the refund window in your published refund policy? Please cite the source.')
@@ -36,7 +36,7 @@ test('live cited native answer reaches widget and the same inbox; handoff and op
   if(process.env.ARTICLE_URL)assert.equal(href,process.env.ARTICLE_URL)
   assert.match(await anchor.getAttribute('rel'),/noopener/)
   const session=await widget.evaluate(key=>JSON.parse(localStorage.getItem(key)),storageKey)
-  const transcript=async()=>{const r=await browserRequest(widget.request,'get',`${base}/api/conversations/${session.conversationId}/messages`,{headers:{Authorization:`Bearer ${session.token}`}});assert.equal(r.status(),200);return r.json()}
+  const transcript=async()=>{const r=await browserRequest(widget.context(),'get',`${base}/api/conversations/${session.conversationId}/messages`,{headers:{Authorization:`Bearer ${session.token}`}});assert.equal(r.status(),200);return r.json()}
   const rest=await transcript(),answer=rest.messages.find(m=>m.actor_role==='ai'&&JSON.parse(m.citations_json||'[]').some(c=>c.url===href));assert.ok(answer)
   await until(async()=>frames.find(f=>f.message?.id===answer.id),Boolean,'socket final message')
   const frame=frames.find(f=>f.message?.id===answer.id);assert.equal(frame.message.content,answer.content);assert.equal(frame.message.citations_json,answer.citations_json)
@@ -50,12 +50,12 @@ test('live cited native answer reaches widget and the same inbox; handoff and op
   const thread=`/projects/${session.projectId}/conversations/${session.conversationId}`
   await operator.goto(base+thread)
   const inboxAnchor=operator.locator('.message-citations a').first();await inboxAnchor.waitFor();assert.equal(await inboxAnchor.getAttribute('href'),href)
-  const inboxRest=await browserRequest(operator.request,'get',`${base}/api/conversations/${session.conversationId}/messages`);assert.equal(inboxRest.status(),200);assert.deepEqual((await inboxRest.json()).messages.find(m=>m.id===answer.id),answer)
+  const inboxRest=await browserRequest(operator.context(),'get',`${base}/api/conversations/${session.conversationId}/messages`);assert.equal(inboxRest.status(),200);assert.deepEqual((await inboxRest.json()).messages.find(m=>m.id===answer.id),answer)
   await operator.reload();await inboxAnchor.waitFor();assert.equal(await inboxAnchor.getAttribute('href'),href)
   // Second customer request may make at most one bounded generation. No retry of paid work.
   await input.fill('Please switch me to a human teammate now.');await widget.locator('button[name=submit]').click()
   const assignment=await until(async()=>{
-   const r=await browserRequest(operator.request,'get',`${base}/api/dashboard/projects/${session.projectId}/conversations/${session.conversationId}`);assert.equal(r.status(),200);return (await r.json()).data
+   const r=await browserRequest(operator.context(),'get',`${base}/api/dashboard/projects/${session.projectId}/conversations/${session.conversationId}`);assert.equal(r.status(),200);return (await r.json()).data
   },c=>Boolean(c.agent_id)&&!c.ai_id,'switch_agent human handoff')
   assert.ok(assignment.agent_id)
   await operator.reload()
@@ -84,7 +84,7 @@ test('the operator\'s transcript mail of that conversation is delivered with the
  assert.ok(live,'the cited-answer journey ran first in this file')
  const {operator,session,reply,persistedReply}=live
 
-   const r=await browserRequest(operator.request,'put',`${base}/api/dashboard/projects/${session.projectId}/conversations/${session.conversationId}`,{data:{send_transcript_to:process.env.TEST_MAIL_TO,idempotencyKey:`t021-mail:${session.conversationId}`}})
+   const r=await browserRequest(operator.context(),'put',`${base}/api/dashboard/projects/${session.projectId}/conversations/${session.conversationId}`,{data:{send_transcript_to:process.env.TEST_MAIL_TO,idempotencyKey:`t021-mail:${session.conversationId}`}})
    assert.equal(r.status(),200)
    const receipt=await until(async()=>{const r=await fetch(process.env.MAILBOX_RECEIPT_URL);assert.ok(r.ok);return authenticatedReplyReceipt(await r.json(),reply)},Boolean,'authenticated delivered mail receipt')
    assert.equal(receipt.auth.dmarc,'pass');assert.ok(receipt.excerpt.includes(persistedReply.content))

@@ -50,7 +50,7 @@ export async function builtOutcomes(){
  const browser=await launchBrowser(),context=await browser.newContext({viewport:viewports.desktop}),page=await context.newPage(),shot=await evidence('first-run-outcomes'),errors=[]
  page.setDefaultTimeout(20000);page.on('pageerror',error=>errors.push(error.message))
  let passed=false
- const api=async(path,body,method=body===undefined?'GET':'POST')=>{const response=await browserRequest(context.request,'fetch',runtime.origin+path,{method,...(body===undefined?{}:{data:body})});assert.ok(response.ok(),`${method} ${path}: ${response.status()}`);return response.json()}
+ const api=async(path,body,method=body===undefined?'GET':'POST')=>{const response=await browserRequest(context,'fetch',runtime.origin+path,{method,...(body===undefined?{}:{data:body})});assert.ok(response.ok(),`${method} ${path}: ${response.status()}`);return response.json()}
  const setup=async id=>{await page.waitForURL(url=>url.pathname===`/projects/${id}/activation`);const name=page.getByLabel('Your name',{exact:true});await name.or(page.locator('[data-need="widget_seen"] [data-field="snippet"]')).first().waitFor();if(await name.isVisible()){await name.fill('Casey');await page.getByRole('button',{name:'Save name',exact:true}).click();}await page.locator('[data-need="widget_seen"] [data-field="snippet"]').waitFor();assert.equal(await page.locator('.sl-needs > li').first().getAttribute('data-need'),'widget_seen','Setup leads with installation');await page.getByRole('heading',{name:'What we’ve set',exact:true}).waitFor()}
  // Assertions use desktop unless the outcome specifically requires a phone.
  // Proof captures each changed screen once at both widths without a test matrix.

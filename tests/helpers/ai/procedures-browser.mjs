@@ -20,7 +20,7 @@ export async function proceduresBrowserJourney({runtime,browser,shot}){
  }
  // A socket can close between read-only polling requests. Retry only the
  // transport reset once; assertion failures, HTTP errors and writes still fail.
- const read=path=>browserRequest(context.request,'get',runtime.origin+path,{maxRetries:1})
+ const read=path=>browserRequest(context,'get',runtime.origin+path,{maxRetries:1})
  const button=name=>page.getByRole('button',{name,exact:true})
  const settled=async control=>{
   await page.waitForFunction(element=>element.getAttribute('aria-disabled')!=='true',await control.elementHandle())
@@ -177,10 +177,10 @@ export async function proceduresBrowserJourney({runtime,browser,shot}){
   await developerHandoffFlow(page,blockedReceipt.locator('.developer-handoff'))
 
   for(const [key,instructions] of [['provider','synthetic-hh-provider-error'],['unread','synthetic-hh-no-read']]){
-   const created=await browserRequest(context.request,'post',runtime.origin+`${root}/${key}/versions`,{data:{...procedureDefinition(),instructions}})
+   const created=await browserRequest(context,'post',runtime.origin+`${root}/${key}/versions`,{data:{...procedureDefinition(),instructions}})
    assert.equal(created.status(),201)
    const version=await created.json(),base=`${root}/${key}/versions/${version.id}`
-   const queued=await browserRequest(context.request,'post',runtime.origin+`${base}/simulations`,{data:{}});assert.equal(queued.status(),201)
+   const queued=await browserRequest(context,'post',runtime.origin+`${base}/simulations`,{data:{}});assert.equal(queued.status(),201)
    let run
    for(let index=0;index<60;index++){
     run=(await (await read(`${base}/simulations`)).json()).runs[0]

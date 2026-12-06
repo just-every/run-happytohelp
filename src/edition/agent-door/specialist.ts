@@ -66,7 +66,9 @@ export function specialistTools(env:Env):ToolDefinition[]{
    const member=await agentAccessGuard(env,actor,ctx,specialistContextTool,'conversations.reply')
    const guard=draftAdmission(member,grant,ctx.operationId,'execute')
    if(!await env.DB.prepare(guard.sql).bind(...guard.params).first())throw new ToolRefusal('authority_changed')
-   return {result:await specialistContext(env,actor,ticket)}
+   // Base keeps an approved call's whole result in its approval record, which another
+   // customer's erasure cannot find. Approved runs therefore get no earlier answers.
+   return {result:await specialistContext(env,actor,ticket,{earlier:!ctx.approvers.length})}
   },
  }
  const write:ToolDefinition={

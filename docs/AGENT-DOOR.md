@@ -220,6 +220,7 @@ model or provider for this job.
    `idempotency_key`. The optional `sources` array holds up to ten caller-supplied
    references. Copy the `ref` of each source used from the context. HappyToHelp
    validates the form `^(saved_reply|article|answer):[A-Za-z0-9_-]{1,100}$`.
+   Context supplies a stable opaque reference when a native ID needs encoding.
    The references record the caller's attribution. HappyToHelp saves the content
    unchanged as the sponsor's unsent public reply. It returns
    `persisted_draft_delta` and `delivery_delta` with the same execution receipt as

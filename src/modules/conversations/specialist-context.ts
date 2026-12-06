@@ -1,4 +1,5 @@
 import type {Actor,Env} from '../../platform/env'
+import {hashToken} from '../../platform/auth'
 import {memberAccess} from '../access/gate'
 import {ticketScopeSql} from '../access/ticket-scope'
 import {writableConversationSql} from '../conversation-actions/merge-read'
@@ -12,6 +13,13 @@ const stopWords=new Set(('a about after again all also am an and any are as at b
  'please so some than thank thanks that the their them then there these they this to too up us was we were what when '+
  'where which who why will with would you your yours').split(' '))
 const limits={messages:30,messageText:4000,savedReplies:5,articles:3,articleText:4000,answers:3,answerText:1500,candidates:300}
+
+// Context refs are opaque to callers. Keep ordinary IDs readable and use a
+// reserved digest namespace for native IDs outside the citation alphabet.
+async function sourceRef(projectId:string,kind:'saved_reply'|'article'|'answer',id:string){
+ if(/^[A-Za-z0-9_-]{1,100}$/.test(id)&&!id.startsWith('sha256-'))return kind+':'+id
+ return kind+':sha256-'+await hashToken(JSON.stringify([projectId,kind,id]))
+}
 
 /** Topic words for ranking only. Light plural folding keeps "invoices" with "invoice". */
 export function topicTerms(text:string){
@@ -46,17 +54,19 @@ async function transcript(env:Env,actor:Actor,conversationId:string){
 }
 
 async function savedReplies(env:Env,actor:Actor,wanted:Set<string>){
- const ranked:{score:number;ref:string;title:string;content:string}[]=[]
+ const ranked:{score:number;id:string;title:string;content:string}[]=[]
  for(let page=1;;page++){
   const replies=await listMacros(env,actor,'',page,100)
   for(const reply of replies.data){
    if(reply.actions.reply_type==='note')continue
    const score=2*overlap(wanted,reply.title)+overlap(wanted,reply.content)
-   if(score>0)ranked.push({score,ref:'saved_reply:'+reply.id,title:reply.title,content:redactRepositoryContent(String(reply.content))})
+   if(score>0)ranked.push({score,id:reply.id,title:reply.title,content:redactRepositoryContent(String(reply.content))})
   }
   if(!replies.pagination.hasMore)break
  }
- return ranked.sort((a,b)=>b.score-a.score).slice(0,limits.savedReplies).map(({score:_score,...reply})=>reply)
+ return Promise.all(ranked.sort((a,b)=>b.score-a.score).slice(0,limits.savedReplies).map(async ({id,title,content})=>({
+  ref:await sourceRef(actor.projectId,'saved_reply',id),title,content,
+ })))
 }
 
 async function articles(env:Env,actor:Actor,wanted:Set<string>){
@@ -66,10 +76,10 @@ async function articles(env:Env,actor:Actor,wanted:Set<string>){
   AND EXISTS(SELECT 1 FROM json_each(?) term WHERE instr(lower(title||' '||summary||' '||content),term.value)>0)
   ORDER BY updated_at DESC LIMIT ?`).bind(actor.projectId,JSON.stringify([...wanted]),limits.candidates)
   .all<{id:string;title:string;summary:string;content:string}>()).results
- return rows.filter(row=>access.knowledgeArticleIds===null||access.knowledgeArticleIds.includes(row.id))
+ return Promise.all(rows.filter(row=>access.knowledgeArticleIds===null||access.knowledgeArticleIds.includes(row.id))
   .map(row=>({row,score:3*overlap(wanted,row.title)+2*overlap(wanted,row.summary)+overlap(wanted,row.content)}))
   .filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,limits.articles)
-  .map(({row})=>({ref:'article:'+row.id,title:row.title,summary:redactRepositoryContent(row.summary),content:redactRepositoryContent(clip(row.content,limits.articleText))}))
+  .map(async ({row})=>({ref:await sourceRef(actor.projectId,'article',row.id),title:row.title,summary:redactRepositoryContent(row.summary),content:redactRepositoryContent(clip(row.content,limits.articleText))})))
 }
 
 async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:Set<string>){
@@ -98,11 +108,11 @@ async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:S
   const key=`${row.subject}\u0000${row.question}`
   if((best.get(key)?.score??-1)<score)best.set(key,{score,row})
  }
- return [...best.values()].sort((a,b)=>b.score-a.score).slice(0,limits.answers).map(({row})=>({
+ return Promise.all([...best.values()].sort((a,b)=>b.score-a.score).slice(0,limits.answers).map(async ({row})=>({
   // A chat's subject is often its first message; do not return it twice.
-  ref:'answer:'+row.id,subject:row.subject===row.question?'':scrubEarlier(row.subject??'',row),question:scrubEarlier(clip(row.question!,limits.answerText),row),
+  ref:await sourceRef(actor.projectId,'answer',row.id),subject:row.subject===row.question?'':scrubEarlier(row.subject??'',row),question:scrubEarlier(clip(row.question!,limits.answerText),row),
   answer:scrubEarlier(clip(row.answer,limits.answerText),row),answered_at:iso(row.created_at),
- }))
+ })))
 }
 
 /** What a specialist needs to answer one waiting customer turn in the company's own words.

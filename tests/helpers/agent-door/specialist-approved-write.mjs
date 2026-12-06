@@ -5,8 +5,8 @@ import {confirmNoDelivery} from './native-draft-fixtures.mjs'
 const write = 'happytohelp.drafts.write'
 const content = 'You can save a PDF copy of your invoice from Settings, then Documents. Choose the month you need.'
 
-export async function approvedSpecialistWrite({app, project, ticket, native, person, mcp, grant, readOnlyGrant, key, article, invalidSource}) {
-  const args = {idempotency_key:key, content, sources:[article]}
+export async function approvedSpecialistWrite({app, project, ticket, native, person, mcp, grant, readOnlyGrant, key, sources, invalidSource}) {
+  const args = {idempotency_key:key, content, sources}
   const call = (token, args) => mcp(app, token, 'tools/call', {name:write, arguments:args})
   const inbox = async () => (await native(`/api/dashboard/projects/${project}/conversations/${ticket}/macro-draft`)).data
   const approvals = async () => (await person('/agents/api/approvals')).data.approvals.map(item => item.id)
@@ -16,7 +16,7 @@ export async function approvedSpecialistWrite({app, project, ticket, native, per
     assert.equal(denied.status, 403)
     assert.equal(denied.data.error.data.code, 'insufficient_scope')
 
-    const invalid = await call(grant.token, {...args, wake_key:key, idempotency_key:randomUUID(), sources:[article, invalidSource]})
+    const invalid = await call(grant.token, {...args, wake_key:key, idempotency_key:randomUUID(), sources:[...sources, invalidSource]})
     assert.equal(invalid.data.result?._meta?.['com.runeditrun/error']?.code, 'invalid_arguments', 'prose cannot be held as a source reference')
     assert.deepEqual(await approvals(), before)
     const held = await call(grant.token, args)
@@ -59,6 +59,6 @@ export async function approvedSpecialistWrite({app, project, ticket, native, per
       [{actor_id:grant.sponsor.id, draft_id:draft.usage_id}])
     const operations = await app.sql(`SELECT agent_id,sponsor_id,json_extract(result_json,'$.draft_id') AS draft_id,
       json_extract(result_json,'$.sources') AS sources FROM h2h_agent_operations WHERE project_id=? AND target_id=? AND tool=?`, project, ticket, write)
-    assert.deepEqual(operations, [{agent_id:grant.agent.id, sponsor_id:grant.sponsor.id, draft_id:draft.usage_id, sources:JSON.stringify([article])}])
+    assert.deepEqual(operations, [{agent_id:grant.agent.id, sponsor_id:grant.sponsor.id, draft_id:draft.usage_id, sources:JSON.stringify(sources)}])
   })
 }

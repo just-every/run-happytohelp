@@ -59,9 +59,9 @@ export async function specialistApprovalPrivacyJourney() {
     const management = `/api/management/projects/${project}`
     await paired.bind(app)
     await paired.adopt(app, {...autonomousPolicy(), rules:rules('autonomous')})
-    await native(`/api/knowledge/${project}/articles`, {body:{title:'Get a copy of an invoice', summary:'Where invoice copies are kept.',
+    await native(`/api/knowledge/${project}/articles`, {body:{id:'orchid.invoice.v1', title:'Get a copy of an invoice', summary:'Where invoice copies are kept.',
       content:'Invoices are under Settings, then Documents. Choose the month and select Save as PDF.', status:'published'}})
-    await native(`${management}/macros`, {body:{title:'Invoice copy', content:'You can download any invoice copy yourself; the steps are in our help center.', scope:{visibility:'shared'}}})
+    await native(`/api/dashboard/projects/${project}/macros`, {headers:{'Idempotency-Key':randomUUID()}, body:{title:'Invoice copy', content:'You can download any invoice copy yourself; the steps are in our help center.', scope:{visibility:'shared'}}})
     const {widgetKey} = await native(`${management}/widget-settings`)
     const intake = async (content, name) => {
       const visitor = await app.ok('/api/identity/widget/session', {body:{widgetKey, name}})
@@ -149,9 +149,12 @@ export async function specialistApprovalPrivacyJourney() {
     const replayed = await collect()
     assert.deepEqual(replayed.knowledge.earlier_answers, [])
     assert.deepEqual(carries(replayed), [])
+    for (const group of ['articles', 'saved_replies']) {
+      assert.equal(replayed.knowledge[group][0].ref, granted.knowledge[group][0].ref, 'the same source stays citable across policy changes')
+    }
     assert.equal(grant.sponsor.id, owner.actor.id)
     await approvedSpecialistWrite({app, project, ticket:current.ticket.id, native, person, mcp, grant,
-      readOnlyGrant:await paired.reader(context), key, article:replayed.knowledge.articles[0].ref, invalidSource:prior.answer})
+      readOnlyGrant:await paired.reader(context), key, sources:[replayed.knowledge.articles[0].ref,replayed.knowledge.saved_replies[0].ref], invalidSource:prior.answer})
     assert.deepEqual(await storedCopies(app), {}, 'a refused prose citation leaves no stored copy')
     return {project, approval:{state:after.state, outcome:record.result.outcome, earlier_answers:kept.knowledge.earlier_answers.length,
       saved_replies:kept.knowledge.saved_replies.length, articles:kept.knowledge.articles.length}, control:{earlier_answers:granted.knowledge.earlier_answers.length}}

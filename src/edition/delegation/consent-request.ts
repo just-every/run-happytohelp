@@ -2,6 +2,7 @@ import type {Context} from 'hono'
 import type {AppEnv} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {draftJobScope,isDraftJobGrant} from './draft-job'
+import {isSpecialistGrant,specialistIdentityScope} from './specialist-job'
 import {canonical,fail,installation,scopes,targetParts,text} from './common'
 /** Validate a delegation request against the registered client; shared by the consent form and its page data. */
 export async function consentRequest(c:Context<AppEnv>,b:any){
@@ -22,6 +23,8 @@ export async function consentRequest(c:Context<AppEnv>,b:any){
  const distinctScopes=[...new Set<string>(requested)],distinctTargets=[...new Set<string>(targets)]
  if(distinctScopes.includes(draftJobScope)){
   if(!isDraftJobGrant(projectId,distinctScopes,distinctTargets))fail('INVALID_REQUEST')
+ }else if(distinctScopes.includes(specialistIdentityScope)){
+  if(!isSpecialistGrant(projectId,distinctScopes,distinctTargets))fail('INVALID_REQUEST')
  }else{
   for(const target of distinctTargets){text(target,500);targetParts(target,projectId)}
  }

@@ -9,10 +9,11 @@ import type {Principal,ToolContext} from '../../vendor/agent-base/modules/agent-
 import {linkedProject,nativePerson} from './people.ts'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {installerDraftAccess,installerGrantAccess,installerJobScopes,isInstallerGrant} from './installer'
-import {specialistJob} from '../delegation/specialist-job'
+import {isSpecialistGrant,specialistIdentityScope,specialistJob,specialistScopes,specialistTarget} from '../delegation/specialist-job'
 import {memberAccess} from '../../modules/access/gate'
 export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
  [draftJobScope]:[draftJobTool],
+ [specialistIdentityScope]:[...specialistScopes],
  'support.conversation.read':['happytohelp.conversations.read','happytohelp.context.read'],
  'knowledge.article.read':['happytohelp.articles.read'],
  'knowledge.article.update':['happytohelp.articles.update'],
@@ -31,8 +32,9 @@ export async function localCredential(env:Env,request:Request){
  if(!grant||grant.project_id!==link?.project_id||!await nativePerson(env,grant.principal_id,false))return null
  const scopes:string[]=JSON.parse(grant.scopes)
  const draftJob=isDraftJobGrant(grant.project_id,scopes,JSON.parse(grant.targets))
- if(scopes.includes(draftJobScope)&&!draftJob)return null
- const agent={id:'edition:'+grant.client_id,name:'Connected application '+grant.client_id,...(draftJob?{specialist:'support agent'}:{})}
+ const specialist=isSpecialistGrant(grant.project_id,scopes,JSON.parse(grant.targets))
+ if(scopes.includes(draftJobScope)&&!draftJob||scopes.includes(specialistIdentityScope)&&!specialist)return null
+ const agent={id:'edition:'+grant.client_id,name:'Connected application '+grant.client_id,...(draftJob||specialist?{specialist:'support agent'}:{})}
  return {sponsor:{id:grant.principal_id},agent,scopes:grantScopes(scopes),clientId:'edition:'+grant.id}
 }
 export async function selectedTarget(env:Env,who:Pick<Principal,'person'|'clientId'>,kind:'articles'|'conversations',id:string){
@@ -53,22 +55,31 @@ export async function currentGrantScopes(env:Env,principal:Principal){
  if(!grant||grant.principal_id!==principal.person.id)return []
  const access=await memberAccess(env.DB,grant.project_id,principal.person.id)
  const scopes:string[]=JSON.parse(grant.scopes)
- if(scopes.includes(draftJobScope)){
+ if(scopes.includes(draftJobScope)||scopes.includes(specialistIdentityScope)){
+  const draftJob=isDraftJobGrant(grant.project_id,scopes,JSON.parse(grant.targets))
   const allowed=principal.source==='local'&&principal.agent.id==='edition:'+grant.client_id&&
-   access?.permissions.has('conversations.reply')&&isDraftJobGrant(grant.project_id,scopes,JSON.parse(grant.targets))
-  return allowed?[draftJobTool]:[]
+   access?.permissions.has('conversations.reply')&&(draftJob||isSpecialistGrant(grant.project_id,scopes,JSON.parse(grant.targets)))
+  return !allowed?[]:draftJob?[draftJobTool]:[...specialistScopes]
  }
  return grantScopes(scopes).filter(scope=>!scope.includes('.articles.')||(scope.endsWith('.read')?(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit')):access?.permissions.has(scope.endsWith('.publish')?'knowledge.publish':'knowledge.edit')))
 }
 
+interface NativeJob {installerJob?:string;scope:string;target:(projectId:string)=>string;tools:readonly string[]}
+const draftJob:NativeJob={scope:draftJobScope,target:draftJobTarget,tools:[draftJobTool]}
+const specialistJobGrantKind:NativeJob={installerJob:specialistJob,scope:specialistIdentityScope,target:specialistTarget,tools:specialistScopes}
+
 /** Re-evaluate the native job grant in the same transaction as the composer write. */
-export async function draftJobGrant(env:Env,ctx:Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'>,projectId:string):Promise<SqlGuard&{grantId:string}>{
+export const draftJobGrant=(env:Env,ctx:JobContext,projectId:string)=>jobGrant(env,ctx,projectId,draftJob)
+/** The specialist job, held by the installing agent or by a connected application through native consent. */
+export const specialistJobGrant=(env:Env,ctx:JobContext,projectId:string)=>jobGrant(env,ctx,projectId,specialistJobGrantKind)
+type JobContext=Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'>
+async function jobGrant(env:Env,ctx:JobContext,projectId:string,job:NativeJob):Promise<SqlGuard&{grantId:string}>{
  if(isInstallerGrant(ctx.clientId)){
-  const access=ctx.door==='mcp'&&!ctx.consent&&await installerDraftAccess(env,ctx,projectId)
+  const access=ctx.door==='mcp'&&!ctx.consent&&await installerDraftAccess(env,ctx,projectId,job.installerJob)
   if(!access)throw new ToolRefusal('insufficient_scope')
   return access
  }
- if(ctx.door!=='mcp'||ctx.consent||!ctx.scopes.includes(draftJobTool)||!ctx.clientId?.startsWith('edition:')||
+ if(ctx.door!=='mcp'||ctx.consent||!job.tools.every(tool=>ctx.scopes.includes(tool))||!ctx.clientId?.startsWith('edition:')||
     !ctx.agent.id.startsWith('edition:')||!env.RER_INSTALLATION_ID)throw new ToolRefusal('insufficient_scope')
  const sql=`SELECT 1 WHERE EXISTS(${activeGrantSql}
   AND g.id=? AND g.project_id=? AND g.principal_id=? AND g.client_id=? AND g.token_hash IS NOT NULL
@@ -80,7 +91,7 @@ export async function draftJobGrant(env:Env,ctx:Pick<ToolContext,'door'|'consent
        OR EXISTS(SELECT 1 FROM sessions s JOIN session_factors f ON f.token_hash=s.token_hash
                  WHERE s.actor_id=g.principal_id AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))))`
  const grantId=ctx.clientId.slice(8)
- const params=[Date.now(),env.RER_INSTALLATION_ID,grantId,projectId,ctx.person.id,ctx.agent.id.slice(8),draftJobScope,draftJobTarget(projectId)]
+ const params=[Date.now(),env.RER_INSTALLATION_ID,grantId,projectId,ctx.person.id,ctx.agent.id.slice(8),job.scope,job.target(projectId)]
  if(!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('insufficient_scope')
  return {sql,params,grantId}
 }

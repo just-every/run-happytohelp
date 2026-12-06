@@ -25,6 +25,13 @@ try{
  journey.journey=[...journey.journey,...support.journey,...external.journey,...moveIn.journey,
   {id:'prepare-next-draft',tool:'happytohelp.drafts.prepare',client:'draft',args:{},
    eventWitness:{type:'draft.prepared',resourceScope:'happytohelp.operations.read'},
+   expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]},
+  {id:'specialist-context',tool:'happytohelp.drafts.context',client:'specialist',args:{wake_key:{$fixture:'specialist',pointer:'/wake_key'}},
+   target:{kind:'conversation',id:{$fixture:'specialist',pointer:'/conversation_id'}},
+   expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]},
+  {id:'specialist-write',tool:'happytohelp.drafts.write',client:'specialist',
+   args:{wake_key:{$fixture:'specialist',pointer:'/wake_key'},content:{$fixture:'specialist',pointer:'/reply'}},
+   eventWitness:{type:'draft.prepared',resourceScope:'happytohelp.operations.read'},
    expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]}]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
  journey.verification.fixtures={module:'tests/helpers/agent-door/draft-phase-fixtures.mjs'}

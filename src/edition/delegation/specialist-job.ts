@@ -8,3 +8,9 @@ export const specialistResource = 'happytohelp://specialist-drafts/next'
 /** The delegation identity's vocabulary for this job, beside support.drafts.prepare. */
 export const specialistIdentityScope = 'support.drafts.write'
 export const specialistTarget = (projectId:string) => `projects/${projectId}/specialist-drafts/next`
+
+/** A connected application may hold the same job through native consent: exactly this scope and target. */
+export function isSpecialistGrant(projectId:string, scopes:readonly string[], targets:readonly string[]) {
+ return scopes.length===1 && scopes[0]===specialistIdentityScope &&
+  targets.length===1 && targets[0]===specialistTarget(projectId)
+}

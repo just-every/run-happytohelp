@@ -60,7 +60,7 @@ export default function WorkspacePages({ settings, pages = {} }) {
         title='Connected applications';
         if(recordId==='authorize') {
             const scopes=settings.delegationConsent?.request?.request?.scope;
-            title=scopes?.includes('support.drafts.prepare')?'Authorize draft preparation':'Connect to Slate';
+            title=scopes?.includes('support.drafts.prepare')?'Authorize draft preparation':scopes?.includes('support.drafts.write')?'Authorize reply drafting':'Connect to Slate';
         }
     }
     if(section==='github-settings')title='Workspace';

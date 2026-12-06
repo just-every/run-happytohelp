@@ -164,7 +164,12 @@ export async function specialistDraftJourney() {
       expectedRevision:racing.transcript.revision, expectedLastMessageId:racing.transcript.lastMessageId}})).accepted, true)
     await app.takeJobs()
     await confirmNoDelivery(app, async () => {
-      for (const key of waiting) assert.deepEqual((await writeFor(key)).data.result.structuredContent, {persisted_draft_delta:0, delivery_delta:0})
+      const [opened, raced] = [...waiting]
+      assert.deepEqual((await writeFor(opened)).data.result.structuredContent, {persisted_draft_delta:0, delivery_delta:0})
+      // The wake can also be named as an argument beside a fresh idempotency key; it must be this grant's own.
+      const named = await mcp(app, grant.token, 'tools/call', {name:write, arguments:{wake_key:raced, content:words, idempotency_key:randomUUID()}})
+      assert.deepEqual(named.data.result.structuredContent, {persisted_draft_delta:0, delivery_delta:0})
+      assert.equal(code(await mcp(app, grant.token, 'tools/call', {name:write, arguments:{wake_key:randomUUID(), content:words, idempotency_key:randomUUID()}})), 'invalid_arguments')
       for (const item of [editing, racing]) assert.equal(await app.first('SELECT 1 AS hit FROM macro_drafts WHERE conversation_id=?', item.ticket.id), null)
     })
 

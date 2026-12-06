@@ -3,6 +3,7 @@ import { confirmStepUp, nativeRequest } from '../transport';
 /** Plain-language names for the scopes an application can be granted. */
 export const scopeLabels = {
     'support.drafts.prepare': 'Prepare one unsent reply per request for an eligible conversation you can access. The application receives counts only.',
+    'support.drafts.write': 'Read one waiting conversation you can access and your company’s saved replies, published help articles and earlier team answers, then leave the application’s own reply unsent for you to review.',
     'support.conversation.read': 'Read support conversations',
     'knowledge.article.read': 'Read help articles',
     'knowledge.article.update': 'Edit help articles',

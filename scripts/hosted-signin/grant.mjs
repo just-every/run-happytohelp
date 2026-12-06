@@ -10,9 +10,15 @@ const refuse=message=>new SigninRefusal(message);
 const live="NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=p.id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)";
 const members=`SELECT m.project_id projectId,m.user_id userId,u.email email,m.role role FROM memberships m JOIN users u ON u.id=m.user_id JOIN projects p ON p.id=m.project_id WHERE ${live}`;
 
-/** The one existing owner or admin this selection names: `{project}` is that workspace's single owner, `{email}` a member's own address. */
-export async function memberFor(db,{project,email}){
- if(Boolean(project)===Boolean(email))throw refuse('Name exactly one of --project (a workspace id) or --email (a member address).');
+/** The one existing owner or admin this selection names: `{project}` is that workspace's single owner, `{email}` a member's own address,
+ * and neither the installation's single owner. */
+export async function memberFor(db,{project,email}={}){
+ if(project&&email)throw refuse('Name only one of --project (a workspace id) or --email (a member address).');
+ if(!project&&!email){
+  const rows=(await db.prepare(`${members} AND m.role='owner' ORDER BY m.project_id,m.user_id`).all()).results;
+  if(rows.length===1)return rows[0];
+  throw refuse(rows.length?`This installation has ${rows.length} workspace owners, so the command cannot choose one. Name one with --email or --project.`:'This installation has no workspace owner yet.');
+ }
  if(project){
   const rows=(await db.prepare(`${members} AND m.project_id=? AND m.role='owner' ORDER BY m.user_id`).bind(project).all()).results;
   if(rows.length===1)return rows[0];

@@ -1,4 +1,4 @@
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {cloudflare} from '@runeditrun/rer/modules/deploy-kit/provider';
 import {ownerTarget,readOwnerState,sameDeployment} from '@runeditrun/rer/modules/deploy-kit/owner';
@@ -8,6 +8,13 @@ import {SigninRefusal} from './grant.mjs';
 
 const refuse=message=>new SigninRefusal(message);
 const hexId=value=>/^[a-f0-9]{32}$/i.test(value);
+
+/** The one environment this checkout's deploy records name, for a command run without --environment. */
+export async function deployedEnvironment(root){
+ const names=(await readdir(join(root,'.rer','deploy')).catch(()=>[])).map(name=>/^([a-z][a-z0-9-]{0,39})\.json$/.exec(name)?.[1]).filter(Boolean).sort();
+ if(names.length===1)return names[0];
+ throw refuse(names.length?`This checkout deployed ${names.join(', ')}. Name one with --environment.`:'This checkout has no deployment record. Run it from the checkout that deployed it, or name --environment.');
+}
 
 /** The D1 database of the Worker this checkout deployed, and the application origin its links open.
  * Refuses unless the live Worker is still the one the checkout's deploy record names. */

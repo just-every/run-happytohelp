@@ -1,16 +1,10 @@
-# HappyToHelp 0.4.69
+# HappyToHelp 0.4.70
 
-An unanswered request stays eligible for a specialist’s unsent Inbox draft after an automatic away reply. A staff or AI reply ends that eligibility until the requester writes again.
+A granted support specialist can now write its own reply. The new installer job `support-specialist` (`happytohelp.specialist-drafts` revision 1 in `agent-contracts.json`) finds a conversation waiting on the team, reads it together with the company's saved replies, published knowledge pages and earlier team answers (with the earlier customer removed), and saves the specialist's words unchanged as an unsent reply for a person to review. HappyToHelp calls no model for this job and sends nothing. The existing `support-drafts` job and its fixed composer are unchanged.
 
-Hosted upgrades retain an existing private mail recipient policy binding. Fresh installations still use the declared public default when no override is supplied.
+### Upgrading from 0.4.69, 0.4.67 or the 0.4.68 prerelease
 
-The public source now includes `agent-contracts.json`, generated from the tool registry. Its `happytohelp.installer-drafts` revision 1 names the installer job, scope and work resource an installing agent uses to prepare unsent drafts, and Verify fails when it drifts.
-
-0.4.68 stayed a prerelease because a browser test lost its connection to the local test server before the application read the request. 0.4.69 carries the same application and upgrade steps as 0.4.68. Its browser journeys now send each held request on its own connection.
-
-### Upgrading from 0.4.67 or the 0.4.68 prerelease
-
-Back up the installation and verify an archive restore separately. Record the serving Worker, bindings and import setting. Keep the same D1, R2, encryption keys, saved settings, private deploy receipts and installer signer. Migration 355 is now recorded as a copy from Base. It keeps the filename and bytes already shipped in 0.4.67. This upgrade adds no migration.
+Back up the installation and verify an archive restore separately. Record the serving Worker, bindings and import setting. Keep the same D1, R2, encryption keys, saved settings, private deploy receipts and installer signer. Migration 355 is now recorded as a copy from Base. It keeps the filename and bytes already shipped in 0.4.67. Apply `363_specialist_draft_grants.sql` before the new Worker serves requests or the manager requests a `support-specialist` grant. It redefines one view and changes no rows.
 
 Use Node 22.20.0, pnpm 10.12.4 and the frozen dependencies, including rer 0.2.199. Review the source, dependencies and install scripts before granting access to deployment settings or provider credentials. A release signature authenticates the release. The installation operator grants that access.
 
@@ -29,6 +23,6 @@ RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --environment "$environme
 
 Check the existing owner, conversations and drafts, and confirm the import setting and binding types against the recorded installation. An override previously converted to a public binding is no longer available for inheritance.
 
-### Returning to 0.4.67
+### Returning to 0.4.69 or 0.4.67
 
-Hold the draft watcher under its pass lock and reconcile in-flight calls. Keep the installer signer, grant, pending keys and saved results together. Restore the recorded 0.4.67 Worker and bindings against the same D1 and R2 with the migration ledger intact. Check the native owner, conversation, saved draft and delivery count before resuming specialist writes.
+Revoke any `support-specialist` grant in Agents first. Unsent drafts it wrote stay in their reply boxes as ordinary drafts. Migration 363 can stay: an earlier Worker does not admit that job's grants or use its wake keys. Hold the draft watcher under its pass lock and reconcile in-flight calls. Keep the installer signer, grant, pending keys and saved results together. Restore the recorded 0.4.67 Worker and bindings against the same D1 and R2 with the migration ledger intact. Check the native owner, conversation, saved draft and delivery count before resuming specialist writes.

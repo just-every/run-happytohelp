@@ -9,7 +9,7 @@ import {readMacro} from '../macros/store'
 import {actionableRequest,draftReplySources,matchDraftReply,standaloneReply} from './draft-reply-match'
 import {clarificationFor,missingDetailSql} from './draft-clarification'
 
-interface WaitingTicket {
+export interface WaitingTicket {
  id:string
  contact_id:string
  brand_id:string|null
@@ -23,7 +23,7 @@ interface WaitingTicket {
 
 // Workspace notices leave the current request unanswered. Look behind a
 // notice by message revision, then check who authored the resulting turn.
-const eligibleTicket=`FROM conversations c
+export const eligibleTicket=`FROM conversations c
  JOIN messages latest ON latest.id=c.last_message_id AND latest.project_id=c.project_id AND latest.conversation_id=c.id
  JOIN messages m ON m.id=CASE WHEN latest.actor_role='system' THEN (
   SELECT prior.id FROM messages prior WHERE prior.project_id=c.project_id AND prior.conversation_id=c.id

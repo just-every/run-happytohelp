@@ -1,5 +1,6 @@
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {draftJobTool} from '../delegation/draft-job'
+import {specialistWriteTool} from '../delegation/specialist-job'
 import {noRequesterId} from '../../modules/customers/no-requester'
 import type {Env,Actor} from '../../platform/env'
 import {ToolRefusal,type Principal,type ClassAndFacts,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
@@ -83,7 +84,7 @@ export async function operationRead(env:Env,who:Who,id:string){
  if(!row)throw new ToolRefusal('not_found')
  if(row.target_type==='conversation'||row.target_type==='article')await selectedTarget(env,who,row.target_type==='article'?'articles':'conversations',row.target_id)
  // The sponsor's live access to the target applies too: its ticket scope, or its knowledge role and selection.
- if(row.target_type==='conversation'&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')} AND (?<>? OR ${contactAvailableSql()})`).bind(actor.projectId,row.target_id,actor.id,row.tool,draftJobTool).first())throw new ToolRefusal('not_found')
+ if(row.target_type==='conversation'&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')} AND (? NOT IN (?,?) OR ${contactAvailableSql()})`).bind(actor.projectId,row.target_id,actor.id,row.tool,draftJobTool,specialistWriteTool).first())throw new ToolRefusal('not_found')
  if(row.target_type==='article'){const access=await memberAccess(env.DB,actor.projectId,actor.id);if(!(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit'))||access.knowledgeArticleIds!==null&&!access.knowledgeArticleIds.includes(row.target_id))throw new ToolRefusal('not_found')}
  if(row.target_type!=='conversation'&&row.target_type!=='article'&&who.clientId?.startsWith('edition:'))throw new ToolRefusal('not_found')
  return {...row,approvers:JSON.parse(row.approvers_json),label:`${row.agent_name} for ${row.sponsor_name}`}

@@ -1,0 +1,97 @@
+import type {Env} from '../../platform/env'
+import {agentAccessGuard,agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
+import {draftOperationUri} from '../../modules/conversations/draft-operation'
+import {draftWake,observeDraft} from '../../modules/conversations/draft-work'
+import {specialistCandidates} from '../../modules/conversations/specialist-candidates'
+import {specialistContext} from '../../modules/conversations/specialist-context'
+import {writeSpecialistDraft} from '../../modules/conversations/specialist-draft'
+import {ToolRefusal,type ClassAndFacts,type ResourceDefinition,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {specialistContextTool,specialistJob,specialistResource,specialistScopes,specialistWriteTool} from '../delegation/specialist-job'
+import {draftAdmission} from './draft-admission'
+import {installerDraftAccess,isInstallerGrant} from './installer'
+import {actorFor} from './read'
+
+type Who=Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'|'ownerSponsorGuard'>
+const sensitive:ClassAndFacts[]=[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]
+const counts={type:'object',additionalProperties:false,required:['persisted_draft_delta','delivery_delta'],
+ properties:{persisted_draft_delta:{type:'integer',minimum:0,maximum:1},delivery_delta:{const:0}}}
+
+/** Only the installing agent's live support-specialist grant, through MCP, for its sponsor's workspace. */
+async function specialistAccess(env:Env,ctx:Who){
+ const actor=await actorFor(env,ctx,'conversations.reply')
+ if(!isInstallerGrant(ctx.clientId)||ctx.door!=='mcp'||ctx.consent)throw new ToolRefusal('insufficient_scope')
+ const grant=await installerDraftAccess(env,ctx,actor.projectId,specialistJob)
+ if(!grant)throw new ToolRefusal('insufficient_scope')
+ return {actor,grant}
+}
+
+/** The grant's own current wake and the conversation it still names as waiting. */
+async function selected(env:Env,ctx:Who,key:unknown){
+ const {actor,grant}=await specialistAccess(env,ctx)
+ const wake=await draftWake(env,typeof key==='string'?key:null,grant.grantId)
+ if(!wake?.current||!wake.conversation_id)throw new ToolRefusal('not_found')
+ for await(const {ticket} of specialistCandidates(env,actor,undefined,wake.conversation_id))return {actor,grant,wake,ticket}
+ throw new ToolRefusal('not_found')
+}
+
+export function specialistResourceDefinition(env:Env):ResourceDefinition{
+ return {
+  uriTemplate:specialistResource,name:'Waiting conversation for the support specialist',
+  localDiscoveryScope:specialistWriteTool,
+  mimeType:'application/json',classes:['standard'],classify:()=>[{class:'standard',facts:{measure:1}}],
+  async read(_uri,ctx){
+   if(!ctx.operationId||!specialistScopes.every(scope=>ctx.scopes.includes(scope)))return null
+   const {actor,grant}=await specialistAccess(env,{...ctx,door:'mcp'})
+   const member=await agentAccessGuard(env,actor,{...ctx,operationId:ctx.operationId},specialistWriteTool,'conversations.reply')
+   const guard=draftAdmission(member,grant,ctx.operationId,'observe')
+   return {json:await observeDraft(env,actor,guard,grant.grantId,specialistCandidates(env,actor))}
+  },
+ }
+}
+
+export function specialistTools(env:Env):ToolDefinition[]{
+ const context:ToolDefinition={
+  name:specialistContextTool,scope:specialistContextTool,title:'Read a waiting conversation and relevant company knowledge',
+  description:'For the wake key from happytohelp://specialist-drafts/next, return that conversation and the company knowledge most relevant to it: saved replies, published knowledge pages and earlier team answers with the asker removed.',
+  readOnly:true,untrusted:true,
+  inputSchema:{type:'object',properties:{wake_key:{type:'string',minLength:36,maxLength:36}},required:['wake_key'],additionalProperties:false},
+  outputSchema:{type:'object',additionalProperties:false,required:['company','conversation','knowledge'],properties:{
+   company:{type:'object'},conversation:{type:'object'},knowledge:{type:'object'}}},
+  classes:['standard','sensitive'],clauses:['CONVERSATION-001','KNOWLEDGE-001','IDENTITY-001'],
+  async classify(args,ctx){await selected(env,ctx,args.wake_key);return sensitive},
+  async target(args,ctx){const {ticket}=await selected(env,ctx,args.wake_key);return {kind:'conversation',id:ticket.id}},
+  async summary(){return {items:['Read one waiting conversation and the company knowledge relevant to it.']}},
+  async run(args,ctx){
+   const {actor,grant,ticket}=await selected(env,ctx,args.wake_key)
+   const member=await agentAccessGuard(env,actor,ctx,specialistContextTool,'conversations.reply')
+   const guard=draftAdmission(member,grant,ctx.operationId,'execute')
+   if(!await env.DB.prepare(guard.sql).bind(...guard.params).first())throw new ToolRefusal('authority_changed')
+   return {result:await specialistContext(env,actor,ticket)}
+  },
+ }
+ const write:ToolDefinition={
+  name:specialistWriteTool,scope:specialistWriteTool,title:'Leave your reply unsent for a person',
+  description:'Save your own words, unchanged, as the unsent reply in the conversation named by the wake key (pass it as the idempotency key). Nothing is sent. Return only the draft and delivery counts.',
+  readOnly:false,
+  inputSchema:{type:'object',properties:{content:{type:'string',minLength:1,maxLength:10000},
+   sources:{type:'array',items:{type:'string',minLength:1,maxLength:200},maxItems:10}},required:['content'],additionalProperties:false},
+  outputSchema:counts,classes:['standard','sensitive'],clauses:['CONVERSATION-001','IDENTITY-001'],
+  async classify(_args,ctx){await specialistAccess(env,ctx);return sensitive},
+  async summary(args){return {items:['Leave this reply unsent for a person to review:',String(args.content)]}},
+  async run(args,ctx){
+   const {actor,grant}=await specialistAccess(env,ctx)
+   const wake=await draftWake(env,ctx.idempotencyKey,grant.grantId)
+   if(!wake)throw new ToolRefusal('invalid_arguments')
+   if(typeof args.content!=='string'||!args.content.trim())throw new ToolRefusal('invalid_arguments')
+   const authority=await agentAuthority(env,actor,ctx,specialistWriteTool,'conversations.reply')
+   const native=authority[nativeAgentAuthority]
+   const {sql,params}=draftAdmission(native,grant,ctx.operationId,'execute')
+   const operation=await writeSpecialistDraft(env,actor,{[nativeAgentAuthority]:{...native,sql,params}},wake,args.content,
+    Array.isArray(args.sources)?args.sources.map(String):[])
+   if(!operation&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
+   if(operation)ctx.emit('draft.prepared',draftOperationUri(actor.projectId,operation))
+   return {result:{persisted_draft_delta:operation?1:0,delivery_delta:0}}
+  },
+ }
+ return [context,write]
+}

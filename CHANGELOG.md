@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.70 — 2026-12-06
+
+A granted support specialist can now write its own reply. The new installer job `support-specialist` (`happytohelp.specialist-drafts` revision 1 in `agent-contracts.json`) finds a conversation waiting on the team, reads it with the company's saved replies, published knowledge pages and earlier team answers (with the earlier customer removed), and saves the specialist's words unchanged as an unsent reply for a person to review. HappyToHelp calls no model for this job and sends nothing. The `support-drafts` job and its fixed composer are unchanged.
+
+### Upgrading from 0.4.69
+
+Follow the 0.4.68 steps below, and apply `363_specialist_draft_grants.sql` before the new Worker serves requests or the manager requests a `support-specialist` grant. It redefines one view and changes no rows.
+
+### Returning to 0.4.69
+
+Revoke any `support-specialist` grant in Agents, then follow the 0.4.68 put-back steps below. Migration 363 can stay. Unsent drafts the specialist wrote stay in their reply boxes as ordinary drafts.
+
 ## 0.4.69 — 2026-12-06
 
 0.4.68 stayed a prerelease because a browser test lost its connection to the local test server before the application read the request. 0.4.69 carries the same application and upgrade steps as 0.4.68. Its browser journeys now send each held request on its own connection.

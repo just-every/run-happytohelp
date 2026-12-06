@@ -8,6 +8,20 @@
       "installerJob": "support-drafts",
       "scope": "happytohelp.drafts.prepare",
       "resource": "happytohelp://draft-jobs/next"
+    },
+    {
+      "id": "happytohelp.specialist-drafts",
+      "revision": 1,
+      "installerJob": "support-specialist",
+      "scopes": [
+        "happytohelp.drafts.context",
+        "happytohelp.drafts.write"
+      ],
+      "resource": "happytohelp://specialist-drafts/next",
+      "tools": {
+        "context": "happytohelp.drafts.context",
+        "write": "happytohelp.drafts.write"
+      }
     }
   ]
 }

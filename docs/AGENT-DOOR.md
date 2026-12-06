@@ -194,3 +194,32 @@ Read `happytohelp://draft-jobs/next` and pass the returned wake key as the
 prepare call's idempotency key. A completed replay returns the original receipt.
 The workspace owner can list and revoke this grant in Agents. Keep the private
 installer key and retained bearer in the manager's own custody.
+
+### Installer-issued specialist drafts
+
+The same deployment also declares the installer job `support-specialist`, described
+in `agent-contracts.json` as `happytohelp.specialist-drafts` revision 1. Its grant
+holds exactly two MCP scopes: `happytohelp.drafts.context` and
+`happytohelp.drafts.write`. Identity reports the native scope `support.drafts.write`
+and the sole target `projects/<workspace>/specialist-drafts/next`. The specialist
+writes the reply itself through its own agent connection. HappyToHelp calls no
+model or provider for this job.
+
+1. Read `happytohelp://specialist-drafts/next`. It returns `{"pending":null}` or the
+   `source_utc` and `wake_key` of a conversation waiting on the team. A saved reply
+   does not have to match.
+2. Call `happytohelp.drafts.context` with `{"wake_key":"<wake key>"}`. It returns the
+   company name, the conversation's public turns and waiting question, and at most
+   five saved replies, three published knowledge pages and three earlier team
+   answers, ranked by the words of the question. Earlier answers come from other
+   conversations in the same workspace that the sponsor can see. They never name
+   the earlier customer or include their e-mail, phone number or ticket.
+3. Call `happytohelp.drafts.write` with `{"content":"<your reply>","sources":[...]}`
+   and the wake key as its `idempotency_key`. HappyToHelp saves the content
+   unchanged as the sponsor's unsent public reply. It returns
+   `persisted_draft_delta` and `delivery_delta` with the same execution receipt as
+   draft preparation. If a person opened the reply box, a draft exists or the
+   customer wrote again, it saves nothing and returns zero.
+
+Pause, Business Stop, revocation and the adopted policy apply as they do to
+draft preparation. Nothing is sent.

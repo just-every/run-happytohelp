@@ -2,8 +2,9 @@ import type {Context} from 'hono'
 import type {AppEnv} from '../../platform/env'
 import {INSTALLER_TOKEN,installerPrincipal} from '../../vendor/agent-base/modules/agent-door/installer-grants'
 import {happyDoorOptions} from '../agent-door'
-import {installerDraftAccess} from '../agent-door/installer'
+import {installerGrantAccess} from '../agent-door/installer'
 import {draftJobScope,draftJobTarget} from './draft-job'
+import {specialistIdentityScope,specialistJob,specialistTarget} from './specialist-job'
 import {fail,installation} from './common'
 
 export async function installerIdentity(c:Context<AppEnv>){
@@ -12,9 +13,11 @@ export async function installerIdentity(c:Context<AppEnv>){
  if(c.req.header('Cookie'))fail('DELEGATION_INVALID',401)
  const origin=new URL(String(c.env.APP_ORIGIN??c.req.url)).origin
  const principal=await installerPrincipal(happyDoorOptions(c.env,origin,true),token)
- const access=principal&&await installerDraftAccess(c.env,principal)
+ const access=principal&&await installerGrantAccess(c.env,principal)
  if(!principal||!access)fail('DELEGATION_INVALID',401)
  return c.json({protocol:'rer-delegation/1',provider:'happytohelp',installationId:installation(c.env),accountId:access.projectId,
   principalId:principal.person.id,label:principal.person.name,agentId:principal.agent.id,clientId:principal.clientId,
-  grantId:access.grantId,expiresAt:access.expiresAt,scopes:[draftJobScope],targets:[draftJobTarget(access.projectId)]})
+  grantId:access.grantId,expiresAt:access.expiresAt,
+  ...(access.job===specialistJob?{scopes:[specialistIdentityScope],targets:[specialistTarget(access.projectId)]}
+   :{scopes:[draftJobScope],targets:[draftJobTarget(access.projectId)]})})
 }

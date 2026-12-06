@@ -1,0 +1,123 @@
+import type {Actor,Env} from '../../platform/env'
+import {memberAccess} from '../access/gate'
+import {ticketScopeSql} from '../access/ticket-scope'
+import {writableConversationSql} from '../conversation-actions/merge-read'
+import {redactRepositoryContent} from '../integrations/repository'
+import {listMacros} from '../macros/store'
+import {livePortalContact} from '../portal/identity'
+import type {WaitingTicket} from './draft-candidates'
+
+const stopWords=new Set(('a about after again all also am an and any are as at be been but by can could did do does doing '+
+ 'for from get got had has have hello help hi how i if im in into is it its just me my need no not now of on or our out '+
+ 'please so some than thank thanks that the their them then there these they this to too up us was we were what when '+
+ 'where which who why will with would you your yours').split(' '))
+const limits={messages:30,messageText:4000,savedReplies:5,articles:3,articleText:4000,answers:3,answerText:1500,candidates:300}
+
+/** Topic words for ranking only. Light plural folding keeps "invoices" with "invoice". */
+export function topicTerms(text:string){
+ const words=text.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]
+ return new Set(words.filter(word=>word.length>=3&&!stopWords.has(word)).map(word=>word.length>4&&word.endsWith('s')&&!word.endsWith('ss')?word.slice(0,-1):word))
+}
+const overlap=(wanted:Set<string>,text:string)=>{let n=0;for(const term of topicTerms(text))if(wanted.has(term))n++;return n}
+const clip=(text:string,max:number)=>text.length>max?text.slice(0,max)+'…':text
+const iso=(at:number)=>new Date(at).toISOString()
+const escapeRegExp=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
+
+/** Earlier tickets are the company's private record: the specialist gets the
+ * team's words and the question they answered, never who asked. */
+function scrubEarlier(text:string,person:{name:string|null;email:string|null}){
+ // Contact details first, so a name inside an address cannot shield the rest of it.
+ let out=text.replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu,'[redacted]')
+ out=out.replace(/\+?\d[\d ().-]{6,}\d/g,match=>(match.match(/\d/g)?.length??0)>=9?'[redacted]':match)
+ out=out.replace(/\b\d{6,}\b/g,'[redacted]')
+ const names=[person.name,...(person.name??'').split(/\s+/),person.email,person.email?.split('@')[0]]
+  .filter((value):value is string=>typeof value==='string'&&value.trim().length>=3)
+  .sort((a,b)=>b.length-a.length)
+ for(const name of names)out=out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(name.trim())}(?![\\p{L}\\p{N}])`,'giu'),'[customer]')
+ return redactRepositoryContent(out)
+}
+
+async function transcript(env:Env,actor:Actor,conversationId:string){
+ const rows=(await env.DB.prepare(`SELECT actor_role,content,created_at FROM (SELECT actor_role,content,created_at,revision FROM messages
+  WHERE project_id=? AND conversation_id=? AND erased_at IS NULL AND actor_role<>'system' AND length(trim(content))>0
+  ORDER BY revision DESC LIMIT ?) ORDER BY revision`).bind(actor.projectId,conversationId,limits.messages)
+  .all<{actor_role:string;content:string;created_at:number}>()).results
+ return rows.map(row=>({from:row.actor_role==='contact'?'customer':'team',text:redactRepositoryContent(clip(row.content,limits.messageText)),at:iso(row.created_at)}))
+}
+
+async function savedReplies(env:Env,actor:Actor,wanted:Set<string>){
+ const ranked:{score:number;ref:string;title:string;content:string}[]=[]
+ for(let page=1;;page++){
+  const replies=await listMacros(env,actor,'',page,100)
+  for(const reply of replies.data){
+   if(reply.actions.reply_type==='note')continue
+   const score=2*overlap(wanted,reply.title)+overlap(wanted,reply.content)
+   if(score>0)ranked.push({score,ref:'saved_reply:'+reply.id,title:reply.title,content:redactRepositoryContent(String(reply.content))})
+  }
+  if(!replies.pagination.hasMore)break
+ }
+ return ranked.sort((a,b)=>b.score-a.score).slice(0,limits.savedReplies).map(({score:_score,...reply})=>reply)
+}
+
+async function articles(env:Env,actor:Actor,wanted:Set<string>){
+ const access=await memberAccess(env.DB,actor.projectId,actor.id)
+ if(!(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit')))return []
+ const rows=(await env.DB.prepare(`SELECT id,title,summary,content FROM knowledge_articles WHERE project_id=? AND status='published'
+  AND EXISTS(SELECT 1 FROM json_each(?) term WHERE instr(lower(title||' '||summary||' '||content),term.value)>0)
+  ORDER BY updated_at DESC LIMIT ?`).bind(actor.projectId,JSON.stringify([...wanted]),limits.candidates)
+  .all<{id:string;title:string;summary:string;content:string}>()).results
+ return rows.filter(row=>access.knowledgeArticleIds===null||access.knowledgeArticleIds.includes(row.id))
+  .map(row=>({row,score:3*overlap(wanted,row.title)+2*overlap(wanted,row.summary)+overlap(wanted,row.content)}))
+  .filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,limits.articles)
+  .map(({row})=>({ref:'article:'+row.id,title:row.title,summary:redactRepositoryContent(row.summary),content:redactRepositoryContent(clip(row.content,limits.articleText))}))
+}
+
+async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:Set<string>){
+ // A team reply and the customer turn just before it, in another conversation
+ // this sponsor may see. Erased, erasing, blocked or deleted customers, spam and
+ // merged-away conversations never contribute.
+ const rows=(await env.DB.prepare(`SELECT a.id,a.content AS answer,a.created_at,c.subject,ct.name,ct.email,
+   (SELECT q.content FROM messages q WHERE q.project_id=a.project_id AND q.conversation_id=a.conversation_id
+    AND q.actor_role='contact' AND q.erased_at IS NULL AND q.revision<a.revision ORDER BY q.revision DESC LIMIT 1) AS question
+  FROM messages a
+  JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
+  JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
+  WHERE a.project_id=? AND a.conversation_id<>? AND a.actor_role NOT IN ('contact','system','ai') AND a.erased_at IS NULL
+  AND length(trim(a.content))>0 AND ${writableConversationSql('c')} AND ${livePortalContact('ct')}
+  AND NOT EXISTS(SELECT 1 FROM move_in_conversations imported WHERE imported.conversation_id=c.id AND imported.project_id=c.project_id AND imported.source_state='spam')
+  AND ${ticketScopeSql('?','c','c.group_id',false)}
+  AND EXISTS(SELECT 1 FROM json_each(?) term WHERE instr(lower(c.subject||' '||a.content),term.value)>0)
+  ORDER BY a.created_at DESC LIMIT ?`).bind(actor.projectId,conversationId,actor.id,JSON.stringify([...wanted]),limits.candidates)
+  .all<{id:string;answer:string;created_at:number;subject:string|null;name:string|null;email:string|null;question:string|null}>()).results
+ const best=new Map<string,{score:number;row:typeof rows[number]}>()
+ for(const row of rows){
+  if(!row.question?.trim())continue
+  const asked=overlap(wanted,`${row.subject??''} ${row.question}`)
+  const score=2*asked+overlap(wanted,row.answer)
+  if(!asked||score<2)continue
+  const key=`${row.subject}\u0000${row.question}`
+  if((best.get(key)?.score??-1)<score)best.set(key,{score,row})
+ }
+ return [...best.values()].sort((a,b)=>b.score-a.score).slice(0,limits.answers).map(({row})=>({
+  // A chat's subject is often its first message; do not return it twice.
+  ref:'answer:'+row.id,subject:row.subject===row.question?'':scrubEarlier(row.subject??'',row),question:scrubEarlier(clip(row.question!,limits.answerText),row),
+  answer:scrubEarlier(clip(row.answer,limits.answerText),row),answered_at:iso(row.created_at),
+ }))
+}
+
+/** What a specialist needs to answer one waiting customer turn in the company's own words. */
+export async function specialistContext(env:Env,actor:Actor,ticket:WaitingTicket){
+ const [project,conversation]=await Promise.all([
+  env.DB.prepare('SELECT name FROM projects WHERE id=?').bind(actor.projectId).first<{name:string}>(),
+  env.DB.prepare('SELECT subject FROM conversations WHERE project_id=? AND id=?').bind(actor.projectId,ticket.id).first<{subject:string|null}>(),
+ ])
+ const wanted=topicTerms(`${conversation?.subject??''} ${ticket.content}`)
+ const [messages,replies,pages,answers]=await Promise.all([
+  transcript(env,actor,ticket.id),savedReplies(env,actor,wanted),articles(env,actor,wanted),earlierAnswers(env,actor,ticket.id,wanted),
+ ])
+ return {
+  company:{name:project?.name??''},
+  conversation:{subject:redactRepositoryContent(conversation?.subject??''),messages,question:redactRepositoryContent(clip(ticket.content,limits.messageText))},
+  knowledge:{saved_replies:replies,articles:pages,earlier_answers:answers},
+ }
+}

@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import type {PeopleAdapter,Principal} from '../../vendor/agent-base/modules/agent-door/index'
-import {installerDraftAccess,isInstallerGrant} from './installer'
+import {installerGrantAccess,isInstallerGrant} from './installer'
 import {installerPerson} from './installer-owner'
 
 export function approvalPeople(env:Env,people:PeopleAdapter,request:Request,approvalId:string):PeopleAdapter{
@@ -15,7 +15,8 @@ export function approvalPeople(env:Env,people:PeopleAdapter,request:Request,appr
   const approver=await people.session(request)
   if(!approver?.active)return null
   if(id!==principal.person.id)return id===approver.id?approver:people.person(id)
-  if(!await installerDraftAccess(env,principal))return null
+  // Either declared job's live grant; each tool re-checks its own job when it runs.
+  if(!await installerGrantAccess(env,principal))return null
   return id===approver.id?approver:installerPerson(env,id)
  }}
 }

@@ -59,7 +59,7 @@ export async function specialistApprovalPrivacyJourney() {
     const management = `/api/management/projects/${project}`
     await paired.bind(app)
     await paired.adopt(app, {...autonomousPolicy(), rules:rules('autonomous')})
-    await native(`/api/knowledge/${project}/articles`, {body:{id:'orchid.invoice.v1', title:'Get a copy of an invoice', summary:'Where invoice copies are kept.',
+    await native(`/api/knowledge/${project}/articles`, {body:{id:'orchid.invoice.v1', slug:'orchid-invoice', title:'Get a copy of an invoice', summary:'Where invoice copies are kept.',
       content:'Invoices are under Settings, then Documents. Choose the month and select Save as PDF.', status:'published'}})
     await native(`/api/dashboard/projects/${project}/macros`, {headers:{'Idempotency-Key':randomUUID()}, body:{title:'Invoice copy', content:'You can download any invoice copy yourself; the steps are in our help center.', scope:{visibility:'shared'}}})
     const {widgetKey} = await native(`${management}/widget-settings`)

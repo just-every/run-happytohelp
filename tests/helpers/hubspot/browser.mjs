@@ -1,3 +1,4 @@
+import {browserRequest} from "../../journeys/kit/browser-request.mjs"
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {randomBytes} from 'node:crypto';
@@ -42,7 +43,7 @@ export async function hubspotBrowser({browser, directory}) {
         const page = await context.newPage(); page.setDefaultTimeout(20000);
         const base = `/api/management/projects/${owner.projectId}`;
         const api = async (path, body, method = body === undefined ? 'GET' : 'POST') => {
-            const response = await context.request.fetch(runtime.origin + path, {method, ...(body === undefined ? {} : {data: body})});
+            const response = await browserRequest(context,'fetch',runtime.origin + path, {method, ...(body === undefined ? {} : {data: body})});
             assert.ok(response.ok(), `${method} ${path}: ${response.status()} ${await response.text()}`); return response.json();
         };
         const contact = (await api(base + '/contacts', {name: 'Maya Patel', email: provider.email})).data;
@@ -132,7 +133,7 @@ export async function hubspotBrowser({browser, directory}) {
         const operatorPage = await operatorContext.newPage(); operatorPage.setDefaultTimeout(20000);
         const operatorPanel = () => operatorPage.getByRole('region', {name: 'HubSpot context', exact: true});
         const operatorGet = async path => {
-            const response = await operatorContext.request.get(runtime.origin + path);
+            const response = await browserRequest(operatorContext,'get',runtime.origin + path);
             assert.equal(response.status(), 200); return response.json();
         };
         const ticketCrm = `${base}/conversations/${ticket.id}/crm`, contactCrm = `${base}/crm/hubspot/contacts/${contact.id}`;
@@ -344,16 +345,16 @@ export async function hubspotBrowser({browser, directory}) {
         await operatorState('unmapped');
         const requestsBeforeRefusals = providerRequests;
         for (const [path, method, data] of [[contactCrm + '/refresh', 'POST', {}], [ticketCrm + '/refresh', 'POST', {}], [contactCrm, 'PUT', {source_contact_id: '11'}], [contactCrm, 'DELETE'], [base + '/crm/hubspot', 'PUT', {}], [base + '/crm/hubspot', 'DELETE']]) {
-            const response = await operatorContext.request.fetch(runtime.origin + path, {method, ...(data === undefined ? {} : {data})});
+            const response = await browserRequest(operatorContext,'fetch',runtime.origin + path, {method, ...(data === undefined ? {} : {data})});
             assert.equal(response.status(), 403);
         }
         await runtime.execute(`UPDATE project_roles SET ticket_scope_json='{"groupIds":[],"includeUngrouped":false}' WHERE project_id='${owner.projectId}' AND id='${roleId}'`);
-        for (const path of [contactCrm, ticketCrm]) assert.equal((await operatorContext.request.get(runtime.origin + path)).status(), 404);
+        for (const path of [contactCrm, ticketCrm]) assert.equal((await browserRequest(operatorContext,'get',runtime.origin + path)).status(), 404);
         await operatorPanel().getByRole('button', {name: 'Check CRM status', exact: true}).click();
         await operatorPanel().waitFor({state: 'detached'});
         assert.equal(await operatorPanel().getByText('Priority response', {exact: true}).count(), 0);
         await api(`${base}/roles/${roleId}`, {...role, permissions: []}, 'PUT');
-        for (const path of [contactCrm, ticketCrm]) assert.equal((await operatorContext.request.get(runtime.origin + path)).status(), 403);
+        for (const path of [contactCrm, ticketCrm]) assert.equal((await browserRequest(operatorContext,'get',runtime.origin + path)).status(), 403);
         assert.equal(providerRequests, requestsBeforeRefusals);
         console.log('PROBE CRM-001 5: built operator fresh/stale/unmapped panels -> one localized Last refreshed value, matching owner; existing source disclosure, reply draft and six write refusals retained');
         await operatorContext.close(); operatorContext = null;

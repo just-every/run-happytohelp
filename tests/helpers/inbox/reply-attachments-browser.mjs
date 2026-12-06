@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
 
@@ -39,7 +40,7 @@ export async function replyAttachmentsBrowser({page,projectId,conversationId,evi
  for(const file of [retained,replacement]){
   const link=page.locator('.chat-body').getByRole('link',{name:file.name,exact:true})
   await link.waitFor()
-  const bytes=await page.request.get(new URL(await link.getAttribute('href'),page.url()).href)
+  const bytes=await browserRequest(page.context(),'get',new URL(await link.getAttribute('href'),page.url()).href)
   assert.equal(bytes.status(),200)
   assert.deepEqual(await bytes.body(),file.buffer,'sent attachment retains its exact bytes after reload')
  }

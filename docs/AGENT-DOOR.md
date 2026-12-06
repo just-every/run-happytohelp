@@ -211,12 +211,16 @@ model or provider for this job.
 2. Call `happytohelp.drafts.context` with `{"wake_key":"<wake key>"}`. It returns the
    company name, the conversation's public turns and waiting question, and at most
    five saved replies, three published knowledge pages and three earlier team
-   answers, ranked by the words of the question. Earlier answers come from other
-   conversations in the same workspace that the sponsor can see. They never name
-   the earlier customer or include their e-mail, phone number or ticket.
+   answers, ranked by the words of the question. Autonomous reads can include
+   redacted earlier answers from other conversations the sponsor can see in the
+   workspace. When company policy requires approval, the stored result and the
+   result collected by the caller both contain `knowledge.earlier_answers: []`.
 3. Call `happytohelp.drafts.write` with `{"content":"<your reply>","sources":[...]}`
    and the wake key as its `idempotency_key`, or as `wake_key` beside a fresh
-   `idempotency_key`. HappyToHelp saves the content
+   `idempotency_key`. The optional `sources` array holds up to ten caller-supplied
+   references. Copy the `ref` of each source used from the context. HappyToHelp
+   validates the form `^(saved_reply|article|answer):[A-Za-z0-9_-]{1,100}$`.
+   The references record the caller's attribution. HappyToHelp saves the content
    unchanged as the sponsor's unsent public reply. It returns
    `persisted_draft_delta` and `delivery_delta` with the same execution receipt as
    draft preparation. If a person opened the reply box, a draft exists or the
@@ -229,3 +233,5 @@ A registered connected application can hold the same job through native consent
 by requesting the single permission `support.drafts.write` for
 `projects/<workspace-id>/specialist-drafts/next`. The sponsor must have permission
 to reply. Its grant bearer reads the same resource and calls the same two tools.
+Both grant paths receive the tool's draft and delivery counts. The installer
+bearer also receives the `Rer-Execution-Receipt` header.

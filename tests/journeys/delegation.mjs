@@ -54,4 +54,4 @@ test('the support agent door binds Business ids to native people, preserves scop
 
 test('the installer prepares its exact workspace draft once and loses access on revocation', installerDraftJourney)
 test('the specialist reads the waiting conversation and company knowledge, and its own words stay unsent for a person', specialistDraftJourney)
-test('an approved specialist read keeps its conversation and company knowledge but no other customer\'s earlier answer, in what the agent gets or anything stored, through that customer\'s erasure', specialistApprovalPrivacyJourney)
+test('an approved specialist read stays private through erasure and an approved write leaves exactly one attributed, unsent Inbox draft', specialistApprovalPrivacyJourney)

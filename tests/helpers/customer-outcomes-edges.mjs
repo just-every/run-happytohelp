@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {startApp} from '../journeys/kit/app.mjs'
@@ -99,13 +100,13 @@ export async function customerScreenOutcomes(){
   context=await browser.newContext({viewport:{width:1440,height:1000}})
   await context.addCookies([{name:'h2h_session',value:owner.token,url:runtime.origin}])
   const api=async(path,body,method=body===undefined?'GET':'POST')=>{
-   const result=await context.request.fetch(runtime.origin+path,{method,...(body===undefined?{}:{data:body})})
+   const result=await browserRequest(context,'fetch',runtime.origin+path,{method,...(body===undefined?{}:{data:body})})
    assert.ok(result.ok(),method+' '+path+': '+result.status());return result.json()
   }
   await api(B+'/availability',{is_presence_away_enabled:false},'PUT')
   const settings=await api(B+'/widget-settings')
   const signed=async(name,email)=>{
-   const result=await context.request.post(runtime.origin+'/api/identity/widget/session',{data:{widgetKey:settings.widgetKey,name,identifier:email,email,contact_hash:createHmac('sha256',settings.verificationSecret).update(email).digest('hex')},headers:{Origin:runtime.origin}})
+   const result=await browserRequest(context,'post',runtime.origin+'/api/identity/widget/session',{data:{widgetKey:settings.widgetKey,name,identifier:email,email,contact_hash:createHmac('sha256',settings.verificationSecret).update(email).digest('hex')},headers:{Origin:runtime.origin}})
    assert.equal(result.status(),201);return result.json()
   }
   const primary=await signed('Avery Customer','avery-screen@example.test'),alternate=await signed('Avery alternate','alternate-screen@example.test')

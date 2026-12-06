@@ -74,7 +74,7 @@ export function specialistTools(env:Env):ToolDefinition[]{
   description:'Save your own words, unchanged, as the unsent reply in the conversation named by the wake key (as wake_key, or as the idempotency key). Nothing is sent. Return only the draft and delivery counts.',
   readOnly:false,
   inputSchema:{type:'object',properties:{wake_key:{type:'string',minLength:1,maxLength:100},content:{type:'string',minLength:1,maxLength:10000},
-   sources:{type:'array',items:{type:'string',minLength:1,maxLength:200},maxItems:10}},required:['content'],additionalProperties:false},
+   sources:{type:'array',items:{type:'string',pattern:'^(saved_reply|article|answer):[A-Za-z0-9_-]{1,100}$'},maxItems:10}},required:['content'],additionalProperties:false},
   outputSchema:counts,classes:['standard','sensitive'],clauses:['CONVERSATION-001','IDENTITY-001'],
   async classify(_args,ctx){await specialistAccess(env,ctx);return sensitive},
   async summary(args){return {items:['Leave this reply unsent for a person to review:',String(args.content)]}},

@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -187,7 +188,7 @@ export async function publicDocsJourney({page,origin,shot,repository}){
  if(bytes>160*1024)console.log('PUBLIC_FINDING PUBLIC-005: operations raw HTML exceeds the retained 160 KB budget; no page changed; Gap remains open')
  const bodyText=await page.locator('.docs-prose > p').first().innerText()
  for(const entry of await page.locator('script[type="module"][src]').all()){
-  const url=new URL(await entry.getAttribute('src'),origin),code=await (await page.request.get(url.href)).text()
+  const url=new URL(await entry.getAttribute('src'),origin),code=await (await browserRequest(page.context(),'get',url.href)).text()
   assert.ok(!code.includes(bodyText),'page body is absent from the client entry')
  }
  assert.equal(await page.getByRole('banner').count(),1);assert.equal(await page.getByRole('main').count(),1);assert.equal(await page.getByRole('contentinfo').count(),1)

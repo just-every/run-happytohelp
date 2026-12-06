@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import {developerHandoffFlow} from './developer-handoff.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
@@ -71,7 +72,7 @@ export const mergePickerBrowser=()=>withWorkspace('merge',async({runtime,fixture
  const {projectId,base,api,tickets}=fixture,first=tickets[0],second=tickets[1]
  await api(`${base}/conversations/${first.id}/notes`,{content:'Synthetic private source note'})
  const foreign=await runtime.seedTenant({name:'Synthetic hidden merge',email:'synthetic-merge-other@example.test'})
- const foreignCall=async(path,body,method='POST')=>{const response=await context.request.fetch(runtime.origin+path,{method,headers:{Authorization:'Bearer '+foreign.token},data:body});assert.ok(response.ok());return response.json()}
+ const foreignCall=async(path,body,method='POST')=>{const response=await browserRequest(context,'fetch',runtime.origin+path,{method,headers:{Authorization:'Bearer '+foreign.token},data:body});assert.ok(response.ok());return response.json()}
  const foreignContact=(await foreignCall(`/api/management/projects/${foreign.projectId}/contacts`,{name:'Dana Whitfield',email:'synthetic-foreign-requester@example.test'})).data
  const foreignTicket=await foreignCall('/api/conversations',{projectId:foreign.projectId,contactId:foreignContact.id})
  await foreignCall(`/api/dashboard/projects/${foreign.projectId}/conversations/${foreignTicket.id}/ticket`,{subject:second.subject},'PATCH')
@@ -81,7 +82,7 @@ export const mergePickerBrowser=()=>withWorkspace('merge',async({runtime,fixture
  await query.fill('delivery address');await dialog.getByRole('button',{name:'Search tickets',exact:true}).click()
  const option=dialog.getByRole('radio',{name:new RegExp(second.subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))});await option.waitFor();await option.check()
  await query.fill('Dana Whitfield');await dialog.getByRole('button',{name:'Search tickets',exact:true}).click();await option.waitFor()
- const response=await context.request.get(runtime.origin+`/api/dashboard/projects/${projectId}/ticket-merge-search?q=Dana`),found=await response.json()
+ const response=await browserRequest(context,'get',runtime.origin+`/api/dashboard/projects/${projectId}/ticket-merge-search?q=Dana`),found=await response.json()
  assert.ok(found.data.some(item=>item.id===second.id)&&!found.data.some(item=>item.id===foreignTicket.id))
  await dialog.getByLabel('Surviving ticket',{exact:true}).selectOption(second.id)
  await dialog.getByRole('button',{name:'Preview merge',exact:true}).click();await dialog.getByText('No customer notification is sent.',{exact:false}).waitFor()
@@ -102,14 +103,14 @@ export async function missingProviderProcedureBrowser(){
    await page.goto(runtime.origin+`/projects/${owner.projectId}/procedures`)
    await page.getByLabel('Procedure key',{exact:true}).fill('exchange');await page.getByLabel('Maximum simulation cost (USD)',{exact:true}).fill('0.10')
    await page.getByRole('button',{name:'Save immutable version',exact:true}).click();await page.getByRole('button',{name:'exchange · Version 1',exact:true}).click();await page.getByRole('button',{name:'Run synthetic simulation',exact:true}).click()
-   const root=`/api/projects/${owner.projectId}/procedures`,versions=(await (await context.request.get(runtime.origin+root)).json()).versions;let run
-   for(let n=0;n<60;n++){run=(await (await context.request.get(runtime.origin+`${root}/exchange/versions/${versions[0].id}/simulations`)).json()).runs[0];if(run?.status==='blocked')break;await page.waitForTimeout(500)}
+   const root=`/api/projects/${owner.projectId}/procedures`,versions=(await (await browserRequest(context,'get',runtime.origin+root)).json()).versions;let run
+   for(let n=0;n<60;n++){run=(await (await browserRequest(context,'get',runtime.origin+`${root}/exchange/versions/${versions[0].id}/simulations`)).json()).runs[0];if(run?.status==='blocked')break;await page.waitForTimeout(500)}
    assert.equal(run.status,'blocked')
    await page.getByRole('button',{name:'Refresh receipts',exact:true}).click();await page.getByRole('button',{name:'Inspect cases',exact:true}).click()
    const receipt=page.getByLabel('Simulation receipt');await receipt.getByText('Not run',{exact:true}).first().waitFor()
    assert.equal(await receipt.getByText('Not run',{exact:true}).count(),4);assert.doesNotMatch(await receipt.innerText(),/uncertain|replayed automatically/)
    await developerHandoffFlow(page,receipt.locator('.developer-handoff'));await receipt.getByRole('link',{name:'AI settings',exact:true}).waitFor()
-   const details=(await (await context.request.get(runtime.origin+`/api/training/projects/${owner.projectId}/runs/${run.id}`)).json()).data
+   const details=(await (await browserRequest(context,'get',runtime.origin+`/api/training/projects/${owner.projectId}/runs/${run.id}`)).json()).data
    assert.equal(details.reserved_cost,0);assert.equal(details.spent_cost,0);assert.ok(details.cases.every(item=>!item.attempt_id&&!item.started_at&&!item.provider_rounds.length))
    await auditPage(page)
    for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await receipt.scrollIntoViewIfNeeded();await page.screenshot({path:shot(`simulation-blocked-${width}.png`)})}

@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -7,7 +8,7 @@ export async function magicSignIn({runtime,browser,origin,tenant,shot}){
  const context=await browser.newContext({viewport:viewports.desktop}),page=await context.newPage()
  page.setDefaultTimeout(20000)
  const destination=`/projects/${tenant.projectId}/contacts?visitors=show`
- const protectedDocument=await context.request.get(origin+destination,{maxRedirects:0})
+ const protectedDocument=await browserRequest(context,'get',origin+destination,{maxRedirects:0})
  assert.equal(protectedDocument.status(),307)
  const login=new URL(protectedDocument.headers().location,origin)
  assert.equal(login.pathname,'/login')
@@ -32,21 +33,21 @@ export async function magicSignIn({runtime,browser,origin,tenant,shot}){
   else await new Promise(done=>setTimeout(done,100))
  }
  assert.ok(link,'the owner receives the actual single-use sign-in link')
- assert.equal((await context.request.get(link)).status(),200)
- assert.equal((await context.request.get(origin+'/api/identity/session')).status(),401,'scanner GET creates no session')
+ assert.equal((await browserRequest(context,'get',link)).status(),200)
+ assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),401,'scanner GET creates no session')
  await page.goto(link)
  await page.getByRole('button',{name:'Sign in',exact:true}).waitFor()
- assert.equal((await context.request.get(origin+'/api/identity/session')).status(),401,'opening the link does not consume it')
+ assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),401,'opening the link does not consume it')
  await page.getByRole('button',{name:'Sign in',exact:true}).click()
  await page.waitForURL(url=>url.pathname+url.search===destination)
- assert.equal((await context.request.get(origin+'/api/identity/session')).status(),200)
+ assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),200)
  await auditPage(page,shot('magic-signed-in.png'))
  const replay=await browser.newContext({viewport:viewports.desktop})
  try{
   const repeated=await replay.newPage();await repeated.goto(link)
   await repeated.getByRole('button',{name:'Sign in',exact:true}).click()
   await repeated.getByRole('alert').filter({hasText:'invalid, expired or already used'}).waitFor()
-  assert.equal((await replay.request.get(origin+'/api/identity/session')).status(),401)
+  assert.equal((await browserRequest(replay,'get',origin+'/api/identity/session')).status(),401)
  }finally{await replay.close()}
  return page
 }
@@ -73,7 +74,7 @@ export async function invitationJoinBrowser(browser){
   }
  }
  try{
-  const ownerResponse=await context.request.post(origin+'/api/identity/bootstrap',{data:{email:'synthetic-d20-owner@example.test',password:'synthetic-d20-owner-password',name:'ChargeDesk',ownerName:'Your owner',allowedOrigin:origin}})
+  const ownerResponse=await browserRequest(context,'post',origin+'/api/identity/bootstrap',{data:{email:'synthetic-d20-owner@example.test',password:'synthetic-d20-owner-password',name:'ChargeDesk',ownerName:'Your owner',allowedOrigin:origin}})
   assert.equal(ownerResponse.status(),201)
   const owner=await ownerResponse.json()
   // Use a separate request context for owner authority; the teammate's browser starts signed out.
@@ -83,26 +84,26 @@ export async function invitationJoinBrowser(browser){
   const link=(await invitation.json()).data.invitationUrl
   await page.goto(link)
   await page.getByRole('button',{name:'Create account and join',exact:true}).waitFor()
-  assert.equal((await context.request.get(origin+'/api/identity/session')).status(),401,'reading the invitation does not sign in')
+  assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),401,'reading the invitation does not sign in')
   await page.getByLabel('Your name',{exact:true}).fill('Your teammate')
   await page.getByLabel('Password',{exact:true}).fill('synthetic-d20-teammate-password')
   await capture('accept-invitation')
   await page.getByRole('button',{name:'Create account and join',exact:true}).click()
   await page.waitForURL(url=>url.pathname===`/projects/${owner.projectId}/conversations`)
   await page.getByRole('button',{name:'Account menu',exact:true}).waitFor()
-  const actor=await context.request.get(origin+'/api/identity/session');assert.equal(actor.status(),200)
+  const actor=await browserRequest(context,'get',origin+'/api/identity/session');assert.equal(actor.status(),200)
   const joined=await actor.json();assert.equal(joined.projectId,owner.projectId);assert.equal(joined.role,'operator');assert.notEqual(joined.id,owner.userId)
-  assert.equal((await context.request.get(origin+'/api/conversations')).status(),200,'the new session reads the inbox')
+  assert.equal((await browserRequest(context,'get',origin+'/api/conversations')).status(),200,'the new session reads the inbox')
   await capture('inbox-after-password')
   // Sign out through the actual teammate menu, then inspect the ordinary sign-in doors.
   await page.getByRole('button',{name:'Account menu',exact:true}).click()
   await page.getByRole('button',{name:'Sign out',exact:true}).click()
   await page.waitForURL(url=>url.pathname==='/login')
-  assert.equal((await context.request.get(origin+'/api/identity/session')).status(),401)
-  assert.equal((await context.request.get(origin+'/api/identity/sign-in-options')).status(),200)
-  const auth=await (await context.request.get(origin+'/api/identity/auth-options')).json()
+  assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),401)
+  assert.equal((await browserRequest(context,'get',origin+'/api/identity/sign-in-options')).status(),200)
+  const auth=await (await browserRequest(context,'get',origin+'/api/identity/auth-options')).json()
   assert.notEqual(auth.localOwnerEntry,true,'the teammate has no local-owner custody')
-  const mail=await (await context.request.get(origin+'/api/identity/sign-in-options')).json()
+  const mail=await (await browserRequest(context,'get',origin+'/api/identity/sign-in-options')).json()
   assert.equal(mail.mailMode,'local','the proof reproduces the local trial where the misleading message appeared')
   await page.getByLabel('Email',{exact:true}).fill('synthetic-d20-teammate@example.test')
   await capture('teammate-sign-in')
@@ -116,9 +117,9 @@ export async function invitationJoinBrowser(browser){
   await page.getByRole('link',{name:'Use your password',exact:true}).waitFor()
   await capture('teammate-email-sign-in')
   // Returning to the invitation in a signed-out browser cannot grant a second session.
-  const reused=await context.request.post(origin+'/api/identity/accept-token',{data:{token:new URL(link).searchParams.get('token'),name:'Your teammate',password:'synthetic-d20-teammate-password'}})
+  const reused=await browserRequest(context,'post',origin+'/api/identity/accept-token',{data:{token:new URL(link).searchParams.get('token'),name:'Your teammate',password:'synthetic-d20-teammate-password'}})
   assert.equal(reused.status(),400);assert.equal(reused.headers()['set-cookie'],undefined)
-  assert.equal((await context.request.get(origin+'/api/identity/session')).status(),401)
+  assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),401)
   const fallbackEmail='synthetic-d20-fallback@example.test',fallbackPassword='synthetic-d20-fallback-password'
   const fallbackInvite=await fetch(origin+`/api/management/projects/${owner.projectId}/agents`,{method:'POST',headers:{Authorization:'Bearer '+owner.token,'Content-Type':'application/json'},body:JSON.stringify({email:fallbackEmail,role:'operator'})})
   assert.equal(fallbackInvite.status,201)
@@ -135,7 +136,7 @@ export async function invitationJoinBrowser(browser){
   const result=await accepted.json()
   assert.equal(result.accepted,true)
   assert.equal(result.loginRequired,true)
-  assert.equal((await context.request.get(origin+'/api/identity/session')).status(),401)
+  assert.equal((await browserRequest(context,'get',origin+'/api/identity/session')).status(),401)
   await runtime.execute('DROP TRIGGER test_invite_session_refusal')
   await page.getByRole('link',{name:'Sign in',exact:true}).click()
   await page.waitForURL(url=>url.pathname==='/login')
@@ -144,7 +145,7 @@ export async function invitationJoinBrowser(browser){
   await page.getByLabel('Password',{exact:true}).fill(fallbackPassword)
   await page.getByRole('button',{name:'Login',exact:true}).click()
   await page.waitForURL(url=>url.pathname===`/projects/${owner.projectId}/conversations`)
-  assert.equal((await context.request.get(origin+'/api/conversations')).status(),200)
+  assert.equal((await browserRequest(context,'get',origin+'/api/conversations')).status(),200)
   assert.deepEqual(errors,[]);passed=true
  }finally{await context.close();await runtime.close(passed)}
 }

@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import {mailboxHistoryBrowser} from './history-browser.mjs'
 import assert from 'node:assert/strict'
 import {developerHandoffFlow} from '../developer-handoff.mjs'
@@ -10,12 +11,12 @@ export async function localEmailSetupBrowser(){
  try{
   const context=await browser.newContext({viewport:{width:1440,height:900}}),page=await context.newPage()
   page.setDefaultTimeout(25000)
-  const response=await context.request.post(runtime.origin+'/api/identity/bootstrap',{data:{name:'Local email trial',email:'synthetic-happytohelp-email@example.test',password:'synthetic-happytohelp-email-password',allowedOrigin:runtime.origin}})
+  const response=await browserRequest(context,'post',runtime.origin+'/api/identity/bootstrap',{data:{name:'Local email trial',email:'synthetic-happytohelp-email@example.test',password:'synthetic-happytohelp-email-password',allowedOrigin:runtime.origin}})
   assert.equal(response.status(),201)
   const owner=await response.json()
   assert.equal(owner.welcomeEmail,'suppressed')
   const settings=`${runtime.origin}/api/management/projects/${owner.projectId}/email-settings`
-  assert.equal((await context.request.put(settings,{data:{from_name:'Local email trial',from_address:'support@localhost.test',inbound_address:'support@localhost.test',is_enabled:true}})).status(),200)
+  assert.equal((await browserRequest(context,'put',settings,{data:{from_name:'Local email trial',from_address:'support@localhost.test',inbound_address:'support@localhost.test',is_enabled:true}})).status(),200)
   await page.goto(`${runtime.origin}/projects/${owner.projectId}/email-settings`)
   await page.locator('[data-receiving="local"]').waitFor()
   const trialAddress=await page.getByLabel('Receiving address',{exact:true}).inputValue(),guide=page.locator('[data-guide="receiving"]')
@@ -24,7 +25,7 @@ export async function localEmailSetupBrowser(){
   assert.ok(!(await guide.innerText()).includes(trialAddress.split('@')[1]),'the reserved trial domain is never offered as a routing target')
   await guide.getByRole('link').click()
   assert.equal(new URL(page.url()).pathname.startsWith('/docs/'),true,'the local guide opens on-site hosted setup instructions')
-  assert.equal((await context.request.get(page.url())).status(),200,'hosted setup documentation is available')
+  assert.equal((await browserRequest(context,'get',page.url())).status(),200,'hosted setup documentation is available')
   await page.goto(`${runtime.origin}/projects/${owner.projectId}/email-settings`)
   await page.getByRole('button',{name:'Add mailbox',exact:true}).click()
   await page.getByLabel('Connection',{exact:true}).selectOption('gmail')

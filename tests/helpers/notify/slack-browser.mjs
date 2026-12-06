@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -7,7 +8,7 @@ import {auditPage,viewports} from '../../journeys/kit/browser.mjs'
 // the affected screens also captured at 390. Real routes and state; only Slack's edge is faked.
 export async function slackSettingsBrowser({page,runtime,origin,tenant,shot}){
  const api=`${origin}/api/management/projects/${tenant.projectId}`,P=`${origin}/projects/${tenant.projectId}`
- const request=page.context().request
+ const context=page.context()
  const slackCode=async()=>{
   const deadline=Date.now()+10000
   while(Date.now()<deadline){
@@ -20,7 +21,7 @@ export async function slackSettingsBrowser({page,runtime,origin,tenant,shot}){
  }
  const both=async name=>{await auditPage(page,shot(`${name}-1440.png`));await page.setViewportSize(viewports.mobile);await auditPage(page,shot(`${name}-390.png`));await page.setViewportSize(viewports.desktop)}
  // The existing Slack connection (Connections owns its creation).
- const connection=await request.post(api+'/connections/slack',{data:{name:'Support Slack',mode:'bot',token:'xoxb-example',channel:'C0BROWSER1'}})
+ const connection=await browserRequest(context,'post',api+'/connections/slack',{data:{name:'Support Slack',mode:'bot',token:'xoxb-example',channel:'C0BROWSER1'}})
  assert.equal(connection.status(),201,await connection.text())
  // Off by default and visibly unavailable to the teammate.
  await page.goto(`${origin}/users/profile`)
@@ -57,7 +58,7 @@ export async function slackSettingsBrowser({page,runtime,origin,tenant,shot}){
  assert.equal(await page.getByLabel('A teammate mentioned you in a ticket.',{exact:true}).isChecked(),true)
  assert.equal(await page.getByLabel('A teammate assigned a support ticket to you.',{exact:true}).isChecked(),false)
  await both('slack-linked')
- const own=await (await request.get(`${api}/teammate-slack/outcomes`)).json()
+ const own=await (await browserRequest(context,'get',`${api}/teammate-slack/outcomes`)).json()
  assert.deepEqual(own.data,[],'no notice has been sent to this teammate yet')
  await page.getByRole('button',{name:'Unlink',exact:true}).click()
  await page.getByLabel('Your Slack member ID',{exact:true}).waitFor()

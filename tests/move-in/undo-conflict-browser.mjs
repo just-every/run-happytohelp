@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 
 export async function undoInspectedRepeat({page,origin,project,shot}){
@@ -69,7 +70,7 @@ export async function undoInspectedRepeat({page,origin,project,shot}){
 export async function undoConflictBrowser({page,origin,project,shot}){
  const base=`/projects/${project}`,api=`/api/management/projects/${project}`
  const call=async(path,body,method=body===undefined?'GET':'POST')=>{
-  const r=await page.request.fetch(origin+path,{method,...body===undefined?{}:{data:body}})
+  const r=await browserRequest(page.context(),'fetch',origin+path,{method,...body===undefined?{}:{data:body}})
   assert.ok(r.ok(),`${method} ${path} ${r.status()}`);return r.json()
  }
  const stamp='2024-01-01T00:00:00Z'

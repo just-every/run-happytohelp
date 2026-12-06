@@ -3,6 +3,7 @@ import {randomBytes, randomUUID, webcrypto} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {autonomousPolicy, signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {pairedDraftPolicy} from './native-draft-fixtures.mjs'
+import {approvedSpecialistWrite} from './specialist-approved-write.mjs'
 
 const context = 'happytohelp.drafts.context', write = 'happytohelp.drafts.write', next = 'happytohelp://specialist-drafts/next'
 // Made-up company data. The markers survive scrubbing, so a stored copy is visible to a byte scan.
@@ -72,7 +73,7 @@ export async function specialistApprovalPrivacyJourney() {
     const earlier = await intake(prior.question, prior.name)
     assert.equal((await native(earlier.path, {body:{localId:randomUUID(), content:prior.answer,
       expectedRevision:earlier.transcript.revision, expectedLastMessageId:earlier.transcript.lastMessageId}})).accepted, true)
-    await intake(question, 'Synthetic Current Customer')
+    const current = await intake(question, 'Synthetic Current Customer')
     await app.takeJobs()
     // Where the prior customer's words live natively, before any specialist read.
     const nativeCopies = await storedCopies(app)
@@ -145,7 +146,13 @@ export async function specialistApprovalPrivacyJourney() {
     assert.deepEqual(await storedCopies(app), {}, 'erasure leaves no copy of the prior customer\'s words')
     const after = await stored()
     assert.deepEqual([after.state, after.result.result.knowledge.earlier_answers, carries(after)], ['executed', [], []])
-    assert.deepEqual(carries(await collect()), [])
+    const replayed = await collect()
+    assert.deepEqual(replayed.knowledge.earlier_answers, [])
+    assert.deepEqual(carries(replayed), [])
+    assert.equal(grant.sponsor.id, owner.actor.id)
+    await approvedSpecialistWrite({app, project, ticket:current.ticket.id, native, person, mcp, grant,
+      readOnlyGrant:await paired.reader(context), key, article:replayed.knowledge.articles[0].ref, invalidSource:prior.answer})
+    assert.deepEqual(await storedCopies(app), {}, 'a refused prose citation leaves no stored copy')
     return {project, approval:{state:after.state, outcome:record.result.outcome, earlier_answers:kept.knowledge.earlier_answers.length,
       saved_replies:kept.knowledge.saved_replies.length, articles:kept.knowledge.articles.length}, control:{earlier_answers:granted.knowledge.earlier_answers.length}}
   } finally {

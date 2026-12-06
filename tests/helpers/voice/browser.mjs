@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes,createHmac} from 'node:crypto'
 import {createRuntime} from '../emitted-runtime.mjs'
@@ -11,7 +12,7 @@ export async function voiceBrowserProof({widths=[1440]}={}){
   const owner=await runtime.seedTenant({name:'Telephone support '+width,email:`voice-${width}@example.test`}),context=await browser.newContext({viewport:{width,height:1000}})
   try{
    await context.addCookies([{name:'h2h_session',value:owner.token,url:runtime.origin}]);const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(25000)
-   const base=`/api/voice/projects/${owner.projectId}`,req=async(path,body,method=body===undefined?'GET':'POST')=>{const result=await context.request.fetch(runtime.origin+path,{method,...(body===undefined?{}:{data:body})});assert.ok(result.ok(),`${path}: ${result.status()} ${await result.text()}`);return result.json()}
+   const base=`/api/voice/projects/${owner.projectId}`,req=async(path,body,method=body===undefined?'GET':'POST')=>{const result=await browserRequest(context,'fetch',runtime.origin+path,{method,...(body===undefined?{}:{data:body})});assert.ok(result.ok(),`${path}: ${result.status()} ${await result.text()}`);return result.json()}
    const capture=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${name} fits ${width}`);await page.screenshot({path:shot(`${name}-${width}.png`),fullPage:true})}
    await page.goto(runtime.origin+`/projects/${owner.projectId}/settings`)
    await page.getByRole('button',{name:'Telephone',exact:true}).click()
@@ -31,7 +32,7 @@ export async function voiceBrowserProof({widths=[1440]}={}){
    await page.getByText('Voice number saved. Configure the provider webhook before testing.',{exact:true}).waitFor()
    number=(await req(base+'/numbers')).data[0];assert.ok(number.settings.retention_days)
    await page.getByRole('button',{name:'Edit routing for +12025550101',exact:true}).click();await capture('settings')
-   const hook=async(step,extra={},remote='synthetic-happytohelp-'+width)=>{const path='/api/voice/hooks/'+number.id+(step?'?step='+step:''),form={AccountSid:'synthetic-happytohelp-2',CallSid:remote,...(step==='recording'?{}:{From:'+12025550102',To:'+12025550101'}),...extra};let value=runtime.origin+path;for(const key of Object.keys(form).sort())value+=key+form[key];const signature=createHmac('sha1','synthetic-happytohelp-1').update(value).digest('base64');const result=await context.request.post(runtime.origin+path,{data:new URLSearchParams(form).toString(),headers:{'Content-Type':'application/x-www-form-urlencoded','X-Twilio-Signature':signature}});assert.equal(result.status(),200);return result.text()}
+   const hook=async(step,extra={},remote='synthetic-happytohelp-'+width)=>{const path='/api/voice/hooks/'+number.id+(step?'?step='+step:''),form={AccountSid:'synthetic-happytohelp-2',CallSid:remote,...(step==='recording'?{}:{From:'+12025550102',To:'+12025550101'}),...extra};let value=runtime.origin+path;for(const key of Object.keys(form).sort())value+=key+form[key];const signature=createHmac('sha1','synthetic-happytohelp-1').update(value).digest('base64');const result=await browserRequest(context,'post',runtime.origin+path,{data:new URLSearchParams(form).toString(),headers:{'Content-Type':'application/x-www-form-urlencoded','X-Twilio-Signature':signature}});assert.equal(result.status(),200);return result.text()}
    assert.ok((await hook()).includes('<Gather '));assert.match(await hook('consent',{Digits:'1'}),/<Record /)
    await hook('recording',{RecordingStatus:'completed',RecordingSid:'synthetic-happytohelp-13'})
    await hook('transcript',{TranscriptionStatus:'completed',TranscriptionText:'I need help with my export.'})

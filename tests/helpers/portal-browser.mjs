@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import {localPortalBrowser} from './portal-local-browser.mjs'
 import assert from 'node:assert/strict'
 import {mkdtemp,readFile,rm} from 'node:fs/promises'
@@ -19,7 +20,7 @@ export async function portalBrowser({browser,shot}){
  try{
   const origin=runtime.origin,tenant=await runtime.seedTenant({name:'Harbor Support',email:'portal-owner@example.test',allowedOrigin:origin}),p=tenant.projectId,P=`/api/portal/${p}`
   const call=async(path,{body,method=body===undefined?'GET':'POST',status=200,customer=false}={})=>{
-   const response=await context.request.fetch(origin+path,{method,headers:{Origin:origin,...(customer?{}:{Authorization:'Bearer '+tenant.token})},...(body===undefined?{}:{data:body})})
+   const response=await browserRequest(context,'fetch',origin+path,{method,headers:{Origin:origin,...(customer?{}:{Authorization:'Bearer '+tenant.token})},...(body===undefined?{}:{data:body})})
    assert.equal(response.status(),status,path+': '+(await response.text()).slice(0,300));return response.json()
   }
   const signin=async(email,project=p)=>{

@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {mkdir,readFile,symlink,writeFile,chmod} from 'node:fs/promises';
@@ -6,7 +7,7 @@ export async function connector({origin,context,projectId,directory}){
  const workdir=join(directory,'assignment'),bin=join(directory,'bin');await mkdir(workdir,{recursive:true});await mkdir(bin);
  const fixture=resolve('tests/helpers/hero/codex.mjs');await chmod(fixture,0o755);await symlink(fixture,join(bin,'codex'));
  const env={...process.env,PATH:bin+':'+process.env.PATH,H2H_LOCAL_CONFIG:join(directory,'connector.json')};
- const response=await context.request.post(origin+`/api/projects/${projectId}/local-agents/pairings`,{data:{}});assert.equal(response.status(),200);const {data}=await response.json();
+ const response=await browserRequest(context,'post',origin+`/api/projects/${projectId}/local-agents/pairings`,{data:{}});assert.equal(response.status(),200);const {data}=await response.json();
  const entry=resolve('local-agent/bin/h2h-local.mjs');
  let logs='';
  const start=args=>{const child=spawn(process.execPath,[entry,...args],{cwd:workdir,env,stdio:['ignore','pipe','pipe'],detached:true});child.stdout.on('data',b=>logs+=b);child.stderr.on('data',b=>logs+=b);return child;};

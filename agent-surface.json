@@ -849,8 +849,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 200
+              "pattern": "^(saved_reply|article|answer):[A-Za-z0-9_-]{1,100}$"
             },
             "maxItems": 10
           }

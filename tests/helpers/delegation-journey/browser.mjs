@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -46,8 +47,8 @@ export async function browserJourney(evidence){
   const {readFile}=await import('node:fs/promises');
   await loginPage.goto((await readFile(join(checkout,'.rer/local/open-url'),'utf8')).trim());
   await loginPage.waitForURL(/\/(projects\/[^/]+\/)?conversations$/);
-  const session=await loginContext.request.get(origin+'/api/identity/session');assert.equal(session.status(),200);const actor=await session.json();assert.equal(actor.role,'owner');automaticOwnerEntry=true;
-  const transcript=await loginContext.request.get(origin+messagePath);
+  const session=await browserRequest(loginContext,'get',origin+'/api/identity/session');assert.equal(session.status(),200);const actor=await session.json();assert.equal(actor.role,'owner');automaticOwnerEntry=true;
+  const transcript=await browserRequest(loginContext,'get',origin+messagePath);
   assert.equal(transcript.status(),200);assert.ok((await transcript.json()).messages.some(message=>message.content==='Could you repair my lantern?'));
   const state=await loginContext.storageState();await loginContext.close();
   for(const width of [1440]){
@@ -57,7 +58,7 @@ export async function browserJourney(evidence){
    // Use the stranger's complete owner-entry cookie jar, including checkout
    // admission. A copied dev bearer token must remain insufficient by itself.
    const api=async(path,body,{method=body===undefined?'GET':'POST',status=200}={})=>{
-    const response=await context.request.fetch(origin+path,{method,headers:{Origin:origin},...(body===undefined?{}:{data:body})});
+    const response=await browserRequest(context,'fetch',origin+path,{method,headers:{Origin:origin},...(body===undefined?{}:{data:body})});
     const value=await response.json();assert.equal(response.status(),status,`${method} ${path}: ${JSON.stringify(value)}`);return value;
    };
    const name=await api(`/api/management/projects/${actor.projectId}/widget-owner-name`);

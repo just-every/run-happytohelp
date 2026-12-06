@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {createServer} from 'node:net'
 import {createRuntime} from '../emitted-runtime.mjs'
@@ -24,7 +25,7 @@ export async function activationBrowserJourney(){
  page.setDefaultTimeout(20000);page.on('pageerror',error=>errors.push(error.message))
  const pending=new Set()
  page.on('response',response=>{if(new URL(response.url()).pathname.startsWith('/api/')){const read=Promise.all([response.text(),response.allHeaders()]).then(([text,headers])=>responses.push(text,JSON.stringify(headers)),error=>responseErrors.push({path:new URL(response.url()).pathname,error:error.message}));pending.add(read);read.then(()=>pending.delete(read))}})
- const api=async(path,body,status=200)=>{const response=await context.request.fetch(runtime.origin+path,{method:body===undefined?'GET':'POST',...(body===undefined?{}:{data:body})});const text=await response.text();responses.push(text,JSON.stringify(response.headers()));assert.equal(response.status(),status,text.slice(0,300));return JSON.parse(text)}
+ const api=async(path,body,status=200)=>{const response=await browserRequest(context,'fetch',runtime.origin+path,{method:body===undefined?'GET':'POST',...(body===undefined?{}:{data:body})});const text=await response.text();responses.push(text,JSON.stringify(response.headers()));assert.equal(response.status(),status,text.slice(0,300));return JSON.parse(text)}
  const settled=async()=>{await page.waitForLoadState('networkidle');await Promise.all(pending);assert.deepEqual(responseErrors,[],'all browser API responses were collected before navigation')}
  const sends=()=>runtime.logs.split('ACTIVATION_MAIL_EDGE_ACCEPTED').length-1
  let passed=false
@@ -80,7 +81,7 @@ export async function activationBrowserJourney(){
   assert.ok(fingerprints.length>0,'the leak test compares actual stored fingerprints')
   await settled()
   const html=await page.content(),storage=await page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}))
-  const raw=await context.request.get(page.url())
+  const raw=await browserRequest(context,'get',page.url())
   const persisted=await context.storageState({indexedDB:true})
   const exposed=[...responses,html,await raw.text(),JSON.stringify(raw.headers()),storage,JSON.stringify(persisted)].join('\n')
   for(const secret of [modelKey,mailKey,...fingerprints])assert.ok(!exposed.includes(secret),'keys and actual fingerprints never reach API responses, Setup HTML or browser storage')

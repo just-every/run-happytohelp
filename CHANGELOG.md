@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.69 — 2026-12-06
+
+0.4.68 stayed a prerelease because a browser test lost its connection to the local test server before the application read the request. 0.4.69 carries the same application and upgrade steps as 0.4.68. Its browser journeys now send each held request on its own connection.
+
+### Upgrading from 0.4.67 or the 0.4.68 prerelease
+
+Follow the 0.4.68 steps below. This upgrade adds no migration.
+
+### Returning to 0.4.67
+
+Follow the 0.4.68 put-back steps below.
+
 ## 0.4.68 — 2026-12-06
 
 An unanswered request stays eligible for a specialist’s unsent Inbox draft after an automatic away reply. A staff or AI reply ends that eligibility until the requester writes again.

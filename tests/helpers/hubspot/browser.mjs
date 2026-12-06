@@ -6,6 +6,7 @@ import {resolve} from 'node:path';
 import {randomUUID,pbkdf2Sync} from 'node:crypto';
 function passwordHash(password){const salt=randomUUID();return `${salt}:${pbkdf2Sync(password,salt,100000,32,'sha256').toString('hex')}`}
 import {createRuntime} from '../emitted-runtime.mjs';
+import {fetchRoute} from '../../journeys/kit/route-fetch.mjs';
 
 /** Extends the existing Connections interface journey; only provider network I/O is substituted. */
 export async function hubspotBrowser({browser, directory}) {
@@ -231,7 +232,7 @@ export async function hubspotBrowser({browser, directory}) {
         provider.status = 200; await refresh(); await fresh();
         // Hold a genuine application response during navigation; never synthesize application behavior.
         let release, reached; const held = new Promise(resolve => {release = resolve;}), waiting = new Promise(resolve => {reached = resolve;});
-        await page.route('**/crm/hubspot/contacts/' + contact.id, async route => {const response = await route.fetch(); reached(); await held; await route.fulfill({response});});
+        await page.route('**/crm/hubspot/contacts/' + contact.id, async route => {const response = await fetchRoute(route); reached(); await held; await route.fulfill(response.fulfillment);});
         await panel().getByRole('button', {name: 'Check CRM status', exact: true}).click(); await waiting;
         await panel().getByText('Loading HubSpot context…', {exact: true}).waitFor(); await captures('customer-loading');
         await page.goto(runtime.origin + `/projects/${owner.projectId}/contacts/${other.id}`); release();

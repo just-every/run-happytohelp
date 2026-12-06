@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {fetchRoute} from '../journeys/kit/route-fetch.mjs';
 
 async function bounded(promise, label) {
     let timer;
@@ -19,10 +20,10 @@ export async function holdNativeResponse(page, path, method = 'GET') {
     const handler = async route => {
         if (!first || route.request().method() !== method) return route.continue();
         first = false;
-        const response = await route.fetch();
+        const response = await fetchRoute(route);
         received(response);
         await gate;
-        try { await route.fulfill({response}); }
+        try { await route.fulfill(response.fulfillment); }
         finally { delivered(); }
     };
     await page.route('**' + path, handler);

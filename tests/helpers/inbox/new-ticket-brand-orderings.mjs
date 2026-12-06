@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import {fetchRoute} from '../../journeys/kit/route-fetch.mjs'
 
 const latch=()=>{let release;const ready=new Promise(resolve=>{release=resolve});return {ready,release}}
 const deliver=async(route,response)=>{
- try{await route.fulfill({response})}catch(error){
+ try{await route.fulfill(response.fulfillment)}catch(error){
   // Aborting an obsolete choices read retires its Playwright route too.
   if(!route.request().failure()&&!error.message.includes('Route is already handled'))throw error
  }
@@ -31,16 +32,16 @@ export async function newTicketBrandOrderings({page,origin,dialog,projectId,othe
   const old=latch(),oldReady=latch(),oldDone=latch(),switched=latch(),switchReady=latch(),fresh=latch(),freshReady=latch()
   const oldPath=`/api/dashboard/projects/${projectId}/tickets/options`,newPath=switching?`/api/dashboard/projects/${other.id}/tickets/options`:''
   const oldChoices=async route=>{
-   const response=await route.fetch();oldReady.release();await old.ready
+   const response=await fetchRoute(route);oldReady.release();await old.ready
    try{await deliver(route,response)}finally{oldDone.release()}
   }
   const newChoices=async route=>{
-   const response=await route.fetch();freshReady.release();await fresh.ready;await deliver(route,response)
+   const response=await fetchRoute(route);freshReady.release();await fresh.ready;await deliver(route,response)
   }
   if(switching){
    await page.route('**'+oldPath,oldChoices)
    await page.route('**/api/identity/switch-project',async route=>{
-    const response=await route.fetch();switchReady.release();await switched.ready;await route.fulfill({response})
+    const response=await fetchRoute(route);switchReady.release();await switched.ready;await route.fulfill(response.fulfillment)
    },{times:1})
    await page.route('**'+newPath,newChoices)
   }

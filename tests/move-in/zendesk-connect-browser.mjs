@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {developerHandoffFlow} from '../helpers/developer-handoff.mjs'
+import {fetchRoute} from '../journeys/kit/route-fetch.mjs'
 
 // Only the Zendesk HTTP boundary is faked. The first authorization returns 204
 // to keep Move in loaded for a second press; the second reaches the provider page.
@@ -13,9 +14,9 @@ export async function zendeskConnectBrowserFlow({page,origin,base,project,shot})
  // Read the real app response before releasing it to the navigating browser.
  // Pass it through unchanged; the emitted Worker's Connect route handles the POST.
  const capture=async route=>{
-  const request=route.request(),response=await route.fetch()
+  const request=route.request(),response=await fetchRoute(route)
   posts.push({method:request.method(),body:request.postDataJSON()});replies.push(await response.json())
-  await route.fulfill({response})
+  await route.fulfill(response.fulfillment)
  }
  await page.route(origin+endpoint,capture)
  await page.route(`${provider}/oauth/authorizations/new?*`,authorize)

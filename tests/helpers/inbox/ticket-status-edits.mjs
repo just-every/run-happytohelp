@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {fetchRoute} from '../../journeys/kit/route-fetch.mjs'
 
 // Extend the existing lead's ticket journey: one operator's consecutive saves
 // share their confirmed version; a genuinely intervening save must still win.
@@ -21,7 +22,7 @@ export async function ticketStatusEdits({page,fixture,origin}){
  // Priority and Tags are still ordinary subsequent user edits, with no teammate.
  await page.route(origin+path,async route=>{
   if(route.request().method()!=='PATCH')return route.continue()
-  const response=await route.fetch();ownArrived();await heldOwn;await route.fulfill({response})
+  const response=await fetchRoute(route);ownArrived();await heldOwn;await route.fulfill(response.fulfillment)
  },{times:1})
  const observe=response=>{if(response.url().endsWith(path)&&response.request().method()==='PATCH')writes.push(response)}
  page.on('response',observe)

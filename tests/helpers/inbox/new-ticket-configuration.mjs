@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 import {createRuntime} from '../emitted-runtime.mjs'
 import {launchBrowser} from '../../journeys/kit/browser.mjs'
+import {fetchRoute} from '../../journeys/kit/route-fetch.mjs'
 import {newTicketBrandOrderings,ticketOrderingBrands} from './new-ticket-brand-orderings.mjs'
 import {noMailboxTicket} from './no-mailbox-ticket.mjs'
 
@@ -69,7 +70,7 @@ export async function newTicketConfigurationBrowser(){
    await newTicketBrandOrderings({page,origin:runtime.origin,dialog,...orderingBrands,capture})
    let releaseOld
    const oldReleased=new Promise(resolve=>{releaseOld=resolve})
-   await page.route('**'+base+'/tickets/options',async route=>{const response=await route.fetch();await oldReleased;try{await route.fulfill({response})}catch{}},{times:1})
+   await page.route('**'+base+'/tickets/options',async route=>{const response=await fetchRoute(route);await oldReleased;try{await route.fulfill(response.fulfillment)}catch{}},{times:1})
    await open()
    const requester=`synthetic-happytohelp-${width}@customer.example`,subject=`Replacement parcel ${width}`,content=`Your replacement parcel ships today (${width}).`
    if(width===1440){const close=dialog.getByRole('button',{name:'Close',exact:true}),target=await close.boundingBox();assert.ok(target.width>=44&&target.height>=44);await dialog.getByLabel('Brand workspace',{exact:true}).focus();await page.keyboard.press('Shift+Tab');await page.locator('.ui-tooltip').filter({hasText:'Close'}).waitFor({state:'visible'})}
@@ -155,7 +156,7 @@ export async function newTicketConfigurationBrowser(){
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
    await capture('new-private-email',choice)
    let lostPrivate,privateIntent
-   await page.route('**'+base+'/tickets',async route=>{privateIntent=route.request().postDataJSON();const response=await route.fetch();assert.equal(response.status(),201);lostPrivate=await response.json();await route.abort('failed')},{times:1})
+   await page.route('**'+base+'/tickets',async route=>{privateIntent=route.request().postDataJSON();const response=await fetchRoute(route);assert.equal(response.status(),201);lostPrivate=await response.json();await route.abort('failed')},{times:1})
    await dialog.getByRole('button',{name:'Create ticket',exact:true}).click()
    await dialog.getByRole('button',{name:'Check same request',exact:true}).waitFor()
    assert.equal(await choice.isDisabled(),true,'unknown private result keeps its immutable choice')
@@ -211,7 +212,7 @@ export async function newTicketConfigurationBrowser(){
    assert.equal(await dialog.getByLabel('CC',{exact:true}).count(),0)
    await capture('new-call')
    let lostCall
-   await page.route('**'+base+'/tickets',async route=>{const response=await route.fetch();assert.equal(response.status(),201);lostCall=await response.json();await route.abort('failed')},{times:1})
+   await page.route('**'+base+'/tickets',async route=>{const response=await fetchRoute(route);assert.equal(response.status(),201);lostCall=await response.json();await route.abort('failed')},{times:1})
    await dialog.getByRole('button',{name:'Log call',exact:true}).click()
    await dialog.getByRole('button',{name:'Check same request',exact:true}).waitFor()
    await capture('configured-call-lost-response')

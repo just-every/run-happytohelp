@@ -105,15 +105,17 @@ async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:S
  }))
 }
 
-/** What a specialist needs to answer one waiting customer turn in the company's own words. */
-export async function specialistContext(env:Env,actor:Actor,ticket:WaitingTicket){
+/** What a specialist needs to answer one waiting customer turn in the company's own words.
+ * `earlier` false leaves other customers' answers unselected: a caller whose result
+ * is retained where their erasure cannot reach (an approved read) must not carry them. */
+export async function specialistContext(env:Env,actor:Actor,ticket:WaitingTicket,{earlier}:{earlier:boolean}){
  const [project,conversation]=await Promise.all([
   env.DB.prepare('SELECT name FROM projects WHERE id=?').bind(actor.projectId).first<{name:string}>(),
   env.DB.prepare('SELECT subject FROM conversations WHERE project_id=? AND id=?').bind(actor.projectId,ticket.id).first<{subject:string|null}>(),
  ])
  const wanted=topicTerms(`${conversation?.subject??''} ${ticket.content}`)
  const [messages,replies,pages,answers]=await Promise.all([
-  transcript(env,actor,ticket.id),savedReplies(env,actor,wanted),articles(env,actor,wanted),earlierAnswers(env,actor,ticket.id,wanted),
+  transcript(env,actor,ticket.id),savedReplies(env,actor,wanted),articles(env,actor,wanted),earlier?earlierAnswers(env,actor,ticket.id,wanted):[],
  ])
  return {
   company:{name:project?.name??''},

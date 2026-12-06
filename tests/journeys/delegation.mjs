@@ -13,6 +13,7 @@ import {relayStopJourney} from '../helpers/agent-door/relay-stop.mjs'
 import {legacyApprovalUpgradeJourney} from '../helpers/agent-door/legacy-upgrade.mjs'
 import {installerDraftJourney} from '../helpers/agent-door/installer-draft.mjs'
 import {specialistDraftJourney} from '../helpers/agent-door/specialist-draft.mjs'
+import {specialistApprovalPrivacyJourney} from '../helpers/agent-door/specialist-approval-privacy.mjs'
 import {nativeDraftPrepareJourney} from '../helpers/agent-door/native-draft-prepare.mjs'
 
 // The agent-fix journey runs the real packaged connector, paired to the real
@@ -53,3 +54,4 @@ test('the support agent door binds Business ids to native people, preserves scop
 
 test('the installer prepares its exact workspace draft once and loses access on revocation', installerDraftJourney)
 test('the specialist reads the waiting conversation and company knowledge, and its own words stay unsent for a person', specialistDraftJourney)
+test('an approved specialist read keeps its conversation and company knowledge but no other customer\'s earlier answer, in what the agent gets or anything stored, through that customer\'s erasure', specialistApprovalPrivacyJourney)

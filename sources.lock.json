@@ -4729,7 +4729,7 @@
       "executable": false
     },
     "src/edition/agent-door/installer-approval.ts": {
-      "sha256": "4dc2797ac395f27e3e2558efed7e2719ae417e96aa351a1e18b811749c389ac7",
+      "sha256": "04fcf13768b4a3345c910f051f919283d8c7c8d5b06c596c3541c0c1e82ddd7c",
       "executable": false
     },
     "src/edition/agent-door/installer-issue.ts": {
@@ -4801,7 +4801,7 @@
       "executable": false
     },
     "src/edition/agent-door/specialist.ts": {
-      "sha256": "92731f98bac99ef6e5d453345bea06cfaf1bec31c9dbc4c2436cb5553c353a5a",
+      "sha256": "21a9f64d79ae5f3267e7a8a35d9f66a8278770d88b9d0e0614795c7aa097a703",
       "executable": false
     },
     "src/edition/agent-door/support-reads.ts": {
@@ -5917,7 +5917,7 @@
       "executable": false
     },
     "src/modules/conversations/specialist-context.ts": {
-      "sha256": "756e78dc5badae6a95543a6f9e2619dc189f73887ab0a36f726ecc4bb72c22e2",
+      "sha256": "12106f01245f7be4aa0fb0a1d79cbfc426cbaa74b703b3fc3777414b4cfce219",
       "executable": false
     },
     "src/modules/conversations/specialist-draft.ts": {
@@ -17132,6 +17132,10 @@
       "sha256": "9495763af19a2060f6c6ba8d2d580675f39caa65b2fb93c38171786d6125091f",
       "executable": false
     },
+    "tests/helpers/agent-door/specialist-approval-privacy.mjs": {
+      "sha256": "e71c257b1ae35a3b95707ac310541a7c26a5d12df36844075cce1bf064b181d3",
+      "executable": false
+    },
     "tests/helpers/agent-door/specialist-draft.mjs": {
       "sha256": "fe170ada8c9dcdd49f5c0c625e12796c6434a98a4c97db0f53ff4a3601e40047",
       "executable": false
@@ -18653,7 +18657,7 @@
       "executable": false
     },
     "tests/journeys/delegation.mjs": {
-      "sha256": "1c94c11cd7529957b30a5fec0543edd368879acf04ebe349f28875d6d0bba7ab",
+      "sha256": "d09a6b274ed90e913009dd0fb71c7e425bafdb84af4d4da0de4bc9cdab0a6bc2",
       "executable": false
     },
     "tests/journeys/deploy-nightly.mjs": {

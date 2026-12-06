@@ -35,7 +35,7 @@ export default function DelegationAuthorize({ projectId }) {
     if (delegationConsent.problem) return <div className="workspace-settings delegation-page"><div role="alert" className="alert alert-danger">{problems[delegationConsent.problem.code] || delegationConsent.problem.message}</div>
         <DelegationExits projectId={projectId}/></div>;
     const { request, principal, project, issued, csrf } = delegationConsent.request;
-    const draftJob = request.scope.includes('support.drafts.prepare');
+    const draftJob = request.scope.includes('support.drafts.prepare') || request.scope.includes('support.drafts.write');
     return <div className="workspace-settings delegation-page delegation-consent">
         <Section title={request.origin} description={`Requests access as ${principal.name || principal.email || principal.id} in ${project.name}.`}>
             <p>Access lasts 30 days. You can revoke it at any time in <Link to="/delegation/settings" search={{ account_id: project.id }}>Connected applications</Link>.</p>

@@ -38,5 +38,5 @@ export async function connectDraftClient({request,origin,cookie,registrationCook
  assert.deepEqual(grant.scopes,[scope])
  assert.deepEqual(grant.targets,targets)
  return {token,clientId:'edition:'+grant.grantId,agent:{id:'edition:'+clientId,name:'Connected application '+clientId,
-  ...(scope==='support.drafts.prepare'?{specialist:'support agent'}:{})}}
+  ...(['support.drafts.prepare','support.drafts.write'].includes(scope)?{specialist:'support agent'}:{})}}
 }

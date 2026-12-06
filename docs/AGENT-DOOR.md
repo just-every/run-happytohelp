@@ -215,7 +215,8 @@ model or provider for this job.
    conversations in the same workspace that the sponsor can see. They never name
    the earlier customer or include their e-mail, phone number or ticket.
 3. Call `happytohelp.drafts.write` with `{"content":"<your reply>","sources":[...]}`
-   and the wake key as its `idempotency_key`. HappyToHelp saves the content
+   and the wake key as its `idempotency_key`, or as `wake_key` beside a fresh
+   `idempotency_key`. HappyToHelp saves the content
    unchanged as the sponsor's unsent public reply. It returns
    `persisted_draft_delta` and `delivery_delta` with the same execution receipt as
    draft preparation. If a person opened the reply box, a draft exists or the
@@ -223,3 +224,8 @@ model or provider for this job.
 
 Pause, Business Stop, revocation and the adopted policy apply as they do to
 draft preparation. Nothing is sent.
+
+A registered connected application can hold the same job through native consent
+by requesting the single permission `support.drafts.write` for
+`projects/<workspace-id>/specialist-drafts/next`. The sponsor must have permission
+to reply. Its grant bearer reads the same resource and calls the same two tools.

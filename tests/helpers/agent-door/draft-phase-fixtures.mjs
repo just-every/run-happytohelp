@@ -1,8 +1,24 @@
+import {randomUUID} from 'node:crypto'
 import supportFixtures from './support-phase-fixtures.mjs'
 import {connectDraftClient} from './draft-client.mjs'
 
+const reply='You can change the delivery address in Orders, then Edit address, until the order ships.'
+
 export default async function(input){
  const fixtures=await supportFixtures(input)
- const draft=await connectDraftClient({...input,project:fixtures.values.support.project_id})
- return {...fixtures,clients:{...fixtures.clients,draft}}
+ const project=fixtures.values.support.project_id
+ const draft=await connectDraftClient({...input,project})
+ // The specialist job through native consent, with one waiting request of its own.
+ const specialist=await connectDraftClient({...input,project,scope:'support.drafts.write',targets:[`projects/${project}/specialist-drafts/next`]})
+ const db=await input.database('DB')
+ const contact=randomUUID(),ticket=randomUUID(),message=randomUUID(),at=Date.now()-600_000
+ await db.prepare('INSERT INTO contacts(id,project_id,name,created_at) VALUES(?,?,?,?)').bind(contact,project,'Synthetic specialist requester',at).run()
+ await db.prepare(`INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at)
+  VALUES(?,?,?,?,'open','open','Synthetic delivery address request','normal',1,?,?,?)`).bind(ticket,project,contact,contact,message,at,at).run()
+ await db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+  VALUES(?,?,?,?,?,'contact','Where can I change the delivery address for my order?',1,?)`).bind(message,project,ticket,randomUUID(),contact,at).run()
+ const wake=await db.prepare('SELECT wake_key FROM h2h_draft_work_wakes WHERE current=1 AND grant_id=? AND conversation_id=?')
+  .bind(specialist.clientId.slice('edition:'.length),ticket).first()
+ if(!wake)throw new Error('The specialist grant received no wake for its waiting request')
+ return {...fixtures,values:{...fixtures.values,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply}},clients:{...fixtures.clients,draft,specialist}}
 }

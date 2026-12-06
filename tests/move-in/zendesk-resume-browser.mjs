@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 
@@ -5,11 +6,11 @@ import {randomUUID} from 'node:crypto'
 // linkage, old review metadata and a historical run error are seeded, with the emitted Worker stopped.
 // Resume then uses the ordinary HTTP route, queue and planning engine.
 export async function zendeskResumeBrowserFlow({page,runtime,project:originalProject,inspect}){
- const origin=runtime.origin,created=await page.request.post(origin+'/api/management/projects',{data:{name:'Northstar support history',allowedOrigin:origin}})
+ const origin=runtime.origin,created=await browserRequest(page.request,'post',origin+'/api/management/projects',{data:{name:'Northstar support history',allowedOrigin:origin}})
  assert.equal(created.status(),201)
  const project=(await created.json()).id,base=`/projects/${project}`,api=`/api/move-in/projects/${project}`,pullId=randomUUID()
- const switchProject=async id=>{const response=await page.request.post(origin+'/api/identity/switch-project',{data:{projectId:id}});assert.equal(response.status(),200)}
- const get=async path=>{const response=await page.request.get(origin+path);assert.equal(response.status(),200);return (await response.json()).data}
+ const switchProject=async id=>{const response=await browserRequest(page.request,'post',origin+'/api/identity/switch-project',{data:{projectId:id}});assert.equal(response.status(),200)}
+ const get=async path=>{const response=await browserRequest(page.request,'get',origin+path);assert.equal(response.status(),200);return (await response.json()).data}
  const until=async(read,accept)=>{const deadline=Date.now()+120000;let value;do{value=await read();if(accept(value))return value;assert.equal(value.error,null);await new Promise(resolve=>setTimeout(resolve,250))}while(Date.now()<deadline);assert.fail('Zendesk batch did not reach its expected review state')}
  const readPull=()=>get(`${api}/zendesk/pulls/${pullId}`),readRun=id=>get(`${api}/imports/${id}`)
  const summary={tickets:1,ticketsNew:1,ticketsRefused:0,replies:0,users:1,organizations:0,articles:{published:0,draft:0,heldBack:0},refused:0}
@@ -20,14 +21,14 @@ export async function zendeskResumeBrowserFlow({page,runtime,project:originalPro
   for(let n=0;n<4;n++){
    const id=9100+n,dates={created_at:'2024-01-01T00:00:00Z',updated_at:'2024-01-02T00:00:00Z'}
    const records=[{user:{id,role:'end-user',name:`Northstar customer ${n+1}`,email:`northstar-${n+1}@example.test`,...dates}},{ticket:{id,requester_id:id,subject:['Shipment tracking','Refund receipt','Delivery instructions','Order confirmation'][n],status:'open',comments:[{id:id*10,author_id:id,body:'Please help with this order.',public:true,...dates}],...dates}}]
-   const uploaded=await page.request.post(origin+api+'/imports?vendor=zendesk',{headers:{'Content-Type':'application/octet-stream','X-Import-Filename':`northstar-batch-${n+1}.jsonl`},data:records.map(JSON.stringify).join('\n')})
+   const uploaded=await browserRequest(page.request,'post',origin+api+'/imports?vendor=zendesk',{headers:{'Content-Type':'application/octet-stream','X-Import-Filename':`northstar-batch-${n+1}.jsonl`},data:records.map(JSON.stringify).join('\n')})
    assert.equal(uploaded.status(),201)
    const {data}=await uploaded.json();runs.push(await until(()=>readRun(data.id),r=>r.state==='ready'))
   }
   const currentRevision=runs[0].plan.mappingRevision
   assert.ok(currentRevision>1)
   // One already approved/imported batch is reused by the pull; it must stay put.
-  const applied=await page.request.post(origin+api+`/imports/${runs[3].id}/apply`,{data:{fingerprint:runs[3].plan.fingerprint}})
+  const applied=await browserRequest(page.request,'post',origin+api+`/imports/${runs[3].id}/apply`,{data:{fingerprint:runs[3].plan.fingerprint}})
   assert.equal(applied.status(),202)
   await until(()=>readRun(runs[3].id),r=>r.state==='completed')
   const oldRevision=currentRevision-1,now=Date.now(),ids=runs.map(r=>quote(r.id))

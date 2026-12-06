@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {zendeskCorpus,publicBytes,privateBytes} from './zendesk-offline-fixture.mjs'
 
@@ -6,7 +7,7 @@ import {zendeskCorpus,publicBytes,privateBytes} from './zendesk-offline-fixture.
 export async function zendeskOfflineBrowserFlow({page,origin,base,inspect,request,project,token}){
  const originalProject=project,originalBase=base
  const isolated=await request('/api/management/projects',{token,body:{name:'synthetic-hh-offline',allowedOrigin:origin}})
- const switched=await page.request.post(origin+'/api/identity/switch-project',{data:{projectId:isolated.id}});assert.equal(switched.status(),200)
+ const switched=await browserRequest(page.request,'post',origin+'/api/identity/switch-project',{data:{projectId:isolated.id}});assert.equal(switched.status(),200)
  project=isolated.id;base=`/projects/${project}`;token=(await switched.json()).token
  const records=await zendeskCorpus(),body=records.map(JSON.stringify).join('\n'),name='synthetic-hh-offline.ndjson'
  const capture=async state=>{for(const width of [1440,390]){
@@ -44,7 +45,7 @@ export async function zendeskOfflineBrowserFlow({page,origin,base,inspect,reques
  const locations=page.locator('summary').filter({hasText:'Original file locations'});await locations.focus();await page.keyboard.press('Enter');await page.getByText(/tickets\.json, row 1/).first().waitFor();assert.equal(await locations.evaluate(el=>el===document.activeElement),true);await page.keyboard.press('Enter')
  await page.getByText('Source elapsed units:',{exact:false}).waitFor();await page.getByText('synthetic-hh-999',{exact:false}).waitFor();await capture('ticket-history')
  const links=page.getByRole('link',{name:'receipt.txt',exact:true});await links.first().waitFor();assert.equal(await links.count(),2)
- const downloads=[];for(const link of await links.all()){const response=await page.request.get(new URL(await link.getAttribute('href'),origin).href);assert.equal(response.status(),200);downloads.push((await response.body()).toString('base64'))}
+ const downloads=[];for(const link of await links.all()){const response=await browserRequest(page.request,'get',new URL(await link.getAttribute('href'),origin).href);assert.equal(response.status(),200);downloads.push((await response.body()).toString('base64'))}
  assert.deepEqual(downloads.sort(),[publicBytes,privateBytes].map(b=>b.toString('base64')).sort())
  await capture('ticket-transcript')
  await page.reload();await details.or(toggle).first().waitFor();if(!await details.isVisible())await toggle.click();await details.click();await history.click();await page.getByText('Metric file: supplied. Audit file: supplied. 5 events.',{exact:true}).waitFor()
@@ -59,5 +60,5 @@ export async function zendeskOfflineBrowserFlow({page,origin,base,inspect,reques
  await request(`/api/management/projects/${project}/contacts/${contact.id}/erase`,{token,body:{}})
  await page.reload();await page.getByRole('button',{name:/Source erased$/}).first().click();await page.getByText('Contact erasure removed this import’s source custody.',{exact:false}).waitFor();await capture('erased')
  await page.getByLabel('Export file',{exact:true}).setInputFiles({name:'synthetic-hh-replay.ndjson',mimeType:'application/octet-stream',buffer:Buffer.from(body+'\n\n')});await page.getByRole('button',{name:'Upload and review',exact:true}).click();await page.getByText(/This export contains erased identities/).waitFor();await capture('erasure-refusal')
- await page.request.post(origin+'/api/identity/switch-project',{data:{projectId:originalProject}});await page.goto(origin+originalBase+'/move-in')
+ await browserRequest(page.request,'post',origin+'/api/identity/switch-project',{data:{projectId:originalProject}});await page.goto(origin+originalBase+'/move-in')
 }

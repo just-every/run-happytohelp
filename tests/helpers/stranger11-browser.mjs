@@ -1,3 +1,4 @@
+import {browserRequest} from '../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {createRuntime} from './emitted-runtime.mjs'
@@ -54,7 +55,7 @@ export async function macroHandoffBrowser(){
   await lena.waitForURL(url=>url.pathname===`/projects/${projectId}/conversations`)
   await lena.getByRole('heading',{name:'Inbox',exact:true}).waitFor()
   await lena.getByRole('heading',{name:/\bLena Patel\b/}).waitFor()
-  const session=await teammate.request.get(origin+'/api/identity/session')
+  const session=await browserRequest(teammate.request,'get',origin+'/api/identity/session')
   assert.equal(session.status(),200)
   const {projectId:sessionProject,role}=await session.json()
   assert.deepEqual([sessionProject,role],[projectId,'operator'])

@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {strangerFixture} from '../stranger11-browser.mjs'
 import {evidence,viewports} from '../../journeys/kit/browser.mjs'
@@ -121,7 +122,7 @@ export async function replySwitchBrowser(){
    await page.locator('.transcript-message-content').getByText(reply,{exact:true}).waitFor()
    assert.equal(await sent(sam,reply),1)
    assert.equal(await sent(jordan,reply),0)
-   const mismatch=await page.request.post(origin+messages(jordan),{data:{
+   const mismatch=await browserRequest(page.request,'post',origin+messages(jordan),{data:{
     ...response.request().postDataJSON(),localId:'wrong-thread',expectedRevision:jordan.revision+1,
    }})
    assert.equal(mismatch.status(),409)

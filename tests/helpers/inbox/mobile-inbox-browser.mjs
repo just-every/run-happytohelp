@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {createRuntime} from '../emitted-runtime.mjs'
 import {launchBrowser,auditPage,viewports,evidence} from '../../journeys/kit/browser.mjs'
@@ -11,7 +12,7 @@ export async function mobileInbox(){
   await runtime.presenceAwayOff(owner.projectId)
   const context=await browser.newContext({viewport:viewports.mobile})
   await context.addCookies([{name:'h2h_session',value:owner.token,url:runtime.origin}])
-  const project=await (await context.request.get(runtime.origin+`/api/identity/projects/${owner.projectId}`)).json()
+  const project=await (await browserRequest(context.request,'get',runtime.origin+`/api/identity/projects/${owner.projectId}`)).json()
   const customerResponse=await fetch(runtime.origin+'/api/identity/widget/session',{method:'POST',headers:{'Content-Type':'application/json',Origin:runtime.origin},body:JSON.stringify({widgetKey:project.widget_key,name:'Phone customer'})})
   assert.ok(customerResponse.ok)
   const customer=await customerResponse.json()

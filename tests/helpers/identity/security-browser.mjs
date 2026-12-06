@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import {invitationBrowser} from './invitation-browser.mjs'
 import {ticketScopeBrowserJourney} from './ticket-scope-browser.mjs'
 import assert from 'node:assert/strict'
@@ -83,9 +84,9 @@ export async function securityBrowserJourney(browser){
    await page.getByRole('button',{name:'Account menu',exact:true}).click()
    await page.getByRole('button',{name:'Sign out',exact:true}).click()
    await page.waitForURL(url=>url.pathname==='/login')
-   assert.equal((await second.request.get(origin+'/api/identity/session')).status(),401)
+   assert.equal((await browserRequest(second.request,'get',origin+'/api/identity/session')).status(),401)
    assert.equal((await fetch(origin+'/api/identity/session',{headers:{Cookie:'h2h_session='+old.value}})).status,401)
-   assert.equal((await owner.context().request.get(origin+'/api/identity/session')).status(),200)
+   assert.equal((await browserRequest(owner.context().request,'get',origin+'/api/identity/session')).status(),200)
   }finally{await second.close()}
   await owner.goto(origin+P+'/security-log')
   await owner.getByRole('row').filter({hasText:/signed out/i}).filter({hasText:'Completed'}).first().waitFor()

@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {createRuntime} from '../emitted-runtime.mjs'
@@ -18,7 +19,7 @@ export async function assuranceBrowserJourney(browser,viewport=viewports.desktop
    }
    await page.getByRole('button',{name:'Check health-data activation',exact:true}).click();await page.getByRole('alert').filter({hasText:'independent partner review'}).waitFor();await inspect('activation-blocked')
    await page.getByRole('button',{name:'Revoke Executed BAA',exact:true}).click();await page.getByText('Evidence revoked. Health-data support remains blocked.',{exact:true}).waitFor();await page.getByText('Required executed BAA is missing, expired or revoked.',{exact:true}).waitFor();await inspect('baa-revoked')
-   const download=await context.request.get(runtime.origin+path+'/report');assert.equal(download.status(),200);const record=await download.json();assert.equal(record.data.health_data_enabled,false);assert.equal(record.data.recording_enabled,false)
+   const download=await browserRequest(context.request,'get',runtime.origin+path+'/report');assert.equal(download.status(),200);const record=await download.json();assert.equal(record.data.health_data_enabled,false);assert.equal(record.data.recording_enabled,false)
    await page.addScriptTag({path:resolve('node_modules/axe-core/axe.min.js')});const violations=await page.evaluate(async()=>(await axe.run(document.querySelector('.assurance-page'))).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id));assert.deepEqual(violations,[])
    await writeFile(shot(viewport.width+'-proof.json'),JSON.stringify({viewport,profile:true,agreements:['dpa','baa'],providerSettings:true,independentActivationHold:true,revokedBAABlocks:true,qualificationExport:true,healthDataEnabled:false,violations},null,2))
   }catch(error){await page.screenshot({path:shot(viewport.width+'-failure.png'),fullPage:true}).catch(()=>{});throw error}finally{await context.close()}

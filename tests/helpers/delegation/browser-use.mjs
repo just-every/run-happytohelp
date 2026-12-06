@@ -1,3 +1,4 @@
+import {browserRequest} from '../../journeys/kit/browser-request.mjs'
 import assert from 'node:assert/strict'
 import {mkdtemp} from 'node:fs/promises'
 import {hero} from '../hero/flow.mjs'
@@ -24,9 +25,9 @@ async function heroAtWidth({runtime,browser,shot,viewport}){
   await developerValues.getByText('Copied',{exact:true}).waitFor()
   const copied=await page.evaluate(()=>navigator.clipboard.readText())
   assert.ok(copied.split('\n').includes('HAPPYTOHELP_DELEGATION_ACCOUNT_ID='+tenant.projectId))
-  const widgetKey=(await (await context.request.get(runtime.origin+`/api/identity/projects/${tenant.projectId}`)).json()).widget_key
+  const widgetKey=(await (await browserRequest(context.request,'get',runtime.origin+`/api/identity/projects/${tenant.projectId}`)).json()).widget_key
   const article={slug:'contact-your-support-team',title:'Contact your support team',content:'Open the website chat widget, type your question, and press Send. The support team can reply in the same conversation.',summary:'Contact the support team.',status:'draft'}
-  const created=await context.request.post(runtime.origin+`/api/knowledge/${tenant.projectId}/articles`,{data:article});assert.equal(created.status(),201);article.id=(await created.json()).id
+  const created=await browserRequest(context.request,'post',runtime.origin+`/api/knowledge/${tenant.projectId}/articles`,{data:article});assert.equal(created.status(),201);article.id=(await created.json()).id
   const directory=await mkdtemp(shot(`hero-${viewport.width}-`))
   await hero({browser,operator:{context,page,cookie:`h2h_session=${tenant.token}`},origin:runtime.origin,bootstrap:{projectId:tenant.projectId,userId:tenant.userId,widgetKey,article},directory,viewport})
   assert.deepEqual(errors,[])

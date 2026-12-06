@@ -4081,15 +4081,15 @@
       "executable": false
     },
     "scripts/hosted-signin.mjs": {
-      "sha256": "c3cc6769b5764250260e66035115f0dc19beaa3f661f2fe4dfedd4843265375d",
+      "sha256": "63a77abe961590400ae8a9b3177df7487877ce3abb75b774d0d7c815819128c9",
       "executable": false
     },
     "scripts/hosted-signin/deployment.mjs": {
-      "sha256": "707b262d889368937d7060d00de6df1e547210ba49f3938f0823c9eccf9da0fc",
+      "sha256": "9c98900e5d0cdb0665410edd71f450bbe0b1437dd9e7db1da818477bc4c9b1ad",
       "executable": false
     },
     "scripts/hosted-signin/grant.mjs": {
-      "sha256": "9ba4766d14da1bca3db9eb3b40f1cbfc73eeac7e16b4db86b371669121f600a8",
+      "sha256": "aca7576be6f8ce51429a6d7f43c3514c4c5755c389bb0d0e2f428a30cd191f2a",
       "executable": false
     },
     "scripts/import-legacy.mjs": {
@@ -17729,7 +17729,7 @@
       "executable": false
     },
     "tests/helpers/identity/mail-off.mjs": {
-      "sha256": "7627c5b0c24d2d2a6b968c25c44c6a340bd6f57726586f584b320d7ef301e76e",
+      "sha256": "47f2be0104aae2b2d02695036821ab26aaaa693aceb2923d23ff59490158fd13",
       "executable": false
     },
     "tests/helpers/identity/managed-mail-proof.mjs": {

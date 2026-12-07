@@ -31,7 +31,7 @@ export async function historyEffectsJourney({env,deployment,reviewer,scope,polic
  assert.deepEqual(await listHistory(bearer),historySurface.journey.map(step=>step.tool).sort())
  for(const [changes,expected] of [
   [{executor:randomUUID()},'order_actor_mismatch'],[{sponsor:randomUUID(),reviewer:randomUUID()},'order_actor_mismatch'],
-  [{worker:sha('other-worker')},'order_receiver_changed'],[{policy:{...head,digest:sha('other-policy')}},'order_policy_changed'],
+  [{generation:'retired-pair'},'order_pair_changed'],[{worker:sha('other-worker')},'order_receiver_changed'],[{policy:{...head,digest:sha('other-policy')}},'order_policy_changed'],
  ]){
   if(changes.sponsor)changes.reviewer=changes.sponsor
   const foreign=orderFor(head,changes),other=await token(foreign.digest,{seed:'happytohelp',policy:bound})

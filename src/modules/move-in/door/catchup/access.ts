@@ -14,7 +14,7 @@ import {catchupScope,type CatchupOrder} from './order'
 
 export interface OrderRow {
  digest:string;installation_id:string;origin:string;business:string;business_owner:string;executor:string;sponsor_id:string;project_id:string
- worker:string;signed_source:string;policy_revision:number;policy_seq:number;policy_digest:string;source_manifest:string;expires:number
+ worker:string;signed_source:string;generation:string;policy_revision:number;policy_seq:number;policy_digest:string;source_manifest:string;expires:number
 }
 export interface CatchupAdmission extends ImportAdmission {order:OrderRow;envelope:string}
 
@@ -28,10 +28,11 @@ export function presentedOrder(ctx:ToolContext){
 
 /** The serving deployment, the paired Business and its current signed policy
  * head, read now. Each must equal what the owner's order was bound to. */
-export async function currentBinding(env:Env,ctx:ToolContext,order:Pick<CatchupOrder,'business'|'owner'|'worker'|'signedSource'|'policy'|'installation'|'origin'>){
+export async function currentBinding(env:Env,ctx:ToolContext,order:Pick<CatchupOrder,'business'|'owner'|'worker'|'signedSource'|'policy'|'installation'|'origin'|'generation'>){
  const trust=installationTrust(env,ctx.origin),claim=claimTrust(env,ctx.origin)
  if(!trust||!claim||claim.installationId!==order.installation||claim.appOrigin!==order.origin)throw new ToolRefusal('order_installation_changed')
  if(!env.RER_DEPLOY_FINGERPRINT||env.RER_DEPLOY_FINGERPRINT!==order.worker||!env.RER_DEPLOY_SOURCE||env.RER_DEPLOY_SOURCE!==order.signedSource)throw new ToolRefusal('order_receiver_changed')
+ if(ctx.grant?.receiver?.pair_generation!==order.generation)throw new ToolRefusal('order_pair_changed')
  const pair=await env.DB.prepare('SELECT stopped FROM bs_settings WHERE singleton=1 AND owner_id=?').bind(order.owner).first<{stopped:number}>()
  if(!pair)throw new ToolRefusal('order_pair_changed')
  if(pair.stopped!==0)throw new ToolRefusal('business_stopped')
@@ -46,7 +47,7 @@ export async function currentBinding(env:Env,ctx:ToolContext,order:Pick<CatchupO
  return {trust,claim,envelope:state.envelope!}
 }
 
-const rowOrder=(row:OrderRow)=>({business:row.business,owner:row.business_owner,worker:row.worker,signedSource:row.signed_source,installation:row.installation_id,origin:row.origin,
+const rowOrder=(row:OrderRow)=>({business:row.business,owner:row.business_owner,worker:row.worker,signedSource:row.signed_source,installation:row.installation_id,origin:row.origin,generation:row.generation,
  policy:{revision:row.policy_revision,seq:row.policy_seq,digest:row.policy_digest}})
 
 /** The acting manager and native sponsor under a stored order, with the SQL
@@ -67,11 +68,11 @@ export async function catchupAccess(env:Env,ctx:ToolContext):Promise<CatchupAdmi
 }
 
 export function orderGate({order,envelope}:CatchupAdmission):D1Sql{
- return sql(`EXISTS(SELECT 1 FROM h2h_import_orders o WHERE o.digest=? AND o.executor=? AND o.sponsor_id=? AND o.installation_id=? AND o.project_id=? AND o.expires>unixepoch()
+ return sql(`EXISTS(SELECT 1 FROM h2h_import_orders o WHERE o.digest=? AND o.executor=? AND o.sponsor_id=? AND o.installation_id=? AND o.project_id=? AND o.generation=? AND o.expires>unixepoch()
   AND EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0 AND owner_id=o.business_owner)
   AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND envelope=?
    AND json_extract(envelope,'$.business')=o.business AND json_extract(envelope,'$.revision')=o.policy_revision
-   AND json_extract(envelope,'$.exp')>unixepoch()))`,order.digest,order.executor,order.sponsor_id,order.installation_id,order.project_id,envelope)
+   AND json_extract(envelope,'$.exp')>unixepoch()))`,order.digest,order.executor,order.sponsor_id,order.installation_id,order.project_id,order.generation,envelope)
 }
 
 /** Fresh custody belongs to this order, installation, manager and sponsor. */

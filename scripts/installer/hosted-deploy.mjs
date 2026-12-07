@@ -2,14 +2,15 @@ import {nativeMailgunDeploy} from './native-mailgun-deploy.mjs';
 import {transitionMailBindings} from './mail-transition.mjs';
 import {offlineDeploy} from './offline-deploy.mjs';
 import {defaultMail,mailChosen,rememberMailDefault} from './mail-default.mjs';
-import {managedDeployPath} from '../deployment/mail-declaration.mjs';
+import {issuedMailSetupManifest,managedDeployPath} from '../deployment/mail-declaration.mjs';
+import {heldSecrets,prepareMailboxSwitch} from './mailbox-switch.mjs';
 import {ownerDeploy} from '@runeditrun/rer/deploy';
 import {missing} from '@runeditrun/rer/errors';
 import {deployEnvironment} from '@runeditrun/rer/internal/cli/deploy-inputs.mjs';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {hostedDeclaration} from './hosted-origin.mjs';
-import {deploymentMailEnvironment,mailInputNames,outboundEmailOff,validateRuntimeEnvironment} from '../deployment/environment.mjs';
+import {conversationMail,deploymentMailEnvironment,mailInputNames,outboundEmailOff,validateIssuedMailbox,validateRuntimeEnvironment} from '../deployment/environment.mjs';
 
 // Rer prints only its own errors, since another message may quote a private value.
 // These deployment checks name the input, never its value, so the owner sees it.
@@ -40,10 +41,13 @@ export function hostedDeploy(path,lifecycle){
    // MAIL_PROVIDER=none is the deploy's explicit choice to bind nothing that can send.
    // Owners then sign in with scripts/hosted-signin.mjs, declared as mailOffSignIn.
    const off=outboundEmailOff(env);
-   // Native credentials must be real inputs, never the managed key generator's
-   // output. Managed generated keys are resolved later by ownerDeploy. A dry run
-   // goes ahead without them and lists what a real deploy needs.
+   // Mail credentials are real inputs, never generated: only the platform issues the managed keys, so the
+   // plan never generates them either. A dry run goes ahead without them and lists what a real deploy needs.
+   if(context.setupManifest)context.setupManifest=issuedMailSetupManifest(context.setupManifest);
    if(env.MAIL_PROVIDER!=='rer'&&!context.options.dryRun)refusal(()=>validateRuntimeEnvironment(inputs));
+   // A conversation mailbox needs every issued setting and both keys, supplied or already held by the Worker.
+   const held=conversationMail(env)&&!context.options.dryRun?await heldSecrets(context,path,env):[];
+   if(conversationMail(env)&&!context.options.dryRun)refusal(()=>validateIssuedMailbox(env,held));
    const email=String(env.OWNER_EMAIL||'').trim();
    const invalidOwner=!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||/@(?:[^@]+\.)?(?:test|invalid|localhost|example)$/i.test(email)||/@(?:example\.(?:com|net|org))$/i.test(email);
    const ownerNeed=invalidOwner?`Deploy needs a real OWNER_EMAIL${off||!env.MAIL_PROVIDER?' for the owner who will claim this installation':' that can receive sign-in mail'}. The local trial owner (owner@run-happytohelp.test) cannot own a hosted workspace. Set OWNER_EMAIL privately in your environment or an owned 0600 --env-file.`:null;
@@ -64,8 +68,9 @@ export function hostedDeploy(path,lifecycle){
     ?nativeMailgunDeploy(selected,lifecycle,context)
     :(custom?ownerDeploy(custom,lifecycle):deploy)(context);
    if(context.options.rotateSecret)return upload();
+   const switchMailbox=await prepareMailboxSwitch(context,{path:selected,env,held});
    const result=await transitionMailBindings(context,{basePath:path,declaration,path:selected,env},upload);
-   if(result.deployed)await rememberMailDefault(context,env,chosen);
+   if(result.deployed){await rememberMailDefault(context,env,chosen);await switchMailbox();}
    return result;
   }
   return deploy(context);

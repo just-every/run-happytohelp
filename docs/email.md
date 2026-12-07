@@ -38,6 +38,18 @@ rer deploy --environment production --env-file <file>
 
 First check: on the sign-in page choose **Email me a sign-in link**, enter the owner address, open the mail and press **Sign in**; then ask for a link for any other address and confirm no mail arrives.
 
+### Reply to customers from a Business
+
+The owner-only relay never mails a customer, so on it a reply shows **Email not sent**. To mail customers, the Business's agent calls its door's `mail.mailbox` with this Worker's own `https://<worker>.<account>.workers.dev/` address. The answer reserves one conversation mailbox for this Worker. Its settings are `MAIL_MODE`, `MAIL_PROVIDER`, `MAIL_RECIPIENTS=any`, `H2H_RER_MAIL_VERSION`, `RER_MAILBOX_ID`, `MAIL_FROM`, `RER_MAIL_ADDRESS`, `MAIL_RELAY_URL` and `RER_MAIL_CONTROL_URL`. It also carries two private keys, `MAIL_API_KEY` and `RER_MAIL_INGRESS_KEY`. Write all of them into the private 0600 `--env-file` you already deploy with, keep the installation's own `INBOUND_EMAIL_TOKEN` and `INTEGRATION_ENCRYPTION_KEY` as they are, and run the full deployment:
+
+```sh
+rer deploy --environment production --env-file <file>
+```
+
+The deploy needs every setting and both keys. Nothing makes up a key: the deploy refuses, naming what is missing, unless the Worker already holds that key. A Worker that sent through the owner-only relay switches to the mailbox in the same command. The upload binds the mailbox settings while the relay keeps working, then one more version replaces the held relay sender, recipients mode and key with the mailbox's. Asking `mail.mailbox` again rotates both keys: put the new pair in the file and deploy again, and only the changed keys are replaced. A redeploy with unchanged values replaces nothing.
+
+The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies its return route, **Settings → Email** shows the receiving route as not active and customer replies are not sent; the owner signs in with a password or `node scripts/hosted-signin.mjs` meanwhile. After qualification, use **Retry connection** or wait for the next route check. Replies an agent prepares keep the approvals the owner set: a reply waiting for approval sends nothing, and an approved reply is sent once.
+
 ### Turn Mailgun on
 
 Choose **Your email provider**, then **Mailgun**, and enter the verified sending domain, region, sender address and domain-scoped sending key. Enter the separate HTTP webhook signing key to receive Mailgun forwards; incoming Mailgun mail refuses without it. The Routes administration key is not a sending or signing key.

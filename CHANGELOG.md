@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.75 — 2026-12-07
+
+A Business's HappyToHelp can now reply to customers by email. Put the Business's `mail.mailbox` answer in the private deploy env file: its settings and both keys, `MAIL_API_KEY` and `RER_MAIL_INGRESS_KEY`. Then run `rer deploy --env-file`. The deploy binds the mailbox settings and switches a Worker that sent through the owner-only relay to the mailbox in the same command. The installation keeps its own inbound token and encryption key, and a rotated pair of keys replaces only what changed. A hosted deploy never generates a managed mail key any more. A conversation-mail deploy without one is refused unless the Worker already holds it, and the owner-only relay no longer binds an unused ingress key. Replies wait for the mailbox's return route and keep the owner's approvals. See [Reply to customers from a Business](docs/email.md#reply-to-customers-from-a-business).
+
+### Upgrading from 0.4.74
+
+To switch a Business from its owner-only relay, first record the serving Worker version and relay configuration. Install all nine settings and both issued keys from its mail.mailbox answer in the private settings file. Keep the installation's inbound token and encryption key. An installation can continue using its existing mail choice. This release adds no migration. Open Settings → Email and verify the assigned mailbox. Customer replies wait for an active return route and any required approval. While the route is pending, use a native password or the hosted sign-in command from the deploying checkout.
+
+### Returning to 0.4.74
+
+Pause outgoing replies and reconcile pending deliveries. Restore the recorded 0.4.74 Worker version and its bindings together on the same D1 and R2. Keep the migration ledger, inbound token, encryption key and installer signer. If the previous mail choice was the owner-only relay, restore its current sender credentials and owner recipient restriction together. Confirm the owner can sign in and that customer mail stays off before resuming.
+
 ## 0.4.74 — 2026-12-07
 
 The one-time sign-in command printed by `rer deploy` for a hosted installation with mail off now runs as printed. It selects the checkout’s sole app deployment and the sole owner across its live workspaces. If either choice is ambiguous, use `--environment` to name the deployment or `--email` or `--project` to select the sign-in account. Missing matches and blank selector values produce an error before a link is issued.

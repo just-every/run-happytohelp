@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {webcrypto,randomUUID,randomBytes} from 'node:crypto'
+import {startApp} from '../../journeys/kit/app.mjs'
+import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {businessMailboxEdge} from './business-mailbox-edge.mjs'
+
+const reply='happytohelp.conversations.reply'
+const approvalPolicy={...autonomousPolicy(),rules:[{id:'all',class:'*',do:'autonomous'},{id:'external-review',class:'external',do:'approval',approver:['sponsor'],wait:'PT1H'}]}
+
+// A Business's HappyToHelp moves from Run Edit Run's owner-only relay to its conversation mailbox (mail.mailbox).
+// Its Business agent's reply to a customer is missed on the relay, refused while the mailbox's return route is
+// inactive, held while the owner's approval is missing, and sent once through the mailbox after approval.
+// Only the platform's network edge is faked.
+export async function businessMailboxJourney(){
+ const pair=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
+ const kid=randomUUID(),issuer='https://business.example.test',installationId=randomUUID(),origin='https://app.example',email='owner-mailbox@example.test',token=randomUUID(),sub=randomUUID()
+ const publicKeys={[kid]:await webcrypto.subtle.exportKey('jwk',pair.publicKey)},customer='customer-mailbox@example.test'
+ const edge=businessMailboxEdge({owner:email})
+ const seedTokens={INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),INBOUND_EMAIL_TOKEN:'synthetic-seed-inbound-token'}
+ const app=await startApp({captureQueue:true,outbound:(...args)=>edge.outbound(...args),bindings:{APP_ORIGIN:origin,H2H_SETUP_TOKEN:token,H2H_SETUP_OWNER_EMAIL:email,OWNER_EMAIL:email,
+  RER_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(publicKeys),
+  RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installationId,email,keys:publicKeys}),...seedTokens,...edge.sender}})
+ try{
+  const owner=await app.ok('/api/identity/bootstrap',{body:{setupToken:token,email,password:'Disposable-native-owner-563!zz',allowedOrigin:'https://kettle.example.test',ownerName:'Morgan Owner'}})
+  const project=owner.projectId,native=(path,options={})=>app.ok(path,{token:owner.token,...options})
+  const iat=seconds(),settings=await signJws(pair.privateKey,kid,'rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installationId,business:'kettle-business',email,owner_id:sub,jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})
+  assert.equal((await app.call('/api/rer/business-settings',{body:{settings}})).status,200)
+  const context={origin,signer:{issuer,installationId,kid,privateKey:pair.privateKey},person:{email,sub},agentId:randomUUID(),business:'kettle-business',consent:randomUUID(),revision:0,seq:0,surface:JSON.parse(await readFile(new URL('../../../agent-surface.json',import.meta.url),'utf8'))}
+  const rpc=async(name,args)=>{const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'business-mailbox-journey',version:'1'}}}},
+   headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+await accessToken(context)}});assert.ok(response.data.result,JSON.stringify(response.data));return response.data.result}
+  const adopt=async document=>{const envelope=await policyEnvelope(context,document),response=await app.call('/api/rer/agent-policy',{body:{policy:envelope.policy}});assert.equal(response.status,200,JSON.stringify(response.data));context.revision=envelope.payload.revision;context.seq=envelope.payload.seq}
+  const contact=(await native(`/api/management/projects/${project}/contacts`,{body:{name:'Kettle customer',email:customer}})).data
+  const conversation=await native('/api/conversations',{body:{projectId:project,contactId:contact.id}})
+  const answer=async content=>{
+   const ticket=await native(`/api/conversations/${conversation.id}`)
+   const result=await rpc(reply,{id:conversation.id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})
+   await app.drainJobs();await app.scheduled();await app.drainJobs()
+   return result
+  }
+  const last=async()=>(await native(`/api/dashboard/projects/${project}/conversations/${conversation.id}`)).data.last_message
+  const managed=async()=>(await native(`/api/management/projects/${project}/email-settings`)).managed
+  await adopt(autonomousPolicy())
+
+  // Owner-only relay: the reply is committed but cannot reach the customer, and nothing is sent for it.
+  const missed=await answer('Your kettle ships on Monday.')
+  assert.ok(!missed.isError&&missed.resultType!=="input_required",JSON.stringify(missed))
+  assert.equal((await last()).email_status.state,'not_configured','the original reply is missed on the owner-only relay')
+  assert.equal(edge.relayed.length+edge.sends.length,0)
+
+  // The deploy installs the mailbox answer; the seed keeps its own inbound token and encryption key.
+  await app.configure({...edge.assigned.settings,...edge.assigned.secret,...seedTokens})
+  await app.scheduled();await app.drainJobs()
+  assert.deepEqual(edge.controls.filter(row=>row.method==='POST').map(row=>row.payload),[{action:'bind',mailboxId:edge.mailbox.mailboxId,workspaceId:project}],'the existing workspace binds the assigned mailbox once')
+  const bound=await managed()
+  assert.equal(bound.address,edge.mailbox.address);assert.equal(bound.state,'active');assert.equal(bound.routeActive,false)
+
+  // Bound but unqualified: the seed refuses customer mail before the edge, which would refuse it too.
+  await answer('Here is your tracking number.')
+  const inactive=await last()
+  assert.equal(inactive.email_status.state,'failed')
+  assert.match((await app.first('SELECT error FROM email_deliveries WHERE id=?',`message:${inactive.id}:notification`)).error,/active reply routing/)
+  const toCustomer=()=>edge.sends.filter(row=>row.to.includes(customer))
+  assert.equal(toCustomer().length,0,'no customer mail while routeActive is false')
+  // Other mail reaches the platform, which refuses every send from an unqualified mailbox: the owner signs in another way.
+  assert.equal((await app.call('/api/identity/magic-link',{body:{email}})).status,202)
+  const signin=await app.until(async()=>{const row=await app.first("SELECT state,error FROM email_deliveries WHERE id LIKE 'magic-signin:%'");return row?.state!=='sending'&&row},{message:'sign-in mail outcome'})
+  assert.equal(signin.state,'failed');assert.deepEqual(edge.sends.map(row=>row.to),[[email]])
+
+  // The return route is qualified; the owner's Retry rebinds and observes it.
+  edge.routeActive=true
+  await native(`/api/management/projects/${project}/email-settings/managed/retry`,{body:{}})
+  assert.equal((await managed()).routeActive,true)
+
+  // Without the owner's approval the reply is held and nothing is sent.
+  await adopt(approvalPolicy)
+  const held=await answer('Your replacement kettle is on its way.')
+  assert.equal(held.resultType,'input_required',JSON.stringify(held))
+  assert.equal(toCustomer().length,0,'a reply awaiting approval sends nothing')
+  const headers={Origin:app.origin,Cookie:'h2h_session='+owner.token}
+  const approvalPath='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
+  const {approval}=await app.ok(approvalPath,{headers})
+
+  // Approved: exactly one reply leaves through the mailbox, and its receipt is recorded.
+  const approved=await app.ok(approvalPath+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})
+  assert.equal(approved.approval.state,'executed')
+  await app.drainJobs();await app.scheduled();await app.drainJobs()
+  assert.equal(toCustomer().length,1,'one approved reply reaches the mailbox')
+  const [sent]=toCustomer(),[receipt]=edge.receipts
+  assert.deepEqual(sent.to,[customer]);assert.equal(sent.mailboxId,edge.mailbox.mailboxId)
+  assert.match(sent.replyTo,/^hth-0123456789abcdef01234567\+r\.[a-f0-9]{32}@mail\.example\.test$/)
+  assert.match(sent.text,/Your replacement kettle is on its way\./)
+  const message=await last()
+  assert.equal(message.email_status.state,'sent')
+  const delivery=await app.first('SELECT state,provider_id FROM email_deliveries WHERE id=?',`message:${message.id}:notification`)
+  assert.deepEqual(delivery,{state:'sent',provider_id:receipt.messageId})
+  assert.ok((await managed()).lastOutboundAcceptanceAt)
+  await app.scheduled();await app.drainJobs()
+  assert.equal(toCustomer().length,1,'neither the approved reply nor the earlier ones are sent again')
+  const retained=JSON.stringify(await app.sql('SELECT * FROM email_deliveries'))+JSON.stringify(await app.sql('SELECT * FROM audit_events'))
+  for(const key of Object.values(edge.assigned.secret))assert.ok(!retained.includes(key),'no mailbox key is retained in deliveries or audit')
+ }finally{await app.close()}
+}

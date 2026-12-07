@@ -69,16 +69,31 @@ export function deploymentMailEnvironment(env){
 // The explicit switch is public; an off installation binds no mail credentials.
 export function runtimeVariables(env){validateRuntimeEnvironment(env);env=deploymentMailEnvironment(env);return Object.fromEntries(variableNames.filter(name=>configured(env,name)).map(name=>[name,env[name]]))}
 export function runtimeSecrets(env){env=deploymentMailEnvironment(env);return Object.fromEntries(secretNames.filter(name=>configured(env,name)).map(name=>[name,env[name]]))}
+/** Conversation mail (MAIL_PROVIDER=rer for any recipient) runs only on what the platform issued for one mailbox:
+ * the settings and both keys from a Business's mail.mailbox or a platform installation. None of them can be made up. */
+export const issuedMailboxSettings=['MAIL_FROM','MAIL_RELAY_URL','H2H_RER_MAIL_VERSION','RER_MAILBOX_ID','RER_MAIL_ADDRESS','RER_MAIL_CONTROL_URL']
+export const issuedMailboxKeys=['MAIL_API_KEY','RER_MAIL_INGRESS_KEY']
+export const conversationMail=env=>env.MAIL_PROVIDER==='rer'&&env.MAIL_RECIPIENTS!=='owner'
+/** Check the issued mailbox inputs present; `held` names keys the Worker already holds, which a deploy keeps. */
+export function validateIssuedMailbox(env,held=[]){
+ const absent=[...issuedMailboxSettings,...issuedMailboxKeys].filter(name=>!configured(env,name)&&!(issuedMailboxKeys.includes(name)&&held.includes(name)))
+ if(absent.length)throw new Error(`Managed conversation mail requires ${absent.join(', ')}`)
+ if(env.H2H_RER_MAIL_VERSION!=='1'||env.MAIL_FROM.toLowerCase()!==env.RER_MAIL_ADDRESS.toLowerCase())throw new Error('Managed conversation mail requires version 1 and the assigned address')
+ for(const name of ['MAIL_RELAY_URL','RER_MAIL_CONTROL_URL']){const url=runtimeUrl(env[name],name);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw new Error(`${name} must be HTTPS without credentials or query parameters`)}
+}
 function validateRemoteMailSelection(env){
  env=deploymentMailEnvironment(env)
  if(outboundEmailOff(env))return
+ if(conversationMail(env)){
+  validateIssuedMailbox(env)
+  for(const name of ['INBOUND_EMAIL_TOKEN','INTEGRATION_ENCRYPTION_KEY'])if(!configured(env,name))throw new Error(`Managed email requires ${name}`)
+  return
+ }
  if(env.MAIL_PROVIDER==='rer'){
-  // MAIL_RECIPIENTS=owner uses only the platform's owner-only relay; conversation mail needs its mailbox too.
-  const owner=env.MAIL_RECIPIENTS==='owner'
-  for(const name of owner?['MAIL_FROM','MAIL_RELAY_URL','MAIL_API_KEY']:['MAIL_FROM','MAIL_RELAY_URL','MAIL_API_KEY','RER_MAILBOX_ID','RER_MAIL_ADDRESS','RER_MAIL_CONTROL_URL','RER_MAIL_INGRESS_KEY','INBOUND_EMAIL_TOKEN','INTEGRATION_ENCRYPTION_KEY'])if(!configured(env,name))throw new Error(`Managed email requires ${name}`)
-  if(!owner&&(env.H2H_RER_MAIL_VERSION!=='1'||env.MAIL_FROM.toLowerCase()!==env.RER_MAIL_ADDRESS.toLowerCase()))throw new Error('Managed conversation mail requires version 1 and the assigned address')
-  for(const name of owner?['MAIL_RELAY_URL']:['MAIL_RELAY_URL','RER_MAIL_CONTROL_URL']){const url=runtimeUrl(env[name],name);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw new Error(`${name} must be HTTPS without credentials or query parameters`)}
-  if(owner&&runtimeUrl(env.MAIL_RELAY_URL,'MAIL_RELAY_URL').pathname!=='/api/managed-mail/send')throw new Error('MAIL_RECIPIENTS=owner with managed mail needs the platform relay, MAIL_RELAY_URL ending /api/managed-mail/send')
+  // MAIL_RECIPIENTS=owner uses only the platform's owner-only relay.
+  for(const name of ['MAIL_FROM','MAIL_RELAY_URL','MAIL_API_KEY'])if(!configured(env,name))throw new Error(`Managed email requires ${name}`)
+  const url=runtimeUrl(env.MAIL_RELAY_URL,'MAIL_RELAY_URL');if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw new Error('MAIL_RELAY_URL must be HTTPS without credentials or query parameters')
+  if(url.pathname!=='/api/managed-mail/send')throw new Error('MAIL_RECIPIENTS=owner with managed mail needs the platform relay, MAIL_RELAY_URL ending /api/managed-mail/send')
   return
  }
  env=deploymentMailEnvironment(env)

@@ -17269,7 +17269,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow-continuity.mjs": {
-      "sha256": "a3bdb0f5b990c7657ccc72bba0cbc5b2379dd1820aa55562679f2af31e8a5f13",
+      "sha256": "d75104bb736c635407c5d7cda6e3fc852e344e9008fc9faea7627ff6a8038aa0",
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow-fixture.mjs": {
@@ -17281,7 +17281,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/enrolled-workflow.mjs": {
-      "sha256": "9dd087392376558e7b30b6a4ca543ee9b3f4d2a579725fce06fa19ae371e1b57",
+      "sha256": "6dfdf9390c5f4f5bfcb7889255e69f770107bdb818c4dc92ce10c299794d0828",
       "executable": false
     },
     "tests/helpers/agent-door/external-actions.mjs": {

@@ -44,7 +44,7 @@ export async function enrollmentJourney() {
     const saved = resultOf(draftReply).structuredContent
     assert.equal((await f.draft(customer.id)).content, text)
     assert.ok(await app.first('SELECT 1 FROM h2h_agent_operations WHERE id=? AND target_id=?', saved.operation, customer.id))
-    await f.publish()
+    await f.publish({subject:'autonomous-qualification'})
     const denied = await f.mcp(updateTool, customer.args, update)
     assert.equal(errorCode(denied), 'receiver_surface_unqualified')
     assert.equal((await f.readTicket(customer.id)).ticket_version, boundTicket.ticket_version)

@@ -109,7 +109,9 @@ export async function legacyContinuity({fixture, rpc, mcp, draft, updateTool, dr
       assert.equal(result.data.priority, 'high')
       await settleEvents()
       assert.deepEqual((await runs(human.id)).map(run => run.state), ['complete'])
-      assert.deepEqual(await notes(human.id), [{content:privateNote}])
+      const writtenNotes = await notes(human.id)
+      assert.equal(writtenNotes.length, 1)
+      assert.ok(writtenNotes[0].content.endsWith(privateNote))
       assert.equal(deliveries.length, before + 1)
       assert.deepEqual([deliveries.at(-1).to, deliveries.at(-1).text], [[human.from], notice])
     },

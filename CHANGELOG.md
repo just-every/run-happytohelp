@@ -8,6 +8,22 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.73 — 2026-12-07
+
+A granted support specialist can now write its own reply. The new installer job `support-specialist` (`happytohelp.specialist-drafts` revision 1 in `agent-contracts.json`) finds a conversation waiting on the team, reads it together with the company's saved replies, published knowledge pages and earlier team answers (with the earlier customer removed), and saves the specialist's words unchanged as an unsent reply for a person to review. HappyToHelp calls no model for this job and sends nothing. A connected application can hold the same job through native consent with the permission `support.drafts.write`. The existing `support-drafts` job and its fixed composer are unchanged.
+
+When the Business adopts a signed agent policy and the workspace's verified native owner has not yet bound a sponsor, the adoption response now carries `Rer-Agent-Sponsor-Binding: v1`. That header only invites Business to complete the existing owner binding with a fresh custody challenge; it grants nothing by itself. A paused installation, a renewal after binding and a policy signed by a revoked key do not advertise it.
+
+0.4.70 and 0.4.71 were not published. 0.4.73 builds on 0.4.72 and keeps its self-hosted installer change.
+
+### Upgrading from 0.4.72 or 0.4.69
+
+Keep the same D1, R2, private deploy settings, owner-claim bindings and installer signer. Back up the installation before upgrading, and apply `363_specialist_draft_grants.sql` before the new Worker serves requests or the manager requests a `support-specialist` grant. It redefines one view and changes no rows. Use the deployment instructions in [RELEASE.md](RELEASE.md).
+
+### Returning to 0.4.72
+
+Revoke any `support-specialist` grant in Agents, pause draft work, reconcile any in-flight call, and restore the recorded 0.4.72 Worker with its original bindings. Migration 363 can stay. Unsent drafts the specialist wrote stay in their reply boxes as ordinary drafts. Check the existing drafts and delivery count before resuming.
+
 ## 0.4.72 — 2026-12-07
 
 On a self-hosted installation, the installer can now use the verified Business owner claim to obtain its draft grant and prepare a private, unsent reply. The installer must sign the grant request with its configured key. On managed hosting, the installation ID must still match the claim.

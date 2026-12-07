@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.76 — 2026-12-07
+
+The hosted deploy dry run now shows supplied relay mail settings under secret bindings. An omitted optional input appears under public bindings when the upload uses its declared public default. The report covers the local deployment plan. Existing Worker secrets still require a provider check.
+
+### Upgrading from 0.4.75
+
+Run the dry run with your private deploy settings and review the secret and public binding lists. Compare them with your recorded Worker bindings before an authorized upload. This release adds no migration.
+
+### Returning to 0.4.75
+
+Use the recorded 0.4.75 source for the dry run. If you also uploaded 0.4.76, restore the recorded 0.4.75 Worker and bindings on the same D1 and R2.
+
 ## 0.4.75 — 2026-12-07
 
 A Business's HappyToHelp can now reply to customers by email. Put the Business's `mail.mailbox` answer in the private deploy env file: its settings and both keys, `MAIL_API_KEY` and `RER_MAIL_INGRESS_KEY`. Then run `rer deploy --env-file`. The deploy binds the mailbox settings and switches a Worker that sent through the owner-only relay to the mailbox in the same command. The installation keeps its own inbound token and encryption key, and a rotated pair of keys replaces only what changed. A hosted deploy never generates a managed mail key any more. A conversation-mail deploy without one is refused unless the Worker already holds it, and the owner-only relay no longer binds an unused ingress key. Replies wait for the mailbox's return route and keep the owner's approvals. See [Reply to customers from a Business](docs/email.md#reply-to-customers-from-a-business).

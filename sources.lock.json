@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "fbad70a1eba4c8d443fc7ffd56b60002edefa8802202b5f4c606921595b80632",
+      "sha256": "6f93192dd72f59801322499090120403c2e080a1f5f3d021cc6990e17067ff10",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3029,11 +3029,11 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "72f5043859464debb3bbdbd9658d59bf2ab3edac0cce7a43fc9561e3d3760fff",
+      "sha256": "36480c45f119a9e053c6ab32e4b7081bcc6173f59cd47bc02a2e38462c5a5783",
       "executable": false
     },
     "package.json": {
-      "sha256": "ce76fda30e22d82f34ef40630f50aef19580dc77d1c3b239d4a353a75078fb63",
+      "sha256": "4d796837622eb730a7bd035b5423713667a6d6a1da53887b119c27dc757a6fc6",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3117,11 +3117,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "73699d5bb781247cb8bd946f74364fa124f58ae74db4fda25f3b75a929a0e3c2",
+      "sha256": "8d2620daffa127ae1d7108d00f41d58aa90265f8e971b2d0cccee725afd2a84d",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "96718b9826eaa0f85efdc319f26caae8fa303b27d96098c8ac7e9d581bab2987",
+      "sha256": "5dde7b59acf1fe55437d45691cc2ca37766a55ee3dbec62e92896accec08f072",
       "executable": false
     },
     "rer-project.json": {
@@ -4089,15 +4089,15 @@
       "executable": false
     },
     "scripts/hosted-signin.mjs": {
-      "sha256": "c3cc6769b5764250260e66035115f0dc19beaa3f661f2fe4dfedd4843265375d",
+      "sha256": "753cdf669349fcf907ff33d3fb11ae49a509d4b8ef14995be4c4107b53cb52af",
       "executable": false
     },
     "scripts/hosted-signin/deployment.mjs": {
-      "sha256": "707b262d889368937d7060d00de6df1e547210ba49f3938f0823c9eccf9da0fc",
+      "sha256": "08ddf9d0a4a2b2e343699cfeacc39223aaf9b4171ade2e865afcc81ce8904b52",
       "executable": false
     },
     "scripts/hosted-signin/grant.mjs": {
-      "sha256": "9ba4766d14da1bca3db9eb3b40f1cbfc73eeac7e16b4db86b371669121f600a8",
+      "sha256": "5f18349f62cf9ddee36db28cdf49ea5c87b96b5e8ed520044cb9b461a3021f34",
       "executable": false
     },
     "scripts/import-legacy.mjs": {
@@ -4509,7 +4509,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "68a483493a2b6e6bf5aa0fb70e5b77997ea131a873ffe1f5a88c33d7e33e3a70",
+      "sha256": "344fe85218ae3298d79a662c2b9628e6da450aa7f8b781bfa9646300d4d3bbb7",
       "executable": false
     },
     "size-check.json": {
@@ -17781,7 +17781,7 @@
       "executable": false
     },
     "tests/helpers/identity/mail-off.mjs": {
-      "sha256": "7627c5b0c24d2d2a6b968c25c44c6a340bd6f57726586f584b320d7ef301e76e",
+      "sha256": "7d1b67deb41711310a422d991a88c0d74a657ad968c3377177a96098345a982a",
       "executable": false
     },
     "tests/helpers/identity/managed-mail-proof.mjs": {

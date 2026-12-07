@@ -353,30 +353,37 @@ rer deploy --environment production --env-file ~/happytohelp-deploy.env --unset-
 ### Sign in without mail
 
 An installation that sends no mail cannot email a sign-in link. An owner who
-already set a native password can use it; otherwise use the supported native
-command below from the checkout that deployed it, with the Cloudflare credentials
-that deployed it. Supply them through an owned 0600 `--env-file` (never command
-arguments), and mint a one-time link:
+already set a native password can use it. To issue a one-time link, run the
+command printed by `rer deploy` from the checkout that deployed the app. Supply
+the deployment's `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the
+process environment or in an operator-owned 0600 file passed with `--env-file`.
 
 ```sh
-node scripts/hosted-signin.mjs --environment production --project <workspaceId> [--open] [--json] [--env-file ~/happytohelp-deploy.env]
-node scripts/hosted-signin.mjs --environment production --email <memberEmail>
+node scripts/hosted-signin.mjs
+node scripts/hosted-signin.mjs --environment production --project <workspaceId> --env-file ~/happytohelp-deploy.env
+node scripts/hosted-signin.mjs --environment production --email <memberEmail> --env-file ~/happytohelp-deploy.env
 ```
 
-`--project` signs in that workspace's single owner and refuses when it has none or
-several; `--email` names an owner or admin who belongs to exactly one workspace
-(use `--project` when they belong to several). The command refuses unless the live
-Worker is the one this checkout deployed and the target is an existing owner or
-admin of an existing workspace. It writes one single-use grant, valid 15 minutes,
-into the deployment's D1 (only its hash is stored, the way an emailed link is) and
-prints the native link once to stdout. `--json` prints
+With no selectors, the command requires one app deployment in this checkout and
+one owner membership across the installation's live workspaces. Rer site
+receipts can coexist with the app deployment receipt. If the checkout has more
+than one app deployment, pass `--environment`. Use `--project` to select a
+live workspace with exactly one owner, or `--email` to select an address
+that identifies exactly one owner or admin membership in a live workspace.
+Missing matches, ambiguous matches and blank selector values produce an error
+before a link is issued. The selected deployment must match the live Worker.
+
+The command writes one single-use grant, valid for 15 minutes, into the
+deployment's D1 and prints the link to stdout. D1 stores only its hash.
+`--json` prints
 `{"link":…,"email":…,"expiresAt":…}` with `expiresAt` in epoch milliseconds, and
 `--open` opens the link in your default browser and prints only the email and
 expiry. The link is never written to disk, a log or a receipt, nothing is sent,
-and its use appears in the member's security log like an emailed link. It works
-whether mail is on or off. Treat the link as a credential: do not copy it into
-reports, shell logs or support messages, or pipe stdout/JSON to a log or receipt.
-Use `--open` on a machine with your browser when you want no link on stdout.
+and its use appears in the member's security log like an emailed link. Open the
+link privately and confirm sign-in in your browser before it expires. It works
+whether mail is on or off. Keep the link out of reports, shell logs, support
+messages and receipts. Use `--open` on a machine with your browser to keep the
+link off stdout.
 
 From the checkout that deployed the Worker, `rer signin --environment production`
 prints a one-time link for the native first owner and opens **Setup** after
@@ -505,26 +512,14 @@ and then removes the token. It prints the address and a line such as
 *Claimed the hosted owner (the OWNER_EMAIL already set on the Worker)*. Open that
 address and sign in as the owner. With outbound email enabled, choose **Email me
 a sign-in link** and open the message in that owner's mailbox. With
-`MAIL_PROVIDER=none`, use [Sign in without mail](#sign-in-without-mail) with the
-original owner's email; a native password already set also works. No sender
-repair or mail provider is needed for that command. Sign-in opens **Inbox**.
+`MAIL_PROVIDER=none`, run the command printed by `rer deploy` with the deployment
+credentials available. See [Sign in without mail](#sign-in-without-mail) for
+credential inputs and explicit selectors. A native password already set also
+works. Sign-in opens **Inbox**.
 On the first deploy, pass the owner's display name with `--owner-name` if the
 checkout has no saved owner name. A `workers.dev` website defaults to **My workspace**.
 An explicitly chosen native workspace name takes precedence. You can set the
 business website and name in Project settings. Running `rer deploy` again preserves the existing owner and workspace.
-
-For an installation with mail off, run the native command from the deploying
-checkout, selecting the existing owner by email:
-
-```sh
-node scripts/hosted-signin.mjs --environment production --email <ownerEmail> --env-file ~/happytohelp-deploy.env
-```
-
-Open the printed link privately within 15 minutes and complete its explicit
-sign-in confirmation; it works once. Do not save its stdout in logs or receipts.
-The rer 0.2.117 native-account limitation and the `--open` option are explained
-in [Sign in without mail](#sign-in-without-mail).
-
 
 If you intend to send sign-in mail and it fails after the owner was claimed,
 repair the sender using the

@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.74 — 2026-12-07
+
+The one-time sign-in command printed by `rer deploy` for a hosted installation with mail off now runs as printed. It selects the checkout’s sole app deployment and the sole owner across its live workspaces. If either choice is ambiguous, use `--environment` to name the deployment or `--email` or `--project` to select the sign-in account. Missing matches and blank selector values produce an error before a link is issued.
+
+### Upgrading from 0.4.73
+
+Use the existing installation’s deployment settings and private receipts. This upgrade adds no migration. After deploy with mail off, use the printed sign-in command and confirm it opens Inbox for the intended owner.
+
+### Returning to 0.4.73
+
+Redeploy 0.4.73 with the same bindings and private settings. With mail off, pass the environment and the owner’s email or workspace ID to the 0.4.73 sign-in command.
+
 ## 0.4.73 — 2026-12-08
 
 A granted support specialist can now write its own reply. The new installer job `support-specialist` (`happytohelp.specialist-drafts` revision 1 in `agent-contracts.json`) finds a conversation waiting on the team, reads it together with the company's saved replies, published knowledge pages and earlier team answers (with the earlier customer removed), and saves the specialist's words unchanged as an unsent reply for a person to review. HappyToHelp calls no model for this job and sends nothing. A connected application can hold the same job through native consent with the permission `support.drafts.write`. The existing `support-drafts` job and its fixed composer are unchanged.

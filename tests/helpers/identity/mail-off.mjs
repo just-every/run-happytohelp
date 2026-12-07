@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {memberFor,issueGrant,signInLink,SigninRefusal} from '../../../scripts/hosted-signin/grant.mjs'
 import {hostedD1} from '../../../scripts/installer/hosted-d1.mjs'
+import {deployedEnvironment} from '../../../scripts/hosted-signin/deployment.mjs'
+import {mkdir,mkdtemp,rm,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 
 // An installation that sends nothing: every request that would send refuses in words, no mail
 // provider is ever contacted, and a grant written the way scripts/hosted-signin.mjs writes it
@@ -23,6 +29,34 @@ export async function mailOffJourney(){
   // The grant: the workspace's single owner, one use, only its hash stored.
   const member=await memberFor(app.db,{project:workspace.projectId})
   assert.equal(member.email,owner)
+  // Run bare, as rer prints it, the command takes the installation's one owner and the checkout's one deployed environment.
+  assert.deepEqual(await memberFor(app.db,{}),member)
+  await assert.rejects(memberFor(app.db,{project:workspace.projectId,email:owner}),SigninRefusal)
+  const script=fileURLToPath(new URL('../../../scripts/hosted-signin.mjs',import.meta.url))
+  for(const selector of ['--project','--email']){
+   const result=spawnSync(process.execPath,[script,'--environment','production',selector,''],{env:{},encoding:'utf8'})
+   assert.equal(result.status,2,result.stderr)
+   assert.equal(result.stdout,'')
+  }
+  const checkout=await mkdtemp(join(tmpdir(),'hth-signin-'))
+  try{
+   await assert.rejects(deployedEnvironment(checkout),/no deployment record/)
+   await mkdir(join(checkout,'.rer/deploy'),{recursive:true})
+   const appRecord=environment=>JSON.stringify({version:1,kind:'rer-deploy-owner-state',environment})
+   await writeFile(join(checkout,'.rer/deploy/production.json'),appRecord('production'))
+   await writeFile(join(checkout,'.rer/deploy/production.secrets.env'),'')
+   assert.equal(await deployedEnvironment(checkout),'production')
+   const sitePath=join(checkout,'.rer/deploy/site-production.json')
+   await writeFile(sitePath,JSON.stringify({version:1,kind:'rer-deploy-site-receipt',worker:'happytohelp-production--site'}))
+   assert.equal(await deployedEnvironment(checkout),'production')
+   await writeFile(sitePath,'{')
+   await assert.rejects(deployedEnvironment(checkout),SigninRefusal)
+   await writeFile(sitePath,appRecord('site-production'))
+   await assert.rejects(deployedEnvironment(checkout),/production, site-production/)
+   await rm(sitePath)
+   await writeFile(join(checkout,'.rer/deploy/staging.json'),appRecord('staging'))
+   await assert.rejects(deployedEnvironment(checkout),/production, staging\. Name one with --environment/)
+  }finally{await rm(checkout,{recursive:true,force:true})}
   await assert.rejects(memberFor(app.db,{email:'operator-off@example.test'}),SigninRefusal)
   await assert.rejects(memberFor(app.db,{email:'nobody@example.test'}),SigninRefusal)
   const grant=await issueGrant(app.db,member),link=new URL(signInLink(app.origin,grant.token))
@@ -50,6 +84,7 @@ export async function mailOffJourney(){
   // A role that changed after the lookup writes no grant.
   await app.db.prepare("UPDATE memberships SET role='operator' WHERE project_id=? AND user_id=?").bind(workspace.projectId,workspace.users.owner).run()
   await assert.rejects(issueGrant(app.db,member),SigninRefusal)
+  await assert.rejects(memberFor(app.db,{}),/no workspace owner yet/)
   assert.deepEqual(provider,[]);assert.deepEqual(app.requests,[])
  }finally{await app.close()}
 }

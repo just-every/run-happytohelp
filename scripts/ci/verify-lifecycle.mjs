@@ -37,7 +37,7 @@ async function sizeCheckRequired(tier, env = process.env) {
 
 async function sizeAwarePlan(verificationPlan) {
  let decision = await planVerification({plan: verificationPlan});
- const selected = await sizeCheckRequired(decision.tier);
+ const selected = decision.coverage !== 'candidate' && await sizeCheckRequired(decision.tier);
  if (selected && decision.tier === 'push' && decision.coverage !== 'full') {
   let covered = false;
   if (decision.coverage === 'reuse') try {

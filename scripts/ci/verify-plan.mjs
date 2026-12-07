@@ -1,5 +1,6 @@
 // Adapted from Base 0.2.90 export/verify-plan.mjs (ab97e5e864013ef03fd7f1e1a335101dd9150891).
 // Seed proof names include the shared build and retained installer/legacy jobs.
+import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { githubEvidence } from './verify-evidence.mjs';
@@ -11,23 +12,43 @@ const commitShape = value => shaShape(value?.sha) && shaShape(value?.commit?.tre
  && value.parents.every(parent => shaShape(parent.sha));
 const full = reason => ({ coverage: 'full', skip: false, reason, readers: [] });
 
+// A main push after an already tagged version follows ordinary push policy.
+// Tag objects are peeled: rerunning the actual released commit still selects its complete proof.
+async function releaseVersionAtHead(cwd, sha) {
+ const { version } = JSON.parse(await readFile(join(cwd, 'RELEASE.json'), 'utf8'));
+ if (!/^\d+\.\d+\.\d+$/.test(version) || !shaShape(sha)) throw Error('Invalid release identity');
+ const git = (...args) => execFileSync('git', args, {cwd, encoding: 'utf8'}).trim();
+ if (git('rev-parse', 'HEAD') !== sha) throw Error('Release checkout differs from the push');
+ const ref = 'refs/tags/v' + version;
+ return !git('tag', '--list', 'v' + version) || git('rev-parse', ref + '^{commit}') === sha;
+}
+
 // Run metadata alone cannot distinguish a branch and a tag. The successful
 // full-push-proof is emitted only for branch refs, after all push shards.
 const pushCandidate = run => run.event === 'push' && Boolean(run.head_branch);
 export async function planVerification({ env = process.env, fetch = globalThis.fetch, cwd = process.cwd(), plan,
  readers = lightReaders } = {}) {
  const isTag = Boolean(env.GITHUB_REF?.startsWith('refs/tags/'));
- const tier = isTag ? 'all' : env.TIER || 'push';
- if (!['push', 'all'].includes(tier)) throw Error('Unknown verification tier');
+ const requested = env.TIER || 'push';
+ if (!['push', 'all'].includes(requested)) throw Error('Unknown verification tier');
+ const push = env.GITHUB_EVENT_NAME === 'push';
+ const release = push && env.GITHUB_REPOSITORY === 'just-every/run-happytohelp' && env.GITHUB_REF === 'refs/heads/main'
+  && await releaseVersionAtHead(cwd, env.GITHUB_SHA);
+ const tier = release ? 'release' : isTag ? 'all' : requested;
  const result = full('No qualifying push evidence');
- const finish = decision => ({ ...decision, tier, matrix: { include: (decision.skip || decision.coverage === 'light' ? []
-  : decision.coverage === 'slow' ? plan.slow : tier === 'all' ? [...plan.push, ...plan.slow] : plan.push).map(({ name, browser }) => ({ name, browser })) } });
+ const finish = decision => ({ ...decision, tier, matrix: { include: (decision.skip || ['light', 'candidate'].includes(decision.coverage) ? []
+  : decision.coverage === 'slow' ? plan.slow : tier !== 'push' ? [...plan.push, ...plan.slow] : plan.push).map(({ name, browser }) => ({ name, browser })) } });
+ if (release) return finish(full('Public main push qualifies the release'));
+ // SD stages a release candidate privately on sd/hth-<version>-<purpose>-release-<n>.
+ // Its build and contract checks precede public landing. Only the public push can qualify a cut.
+ if (push && env.PRIVATE_REPOSITORY === 'true' && /^refs\/heads\/sd\/hth-[^/]+-release-\d+$/.test(env.GITHUB_REF)) {
+  return finish({coverage: 'candidate', skip: false, readers: [], reason: 'Private release candidate build'});
+ }
  try {
   const api = githubEvidence(env, fetch), current = await api.run(env.GITHUB_RUN_ID);
   if (current.head_sha !== env.GITHUB_SHA || current.name !== env.GITHUB_WORKFLOW
    || current.repository.full_name !== env.GITHUB_REPOSITORY || current.event !== env.GITHUB_EVENT_NAME) return finish(result);
-  // A release tag names a commit that a branch push already verified in full: reuse that proof, and run only
-  // the slow tier (installer journeys, legacy export, every-release upgrades) once per release.
+  // An explicit dispatch on a tag can reuse that commit's complete branch checks.
   if (isTag) {
    if (await api.proven(current, env.GITHUB_SHA, pushCandidate, pushProof) && await api.pushesClear(current, env.GITHUB_SHA)) {
     return finish({ coverage: 'slow', skip: false, readers: [], reason: 'Release tag on a commit with full push proof' });

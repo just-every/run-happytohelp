@@ -2,6 +2,7 @@
   "schema": 1,
   "projectId": "just-every/happytohelp",
   "name": "HappyToHelp",
+  "verifyWorkflow": "verify.yml",
   "sourceRepository": "https://github.com/just-every/run-happytohelp",
   "license": "MIT",
   "deployment": {

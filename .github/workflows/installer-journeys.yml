@@ -2,7 +2,7 @@ name: Installer and README journeys
 
 # Fresh-clone installs/restores, two-location reproducibility and release upgrades are
 # retained on Verify's reusable slow qualification lane.
-# Verify runs it once per release tag (and on a manual all-tier dispatch); there is no nightly run.
+# Public main runs it alongside the push checks. A manual all-tier dispatch also selects it.
 on:
   workflow_call:
 
@@ -26,9 +26,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: native-command-and-portability
-            browser: false
-            command: pnpm run test:installer-nightly --test-name-pattern=installs.with.the.rer
           - name: readme-clone-and-restore
             browser: true
             command: pnpm run test:installer-nightly --test-name-pattern=README

@@ -3,7 +3,6 @@ name: Verify
 on:
   push:
     branches: ['**']
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       tier:
@@ -45,6 +44,7 @@ jobs:
       - id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
           TIER: ${{ inputs.tier || 'push' }}
         run: node scripts/ci/verify-lifecycle.mjs --plan
 
@@ -153,7 +153,7 @@ jobs:
     if: ${{ needs.plan.outputs.coverage == 'full' }}
     name: Verify / ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier == 'push' && 60 || 30 }}
+    timeout-minutes: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier != 'all' && 60 || 30 }}
     env:
       CHECK_BROWSER: ${{ matrix.browser && 'true' || 'false' }}
       CHECK_NAME: ${{ matrix.name }}
@@ -246,7 +246,7 @@ jobs:
           H2H_CI_COMMANDS: ${{ matrix.commands }}
         run: node scripts/ci/run-checks.mjs
       - name: Upgrade the release manifest's predecessor
-        if: ${{ matrix.name == 'connections-and-computers' && needs.plan.outputs.tier == 'push' }}
+        if: ${{ matrix.name == 'connections-and-computers' && needs.plan.outputs.tier != 'all' }}
         run: |
           previous_release=$(node -p "require('./RELEASE.json').previousVersion")
           H2H_UPGRADE_RELEASES="$previous_release" node --test tests/journeys/upgrade-nightly.mjs
@@ -278,7 +278,8 @@ jobs:
 
   fresh-clone:
     needs: [plan, build]
-    if: ${{ needs.plan.outputs.coverage == 'full' && needs.plan.outputs.tier == 'push' && github.event_name == 'push' }}
+    # Manual all-tier checks and public releases use this same native installer journey.
+    if: ${{ needs.plan.outputs.coverage == 'full' && (github.event_name == 'push' || needs.plan.outputs.tier != 'push') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -365,7 +366,7 @@ jobs:
 
   full-push-proof:
     needs: [plan, build, checks, fresh-clone, size-check]
-    if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier == 'push' && needs.plan.outputs.coverage == 'full' && needs.build.result == 'success' && needs.checks.result == 'success' && needs.fresh-clone.result == 'success' && (needs.plan.outputs.size_check != 'true' || needs.size-check.result == 'success') }}
+    if: ${{ !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/heads/') && needs.plan.outputs.tier != 'all' && needs.plan.outputs.coverage == 'full' && needs.build.result == 'success' && needs.checks.result == 'success' && needs.fresh-clone.result == 'success' && (needs.plan.outputs.size_check != 'true' || needs.size-check.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
@@ -377,7 +378,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 1
     steps:
-      - name: Require the plan and every selected check
+      - name: ${{ needs.plan.outputs.tier == 'release' && 'release-proof' || 'Require the plan and every selected check' }}
         env:
           PLAN: ${{ needs.plan.result }}
           CONTRACT_DOCS: ${{ needs.contract-docs.result }}
@@ -401,17 +402,21 @@ jobs:
           esac
           case "$PUSH_PROOF" in failure|cancelled) exit 1 ;; esac
           case "$COVERAGE:$TIER:$GITHUB_EVENT_NAME" in
-            full:push:push) test "$FRESH_CLONE" = success ;;
+            full:push:push|full:release:push|full:all:*) test "$FRESH_CLONE" = success ;;
             *) test "$FRESH_CLONE" = skipped ;;
           esac
           case "$COVERAGE:$TIER" in
             reuse:push)
               test "$SKIP:$BUILD:$CHECKS:$SLOW" = true:skipped:skipped:skipped ;;
-            light:push)
+            candidate:push|light:push)
               test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:success:skipped:skipped ;;
             full:push)
               test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:success:success:skipped
               if [ "$GITHUB_EVENT_NAME" = push ]; then test "$PUSH_PROOF" = success; fi ;;
+            full:release)
+              test "$GITHUB_EVENT_NAME:$GITHUB_REF" = push:refs/heads/main
+              test "$GITHUB_REPOSITORY" = just-every/run-happytohelp
+              test "$SKIP:$BUILD:$CHECKS:$SLOW:$SIZE:$PUSH_PROOF" = false:success:success:success:success:success ;;
             full:all)
               test "$SKIP:$BUILD:$CHECKS:$SLOW" = false:success:success:success ;;
             slow:all)

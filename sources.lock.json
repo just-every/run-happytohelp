@@ -1557,7 +1557,7 @@
       "executable": false
     },
     ".github/workflows/installer-journeys.yml": {
-      "sha256": "7763596dc11e47b5ca02e3da3ce5c0d04aae69183e5eedf7d10f95cf2b918811",
+      "sha256": "b42c5cbcaab3d3b350ba9fa62dd395129ceec4f3501c1ef40bd225df21162788",
       "executable": false
     },
     ".github/workflows/live-proof.yml": {
@@ -1573,7 +1573,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "57dee37ab5d619d94b99f73de0c29576f1702749cb5f333854e16a0e43a043a0",
+      "sha256": "d9c5fa0472af0809bb5163a5910580d2326d8de0a3c4decad78eb3b4d8797bbb",
       "executable": false
     },
     ".gitignore": {
@@ -3121,7 +3121,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "fadc1af96982cb7c5b0c9baac7118fda2b92a3a8a9d2c56027f27494d20a76af",
+      "sha256": "6b866cacb13c7d4d40f7306ff1919fb438975f5bef81f15df7907f44ff6fe2b5",
       "executable": false
     },
     "rer-setup.json": {
@@ -3185,7 +3185,7 @@
       "executable": false
     },
     "scripts/ci/verify-lifecycle.mjs": {
-      "sha256": "7f00b882021fe48437c8f46e42ef70577202f805f7af520149c3c7f649a90934",
+      "sha256": "6adcbc10658da22a3f6e5f3932570526e6c1825a5163bfdb8eb8dea1c8474fcf",
       "executable": false
     },
     "scripts/ci/verify-light.mjs": {
@@ -3193,7 +3193,7 @@
       "executable": false
     },
     "scripts/ci/verify-plan.mjs": {
-      "sha256": "abe8fbbf83f828c2a53da06df572df3d4eb4cada558c9fa55cc579df5429185d",
+      "sha256": "756b771f124f46b5b2fede7cad1519ee161106a68bc455a3b7cd34c8114cecf6",
       "executable": false
     },
     "scripts/contract-docs.mjs": {

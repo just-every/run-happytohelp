@@ -45,8 +45,9 @@ export async function sponsorBindingFixture() {
     const adopt = async (issued = iat, paused = false) => {
       const policy = await sign('rer-agent-policy+jwt', {...pair, seq, revision, paused, catalogue:CATALOGUE,
         document, revision_signature:revisionSignature, iat:issued, exp:issued + 300})
-      const response = await app.ok('/api/rer/agent-policy', {body:{policy}})
-      assert.deepEqual(response.adopted, {seq, revision})
+      const response = await app.call('/api/rer/agent-policy', {body:{policy}, status:200})
+      assert.deepEqual(response.data.adopted, {seq, revision})
+      return response.headers.get('Rer-Agent-Sponsor-Binding')
     }
     const statusGrant = async () => {
       const iat = seconds(), challenge = randomUUID()

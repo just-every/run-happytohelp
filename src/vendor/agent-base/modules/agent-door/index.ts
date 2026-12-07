@@ -2,7 +2,7 @@ import type { AgentDoor, AgentDoorOptions, Runtime } from './types.ts'
 import { capabilitySet, offers } from './capabilities.mjs'
 import { registry } from './registry.ts'
 import { eventsTool, appendEvents } from './events.ts'
-import { bindOwner } from './bind-owner.ts'
+import { advertiseOwnerBinding, bindOwner } from './bind-owner.ts'
 import { personDoor } from './person-doors.ts'
 import { agentPage } from './pages.ts'
 import { mcp } from './transport.ts'
@@ -51,6 +51,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
         const response = await adoptPolicy(rt, request)
         if (response.ok) {
           const state = await policyState(rt)
+          await advertiseOwnerBinding(rt, response)
           await appendEvents(rt, [{ type: 'policy.adopted', uri: `${options.origin}/agents/policy/${state.seq}`, actor: { kind: 'business' }, data: await policyAdoptedData(state) }])
         }
         return response

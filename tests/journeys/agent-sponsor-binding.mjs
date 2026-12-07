@@ -54,7 +54,7 @@ test('an import-off installation binds its attested owner for signed support rea
     await confirmNoDelivery(app, async () => {
       const [beforeSettings, beforeOwner, beforeImport] = await Promise.all([settings(), ownerCustody(), importCustody()])
       assert.equal(await composer(), null)
-      await fixture.adopt()
+      assert.equal(await fixture.adopt(), 'v1')
       const grant = await fixture.statusGrant()
       const credential = await fixture.bearer([readTool, draftTool])
       const read = (token = credential) => callTool(app, token, readTool, {id:ticket.id})
@@ -92,7 +92,7 @@ test('an import-off installation binds its attested owner for signed support rea
       await app.call('/api/rer/import/plan', {token:credential, body:{uploadId:'synthetic'}, status:404})
       assert.deepEqual(completed(await read(broad), revision, ['sensitive', 'standard']), transcript)
 
-      await fixture.renew()
+      assert.equal(await fixture.renew(), null)
       assert.deepEqual(completed(await read(), revision, ['sensitive', 'standard']), transcript)
       const paused = await person('/agents/api/pause', {body:{paused:true}})
       assert.equal(paused.paused.local, true)
@@ -120,11 +120,11 @@ test('an import-off installation binds its attested owner for signed support rea
       assert.deepEqual(await app.sql('SELECT * FROM conversation_notes'), [])
       assert.deepEqual(await settings(), beforeSettings, 'read and draft ran without applying Business settings')
 
-      await fixture.setPaused(true)
+      assert.equal(await fixture.setPaused(true), null)
       assert.equal((await read()).status, 401)
       const businessPaused = await fixture.statusGrant()
       bindingRefused(await fixture.bind(businessPaused, await fixture.makeBinding(businessPaused)), 'paused Business')
-      await fixture.setPaused(false)
+      assert.equal(await fixture.setPaused(false), 'v1')
       assert.equal((await read()).status, 401)
       const resumed = await fixture.statusGrant()
       await fixture.bind(resumed, await fixture.makeBinding(resumed), 200)
@@ -132,6 +132,7 @@ test('an import-off installation binds its attested owner for signed support rea
 
       // Exercise the existing public stop with a detach-only command after proving settings-free access.
       await fixture.detach()
+      assert.equal(await fixture.setPaused(false), null)
       assert.deepEqual(await app.first('SELECT stopped, document FROM bs_settings WHERE singleton=1'), {stopped:1, document:null})
       assert.equal((await read()).status, 401)
       const stoppedGrant = await fixture.statusGrant()

@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "4242728faea3c3cc4496024f0dc5725f095f91f42654c72c0f5ed0b8ac9aea2c",
+      "sha256": "2457fb4caabcbb1a21b531a8b0e3a13c1e214c58edc6b30d11d43d62cd22d505",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -15065,7 +15065,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/bind-owner.ts": {
-      "sha256": "593a9ddf21795d00c9ad543bbb92f1a8106c95b26d9690adc2838dab6aac7e21",
+      "sha256": "97c7d15e6f1533132f762e5587f32b49735bab21518442d9acbb3d0896ba6d9f",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/business-state.ts": {
@@ -15257,7 +15257,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/index.ts": {
-      "sha256": "c6de8e3e06b5c4e0a875e26721895bfb2658c6e1784d4612d09cffd926200e40",
+      "sha256": "8e9dadd059d739111713ff62987f027cf09ccd034dda563a9e982e1e54ffe7da",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/installer-grants.ts": {
@@ -15281,7 +15281,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/owner-sponsor.ts": {
-      "sha256": "4b5aa9a2700f369aefe95d8712f1b322501f16a967fdc8e0e4aabe164d15bff7",
+      "sha256": "0bff9e8e943604ee0b2b2be2844b7e399ce28432738e5144c4d459260a453564",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/page-style.ts": {
@@ -17109,7 +17109,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/sponsor-binding-fixture.mjs": {
-      "sha256": "85030c26e971bd3a5d7f724a156676afbf20221eb7afa8e8a5f29dc0cdc3303d",
+      "sha256": "051c05586517e839e08a3d991f60226017e96a4118e3bbad1e8472d0b7477768",
       "executable": false
     },
     "tests/helpers/agent-door/support-phase-fixtures.mjs": {
@@ -18589,7 +18589,7 @@
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {
-      "sha256": "47c7b973d1ed6171ff73133855dc1a87c234ac538ed04dcbdc350032a5460715",
+      "sha256": "7cdaebb666d0155d6b807dc0ced08b017270a9899dfd382b737dbd7445c32551",
       "executable": false
     },
     "tests/journeys/ai-live.mjs": {

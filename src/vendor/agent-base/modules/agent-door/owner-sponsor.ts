@@ -22,7 +22,7 @@ const currentPolicy = `state.id=1 AND state.local_paused=0 AND json_extract(stat
   AND json_extract(state.envelope,'$.exp')>unixepoch() AND json_extract(state.envelope,'$.document') IS NOT NULL`
 export const freshBusiness = 'NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1)'
 
-function currentSponsor(options: AgentDoorOptions): SponsorGuard {
+export function currentSponsor(options: AgentDoorOptions): SponsorGuard {
   const owner = options.ownerSponsor, trust = options.trust
   if (!owner || !trust || trust.appOrigin !== options.origin) return { sql: 'SELECT NULL WHERE 0', params: [] }
   return {

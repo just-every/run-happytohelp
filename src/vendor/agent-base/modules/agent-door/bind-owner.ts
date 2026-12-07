@@ -1,6 +1,6 @@
 import { verifyJws } from './credentials.ts'
 import { error, json } from './errors.ts'
-import { currentPolicy, freshBusiness, publicRing } from './owner-sponsor.ts'
+import { currentPolicy, currentSponsor, freshBusiness, publicRing } from './owner-sponsor.ts'
 import { document_sha256, validateDocument } from './policy/document.ts'
 import type { Runtime } from './types.ts'
 
@@ -15,6 +15,35 @@ function jwsKeyId(token: string): string | null {
     const { kid } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
     return id(kid) ? kid : null
   } catch { return null }
+}
+
+async function policyOwner(rt: Runtime, policy: Record<string, unknown>) {
+  const trust = rt.options.trust
+  if (!trust || policy.iss !== trust.issuer || policy.aud !== trust.appOrigin || policy.sub !== trust.installationId
+    || typeof policy.revision_signature !== 'string') return null
+  const revision = await verifyJws(policy.revision_signature, 'rer-agent-policy-revision+jwt', trust.publicKeys)
+  const kid = jwsKeyId(policy.revision_signature)
+  if (!revision || !kid || revision.v !== 1 || revision.iss !== trust.issuer || revision.catalogue !== policy.catalogue
+    || revision.business !== policy.business || !id(revision.confirmed_by) || revision.revision !== policy.revision
+    || revision.document_sha256 !== await document_sha256(validateDocument(policy.document))) return null
+  return { id: revision.confirmed_by, kid }
+}
+
+/** Only advertise to a caller that just posted a valid policy. A hint never authorizes a bind. */
+export async function advertiseOwnerBinding(rt: Runtime, response: Response) {
+  const { ownerSponsor: owner, trust, db } = rt.options
+  if (!owner || !trust || trust.appOrigin !== rt.options.origin) return
+  const { adopted } = await response.clone().json() as { adopted: { seq: number; revision: number | null } }
+  if (adopted.revision === null) return
+  const query = currentSponsor(rt.options)
+  const state = await db.prepare(`SELECT state.envelope FROM agent_door_state state WHERE ${currentPolicy} AND ${freshBusiness}
+    AND json_extract(state.envelope,'$.seq')=? AND json_extract(state.envelope,'$.revision')=?
+    AND EXISTS(${owner.nativeOwner.sql}) AND NOT EXISTS(${query.sql})`)
+    .bind(adopted.seq, adopted.revision, ...owner.nativeOwner.params, ...query.params).first<{ envelope: string }>()
+  if (!state) return
+  const authority = await policyOwner(rt, JSON.parse(state.envelope))
+  if (authority && !await db.prepare('SELECT 1 FROM ik_door_revoked_keys WHERE installation_id=? AND kid=?')
+    .bind(owner.doorKey, authority.kid).first()) response.headers.set('Rer-Agent-Sponsor-Binding', 'v1')
 }
 
 export async function bindOwner(rt: Runtime, request: Request): Promise<Response> {
@@ -53,11 +82,9 @@ export async function bindOwner(rt: Runtime, request: Request): Promise<Response
   const policy = JSON.parse(stored.envelope)
   if (policy.iss !== trust.issuer || policy.sub !== trust.installationId || policy.aud !== origin || policy.business !== claims.business
     || policy.seq !== claims.seq || policy.revision !== claims.revision || typeof policy.revision_signature !== 'string') return error('policy_mismatch', 409)
-  const revision = await verifyJws(policy.revision_signature, 'rer-agent-policy-revision+jwt', trust.publicKeys)
-  const revisionKid = jwsKeyId(policy.revision_signature)
-  if (!revision || !revisionKid || revision.v !== 1 || revision.iss !== trust.issuer || revision.catalogue !== policy.catalogue
-    || revision.business !== claims.business || revision.confirmed_by !== claims.owner_id || revision.revision !== claims.revision
-    || revision.document_sha256 !== await document_sha256(validateDocument(policy.document))) return error('policy_owner_mismatch', 403)
+  const authority = await policyOwner(rt, policy)
+  if (!authority || authority.id !== claims.owner_id) return error('policy_owner_mismatch', 403)
+  const revisionKid = authority.kid
 
   // The grant, status and policy reads convey no authority if custody changes before this insert.
   // A concurrent duplicate consumes no second challenge and cannot retire the successful binding.

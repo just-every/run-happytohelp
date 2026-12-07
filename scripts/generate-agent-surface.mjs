@@ -22,6 +22,7 @@ try{
  const support=JSON.parse(await readFile('tests/helpers/agent-door/support-surface-journey.json','utf8'))
  const external=JSON.parse(await readFile('tests/helpers/agent-door/external-surface-journey.json','utf8'))
  const moveIn=JSON.parse(await readFile('tests/helpers/agent-door/import-surface-journey.json','utf8'))
+ const history=JSON.parse(await readFile('tests/helpers/agent-door/catchup-surface-journey.json','utf8'))
  journey.journey=[...journey.journey,...support.journey,...external.journey,...moveIn.journey,
   {id:'prepare-next-draft',tool:'happytohelp.drafts.prepare',client:'draft',args:{},
    eventWitness:{type:'draft.prepared',resourceScope:'happytohelp.operations.read'},
@@ -40,7 +41,15 @@ try{
  // The same predicate runs at review and inside every staff write.
  const apply=registry.tools.find(tool=>tool.name==='happytohelp.import.apply')
  apply.sponsorEscalation=false
- const surface={schema:'rer-agent-surface/1',seed:'happytohelp',specialist:'support agent',...registry,tools:[...registry.tools,{name:'happytohelp.events.list',scope:'events:read',readOnly:true,classes:['standard'],clauses:['BASE-AGENT-010']}],...journey}
+ // The shared /1 conformance runner uses an unbound Business token. History
+ // uses its own enrolled /2 receiver and its public MCP journey.
+ const historyTools=registry.tools.filter(tool=>tool.scope===history.scope)
+ const historyCases=new Set(history.journey.map(step=>step.tool))
+ if(!historyTools.length||historyTools.length!==historyCases.size||historyTools.some(tool=>!historyCases.has(tool.name)))throw Error('History registry and public receiver journey differ')
+ history.tools=historyTools.map(({classes,...tool})=>({...tool,nativeClasses:classes,surface:tool.name+'.history',
+  ...(tool.name==='happytohelp.import.catchup.apply'?{sponsorEscalation:false}:{})}))
+ const legacyTools=registry.tools.filter(tool=>tool.scope!==history.scope)
+ const surface={schema:'rer-agent-surface/1',seed:'happytohelp',specialist:'support agent',...registry,tools:[...legacyTools,{name:'happytohelp.events.list',scope:'events:read',readOnly:true,classes:['standard'],clauses:['BASE-AGENT-010']}],...journey,receiverSurfaces:[history]}
  outputs['agent-surface.json']=JSON.stringify(surface,null,2)+'\n'
  const tools=['| Tool | Scope | Access | Policy classes |','| --- | --- | --- | --- |']
  for(const tool of surface.tools)tools.push(`| \`${tool.name}\` | \`${tool.scope}\` | ${tool.readOnly?'Read':'Write'} | ${tool.classes.join(', ')} |`)
@@ -49,6 +58,8 @@ try{
   'Connect through the shared MCP endpoint at `/mcp`. Grant the scopes for the tools the agent needs. Business policy decides which calls run, stay pending for a person, or are refused.',
   'Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR.md) for the reply and publication workflow and [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) for the full input and output schemas.',
   tools.join('\n'),
+  '## Signed Zendesk history',
+  'The nine `happytohelp.import.catchup.*` tools require an enrolled catalogue 2 receiver and a signed `zendesk-catchup/1` order. The `receiverSurfaces` section of [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) lists each tool’s schema, scope, and tested effects.',
  ].join('\n\n')+'\n'
 }finally{await rm(directory,{recursive:true,force:true})}
 const drifted=[]

@@ -1,3 +1,4 @@
+import {legacyWorkflowAllowedSql} from './run-origin'
 import {conversationHasMessages} from '../management/inbox-visible'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
@@ -24,7 +25,7 @@ const saveStates=`INSERT INTO ticket_sla_state(project_id,conversation_id,policy
 /** Rebuilds SLA state from the journal for any number of tickets in a fixed number of
  * statements, and records their alerts. Each save is guarded by the ticket frontier,
  * journal, policy and calendar it was computed from, so a race loses only that save. */
-export async function syncSlaTickets(env:Env,ids:string[],now=workflowNow(env)){
+export async function syncSlaTickets(env:Env,ids:string[],now=workflowNow(env),legacyEvent=false){
  if(!ids.length)return
  const tickets=(await env.DB.prepare(`SELECT c.*,ct.metadata_json,(SELECT form_id FROM request_form_submissions r WHERE r.project_id=c.project_id AND r.conversation_id=c.id LIMIT 1) form_id,(SELECT json_group_object(v.field_id,json(v.value_json)) FROM ticket_field_values v JOIN ticket_fields f ON f.project_id=v.project_id AND f.id=v.field_id WHERE v.project_id=c.project_id AND v.conversation_id=c.id AND json_array_length(f.read_roles_json)=0 AND json_array_length(f.write_roles_json)=0) fields_json FROM conversations c JOIN contacts ct ON ct.project_id=c.project_id AND ct.id=c.contact_id WHERE c.id IN (SELECT value FROM json_each(?)) AND ${liveSlaTicketSql()}`).bind(JSON.stringify(ids)).all<any>()).results
  if(!tickets.length)return
@@ -53,6 +54,7 @@ export async function syncSlaTickets(env:Env,ids:string[],now=workflowNow(env)){
   }
   statements.push(env.DB.prepare(saveStates).bind(now,JSON.stringify(saves)),...slaAlertStatements(env,alerts,now))
  }
+ if(legacyEvent)statements.push(env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT 0 WHERE NOT (${legacyWorkflowAllowedSql})`))
  await env.DB.batch(statements)
 }
 export async function ticketSla(env:Env,projectId:string,id:string){

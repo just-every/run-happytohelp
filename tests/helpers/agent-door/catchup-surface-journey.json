@@ -1,0 +1,22 @@
+{
+  "schema": "happytohelp.zendesk-history-surface/1",
+  "catalogue": "rer-agent-classes/2",
+  "scope": "happytohelp.import.zendesk-catchup",
+  "signedOrder": "zendesk-catchup/1",
+  "verification": {"journey": "tests/journeys/move-in-catchup.mjs"},
+  "journey": [
+    {"tool": "happytohelp.import.catchup.order", "scenario": "Accept the signed order for this executor and its eight Ready reviews.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.reviews", "scenario": "List each named review with its recorded reviewer and state.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.upload", "scenario": "Stage a chunk of the closed-ticket export under the order.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.plan", "scenario": "Preview the seven matching tickets or retain an exact original for a named review.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.discard", "scenario": "Discard one named Ready review after verifying its independent archive.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.apply", "scenario": "Apply the reviewed internal history under its stored fingerprint.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.status", "scenario": "Read the completed job for the order's plan.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.reconcile", "scenario": "Reconcile the applied source records and native targets.", "expect": ["own-tool-work"]},
+    {"tool": "happytohelp.import.catchup.undo", "scenario": "Undo unchanged writes at the current job head while the original remains recoverable.", "expect": ["own-tool-work"]}
+  ],
+  "refusals": [
+    {"tool": "happytohelp.import.catchup.discard", "scenario": "The named review holds its only copy.", "effect": "last-copy-loss", "code": "receiver_surface_unqualified"},
+    {"tool": "happytohelp.import.catchup.plan", "scenario": "The upload falls outside the signed history manifest.", "code": "order_source_mismatch"}
+  ]
+}

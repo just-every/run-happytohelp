@@ -1,3 +1,5 @@
+import {legacyClockOrigin} from './clock-origin'
+import {legacyWorkflowAllowedSql,runOriginSql,runEventJoin} from './run-origin'
 import {triageAssignmentGuard} from './routing-triage'
 import type {Env} from '../../platform/env'
 import {applyWorkflowActions,type WorkflowGuard} from './actions'
@@ -21,7 +23,10 @@ const budgetError=(error:unknown)=>error instanceof Error&&error.message==='WORK
 export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
  const budget=spent?boundedDatabase(env.DB,quantumLimit,5):null
  if(budget)env={...env,DB:budget.database}
- let run=await env.DB.prepare('SELECT r.*,v.definition_json,w.owner_id FROM workflow_runs r LEFT JOIN workflow_rule_versions v ON v.rule_id=r.rule_id AND v.version=r.version LEFT JOIN workflow_rules w ON w.id=r.rule_id WHERE r.id=?').bind(runId).first<any>()
+ let run=await env.DB.prepare(`SELECT r.*,v.definition_json,v.event_after_id,w.owner_id,e.event_key,${runOriginSql} origin,
+  ${legacyWorkflowAllowedSql} legacy_allowed,CASE WHEN json_valid(r.explanation) THEN json_extract(r.explanation,'$.delegatedOperationId') END delegated_operation
+  FROM workflow_runs r ${runEventJoin} LEFT JOIN workflow_rule_versions v ON v.rule_id=r.rule_id AND v.version=r.version
+  LEFT JOIN workflow_rules w ON w.id=r.rule_id WHERE r.id=?`).bind(runId).first<any>()
  if(!run||!['running','pending'].includes(run.state)||Number(run.next_attempt_at??0)>workflowNow(env)||spent?.())return run
  const lease=crypto.randomUUID(),leaseNow=workflowNow(env),claimed=await env.DB.prepare("UPDATE workflow_runs SET lease_token=?,lease_until=?,attempts=attempts+1,next_attempt_at=NULL WHERE id=? AND state IN ('running','pending') AND coalesce(next_attempt_at,0)<=? AND (lease_token IS NULL OR lease_until<=?)").bind(lease,leaseNow+120000,runId,leaseNow,leaseNow).run()
  if(!claimed.meta.changes)return run
@@ -36,6 +41,28 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
  const definition=run.definition_json?{definition_json:run.definition_json}:null
  if(!definition){await setState('failed','The immutable workflow version is missing; no action was executed');return await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>()}
  const d=JSON.parse(definition.definition_json) as RuleDefinition,rule=activeRuleGuard(run),actions=JSON.parse(run.actions_json) as WorkflowAction[]
+ const operationId=run.delegated_operation as string|null
+ if(run.origin==='clock'){
+  const legacy=await legacyClockOrigin(env,run,d)
+  await env.DB.prepare("UPDATE workflow_runs SET explanation=json_set(explanation,'$.legacyClock',?) WHERE id=? AND lease_token=?").bind(Number(legacy),runId,lease).run()
+  run.origin=legacy?'legacy':null
+ }
+ if(run.origin==='unbound'||run.origin==='legacy'&&!run.legacy_allowed){
+  await setState('cancelled','Workflow origin has no current authorization for its actions')
+  return await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>()
+ }
+ if(run.origin==='legacy')rule.sql+=' AND '+legacyWorkflowAllowedSql
+ if(run.origin==='reviewed'){
+  if(!operationId||run.event_key!=='delegated-update:'+operationId||run.actions_json!==JSON.stringify(d.actions)||
+     !actions.every(action=>action.type==='notify'&&!action.recipient_id&&['customer_update','request_received','solved'].includes(action.kind))){
+   await setState('cancelled','Delegated workflow no longer matches its committed event or actions')
+   return await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>()
+  }
+  rule.sql+=` AND EXISTS(SELECT 1 FROM workflow_runs bound JOIN workflow_events e ON e.id=CAST(substr(bound.event_id,7) AS INTEGER) AND e.project_id=bound.project_id AND e.conversation_id=bound.conversation_id AND bound.event_id='event:'||e.id
+   JOIN workflow_rule_versions v ON v.rule_id=bound.rule_id AND v.version=bound.version
+   WHERE bound.id=? AND e.event_key=? AND e.state='complete' AND e.ticket_version=c.ticket_version AND v.definition_json=? AND bound.actions_json=?)`
+  rule.params.push(runId,run.event_key,run.definition_json,run.actions_json)
+ }
  const owner={owner_id:run.owner_id as string}
  try{
   const systemDefault=owner?.owner_id==='system'&&run.rule_id===`workflow:auto-close:${run.project_id}`
@@ -56,7 +83,8 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
     if(result.state!=='complete'){await setState(result.state==='pending'?'failed':result.state,result.detail??'Webhook did not complete');break}
     await env.DB.prepare("UPDATE workflow_runs SET cursor=max(cursor,?),state='running',updated_at=? WHERE id=? AND cursor=? AND state IN ('running','pending') AND lease_token=?").bind(i+1,workflowNow(env),runId,i,lease).run()
    }else if(action.type==='notify'){
-    const result=await notifyWorkflow(env,{projectId:run.project_id,conversationId:run.conversation_id,id:actionId,kind:action.kind,recipientId:action.recipient_id,message:action.message,guard})
+    const result=await notifyWorkflow(env,{projectId:run.project_id,conversationId:run.conversation_id,id:actionId,kind:action.kind,recipientId:action.recipient_id,message:action.message,guard,
+     ...(operationId?{delegated:{operationId,ruleId:run.rule_id,version:run.version,index:i,runId}}:{})})
     if(result.state==='pending'){if(attempt>=RUN_ATTEMPTS)await env.DB.prepare("UPDATE workflow_notifications SET state='not_delivered',detail=?,updated_at=? WHERE id=? AND state='pending'").bind(`${result.detail??'Notification delivery is waiting'}. Stopped after ${RUN_ATTEMPTS} attempts.`,workflowNow(env),actionId).run();await defer('not_delivered',result.detail??'Notification delivery is waiting');break}
     if(result.state!=='complete'){await setState(result.state,result.detail??`Notification ${result.state.replace('_',' ')}`);break}
     await env.DB.prepare("UPDATE workflow_runs SET cursor=max(cursor,?),state='running',updated_at=? WHERE id=? AND cursor=? AND state IN ('running','pending') AND lease_token=?").bind(i+1,workflowNow(env),runId,i,lease).run()

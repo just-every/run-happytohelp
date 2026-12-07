@@ -9,6 +9,14 @@ const object = value => value !== null && typeof value === 'object' && !Array.is
 const hasClause = (contract, clause) => typeof clause === 'string' && contract.split(/[^A-Za-z0-9_.-]+/).includes(clause);
 const text = value => typeof value === 'string' && value.trim().length > 0;
 
+export function visitReferences(value, visit) {
+ if (Array.isArray(value)) value.forEach(item => visitReferences(item, visit));
+ else if (object(value)) {
+  if ('$from' in value || '$sponsor' in value || '$fixture' in value) visit(value);
+  else Object.values(value).forEach(item => visitReferences(item, visit));
+ }
+}
+
 /** Validate the edition's static declaration without loading application code. */
 export function validateAgentSurface(surface, { contract } = {}) {
  let set;
@@ -46,11 +54,7 @@ export function validateAgentSurface(surface, { contract } = {}) {
   add(`notTools.${i}`, object(item) && ['device', 'screen', 'connector', 'import-door', 'installation'].includes(item.reason) && Array.isArray(item.clauses) && item.clauses.length > 0 && item.clauses.every(text), `notTools[${i}] must name clauses and a concrete reason other than risk.`);
   if (contract !== undefined && Array.isArray(item?.clauses)) for (const clause of item.clauses) add(`notTools.${i}.${clause}`, hasClause(contract, clause), `notTools[${i}] names clause ${clause}, absent from CONTRACT.md.`);
  }
- const references = (value, visit) => {
-  if (Array.isArray(value)) value.forEach(item => references(item, visit));
-  else if (object(value)) { if ('$from' in value || '$sponsor' in value || '$fixture' in value) visit(value); else Object.values(value).forEach(item => references(item, visit)); }
- };
- const checkReferences = (value, label, available, addPoint = add) => references(value, ref => {
+ const checkReferences = (value, label, available, addPoint = add) => visitReferences(value, ref => {
   if ('$sponsor' in ref) addPoint(`${label}.sponsor`, Object.keys(ref).length === 1 && ['id', 'email'].includes(ref.$sponsor), `${label} must reference the sponsor as {$sponsor:'id'} or {$sponsor:'email'}.`);
   else if ('$fixture' in ref) addPoint(`${label}.fixture`, text(surface.verification?.fixtures?.module) && text(ref.$fixture) && Object.keys(ref).sort().join(',') === '$fixture,pointer' && typeof ref.pointer === 'string' && (ref.pointer === '' || ref.pointer.startsWith('/')), `${label} requires verification.fixtures and a named fixture with a JSON pointer.`);
   else addPoint(`${label}.ref.${ref.$from}`, available.has(ref.$from) && typeof ref.pointer === 'string' && (ref.pointer === '' || ref.pointer.startsWith('/')), `${label} references ${ref.$from} before its structuredContent is available, or has an invalid JSON pointer.`);
@@ -61,6 +65,14 @@ export function validateAgentSurface(surface, { contract } = {}) {
   const expect = Array.isArray(step?.expect) ? step.expect : [];
   add(`journey.${id}.classes`, new Set(expect.map(item => item?.class)).size === expect.length && expect.every(item => object(item) && Array.isArray(tool?.classes) && tool.classes.includes(item.class) && (item.facts === undefined || object(item.facts))), `${id} expects duplicate, undeclared or malformed classes.`);
   if (step?.client !== undefined) add(`journey.${id}.client`, text(step.client) && text(surface.verification?.fixtures?.module), `${id} requires a named native client and verification.fixtures.`);
+  if (step?.eventWitness !== undefined) {
+   const witness = step.eventWitness, scope = witness?.resourceScope;
+   add(`journey.${id}.eventWitness`, offers(surface.capabilities, 'events') && tool?.readOnly === false && text(step.client)
+    && object(witness) && Object.keys(witness).every(key => ['type', 'resourceScope'].includes(key))
+    && text(witness.type) && !/^(policy|approval)\./.test(witness.type)
+    && (scope === undefined || text(scope) && !/\s/.test(scope) && ![...tools.values()].some(declared => !declared.readOnly && declared.scope === scope)),
+    `${id}.eventWitness requires a native writer, events, a record-change event type and an optional read scope.`);
+  }
   for (const item of expect) coverage.get(step?.tool)?.add(item?.class);
   checkReferences(step?.args, `journey.${id}`, steps);
   if (step?.resource !== undefined && offers(surface.capabilities, 'resources')) {

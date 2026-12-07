@@ -1,3 +1,6 @@
+import {delegatedUpdate} from './delegated-update'
+import {delegatedEventStatements} from '../workflows/delegated-event'
+import {evidenceUnavailable} from '../workflows/delegated-rule-plan'
 import {syncSharedStatus} from '../support-channels/shared-sync'
 import {agentOperation,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {inTicketBatch,admitTicketWork} from './request-batch'
@@ -33,6 +36,13 @@ export async function previewTicket(env:Env,actor:Actor,id:string,change:TicketC
 export async function mutateTicket(env:Env,actor:Actor,id:string,input:TicketChange,authority:TicketAuthority,receiptAudit?:AuditEvent,receiptId?:string){
  env=await workflowEnvironment(env)
  const {change,current,next,fields,values,guard,predicates,params}=await prepareTicketChange(env,actor,id,input,authority)
+ const reviewed=authority[delegatedUpdate],capability=authority[nativeAgentAuthority]
+ if(reviewed){
+  const plan=reviewed.evidence
+  if(!capability||capability.tool!=='happytohelp.conversations.update'||authority.source!=='api'||plan.projectId!==actor.projectId||plan.conversationId!==id||
+     Object.keys(input).some(k=>!['expected_ticket_version','priority'].includes(k))||input.expected_ticket_version!==plan.version||
+     next.subject!==plan.after.subject||next.priority!==plan.after.priority)evidenceUnavailable('Update does not match the prepared native plan')
+ }
  if(change.ai_id&&!change.agent_id&&current.last_message_id){const model=await env.DB.prepare("SELECT a.model FROM ai_profiles a JOIN messages m ON m.id=? AND m.actor_role='contact' WHERE a.project_id=? AND a.id=?").bind(current.last_message_id,actor.projectId,change.ai_id).first<{model:string}>();if(model)assertModelConfigured(env,model.model)}
  const now=Math.max(workflowNow(env),current.updated_at+1),receipt=receiptId??crypto.randomUUID(),source=authority.source??(authority.tokenAuthority?'api':'dashboard'),actorType=authority.tokenAuthority?'api':'user',actorId=authority.tokenAuthority?.tokenId??actor.id
  const accepted='EXISTS(SELECT 1 FROM ticket_history WHERE id=? AND conversation_id=?)'
@@ -43,9 +53,18 @@ export async function mutateTicket(env:Env,actor:Actor,id:string,input:TicketCha
  // Tags retain the inbox activity timestamp; their history and ticket version
  // advance independently, including an add/remove pair before strict import undo.
  const tagsOnly=Object.keys(change).every(key=>key.startsWith('expected_')||key==='tags_add'||key==='tags_remove')
- const updatedAt=tagsOnly?current.updated_at:now
+ const updatedAt=tagsOnly||reviewed&&!reviewed.changed?current.updated_at:now
  // Attribute ticket metadata before changing it; the trigger records each actual field transition.
- const statements=[env.DB.prepare(`INSERT INTO ticket_history(id,project_id,conversation_id,actor_id,actor_type,source,at,changes_json) SELECT ?,c.project_id,c.id,?,?,?,?,? FROM conversations c WHERE c.id=? AND c.project_id=? AND c.ticket_version=? AND c.updated_at=? AND c.revision=? AND c.last_message_id IS ? AND c.status_category<>'closed' AND ${availableTicketSql()} AND EXISTS(${guard.sql}) ${predicates.map(p=>'AND '+p).join(' ')}`).bind(receipt,actorId,actorType,source,now,JSON.stringify(history),id,actor.projectId,current.ticket_version,current.updated_at,current.revision,current.last_message_id,...guard.params,...params)]
+ const admission=reviewed?'':`AND EXISTS(${guard.sql})`
+ const admissionParams=reviewed?[]:guard.params
+ const statements=reviewed?[
+  // D1 bounds expression depth. These assertions run before the receipt
+  // under the same batch write lock. A failed assertion rolls back everything.
+  env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT 0 WHERE NOT EXISTS(${guard.sql})`).bind(...guard.params),
+  ...[...reviewed.authorityGuards,...reviewed.guards].map(g=>env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT 0 WHERE NOT coalesce((${g.sql}),0)`).bind(...g.params))
+ ]:[]
+ const historyStatement=statements.length
+ statements.push(env.DB.prepare(`INSERT INTO ticket_history(id,project_id,conversation_id,actor_id,actor_type,source,at,changes_json) SELECT ?,c.project_id,c.id,?,?,?,?,? FROM conversations c WHERE c.id=? AND c.project_id=? AND c.ticket_version=? AND c.updated_at=? AND c.revision=? AND c.last_message_id IS ? AND c.status_category<>'closed' AND ${availableTicketSql()} ${admission} ${predicates.map(p=>'AND '+p).join(' ')}`).bind(receipt,actorId,actorType,source,now,JSON.stringify(history),id,actor.projectId,current.ticket_version,current.updated_at,current.revision,current.last_message_id,...admissionParams,...params))
  // Tag changes do not create outcome cycles. Tracking precedes resolution or
  // assignment changes so those cycles retain their provenance.
  if(!tagsOnly)statements.push(env.DB.prepare(`INSERT OR IGNORE INTO conversation_tracking(conversation_id,project_id,initial_history_complete,cycle_history_complete,cycle_start_revision,cycle_start_at) SELECT id,project_id,0,0,revision,created_at FROM conversations WHERE id=? AND ${accepted}`).bind(id,receipt,id))
@@ -66,16 +85,21 @@ export async function mutateTicket(env:Env,actor:Actor,id:string,input:TicketCha
  if(assignmentChanged){statements.push(assignmentHistoryStatement(env,{id:receipt,conversationId:id,actorId,agentId:next.assigned_to,aiId:next.current_ai_id,createdAt:now},accepted,[receipt,id]),assignmentNotificationStatement(env,{id:receipt,projectId:actor.projectId,conversationId:id,actorId,previousAssignee:current.assigned_to,assignee:next.assigned_to},accepted,[receipt,id]))}
  if(receiptAudit)statements.push(auditStatement(env.DB,receiptAudit,now,{sql:accepted,params:[receipt,id]}))
  if(authority[nativeAgentAuthority])statements.push(agentOperation(env,authority as NativeAgentAuthority,'conversation',id,{sql:accepted,params:[receipt,id]},{history_id:receipt}))
+ if(reviewed&&capability)statements.push(...delegatedEventStatements(env,reviewed,capability.operationId,receipt,now))
  admitTicketWork(env,statements.length+(inTicketBatch(env)?24:64))
  let committed=false
- try{committed=Boolean((await env.DB.batch(statements))[0].meta.changes)}catch(error){
+ try{committed=Boolean((await env.DB.batch(statements))[historyStatement].meta.changes)}catch(error){
   // Confirm the native receipt after a lost response. The successful bulk audit
   // is in that same transaction, so confirmed changes always have their receipt.
   try{committed=Boolean(await env.DB.prepare('SELECT 1 FROM ticket_history WHERE id=? AND conversation_id=?').bind(receipt,id).first())}catch{throw new HTTPException(503,{message:'Ticket outcome could not be confirmed. Reload before trying again.'})}
+  if(!committed&&reviewed&&String(error).includes('IMPORT_ATOMIC_GUARD'))evidenceUnavailable('The delegated update changed before commit')
   if(!committed)throw error
  }
  if(!committed)throw new HTTPException(409,{message:'Ticket, field configuration or authority changed. Reload before applying changes.'})
  try{
+ // Delegated runs resume from their sealed journal. The ordinary request drain
+ // also processes unrelated ticket backlog and expands followers after commit.
+ if(reviewed)return await getTicket(env,actor,id,authority.tokenAuthority)
  if(!inTicketBatch(env))await processWorkflowEvents(env,id)
  if(assignmentChanged)await dispatchRequestAssignment(env,actor.projectId,id)
  if(assignmentChanged){await publishActivity(env,actor.projectId,id,'assignment')}

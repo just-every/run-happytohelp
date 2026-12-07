@@ -3,6 +3,8 @@ import {randomUUID} from 'node:crypto'
 import test from 'node:test'
 import {connectDraftClient} from '../helpers/agent-door/draft-client.mjs'
 import {confirmNoDelivery} from '../helpers/agent-door/native-draft-fixtures.mjs'
+import {enrollmentJourney} from '../helpers/agent-door/enrolled-workflow.mjs'
+import {effectWorkflowJourney} from '../helpers/agent-door/effect-workflow.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 
 const readTool = 'happytohelp.conversations.read'
@@ -148,3 +150,7 @@ test('an import-off installation binds its attested owner for signed support rea
     await app.close()
   }
 })
+
+test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
+
+test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

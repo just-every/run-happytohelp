@@ -1,6 +1,6 @@
 import type { AgentEvent, Principal, Runtime } from './types.ts'
 import { authenticate } from './credentials.ts'
-import { decide } from './policy/decide.ts'
+import { decidePolicy } from './audit.ts'
 import { eventVisible } from './events.ts'
 import { livePrincipal } from './execution.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
@@ -48,7 +48,7 @@ export async function subscriptions(rt: Runtime, request: Request, rpc: Rpc, pri
           const state = await policyState(rt), authenticated = await authenticate(rt.options, request, state.business)
           const person = authenticated && await livePrincipal(rt, authenticated)
           if (!person || policyRefusal(rt, state, ['standard']) || rt.now() - started >= subscriptionLifetimeMs) return close()
-          const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: person.agent.specialist ?? null, agent: person.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
+          const decision = decidePolicy(rt,{ document: state.document, revision: state.revision, call: { specialist: person.agent.specialist ?? null, agent: person.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
           if (decision.result === 'blocked' || decision.result === 'approval') return close()
           const rows = (await rt.options.db.prepare('SELECT sequence,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT 200').bind(cursor).all<{ sequence: number; event: string }>()).results
           for (const row of rows) {

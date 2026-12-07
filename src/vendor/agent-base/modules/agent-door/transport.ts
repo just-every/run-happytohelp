@@ -1,3 +1,6 @@
+import { installerContinuity } from './installer-continuity.ts'
+import { grantMatchesPolicy } from './legacy-policy.ts'
+import { effectIdentity, usesEffects } from './effect-admission.ts'
 import { offers } from './capabilities.mjs'
 import type { Principal, Runtime } from './types.ts'
 import { revoked } from './execution.ts'
@@ -6,39 +9,46 @@ import { narrowPrincipal } from './principal.ts'
 import { admit } from './admission.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { answered } from './policy/document.ts'
-import { decide } from './policy/decide.ts'
+import { decidePolicy } from './audit.ts'
 import { callTool } from './pipeline.ts'
-import { resourceTool } from './resource-tool.ts'
+import { resourceAdmissionScope, resourceTool } from './resource-tool.ts'
 import { describeTool } from './registry.ts'
 import { subscriptions } from './subscriptions.ts'
+import { advertisesNativeApprovalRead, callNativeApprovalRead, NATIVE_APPROVAL_READ_TOOL, nativeApprovalReadTool } from './native-approval-wire.ts'
 import { cache, doorCapabilities, challenge, discovery, metaOf, parseRequest, protocolVersion, rpcError, rpcResult, toolResult, type Rpc } from './wire.ts'
 
 const methods = ['server/discover', 'initialize', 'tools/list', 'tools/call', 'resources/templates/list', 'resources/read', 'prompts/list', 'prompts/get', 'subscriptions/listen']
 function readGuard(rt: Runtime, rpc: Rpc, state: Awaited<ReturnType<typeof policyState>>, principal: Principal): Response | null {
   const refusal = policyRefusal(rt, state, ['standard'])
   if (refusal) return rpcError(rpc.id, -32000, refusal.code, 200, { code: refusal.code, ...refusal.fields })
-  const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
+  const decision = decidePolicy(rt,{ document: state.document, revision: state.revision, call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: [{ class: 'standard', facts: { measure: 1 } }] }, usageToday: () => 0 })
   return ['blocked', 'approval', 'unset'].includes(decision.result) ? rpcError(rpc.id, -32000, 'Read refused by policy', 200, { code: decision.result === 'blocked' ? 'policy_blocked' : decision.result === 'unset' ? 'policy_unset' : 'approval_required', revision: state.revision }) : null
 }
 export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   if (request.method !== 'POST') return rpcError(null, -32600, 'Method not allowed', 405)
   const state = await policyState(rt), authenticated = await authenticate(rt.options, request, state.business)
+  if (authenticated?.installerGrantId && usesEffects(state)) {
+    const installer = await installerContinuity(rt,state,authenticated)
+    if (installer) authenticated.grant = installer.grant
+  }
   const principal = authenticated && await narrowPrincipal(rt, authenticated)
   // Challenge before reading the body or negotiating transport headers, even
   // for initialize. Keep resource metadata available at its well-known URL.
-  if (!principal) return rpcError(null, -32001, 'Unauthorized', 401, undefined, challenge(rt))
+  if (!principal || principal.grant?.catalogue === 'rer-agent-classes/2' && !usesEffects(state)) return rpcError(null, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   const rpc = await parseRequest(rt, request)
   if (rpc instanceof Response) return rpc
   if (revoked(state, principal) && rpc.method !== 'tools/call') return rpcError(rpc.id, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   if (!methods.includes(rpc.method) && !rpc.method.startsWith('notifications/')) return rpcError(rpc.id, -32601, 'Method not found', 404)
-  if (principal.ownerSponsor && ['prompts/get','subscriptions/listen'].includes(rpc.method))
-    return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' })
   if (rpc.method === 'server/discover') return rpcResult(rpc, discovery(rt))
   if (rpc.method === 'initialize') return rpcResult(rpc, { protocolVersion: protocolVersion(request, rpc), capabilities: doorCapabilities(rt), serverInfo: { name: rt.options.name, version: rt.options.version ?? '1' }, instructions: discovery(rt).instructions })
+  const approvalRead = rpc.method === 'tools/call' && rpc.params?.name === NATIVE_APPROVAL_READ_TOOL
   const capacity = revoked(state, principal) ? 'revoked' : await admit(rt, principal)
-  if (capacity === 'revoked' && rpc.method !== 'tools/call') return rpcError(rpc.id, -32001, 'Unauthorized', 401, undefined, challenge(rt))
+  if (capacity === 'revoked' && (rpc.method !== 'tools/call' || approvalRead)) return rpcError(rpc.id, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   if (typeof capacity === 'number') return rpcError(rpc.id, -32000, 'Capacity exceeded', 429, { code: 'rate_limited' }, { 'retry-after': String(capacity) })
   if (rpc.id === undefined) return new Response(null, { status: 202 })
+  if (principal.ownerSponsor && (approvalRead || ['prompts/get', 'subscriptions/listen'].includes(rpc.method)))
+    return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' })
+  if (approvalRead) return callNativeApprovalRead(rt, request, rpc, principal)
   const params = rpc.params ?? {}, meta = metaOf(rpc)
   if (rpc.method === 'tools/call') {
     const answer = await callTool(rt, String(params.name ?? ''), params.arguments, principal, 'mcp', meta.traceparent, undefined, params.requestState, meta['com.runeditrun/native-proof'])
@@ -49,20 +59,41 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
     if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
     return rpcResult(rpc, toolResult({ ...answer.result, ...(offers(rt.options.capabilities, 'resources') ? {} : { resources: undefined }) }, protocolVersion(request, rpc), meta['io.modelcontextprotocol/clientCapabilities']))
   }
-  if (rpc.method === 'tools/list') return rpcResult(rpc, { ...cache, tools: policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && (!principal.ownerSponsor || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))).map(describeTool) })
+  if (rpc.method === 'tools/list') {
+    const effects = usesEffects(state)
+    if (effects && principal.grant) {
+      try { await effectIdentity(rt,state,principal) } catch { return rpcResult(rpc,{...cache,tools:[]}) }
+    }
+    const visible = policyRefusal(rt, state, []) ? [] : rt.tools.filter(tool => tool.exposure !== 'invoke' && (effects
+      ? tool.effectPolicy?.surfaces.some(id => state.effectAdoption?.surfaces.includes(id) && (!principal.grant?.receiver || principal.grant.receiver.effects.some(effect => effect.surface === id))) && grantMatchesPolicy(state,principal) && principal.grant?.installation === rt.options.trust?.installationId && principal.scopes.includes(tool.scope)
+      : (!(rt.options.scopedToolDiscovery || principal.ownerSponsor) || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))))
+    const tools = [...visible.map(describeTool), ...(advertisesNativeApprovalRead(rt, request, state, principal, visible) ? [nativeApprovalReadTool] : [])]
+      .sort((a, b) => a.name.localeCompare(b.name))
+    return rpcResult(rpc, { ...cache, tools })
+  }
   if (rpc.method === 'resources/templates/list') {
+    if (usesEffects(state)) {
+      try { await effectIdentity(rt,state,principal) } catch { return rpcResult(rpc,{...cache,resourceTemplates:[]}) }
+    }
     const resources = offers(rt.options.capabilities, 'resources') && !policyRefusal(rt, state, ['standard'])
       ? rt.options.resources ?? [] : []
     const resourceTemplates = resources
-      .filter(({ scope, localDiscoveryScope }) => (!scope || principal.scopes.includes(scope)) &&
-        (principal.source !== 'local' || !localDiscoveryScope || principal.scopes.includes(localDiscoveryScope)))
+      .filter(resource => !usesEffects(state) || grantMatchesPolicy(state,principal) &&
+        !!resource.effectSurface && state.effectAdoption?.surfaces.includes(resource.effectSurface) &&
+        (!principal.grant?.receiver || principal.grant.receiver.effects.some(effect => effect.surface === resource.effectSurface)))
+      .filter(resource => {
+        const scope = resourceAdmissionScope(resource, usesEffects(state)), local = resource.localDiscoveryScope
+        return (scope ? principal.scopes.includes(scope) : !principal.ownerSponsor) &&
+          (!usesEffects(state) || !!resource.scope || principal.source === 'local') &&
+          (principal.source !== 'local' || !local || principal.scopes.includes(local))
+      })
       .sort((a, b) => a.uriTemplate.localeCompare(b.uriTemplate))
-      .map(({ read: _read, classify: _classify, classes: _classes, scope: _scope, localDiscoveryScope: _localScope, ...resource }) => resource)
+      .map(({ read: _read, classify: _classify, classes: _classes, scope: _scope, localDiscoveryScope: _localScope, effectSurface: _surface, ...resource }) => resource)
     return rpcResult(rpc, { ...cache, resourceTemplates })
   }
-  if (rpc.method === 'prompts/list') return rpcResult(rpc, { ...cache, prompts: !offers(rt.options.capabilities, 'prompts') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.prompts ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(({ messages: _messages, ...prompt }) => prompt) })
+  if (rpc.method === 'prompts/list') return rpcResult(rpc, { ...cache, prompts: principal.ownerSponsor || usesEffects(state) || !offers(rt.options.capabilities, 'prompts') || policyRefusal(rt, state, ['standard']) ? [] : [...rt.options.prompts ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(({ messages: _messages, ...prompt }) => prompt) })
   if (rpc.method === 'resources/read') {
-    const uri = String(params.uri ?? ''), resource = resourceTool(rt, uri)
+    const uri = String(params.uri ?? ''), resource = resourceTool(rt, uri, principal)
     const answer = await callTool(rt, 'resources/read', { uri }, principal, 'mcp', meta.traceparent, resource, params.requestState)
     if (answer.status === 403) return rpcError(rpc.id, -32000, 'Insufficient scope', 403, { code: 'insufficient_scope' }, challenge(rt, answer.scope))
     if (['resource_unavailable', 'tool_not_found'].includes(answer.result.code ?? '')) return rpcError(rpc.id, -32602, 'Resource unavailable', 200, { code: answer.result.code })

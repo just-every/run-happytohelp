@@ -1,4 +1,4 @@
-import {classIds,type ClassFacts,type ClassId} from './catalogue.ts'
+import {CATALOGUE,classIdsFor,type ClassFacts,type ClassId} from './catalogue.ts'
 import {answered,durationSeconds,monetary,scopeFields,type ApproverRef,type Disposition,type PolicyDocument,type Rule,type Threshold} from './document.ts'
 export interface PolicyCall {seed:string;specialist:string|null;agent:string;classes:Array<{class:ClassId;facts:ClassFacts}>}
 export interface Decision {
@@ -35,6 +35,7 @@ export function decide(input:{document:PolicyDocument|null;revision:number|null;
  const unset=decisions.filter(item=>item.do==='unset').map(item=>item.class)
  if(unset.length||!decisions.length)return {result:'unset',revision,classes:decisions,deciding:null,unset}
  const result=decisions.reduce<Disposition>((strict,item)=>strictness[item.do]>strictness[strict]?item.do as Disposition:strict,'autonomous')
+ const classIds=classIdsFor(document?.catalogue??CATALOGUE)
  const decidingClass=classIds.find(cls=>winners.get(cls)?.do===result)!,deciding={class:decidingClass,rule:winners.get(decidingClass)!.id}
  if(result!=='approval')return {result,revision,classes:decisions,deciding}
  const approvals=classIds.map(cls=>winners.get(cls)).filter((rule):rule is Rule=>rule?.do==='approval')

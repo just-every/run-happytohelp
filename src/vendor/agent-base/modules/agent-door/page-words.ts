@@ -4,7 +4,7 @@ import { savedTool } from './resource-tool.ts'
 import type { ClassAndFacts, Runtime } from './types.ts'
 
 /** Owner wording for the person pages: names and sentences in place of ids, codes and JSON. */
-const classLabels: Record<ClassId, string> = {
+const classLabels: Partial<Record<ClassId, string>> = {
   standard: 'Everyday work', external: 'Sending outside the company', money: 'Moving money', commitment: 'Commitments',
   accounts: 'Provider accounts', gated: 'Steps a person completes', access: 'Access changes', security: 'Security settings',
   destructive: 'Deleting information', sensitive: 'Sensitive information', live: 'Running services',
@@ -29,7 +29,7 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 /** "idempotency_key" -> "Idempotency key"; "recordId" -> "Record ID". */
 export const words = (key: string) => sentence(key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[._-]+/g, ' ').trim().toLowerCase()).replace(/\b(id|url|uri|api|ai)\b/gi, match => match.toUpperCase())
 export const isIdentifier = (key: string) => /(^|[_\s.-])(id|key|uri|url)$/i.test(key) || /[a-z](Id|Key|Uri|Url)$/.test(key)
-export const className = (cls: string) => isClass(cls) ? classLabels[cls] : words(cls)
+export const className = (cls: string) => isClass(cls) ? classLabels[cls] ?? words(cls) : words(cls)
 export const decisionName = (decision: string) => decisions[decision] ?? words(decision)
 export const reason = (code: string) => reasons[code] ?? words(code).toLowerCase()
 
@@ -52,7 +52,7 @@ export function measureText({ class: cls, facts }: ClassAndFacts): string {
 }
 /** "Everyday work: 1 item". */
 export const factsSentence = (entry: ClassAndFacts) => [className(entry.class), measureText(entry)].filter(Boolean).join(': ')
-const measureOf = (cls: ClassId) => ({ standard: 'items', external: 'recipients', money: 'amount', commitment: 'value', accounts: 'calls', gated: 'calls', access: 'people', security: 'calls', destructive: 'items', sensitive: 'records', live: 'calls' } as const)[cls]
+const measureOf = (cls: ClassId) => ({ standard: 'items', external: 'recipients', money: 'amount', commitment: 'value', accounts: 'calls', gated: 'calls', access: 'people', security: 'calls', destructive: 'items', sensitive: 'records', live: 'calls' } as Partial<Record<ClassId,string>>)[cls]
 
 /** Who may decide: "The owner", "An editor", a named person, or the agent's sponsor. */
 export async function approverNames(rt: Runtime, refs: readonly string[]): Promise<string> {

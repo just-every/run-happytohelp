@@ -2582,5 +2582,420 @@
       "module": "tests/helpers/agent-door/draft-phase-fixtures.mjs"
     },
     "journey": "tests/helpers/agent-door/native-journey.mjs"
-  }
+  },
+  "receiverSurfaces": [
+    {
+      "schema": "happytohelp.zendesk-history-surface/1",
+      "catalogue": "rer-agent-classes/2",
+      "scope": "happytohelp.import.zendesk-catchup",
+      "signedOrder": "zendesk-catchup/1",
+      "verification": {
+        "journey": "tests/journeys/move-in-catchup.mjs"
+      },
+      "journey": [
+        {
+          "tool": "happytohelp.import.catchup.order",
+          "scenario": "Accept the signed order for this executor and its eight Ready reviews.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.reviews",
+          "scenario": "List each named review with its recorded reviewer and state.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.upload",
+          "scenario": "Stage a chunk of the closed-ticket export under the order.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.plan",
+          "scenario": "Preview the seven matching tickets or retain an exact original for a named review.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.discard",
+          "scenario": "Discard one named Ready review after verifying its independent archive.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.apply",
+          "scenario": "Apply the reviewed internal history under its stored fingerprint.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.status",
+          "scenario": "Read the completed job for the order's plan.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.reconcile",
+          "scenario": "Reconcile the applied source records and native targets.",
+          "expect": [
+            "own-tool-work"
+          ]
+        },
+        {
+          "tool": "happytohelp.import.catchup.undo",
+          "scenario": "Undo unchanged writes at the current job head while the original remains recoverable.",
+          "expect": [
+            "own-tool-work"
+          ]
+        }
+      ],
+      "refusals": [
+        {
+          "tool": "happytohelp.import.catchup.discard",
+          "scenario": "The named review holds its only copy.",
+          "effect": "last-copy-loss",
+          "code": "receiver_surface_unqualified"
+        },
+        {
+          "tool": "happytohelp.import.catchup.plan",
+          "scenario": "The upload falls outside the signed history manifest.",
+          "code": "order_source_mismatch"
+        }
+      ],
+      "tools": [
+        {
+          "name": "happytohelp.import.catchup.apply",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "reviewedFingerprint": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              }
+            },
+            "required": [
+              "planId",
+              "reviewedFingerprint"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "access"
+          ],
+          "surface": "happytohelp.import.catchup.apply.history",
+          "sponsorEscalation": false
+        },
+        {
+          "name": "happytohelp.import.catchup.discard",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              }
+            },
+            "required": [
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "destructive"
+          ],
+          "surface": "happytohelp.import.catchup.discard.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.order",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "order": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 16384
+              }
+            },
+            "required": [
+              "order"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "standard"
+          ],
+          "surface": "happytohelp.import.catchup.order.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.plan",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "uploadId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "reviewLabel": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+              }
+            },
+            "required": [],
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "required": [
+                  "uploadId"
+                ]
+              },
+              {
+                "required": [
+                  "reviewLabel"
+                ]
+              }
+            ]
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "sensitive"
+          ],
+          "surface": "happytohelp.import.catchup.plan.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.reconcile",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "planId"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "standard"
+          ],
+          "surface": "happytohelp.import.catchup.reconcile.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.reviews",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": true,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "standard"
+          ],
+          "surface": "happytohelp.import.catchup.reviews.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.status",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "planId"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "standard"
+          ],
+          "surface": "happytohelp.import.catchup.status.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.undo",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001",
+            "MIGRATION-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "planId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "planId"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "destructive"
+          ],
+          "surface": "happytohelp.import.catchup.undo.history"
+        },
+        {
+          "name": "happytohelp.import.catchup.upload",
+          "scope": "happytohelp.import.zendesk-catchup",
+          "readOnly": false,
+          "clauses": [
+            "MOVE-IN-001"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "vendor": {
+                "enum": [
+                  "zendesk"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "uploadId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "bundleSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "totalBytes": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2097152
+              },
+              "totalChunks": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32
+              },
+              "chunkSha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "base64": {
+                "type": "string",
+                "maxLength": 87384
+              }
+            },
+            "required": [
+              "vendor",
+              "name",
+              "bundleSha256",
+              "totalBytes",
+              "totalChunks",
+              "index",
+              "chunkSha256",
+              "base64"
+            ],
+            "additionalProperties": false
+          },
+          "outputSchema": {
+            "type": "object"
+          },
+          "nativeClasses": [
+            "sensitive"
+          ],
+          "surface": "happytohelp.import.catchup.upload.history"
+        }
+      ]
+    }
+  ]
 }

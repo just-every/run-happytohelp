@@ -9,8 +9,10 @@ import {consumedReplyGrantSql} from '../notice-address-proof'
 import type {TicketNotificationEvent} from '../triggers'
 import {notificationTicket,notificationTicketSql} from './eligibility'
 import {defaultTriggers,renderNotificationTemplate} from './templates'
+import {legacyWorkflowNotice} from '../legacy-workflow-mail'
+import {delegatedNoticeMail,noticeAssertions,type DelegatedNoticeMail} from '../delegated-notice-mail'
 
-export async function customerTicketNotification(env:Env,event:TicketNotificationEvent & {claimEvent?:string;template?:{subject:string;body:string};guard?:{sql:string;params:unknown[]}}){
+export async function customerTicketNotification(env:Env,event:TicketNotificationEvent & {[legacyWorkflowNotice]?:boolean;delegated?:DelegatedNoticeMail;claimEvent?:string;template?:{subject:string;body:string};guard?:{sql:string;params:unknown[]}}){
  const claimEvent=event.claimEvent??event.event
  const id=`ticket-notice:${event.projectId}:${event.conversationId}:${claimEvent}`
  const prior=await env.DB.prepare('SELECT state,outcome_json FROM notification_trigger_claims WHERE id=?').bind(id).first<any>()
@@ -36,7 +38,12 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  let inputs:EmailInput[]
  try{
   const subject=renderNotificationTemplate(trigger.subject,context),text=renderNotificationTemplate(trigger.body,context)
-  inputs=await Promise.all(recipients.map(async(recipient,index)=>({projectId:event.projectId,to:recipient.email,subject,text,headers:loopSuppressionHeaders({}),replyTo:settings?.inbound_address?await recipientReplyAddress(env,settings.inbound_address,event.projectId,ticket.id,recipient.email):undefined,idempotencyKey:index===0?id:`${id}:contact:${recipient.id}`})))
+  if(event.delegated){
+   const expected=event.delegated.effect
+   if(expected.text!==text||expected.subject!==subject||recipients.length!==expected.recipients.length||
+    recipients.some((person,index)=>person.id!==expected.recipients[index].id||person.email!==expected.recipients[index].email))return {state:'cancelled'}
+  }
+  inputs=await Promise.all(recipients.map(async(recipient,index)=>({[legacyWorkflowNotice]:event[legacyWorkflowNotice],...(event.delegated?{[delegatedNoticeMail]:event.delegated}:{}),projectId:event.projectId,to:recipient.email,subject,text,headers:loopSuppressionHeaders({}),replyTo:settings?.inbound_address?await recipientReplyAddress(env,settings.inbound_address,event.projectId,ticket.id,recipient.email):undefined,idempotencyKey:index===0?id:`${id}:contact:${recipient.id}`})))
  }catch(error){
   const message=error instanceof Error?error.message:'Invalid notification template'
   await env.DB.prepare("INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,state,outcome_json,created_at) VALUES(?,?,?,?,'template_error',?,?)").bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({error:message}),Date.now()).run()
@@ -44,7 +51,12 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  }
  // This fence owns the complete immutable recipient set, including development suppression.
  const snapshot=contacts.results.filter(contact=>recipients.some(r=>r.id===contact.id))
- const claim=await env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,state,outcome_json,created_at)
+ const bound=event.delegated
+ const claim=bound?(await env.DB.batch([
+  env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,state,outcome_json,created_at)
+   VALUES(?,?,?,?,'claimed',?,?)`).bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({recipients:recipients.map(r=>r.email)}),Date.now()),
+  ...noticeAssertions(env,bound),
+ ]))[0]:await env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,state,outcome_json,created_at)
  SELECT ?,?,?,?,'claimed',?,? WHERE EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)
  ${event.guard?'AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ('+event.guard.sql+'))':''}
  AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM contacts current

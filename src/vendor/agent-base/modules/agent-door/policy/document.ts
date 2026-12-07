@@ -1,4 +1,4 @@
-import {CATALOGUE,classIds,classDefinition,isClass,type ClassId} from './catalogue.ts'
+import {CATALOGUE,classIdsFor,classDefinition,isCatalogue,isClass,type Catalogue,type ClassId} from './catalogue.ts'
 export const SCHEMA='rer-agent-policy/1'
 export type Disposition='autonomous'|'review'|'approval'|'blocked'
 export type ApproverRef='sponsor'|'role:owner'|'role:editor'|`person:${string}`
@@ -10,7 +10,7 @@ export interface Rule {
 }
 export interface SpendCap {seed:string;specialist:string;agent?:string;microusd_per_day:number}
 export interface PolicyDocument {
- schema:typeof SCHEMA; catalogue:typeof CATALOGUE; rules:Rule[]; reviewers?:ApproverRef[]
+ schema:typeof SCHEMA; catalogue:Catalogue; rules:Rule[]; reviewers?:ApproverRef[]
  spend?:{none:true}|{caps:SpendCap[]}
 }
 export const scopeFields=['seed','specialist','agent','counterparty','direction','max','max_per_day'] as const
@@ -71,7 +71,8 @@ export async function document_sha256(document:PolicyDocument):Promise<string> {
 export function validateDocument(value:unknown,context:ValidationContext={}):PolicyDocument {
  const doc=object(value,'$');closed(doc,['schema','catalogue','rules','reviewers','spend'],'$')
  if(doc.schema!==SCHEMA)invalid('$.schema')
- if(doc.catalogue!==CATALOGUE)invalid('$.catalogue')
+ const catalogue=doc.catalogue
+ if(!isCatalogue(catalogue))return invalid('$.catalogue')
  if(!Array.isArray(doc.rules)||doc.rules.length>200)invalid('$.rules')
  const ids=new Set<string>()
  for(const [i,raw] of (doc.rules as unknown[]).entries()){
@@ -79,7 +80,7 @@ export function validateDocument(value:unknown,context:ValidationContext={}):Pol
   closed(rule,['id','class','do',...scopeFields,'approver','wait'],path)
   if(typeof rule.id!=='string'||!/^[a-z0-9-]{1,32}$/.test(rule.id)||ids.has(rule.id))invalid(path+'.id')
   ids.add(rule.id as string)
-  if(rule.class!=='*'&&!isClass(rule.class))invalid(path+'.class')
+  if(rule.class!=='*'&&!isClass(rule.class,catalogue))invalid(path+'.class')
   if(typeof rule.do!=='string'||!['autonomous','review','approval','blocked'].includes(rule.do))invalid(path+'.do')
   for(const field of ['seed','specialist','agent'] as const)if(field in rule)identifier(rule[field],path+'.'+field)
   if(rule.seed!==undefined&&rule.seed!=='business'&&context.seeds&&!context.seeds.includes(rule.seed as string))invalid(path+'.seed')
@@ -114,12 +115,28 @@ export function validateDocument(value:unknown,context:ValidationContext={}):Pol
 function resolvable(refs:ApproverRef[],context:ValidationContext):boolean {
  return !context.members||refs.every(ref=>!ref.startsWith('role:')||[...context.members!.values()].includes(ref.slice(5)))
 }
+function distinctApprovers(refs:ApproverRef[],context:ValidationContext):boolean {
+ if(!context.members)return true
+ const people=[...context.members].filter(([,role])=>['owner','editor'].includes(role))
+ const assigned=new Map<string,number>()
+ const eligible=(ref:string,person:string,role:string)=>ref==='sponsor'?role==='owner':ref.startsWith('person:')?ref.slice(7)===person:ref.slice(5)===role
+ const place=(refIndex:number,seen:Set<string>):boolean=>{
+  const ref=refs[refIndex]
+  for(const [person,role] of people)if(eligible(ref,person,role)&&!seen.has(person)){
+   seen.add(person)
+   const prior=assigned.get(person)
+   if(prior===undefined||place(prior,seen)){assigned.set(person,refIndex);return true}
+  }
+  return false
+ }
+ return refs.every((_,index)=>place(index,new Set()))
+}
 export interface Problem {kind:'class'|'approver'|'wait'|'reviewers'|'spend';class?:ClassId;rule?:string}
-export const answered=(document:PolicyDocument|null,cls:ClassId)=>!!document?.rules.some(rule=>(rule.class==='*'||rule.class===cls)&&scopeFields.every(field=>rule[field]===undefined))
-export function completeness(document:PolicyDocument|null,inUse:readonly ClassId[]=classIds,context:ValidationContext={}):Problem[] {
+export const answered=(document:PolicyDocument|null,cls:ClassId)=>!!document&&isClass(cls,document.catalogue)&&document.rules.some(rule=>(rule.class==='*'||rule.class===cls)&&scopeFields.every(field=>rule[field]===undefined))
+export function completeness(document:PolicyDocument|null,inUse:readonly ClassId[]=classIdsFor(document?.catalogue??CATALOGUE),context:ValidationContext={}):Problem[] {
  const problems:Problem[]=inUse.filter(cls=>!answered(document,cls)).map(cls=>({kind:'class',class:cls}))
  if(document)for(const rule of document.rules)if(rule.do==='approval'){
-  try{approverRefs(rule.approver,'',context);if(!resolvable(rule.approver,context))throw Error()}catch{problems.push({kind:'approver',rule:rule.id})}
+  try{approverRefs(rule.approver,'',context);if(!resolvable(rule.approver,context)||!distinctApprovers(rule.approver,context))throw Error()}catch{problems.push({kind:'approver',rule:rule.id})}
   if(durationSeconds(rule.wait)===null)problems.push({kind:'wait',rule:rule.id})
  }
  if(document?.rules.some(rule=>rule.do==='review')&&!document.reviewers?.length)problems.push({kind:'reviewers'})

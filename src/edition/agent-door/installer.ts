@@ -17,6 +17,11 @@ const keyRing=(env:Env):InstallerGrantOptions['keys']=>typeof env.RER_AGENT_INST
 export function happyInstaller(env:Env):InstallerGrantOptions{
  return {keys:keyRing(env),jobs:[{id:job,title:'Prepare unsent reply drafts',scopes:[draftJobTool],specialist:'support agent'},
   {id:specialistJob,title:'Read the waiting conversation and company knowledge, and write unsent reply drafts',scopes:[...specialistScopes],specialist:'support agent'}],
+  async renewalGuard(id){
+   const owner=installerOwner(env)
+   return {sql:`EXISTS(SELECT 1 FROM agent_door_installer_grants prior JOIN (${owner.sql}) current
+    ON current.id=prior.sponsor AND current.project_id=prior.project_id WHERE prior.id=?)`,values:[...owner.params,id]}
+  },
   sponsor:async()=>(await installerSponsor(env))?.person??null}
 }
 

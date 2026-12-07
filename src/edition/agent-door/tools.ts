@@ -1,3 +1,6 @@
+import {withSupportReadEffects} from './read-effects'
+import {catchupTools} from './catchup'
+import {withConversationEffects} from './conversation-effects'
 import type {Env} from '../../platform/env'
 import {HTTPException} from 'hono/http-exception'
 import {ToolRefusal,type ToolDefinition,type ToolContext,type JsonSchemaObject} from '../../vendor/agent-base/modules/agent-door/index.ts'
@@ -30,7 +33,7 @@ export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installati
 export function happyTools(env:Env):ToolDefinition[]{
  const read=(name:string,title:string,clauses:string[],input:JsonSchemaObject,run:(args:any,ctx:ToolContext)=>Promise<any>):ToolDefinition=>{
   const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
-  return {
+  return withSupportReadEffects(env,{
   name:'happytohelp.'+name,title,description:title+'. Reads current native project authority and redacted records.',scope:'happytohelp.'+name,readOnly:true,inputSchema:input,outputSchema:output(readOutputs[name]),classes:['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?['standard','sensitive']:['standard'],clauses,untrusted:true,
   async classify(args,ctx){const record=await run(args,ctx);prepared.set(args,{person:ctx.person.id,record});return ['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?readClasses(record):[{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){
@@ -41,7 +44,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    return {kind:({'conversations.read':'conversation','articles.read':'article','jobs.read':'job','operations.read':'operation'} as Record<string,string>)[name],id:value[field[name]].id}
   },
   async run(args,ctx){const saved=prepared.get(args),current=await run(args,ctx);if(!saved||saved.person!==ctx.person.id||JSON.stringify(saved.record)!==JSON.stringify(current))throw new ToolRefusal('native_evidence_changed');return {result:current}},
-  }
+  },prepared)
  }
  const projectRead=async(ctx:ToolContext)=>{if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope');return actorFor(env,ctx)}
  const tools:ToolDefinition[]=[
@@ -76,7 +79,25 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('ai.read','Read configured support assistants',['AI-001','AGENT-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {assistants:(await env.DB.prepare('SELECT id,name,model,is_enabled FROM ai_profiles WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results}}),
   read('integrations.read','Read connection readiness without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {email:(await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(actor.projectId).first())??{is_enabled:0}}}),
  ]
- const mutation=(name:string,title:string,clauses:string[],input:JsonSchemaObject,permission:'conversations.manage'|'conversations.notes'|'conversations.reply',effect:(args:any,ctx:ToolContext,actor:any,authority:any)=>Promise<any>):ToolDefinition=>({
+ const mutation=(name:string,title:string,clauses:string[],input:JsonSchemaObject,permission:'conversations.manage'|'conversations.notes'|'conversations.reply',effect:(args:any,ctx:ToolContext,actor:any,authority:any)=>Promise<any>):ToolDefinition=>{
+  const run=async(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:Awaited<ReturnType<typeof agentAuthority>>)=>void)=>{
+   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
+   const actor=await actorFor(env,ctx,permission),authority=await agentAuthority(env,actor,ctx,'happytohelp.'+name,permission)
+   bind?.(authority)
+   let result:any
+   try{result=await effect(args,ctx,actor,authority)}catch(error){
+    if(error instanceof HTTPException){
+     const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
+     if(codes[error.status])throw new ToolRefusal(codes[error.status])
+    }
+    throw error
+   }
+   const target=String(args.id),operation=authority[nativeAgentAuthority].operationId
+   const uri=`happytohelp://projects/${actor.projectId}/conversations/${target}`
+   ctx.emit('conversation.changed',uri,{operation})
+   return {result:{...result,operation},resources:[{uri,name:'Support ticket'},{uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
+  }
+  return withConversationEffects(env,{
   name:'happytohelp.'+name,title,description:title+' through the native transaction; current role and source revision remain authoritative.',scope:'happytohelp.'+name,readOnly:false,inputSchema:input,outputSchema:output({[name==='conversations.note'?'note':name==='conversations.draft'?'draft':'ticket']:record,operation:string}),classes:['standard'],clauses,
   async classify(args,ctx){await actorFor(env,ctx,permission);await conversationRead(env,ctx,String(args.id));return [{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){await actorFor(env,ctx,permission);const {ticket}=await conversationRead(env,ctx,String(args.id));return {kind:'conversation',id:ticket.id}},
@@ -101,28 +122,14 @@ export function happyTools(env:Env):ToolDefinition[]{
    }
    return {target:{id:ticket.id,name:ticket.subject||'Support ticket'},items}
   },
-  async run(args,ctx){
-   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
-   const actor=await actorFor(env,ctx,permission),authority=await agentAuthority(env,actor,ctx,'happytohelp.'+name,permission)
-   let result:any
-   try{result=await effect(args,ctx,actor,authority)}catch(error){
-    if(error instanceof HTTPException){
-     const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
-     if(codes[error.status])throw new ToolRefusal(codes[error.status])
-    }
-    throw error
-   }
-   const target=String(args.id),operation=authority[nativeAgentAuthority].operationId
-   const uri=`happytohelp://projects/${actor.projectId}/conversations/${target}`
-   ctx.emit('conversation.changed',uri,{operation})
-   return {result:{...result,operation},resources:[{uri,name:'Support ticket'},{uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
-  },
- })
+  run,
+ },run)
+ }
  tools.push(
   mutation('conversations.draft','Save an internal reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:string,content:text,draft_id:{type:['string','null'],maxLength:200},revision:{type:'integer',minimum:0},last_message_id:{type:['string','null'],maxLength:200}}),'conversations.reply',async(a,ctx,actor,authority)=>{await staffProject(env,ctx);return {draft:await saveReplyDraft(env,actor,a.id,{content:a.content,draft_id:a.draft_id,revision:a.revision,last_message_id:a.last_message_id},authority)}}),
   mutation('conversations.update','Update a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},subject:{type:'string',maxLength:500},priority:{enum:['low','normal','high','urgent']}},['id','version']), 'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,...(a.subject===undefined?{}:{subject:a.subject}),...(a.priority===undefined?{}:{priority:a.priority})},{...authority,source:'api'})})),
   mutation('conversations.assign','Assign a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},user_id:{type:['string','null']}},['id','version','user_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,agent_id:a.user_id},{...authority,source:'api'})})),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),...importTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),...importTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

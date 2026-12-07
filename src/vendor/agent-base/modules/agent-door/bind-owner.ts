@@ -4,6 +4,8 @@ import { currentPolicy, currentSponsor, freshBusiness, publicRing } from './owne
 import { document_sha256, validateDocument } from './policy/document.ts'
 import type { Runtime } from './types.ts'
 
+export const OWNER_SPONSOR_BINDING_PATH = '/api/rer/agent-sponsor-binding'
+
 const fields = ['v','iss','aud','sub','business','seq','revision','owner_id','native_owner_id','email','jti','iat','exp']
 const id = (value: unknown): value is string => typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 512
 const integer = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value)
@@ -33,8 +35,8 @@ async function policyOwner(rt: Runtime, policy: Record<string, unknown>) {
 export async function advertiseOwnerBinding(rt: Runtime, response: Response) {
   const { ownerSponsor: owner, trust, db } = rt.options
   if (!owner || !trust || trust.appOrigin !== rt.options.origin) return
-  const { adopted } = await response.clone().json() as { adopted: { seq: number; revision: number | null } }
-  if (adopted.revision === null) return
+  const { adopted, door } = await response.clone().json() as { adopted: { seq: number; revision: number | null }; door?: { effects?: unknown } }
+  if (adopted.revision === null || door?.effects) return
   const query = currentSponsor(rt.options)
   const state = await db.prepare(`SELECT state.envelope FROM agent_door_state state WHERE ${currentPolicy} AND ${freshBusiness}
     AND json_extract(state.envelope,'$.seq')=? AND json_extract(state.envelope,'$.revision')=?

@@ -11,12 +11,20 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
   if (!/^[a-z][a-z0-9-]*$/.test(options.seed) || !validToolName(`${options.seed}.events.list`, options.seed)) throw new TypeError('Invalid seed id')
   if (new URL(options.origin).origin !== options.origin) throw new TypeError('Agent origin must be canonical')
   for (const resource of offers(options.capabilities, 'resources') ? options.resources ?? [] : []) {
+    if (resource.effectSurface !== undefined && (!(resource.scope ?? resource.localDiscoveryScope) || !resource.effectSurface.startsWith(options.seed + '.resources.read.') ||
+        !/^[a-z][A-Za-z0-9._-]{1,199}$/.test(resource.effectSurface))) throw new TypeError('Invalid resource effect surface')
     if (!resource.classes?.length || new Set(resource.classes).size !== resource.classes.length || resource.classes.some(cls => !isClass(cls)) || typeof resource.classify !== 'function') throw new TypeError(`Invalid resource classes: ${resource.uriTemplate}`)
   }
   const names = new Set<string>([`${options.seed}.events.list`])
   return options.tools.map(tool => {
     if (!validToolName(tool.name, options.seed) || names.has(tool.name)) throw new TypeError(`Invalid or duplicate tool name: ${tool.name}`)
     names.add(tool.name)
+    if (tool.effectPolicy) {
+      const {surfaces,prepare,execute} = tool.effectPolicy
+      if (typeof prepare !== 'function' || typeof execute !== 'function' || !Array.isArray(surfaces) || !surfaces.length ||
+        surfaces.some(id => typeof id !== 'string' || !id.trim() || id.length > 200 || !id.startsWith(tool.name)) ||
+        new Set(surfaces).size !== surfaces.length) throw new TypeError('Invalid native effect adapter')
+    }
     if (tool.exposure !== undefined && tool.exposure !== 'invoke') throw new TypeError(`Invalid exposure: ${tool.name}`)
     if (!tool.classes?.length || new Set(tool.classes).size !== tool.classes.length || tool.classes.some(cls => !isClass(cls))) throw new TypeError(`Invalid classes: ${tool.name}`)
     if (!tool.inputSchema || tool.inputSchema.type !== 'object' || !schemaValid(tool.inputSchema) || tool.outputSchema === undefined || !schemaValid(tool.outputSchema)) throw new TypeError(`Missing or invalid schema: ${tool.name}`)

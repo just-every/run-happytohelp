@@ -1,14 +1,29 @@
 import type {SqlGuard} from '../../platform/integration-authority'
+import type {EffectFence} from '../../vendor/agent-base/modules/agent-door/effect-types'
 
-// Base reads a resource to classify its projection, then reads again after
-// admitting it. A write always needs an existing decision. Once a decision
-// exists, both paths require its exact current document and revision.
-export function draftAdmission(member:SqlGuard,grant:SqlGuard,operationId:string,mode:'observe'|'execute'):SqlGuard{
- const policy=`SELECT 1 FROM agent_door_state s LEFT JOIN agent_door_audit a ON a.id=?
+// A job retains its predecessor document only when Base admitted that installer
+// grant against this head. Ordinary decisions keep the exact current document.
+export function draftAdmission(member:SqlGuard,grant:SqlGuard&{grantId:string},operationId:string,mode:'observe'|'execute',fence?:EffectFence):SqlGuard{
+ const predecessor=`json_extract(a.evidence,'$.effect.installerGrantId')=?
+   AND json_extract(a.row,'$.client_id')='installer-grant:'||json_extract(a.evidence,'$.effect.installerGrantId')
+   AND json_extract(a.evidence,'$.effect.seq')=json_extract(s.envelope,'$.seq')
+   AND json_extract(a.evidence,'$.effect.policyDigest')=json_extract(s.envelope,'$.effect_adoption.document_sha256')
+   AND json_extract(a.evidence,'$.effect.grant.policyDigest')=json_extract(s.envelope,'$.effect_adoption.predecessor.document_sha256')
+   AND json_extract(a.evidence,'$.document')=json_extract(s.envelope,'$.effect_adoption.predecessor.document')`
+ const admitted=`SELECT 1 FROM agent_door_state s LEFT JOIN agent_door_audit a ON a.id=?
   WHERE s.id=1 AND (${mode==='observe'?'a.id IS NULL OR ':''}(
    json_extract(a.row,'$.revision')=coalesce(json_extract(s.envelope,'$.revision'),s.local_revision)
-   AND json_extract(a.evidence,'$.document')=coalesce(json_extract(s.envelope,'$.document'),json(s.local_document))))`
- return {sql:`WITH member_access AS MATERIALIZED (${member.sql}),job_access AS MATERIALIZED (${grant.sql}),
-  admitted_policy AS MATERIALIZED (${policy}) SELECT 1 FROM member_access,job_access,admitted_policy`,
-  params:[...member.params,...grant.params,operationId]}
+   AND (json_extract(a.evidence,'$.document')=coalesce(json_extract(s.envelope,'$.document'),json(s.local_document))
+        OR (${predecessor}))))`
+ const guards=[member,grant,{sql:admitted,params:[operationId,grant.grantId]}]
+ if(fence){
+  // The receiver and native candidate each have many parameters. Keep the
+  // combined native INSERT below D1's bind limit using a single JSON binding.
+  let index=0
+  const predicate=fence.sql.replace(/'(?:''|[^'])*'|\?/g,token=>token==='?'?`json_extract(job_effect.params,'$[${index++}]')`:token)
+  if(index!==fence.values.length)throw Error('invalid_draft_effect_fence')
+  guards.push({sql:`SELECT 1 FROM (SELECT ? AS params) job_effect WHERE ${predicate}`,params:[JSON.stringify(fence.values)]})
+ }
+ const clauses=guards.map(({sql},i)=>`g${i} AS MATERIALIZED (${sql})`)
+ return {sql:`WITH ${clauses.join(',')} SELECT 1 FROM ${guards.map((_,i)=>'g'+i).join(',')}`,params:guards.flatMap(guard=>guard.params)}
 }

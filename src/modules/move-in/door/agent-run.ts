@@ -1,4 +1,4 @@
-import type {Env} from '../../../platform/env'
+import type {Actor,Env} from '../../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../../platform/agent-authority'
 import {actorFor} from '../../../edition/agent-door/read'
 import {ToolRefusal,type ToolContext} from '../../../vendor/agent-base/modules/agent-door/index'
@@ -6,11 +6,12 @@ import {requestDatabase} from '../../import-kit/src/d1/budget'
 import {apply, status, undo} from '../../import-kit/src/door/jobs'
 import {plan} from '../../import-kit/src/door/planning'
 import {authorized,doorFence,erasures,loadSnapshot,planRow,schemaCurrent,sql} from '../../import-kit/src/door/store'
-import {DoorError,type DoorAction,type DoorRequest} from '../../import-kit/src/door/index'
+import {DoorError,type DoorAction,type DoorRequest,type ImportDoorClaimConfig} from '../../import-kit/src/door/index'
+import type {D1Sql} from '../../import-kit/src/d1/types'
 import {sha256} from '../../import-kit/src/provenance/identity'
 import {nativeTargetsFor} from '../targets'
 import {LIMITS,RECORD_LIMITS} from '../types'
-import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource} from './authority'
+import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource,type ClaimDestination} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
 import {protectPlan} from './publication'
 import {doorReviewDispositions} from '../staff-review'
@@ -29,16 +30,25 @@ export async function agentImportAccess(env:Env,ctx:ToolContext){
  return {actor,claim,binding}
 }
 
+export interface ImportAdmission {actor:Actor;claim:ImportDoorClaimConfig;binding:ClaimDestination}
+const generalGate=({claim}:ImportAdmission)=>sql('EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1)',claim.installationId)
+
 /** Native predicates survive the awaited planning and commit with every kit batch. */
 export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,action:DoorAction,uploadId?:string){
- const {actor,claim,binding}=await agentImportAccess(env,ctx)
- const capability=await agentAuthority(env,actor,ctx,agentImportScope,'data.import')
+ const admission=await agentImportAccess(env,ctx)
+ return importRequest(env,ctx,vendor,action,admission,{gate:generalGate(admission),tool:agentImportScope},uploadId)
+}
+
+/** One kit request under the acting person's native authority. The lane's gate
+ * (the general import switch, or a signed work order) joins every batch. */
+export async function importRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,action:DoorAction,{actor,claim,binding}:ImportAdmission,lane:{gate:D1Sql;tool:string;policy?:'signed-business'},uploadId?:string){
+ const capability=await agentAuthority(env,actor,ctx,lane.tool,'data.import',lane.policy)
  const sponsor=capability[nativeAgentAuthority],owner=ownerPredicate(claim,binding)
  const authority=sql(`(${owner.sql}) AND EXISTS(${sponsor.sql})
   AND EXISTS(SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=? AND owner_user_id=?)
   AND EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)
   AND (?=? OR EXISTS(SELECT 1 FROM bs_team WHERE operator_id=? AND business_id IS NOT NULL AND state IN ('active','invited')))
-  AND EXISTS(SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1)`,...owner.params??[],...sponsor.params,binding.project_id,binding.owner_id,actor.id,binding.owner_id,actor.id,claim.installationId)
+  AND (${lane.gate.sql})`,...owner.params??[],...sponsor.params,binding.project_id,binding.owner_id,actor.id,binding.owner_id,actor.id,...lane.gate.params??[])
  const extra:ReturnType<typeof sql>[]=[]
  let sourceHash:string|undefined
  const db=authorizedDatabase(env.DB,authority,queries=>[...extra,...newPlanSource(queries,claim.installationId,vendor,uploadId,sourceHash)],true)
@@ -58,8 +68,21 @@ export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVend
  return {request,extra,reader,actor}
 }
 
-const actions={plan,apply,status,undo}
+export const actions={plan,apply,status,undo}
 export type AgentImportAction=keyof typeof actions
+
+/** Plan and status answers carry review dispositions, never source values. */
+export async function reviewedResult(request:DoorRequest,action:string,result:any){
+ if(action!=='plan'&&action!=='status')return result
+ const snapshot=await loadSnapshot(request,await planRow(request,result.planId)).catch(error=>{
+  if(action==='status'&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null
+  throw error
+ })
+ if(!snapshot)return result
+ const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
+ return {...result,...(action==='plan'?{counts,diagnostics}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+  unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))}
+}
 
 /** Keep the same custody check on live execution and the Agent Door's cached
  * result path. IDs alone cannot reveal another agent's file or report. */
@@ -86,31 +109,23 @@ export async function reviewedAgentImportMeasure(env:Env,ctx:ToolContext,vendor:
 
 export async function runAgentImport(env:Env,ctx:ToolContext,vendor:DoorVendor,action:AgentImportAction,input:Record<string,string>){
  await assertAgentImportTarget(env,ctx,vendor,action,input.planId??input.uploadId)
- const {request,extra,reader,actor}=await agentImportRequest(env,ctx,vendor,action,input.uploadId)
- const {database}=request.options
+ const admitted=await agentImportRequest(env,ctx,vendor,action,input.uploadId)
+ return executeImport(admitted,ctx,action,input,'agent:'+sha256(JSON.stringify([ctx.person.id,ctx.agent.id,ctx.clientId,input.planId,input.reviewedFingerprint])))
+}
+
+/** Run one kit action. Apply binds its reviewed fingerprint to this lane's approval record. */
+export async function executeImport({request,extra,reader,actor}:Awaited<ReturnType<typeof importRequest>>,ctx:ToolContext,action:AgentImportAction,input:Record<string,string>,approvalRecordId:string){
+ const {database}=request.options,vendor=request.access.namespace
  try{
   if(action==='apply'||action==='undo')extra.push(...await protectPlan(request,action,input.planId,actor.id))
   if(action==='apply'){
    const approval=await database.prepare('SELECT a.approval_id,a.approved_at FROM ik_door_approvals a JOIN ik_door_plans p ON p.id=a.plan_id WHERE p.id=? AND p.installation_id=? AND p.namespace=?').bind(input.planId,request.access.installationId,vendor).first<{approval_id:string;approved_at:string}>()
-   const approvalRecordId='agent:'+sha256(JSON.stringify([ctx.person.id,ctx.agent.id,ctx.clientId,input.planId,input.reviewedFingerprint]))
    if(approval&&approval.approval_id!==approvalRecordId)throw new DoorError('approval_mismatch',409)
    request.access={...request.access,fingerprint:input.reviewedFingerprint,approvalRecordId,approvedAt:approval?.approved_at??new Date(ctx.now()).toISOString()}
   }
   const result=await actions[action](request,input)
   await authorized(request)
-  if(action==='plan'||action==='status'){
-   const planId=(result as {planId:string}).planId
-   const snapshot=await loadSnapshot(request,await planRow(request,planId)).catch(error=>{
-    if(action==='status'&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null
-    throw error
-   })
-   if(snapshot){
-    const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
-    return {...result,...(action==='plan'?{counts,diagnostics}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
-     unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))}
-   }
-  }
-  return result
+  return await reviewedResult(request,action,result)
  }catch(error){
   if(reader.refusal==='source_erased'&&action==='plan'){
    const keys=[input.uploadId,request.access.installationId,vendor]

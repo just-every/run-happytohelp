@@ -30,3 +30,12 @@ export function emailConfigured(env:Env){
  }
  return Boolean(provider&&typeof env.EMAIL_API_KEY==='string'&&env.EMAIL_API_KEY.trim()&&typeof env.EMAIL_FROM==='string'&&env.EMAIL_FROM.trim()&&(provider!=='cloudflare'||/^[a-f0-9]{32}$/i.test(String(env.EMAIL_ACCOUNT_ID||''))))
 }
+
+/** The reviewed workflow surface covers a real Resend command with this
+ * installation's own credential. Demo, local and connected-mailbox mail have
+ * different delivery semantics. */
+export function reviewedNoticeProvider(env:Env){
+ const provider=selectedEmailProvider(env)
+ return provider==='resend'&&!demoMode(env)&&!localMailOrigin(env)&&
+  typeof env.EMAIL_API_KEY==='string'&&env.EMAIL_API_KEY.trim()&&emailConfigured(env)?provider:null
+}

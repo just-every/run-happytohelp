@@ -3,52 +3,61 @@ import {createHash, randomBytes, randomUUID, webcrypto} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {accessToken, canonical, CATALOGUE, seconds, signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const document = {schema:'rer-agent-policy/1', catalogue:CATALOGUE, rules:[
+const standardPolicy = {schema:'rer-agent-policy/1', catalogue:CATALOGUE, rules:[
   {id:'standard', class:'standard', do:'autonomous'},
   {id:'sensitive', class:'sensitive', do:'autonomous'},
   {id:'other', class:'*', do:'blocked'},
 ], spend:{none:true}}
 
-export async function sponsorBindingFixture() {
-  const issuer = 'https://business.example.test', origin = 'https://support.example.test'
-  const email = 'owner@support.example.test', setupToken = randomUUID(), password = randomUUID()
-  const installationId = randomUUID(), business = randomUUID(), sub = randomUUID(), kid = randomUUID()
+export async function sponsorBindingFixture({document = standardPolicy, business = randomUUID(), sub = randomUUID(),
+  outbound, issuer = 'https://business.example.test', origin = 'https://support.example.test',
+  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys} = {}) {
+  const setupToken = randomUUID(), password = randomUUID(), kid = randomUUID()
   const key = await webcrypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify'])
   const publicKeys = {[kid]:await webcrypto.subtle.exportKey('jwk', key.publicKey)}
   const sign = (typ, claims) => signJws(key.privateKey, kid, typ, claims)
   const context = {origin, business, signer:{issuer, installationId, kid, privateKey:key.privateKey},
     person:{email, sub}, agentId:randomUUID(), consent:randomUUID(), surface:{tools:[], specialist:'support agent'}}
-  const app = await startApp({origin, cf:{country:'AU'}, captureQueue:true, bindings:{
+  const app = await startApp({origin, outbound, cf:{country:'AU'}, captureQueue:true, bindings:{
     APP_ORIGIN:origin, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email,
     RER_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_ISSUER:issuer, RER_OWNER_CLAIM_APP_ORIGIN:origin,
-    RER_OWNER_CLAIM_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(publicKeys),
-    RER_BUSINESS_TRUST:JSON.stringify({v:1, issuer, audience:origin, subject:installationId, email, keys:publicKeys}),
+    RER_OWNER_CLAIM_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(policyKeys ?? publicKeys),
+    RER_BUSINESS_TRUST:JSON.stringify({v:1, issuer, audience:origin, subject:installationId, email, keys:policyKeys ?? publicKeys}),
     RER_IMPORT_DOOR:'off', INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),
   }})
   try {
     const owner = await app.ok('/api/identity/bootstrap', {body:{setupToken, email, password, allowedOrigin:origin}})
     const native = (path, options = {}) => app.ok(path, {token:owner.token, ...options})
     const {widget_key} = await native(`/api/identity/projects/${owner.projectId}`)
-    const visitor = await app.ok('/api/identity/widget/session', {headers:{Origin:origin}, body:{widgetKey:widget_key}})
-    const ticket = await app.ok('/api/conversations', {token:visitor.token, body:{projectId:owner.projectId}})
+    const intake = async content => {
+      const visitor = await app.ok('/api/identity/widget/session', {headers:{Origin:origin}, body:{widgetKey:widget_key}})
+      const ticket = await app.ok('/api/conversations', {token:visitor.token, body:{projectId:owner.projectId}})
+      const message = await app.ok(`/api/conversations/${ticket.id}/messages`, {token:visitor.token,
+        body:{localId:randomUUID(), content, expectedRevision:0}})
+      assert.equal(message.accepted, true)
+      return ticket
+    }
     const question = 'Synthetic test marker 321-54-6789. Please clarify the status of my request.'
-    const message = await app.ok(`/api/conversations/${ticket.id}/messages`, {token:visitor.token,
-      body:{localId:randomUUID(), content:question, expectedRevision:0}})
-    assert.equal(message.accepted, true)
+    const ticket = await intake(question)
 
-    let seq = 1
-    const revision = 1, iat = seconds() - 2
-    const digest = createHash('sha256').update(canonical(document)).digest('hex')
+    let revision = 1, seq = 1, currentDocument = document
+    const revokedConsents = []
+    const iat = seconds() - 2
     const pair = {v:1, iss:issuer, aud:origin, sub:installationId, business}
-    const revisionSignature = await sign('rer-agent-policy-revision+jwt', {v:1, iss:issuer, catalogue:CATALOGUE,
-      business, revision, document_sha256:digest, confirmed_by:sub, confirmed_at:new Date(iat * 1000).toISOString(), iat})
-    const adopt = async (issued = iat, paused = false) => {
-      const policy = await sign('rer-agent-policy+jwt', {...pair, seq, revision, paused, catalogue:CATALOGUE,
-        document, revision_signature:revisionSignature, iat:issued, exp:issued + 300})
+    const signRevision = () => sign('rer-agent-policy-revision+jwt', {v:1, iss:issuer, catalogue:currentDocument.catalogue,
+      business, revision, document_sha256:createHash('sha256').update(canonical(currentDocument)).digest('hex'),
+      confirmed_by:sub, confirmed_at:new Date(iat * 1000).toISOString(), iat})
+    let revisionSignature = await signRevision()
+    const adopt = async ({issued = iat, paused = false, receiverAuthority} = {}) => {
+      const policy = await sign('rer-agent-policy+jwt', {...pair, seq, revision, paused, catalogue:currentDocument.catalogue,
+        document:currentDocument, revision_signature:revisionSignature, iat:issued, exp:issued + 300,
+        ...(receiverAuthority ? {receiver_authority:receiverAuthority} : {}),
+        ...(revokedConsents.length ? {revoked:{agents:[], consents:revokedConsents}} : {})})
       const response = await app.call('/api/rer/agent-policy', {body:{policy}, status:200})
       assert.deepEqual(response.data.adopted, {seq, revision})
-      return response.headers.get('Rer-Agent-Sponsor-Binding')
+      return response
     }
+    const bindingHeader = async options => (await adopt(options)).headers.get('Rer-Agent-Sponsor-Binding')
     const statusGrant = async () => {
       const iat = seconds(), challenge = randomUUID()
       const token = await sign('rer-import-grant+jwt', {v:1, iss:issuer, aud:origin, installationId, email,
@@ -70,16 +79,29 @@ export async function sponsorBindingFixture() {
         native_owner_id:status.owner.id, email, jti:status.challenge, iat, exp:iat + 120, ...overrides})
     }
     const bind = (grant, binding, status) => app.call('/api/rer/agent-sponsor-binding', {token:grant.token, body:{binding}, status})
-    const detach = async () => {
+    let settingsRevision = 0
+    const settings = async (detached = false) => {
       const iat = seconds()
       const settings = await sign('rer-business-settings+jwt', {...pair, email, owner_id:sub, jti:randomUUID(),
-        iat, exp:iat + 120, rev:1, values:{}, logo:null, team:null, detached:true})
+        iat, exp:iat + 120, rev:++settingsRevision, values:{}, logo:null, team:null, ...(detached ? {detached:true} : {})})
       await app.call('/api/rer/business-settings', {body:{settings}, status:200})
     }
-    return {app, owner, native, email, password, ticket, question, context, revision,
-      adopt, renew:() => adopt(seconds()), statusGrant, makeBinding, bind, detach,
-      setPaused:paused => { seq++; return adopt(seconds(), paused) },
-      bearer:scopes => accessToken(context, {scope:scopes.join(' ')})}
+    const bearer = (scopes, claims = {}) => accessToken(context, {scope:scopes.join(' '), ...claims})
+    return {app, owner, native, email, password, ticket, question, intake, context, get revision() { return revision },
+      adopt:bindingHeader, renew:() => bindingHeader({issued:seconds()}), statusGrant, makeBinding, bind,
+      connect:() => settings(), detach:() => settings(true),
+      advanceRevision:async (nextDocument = currentDocument, receiverAuthority) => {
+        seq++
+        revision++
+        currentDocument = nextDocument
+        revisionSignature = await signRevision()
+        return (await adopt({issued:seconds(), receiverAuthority})).data
+      },
+      setPaused:paused => { seq++; return bindingHeader({issued:seconds(), paused}) },
+      setEffectPaused:async paused => { seq++; return (await adopt({issued:seconds(), paused})).data },
+      revokeConsent:async consent => { seq++; revokedConsents.push(consent); return (await adopt({issued:seconds()})).data },
+      bearer, boundBearer:(scopes, consent) => bearer(scopes, {consent, seed:'happytohelp', policy:{catalogue:currentDocument.catalogue,
+        installation_id:installationId, seq, revision, document_sha256:createHash('sha256').update(canonical(currentDocument)).digest('hex')}})}
   } catch (error) {
     await app.close()
     throw error

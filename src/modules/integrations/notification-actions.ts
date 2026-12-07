@@ -7,7 +7,10 @@ import {renderNotificationTemplate} from './triggers/templates'
 import {emailConfigured,sendEmails,type EmailInput} from './email'
 import {loopSuppressionHeaders} from './notification-delivery'
 import {recipientReplyAddress} from './email-reply-address'
+import {legacyWorkflowNotice} from './legacy-workflow-mail'
+import type {DelegatedNoticeMail} from './delegated-notice-mail'
 export interface TicketNotificationAction {
+ [legacyWorkflowNotice]?:boolean;delegated?:DelegatedNoticeMail;
  projectId:string;conversationId:string;eventId:string;audience:'requester'|'assignee'|'group'|'followers'|'member';recipientId?:string;
  guard?:{sql:string;params:unknown[]};customerEvent?:'request_received'|'ticket_solved';
  template:{subject:string;body:string};actorId?:string;source?:'native'|'import'|'merge'|'isolated';expectedReplyTime?:string
@@ -50,7 +53,7 @@ export async function sendTicketNotification(env:Env,event:TicketNotificationAct
  // Freeze unavailable email as terminal so later configuration cannot replay it.
  const unavailable=eligible.length>0&&!emailConfigured(env)
  const emails=new Set<string>(),inputs:EmailInput[]=[]
- for(const user of unavailable?[]:eligible){if(emails.has(user.email.toLowerCase()))continue;emails.add(user.email.toLowerCase());inputs.push({projectId:event.projectId,to:user.email,subject,text,idempotencyKey:inputs.length?`${id}:user:${user.id}`:id,headers:loopSuppressionHeaders({}),replyTo:settings?.inbound_address?await recipientReplyAddress(env,settings.inbound_address,event.projectId,ticket.id,user.email):undefined})}
+ for(const user of unavailable?[]:eligible){if(emails.has(user.email.toLowerCase()))continue;emails.add(user.email.toLowerCase());inputs.push({[legacyWorkflowNotice]:event[legacyWorkflowNotice],projectId:event.projectId,to:user.email,subject,text,idempotencyKey:inputs.length?`${id}:user:${user.id}`:id,headers:loopSuppressionHeaders({}),replyTo:settings?.inbound_address?await recipientReplyAddress(env,settings.inbound_address,event.projectId,ticket.id,user.email):undefined})}
  const claimToken=crypto.randomUUID()
  const claim=env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,claim_token,state,outcome_json,created_at)
  SELECT ?,?,?,?,?,'claimed',?,? WHERE EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)

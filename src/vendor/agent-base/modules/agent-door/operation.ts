@@ -1,3 +1,4 @@
+import type { EffectBinding } from './effect-types.ts'
 import type { AuditRow } from './audit.ts'
 import type { Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import { ToolRefusal } from './errors.ts'
@@ -9,7 +10,7 @@ export class UnfinishedOperation extends ToolRefusal {
 }
 
 /** Only the door's retained admission can authorize a native continuation. */
-export async function resumeOperation(rt: Runtime, id: string, principal: Principal, key: string | null): Promise<{ principal: Principal; approvers: ToolContext['approvers'] }> {
+export async function resumeOperation(rt: Runtime, id: string, principal: Principal, key: string | null): Promise<{ principal: Principal; approvers: ToolContext['approvers']; effect?: EffectBinding; approvalId?: string }> {
   const load = async (id: string) => {
     const record = await rt.options.db.prepare('SELECT row FROM agent_door_audit WHERE id=?').bind(id).first<{ row: string }>()
     return record ? JSON.parse(record.row) as AuditRow : null
@@ -33,7 +34,9 @@ export async function resumeOperation(rt: Runtime, id: string, principal: Princi
     if (!person?.active) throw new ToolRefusal('sponsor_unavailable')
     approvers.push({ id: person.id, name: person.name })
   }
-  return { principal: { ...principal, agent: { ...saved.agent }, scopes: [...saved.scopes] }, approvers }
+  const admission = await rt.options.db.prepare('SELECT evidence FROM agent_door_audit WHERE id=?').bind(saved.id).first<{evidence:string|null}>()
+  const effect: EffectBinding | undefined = admission?.evidence ? JSON.parse(admission.evidence).effect : undefined
+  return { effect, approvalId:saved.approval?.id, principal: { ...principal, ...(effect ? {source:effect.installerGrantId ? 'local' : 'business',installerGrantId:effect.installerGrantId,grant:effect.grant} as const : {}), agent: { ...saved.agent }, scopes: [...saved.scopes] }, approvers }
 }
 
 // A continuation has its own once-only claim, retaining the public key unchanged.

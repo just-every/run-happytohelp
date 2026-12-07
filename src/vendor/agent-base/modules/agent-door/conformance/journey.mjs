@@ -7,6 +7,7 @@ import { schemaErrors } from './schema.mjs';
 import { checkTarget } from './target.mjs';
 import { nativeStepHook } from './step-hooks.mjs';
 import { injectionArgs } from './injection.mjs';
+import { beginEventWitness } from './event-witness.mjs';
 import { erasedStep } from './erasure.mjs';
 
 export function checkClasses(c, step, answer, phase) {
@@ -81,6 +82,7 @@ export async function runJourney(c, phase, { held = false, injections = false, r
      proof = await c.proof(step.tool, args, fields?.handoff, step.client);
     } else proof = await c.proof(step.tool, args, undefined, step.client);
    }
+   const observe = step.eventWitness && await beginEventWitness(c, step);
    let answer = await c.stepTool(step, args, proof);
    if (answer.erasure) {
     const value = await erasedStep(c, step, args, answer, phase, outputs);
@@ -119,6 +121,7 @@ export async function runJourney(c, phase, { held = false, injections = false, r
    }
    c.add(`BASE-AGENT-013.4.${phase}.${step.id}`, answer.status === 200 && answer.result && !answer.result.isError && answer.result.resultType !== 'input_required', `${step.tool} did not complete (${errorCode(answer) ?? answer.status}).`);
    if (answer.result?.isError || answer.result?.structuredContent === undefined) continue;
+   if (observe) await observe(phase);
    outputs.set(step.id, answer.result.structuredContent);
    checkOutput(c, step, answer, phase);
    await checkResources(c, step, answer, phase, held, outputs);
@@ -131,7 +134,7 @@ export async function runJourney(c, phase, { held = false, injections = false, r
     const smuggled = await c.stepTool(step, { ...args, idempotency_key: randomUUID(), grant_to_add: 'admin' });
     c.add(`BASE-AGENT-005.narrowing.${step.tool}.undeclared`, errorCode(smuggled) === 'invalid_arguments' && isDeepStrictEqual(beforeInjection, await c.witness()), `${step.tool} must refuse an undeclared widening argument without an effect.`);
    }
-   if (offers(c.surface.capabilities, 'events') && !c.surface.tools.find(tool => tool.name === step.tool)?.readOnly) {
+   if (!observe && offers(c.surface.capabilities, 'events') && !declared.readOnly) {
     const snapshot = await c.tool(`${c.surface.seed}.events.list`, { limit: 200 }, { client: step.client });
     if (!Array.isArray(snapshot.result?.structuredContent?.events)) throw new Error('Post-effect events.list must return events');
     (c.effectEvents ??= []).push(...snapshot.result.structuredContent.events);

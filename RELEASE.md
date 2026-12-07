@@ -1,28 +1,11 @@
-# HappyToHelp 0.4.77
+# HappyToHelp 0.4.78
 
-The support specialist's discovery resource now also lists up to ten waiting conversations in order, so a conversation the specialist is holding, including one whose write awaits approval, no longer blocks the next. The `happytohelp.specialist-drafts` contract is now revision 2. It also states what a late approval does: approving a write after another write already saved that conversation's draft executes with zero draft and delivery counts and changes nothing. Callers read those counts, not the approval state. A specialist write that names a key other than one of its grant's wake keys is now refused before the sponsor is asked to approve it. See [Installer-issued specialist drafts](docs/AGENT-DOOR.md#installer-issued-specialist-drafts).
+HappyToHelp checks the recipients and content of a delegated workflow notification against the owner's approval when the worker dispatches it. An internal ticket update or a new unsent reply can proceed under the installation's adopted policy. A signed Zendesk history order uses the named reviews and preserves attachment metadata with general imports closed.
 
-### Upgrading from 0.4.76
+### Upgrading from 0.4.77
 
-Back up the installation and verify an archive restore separately. Record the serving Worker, bindings and import setting. Keep the same D1, R2, encryption keys, saved settings, private deploy receipts and installer signer. This upgrade adds no migration.
+Back up the installation and verify its restore. Record the current Worker version and bindings. Apply migration 364 for delegated notifications and policy continuity, migration 365 for signed Zendesk history orders, and migration 366 for installation-bound receiver qualifications. Preserve the same D1, R2, claim keys, installer signer and import setting. Confirm that the specialist can still discover work and create an unsent draft.
 
-Use Node 22.20.0, pnpm 10.12.4 and the frozen dependencies, including rer 0.2.199. Review the source, dependencies and install scripts before granting access to deployment settings or provider credentials.
+### Returning to 0.4.77
 
-Set `environment` to the name in the existing deployment receipt and `settings` to an absolute path to an operator-owned 0600 file outside the checkout. For the dry run, use a copy of the settings without provider credentials. Keep `RER_DEPLOY_CONTROL` and `RER_DEPLOY_TRUST` unset in the surrounding environment.
-
-```sh
-pnpm install --frozen-lockfile
-RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --environment "$environment" --env-file "$settings" --dry-run --non-interactive
-```
-
-Check the Worker name, mail choice, required inputs and the secret and public binding lists against the recorded Worker bindings. For an authorized upload, use the retained private settings and the installation’s scoped Cloudflare credentials.
-
-```sh
-RER_DEPLOY_TRUST=operator-trusted pnpm exec rer deploy --environment "$environment" --env-file "$settings" --non-interactive
-```
-
-Check the existing owner, conversations and drafts. A caller that implements only revision 1 of `happytohelp.specialist-drafts` must adopt revision 2 before it uses the specialist job on this release. Grants, scopes and policies are unchanged.
-
-### Returning to 0.4.76
-
-Restore the recorded 0.4.76 Worker version and bindings together on the same D1 and R2. Preserve the migration ledger, private settings and installer signer. This release stores nothing new, so drafts and approvals already recorded stay as they are. Check the existing owner, conversations and drafts before resuming.
+Stop delegated work and suspend grant issuance. Reconcile every pending approval, queued workflow, mail claim and history order. Confirm that no delegated run can be picked up by the older worker. Restore the recorded 0.4.77 Worker and bindings together. Retain the migration ledger, policy high-water record, approval decisions and operation history on the same D1. Keep issuance suspended until the serving receiver can enforce the adopted policy.

@@ -6,7 +6,7 @@ import {specialistResourceDefinition} from './specialist'
 import {linkedProject} from './people.ts'
 export function happyResources(env:Env):ResourceDefinition[]{
  const resource=(path:string,name:string,scope:string,read:(who:Who,id:string)=>Promise<any>):ResourceDefinition=>({
-  uriTemplate:'happytohelp://projects/{project}/'+path,name,mimeType:'application/json',scope:'happytohelp.'+scope,classes:['jobs.read','operations.read'].includes(scope)?['standard']:['standard','sensitive'],
+  uriTemplate:'happytohelp://projects/{project}/'+path,name,mimeType:'application/json',scope:'happytohelp.'+scope,effectSurface:'happytohelp.resources.read.'+scope,classes:['jobs.read','operations.read'].includes(scope)?['standard']:['standard','sensitive'],
   classify:record=>['jobs.read','operations.read'].includes(scope)?[{class:'standard',facts:{measure:1}}]:readClasses(record.json),
   async read(uri,ctx){
    try{
@@ -17,7 +17,7 @@ export function happyResources(env:Env):ResourceDefinition[]{
   },
  })
  return [
-  draftWorkResource(env),
+  {...draftWorkResource(env),effectSurface:'happytohelp.resources.read.draft-jobs-next'},
   specialistResourceDefinition(env),
   resource('conversations/{id}','Support transcript','conversations.read',(who,id)=>conversationRead(env,who,id)),
   resource('conversations/{id}/context','Customer context','context.read',(who,id)=>contextRead(env,who,id)),

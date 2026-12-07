@@ -8,11 +8,16 @@ import { appendEvents } from './events.ts'
 
 interface SavedReview { decision_id: string; tool: string; classes: ClassAndFacts[]; principal: Principal; reviewers: string[]; undo?: unknown; door: ToolContext['door']; summary?: ApprovalDisplaySummary }
 interface ReviewRecord { id: string; state: string; saved: string; marked_by: string | null; marked_at: string | null }
-export async function openReview(rt: Runtime, tool: string, principal: Principal, decision_id: string, evidence: Evidence, undo: unknown, door: ToolContext['door'], summary?: ApprovalDisplaySummary) {
-  const id = crypto.randomUUID()
-  const saved: SavedReview = { decision_id, tool, classes: evidence.classes, principal, reviewers: evidence.document.reviewers ?? [], undo, door, summary }
+export async function reviewInsert(rt: Runtime, id: string, saved: SavedReview, once: boolean, afterClaim = false) {
   const stored = await retire(rt.options.db, saved)
-  await rt.options.db.prepare(`INSERT INTO agent_door_reviews(id,state,saved) SELECT ?,?,${stored.sql} WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)`).bind(id, 'open', stored.value, decision_id).run()
+  return rt.options.db.prepare(`INSERT INTO agent_door_reviews(id,state,saved) SELECT ?,'open',${stored.sql}
+    WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)
+    ${afterClaim ? 'AND changes()=1' : ''}${once ? ' ON CONFLICT(id) DO NOTHING' : ''}`).bind(id, stored.value, saved.decision_id)
+}
+export async function openReview(rt: Runtime, tool: string, principal: Principal, decision_id: string, evidence: Evidence, undo: unknown, door: ToolContext['door'], summary?: ApprovalDisplaySummary, committedId?: string) {
+  const id = committedId ?? crypto.randomUUID()
+  const saved: SavedReview = { decision_id, tool, classes: evidence.classes, principal, reviewers: evidence.document.reviewers ?? [], undo, door, summary }
+  await (await reviewInsert(rt, id, saved, committedId !== undefined)).run()
   return { id }
 }
 export function reviewView(rt: Runtime, row: ReviewRecord) {

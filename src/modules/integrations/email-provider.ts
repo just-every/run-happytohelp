@@ -61,8 +61,8 @@ export function providerRequest(env:Env,input:EmailInput,from:string):[string,Re
   body:JSON.stringify({from:cloudflare?namedAddress(from):from,to:[input.to],...(input.cc?.length?{cc:[...input.cc]}:{}),...(input.bcc?.length?{bcc:[...input.bcc]}:{}),subject:input.subject,text:input.text,...(input.html?{html:input.html}:{}),...(input.attachments?.length?{attachments:input.attachments.map(file=>cloudflare?{filename:file.filename,content:file.content,type:file.contentType,disposition:file.contentId?'inline':'attachment',...(file.contentId?{content_id:file.contentId}:{})}:{filename:file.filename,content:file.content,content_type:file.contentType,...(file.contentId?{content_id:file.contentId}:{})})}:{}),...(input.replyTo?{reply_to:input.replyTo}:{}),...(headers&&Object.keys(headers).length?{headers}:{})}),signal:AbortSignal.timeout(20000),
  }]
 }
-export async function sendGridDelivery(env:Env,input:EmailInput,from:string){
- const result=await sendSendGrid({provider:'sendgrid',mode:'production',apiKey:String(env.EMAIL_API_KEY)},providerMessage(input,from),{timeoutMilliseconds:20000,fetch:notificationFetch})
+export async function sendGridDelivery(env:Env,input:EmailInput,from:string,send:typeof fetch=notificationFetch){
+ const result=await sendSendGrid({provider:'sendgrid',mode:'production',apiKey:String(env.EMAIL_API_KEY)},providerMessage(input,from),{timeoutMilliseconds:20000,fetch:send})
  if(result.status==='accepted')return {providerMessageId:result.providerMessageId as string|null}
  throw new SendGridSendError(result.status==='rejected'?'rejected':result.status==='rate_limited'?'rate_limited':'ambiguous','Email provider did not accept delivery')
 }

@@ -6,7 +6,7 @@ import { continuationItem } from './operation.ts'
 import { narrowPrincipal } from './principal.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { validateSchema } from './json-schema.ts'
-import { decide } from './policy/decide.ts'
+import { decidePolicy } from './audit.ts'
 import { ToolRefusal } from './errors.ts'
 
 /** Describe refused native work privately; never admit it or enrich its response. */
@@ -22,11 +22,11 @@ export async function auditUnfinishedContinuation(rt: Runtime, row: AuditRow, to
   try {
     const item = await continuationItem(tool, args, ctx, row.operation_id)
     const classes = await classify(tool, args, ctx), sums = await usage(rt, state.document!, current)
-    const decision = decide({ document: state.document, revision: state.revision, call: { seed: rt.options.seed, specialist: current.agent.specialist ?? null, agent: current.agent.id, classes }, usageToday: usageToday(sums) })
+    const decision = decidePolicy(rt,{ document: state.document, revision: state.revision, call: { specialist: current.agent.specialist ?? null, agent: current.agent.id, classes }, usageToday: usageToday(sums) })
     recordDecision(row, { id: row.id, disposition: decision.result, revision: state.revision,
       classes: decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) })
     row.continuation_item_id = item
-    return { document: state.document!, usage: sums, classes, result: decision.result, rules: decision.classes }
+    return { seed:rt.options.policySeed ?? rt.options.seed, document: state.document!, usage: sums, classes, result: decision.result, rules: decision.classes }
   } catch (cause) {
     // Native refusal cannot establish an item's identity or policy evidence.
     if (!(cause instanceof ToolRefusal)) throw cause

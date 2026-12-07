@@ -1,3 +1,6 @@
+import {catchupScope} from '../../modules/move-in/door/catchup/order'
+import {receiverDeployment} from './receiver-deployment'
+import {effectOwner} from './effect-owner'
 import {draftExecutionReceipt} from './draft-execution-receipt'
 import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
@@ -22,6 +25,9 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
  const people=happyPeople(env)
  if(installerIdentity)people.person=id=>installerPerson(env,id)
  return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
+  requireLocalPolicy:true,receiverQualification:receiverDeployment(env),
+  nativeApprovalRead:['happytohelp.conversations.update'],
+  effectAuthority:(business,installation)=>effectOwner(env,business,installation),
   ...(env.RER_DEMO==='1'?{}:{installer:happyInstaller(env),ownerSponsor:{
    status:request=>ownerClaimStatus(request,env),
    nativeOwner:sponsorNativeOwner(env),
@@ -37,13 +43,19 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
   prompts:[{name:'support-shift',title:'Support shift',description:'Read the selected ticket and current context, preserve private notes, prepare internal work and inspect native outcomes. Connector execution, sending and publication retain their native authority.',clauses:['CONVERSATION-001','CONTEXT-001','DELEGATION-001'],messages:()=>[{role:'user',content:{type:'text',text:'Find the customer ticket, read its transcript and context, then assign and add an internal note under current company policy. Read the ticket again to confirm the native effect. Never infer recovery or customer delivery from a connector claim.'}}]}],
  }
 }
-export function happyDoor(env:Env,origin:string,request?:Request){
- const options=happyDoorOptions(env,origin,request&&usesInstallerIdentity(request))
- if(request?.method==='POST'){
+async function handleDoor(env:Env,origin:string,request:Request){
+ const options=happyDoorOptions(env,origin,usesInstallerIdentity(request))
+ // The signed history contract first exists in catalogue 2. Preserve the
+ // original discovery and OAuth scope lists until this installation adopts it.
+ const path=new URL(request.url).pathname
+ if(path!=='/api/rer/agent-policy'&&!await env.DB.prepare('SELECT id FROM agent_door_effect_head WHERE id=1').first()){
+  options.tools=options.tools.filter(tool=>tool.scope!==catchupScope)
+ }
+ if(request.method==='POST'){
   const approvalId=/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(new URL(request.url).pathname)?.[1]
   if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
  }
- return createAgentDoor(options)
+ return createAgentDoor(options).handle(request)
 }
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
@@ -62,7 +74,7 @@ export async function handleAgentRequest(request:Request,env:Env){
   const managed=await handleHostedManagement(env,request,happyDoorOptions(env,origin))
   if(managed)return managed
  }
- if(path===ownerSponsorPath)return await happyDoor(env,origin).handle(request)
- const response=await handleAgentMcpUpload(request,env)??await happyDoor(env,origin,request).handle(request)
+ if(path===ownerSponsorPath)return await handleDoor(env,origin,request)
+ const response=await handleAgentMcpUpload(request,env)??await handleDoor(env,origin,request)
  return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }

@@ -6,7 +6,12 @@ import {enableDoorAtFirstClaim,type ImportDoorClaimConfig} from '../../import-ki
 /** Trust comes only from the Business-authorized installation plan. Hosting mode
  * and a native claim alone confer no import authority. */
 export function claimConfiguration(env:Env,origin?:string):ImportDoorClaimConfig|null {
- if(env.RER_IMPORT_DOOR!=='on'||env.RER_DEMO==='1')return null
+ return env.RER_IMPORT_DOOR==='on'?claimTrust(env,origin):null
+}
+/** The installation's owner-claim trust, independent of the general import
+ * switch. Only a separately signed, order-bound capability may use it alone. */
+export function claimTrust(env:Env,origin?:string):ImportDoorClaimConfig|null {
+ if(env.RER_DEMO==='1')return null
  try{
   if(env.RER_INSTALLATION_ID&&env.RER_INSTALLATION_ID!==env.RER_OWNER_CLAIM_INSTALLATION_ID)return null
   if(env.RER_MANAGEMENT_ORIGIN&&env.RER_MANAGEMENT_ORIGIN!==env.RER_OWNER_CLAIM_ISSUER)return null
@@ -22,11 +27,11 @@ const live=`NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=p.i
 const claimed=`o.singleton=1 AND o.claim_id=u.id AND u.email=? AND m.user_id=u.id AND m.role='owner' AND m.project_id=p.id AND p.created_at=u.created_at AND ${live}`
 /** Initial setup writes both timestamps in the same guarded batch. Exactly one
  * such owner workspace may bind; extra memberships never select a destination. */
-export async function bindClaim(env:Env,claim:ImportDoorClaimConfig){
+export async function bindClaim(env:Env,claim:ImportDoorClaimConfig,guard?:D1Sql){
  await env.DB.prepare(`INSERT INTO h2h_import_door_claim(installation_id,owner_id,project_id)
   SELECT ?,u.id,p.id FROM owner_setup o JOIN users u ON u.id=o.claim_id JOIN memberships m ON m.user_id=u.id JOIN projects p ON p.id=m.project_id WHERE ${claimed}
   AND (SELECT COUNT(*) FROM memberships candidate JOIN projects original ON original.id=candidate.project_id WHERE candidate.user_id=u.id AND candidate.role='owner' AND original.created_at=u.created_at)=1
-  ON CONFLICT(installation_id) DO NOTHING`).bind(claim.installationId,claim.expectedEmail).run()
+  ${guard?' AND ('+guard.sql+')':''} ON CONFLICT(installation_id) DO NOTHING`).bind(claim.installationId,claim.expectedEmail,...guard?.params??[]).run()
 }
 export function ownerPredicate(claim:ImportDoorClaimConfig,binding:ClaimDestination):D1Sql {
  return {sql:`EXISTS(SELECT 1 FROM h2h_import_door_claim b JOIN owner_setup o ON o.claim_id=b.owner_id JOIN users u ON u.id=b.owner_id JOIN memberships m ON m.user_id=u.id AND m.project_id=b.project_id JOIN projects p ON p.id=b.project_id

@@ -1,4 +1,4 @@
-import {uploadAdmissionName} from './upload-policy'
+import {catchupUploadName,uploadAdmissionName} from './upload-policy'
 
 export interface UploadEnvelope {
  id:string|number|null
@@ -9,7 +9,7 @@ export function uploadEnvelope(value:Record<string,unknown>|null):UploadEnvelope
  if(!value||value.jsonrpc!=='2.0'||value.method!=='tools/call'||!Object.hasOwn(value,'id'))return null
  if(value.id!==null&&typeof value.id!=='string'&&typeof value.id!=='number')return null
  const params=value.params as UploadEnvelope['params']|undefined
- return params?.name===uploadAdmissionName?{id:value.id,params}:null
+ return params?.name===uploadAdmissionName||params?.name===catchupUploadName?{id:value.id,params}:null
 }
 
 export function uploadRefusal(code:string,status:number,envelope?:UploadEnvelope){

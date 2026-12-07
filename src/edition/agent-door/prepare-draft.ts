@@ -7,6 +7,7 @@ import {prepareDraft} from '../../modules/conversations/prepare-draft'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor} from './read'
 import {draftAdmission} from './draft-admission'
+import {draftJobToolWithEffects} from './draft-job-effects'
 import {draftJobGrant} from './local-credentials'
 import {draftJobTool as name} from '../delegation/draft-job'
 
@@ -18,7 +19,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
   if(isInstallerGrant(ctx.clientId)&&!wake)throw new ToolRefusal('invalid_arguments')
   return {actor,grant,wake}
  }
- return {
+ return draftJobToolWithEffects({
   name,scope:name,title:'Prepare an unsent support reply',
   description:'Select one eligible conversation in the authorized workspace and compose an unsent reply inside HappyToHelp. Return only the draft and delivery counts for this operation.',
   readOnly:false,inputSchema:{type:'object',properties:{},additionalProperties:false},
@@ -32,16 +33,20 @@ export function prepareDraftTool(env:Env):ToolDefinition {
    return [{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]
   },
   async summary(){return {items:['Prepare at most one unsent reply in the authorized workspace.']}},
-  async run(_args,ctx){
+  async run(_args,ctx,fence){
    const {actor,grant,wake}=await access(ctx)
    const authority=await agentAuthority(env,actor,ctx,name,'conversations.reply')
    const native=authority[nativeAgentAuthority]
-   const {sql,params}=draftAdmission(native,grant,ctx.operationId,'execute')
+   const {sql,params}=draftAdmission(native,grant,ctx.operationId,'execute',fence)
    const guarded={[nativeAgentAuthority]:{...native,sql,params}}
    const operation=await prepareDraft(env,actor,guarded,wake)
    if(!operation&&!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('authority_changed')
    if(operation)ctx.emit('draft.prepared',draftOperationUri(actor.projectId,operation))
    return {result:{persisted_draft_delta:operation?1:0,delivery_delta:0}}
   },
- }
+ },async (_args,ctx)=>{
+  const {actor,grant,wake}=await access(ctx)
+  if(!wake)throw new ToolRefusal('invalid_arguments')
+  return {project:actor.projectId,grant:grant.grantId,wake:wake.wake_key,conversation:wake.conversation_id}
+ })
 }

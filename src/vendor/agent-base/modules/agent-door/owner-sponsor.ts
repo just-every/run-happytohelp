@@ -19,7 +19,9 @@ export function publicRing(trust: Trust): string {
 }
 
 const currentPolicy = `state.id=1 AND state.local_paused=0 AND json_extract(state.envelope,'$.paused')=0
-  AND json_extract(state.envelope,'$.exp')>unixepoch() AND json_extract(state.envelope,'$.document') IS NOT NULL`
+  AND json_extract(state.envelope,'$.exp')>unixepoch() AND json_extract(state.envelope,'$.document') IS NOT NULL
+  AND json_extract(state.envelope,'$.catalogue')='rer-agent-classes/1'
+  AND NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)`
 export const freshBusiness = 'NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1)'
 
 export function currentSponsor(options: AgentDoorOptions): SponsorGuard {

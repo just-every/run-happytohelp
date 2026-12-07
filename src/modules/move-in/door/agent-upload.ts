@@ -1,10 +1,15 @@
 import type {Env} from '../../../platform/env'
+import {receiverDeployment} from '../../../edition/agent-door/receiver-deployment'
+import {effectOwner} from '../../../edition/agent-door/effect-owner'
+import {prepareEffects} from '../../../vendor/agent-base/modules/agent-door/effect-admission'
+import {withHistoryGuard} from './catchup/effect-guard'
 import {installationTrust} from '../../../edition/agent-door/trust'
 import {happyPeople} from '../../../edition/agent-door/people'
 import {currentGrantScopes} from '../../../edition/agent-door/local-credentials'
-import {createAgentDoor,ToolRefusal,type AgentDoorOptions} from '../../../vendor/agent-base/modules/agent-door/index'
+import {createAgentDoor,ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../../vendor/agent-base/modules/agent-door/index'
 import {authenticate} from '../../../vendor/agent-base/modules/agent-door/credentials'
-import {context} from '../../../vendor/agent-base/modules/agent-door/execution'
+import {classify,context} from '../../../vendor/agent-base/modules/agent-door/execution'
+import {narrowPrincipal} from '../../../vendor/agent-base/modules/agent-door/principal'
 import {policyState} from '../../../vendor/agent-base/modules/agent-door/policy-store'
 import {challenge,rpcError} from '../../../vendor/agent-base/modules/agent-door/wire'
 import {createDoorHandler} from '../../import-kit/src/door/handler'
@@ -12,16 +17,28 @@ import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
 import {sql} from '../../import-kit/src/door/store'
 import {canonicalJson,sha256} from '../../import-kit/src/provenance/identity'
 import {agentImportRequest,agentUploadPrefix} from './agent-run'
-import {doorVendor} from './source'
+import {doorVendor,type DoorVendor} from './source'
 import {discardUnreadRequest,doorBody} from './request-body'
-import {uploadAdmissionName,uploadAdmissionTool} from './upload-policy'
+import {catchupUploadAdmissionTool,catchupUploadName,uploadAdmissionName,uploadAdmissionTool} from './upload-policy'
+import {catchupAccess,catchupRequest,catchupUploadPrefix} from './catchup/access'
 import {uploadEnvelope,uploadRefusal,type UploadEnvelope} from './upload-wire'
 
 const path='/api/rer/agent-import/uploads'
 const headers={'Cache-Control':'no-store'}
 
+/** The general import lane, or one signed catch-up order's lane. Each has its
+ * own admission tool, custody prefix and authority; neither reaches the other. */
+const lanes={
+ general:{name:uploadAdmissionName,tool:uploadAdmissionTool,vendors:['zendesk','helpscout'],
+  prefix:async(_env:Env,ctx:ToolContext,installationId:string,vendor:DoorVendor)=>agentUploadPrefix(ctx,installationId,vendor),
+  request:(env:Env,ctx:ToolContext,vendor:DoorVendor)=>agentImportRequest(env,ctx,vendor,'uploads')},
+ catchup:{name:catchupUploadName,tool:catchupUploadAdmissionTool,vendors:['zendesk'],
+  prefix:async(env:Env,ctx:ToolContext)=>catchupUploadPrefix(await catchupAccess(env,ctx),ctx),
+  request:(env:Env,ctx:ToolContext)=>catchupRequest(env,ctx,'uploads',catchupUploadName,undefined)},
+}
+
 async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
- const url=new URL(request.url)
+ const url=new URL(request.url),lane=envelope?.params.name===catchupUploadName?lanes.catchup:lanes.general
  const refuse=(code:string,status:number)=>uploadRefusal(code,status,envelope)
  try{
   if(request.method!=='POST')return refuse('method_not_allowed',405)
@@ -30,7 +47,7 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
   if(url.search||request.headers.has('Cookie')||origin&&origin!==url.origin)return refuse('invalid_upload_request',400)
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return refuse('json_body_required',400)
   const trust=installationTrust(env,url.origin)
-  const options:AgentDoorOptions={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin:url.origin,trust,people:happyPeople(env),tools:[uploadAdmissionTool(env)],
+  const options:AgentDoorOptions={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin:url.origin,trust,people:happyPeople(env),tools:[lane.tool(env)],receiverQualification:receiverDeployment(env),effectAuthority:(business,installation)=>effectOwner(env,business,installation),
    // The person door executes this approval under the main door's current scopes;
    // admit and save the held principal under exactly the same narrowing.
    currentScopes:principal=>currentGrantScopes(env,principal)}
@@ -42,10 +59,10 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
   if(principal?.source!=='business')return unauthenticated()
   const {vendor:mcpVendor,idempotency_key:_,...mcpBody}=envelope?.params.arguments??{}
   const vendor=envelope?mcpVendor:request.headers.get('X-Import-Vendor')
-  if(typeof vendor!=='string'||!doorVendor(vendor))return refuse('invalid_upload_request',400)
+  if(typeof vendor!=='string'||!doorVendor(vendor)||!lane.vendors.includes(vendor))return refuse('invalid_upload_request',400)
   const body=envelope?mcpBody:await doorBody(request)
-  const ctx=context(rt,{...principal,operationId:crypto.randomUUID()},'mcp',[])
-  const prefix=agentUploadPrefix(ctx,trust.installationId,vendor)
+  let ctx=context(rt,{...principal,operationId:crypto.randomUUID()},'mcp',[])
+  const prefix=await lane.prefix(env,ctx,trust.installationId,vendor)
   if(body.uploadId!==undefined&&(typeof body.uploadId!=='string'||!body.uploadId.startsWith(prefix)))return refuse('not_found',404)
   let digest:string
   try{digest=sha256(canonicalJson(body))}catch{throw new DoorError('invalid_input',400)}
@@ -54,12 +71,12 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
   // pending approval and replay records, even when the caller sends raw bytes.
   const rpcHeaders=envelope?new Headers(request.headers):new Headers({Authorization:authorization,'Content-Type':'application/json'})
   rpcHeaders.delete('Content-Length')
-  const params={name:uploadAdmissionName,arguments:{vendor,digest,idempotency_key:`upload:${vendor}:${digest}`},
+  const params={name:lane.name,arguments:{vendor,digest,idempotency_key:`upload:${vendor}:${digest}`},
    ...(envelope?{_meta:envelope.params._meta,requestState:envelope.params.requestState}:{requestState:request.headers.get('X-Import-Request-State')??undefined})}
   const rpc=await createAgentDoor(options).handle(new Request(url.origin+'/mcp',{method:'POST',headers:rpcHeaders,
    body:JSON.stringify({jsonrpc:'2.0',id:envelope?envelope.id:1,method:'tools/call',params})}))
   if(!rpc)throw new Error('upload_admission_unavailable')
-  const decision=await rpc.clone().json() as {error?:{data?:{code?:string}};result?:{requestState?:string;structuredContent?:{authorized?:boolean};_meta?:{'com.runeditrun/error'?:{code?:string;approval?:unknown}}}}
+  const decision=await rpc.clone().json() as {error?:{data?:{code?:string}};result?:{requestState?:string;structuredContent?:{authorized?:boolean;admittedFingerprint?:string};_meta?:{'com.runeditrun/error'?:{code?:string;approval?:unknown}}}}
   if(decision.result?.structuredContent?.authorized!==true){
    if(envelope)return rpc
    const refused=decision.result?._meta?.['com.runeditrun/error']
@@ -67,7 +84,15 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
   }
   // Native custody checks and their transactional fences still apply on every
   // retry. A new signed envelope between admission and staging requires a retry.
-  const {request:admitted,extra}=await agentImportRequest(env,ctx,vendor,'uploads')
+  if(lane===lanes.catchup&&principal.grant?.catalogue==='rer-agent-classes/2'){
+   const current=await narrowPrincipal(rt,{...principal,operationId:ctx.operationId,idempotencyKey:params.arguments.idempotency_key})
+   const args={vendor,digest},tool=options.tools[0]
+   ctx=context(rt,current,'mcp',[])
+   const {fence}=await prepareEffects(rt,tool,args,ctx,state,current,await classify(tool,args,ctx))
+   if(decision.result.structuredContent.admittedFingerprint!==fence.fingerprint)return refuse('approval_evidence_changed',403)
+   ctx=withHistoryGuard(ctx,fence)
+  }
+  const {request:admitted,extra}=await lane.request(env,ctx,vendor)
   const {installationId}=admitted.access
   extra.push(sql("EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.seq')=?)",state.seq))
   body.uploadId??=prefix+sha256(JSON.stringify([body.name,body.bundleSha256,body.totalBytes]))

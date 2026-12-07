@@ -17,12 +17,14 @@ import {demoEffect} from '../../vendor/base/modules/demo/index.mjs'
 import {prepareConversationEmail,operatorTicketMessage} from './email-preparation'
 import {sendViaMailbox,mailboxSender} from './mailboxes/send'
 import {mailboxForDelivery} from './mailboxes/store'
+import {legacyWorkflowFetch,legacyWorkflowNotice} from './legacy-workflow-mail'
+import {claimDelegatedDelivery,delegatedNoticeMail,noticeAssertions,type DelegatedNoticeMail} from './delegated-notice-mail'
 import {businessReplyMail,type BusinessReplyMail} from './business-reply-mail'
 
 /** `headers` are extra message headers (loop suppression on notifications); like every
  * other field they are part of the delivery identity. */
 export interface EmailAttachment {filename:string;content:string;contentType:string;contentId?:string}
-export interface EmailInput {[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
+export interface EmailInput {[legacyWorkflowNotice]?:boolean;[delegatedNoticeMail]?:DelegatedNoticeMail;[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
 /** The host retains provider execution only after every sending claim is durable. */
 export type DeferEmailDelivery=(delivery:Promise<unknown>)=>void
 type DeliveryRow={state:string;provider_id:string|null;intent_hash:string}
@@ -46,6 +48,10 @@ async function updateDelivery(env:Env,id:string,state:'sent'|'failed'|'uncertain
  await env.DB.prepare('UPDATE email_deliveries SET state=?,provider_id=coalesce(?,provider_id),error=?,updated_at=? WHERE id=?').bind(state,providerId,error,Date.now(),id).run()
 }
 async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,holdable:boolean):Promise<string|null>{
+ if((input[legacyWorkflowNotice]||input[delegatedNoticeMail])&&input.mailboxId||input[delegatedNoticeMail]&&selectedEmailProvider(env)!=='resend'){
+  await updateDelivery(env,input.idempotencyKey,'failed','Delegated notification transport is unavailable')
+  throw new Error('Delegated notification transport is unavailable')
+ }
  if(input.mailboxId&&input.projectId){
   const selected=await mailboxForDelivery(env,input.projectId,input.mailboxId)
   if(!selected)throw new HTTPException(409,{message:'Mailbox is no longer connected'})
@@ -54,17 +60,23 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
   const sender=await mailboxSender(env,mailboxInput)
   input={...input,text:sender.text,html:sender.html}
  }
- if(rerMail(env))return sendRerMail(env,input,holdable)
+ const send=input[legacyWorkflowNotice]?legacyWorkflowFetch(env,input.idempotencyKey):notificationFetch
+ if(rerMail(env))return sendRerMail(env,input,holdable,send)
  if(selectedEmailProvider(env)==='sendgrid'){
-  const receipt=await sendGridDelivery(env,input,from)
+  const receipt=await sendGridDelivery(env,input,from,send)
   return receipt.providerMessageId
  }
  if(selectedEmailProvider(env)==='mailgun'&&!emailConfigured(env)){
   await updateDelivery(env,input.idempotencyKey,'failed','Mailgun sending configuration is unavailable')
   throw new HTTPException(503,{message:'Mailgun sending configuration is unavailable'})
  }
- const response=await notificationFetch(...providerRequest(env,input,from))
- if(selectedEmailProvider(env)==='mailgun'&&response.status>=300&&response.status<400)throw new Error('Email provider redirect refused; delivery outcome unknown')
+ const request=providerRequest(env,input,from)
+ if(input[delegatedNoticeMail]){
+  request[1].redirect='manual'
+  await claimDelegatedDelivery(env,input,from)
+ }
+ const response=await send(...request)
+ if((input[delegatedNoticeMail]||selectedEmailProvider(env)==='mailgun')&&response.status>=300&&response.status<400)throw new Error('Email provider redirect refused; delivery outcome unknown')
  if(!response.ok){await updateDelivery(env,input.idempotencyKey,response.status>=500?'uncertain':'failed',`Provider HTTP ${response.status}`);throw new HTTPException(502,{message:'Email provider rejected delivery'})}
  const receipt=providerReceipt(env,await response.json(),input.to)
  if(!receipt.accepted){await updateDelivery(env,input.idempotencyKey,'failed','Recipient permanently rejected');throw new HTTPException(502,{message:'Email recipient permanently rejected'})}
@@ -112,7 +124,10 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
    }
   }
   // In a demo copy the send is mocked: it completes with a provider id and nothing leaves.
-  const providerId=await demoEffect(()=>sendThroughSelectedProvider(env,input,from,Boolean(hold)),()=>`demo_${crypto.randomUUID()}`)
+  const providerId=await demoEffect(()=>sendThroughSelectedProvider(env,input,from,Boolean(hold)),()=>{
+   if(input[delegatedNoticeMail])throw new Error('Delegated notification transport is unavailable')
+   return `demo_${crypto.randomUUID()}`
+  })
   await updateDelivery(env,input.idempotencyKey,'sent',null,providerId)
   return {id:providerId,state:'sent',...(emailMode(env)==='local'?{mode:'local' as const}:{})}
  }catch(error){
@@ -127,7 +142,10 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
   }
   const classified=error instanceof RerMailFailure&&error.state!=='held'?{state:error.state,message:error.message}:sendGridFailure(error)
   if(classified){
-   await updateDelivery(env,input.idempotencyKey,classified.state,classified.message)
+   // Some SDKs classify every fetch exception as uncertain. Keep a durable
+   // refusal from the local legacy guard when it stopped before provider I/O.
+   if(input[legacyWorkflowNotice])await env.DB.prepare("UPDATE email_deliveries SET state=?,error=?,updated_at=? WHERE id=? AND state='sending'").bind(classified.state,classified.message,Date.now(),input.idempotencyKey).run()
+   else await updateDelivery(env,input.idempotencyKey,classified.state,classified.message)
    throw new HTTPException(classified.state==='failed'?502:503,{message:classified.message})
   }
   await env.DB.prepare("UPDATE email_deliveries SET state='uncertain',error='Delivery outcome unknown',updated_at=? WHERE id=? AND state='sending'").bind(Date.now(),input.idempotencyKey).run()
@@ -170,20 +188,39 @@ export async function sendEmails(env:Env,inputs:readonly EmailInput[],defer?:Def
  inputs=await Promise.all(inputs.map(async input=>canonicaliseMail(env,await prepareConversationEmail(env,input))))
  if(inputs.some(input=>!input.mailboxId)&&!emailConfigured(env))throw new HTTPException(503,{message:emailOffMessage})
  const prepared=await Promise.all(inputs.map(async input=>{const from=await senderFor(env,input);validateEmailInput(input,from);return {input,from,intentHash:await hashToken(JSON.stringify({...input,from}))}}))
- if(localMailOrigin(env))return Promise.all(prepared.map(async({input,from})=>suppressDevelopment(env,await renderMail(env,input),from)))
+ if(localMailOrigin(env))return Promise.all(prepared.map(async({input,from})=>{
+  if(input[delegatedNoticeMail])throw new Error('Delegated notification transport is unavailable')
+  return suppressDevelopment(env,await renderMail(env,input),from)
+ }))
  const now=Date.now()
  // D1 batch is one transaction. A duplicate primary claim rolls back every
  // participant claim; only the process that owns the whole set may submit it.
  const guards=await Promise.all(prepared.map(({input})=>mailClaimSql(env,input)))
- await env.DB.batch(prepared.map(({input,intentHash},index)=>env.DB.prepare(`${guards[index].prefix}INSERT INTO email_deliveries SELECT ?,?,?,?,?,'sending',NULL,NULL,?,? WHERE ${guards[index].sql}`).bind(...guards[index].params,input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now)))
- const delivery=withNotificationSendWindow(prepared.map(({input})=>input.idempotencyKey),now,()=>Promise.all(prepared.map(async({input,from})=>{
+ const statements=prepared.map(({input,intentHash},index)=>env.DB.prepare(`${guards[index].prefix}INSERT INTO email_deliveries SELECT ?,?,?,?,?,'sending',NULL,NULL,?,? WHERE ${guards[index].sql}`).bind(...guards[index].params,input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now))
+ const authorizations=new Set(prepared.map(({input})=>input[delegatedNoticeMail]))
+ for(const authorization of authorizations)if(authorization)statements.push(...noticeAssertions(env,authorization))
+ const claims=await env.DB.batch(statements)
+ if(prepared.some(({input},i)=>input[delegatedNoticeMail]&&!claims[i].meta.changes))throw new Error('Delegated notification authorization changed')
+ const submit=async({input,from}:typeof prepared[number])=>{
   try{return {...await submitClaimed(env,input,from,holdable?{}:undefined),recipient:input.to}}
   catch(error){
    const row=await env.DB.prepare('SELECT state,provider_id,recipient FROM email_deliveries WHERE id=?').bind(input.idempotencyKey).first<{state:string;provider_id:string|null;recipient:string}>()
    if(!row)throw error
    return {state:row.state,id:row.provider_id,recipient:row.recipient}
   }
- })))
+ }
+ const delivery=withNotificationSendWindow(prepared.map(({input})=>input.idempotencyKey),now,async()=>{
+  if(!prepared[0].input[delegatedNoticeMail])return Promise.all(prepared.map(submit))
+  // A Stop or uncertain outcome on one recipient fences every subsequent one.
+  const outcomes:EmailOutcome[]=[]
+  for(const entry of prepared){
+   if(outcomes.length&&outcomes[outcomes.length-1].state!=='sent'){
+    await updateDelivery(env,entry.input.idempotencyKey,'failed','An earlier delegated delivery did not complete')
+    outcomes.push({state:'failed',id:null,recipient:entry.input.to})
+   }else outcomes.push(await submit(entry))
+  }
+  return outcomes
+ })
  // A deferred acknowledgement represents the entire immutable recipient set.
  // No provider request starts until the all-or-nothing claim above commits.
  if(defer){defer(delivery);return prepared.map(({input})=>({id:null,state:'sending',recipient:input.to}))}

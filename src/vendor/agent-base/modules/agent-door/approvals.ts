@@ -1,7 +1,10 @@
+import { enrollOwnerResponse, inspectOwnerResponse, type NativeOwnerResponse } from './owner-response.ts'
+import { grantDecisionFence } from './effect-admission.ts'
+import { policyState } from './policy-store.ts'
 import { retire } from './retired-refs.ts'
 import { erasedResult } from './erasure.ts'
 import type { Evidence } from './audit.ts'
-import { recoverAudit } from './audit.ts'
+import { auditInsert, recoverAudit, type AuditRow } from './audit.ts'
 import type { ClassAndFacts, CallResult, Person, Principal, Runtime, ToolContext, ApprovalDisplaySummary } from './types.ts'
 import { appendEvents } from './events.ts'
 import { error, json } from './errors.ts'
@@ -14,14 +17,40 @@ export interface SavedApproval {
   result: CallResult; expected_revision?: string | number; summary: ApprovalDisplaySummary; summary_sha256: string
 }
 interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
-export interface ApprovalMark { ref: string; person: string; name: string; at: string }
-export async function openApproval(rt: Runtime, saved: SavedApproval) {
+export interface ApprovalMark { ref: string; person: string; name: string; at: string; owner_response_until?: number }
+export async function openApproval(rt: Runtime, saved: SavedApproval, guarded?: {row: AuditRow; fence:import('./effect-types.ts').EffectGuard}) {
   const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ tombstone: string | null }>()
   if (erased?.tombstone) return erasedResult(JSON.parse(erased.tombstone))
   const id = crypto.randomUUID(), requestState = crypto.randomUUID()
   const approval = { id, url: `${rt.options.origin}/agents/approvals/${id}`, expires_at: saved.expires_at }
   saved.result = { ...saved.result, outcome: 'pending', approval, requestState }
+  const enrollment = guarded && await enrollOwnerResponse(rt,saved)
+  if (enrollment) saved.evidence.effect!.ownerResponse = 'named-native-owner'
   const stored = await retire(rt.options.db, saved)
+  if (guarded) {
+    const db = rt.options.db, {row} = guarded
+    const fence = enrollment ? {sql:'('+guarded.fence.sql+') AND ('+enrollment.sql+')',
+      values:[...guarded.fence.values,...enrollment.values]} : guarded.fence
+    if (!saved.claimKey) return {...saved.result, outcome:'refused' as const, code:'idempotency_key_required',approval:undefined}
+    row.outcome = 'pending'
+    row.approval = {id,by:[]}
+    const outcome = await retire(db,saved.result)
+    const [opened] = await db.batch([
+      db.prepare(`INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,'pending',${stored.sql}
+        WHERE (${fence.sql}) AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND decision_lock=? AND decision_until>?)
+        AND NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id IN (?,?) AND json_extract(row,'$.tombstone') IS NOT NULL)`)
+        .bind(id,stored.value,...fence.values,row.id,rt.now(),row.id,row.operation_id),
+      db.prepare(`INSERT INTO agent_door_calls(agent,key,digest,decision_id,created_at,state,outcome)
+        SELECT ?,?,?,?,?,'pending',${outcome.sql} WHERE EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=?)`)
+        .bind(saved.principal.agent.id,saved.claimKey,saved.digest,row.id,rt.now(),outcome.value,id),
+      await auditInsert(rt,row,saved.evidence),
+    ])
+    if (!opened.meta.changes) {
+      row.outcome = 'refused'; row.approval = null
+      return {outcome:'refused' as const, code:'approval_evidence_changed', decision:saved.result.decision}
+    }
+    return saved.result
+  }
   await rt.options.db.prepare(`INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,?,${stored.sql} WHERE NOT EXISTS(SELECT 1 FROM agent_door_audit WHERE id=? AND json_extract(row,'$.tombstone') IS NOT NULL)`).bind(id, 'pending', stored.value, saved.decision_id).run()
   return saved.result
 }
@@ -76,16 +105,32 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const refs = await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)
   if (!refs.length) return error('forbidden', 403)
   if (row.state !== 'pending') return json({ approval: approvalView(rt, row) })
+  let guard: import('./effect-types.ts').EffectGuard | undefined
+  let ownerResponse: NativeOwnerResponse | undefined
+  if (saved.evidence.effect) {
+    const bound = saved.evidence.effect
+    try {
+      const continuation = await inspectOwnerResponse(rt,id,saved,person)
+      if (continuation) {
+        guard = continuation.guard
+        ownerResponse = {id,saved,person,actBy:continuation.actBy}
+      } else {
+        const member = await rt.options.people.businessMember?.(person)
+        if (member?.role !== 'owner' || member.id !== bound.owner) return error('approval_evidence_changed',409)
+        guard = await grantDecisionFence(rt,await policyState(rt),saved.principal,bound,person.id,Date.parse(saved.expires_at))
+      }
+    } catch { return error('approval_evidence_changed',409) }
+  }
   const unsatisfied = refs.filter(ref => !approvals.some(mark => mark.ref === ref))
   if (!unsatisfied.length) return json({ approval: approvalView(rt, row) })
-  if (action === 'approve') approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString() })))
+  if (action === 'approve') approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString(), ...(ownerResponse ? {owner_response_until:ownerResponse.actBy} : {}) })))
   const complete = action === 'approve' && saved.approvers.every(ref => approvals.some(mark => mark.ref === ref))
   const nextState = action === 'reject' ? 'rejected' : complete ? 'executing' : 'pending'
   const stored = await retire(rt.options.db, approvals)
-  const changed = await rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1 WHERE id=? AND version=? AND state=?`)
-    .bind(nextState, stored.value, id, row.version, 'pending').run()
+  const changed = await rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1 WHERE id=? AND version=? AND state=?${guard ? ' AND '+guard.sql : ''}`)
+    .bind(nextState, stored.value, id, row.version, 'pending', ...guard?.values ?? []).run()
   if (!changed.meta.changes) return error('approval_conflict', 409)
-  const final = complete ? await executeApproval(rt, id, saved, approvals) : { state: nextState, code: undefined }
+  const final = complete ? await executeApproval(rt, id, saved, approvals, ownerResponse) : { state: nextState, code: undefined }
   await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
   const current = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!
   return json({ approval: approvalView(rt, current) })

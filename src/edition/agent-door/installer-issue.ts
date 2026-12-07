@@ -23,7 +23,7 @@ export async function handleInstallerIssue(env:Env,options:AgentDoorOptions,requ
  const installer={...options.installer,async sponsor(){
   const sponsor=await installerSponsor(env)
   if(!sponsor)return null
-  checked=await issueTarget(signedRequest,sponsor.person.id,sponsor.projectId)
+  checked=await issueTarget(signedRequest.clone(),sponsor.person.id,sponsor.projectId)
   return sponsor.person
  }}
  // The existing assertion table rejects a zero. Successful checks write no rows.

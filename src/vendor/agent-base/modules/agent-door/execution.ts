@@ -1,3 +1,6 @@
+import { executingOwnerFence, type NativeOwnerResponse } from './owner-response.ts'
+import { prepareEffects, usesEffects } from './effect-admission.ts'
+import type { EffectBinding } from './effect-types.ts'
 import { boundPerson, ownerSponsorGuard } from './owner-sponsor.ts'
 import { businessRunning } from './business-state.ts'
 import { retire } from './retired-refs.ts'
@@ -16,14 +19,15 @@ import { narrowPrincipal } from './principal.ts'
 import { continuationItem } from './operation.ts'
 
 export interface Effect { type: string; uri: string; data?: Record<string, unknown> }
-export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = []): ToolContext {
+export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = [], decidedPolicy?: ToolContext['decidedPolicy']): ToolContext {
   const actor = preparedBy(principal)
-  return Object.freeze({ db: rt.options.db,
-    ...(principal.ownerSponsor && { ownerSponsorGuard: ownerSponsorGuard(rt.options, principal.ownerSponsor, principal.person.id) }),
+  return Object.freeze({ db: rt.options.db, ...(principal.grant ? {grant:Object.freeze({...principal.grant})} : {}),
+    ...(principal.ownerSponsor ? { ownerSponsorGuard: ownerSponsorGuard(rt.options, principal.ownerSponsor, principal.person.id) } : {}),
     person: Object.freeze({ ...principal.person }), agent: Object.freeze({ ...principal.agent, specialist: principal.agent.specialist ?? null }),
     consent: principal.consent, scopes: Object.freeze([...principal.scopes]), clientId: principal.clientId,
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
+    ...(decidedPolicy ? { decidedPolicy } : {}),
     nativeProof: principal.nativeProof && Object.freeze({ ...principal.nativeProof }),
     actor: Object.freeze({ ...actor, agent: Object.freeze(actor.agent), for: Object.freeze(actor.for) }),
     seed: rt.options.seed, origin: rt.options.origin, now: rt.now, door,
@@ -38,20 +42,19 @@ export async function classify(tool: ToolDefinition, args: Record<string, unknow
 export const digest = async (value: unknown) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(value)))), byte => byte.toString(16).padStart(2, '0')).join('')
 export const sameFacts = (a: ClassAndFacts[], b: ClassAndFacts[]) => canonical([...a].sort((x, y) => x.class.localeCompare(y.class))) === canonical([...b].sort((x, y) => x.class.localeCompare(y.class)))
 /** A Business-admitted principal ends with the Business that admitted it, wherever its call was held. */
-export async function businessEnded(rt: Runtime, principal: Principal) {
-  if (principal.source !== 'business') return false
-  if (principal.ownerSponsor) return !(await boundPerson(rt.options, principal.ownerSponsor, principal.person.id))?.active
-  return !await businessRunning(rt.options.people)
+export async function businessEnded(rt: Runtime, principal: Pick<Principal, 'source' | 'ownerSponsor' | 'person'>) {
+  if (principal.ownerSponsor) return !await boundPerson(rt.options, principal.ownerSponsor, principal.person.id)
+  return principal.source === 'business' && !await businessRunning(rt.options.people)
 }
 export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Principal | null> {
-  if (saved.source === 'business' && !saved.ownerSponsor && !await businessRunning(rt.options.people)) return null
+  if (!saved.ownerSponsor && await businessEnded(rt, saved)) return null
   const person = saved.ownerSponsor ? await boundPerson(rt.options, saved.ownerSponsor, saved.person.id) : await rt.options.people.person(saved.person.id)
   const agent = await rt.options.db.prepare('SELECT revoked FROM agent_door_agents WHERE id=?').bind(saved.agent.id).first<{ revoked: number }>()
   const state = await policyState(rt)
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, binding?: EffectBinding, dispatch?: import('./effect-types.ts').EffectGuard, ownerResponse?: NativeOwnerResponse): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw new ToolRefusal('sponsor_unavailable')
@@ -64,7 +67,27 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     principal = await nativeProof(rt, tool, args, principal, principal.nativeProof?.reference)
     if (await continuationItem(tool, args, context(rt, principal, door, [], approvers), principal.operationId) !== principal.continuationItemId) throw new ToolRefusal('operation_mismatch')
     await captureFence(rt, tool.name, args, context(rt, principal, door, effects, approvers))
-    const value = await tool.run(args, context(rt, principal, door, effects, approvers))
+    const revision = result.decision?.revision
+    if (revision == null) throw new ToolRefusal('policy_unset')
+    const decidedPolicy = Object.freeze({ source: rt.options.trust ? 'business' as const : 'local' as const, revision })
+    const ctx = context(rt, principal, door, effects, approvers, decidedPolicy)
+    const state = await policyState(rt)
+    if ((principal.grant?.catalogue === 'rer-agent-classes/2' && !binding) || usesEffects(state) !== !!binding) throw new ToolRefusal('policy_changed')
+    let value
+    if (binding) {
+      const nativeClasses = await classify(tool,args,ctx)
+      const response = ownerResponse && await executingOwnerFence(rt,ownerResponse,tool,ctx,state)
+      const current = await prepareEffects(rt,tool,args,ctx,state,principal,nativeClasses,response)
+      if (current.binding.fingerprint !== binding.fingerprint) throw new ToolRefusal('approval_evidence_changed')
+      const fence = current.fence
+      if (dispatch) {
+        fence.sql = '(' + fence.sql + ') AND (' + dispatch.sql + ')'
+        fence.values.push(...dispatch.values)
+      }
+      value = await tool.effectPolicy!.execute(args,ctx,fence)
+    } else {
+      value = await tool.run(args,ctx)
+    }
     if (!validateSchema(tool.outputSchema, value.result)) return { result: { ...result, outcome: 'refused', code: 'output_invalid' }, effects, undo: value.undo }
     return { result: { ...result, outcome: 'done', result: value.result, resources: value.resources, untrusted: tool.untrusted }, effects, undo: value.undo }
   } catch (cause) {
@@ -72,10 +95,10 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     throw cause
   }
 }
-export async function saveCall(rt: Runtime, principal: Principal, key: string | null, result: CallResult) {
+export async function saveCall(rt: Runtime, principal: Principal, key: string | null, result: CallResult, preserveDone = false) {
   if (key === null) return
   const stored = await retire(rt.options.db, result)
-  await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?`)
+  await rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?${preserveDone ? " AND state<>'done'" : ''}`)
     .bind(result.outcome, stored.value, result.outcome === 'pending' ? null : rt.now() + REPLAY_WINDOW_MS, principal.agent.id, key).run()
 }
 

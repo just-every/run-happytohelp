@@ -41,3 +41,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.settings.read` | `happytohelp.settings.read` | Read | standard, sensitive |
 | `happytohelp.workflows.read` | `happytohelp.workflows.read` | Read | standard |
 | `happytohelp.events.list` | `events:read` | Read | standard |
+
+## Signed Zendesk history
+
+The nine `happytohelp.import.catchup.*` tools require an enrolled catalogue 2 receiver and a signed `zendesk-catchup/1` order. The `receiverSurfaces` section of [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) lists each tool’s schema, scope, and tested effects.

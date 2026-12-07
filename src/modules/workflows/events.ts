@@ -1,3 +1,4 @@
+import {legacyTicketEventSql,legacyWorkflowAllowedSql} from './run-origin'
 import {inCron,cronRoom} from '../../platform/cron-budget'
 import {conversationHasMessages} from '../management/inbox-visible'
 import type {Env} from '../../platform/env'
@@ -56,13 +57,20 @@ export async function processWorkflowEvents(input:Env,conversationId?:string,lim
   const defer=async(reason:string)=>{retainedAttempt=true;const attempts=event.attempts+1;await update('state=?,attempts=?,next_attempt_at=?,error=?',attempts>=attemptLimit?'not_routed':'pending',attempts,attempts>=attemptLimit?null:now+delays[attempts-1]*60000,attempts>=attemptLimit?`${reason}. Stopped after ${attemptLimit} attempts; ticket remains in its responsible queue.`:reason)}
   try{
    if(event.attempts>=attemptLimit&&!event.routing_done){retainedAttempt=true;await update("state='not_routed',next_attempt_at=NULL,error=?",`Workflow processing was interrupted. Stopped after ${attemptLimit} attempts; ticket remains in its responsible queue.`);continue}
-   const live=await env.DB.prepare(`SELECT c.id FROM conversations c WHERE ${liveTicket('?','?')}`).bind(event.project_id,event.conversation_id).first()
+   const live=await env.DB.prepare(`SELECT c.id,(${legacyTicketEventSql}) legacy,${legacyWorkflowAllowedSql} legacy_allowed
+    FROM conversations c JOIN workflow_events e ON e.id=? AND e.project_id=c.project_id AND e.conversation_id=c.id WHERE ${liveTicket('?','?')}`)
+    .bind(event.id,event.project_id,event.conversation_id).first<{id:string;legacy:number;legacy_allowed:number}>()
    if(!live){await update("state='cancelled',error='Historical import, erased contact or unavailable workspace'");continue}
+   event.legacyAgent=Boolean(live.legacy)
+   if(live.legacy&&!live.legacy_allowed)event.time_reset_done=1
    if(native){
     if(!event.rules_done){
      const done=await runEventRules(env,event,spent?()=>spent()||meter.statements>=55:undefined,input)
      if(done===false)continue
      await update('rules_done=1');event.rules_done=1
+    }
+    if(live.legacy&&(!live.legacy_allowed||!await env.DB.prepare('SELECT 1 WHERE '+legacyWorkflowAllowedSql).first())){
+     await update("state='cancelled',error='Legacy agent event has no approved workflow actions',next_attempt_at=NULL");continue
     }
     if(route){
      // Route from a fresh quantum; its transaction is attempted once, never in a loop.
@@ -71,13 +79,13 @@ export async function processWorkflowEvents(input:Env,conversationId?:string,lim
      // Count before attempting the transaction, including a process exit after it.
      retainedAttempt=true
      await update('attempts=?,next_attempt_at=?',event.attempts+1,now+delays[Math.min(event.attempts,delays.length-1)]*60000)
-     const routed=await routeTicket(env,event.conversation_id,event.id)
+     const routed=await routeTicket(env,event.conversation_id,event.id,live.legacy?{sql:legacyWorkflowAllowedSql,params:[]}:undefined)
      if(routed.state==='pending'){await defer(routed.explanation??'Routing commit was refused');continue}
      await update('routing_done=1,next_attempt_at=NULL');event.routing_done=1
     }
    }
    if(spent&&meter.statements>53)continue
-   await syncSlaTickets(env,[event.conversation_id],now)
+   await syncSlaTickets(env,[event.conversation_id],now,event.legacyAgent)
    await update("state='complete',next_attempt_at=NULL,error=NULL")
    processed++
   }catch(error){

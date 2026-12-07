@@ -50,6 +50,8 @@ const decisions=`SELECT decision_id FROM agent_door_calls WHERE ${calls}
   WHERE type='object' AND json_type(value,'$.draftDecisionId')='text'`
 const match=(sql:string)=>({sql,params:['values']})
 const shared:AgentArtifactMap['artifacts']=[
+ {table:'agent_door_receiver_qualifications',columns:['id','business_id','installation_id','seed','scope','statement_json','withdrawn_at'],unrelated:'Immutable installation deployment qualifications and withdrawals.'},
+ {table:'agent_door_effect_head',columns:['id','business','installation','seq','revision','authority','iat'],unrelated:'Signed installation policy continuity. Contains no customer record and must survive native subject retirement.'},
  {table:'agent_door_owner_sponsors',columns:['challenge','business','owner_id','native_owner_id','email','issuer','installation','origin','key_ring','door_key','binding_kid','revision_kid','seq','revision','revision_signature','bound_at','ended','ended_at'],unrelated:'Installation owner custody. Customer erasure leaves it intact and native member erasure retires by native owner id.'},
  {table:'agent_door_retired_refs',columns:['digest','marker'],unrelated:'Value-free suppression digests and erasure markers preserve retirement across restore.'},
  {table:'agent_door_relay',columns:['sequence','decision_id','business'],unrelated:'Value-free decision ids and installation Business id; projections are computed from erasure-aware audit. Installation-private, never portable.'},

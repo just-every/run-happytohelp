@@ -25,7 +25,7 @@ function attachments(input:EmailInput){
 /** The native delivery claim is already durable. A request is issued at most once;
  * timeouts and malformed/lost responses remain uncertain. Polling never sends. A
  * `holdable` command refused at authenticate is held for the outbox to resend. */
-export async function sendRerMail(env:Env,input:EmailInput,holdable=false){
+export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:typeof fetch=notificationFetch){
  const mailbox=await managedMailbox(env,input.projectId)
  if(!mailbox?.mailbox_id||!mailbox.address||mailbox.state!=='active')throw new RerMailFailure('failed','Managed mailbox is not active')
  if(input.replyTo&&(!mailbox.route_active||!replyAllowed(mailbox.address,input.replyTo)))throw new RerMailFailure('failed','Managed reply routing is not active for this address')
@@ -41,7 +41,7 @@ export async function sendRerMail(env:Env,input:EmailInput,holdable=false){
   env.DB.prepare('INSERT OR IGNORE INTO rer_mail_commands(command_id,project_id,mailbox_id,generation,message_key,conversation_id) VALUES(?,?,?,?,?,?)').bind(input.idempotencyKey,mailbox.project_id,mailbox.mailbox_id,mailbox.generation,payload.messageKey,thread?.conversation_id||null),
  ])
  try{
- const response=await notificationFetch(mailService(env.MAIL_RELAY_URL),{method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.MAIL_API_KEY}`,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(20000)})
+ const response=await send(mailService(env.MAIL_RELAY_URL),{method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.MAIL_API_KEY}`,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(20000)})
  if(!response.ok){
   if(holdable&&response.status===401&&rerMailCredentialRefused.includes((await mailJson(response).catch(()=>null))?.code))throw new RerMailFailure('held',rerMailHeld)
   throw new RerMailFailure(response.status>=500||response.status>=300&&response.status<400?'uncertain':'failed',response.status>=500?'The mail service did not return a confirmed acceptance':response.status===401||response.status===403?authorityUnavailable:response.status===409?'This send conflicts with a retained mail command':'The mail service refused this message before acceptance')

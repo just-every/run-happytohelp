@@ -16,7 +16,7 @@ export function agentOperation(env:Env,authority:NativeAgentAuthority,type:strin
  return env.DB.prepare(`INSERT INTO h2h_agent_operations(id,project_id,tool,target_type,target_id,agent_id,agent_name,sponsor_id,sponsor_name,approvers_json,at,result_json) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard.sql}`).bind(operationId,projectId,tool,type,id,ctx.agent.id,ctx.agent.name,ctx.person.id,ctx.person.name,JSON.stringify(ctx.approvers),Date.now(),JSON.stringify(nativeReceipt),...guard.params)
 }
 /** Preserve membership, role and policy snapshots when reading or writing native records. */
-export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'|'ownerSponsorGuard'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
+export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'|'grant'|'ownerSponsorGuard'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
  const sponsor=ctx.ownerSponsorGuard
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access?.permissions.has(permission))throw new ToolRefusal('permission_denied')
@@ -33,7 +33,10 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
   const decision=await env.DB.prepare(`SELECT json_extract(row,'$.revision') revision,json_extract(evidence,'$.document') document
    FROM agent_door_audit WHERE id=? AND agent=? AND json_extract(row,'$.tool')=?
    AND json_extract(row,'$.sponsor.id')=? AND json_extract(row,'$.consent')=?`).bind(ctx.operationId,ctx.agent.id,tool,actor.id,ctx.consent).first<{revision:number;document:string|null}>()
-  if(!envelope?.document||!decision?.document||envelope.revision!==decision.revision||canonical(envelope.document)!==canonical(JSON.parse(decision.document)))throw new ToolRefusal('policy_changed')
+  const predecessor=ctx.grant?.catalogue==='rer-agent-classes/1'&&envelope?.catalogue==='rer-agent-classes/2'
+   ?envelope.effect_adoption?.predecessor:undefined
+  const document=predecessor?.document??envelope?.document
+  if(!document||!decision?.document||envelope.revision!==decision.revision||canonical(document)!==canonical(JSON.parse(decision.document)))throw new ToolRefusal('policy_changed')
  }
  const projectSettings=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>()
  const sql=`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND m.role=?

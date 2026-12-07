@@ -1,3 +1,6 @@
+import { installerContinuity } from './installer-continuity.ts'
+import { policyState } from './policy-store.ts'
+import type { EffectGuard } from './effect-types.ts'
 import { verifyJws } from './credentials.ts'
 import { error, json } from './errors.ts'
 import { newAudit, audit } from './audit.ts'
@@ -80,17 +83,40 @@ export async function issueInstallerGrant(rt: Runtime, request: Request): Promis
   const db = rt.options.db
   if (await db.prepare('SELECT 1 FROM agent_door_installer_grants WHERE request_jti=?').bind(claims.jti).first()) return error('grant_request_replayed', 409)
   const revokedAgent = 'EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND (revoked=1 OR sponsor<>?))'
-  // One live grant per agent and job: a new grant supersedes the last. An owner's revocation of the agent sticks.
+  const legacyPolicy = `NOT EXISTS (SELECT 1 FROM agent_door_effect_head WHERE id=1)
+    AND NOT EXISTS (SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.catalogue')='rer-agent-classes/2')`
+  let guard: EffectGuard = {sql: legacyPolicy, values: []}
+  let priorId: string | null = null
+  const state = await policyState(rt)
+  if (state.effectAdoption) {
+    const prior = await db.prepare(`SELECT id,scopes FROM agent_door_installer_grants
+      WHERE agent=? AND sponsor=? AND job=? AND revoked_at IS NULL`).bind(agentId,sponsor.id,job.id).first<{id:string; scopes:string}>()
+    const priorScopes: string[] = prior ? JSON.parse(prior.scopes) : []
+    if (!prior || priorScopes.length !== scopes.length || !scopes.every(scope => priorScopes.includes(scope))) return error('effect_principal_unavailable',403)
+    const continuity = await installerContinuity(rt,state,{person:sponsor,source:'local',agent:{id:agentId,name:claims.agent.name},
+      scopes,clientId:`installer-grant:${prior.id}`,installerGrantId:prior.id})
+    if (!continuity) return error('effect_principal_unavailable',403)
+    guard = continuity.guard
+    if (installer.renewalGuard) {
+      const native = await installer.renewalGuard(prior.id)
+      if (!native?.sql?.trim() || !Array.isArray(native.values)) return error('effect_principal_unavailable',403)
+      guard = {sql:`(${guard.sql}) AND (${native.sql})`, values:[...guard.values,...native.values]}
+    }
+    priorId = prior.id
+  }
+  // The guarded insert wins the seat. A losing or replayed request cannot supersede anyone.
   const results = await db.batch([
-    db.prepare(`UPDATE agent_door_installer_grants SET revoked_at=?,revoked_by='superseded' WHERE agent=? AND job=? AND revoked_at IS NULL AND NOT ${revokedAgent}
-      AND NOT EXISTS(SELECT 1 FROM agent_door_installer_grants WHERE request_jti=?)`)
-      .bind(issuedAt, agentId, job.id, agentId, sponsor.id, claims.jti),
     db.prepare(`INSERT INTO agent_door_installer_grants(id,token_hash,request_jti,kid,agent,agent_name,job,scopes,sponsor,issued_at,expires_at)
-      SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE NOT ${revokedAgent} ON CONFLICT(request_jti) DO NOTHING`)
-      .bind(id, await digest(token), claims.jti, String(header?.kid ?? ''), agentId, claims.agent.name.trim(), job.id, JSON.stringify(scopes), sponsor.id, issuedAt, expiresAt, agentId, sponsor.id),
+      SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (${guard.sql}) AND NOT ${revokedAgent} ON CONFLICT(request_jti) DO NOTHING`)
+      .bind(id, await digest(token), claims.jti, String(header?.kid ?? ''), agentId, claims.agent.name.trim(), job.id, JSON.stringify(scopes), sponsor.id, issuedAt, expiresAt, ...guard.values, agentId, sponsor.id),
+    db.prepare(`UPDATE agent_door_installer_grants SET revoked_at=?,revoked_by='superseded'
+      WHERE agent=? AND job=? AND revoked_at IS NULL AND id<>? AND (? IS NULL OR id=?)
+        AND EXISTS(SELECT 1 FROM agent_door_installer_grants WHERE id=? AND request_jti=?)`)
+      .bind(issuedAt,agentId,job.id,id,priorId,priorId,id,claims.jti),
   ])
-  if (!results[1]!.meta.changes) {
+  if (!results[0]!.meta.changes) {
     if (await db.prepare('SELECT 1 FROM agent_door_installer_grants WHERE request_jti=? AND id<>?').bind(claims.jti, id).first()) return error('grant_request_replayed', 409)
+    if (state.effectAdoption || !await db.prepare(`SELECT 1 WHERE ${legacyPolicy}`).first()) return error('effect_principal_unavailable',403)
     const agent = await db.prepare('SELECT revoked FROM agent_door_agents WHERE id=?').bind(agentId).first<{ revoked: number }>()
     // An agent acts for one sponsor for life; after the sponsor changes, mint under a new agent id.
     return agent?.revoked ? error('agent_revoked', 403) : error('sponsor_changed', 409)
@@ -136,7 +162,7 @@ export async function installerPrincipal(options: AgentDoorOptions, token: strin
   const person = await options.people.person(grant.sponsor)
   if (!person?.active) return null
   return { person, source: 'local', agent: { id: grant.agent, name: grant.agent_name, specialist: job.specialist ?? null },
-    scopes: (JSON.parse(grant.scopes) as string[]).filter(scope => job.scopes.includes(scope)), clientId: `installer-grant:${grant.id}` }
+    installerGrantId: grant.id, scopes: (JSON.parse(grant.scopes) as string[]).filter(scope => job.scopes.includes(scope)), clientId: `installer-grant:${grant.id}` }
 }
 
 /** The owner's list: every installer grant, live or ended, without its secret, in admission's own terms. */

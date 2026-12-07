@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.72 — 2026-12-07
+
+On a self-hosted installation, the installer can now use the verified Business owner claim to obtain its draft grant and prepare a private, unsent reply. The installer must sign the grant request with its configured key. On managed hosting, the installation ID must still match the claim.
+
+### Upgrading from 0.4.69
+
+Keep the same D1, R2, private deploy settings, owner-claim bindings and installer signer. Back up the installation before upgrading. Use the deployment instructions in [RELEASE.md](RELEASE.md). This upgrade adds no migration.
+
+### Returning to 0.4.69
+
+Pause draft work, reconcile any in-flight call, and restore the recorded 0.4.69 Worker with its original bindings. Check the existing drafts and delivery count before resuming.
+
 ## 0.4.69 — 2026-12-06
 
 0.4.68 stayed a prerelease because a browser test lost its connection to the local test server before the application read the request. 0.4.69 carries the same application and upgrade steps as 0.4.68. Its browser journeys now send each held request on its own connection.

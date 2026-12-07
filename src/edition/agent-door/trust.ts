@@ -1,6 +1,13 @@
 import type {Trust} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import type {Env} from '../../platform/env'
 
+/** The verified owner-claim installation that installer and hosted-owner authority key on.
+ * Managed hosting also sets RER_INSTALLATION_ID to it; a self-hosted rer deploy leaves that unset. */
+export function claimedInstallation(env:Env):string|null{
+ const id=env.RER_OWNER_CLAIM_INSTALLATION_ID
+ return typeof id==='string'&&id&&(!env.RER_INSTALLATION_ID||env.RER_INSTALLATION_ID===id)?id:null
+}
+
 export function installationTrust(env:Env,origin:string):Trust|null{
  const values=[env.RER_OWNER_CLAIM_ISSUER,env.RER_OWNER_CLAIM_INSTALLATION_ID,env.RER_OWNER_CLAIM_APP_ORIGIN,env.RER_OWNER_CLAIM_PUBLIC_KEYS]
  if(values.every(value=>value===undefined||value===''))return null

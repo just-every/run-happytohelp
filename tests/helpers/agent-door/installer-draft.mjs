@@ -14,14 +14,16 @@ const mcp = (app, token, method, params = {}) => {
     headers:{'Mcp-Method':method, ...(params.name || params.uri ? {'Mcp-Name':params.name ?? params.uri} : {}), Accept:'application/json, text/event-stream', 'MCP-Protocol-Version':version}})
 }
 
-/** Install, then the installing agent mints its own draft grant from the deployer-held key and drafts one reply. */
+/** Self-host install, then the installing agent mints its own draft grant from the deployer-held key and drafts one reply. */
 export async function installerDraftJourney() {
   const setupToken = randomUUID(), password = randomUUID(), email = 'installer-owner@example.test'
   const paired = await pairedDraftPolicy(email)
+  // A self-hosted rer deploy sets the owner claim but never RER_INSTALLATION_ID; managed hosting reserves it.
+  const {RER_INSTALLATION_ID:claimed, ...selfHosted} = paired.bindings
   const ring = await webcrypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign', 'verify'])
   const kid = 'installer-1', appOrigin = new URL(paired.bindings.APP_ORIGIN).origin
   const app = await startApp({captureQueue:true, bindings:{
-    ...paired.bindings, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email, RER_IMPORT_DOOR:'off', MAIL_MODE:'off',
+    ...selfHosted, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email, RER_IMPORT_DOOR:'off', MAIL_MODE:'off',
     INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),
     RER_AGENT_INSTALLER_KEYS:JSON.stringify({[kid]:await webcrypto.subtle.exportKey('jwk', ring.publicKey)})
   }})
@@ -73,6 +75,10 @@ export async function installerDraftJourney() {
     const undeclared = await mint(claims({job:'support-replies'}))
     assert.deepEqual([undeclared.status, undeclared.data.code], [400, 'job_not_declared'])
     assert.equal((await mint(claims(), ring.privateKey, {Cookie:cookie})).data.code, 'grant_request_invalid')
+    // An installation id other than the verified claim never sponsors.
+    await app.configure({RER_INSTALLATION_ID:randomUUID()})
+    assert.equal((await mint(claims())).status, 503)
+    await app.configure({RER_INSTALLATION_ID:undefined})
     assert.deepEqual(await grants(), {n:0})
 
     // Mint: no person's click, no hand write. Only the token's digest is kept.
@@ -96,7 +102,8 @@ export async function installerDraftJourney() {
     const identity = await app.ok('/api/delegation/v1/identity', {token:grant.token})
     assert.deepEqual([identity.protocol, identity.provider, identity.accountId, identity.principalId, identity.grantId, identity.clientId, identity.agentId],
       ['rer-delegation/1', 'happytohelp', project, owner.actor.id, grant.id, `installer-grant:${grant.id}`, grant.agent.id])
-    assert.ok(identity.installationId && identity.expiresAt)
+    assert.equal(identity.installationId, claimed)
+    assert.ok(identity.expiresAt)
     assert.deepEqual([identity.scopes, identity.targets], [['support.drafts.prepare'], [`projects/${project}/draft-jobs/next`]])
 
     await confirmNoDelivery(app, async () => {
@@ -162,6 +169,12 @@ export async function installerDraftJourney() {
     assert.equal((await mcp(app, grant.token, 'tools/call', {name:tool, arguments:{idempotency_key:randomUUID()}})).status, 401)
     const again = await mint(claims())
     assert.deepEqual([again.status, again.data.code], [403, 'agent_revoked'])
+
+    // Managed hosting sets RER_INSTALLATION_ID and its origin to the same claim; issuance and identity are unchanged.
+    await app.configure({RER_INSTALLATION_ID:claimed, RER_MANAGEMENT_ORIGIN:JSON.parse(paired.bindings.RER_BUSINESS_TRUST).issuer})
+    const managed = await mint(claims({agent:{id:'managed-manager', name:'Company manager'}}))
+    assert.equal(managed.status, 201, JSON.stringify(managed.data))
+    assert.equal((await app.ok('/api/delegation/v1/identity', {token:managed.data.grant.token})).installationId, claimed)
     return {project, grant:{id:grant.id, agent:grant.agent.id, job:grant.job, scopes:grant.scopes}}
   } finally {
     await app.close()

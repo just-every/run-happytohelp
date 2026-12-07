@@ -6,6 +6,7 @@ import {policyRoles} from '../../modules/identity/two-factor/state'
 import type {PeopleAdapter,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {sponsorNativeOwner} from './owner-claim-status'
 import {installerApprovalGrant} from './hosted-approvals'
+import {claimedInstallation} from './trust'
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
@@ -50,7 +51,7 @@ export async function nativeSession(env:Env,request:Request):Promise<Actor|null>
 }
 
 function hostedOwnerAdmission(env:Env,request:Request){
- if(env.RER_DEMO==='1'||!env.RER_INSTALLATION_ID||env.RER_INSTALLATION_ID!==env.RER_OWNER_CLAIM_INSTALLATION_ID||
+ if(env.RER_DEMO==='1'||!claimedInstallation(env)||
   env.RER_OWNER_CLAIM_APP_ORIGIN!==new URL(request.url).origin)return null
  const owner=sponsorNativeOwner(env)
  return {sql:`EXISTS(SELECT 1 FROM (${owner.sql}) claimed WHERE claimed.id=u.id)`,params:owner.params}

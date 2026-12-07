@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import type {InstallerGrantOptions,ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {draftJobTool} from '../delegation/draft-job'
 import {installerAgentRevoked,installerOwner,installerSponsor} from './installer-owner'
+import {claimedInstallation} from './trust'
 
 const job='support-drafts'
 const prefix='installer-grant:'
@@ -17,7 +18,7 @@ export function happyInstaller(env:Env):InstallerGrantOptions{
 // Use the issued row for identity, work discovery and the final draft write.
 // Held approvals also enter here, after the original request has ended.
 export async function installerDraftAccess(env:Env,who:Pick<ToolContext,'clientId'|'agent'|'person'|'scopes'>,projectId?:string){
- if(env.RER_DEMO==='1'||!env.RER_INSTALLATION_ID||!isInstallerGrant(who.clientId)||!who.agent.id.startsWith('installer:')||
+ if(env.RER_DEMO==='1'||!claimedInstallation(env)||!isInstallerGrant(who.clientId)||!who.agent.id.startsWith('installer:')||
     !who.scopes.includes(draftJobTool))return null
  const grantId=who.clientId!.slice(prefix.length)
  const owner=installerOwner(env)

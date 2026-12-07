@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "78cdcbc5455fca20f29ea43c7b7d4a10f2962cec6f72925bd9856fb668f5ca7b",
+      "sha256": "f08b413cfdf2747980ee768efb2ac0a81e2e88cfa4cf1ae75761ede4a7ed93ae",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3029,7 +3029,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "4c5a2219ae58ef22499b10844717a7567583d6afd5047a5edcb4770263c4aa34",
+      "sha256": "fc2f12841d74f4d05be50ba440f57bbf9e789b01a9d43859dad1388fd9d400c9",
       "executable": false
     },
     "pnpm-lock.yaml": {
@@ -3109,11 +3109,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d2efa60ac977c7f8d25cbb5eb402489a6634c84174e1b5661e4ca3f795f37918",
+      "sha256": "dd472dae3bb3cabf2658563d01d27509a9367a4eebc4e4f2247d7be2da02e2b4",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "639f70b04eb5629fdcc1cf2ce7150221895157f88c60c003a2caa44c8d504f48",
+      "sha256": "01fa992098d0d2ca80be0b12dd59c5fbe6c8cdd758e6626dd27ac943e37fdae1",
       "executable": false
     },
     "rer-project.json": {
@@ -4501,7 +4501,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "93587d03264d55764d31c6f870120fcf8961054c4d6c8b7e04b09698124d2316",
+      "sha256": "d56ddff2a846850a366c6219c758ff4034ff487928bc737e056a35cd45036f33",
       "executable": false
     },
     "size-check.json": {
@@ -4733,11 +4733,11 @@
       "executable": false
     },
     "src/edition/agent-door/installer-owner.ts": {
-      "sha256": "bb5c338f87e38c22ccc1915e7f0b9d6783af1173833a0e790e463441761b5eb8",
+      "sha256": "cf409798e336b8d4bbf4487116b5ee33a07c65f55fb1c8489dd1a995a7dab8ad",
       "executable": false
     },
     "src/edition/agent-door/installer.ts": {
-      "sha256": "82703aa7d7991b8f9b90c0a908cf71922cec34e4dc42b2ecf46285f71ac74fba",
+      "sha256": "a4565b761aeb88503a7fc2c2af5b8548e6ae46964f58f4abadac058266e1590c",
       "executable": false
     },
     "src/edition/agent-door/local-credentials.ts": {
@@ -4757,7 +4757,7 @@
       "executable": false
     },
     "src/edition/agent-door/people.ts": {
-      "sha256": "21c6bd192494bd55c41e8a0d97cc1d66df0a9514632eafde95a4f26e99c74767",
+      "sha256": "4a1c9ba6a004146420f06e612f541048d4f2f552343d3766f8abd2b207f72bba",
       "executable": false
     },
     "src/edition/agent-door/prepare-draft.ts": {
@@ -4805,7 +4805,7 @@
       "executable": false
     },
     "src/edition/agent-door/trust.ts": {
-      "sha256": "fd0a90981098903c63f7a11b1131921903ae1a2d458e57169d71c8ba28477410",
+      "sha256": "df42bfbda55f4520dc38c729d2a76870e75ac88bd4c4937a5be6097926f4ac65",
       "executable": false
     },
     "src/edition/ai/customer-context-provider.ts": {
@@ -4877,7 +4877,7 @@
       "executable": false
     },
     "src/edition/delegation/installer-identity.ts": {
-      "sha256": "eaa4522f48122105f36bb8fad7b9e2e0deb3bac30d20aef5323e9bbc5863af58",
+      "sha256": "2441aa8ad4a699ec2b7700583b3be9a30ab25eaa0aed212d49d6037f6b77122d",
       "executable": false
     },
     "src/edition/delegation/launch.ts": {
@@ -17069,7 +17069,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/installer-draft.mjs": {
-      "sha256": "22e3159310ac2d2b2fcec3c978d14275a7a734bc1f4d4c47934997beeb7115e6",
+      "sha256": "7508c468f69504eeb4940d2e9aa014cb11d6445351b9eb562baa26b7acd37b03",
       "executable": false
     },
     "tests/helpers/agent-door/journey.mjs": {

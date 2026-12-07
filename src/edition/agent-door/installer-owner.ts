@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import {INSTALLER_GRANT_PATH,INSTALLER_TOKEN} from '../../vendor/agent-base/modules/agent-door/installer-grants'
 import {sponsorNativeOwner} from './owner-claim-status'
 import {nativePerson,nativeProjectPerson} from './people'
+import {claimedInstallation} from './trust'
 
 // These routes still authenticate the signed issue request or the issued bearer in Base.
 // The installer sponsors its one declared job with the current hosted installation claim.
@@ -13,8 +14,8 @@ export function usesInstallerIdentity(request:Request){
 }
 
 export function installerOwner(env:Env){
- const installation=env.RER_INSTALLATION_ID,origin=env.APP_ORIGIN,issuer=env.RER_OWNER_CLAIM_ISSUER
- if(!installation||env.RER_OWNER_CLAIM_INSTALLATION_ID!==installation||!origin||env.RER_OWNER_CLAIM_APP_ORIGIN!==origin||!issuer)
+ const installation=claimedInstallation(env),origin=env.APP_ORIGIN,issuer=env.RER_OWNER_CLAIM_ISSUER
+ if(!installation||!origin||env.RER_OWNER_CLAIM_APP_ORIGIN!==origin||!issuer)
   return {sql:'SELECT NULL AS id,NULL AS project_id WHERE 0',params:[]}
  const owner=sponsorNativeOwner(env)
  return {sql:`SELECT claimed.id,link.project_id FROM (${owner.sql}) claimed
@@ -45,7 +46,7 @@ export function installerPerson(env:Env,id:string){
 }
 
 export async function installerSponsor(env:Env){
- if(!env.RER_INSTALLATION_ID)return null
+ if(!claimedInstallation(env))return null
  const owner=await env.DB.prepare('SELECT id FROM h2h_agent_sponsor_owner').first<{id:string}>()
  return owner&&nativeProjectPerson(env,owner.id,false,installerPersonGuard(env,owner.id))
 }

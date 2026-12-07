@@ -5,6 +5,8 @@ export const specialistContextTool = 'happytohelp.drafts.context'
 export const specialistWriteTool = 'happytohelp.drafts.write'
 export const specialistScopes = [specialistContextTool, specialistWriteTool] as const
 export const specialistResource = 'happytohelp://specialist-drafts/next'
+/** Discovery lists at most this many waiting conversations, so one the caller holds never blocks the rest. */
+export const specialistWaitingLimit = 10
 /** The delegation identity's vocabulary for this job, beside support.drafts.prepare. */
 export const specialistIdentityScope = 'support.drafts.write'
 export const specialistTarget = (projectId:string) => `projects/${projectId}/specialist-drafts/next`

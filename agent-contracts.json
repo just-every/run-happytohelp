@@ -11,7 +11,7 @@
     },
     {
       "id": "happytohelp.specialist-drafts",
-      "revision": 1,
+      "revision": 2,
       "installerJob": "support-specialist",
       "scopes": [
         "happytohelp.drafts.context",

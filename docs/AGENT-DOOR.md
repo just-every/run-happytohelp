@@ -208,16 +208,22 @@ installer key and retained bearer in the manager's own custody.
 ### Installer-issued specialist drafts
 
 The same deployment also declares the installer job `support-specialist`, described
-in `agent-contracts.json` as `happytohelp.specialist-drafts` revision 1. Its grant
+in `agent-contracts.json` as `happytohelp.specialist-drafts` revision 2. Its grant
 holds exactly two MCP scopes: `happytohelp.drafts.context` and
 `happytohelp.drafts.write`. Identity reports the native scope `support.drafts.write`
 and the sole target `projects/<workspace>/specialist-drafts/next`. The specialist
 writes the reply itself through its own agent connection. HappyToHelp calls no
 model or provider for this job.
 
-1. Read `happytohelp://specialist-drafts/next`. It returns `{"pending":null}` or the
-   `source_utc` and `wake_key` of a conversation waiting on the team. A saved reply
-   does not have to match.
+1. Read `happytohelp://specialist-drafts/next`. It returns `pending`, which is `null` or
+   the `source_utc` and `wake_key` of the first conversation waiting on the team, and
+   `waiting`, up to ten such entries in the same order: priority, then request time.
+   `waiting[0]` is `pending`, and `waiting` is `[]` when `pending` is `null`. A saved
+   reply does not have to match. A conversation stays listed until it gets a draft or
+   an open reply box, the customer writes again, the ticket closes or the customer is
+   erased. That includes a conversation you are holding, for example while its write
+   awaits approval. Author the first listed conversation you are not holding. Ten held
+   conversations fill the list until one of them stops waiting.
 2. Call `happytohelp.drafts.context` with `{"wake_key":"<wake key>"}`. It returns the
    company name, the conversation's public turns and waiting question, and at most
    five saved replies, three published knowledge pages and three earlier team
@@ -235,10 +241,32 @@ model or provider for this job.
    unchanged as the sponsor's unsent public reply. It returns
    `persisted_draft_delta` and `delivery_delta` with the same execution receipt as
    draft preparation. If a person opened the reply box, a draft exists or the
-   customer wrote again, it saves nothing and returns zero.
+   customer wrote again, it saves nothing and returns zero. A key that is not one of
+   this grant's wake keys is refused with `invalid_arguments` before any approval.
 
 Pause, Business Stop, revocation and the adopted policy apply as they do to
 draft preparation. Nothing is sent.
+
+#### Writes that wait for approval
+
+When the adopted policy holds a write for approval, the call returns `input_required`
+with the approval ID and saves nothing. The sponsor sees the exact words. When the
+sponsor approves, HappyToHelp runs the write at that moment under the current grant
+and policy. It saves the words only if the conversation is still waiting under the
+same wake. A held write's words stay approvable until the policy's wait expires or
+the sponsor rejects them. A caller cannot withdraw them.
+
+For one conversation, the first write to execute while it is still waiting saves its
+words. Every other write for that conversation executes with
+`{"persisted_draft_delta":0,"delivery_delta":0}`, whether it is approved before or
+after. This covers an earlier write that the customer's new message superseded, and a
+second write for the same wake under a fresh `idempotency_key`. Such a write changes
+no draft, operation or message. The approval still shows `"state":"executed"` and
+its own receipt. `executed` does not by itself mean that a draft was saved. Read the
+counts in the receipt or in the result you collect with the approval's
+`requestState`. A write that would replace your earlier words therefore returns zero
+once those words are saved. A person can still edit or discard the unsent draft in
+Inbox.
 
 A registered connected application can hold the same job through native consent
 by requesting the single permission `support.drafts.write` for

@@ -83,12 +83,16 @@ export async function specialistDraftJourney() {
     // The existing job's grant, held by the same agent, keeps only its own door.
     const drafts = (await mint(claims({job:'support-drafts', scope:'happytohelp.drafts.prepare'}))).data.grant
 
-    const poll = async (token, uri = next) => {
+    const discover = async (token, uri = next) => {
       const read = await mcp(app, token, 'resources/read', {uri})
       assert.ok(read.status === 200 && read.data.result, JSON.stringify(read.data))
       assert.deepEqual([read.data.result.resultType, read.data.result.cacheScope, read.data.result.ttlMs], ['complete', 'private', 0])
-      return JSON.parse(read.data.result.contents[0].text).pending
+      const found = JSON.parse(read.data.result.contents[0].text)
+      // Revision 2 lists up to ten waiting conversations, the first being the one revision 1 offered.
+      if (uri === next) assert.deepEqual(found.waiting[0] ?? null, found.pending)
+      return found
     }
+    const poll = async (token, uri) => (await discover(token, uri)).pending
     const contextFor = key => mcp(app, grant.token, 'tools/call', {name:context, arguments:{wake_key:key}})
     const writeFor = (key, content = words, sources) => mcp(app, grant.token, 'tools/call', {name:write, arguments:{idempotency_key:key, content, ...(sources ? {sources} : {})}})
 
@@ -148,6 +152,8 @@ export async function specialistDraftJourney() {
     const editing = await intake('Where can I get my invoice for last month?')
     const racing = await intake('How do I get a receipt copy?')
     await app.takeJobs()
+    const listed = (await discover(grant.token)).waiting.map(item => item.wake_key)
+    assert.equal(listed.length, 2, 'both waiting conversations are listed, so holding one never blocks the other')
     const waiting = new Set()
     for (let i = 0; i < 2; i++) {
       const pending = await poll(grant.token)
@@ -160,6 +166,7 @@ export async function specialistDraftJourney() {
       }
     }
     assert.equal(waiting.size, 2, 'the reply box a person opened is not offered again')
+    assert.deepEqual([...waiting], listed)
     assert.equal((await app.ok(racing.path, {token:racing.visitor.token, body:{localId:randomUUID(), content:'Also the one from October, please.',
       expectedRevision:racing.transcript.revision, expectedLastMessageId:racing.transcript.lastMessageId}})).accepted, true)
     await app.takeJobs()

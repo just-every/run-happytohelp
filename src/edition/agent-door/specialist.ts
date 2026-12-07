@@ -6,7 +6,7 @@ import {specialistCandidates} from '../../modules/conversations/specialist-candi
 import {specialistContext} from '../../modules/conversations/specialist-context'
 import {writeSpecialistDraft} from '../../modules/conversations/specialist-draft'
 import {ToolRefusal,type ClassAndFacts,type ResourceDefinition,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
-import {specialistContextTool,specialistResource,specialistScopes,specialistWriteTool} from '../delegation/specialist-job'
+import {specialistContextTool,specialistResource,specialistScopes,specialistWaitingLimit,specialistWriteTool} from '../delegation/specialist-job'
 import {draftAdmission} from './draft-admission'
 import {specialistJobGrant} from './local-credentials'
 import {actorFor} from './read'
@@ -32,6 +32,17 @@ async function selected(env:Env,ctx:Who,key:unknown){
  throw new ToolRefusal('not_found')
 }
 
+/** The wake a write names once: by wake_key, or by an idempotency key that is itself the wake.
+ * A key that is not one of this grant's wakes is refused before any policy decision. */
+async function namedWake(env:Env,ctx:Pick<ToolContext,'idempotencyKey'>,args:Record<string,unknown>,grantId:string){
+ const keyed=await draftWake(env,ctx.idempotencyKey,grantId)
+ const named=args.wake_key===undefined?null:await draftWake(env,String(args.wake_key),grantId)
+ if(args.wake_key!==undefined&&(!named||keyed&&keyed.wake_key!==named.wake_key))throw new ToolRefusal('invalid_arguments')
+ const wake=named??keyed
+ if(!wake)throw new ToolRefusal('invalid_arguments')
+ return wake
+}
+
 export function specialistResourceDefinition(env:Env):ResourceDefinition{
  return {
   uriTemplate:specialistResource,name:'Waiting conversation for the support specialist',
@@ -42,7 +53,7 @@ export function specialistResourceDefinition(env:Env):ResourceDefinition{
    const {actor,grant}=await specialistAccess(env,{...ctx,door:'mcp'})
    const member=await agentAccessGuard(env,actor,{...ctx,operationId:ctx.operationId},specialistWriteTool,'conversations.reply')
    const guard=draftAdmission(member,grant,ctx.operationId,'observe')
-   return {json:await observeDraft(env,actor,guard,grant.grantId,specialistCandidates(env,actor))}
+   return {json:await observeDraft(env,actor,guard,grant.grantId,specialistCandidates(env,actor),specialistWaitingLimit)}
   },
  }
 }
@@ -76,16 +87,11 @@ export function specialistTools(env:Env):ToolDefinition[]{
   inputSchema:{type:'object',properties:{wake_key:{type:'string',minLength:1,maxLength:100},content:{type:'string',minLength:1,maxLength:10000},
    sources:{type:'array',items:{type:'string',pattern:'^(saved_reply|article|answer):[A-Za-z0-9_-]{1,100}$'},maxItems:10}},required:['content'],additionalProperties:false},
   outputSchema:counts,classes:['standard','sensitive'],clauses:['CONVERSATION-001','IDENTITY-001'],
-  async classify(_args,ctx){await specialistAccess(env,ctx);return sensitive},
+  async classify(args,ctx){const {grant}=await specialistAccess(env,ctx);await namedWake(env,ctx,args,grant.grantId);return sensitive},
   async summary(args){return {items:['Leave this reply unsent for a person to review:',String(args.content)]}},
   async run(args,ctx){
    const {actor,grant}=await specialistAccess(env,ctx)
-   // The wake is named once: by wake_key, or by an idempotency key that is itself the wake.
-   const keyed=await draftWake(env,ctx.idempotencyKey,grant.grantId)
-   const named=args.wake_key===undefined?null:await draftWake(env,String(args.wake_key),grant.grantId)
-   if(args.wake_key!==undefined&&(!named||keyed&&keyed.wake_key!==named.wake_key))throw new ToolRefusal('invalid_arguments')
-   const wake=named??keyed
-   if(!wake)throw new ToolRefusal('invalid_arguments')
+   const wake=await namedWake(env,ctx,args,grant.grantId)
    if(typeof args.content!=='string'||!args.content.trim())throw new ToolRefusal('invalid_arguments')
    const authority=await agentAuthority(env,actor,ctx,specialistWriteTool,'conversations.reply')
    const native=authority[nativeAgentAuthority]

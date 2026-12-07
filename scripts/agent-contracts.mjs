@@ -31,7 +31,21 @@
 //   key, saves content unchanged as the sponsor's unsent reply, never over a
 //   person's draft or open reply box, returns the same counts, receipt and
 //   replay as the installer draft tool and delivers nothing.
-// Changing any promise of a contract requires its revision 2.
+//
+// Revision 2 of happytohelp.specialist-drafts keeps every revision 1 promise and adds:
+// - The resource also returns waiting: up to 10 {source_utc,wake_key} in discovery
+//   order (priority, then request time), each this grant's current wake, with
+//   waiting[0] equal to pending and [] when pending is null. A conversation the
+//   caller holds, including one whose write awaits approval, stays listed until
+//   it stops waiting; the caller authors the next one it does not hold.
+// - An approval executes under current authority when the sponsor approves it.
+//   For one conversation the first write that executes while it is still
+//   waiting saves its words; every other write for it, approved before or after,
+//   executes with persisted_draft_delta 0 and delivery_delta 0, and changes no
+//   draft, operation or message. State executed alone never means a draft was
+//   saved; read the counts. Each held write's own words stay approvable until
+//   the policy wait expires or the sponsor rejects it.
+// Changing any promise of a contract requires its next revision.
 // tests/helpers/agent-door/installer-draft.mjs and specialist-draft.mjs exercise them in Verify.
 const fail = reason => { throw Error(`agent-contracts.json: ${reason}`) }
 const only = (items, what) => items.length === 1 ? items[0] : fail(`expected exactly one ${what}, found ${items.length}`)
@@ -59,7 +73,7 @@ export function agentContracts(registry, deploy) {
     seed: 'happytohelp',
     contracts: [
       {id: 'happytohelp.installer-drafts', revision: 1, installerJob: drafts.id, scope, resource: discovery(registry, scope).uriTemplate},
-      {id: 'happytohelp.specialist-drafts', revision: 1, installerJob: specialist.id, scopes: [context, write],
+      {id: 'happytohelp.specialist-drafts', revision: 2, installerJob: specialist.id, scopes: [context, write],
         resource: discovery(registry, write).uriTemplate, tools: {context, write}},
     ],
   }

@@ -3033,11 +3033,15 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "bbbc7704aa37c6aeb99cc075276267e331c3e36e60ee7db89aaca860d8ad0af2",
+      "sha256": "9698ed0eea3784b32b9669f894965dd180627fc5d065c37a4aae2d874be90046",
+      "executable": false
+    },
+    "patches/miniflare@5.20260907.0-alpha.patch": {
+      "sha256": "9751f9c5ed79171ed70eb94667e6bb26ba08a0d5392f86d09a6ae7ad4819ddeb",
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "bf369dbf24c247baa92e2fc52274f6f9f3c725d0abb54794af91ddbb6a7fb642",
+      "sha256": "0ab19bb524bc7aa12ec1e24a88d74aa4cc79d6dbf0eca4abf7cd61e82b49bf1d",
       "executable": false
     },
     "public/fonts/fonts.css": {

@@ -161,6 +161,9 @@
     "onlyBuiltDependencies": [
       "esbuild",
       "workerd"
-    ]
+    ],
+    "patchedDependencies": {
+      "miniflare@5.20260907.0-alpha": "patches/miniflare@5.20260907.0-alpha.patch"
+    }
   }
 }

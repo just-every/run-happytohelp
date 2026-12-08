@@ -168,7 +168,7 @@ To use email, the installation owner needs a hosted HappyToHelp installation and
 
 ### Reply threading
 
-A reply to a customer carries `In-Reply-To` and `References` pointing at the customer's message, so their mail client threads it under their original mail. Resend, SendGrid and Mailgun also carry the installation's own `Message-ID`. Cloudflare Email Sending assigns every `Message-ID` itself and rejects a supplied one, so on that provider the thread is held by `In-Reply-To`, `References` and the `mailbox+r.<token>` reply address instead ([Cloudflare's header reference](https://developers.cloudflare.com/email-service/reference/headers/)).
+A reply to a customer carries `In-Reply-To` and `References` pointing at the customer's message, so their mail client threads the first reply to each customer message under that message. A second reply in a row refers to an identifier the customer never received on Cloudflare Email Sending and relies on the subject. Resend, SendGrid and Mailgun also carry the installation's own `Message-ID`. Cloudflare Email Sending assigns every `Message-ID` itself and rejects a supplied one, so on that provider the thread is held by `In-Reply-To`, `References` and the `mailbox+r.<token>` reply address instead ([Cloudflare's header reference](https://developers.cloudflare.com/email-service/reference/headers/)).
 
 Connecting a mailbox does not configure installation sign-in and invitation mail. Keep the installation's sending provider configured as described at the start of this guide. A provider account, permission to use the mailbox and a deployed configuration are prerequisites, not supplied by a local trial.
 

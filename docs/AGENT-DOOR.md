@@ -18,6 +18,16 @@ Native memberships, custom permissions, knowledge selections and second-factor
 enrollment requirements continue to narrow access. A new roster entry must
 complete native onboarding before it receives active agent sponsorship.
 
+A Business agent's bearer can last a day; a door paired with Business names the longest
+lifetime it admits as `bearer_max_lifetime_seconds` in the resource metadata. The door
+reads Business Stop, the sponsor's access and the adopted policy on every request.
+Stop and detaching the Business refuse the bearer on its next request while they last,
+and a newly adopted policy sequence (a revision, a Pause or lifting it, a revocation)
+ends every bearer that outlasts the default short lifetime. Signing the sequence already
+adopted again does not end it. A bearer issued in the 30 seconds after a new policy
+sequence is refused for its whole life, because the door assumes the issuer's clock runs
+no more than that far ahead of its own; the issuer mints a new one after that window.
+
 The current tools read tickets, customer context, knowledge, connector job
 status, native operations, reports, customer identities, routing rules,
 assistant configuration and email readiness. They can also save a persistent reply draft, update a ticket's

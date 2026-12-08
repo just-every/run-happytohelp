@@ -67,7 +67,7 @@ The primary journey: Set up the workspace, bring in support history, connect cus
 | BASE-AGENT-001 | One MCP door per seed | none | not run |
 | BASE-AGENT-002 | The seed's jobs are tools, through the UI's own actions | SURFACE-001 | not run |
 | BASE-AGENT-003 | Records are resources | AGENT-001, PUSH-001, PUSH-002, PUSH-003, PUSH-004, SURFACE-004 | not run |
-| BASE-AGENT-004 | Business identity and short-lived, audience-bound tokens | none | not run |
+| BASE-AGENT-004 | Business identity and audience-bound tokens | none | not run |
 | BASE-AGENT-005 | An agent acts as a person in a role, never more | DELEGATION-001 | not run |
 | BASE-AGENT-006 | Every action declares its risk class | CHANNELS-001, VOICE-001, API-001, API-002, API-003, API-004, API-005, API-006, API-007, API-008, KNOWLEDGE-002, IDENTITY-003, AGENT-001, PROCEDURE-001, AGENT-002, PUSH-001, PUSH-002, PUSH-003, PUSH-004, SURFACE-001, SURFACE-002, SURFACE-003 | not run |
 | BASE-AGENT-007 | The company's policy decides, at one chokepoint | FIRST-RUN-001, AI-001, DELEGATION-001, INTEGRATION-001, CHANNELS-001, VOICE-001, API-001, API-002, API-003, API-004, API-005, API-006, API-007, API-008, KNOWLEDGE-002, AGENT-001, PROCEDURE-001, AGENT-002, PUSH-001, PUSH-002, PUSH-003, PUSH-004, SURFACE-005 | not run |

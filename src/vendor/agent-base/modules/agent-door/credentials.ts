@@ -1,6 +1,10 @@
 import { ownerAdmission } from './owner-sponsor.ts'
 import type { AgentDoorOptions, Principal } from './types.ts'
 import { INSTALLER_TOKEN, installerPrincipal } from './installer-grants.ts'
+import { IAT_SKEW_SECONDS, SHORT_BEARER_SECONDS, issuedBeforeCurrentPolicy } from './bearer-revision.ts'
+
+/** The longest Business bearer this door admits. Stop, sponsor loss and every policy revision are read per request, so expiry is not the control. */
+export const BEARER_MAX_LIFETIME_SECONDS = 86400
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -86,9 +90,10 @@ export async function authenticate(
         business === null || claims.business !== business || typeof claims.scope !== 'string' ||
         (claims.scope !== '' && !/^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/.test(claims.scope)) ||
         !Number.isFinite(now) || typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) ||
-        typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + 30 ||
-        claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > 900) return null
+        typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.iat > now + IAT_SKEW_SECONDS ||
+        claims.exp <= now || claims.exp <= claims.iat || claims.exp - claims.iat > BEARER_MAX_LIFETIME_SECONDS) return null
       if (!nonempty(claims.consent)) return null
+      if (claims.exp - claims.iat > SHORT_BEARER_SECONDS && await issuedBeforeCurrentPolicy(options, claims.iat)) return null
       const stopped = await options.people.businessStopped()
       if (typeof stopped !== 'boolean') return null
       const admission = stopped ? await ownerAdmission(options, claims.business, claims.sub, claims.email) : null

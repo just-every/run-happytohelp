@@ -160,6 +160,20 @@
       ]
     },
     {
+      "path": "migrations/359_agent_owner_sponsor.sql",
+      "originPath": "modules/agent-door/schema/owner-sponsor.sql",
+      "revision": "e4fa66030cd32d88d331cf4ee58b6dc935e99383",
+      "files": {
+        "migrations/359_agent_owner_sponsor.sql": "ee5412ae6d199ca3942928fc17463f58789cb231fcc5a3c998249e6be37d1fe0"
+      },
+      "modes": {
+        "migrations/359_agent_owner_sponsor.sql": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/schema/owner-sponsor.sql"
+      ]
+    },
+    {
       "path": "public/fonts/outfit",
       "originPath": "default-seed/public/fonts/outfit",
       "revision": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
@@ -5574,48 +5588,6 @@
       ]
     },
     {
-      "path": "src/vendor/agent-base/modules/agent-door/ADOPTING.md",
-      "originPath": "modules/agent-door/ADOPTING.md",
-      "revision": "d6184eb06810a988ae4764b2987476b3f0d8bce2",
-      "files": {
-        "src/vendor/agent-base/modules/agent-door/ADOPTING.md": "9d807c7499690f41a3c810fa59b397063f8d15ab82b0dd12077df68580b7aced"
-      },
-      "modes": {
-        "src/vendor/agent-base/modules/agent-door/ADOPTING.md": "100644"
-      },
-      "originFiles": [
-        "modules/agent-door/ADOPTING.md"
-      ]
-    },
-    {
-      "path": "src/vendor/agent-base/modules/agent-door/CLAUSES.md",
-      "originPath": "modules/agent-door/CLAUSES.md",
-      "revision": "d2b8df889f7c35c45b4824d7ff7058776ff00ecf",
-      "files": {
-        "src/vendor/agent-base/modules/agent-door/CLAUSES.md": "62281acddb1dccf99acc264b1415ea83d2d9716bbffbd3f2c5fd9868764be4e6"
-      },
-      "modes": {
-        "src/vendor/agent-base/modules/agent-door/CLAUSES.md": "100644"
-      },
-      "originFiles": [
-        "modules/agent-door/CLAUSES.md"
-      ]
-    },
-    {
-      "path": "src/vendor/agent-base/modules/agent-door/README.md",
-      "originPath": "modules/agent-door/README.md",
-      "revision": "d6184eb06810a988ae4764b2987476b3f0d8bce2",
-      "files": {
-        "src/vendor/agent-base/modules/agent-door/README.md": "71a363877845e86ae7e956bc88cfa562a2ec7bfb4f3a03a5d6a941e9940fc161"
-      },
-      "modes": {
-        "src/vendor/agent-base/modules/agent-door/README.md": "100644"
-      },
-      "originFiles": [
-        "modules/agent-door/README.md"
-      ]
-    },
-    {
       "path": "src/vendor/agent-base/modules/agent-door/admission.ts",
       "originPath": "modules/agent-door/admission.ts",
       "revision": "d2b8df889f7c35c45b4824d7ff7058776ff00ecf",
@@ -5627,6 +5599,20 @@
       },
       "originFiles": [
         "modules/agent-door/admission.ts"
+      ]
+    },
+    {
+      "path": "src/vendor/agent-base/modules/agent-door/ADOPTING.md",
+      "originPath": "modules/agent-door/ADOPTING.md",
+      "revision": "d6184eb06810a988ae4764b2987476b3f0d8bce2",
+      "files": {
+        "src/vendor/agent-base/modules/agent-door/ADOPTING.md": "9d807c7499690f41a3c810fa59b397063f8d15ab82b0dd12077df68580b7aced"
+      },
+      "modes": {
+        "src/vendor/agent-base/modules/agent-door/ADOPTING.md": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/ADOPTING.md"
       ]
     },
     {
@@ -5692,6 +5678,20 @@
       ]
     },
     {
+      "path": "src/vendor/agent-base/modules/agent-door/bearer-revision.ts",
+      "originPath": "modules/agent-door/bearer-revision.ts",
+      "revision": "a81090a58746217fda1b175345fcd112e4da3886",
+      "files": {
+        "src/vendor/agent-base/modules/agent-door/bearer-revision.ts": "5fd1e4d61ada767fba356f977865b0b4ee7a5d554cf3b62d1aa7f218db4f4a18"
+      },
+      "modes": {
+        "src/vendor/agent-base/modules/agent-door/bearer-revision.ts": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/bearer-revision.ts"
+      ]
+    },
+    {
       "path": "src/vendor/agent-base/modules/agent-door/bind-owner.ts",
       "originPath": "modules/agent-door/bind-owner.ts",
       "revision": "22b57127ce92ba6d59e5b60e153f13d3cfdae339",
@@ -5748,6 +5748,20 @@
       ]
     },
     {
+      "path": "src/vendor/agent-base/modules/agent-door/CLAUSES.md",
+      "originPath": "modules/agent-door/CLAUSES.md",
+      "revision": "a81090a58746217fda1b175345fcd112e4da3886",
+      "files": {
+        "src/vendor/agent-base/modules/agent-door/CLAUSES.md": "849faad15af8f3a06df1f433c40ec175f76a95662da0023889d0cd5e0dcbbcd1"
+      },
+      "modes": {
+        "src/vendor/agent-base/modules/agent-door/CLAUSES.md": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/CLAUSES.md"
+      ]
+    },
+    {
       "path": "src/vendor/agent-base/modules/agent-door/company-policy.ts",
       "originPath": "modules/agent-door/company-policy.ts",
       "revision": "d2b8df889f7c35c45b4824d7ff7058776ff00ecf",
@@ -5764,7 +5778,7 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/conformance",
       "originPath": "modules/agent-door/conformance",
-      "revision": "d2b8df889f7c35c45b4824d7ff7058776ff00ecf",
+      "revision": "a81090a58746217fda1b175345fcd112e4da3886",
       "files": {
         "src/vendor/agent-base/modules/agent-door/conformance/audit-pages.mjs": "87ea913c66198c17ad1154b513c1d3cf8a95026b833f8c0de6cc87178c71369c",
         "src/vendor/agent-base/modules/agent-door/conformance/audit-rows.mjs": "37b13e58447f9651a1399824be1a20ec05b6492761594e197e912df47798f5f1",
@@ -5773,16 +5787,17 @@
         "src/vendor/agent-base/modules/agent-door/conformance/authority.mjs": "5a65a157a288507bb884105abbab65a0876b066f742a8474b33528333c9c0a73",
         "src/vendor/agent-base/modules/agent-door/conformance/business-stop.mjs": "cefe5f3a8f37295e8080c3656a21405c9d7fa0f56be3dd46210d9119fa06333e",
         "src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs": "fea7829f3d31512f99649a657ecd641b554c158abd6caf99be1d4e9d357225ad",
+        "src/vendor/agent-base/modules/agent-door/conformance/day-bearer.mjs": "e97c40654125c3bd253803ab440a6e188ad2236c2a6e08f38217749e64f9ffe2",
         "src/vendor/agent-base/modules/agent-door/conformance/discovery.mjs": "027d17955e99c80072501a5d921bb44420383bfe0a351ccbae412e8a8ad9c70d",
         "src/vendor/agent-base/modules/agent-door/conformance/erasure.mjs": "1e33e00db3ba162c118ddfedc4802b3d073d82947603a1a02a4ae07adb8d8a02",
         "src/vendor/agent-base/modules/agent-door/conformance/fixtures.mjs": "72c80b537f070be9ddddeee743c1c586e98fff3a58cf5ae66a6bd877fec04b54",
-        "src/vendor/agent-base/modules/agent-door/conformance/index.mjs": "642d1208bd4d7c4e9c8d5414bc372be40ff8ed8215453ae9a6f3a394bb4be585",
+        "src/vendor/agent-base/modules/agent-door/conformance/index.mjs": "a4656ce52aadf2672126affda4e6d82167c219675d839925cdc449aaec89ae5a",
         "src/vendor/agent-base/modules/agent-door/conformance/injection.mjs": "cf067d3b0973534ffba1404df2a09dd883d703bf33d3f752c0d608ae22c3fd97",
         "src/vendor/agent-base/modules/agent-door/conformance/invocation.mjs": "64449afe0ab3238f635d48f213131b635d19fcd4c08a3b6765c841c13df50025",
         "src/vendor/agent-base/modules/agent-door/conformance/journey.mjs": "21f3a8fa7929f5246dcc16d1c5640d3695032e190e2032bf3a7a90f60413b468",
         "src/vendor/agent-base/modules/agent-door/conformance/narrowing.d.mts": "682cfd551854aa5ecaa3db981ab99b98aa8950b9e5dc38a60ab4259c2bbcba12",
         "src/vendor/agent-base/modules/agent-door/conformance/narrowing.mjs": "77c5158dc2f9727e1dc7afe2d566c6996b1caaf045af84cc7a33dc069fa305db",
-        "src/vendor/agent-base/modules/agent-door/conformance/negative.mjs": "1159eb3d24bf4f08cbb0433750b547d3a8e45f73ba4b9ed5216adf8c7323cc90",
+        "src/vendor/agent-base/modules/agent-door/conformance/negative.mjs": "6aa2153e157b1c4c836d6b457e716e512a58f874bf13243ea3dc80bc0673bc21",
         "src/vendor/agent-base/modules/agent-door/conformance/network-modules.mjs": "ce846475439ffc595440a8bed77bf23a257376b323c3f9b41703f13d27dbdedc",
         "src/vendor/agent-base/modules/agent-door/conformance/network-runtime.mjs": "8478493f22c364c6030f9f205f98919267f7df7080d520463af4a749ae69bcfa",
         "src/vendor/agent-base/modules/agent-door/conformance/policy-phases.mjs": "e3f6b7fd4321ce7435cb9ee6078114ba57366ae11c4adca553ccdb8be884f96d",
@@ -5799,7 +5814,7 @@
         "src/vendor/agent-base/modules/agent-door/conformance/target.mjs": "50b4c58c922d7a07fdedfab45f5f531fe6e46f0fd0c7dd3e7aa572804762ba0e",
         "src/vendor/agent-base/modules/agent-door/conformance/tool-name.d.mts": "1decc30a4b3ad7eeb46248114ef01a4967fea47129c00f25794d75c9912f505a",
         "src/vendor/agent-base/modules/agent-door/conformance/tool-name.mjs": "2bedd64a69b1e2a7dc02f7218cdda66e541a955b1a0cfc289d15d96630e616e8",
-        "src/vendor/agent-base/modules/agent-door/conformance/unpair.mjs": "16502214c5a345bb6ea093d0438f3225da91df4e85bd8edd68685cb4c5e1d07c",
+        "src/vendor/agent-base/modules/agent-door/conformance/unpair.mjs": "a69beba1557d4ecad17d4a632c0ca9a4c02b9c69ac0810dfe1926a225f28d097",
         "src/vendor/agent-base/modules/agent-door/conformance/webhooks.mjs": "0ab018eacc5568b8f4e9c6302ed1ca28c01221cad943723136ff96544bf2a7ee"
       },
       "modes": {
@@ -5810,6 +5825,7 @@
         "src/vendor/agent-base/modules/agent-door/conformance/authority.mjs": "100644",
         "src/vendor/agent-base/modules/agent-door/conformance/business-stop.mjs": "100644",
         "src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs": "100644",
+        "src/vendor/agent-base/modules/agent-door/conformance/day-bearer.mjs": "100644",
         "src/vendor/agent-base/modules/agent-door/conformance/discovery.mjs": "100644",
         "src/vendor/agent-base/modules/agent-door/conformance/erasure.mjs": "100644",
         "src/vendor/agent-base/modules/agent-door/conformance/fixtures.mjs": "100644",
@@ -5847,6 +5863,7 @@
         "modules/agent-door/conformance/authority.mjs",
         "modules/agent-door/conformance/business-stop.mjs",
         "modules/agent-door/conformance/crypto.mjs",
+        "modules/agent-door/conformance/day-bearer.mjs",
         "modules/agent-door/conformance/discovery.mjs",
         "modules/agent-door/conformance/erasure.mjs",
         "modules/agent-door/conformance/fixtures.mjs",
@@ -5908,9 +5925,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/credentials.ts",
       "originPath": "modules/agent-door/credentials.ts",
-      "revision": "d6184eb06810a988ae4764b2987476b3f0d8bce2",
+      "revision": "a81090a58746217fda1b175345fcd112e4da3886",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/credentials.ts": "eb90a52240dc6d13ce77e768c57a515b2c640af433d0c68b4120dd43537850e0"
+        "src/vendor/agent-base/modules/agent-door/credentials.ts": "026879bec4eee3d85ff9ea40e77df5595fb179304331180ffd14800f3fe0d58b"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/credentials.ts": "100644"
@@ -5993,10 +6010,24 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/index.ts": {
-          "sha256": "8e9dadd059d739111713ff62987f027cf09ccd034dda563a9e982e1e54ffe7da",
+          "sha256": "aabb8392da15ae84e318cc7c681c0e50397644745ebb36a4f010ef47afea99ac",
           "mode": "100644"
         }
       }
+    },
+    {
+      "path": "src/vendor/agent-base/modules/agent-door/installer-grants.ts",
+      "originPath": "modules/agent-door/installer-grants.ts",
+      "revision": "d6184eb06810a988ae4764b2987476b3f0d8bce2",
+      "files": {
+        "src/vendor/agent-base/modules/agent-door/installer-grants.ts": "a61b3438c551ca7611c159eb3e271d5b77de04356af810c94b3dc72bb02abe27"
+      },
+      "modes": {
+        "src/vendor/agent-base/modules/agent-door/installer-grants.ts": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/installer-grants.ts"
+      ]
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/json-schema.ts",
@@ -6198,9 +6229,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/policy-store.ts",
       "originPath": "modules/agent-door/policy-store.ts",
-      "revision": "d2b8df889f7c35c45b4824d7ff7058776ff00ecf",
+      "revision": "a81090a58746217fda1b175345fcd112e4da3886",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/policy-store.ts": "11446ee7bbbb5ce0fd47c2435c9062a405087ff891c1b3199dfe9566259b36cb"
+        "src/vendor/agent-base/modules/agent-door/policy-store.ts": "3a583a52b2eaafe7054e7f97e3e45ef51929e654e20350986eb96de404eadaad"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/policy-store.ts": "100644"
@@ -6221,6 +6252,20 @@
       },
       "originFiles": [
         "modules/agent-door/principal.ts"
+      ]
+    },
+    {
+      "path": "src/vendor/agent-base/modules/agent-door/README.md",
+      "originPath": "modules/agent-door/README.md",
+      "revision": "a81090a58746217fda1b175345fcd112e4da3886",
+      "files": {
+        "src/vendor/agent-base/modules/agent-door/README.md": "97b3aea27144c46cfad440729e7a76a8974c42ea6703deb175305ad5fc7b7d4d"
+      },
+      "modes": {
+        "src/vendor/agent-base/modules/agent-door/README.md": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/README.md"
       ]
     },
     {
@@ -8967,34 +9012,6 @@
       },
       "originFiles": [
         "foundation/runtime/owner-claim-status.ts"
-      ]
-    },
-    {
-      "path": "migrations/359_agent_owner_sponsor.sql",
-      "originPath": "modules/agent-door/schema/owner-sponsor.sql",
-      "revision": "e4fa66030cd32d88d331cf4ee58b6dc935e99383",
-      "files": {
-        "migrations/359_agent_owner_sponsor.sql": "ee5412ae6d199ca3942928fc17463f58789cb231fcc5a3c998249e6be37d1fe0"
-      },
-      "modes": {
-        "migrations/359_agent_owner_sponsor.sql": "100644"
-      },
-      "originFiles": [
-        "modules/agent-door/schema/owner-sponsor.sql"
-      ]
-    },
-    {
-      "path": "src/vendor/agent-base/modules/agent-door/installer-grants.ts",
-      "originPath": "modules/agent-door/installer-grants.ts",
-      "revision": "d6184eb06810a988ae4764b2987476b3f0d8bce2",
-      "files": {
-        "src/vendor/agent-base/modules/agent-door/installer-grants.ts": "a61b3438c551ca7611c159eb3e271d5b77de04356af810c94b3dc72bb02abe27"
-      },
-      "modes": {
-        "src/vendor/agent-base/modules/agent-door/installer-grants.ts": "100644"
-      },
-      "originFiles": [
-        "modules/agent-door/installer-grants.ts"
       ]
     }
   ],

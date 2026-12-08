@@ -14,7 +14,9 @@ A granted support specialist can now write its own reply. The new installer job 
 
 When the Business adopts a signed agent policy and the workspace's verified native owner has not yet bound a sponsor, the adoption response now carries `Rer-Agent-Sponsor-Binding: v1`. That header only invites Business to complete the existing owner binding with a fresh custody challenge; it grants nothing by itself. A paused installation, a renewal after binding and a policy signed by a revoked key do not advertise it.
 
-A reply to a customer now carries `In-Reply-To` and `References` on Cloudflare Email Sending too, so the customer's mail client threads it under their original mail. Cloudflare assigns every `Message-ID` itself and refuses a supplied one, so none is sent there; Resend, SendGrid and Mailgun are unchanged. The deploy documents now say, before step one, that receiving customer replies needs a domain you own with Cloudflare Email Routing (or SendGrid Inbound Parse): a `workers.dev` address alone cannot receive mail and gets no reply address.
+A reply to a customer now carries `In-Reply-To` and `References` on Cloudflare Email Sending too, so the customer's mail client threads the first reply to each customer message under that message; a second reply in a row refers to an identifier the customer never received and relies on the subject. Cloudflare assigns every `Message-ID` itself and refuses a supplied one, so none is sent there; Resend, SendGrid and Mailgun are unchanged. The deploy documents now say, before step one, that receiving customer replies by forwarding mail to the Worker needs a domain you own with Cloudflare Email Routing (or SendGrid Inbound Parse): a `workers.dev` address alone cannot receive mail and gets no reply address.
+
+The agent door now accepts a Business bearer that lasts up to a day, and a door paired with Business says so in its resource metadata as `bearer_max_lifetime_seconds`. Business Stop still refuses such a bearer on its next request for as long as the Business is stopped. A newly adopted policy sequence (a revision, a Pause or lifting it, a revocation) now ends every bearer that outlasts the door's default short lifetime, on its next request; signing the sequence already adopted again does not. A bearer issued in the 30 seconds after a new policy sequence is refused for its whole life, and the issuer mints a new one after that window.
 
 0.4.70 and 0.4.71 were not published. 0.4.73 builds on 0.4.72 and keeps its self-hosted installer change.
 
@@ -24,7 +26,7 @@ Keep the same D1, R2, private deploy settings, owner-claim bindings and installe
 
 ### Returning to 0.4.72
 
-Revoke any `support-specialist` grant in Agents, pause draft work, reconcile any in-flight call, and restore the recorded 0.4.72 Worker with its original bindings. Migration 363 can stay. Unsent drafts the specialist wrote stay in their reply boxes as ordinary drafts. Check the existing drafts and delivery count before resuming.
+Revoke any `support-specialist` grant in Agents, pause draft work, reconcile any in-flight call, and restore the recorded 0.4.72 Worker with its original bindings. Migration 363 can stay. Unsent drafts the specialist wrote stay in their reply boxes as ordinary drafts. Remove the recorded policy adoption time before the 0.4.72 Worker serves, as RELEASE.md says. Check the existing drafts and delivery count before resuming.
 
 ## 0.4.72 — 2026-12-07
 

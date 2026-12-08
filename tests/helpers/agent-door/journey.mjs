@@ -11,6 +11,7 @@ import initializeReviewer from './initialize-reviewer.mjs'
 import {checkAgentArtifacts} from '../../../src/vendor/agent-base/modules/agent-door/erasure.ts'
 import {contactAgentArtifacts,memberAgentArtifacts} from '../../../src/edition/agent-door/artifacts.ts'
 import {doorCustody,slackEdge} from './custody.mjs'
+import {dayBearerJourney} from './day-bearer.mjs'
 import {cutoverStatusJourney} from './cutover-status.mjs'
 import {importPhaseFixture} from './import-phase-fixtures.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
@@ -220,6 +221,7 @@ export async function agentDoorJourney(){
   assert.equal(memberOperation.sponsor_id,member.actor.id);assert.notEqual(memberOperation.sponsor_id,replacement.actor.id)
   const removed=await settings(3,[]);assert.equal(removed.status,200)
   assert.equal((await rpc('tools/list',{},memberToken)).status,401,'native membership removal ends sponsorship immediately')
+  await dayBearerJourney({app,context,rpc,call,conversation})
   const before=(await app.first('SELECT count(*) n FROM conversation_notes WHERE conversation_id=?',conversation.id)).n
   await adopt(autonomousPolicy(),{paused:true})
   const pausedReplay=await call('happytohelp.conversations.note',replayArgs)

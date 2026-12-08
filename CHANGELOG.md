@@ -8,7 +8,7 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
-## 0.4.73 — 2026-12-07
+## 0.4.73 — 2026-12-08
 
 A granted support specialist can now write its own reply. The new installer job `support-specialist` (`happytohelp.specialist-drafts` revision 1 in `agent-contracts.json`) finds a conversation waiting on the team, reads it together with the company's saved replies, published knowledge pages and earlier team answers (with the earlier customer removed), and saves the specialist's words unchanged as an unsent reply for a person to review. HappyToHelp calls no model for this job and sends nothing. A connected application can hold the same job through native consent with the permission `support.drafts.write`. The existing `support-drafts` job and its fixed composer are unchanged.
 

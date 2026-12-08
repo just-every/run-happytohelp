@@ -18681,7 +18681,7 @@
       "executable": false
     },
     "tests/journeys/deploy-nightly.mjs": {
-      "sha256": "7fcb6fea534e43d8d763903deb474a0c8adc6718d3ce07214c283ac84701430b",
+      "sha256": "25449cb93c05364aed51e46686001dbb713fc2b1e0a97abec5297ad7a1ddbd0f",
       "executable": false
     },
     "tests/journeys/email.mjs": {

@@ -126,6 +126,13 @@ own operating contract; this seed's CLI is not a platform admission requirement.
 
 ## Deploy to your own Cloudflare account
 
+> **Before step one, if you want mail in:** receiving customer replies needs a
+> domain you own with Cloudflare Email Routing (or SendGrid Inbound Parse) pointed
+> at the Worker. A `workers.dev` address alone cannot receive mail, so replies
+> there carry no reply address and customers answer through the chat link
+> instead. Choose the domain, and an email sender verified for it, before you
+> deploy. Without them the installation still sends and the widget still works.
+
 For a **new** installation, select the latest published release after installing
 `rer` as shown above. These commands work from the folder where you ran the local
 quick start, or from inside its checkout: they create a separate

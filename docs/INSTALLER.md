@@ -259,6 +259,11 @@ Re-enter private configuration before setup/dev. See
 
 ## Deploy and inspect
 
+Decide about mail in before you start. Receiving customer replies needs a domain you
+own with Cloudflare Email Routing (or SendGrid Inbound Parse) pointed at the Worker;
+a `workers.dev` address alone cannot receive mail and gets no reply address. See
+[Hosted installation](email.md#hosted-installation).
+
 NATIVE-001 requires two independent steps: a **zero-outbound dry-run** that
 explicitly reports no outbound requests and needs no provider credentials, then a
 separately started **read-only provider preflight** with owner consent and the

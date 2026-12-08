@@ -27,6 +27,14 @@ export function validateEmailInput(input:EmailInput,from:string){
  if(new TextEncoder().encode(JSON.stringify(input)).byteLength>24*1024*1024)throw new Error('Email content exceeds the total size limit')
  validateMessage(providerMessage(input,from))
 }
+// Cloudflare Email Sending accepts In-Reply-To, References, Auto-Submitted and X-* headers but
+// assigns Date and Message-ID itself and refuses the whole send (E_HEADER_NOT_ALLOWED) if either is
+// supplied. A reply therefore threads through In-Reply-To/References and the reply address, not a Message-ID of ours.
+// https://developers.cloudflare.com/email-service/reference/headers/
+const cloudflareControlled=new Set(['message-id','date','mime-version','content-type','content-transfer-encoding','from','to','cc','bcc','subject','reply-to'])
+function cloudflareHeaders(headers:EmailInput['headers']){
+ return headers&&Object.fromEntries(Object.entries(headers).filter(([name])=>!cloudflareControlled.has(name.toLowerCase())))
+}
 export function providerRequest(env:Env,input:EmailInput,from:string):[string,RequestInit]{
  const provider=selectedEmailProvider(env)
  if(!provider||provider==='sendgrid'||provider==='rer')throw new Error('The selected provider has no HTTP message request adapter')
@@ -47,11 +55,10 @@ export function providerRequest(env:Env,input:EmailInput,from:string):[string,Re
   return [origin+'/v3/'+domain+'/messages',{method:'POST',headers:{Authorization:'Basic '+btoa('api:'+key)},body,redirect:'manual',signal:AbortSignal.timeout(20000)}]
  }
  const cloudflare=provider==='cloudflare'
+ const headers=cloudflare?cloudflareHeaders(input.headers):input.headers
  return [cloudflare?`https://api.cloudflare.com/client/v4/accounts/${env.EMAIL_ACCOUNT_ID}/email/sending/send`:'https://api.resend.com/emails',{
   method:'POST',headers:{Authorization:`Bearer ${env.EMAIL_API_KEY}`,'Content-Type':'application/json',...(!cloudflare?{'Idempotency-Key':input.idempotencyKey}:{})},
-  // Cloudflare Email Sending restricts custom headers to an allow-list that has not been
-  // verified for Auto-Submitted, so extra headers are sent through Resend and SendGrid only.
-  body:JSON.stringify({from:cloudflare?namedAddress(from):from,to:[input.to],...(input.cc?.length?{cc:[...input.cc]}:{}),...(input.bcc?.length?{bcc:[...input.bcc]}:{}),subject:input.subject,text:input.text,...(input.html?{html:input.html}:{}),...(input.attachments?.length?{attachments:input.attachments.map(file=>cloudflare?{filename:file.filename,content:file.content,type:file.contentType,disposition:file.contentId?'inline':'attachment',...(file.contentId?{content_id:file.contentId}:{})}:{filename:file.filename,content:file.content,content_type:file.contentType,...(file.contentId?{content_id:file.contentId}:{})})}:{}),...(input.replyTo?{reply_to:input.replyTo}:{}),...(!cloudflare&&input.headers&&Object.keys(input.headers).length?{headers:input.headers}:{})}),signal:AbortSignal.timeout(20000),
+  body:JSON.stringify({from:cloudflare?namedAddress(from):from,to:[input.to],...(input.cc?.length?{cc:[...input.cc]}:{}),...(input.bcc?.length?{bcc:[...input.bcc]}:{}),subject:input.subject,text:input.text,...(input.html?{html:input.html}:{}),...(input.attachments?.length?{attachments:input.attachments.map(file=>cloudflare?{filename:file.filename,content:file.content,type:file.contentType,disposition:file.contentId?'inline':'attachment',...(file.contentId?{content_id:file.contentId}:{})}:{filename:file.filename,content:file.content,content_type:file.contentType,...(file.contentId?{content_id:file.contentId}:{})})}:{}),...(input.replyTo?{reply_to:input.replyTo}:{}),...(headers&&Object.keys(headers).length?{headers}:{})}),signal:AbortSignal.timeout(20000),
  }]
 }
 export async function sendGridDelivery(env:Env,input:EmailInput,from:string){

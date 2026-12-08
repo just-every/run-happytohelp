@@ -1721,7 +1721,7 @@
       "executable": false
     },
     "docs/email.md": {
-      "sha256": "3fa9400c70498c74d14ff25af4ff7f808c4b412aba13ccc510cb7462429319ff",
+      "sha256": "70710f1dfa77d003014305cf5e9904569928412aaed84563d2950bb578d94de6",
       "executable": false
     },
     "docs/feedback-and-assurance.md": {
@@ -1749,7 +1749,7 @@
       "executable": false
     },
     "docs/INSTALLER.md": {
-      "sha256": "c9bccc94b1ec4f7a84c1cea3c8d46ac6aa19af84a97a99cb21bd6081ceded27a",
+      "sha256": "b00213d52b973110aba2ef91f3e160b66bfac6c1bbbae18c1fa536f3d052f971",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3113,7 +3113,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "be9223283f5a0b45af05c8b300a20c30017cb1e46ead81c2fa2c22a8270978c8",
+      "sha256": "c4a4783a46986a1349af8c6fbfaaedde92ce48c66e0b20e433a375a463c77423",
       "executable": false
     },
     "RELEASE.json": {
@@ -7481,7 +7481,7 @@
       "executable": false
     },
     "src/modules/integrations/email-provider.ts": {
-      "sha256": "155e4a40f2e4fb07a7511fdd786fe023f26d3282c0d2aa85707de8cbdf2b7f10",
+      "sha256": "27541276ae9156fa0c20ee77eab2d7ddb2056ac50c3908aa651b4dd631f50a04",
       "executable": false
     },
     "src/modules/integrations/email-reply-address.ts": {
@@ -17569,7 +17569,7 @@
       "executable": false
     },
     "tests/helpers/email/transports.mjs": {
-      "sha256": "ab6a9a5fe37a03264aade8e5bc8578a0484e04f6f6d41fa11a004a1302153218",
+      "sha256": "b499ab60b002e9f432e76fe6a9b1f6c4845751739207441a56c86b80ef2821be",
       "executable": false
     },
     "tests/helpers/email/unreadable-mail.mjs": {

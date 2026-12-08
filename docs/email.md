@@ -158,11 +158,17 @@ The Managed journeys replace only the external relay/edge network boundary. They
 
 A local trial cannot receive or send email. Use the website chat to try conversations locally; do not configure DNS or mail routing for `localhost.test`, which is reserved for the trial.
 
+Mail in needs a domain you own: Cloudflare Email Routing (or SendGrid Inbound Parse) on that domain, routed to the Worker. A `workers.dev` address alone cannot receive mail, so no reply address is issued there. Decide this before you deploy.
+
 To use email, the installation owner needs a hosted HappyToHelp installation and a real mailbox or a receiving address on a domain they control. Choose one path:
 
 - **A mailbox at Google or Microsoft:** register an OAuth app and install its credentials using the steps below, then authorize the mailbox in **Settings → Email → Add mailbox**.
 - **An IMAP and SMTP mailbox:** allow its exact hosts and TLS ports using [IMAP and SMTP setup](#connect-imap-and-smtp), then enter the mailbox credentials in **Add mailbox**.
 - **Forwarding to HappyToHelp:** configure a hosted sending provider as described above, an inbound credential and a route to the hosted Worker. Follow [Receive email](../src/modules/integrations/README.md#receive-email) for Cloudflare Email Routing, SendGrid Inbound Parse or your own gateway. Use a dedicated subdomain to preserve your existing mail routing.
+
+### Reply threading
+
+A reply to a customer carries `In-Reply-To` and `References` pointing at the customer's message, so their mail client threads it under their original mail. Resend, SendGrid and Mailgun also carry the installation's own `Message-ID`. Cloudflare Email Sending assigns every `Message-ID` itself and rejects a supplied one, so on that provider the thread is held by `In-Reply-To`, `References` and the `mailbox+r.<token>` reply address instead ([Cloudflare's header reference](https://developers.cloudflare.com/email-service/reference/headers/)).
 
 Connecting a mailbox does not configure installation sign-in and invitation mail. Keep the installation's sending provider configured as described at the start of this guide. A provider account, permission to use the mailbox and a deployed configuration are prerequisites, not supplied by a local trial.
 

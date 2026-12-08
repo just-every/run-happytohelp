@@ -17,7 +17,7 @@ test('a native owner whose mail provider has no key is told EMAIL_API_KEY by the
   const network=join(root,'network.mjs'),calls=join(root,'requests.txt')
   await writeFile(calls,'');await writeFile(network,`import {appendFileSync} from 'node:fs';globalThis.fetch=async()=>{appendFileSync(${JSON.stringify(calls)},'request\\n');throw Error('Deploy checks make no provider requests')}`)
   const inputs={OWNER_EMAIL:'owner@dry-run.example.com',MAIL_PROVIDER:'direct',EMAIL_PROVIDER:'resend',EMAIL_FROM:'Support <support@dry-run.example.test>',EMAIL_API_KEY:'',CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(network).href}`].filter(Boolean).join(' ')}
-  const noAuthority={...inputs,RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:undefined}
+  const noAuthority={...inputs,RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:undefined,GITHUB_ACTIONS:undefined}
   const isolated=(await rer(checkout,['deploy','--dry-run'],4,{env:noAuthority})).events.find(event=>event.event==='error')
   assert.equal(isolated.code,'safety_refusal')
   assert.match(isolated.message,/\bRER_DEPLOY_CONTROL\b/)

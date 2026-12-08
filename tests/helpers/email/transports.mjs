@@ -14,6 +14,12 @@ export async function transportsJourney(m,id){
   const wires=mail.sent.slice(before).filter(entry=>JSON.stringify(entry.body).includes('Replacement transport '+provider))
   assert.ok(wires.length>0)
   for(const wire of wires){assert.equal(wire.body.attachments[0].content,Buffer.from('Retained return label').toString('base64'));assert.ok(replyTo(wire.body));assert.ok(recipients(wire.body).length)}
+  // The reply must thread under the customer's own mail in their client, whichever provider carries it.
+  const toCustomer=wires.find(wire=>recipients(wire.body).includes('requester@example.com')),threading=toCustomer.body.headers||{}
+  assert.match(threading['In-Reply-To']||'',/^<[^<>\s]+>$/,provider+' reply carries In-Reply-To')
+  assert.equal(threading.References,threading['In-Reply-To'],provider+' reply carries References')
+  // Cloudflare assigns every Message-ID itself and rejects a supplied one.
+  if(provider==='cloudflare')assert.equal(Object.keys(threading).some(name=>name.toLowerCase()==='message-id'),false)
   const customer=wires.find(wire=>recipients(wire.body).includes('requester@example.com')),address=replyTo(customer.body)
   await m.email(message({id:'back-'+provider,to:address,from:'requester@example.com',text:'Thanks for the '+provider+' update.'}),{from:'requester@example.com',to:address})
   assert.equal((await m.admitted('back-'+provider)).conversation_id,id)

@@ -14,6 +14,8 @@ A granted support specialist can now write its own reply. The new installer job 
 
 When the Business adopts a signed agent policy and the workspace's verified native owner has not yet bound a sponsor, the adoption response now carries `Rer-Agent-Sponsor-Binding: v1`. That header only invites Business to complete the existing owner binding with a fresh custody challenge; it grants nothing by itself. A paused installation, a renewal after binding and a policy signed by a revoked key do not advertise it.
 
+A reply to a customer now carries `In-Reply-To` and `References` on Cloudflare Email Sending too, so the customer's mail client threads it under their original mail. Cloudflare assigns every `Message-ID` itself and refuses a supplied one, so none is sent there; Resend, SendGrid and Mailgun are unchanged. The deploy documents now say, before step one, that receiving customer replies needs a domain you own with Cloudflare Email Routing (or SendGrid Inbound Parse): a `workers.dev` address alone cannot receive mail and gets no reply address.
+
 0.4.70 and 0.4.71 were not published. 0.4.73 builds on 0.4.72 and keeps its self-hosted installer change.
 
 ### Upgrading from 0.4.72 or 0.4.69

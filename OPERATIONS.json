@@ -64,11 +64,9 @@
       ],
       "inputs": [
         "package.json",
-        "scripts/installer/local.mjs",
-        "scripts/installer/isolated-prepare.mjs"
+        "scripts/installer/local.mjs"
       ],
-      "effects": "Owner-account provision, migration, publication and health. Today pinned rer 0.2.77 dry-run combines local validation/build with credentialed read-only Cloudflare GETs for the account Workers subdomain and the Worker settings and secret names (three GETs for an existing Worker); refuses without credentials or a required secret neither held nor supplied, validates supplied private mail inputs, sends no mail and changes no provider resources. The required zero-outbound dry-run and separately started provider preflight are not yet built or proved; see OPERATIONS.md.",
-      "isolatedPrepare": "scripts/installer/isolated-prepare.mjs"
+      "effects": "Owner-account provision, migration, publication and health. Today pinned rer 0.2.77 dry-run combines local validation/build with credentialed read-only Cloudflare GETs for the account Workers subdomain and the Worker settings and secret names (three GETs for an existing Worker); refuses without credentials or a required secret neither held nor supplied, validates supplied private mail inputs, sends no mail and changes no provider resources. The required zero-outbound dry-run and separately started provider preflight are not yet built or proved; see OPERATIONS.md."
     },
     "export": {
       "argv": [

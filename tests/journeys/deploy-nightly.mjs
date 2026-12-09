@@ -9,14 +9,14 @@ import {run as rer} from '../helpers/rer-command.mjs'
 const scratch=name=>mkdtemp(join(tmpdir(),name))
 const checkout=fileURLToPath(new URL('../../',import.meta.url))
 
-test('a native owner whose mail provider has no key is told EMAIL_API_KEY by the real rer deploy: the dry run still completes offline and lists it, and a real deploy refuses before building',async()=>{
+test('a native owner whose mail provider has no key is told by the real rer deploy: the dry run still completes offline and lists EMAIL_API_KEY, and a real deploy refuses before building, naming MAIL_API_KEY',async()=>{
  const root=await scratch('h2h-native-mail-')
  try{
   // The real command and build, with every provider request refused and recorded. This un-set-up checkout holds the
   // seed's company defaults; rer's flag for deploying them on purpose (--allow-seed-defaults) keeps the mail check in view.
   const network=join(root,'network.mjs'),calls=join(root,'requests.txt')
   await writeFile(calls,'');await writeFile(network,`import {appendFileSync} from 'node:fs';globalThis.fetch=async()=>{appendFileSync(${JSON.stringify(calls)},'request\\n');throw Error('Deploy checks make no provider requests')}`)
-  const inputs={OWNER_EMAIL:'owner@dry-run.example.com',MAIL_PROVIDER:'direct',EMAIL_PROVIDER:'resend',EMAIL_FROM:'Support <support@dry-run.example.test>',EMAIL_API_KEY:'',CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(network).href}`].filter(Boolean).join(' ')}
+  const inputs={OWNER_EMAIL:'owner@dry-run.example.com',MAIL_PROVIDER:'resend',EMAIL_PROVIDER:'resend',EMAIL_FROM:'Support <synthetic-happytohelp-channel@thread.tacv>',EMAIL_API_KEY:'',CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(network).href}`].filter(Boolean).join(' ')}
   const noAuthority={...inputs,RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:undefined,GITHUB_ACTIONS:undefined}
   const isolated=(await rer(checkout,['deploy','--dry-run'],4,{env:noAuthority})).events.find(event=>event.event==='error')
   assert.equal(isolated.code,'safety_refusal')
@@ -26,8 +26,9 @@ test('a native owner whose mail provider has no key is told EMAIL_API_KEY by the
   const dry=(await rer(checkout,['deploy','--dry-run','--allow-seed-defaults'],0,{env:trusted})).events.at(-1)
   assert.deepEqual([dry.ok,dry.dryRun,dry.deployed,dry.providerChecked],[true,true,false,false])
   assert.match(dry.neededForRealDeploy.join('\n'),/\bEMAIL_API_KEY\b/)
-  const refused=(await rer(checkout,['deploy','--allow-seed-defaults'],3,{env:trusted})).events.find(event=>event.event==='error')
-  assert.match(refused.message,/\bEMAIL_API_KEY\b/)
+  // rer's own production-mail check refuses the real deploy, naming the provider key under Base's name.
+  const refused=(await rer(checkout,['deploy','--allow-seed-defaults'],4,{env:trusted})).events.find(event=>event.event==='error')
+  assert.match(refused.message,/\bMAIL_API_KEY\b/)
   assert.equal(await readFile(calls,'utf8'),'','neither door makes a provider request')
  }finally{await rm(root,{recursive:true,force:true})}
 })
@@ -37,6 +38,7 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
  const environment='mail-switch-'+process.pid,record=join(root,'.rer','deploy',environment+'.json')
  const held=join(fixture,'held.json'),inputs=join(fixture,'deploy.env'),loader=join(fixture,'loader.mjs')
  const ownerModule=import.meta.resolve('@runeditrun/rer/internal/modules/deploy-kit/owner-cli.mjs')
+ const mailInputsModule=import.meta.resolve('@runeditrun/rer/internal/modules/deploy-kit/mail-inputs.mjs')
  const accountId='0'.repeat(32)
  try{
   const {project}=JSON.parse(await readFile(join(root,'deploy.json'),'utf8'))
@@ -55,6 +57,7 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
   // The Cloudflare edge of rer's owner command: what the Worker holds, and secret changes to it. Nothing here builds or uploads.
   await writeFile(join(fixture,'owner.mjs'),`import {readFile,writeFile} from 'node:fs/promises'
  import {join} from 'node:path'
+ import {withMailInputs} from ${JSON.stringify(mailInputsModule)}
  export * from ${JSON.stringify(ownerModule+'?real')}
  const read=async path=>JSON.parse(await readFile(path,'utf8'))
  const record=${JSON.stringify(record)},held=${JSON.stringify(held)}
@@ -63,8 +66,8 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
   if(args[0]==='inspect'||args[0]==='address')return {origin,liveSecrets:Object.keys(worker.live),ownerClaim:state.ownerClaim}
   if(args[0]==='health')return {ok:true}
   if(args[0]!=='secret')throw Error('Unexpected operation at the owner command edge: '+args[0])
-  // rer adds Base's mail inputs to the declaration it holds in memory; a name the file omits is its own input.
-  const declaration=await read(join(cwd,args[args.indexOf('--declaration')+1]))
+  // As rer's owner command does: Base's mail inputs join the file's declaration, read under the names given.
+  const declaration=withMailInputs(await read(join(cwd,args[args.indexOf('--declaration')+1])),env)
   for(let index=1;index<args.length;index++){
    if(args[index]==='--set'){const name=args[++index],item=declaration.secrets.find(entry=>entry.binding===name);worker.live[name]=env[item?.environment??name]??''}
    else if(args[index]==='--unset')delete worker.live[args[++index]]
@@ -96,7 +99,7 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
   // Loopback mailboxes satisfy the deploy input format in this offline journey.
   const sender='support@127.0.0.1'
   const own={MAIL_MODE:'own',MAIL_PROVIDER:'sendgrid',EMAIL_PROVIDER:'sendgrid',EMAIL_FROM:sender,EMAIL_API_KEY:'fixture-sendgrid-2',MAIL_FROM:sender,MAIL_API_KEY:''}
-  const relay={MAIL_MODE:'rer',MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:sender,MAIL_RELAY_URL:'https://relay.example.invalid/api/managed-mail/send',MAIL_API_KEY:'fixture-relay',EMAIL_API_KEY:'fixture-unused-native'}
+  const relay={MAIL_MODE:'rer',MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:sender,MAIL_RELAY_URL:'https://relay.example.invalid/api/managed-mail/send',MAIL_API_KEY:'fixture-relay'}
   const onRelay=await switchTo(relay)
   assert.equal(onRelay.live.MAIL_API_KEY,'fixture-relay');assert.equal(onRelay.live.MAIL_PROVIDER,'rer')
   // Leaving the relay is the same one step, named by the owner: the provider's settings in, the relay's URL out.

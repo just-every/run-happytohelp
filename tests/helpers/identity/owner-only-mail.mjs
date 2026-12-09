@@ -4,7 +4,8 @@ import {sha,startApp} from '../../journeys/kit/app.mjs'
 // MAIL_RECIPIENTS=owner: the configured owner asks for a sign-in link on the public route and receives one
 // single-use link; a teammate's or a stranger's address gets nothing behind the identical answer, and every
 // other mail stays off. It holds for the owner's own provider and for the platform's owner-only relay
-// (MAIL_PROVIDER=rer). Only the provider's or relay's network edge is faked.
+// (MAIL_PROVIDER=rer), whose settings arrive as a Business sender gives them, without MAIL_RECIPIENTS: with no
+// assigned mailbox the Worker starts relay mail owner-only. Only the provider's or relay's network edge is faked.
 const linkToken=message=>new URLSearchParams(new URL(message.text.match(/https?:\/\/\S+/)[0]).hash.slice(1)).get('token')
 const owner='owner-own@example.test'
 const resend={
@@ -37,7 +38,7 @@ const relay={
 
 async function ownerOnlyMail(provider){
  const sent=[],seen=[];let calls=0
- const app=await startApp({bindings:{APP_ORIGIN:'https://app.example',MAIL_RECIPIENTS:'owner',OWNER_EMAIL:owner,...provider.bindings},outbound:request=>provider.answer(request,sent,++calls,seen)})
+ const app=await startApp({bindings:{APP_ORIGIN:'https://app.example',...(provider===relay?{}:{MAIL_RECIPIENTS:'owner'}),OWNER_EMAIL:owner,...provider.bindings},outbound:request=>provider.answer(request,sent,++calls,seen)})
  try{
   const identity=(path,body,headers)=>app.call('/api/identity'+path,{body,headers})
   const workspace=await app.seedWorkspace('own')

@@ -32,10 +32,9 @@ pnpm exec rer describe
 Reset erases the printed local inventory; export your data **before** resetting
 if you need it. Import requires an empty destination and retains native owners.
 Deploy requires explicit owner authorization and private account configuration.
-The hosted deploy needs a real `OWNER_EMAIL` and refuses a reserved address before it
-deploys anything: `owner@run-happytohelp.test`, any `example.com`, `example.net` or
-`example.org` address, and any address ending in `.test`, `.invalid`, `.localhost` or
-`.example`. After a new install, the first check is one test conversation: signed out,
+The hosted deploy needs a real `OWNER_EMAIL`: the owner claims the installation with
+that address, so a reserved one such as `owner@run-happytohelp.test` leaves nobody
+able to sign in. After a new install, the first check is one test conversation: signed out,
 open `/contact` on the installation's own address, send a message with an email
 address and confirm it appears in **Inbox**. An import is finished when its own row
 under **Your imports** on the Move in page reads `<file> — Complete`.

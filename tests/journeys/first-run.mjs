@@ -12,10 +12,7 @@ test('first content opens the installation help center and preserves the ownerâ€
 import '../helpers/first-run/company-offers.mjs'
 test('the contact shortcut on a published help host selects the same workspace as its help center',companyContactHostJourney)
 
-import {companyInstall,hostedProfile,hostedProfileOwnerConflict,hostedProfileLoopback} from '../helpers/first-run/company-install.mjs'
+import {companyInstall} from '../helpers/first-run/company-install.mjs'
 import {ownerClaimStatusJourney} from '../helpers/first-run/owner-claim-status.mjs'
 test('installation answers prepare customer chat and a signed Business agent can work before the native owner signs in',companyInstall)
 test('a signed Business grant reads the current native owner and import switch without a session',ownerClaimStatusJourney)
-test('a hosted declaration carries saved company answers only for the same owner',hostedProfile)
-test('a hosted declaration uses the actual owner binding to scope saved company answers',hostedProfileOwnerConflict)
-test('a hosted declaration does not inherit a local widget address',hostedProfileLoopback)

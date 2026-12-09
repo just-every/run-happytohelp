@@ -213,11 +213,12 @@ owner to reach **Inbox**. On the first deploy, pass the owner's display name wit
 hostname does not name your business: a `workers.dev` website defaults to
 **My workspace** regardless of owner email. An explicitly chosen native workspace
 name takes precedence; you can change it in Project settings.
-The hosted deploy needs a real `OWNER_EMAIL` and refuses a reserved address before
-it deploys anything: the local placeholder `owner@run-happytohelp.test`, any
-`example.com`, `example.net` or `example.org` address (so the `you@example.com` in
-this guide's setup commands is a placeholder to replace), and any address ending in
-`.test`, `.invalid`, `.localhost` or `.example`. None has a mailbox.
+The hosted deploy needs a real `OWNER_EMAIL`: the owner claims the installation with
+that address. A reserved one has no mailbox, so nobody could sign in with it: the
+local placeholder `owner@run-happytohelp.test`, any `example.com`, `example.net` or
+`example.org` address (the `you@example.com` in this guide's setup commands is a
+placeholder to replace), and any address ending in `.test`, `.invalid`, `.localhost`
+or `.example`.
 For a real deployment, supply `OWNER_EMAIL` privately in your environment or an
 owned 0600 `--env-file`. The local dry run can list missing production inputs
 without requiring them.

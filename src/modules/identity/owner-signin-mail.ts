@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {emailConfigured,sendEmail,type EmailInput} from '../integrations/email'
 import {ownerRelayMail,relayConfigured,sendRelayMail} from '../integrations/rer-relay-mail'
+import {ownerOnlyMail} from '../integrations/rer-mail-contract'
 
 /** MAIL_RECIPIENTS=owner: the installation sends one message, the owner's own sign-in link, and only to the
  * configured owner address (H2H_SETUP_OWNER_EMAIL, else OWNER_EMAIL). Every other mail stays off exactly as
@@ -11,7 +12,7 @@ const address=/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/
 
 /** The one address an owner-only installation may mail, or null when owner-only sign-in mail is unavailable. */
 export function ownerSigninAddress(env:Env){
- if(env.MAIL_RECIPIENTS!=='owner')return null
+ if(!ownerOnlyMail(env))return null
  const value=env.H2H_SETUP_OWNER_EMAIL||env.OWNER_EMAIL,owner=typeof value==='string'?value.trim().toLowerCase():''
  return address.test(owner)&&(ownerRelayMail(env)?relayConfigured(env):emailConfigured(transport(env)))?owner:null
 }

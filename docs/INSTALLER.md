@@ -388,16 +388,29 @@ The owner then signs in with `node scripts/hosted-signin.mjs`, described under
 Sign in without mail in Operations. Turning mail on later is one
 `rer deploy --set-secret` of the provider inputs, described in the email guide.
 
-A deploy that chooses nothing about mail (no `MAIL_MODE`, `MAIL_PROVIDER`,
-`EMAIL_*` or other mail input) does not stop. From a computer connected to a
-Business it takes Run Edit Run's owner-only relay: the deploy asks the Business for
-a sender, binds `MAIL_PROVIDER=rer` with `MAIL_RECIPIENTS=owner`, and sign-in links
-and owner alerts go to the Business owner's verified address only. Customer
-conversation mail stays off until a managed mailbox is provisioned (see [Reply to customers
-from a Business](email.md#reply-to-customers-from-a-business)). Later deploys
-keep that relay and the key the Worker holds. Without a connection, the deploy
-goes out with mail off as above and says so. A Worker that already holds mail
-someone chose is never switched: a deploy without those inputs is refused.
+A deploy that chooses nothing about mail (no `MAIL_PROVIDER` or other mail input)
+from a computer connected to a Business takes Run Edit Run's owner-only relay: rer's
+deploy asks the Business for a sender and binds `MAIL_PROVIDER=rer` with its sender
+settings and key. With no conversation mailbox assigned, the Worker starts that relay
+owner-only: sign-in links and owner alerts go to the Business owner's verified
+address only, and customer conversation mail stays off until a managed mailbox is
+provisioned (see [Reply to customers from a Business](email.md#reply-to-customers-from-a-business)).
+Without a connection, choose `MAIL_PROVIDER=none` or a provider: rer refuses a deploy
+that names no way to send sign-in mail. A Worker that already holds mail someone
+chose keeps it; rer refuses a deploy that would mix other mail beside it and names
+the `--set-secret` step that switches it.
+
+### Isolated deploy
+
+`rer deploy` from the checkout, with no `RER_DEPLOY_TRUST`, offers the isolated
+route: it prints the private deploy folder to make (the checkout's `deploy.json`,
+`rer-setup.json`, a `target.json` and a `settings.env`) and the commands that check
+and then run the deploy. The deploy hook is rer's own `ownerDeploy`, so the same
+declarations and settings serve an isolated and an operator-trusted deploy. The
+settings file chooses mail: `MAIL_PROVIDER=none`, a Business's relay sender
+(`MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL`, `MAIL_API_KEY`) or your own
+provider (`MAIL_PROVIDER=resend`, `sendgrid` or `cloudflare` with `MAIL_FROM` and
+`MAIL_API_KEY`). With mail off, the owner signs in with `rer signin`.
 
 ### Custom application origin
 
@@ -405,12 +418,11 @@ Attach your hostname to the deployed Worker in your Cloudflare account, then add
 `H2H_PUBLIC_ORIGIN=https://support.example.com` to the same private 0600 env file
 you use for `rer deploy --environment production --env-file <file>`. Supply an
 exact HTTPS origin with no trailing slash, credentials, path, query or fragment.
-Keep this input on every redeploy; omitting it selects the default workers.dev
-address again. Invalid input is refused before build or provider writes.
-
-The seed writes a private generated deploy declaration in `.rer`, using rer's
-supported `vars` declaration to set `APP_ORIGIN`. The tracked declaration and
-resource names stay the same. This origin governs sign-in, invitation and
+The Worker holds it as a setting and uses it in place of its workers.dev
+`APP_ORIGIN` when it starts; return to workers.dev with
+`rer deploy --environment production --unset-secret H2H_PUBLIC_ORIGIN`. A value
+that is not an exact HTTPS origin makes every request answer 503 naming the
+setting, so fix it and deploy again. Resource names stay the same. This origin governs sign-in, invitation and
 notification links, widget URLs, file links, help citations and OAuth callbacks.
 Register `https://support.example.com/api/management/github/callback` with your
 GitHub OAuth app if you enable that integration. Browser entry on workers.dev

@@ -8,8 +8,7 @@ import {developmentTarget,previewTarget} from '@runeditrun/rer/operator-installe
 import {installOperator} from '@runeditrun/rer/operator-install';
 import {selectLocalState} from '@runeditrun/rer/local/state';
 import {commandAdapter as createCommandAdapter} from '@runeditrun/rer/adapter';
-import {hostedDeploy} from './hosted-deploy.mjs';
-import {mailDeployPolicy} from './mail-deploy-policy.mjs';
+import {ownerDeploy} from '@runeditrun/rer/deploy';
 import {nativeSetupPath} from '../deployment/mail-declaration.mjs';
 import {localPortability} from '@runeditrun/rer/portability';
 import {localInputDefaults,localOwner,nativeOwner,prepareNativeLocal} from './native-local.mjs';
@@ -119,17 +118,18 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
  // The receipt names the Durable Object storage the archive carries (exported) or carried (restored).
  return {...result,durableObjects:snapshots.map(({namespace,className,records,digest})=>({namespace,className,records:Array.isArray(records)?records.length:records,digest}))};
 } ]));
-// Local setup keeps the entered-password hook; hosted deploy has no installer input.
+// Local setup keeps the entered-password hook (adapter.run); hosted deploy has no installer input.
 // Give rer its standard claim contract so it observes 303/409 and retires the token.
 const hostedLifecycle={...adapter,mailOffSignIn,hooks:{...adapter.hooks,owner:{path:'/auth/bootstrap',tokenKey:'H2H_SETUP_TOKEN',returnTo:'/conversations'}}};
+// Deploy is rer's own ownerDeploy, in operator-trusted and isolated mode alike. Mail, the owner-only relay and a
+// custom public origin are declared settings in deploy.json that the Worker applies at start (docs/INSTALLER.md).
 // A fresh local install binds localhost: passkeys need a domain name as their
 // relying party, and 127.0.0.1 cannot hold one. A saved origin keeps its host.
-export const commandAdapter=createCommandAdapter(adapter,{
+export const commandAdapter=createCommandAdapter(hostedLifecycle,{
  host:'localhost',
- deployPolicy:mailDeployPolicy,
  generatedOutputs:['.generated','migrations/core','delivery-artifact','management/integration/deployment-spec.json','management/integration/recipe.json','management/integration/managed-deploy.json',nativeSetupPath,'public/downloads','public/widget.js'],
  site:{entry:'src/site/pages.ts',config:'vite.site.config.ts',output:'.rer/site',declaration:'deploy-site.json'},
- product:model.product.name,dev,preview,signInPath:'/login',mailOffSignIn,devIdentity:{entry:'src/dev/server.ts',output:['dist','delivery-artifact'],emailLinkTest:'tests/first-run/cli-sign-in.mjs'},verify:['pnpm',['run','verify:app']],deploy:hostedDeploy('deploy.json',hostedLifecycle),
+ product:model.product.name,dev,preview,signInPath:'/login',mailOffSignIn,devIdentity:{entry:'src/dev/server.ts',output:['dist','delivery-artifact'],emailLinkTest:'tests/first-run/cli-sign-in.mjs'},verify:['pnpm',['run','verify:app']],deploy:ownerDeploy('deploy.json',hostedLifecycle),
  portability:{...portability,hostedExport:['node','scripts/installer/hosted-export.mjs']},
  setup:{get manifestFile(){return (process.env.MAIL_MODE==='rer'||!process.env.MAIL_MODE&&process.env.MAIL_PROVIDER==='rer')?'rer-setup.json':nativeSetupPath;}},browserModule:'scripts/installer/ui/seed.mjs',input:{names:{email:'OWNER_EMAIL',name:'OWNER_NAME'},defaults:localInputDefaults},
  localPrerequisites:async({vars})=>vars.H2H_LOCAL==='true'&&vars.EMAIL_PROVIDER==='development',

@@ -186,6 +186,11 @@
       "optional": true
     },
     {
+      "binding": "H2H_PUBLIC_ORIGIN",
+      "environment": "H2H_PUBLIC_ORIGIN",
+      "optional": true
+    },
+    {
       "binding": "MAIL_PROVIDER_API_KEY",
       "environment": "EMAIL_API_KEY",
       "optional": true
@@ -198,6 +203,11 @@
     {
       "binding": "MAIL_ACCOUNT_ID",
       "environment": "EMAIL_ACCOUNT_ID",
+      "optional": true
+    },
+    {
+      "binding": "MAIL_FROM",
+      "environment": "EMAIL_FROM",
       "optional": true
     },
     {

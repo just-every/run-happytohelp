@@ -1,4 +1,4 @@
-import {rerConfigured,rerMail} from './rer-mail-contract'
+import {ownerOnlyMail,rerConfigured,rerMail} from './rer-mail-contract'
 import type {Env} from '../../platform/env'
 import {demoMode} from '../../demo/mode'
 import {localMailOrigin} from '../../edition/local-mail/configuration'
@@ -8,9 +8,9 @@ import {mailgunConfiguration} from './mailgun-configuration.mjs'
 export type EmailProvider = 'resend'|'cloudflare'|'sendgrid'|'mailgun'|'rer'
 const providers:readonly EmailProvider[]=['resend','cloudflare','sendgrid','mailgun']
 
-/** An explicit installation choice wins over credentials saved for later. MAIL_RECIPIENTS=owner keeps every
+/** An explicit installation choice wins over credentials saved for later. Owner-only mail keeps every
  * mail off except the owner's own sign-in link. */
-export function emailExplicitlyOff(env:Env){return env.MAIL_RECIPIENTS==='owner'||env.MAIL_MODE==='off'||!env.MAIL_MODE&&['none','disabled','off'].includes(String(env.MAIL_PROVIDER||'').trim().toLowerCase())}
+export function emailExplicitlyOff(env:Env){return ownerOnlyMail(env)||env.MAIL_MODE==='off'||!env.MAIL_MODE&&['none','disabled','off'].includes(String(env.MAIL_PROVIDER||'').trim().toLowerCase())}
 /** The selected provider is explicit when supplied; the legacy default remains Resend. */
 export function selectedEmailProvider(env:Env):EmailProvider|null{
  if(emailExplicitlyOff(env))return null

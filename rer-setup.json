@@ -599,27 +599,25 @@
       "name": "MAIL_API_KEY",
       "label": "Private managed mail authority",
       "kind": "secret",
-      "required": true,
+      "required": false,
       "when": {
         "field": "MAIL_MODE",
         "equals": "rer"
       },
       "ownerVisible": false,
-      "input": "managed",
-      "generate": "hex"
+      "input": "managed"
     },
     {
       "name": "RER_MAIL_INGRESS_KEY",
       "label": "Private managed receiving authority",
       "kind": "secret",
-      "required": true,
+      "required": false,
       "when": {
         "field": "MAIL_MODE",
         "equals": "rer"
       },
       "ownerVisible": false,
-      "input": "managed",
-      "generate": "hex"
+      "input": "managed"
     }
   ],
   "steps": [

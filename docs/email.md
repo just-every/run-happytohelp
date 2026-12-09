@@ -11,12 +11,12 @@ Choose **Email off**, **Your email provider** or **Run Edit Run managed email** 
 | Choice | Selection bindings | Active provider bindings |
 | --- | --- | --- |
 | Off | Setup `MAIL_MODE=off`; deployed as `MAIL_MODE=off` and `MAIL_PROVIDER=none` (`MAIL_PROVIDER=disabled` is also accepted) | No sending credentials, sender or Mailgun signing key. Saved provider keys stay dormant. |
-| Own provider | `MAIL_MODE=own` (legacy `MAIL_PROVIDER=direct` remains accepted), plus `EMAIL_PROVIDER=resend`, `sendgrid`, `cloudflare` or `mailgun` | `EMAIL_FROM`; Resend/SendGrid: `EMAIL_API_KEY`; Cloudflare: `EMAIL_API_KEY` and `EMAIL_ACCOUNT_ID`; Mailgun: `MAILGUN_DOMAIN`, `MAILGUN_REGION`, `MAILGUN_SENDING_KEY`, and `MAILGUN_WEBHOOK_SIGNING_KEY` for receiving. |
+| Own provider | `MAIL_MODE=own` (legacy `MAIL_PROVIDER=direct` remains accepted), plus `EMAIL_PROVIDER=resend`, `sendgrid`, `cloudflare` or `mailgun`. A hosted deploy names the provider itself: `MAIL_PROVIDER=resend`, `sendgrid` or `cloudflare` | `EMAIL_FROM`; Resend/SendGrid: `EMAIL_API_KEY`; Cloudflare: `EMAIL_API_KEY` and `EMAIL_ACCOUNT_ID`; Mailgun: `MAILGUN_DOMAIN`, `MAILGUN_REGION`, `MAILGUN_SENDING_KEY`, and `MAILGUN_WEBHOOK_SIGNING_KEY` for receiving. |
 | RER | `MAIL_MODE=rer` | Platform-assigned `MAIL_FROM`, `MAIL_RELAY_URL`, `MAIL_API_KEY`, `H2H_RER_MAIL_VERSION`, `RER_MAILBOX_ID`, `RER_MAIL_ADDRESS`, `RER_MAIL_CONTROL_URL`, `RER_MAIL_INGRESS_KEY`. Own-provider keys stay dormant. |
 
 Native deployment also retains the existing `MAIL_API_KEY` and `MAIL_PROVIDER_API_KEY` aliases for Resend, SendGrid and Cloudflare, and `MAIL_ACCOUNT_ID` for Cloudflare. These aliases are withheld while Off. `INBOUND_EMAIL_TOKEN` may remain for other authenticated receiving paths; it grants no sending authority and the no-mail check explicitly permits it.
 
-Native Cloudflare setup calls its entered token `CLOUDFLARE_EMAIL_API_KEY`; deployment maps it to `EMAIL_API_KEY`. For Mailgun, `MAILGUN_REGION` is `us` or `eu`. `EMAIL_API_KEY_NAME=MAILGUN_SENDING_KEY` remains compatible; omitting it selects the same binding. Mailgun never uses `EMAIL_API_KEY` as its sending key.
+A hosted deploy is rer's own `rer deploy`, which checks the sender and key under Base's names, `MAIL_FROM` and `MAIL_API_KEY`. Either spelling works in the private `--env-file`: `EMAIL_FROM` is read as `MAIL_FROM` and `EMAIL_API_KEY` as `MAIL_API_KEY`, and a Worker given only the `MAIL_*` names takes them as its `EMAIL_*` settings when it starts. Native Cloudflare setup calls its entered token `CLOUDFLARE_EMAIL_API_KEY`; deployment maps it to `EMAIL_API_KEY`. For Mailgun, `MAILGUN_REGION` is `us` or `eu`. `EMAIL_API_KEY_NAME=MAILGUN_SENDING_KEY` remains compatible; omitting it selects the same binding. Mailgun never uses `EMAIL_API_KEY` as its sending key.
 
 ### Outbound email off
 
@@ -28,7 +28,7 @@ You can keep provider values in private local configuration or the platform's en
 
 Set `MAIL_RECIPIENTS=owner` together with your own provider (`MAIL_PROVIDER` of `resend`, `cloudflare`, `sendgrid` or `mailgun`, its key and a verified `EMAIL_FROM`) and the installation sends exactly one kind of message: the owner's own sign-in link, to the configured owner address (`H2H_SETUP_OWNER_EMAIL`, else `OWNER_EMAIL`) and nobody else. The owner opens **Email me a sign-in link** on the sign-in page, enters that address and receives a single-use link that expires after 15 minutes; an account with a second factor still proves it. Any other address, a teammate's included, gets no mail and the same answer. Everything else behaves exactly as **Outbound email off** above: password resets, invitations, notifications, replies and surveys send nothing. The default, `any`, keeps ordinary behaviour.
 
-On a Business with no mail provider of its own, `MAIL_PROVIDER=rer` with `MAIL_RECIPIENTS=owner` sends that same link through the platform's owner-only relay, with no DNS to set up. The platform assigns `MAIL_FROM`, `MAIL_RELAY_URL` (its `/api/managed-mail/send`) and the private `MAIL_API_KEY`. The relay accepts mail only to the Business owner's verified address, so the configured owner address must be that one. Conversation mail, the managed mailbox and every other message stay off, so use this on an installation without a managed conversation mailbox.
+On a Business with no mail provider of its own, `MAIL_PROVIDER=rer` sends that same link through the platform's owner-only relay, with no DNS to set up. The platform assigns `MAIL_FROM`, `MAIL_RELAY_URL` (its `/api/managed-mail/send`) and the private `MAIL_API_KEY`: the Business's `mail.sender` answer, which a deploy from a computer connected to the Business asks for itself, and which an isolated deploy takes as settings in its private settings file. Without the conversation mailbox the platform assigns (`RER_MAILBOX_ID`), the Worker starts relay mail owner-only, so `MAIL_RECIPIENTS=owner` may be given or left out. The relay accepts mail only to the Business owner's verified address, so the configured owner address must be that one. Conversation mail, the managed mailbox and every other message stay off, so use this on an installation without a managed conversation mailbox.
 
 For a native deployment, put `MAIL_PROVIDER` (for example `sendgrid`), `MAIL_RECIPIENTS=owner`, `EMAIL_FROM` and `EMAIL_API_KEY` in your private `--env-file` next to the owner and installation inputs you already keep there, and run a full deployment from its checkout:
 
@@ -46,7 +46,7 @@ The owner-only relay never mails a customer, so on it a reply shows **Email not 
 rer deploy --environment production --env-file <file>
 ```
 
-The deploy needs every setting and both keys. Nothing makes up a key: the deploy refuses, naming what is missing, unless the Worker already holds that key. A Worker that sent through the owner-only relay switches to the mailbox in the same command. The upload binds the mailbox settings while the relay keeps working, then one more version replaces the held relay sender, recipients mode and key with the mailbox's. Asking `mail.mailbox` again rotates both keys: put the new pair in the file and deploy again, and only the changed keys are replaced. A redeploy with unchanged values replaces nothing.
+The mailbox needs every setting and both keys. Nothing makes up a key. A Worker that already holds the owner-only relay's sender and key keeps them: rer refuses a plain deploy that would put the mailbox's beside them and names the one `rer deploy --set-secret` step that replaces them. Run that step with the same file. Asking `mail.mailbox` again rotates both keys: put the new pair in the file and run the same `--set-secret` step for `MAIL_API_KEY,RER_MAIL_INGRESS_KEY`. Until every mailbox setting is bound, **Settings → Email** shows conversation mail as not set up and replies are not sent.
 
 The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies its return route, **Settings → Email** shows the receiving route as not active and customer replies are not sent; the owner signs in with a password or `node scripts/hosted-signin.mjs` meanwhile. After qualification, use **Retry connection** or wait for the next route check. Replies an agent prepares keep the approvals the owner set: a reply waiting for approval sends nothing, and an approved reply is sent once.
 
@@ -54,11 +54,7 @@ The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies i
 
 Choose **Your email provider**, then **Mailgun**, and enter the verified sending domain, region, sender address and domain-scoped sending key. Enter the separate HTTP webhook signing key to receive Mailgun forwards; incoming Mailgun mail refuses without it. The Routes administration key is not a sending or signing key.
 
-For a native deployment, set `MAIL_MODE=own`, `EMAIL_PROVIDER=mailgun`, `EMAIL_FROM`, `MAILGUN_DOMAIN`, `MAILGUN_REGION`, `MAILGUN_SENDING_KEY` and, for receiving, `MAILGUN_WEBHOOK_SIGNING_KEY` in your private `--env-file`. Run a full deployment from its checkout:
-
-```sh
-rer deploy --environment production --env-file <file>
-```
+`rer deploy` (rer 0.2.209) checks sign-in mail only for Resend, SendGrid, Cloudflare and Run Edit Run's relay, so it refuses a deploy whose only provider is Mailgun. Until rer accepts Mailgun, deploy with one of those, or with `MAIL_PROVIDER=none`, and keep the Mailgun settings below for when it does: `MAIL_MODE=own`, `EMAIL_PROVIDER=mailgun`, `EMAIL_FROM`, `MAILGUN_DOMAIN`, `MAILGUN_REGION`, `MAILGUN_SENDING_KEY` and, for receiving, `MAILGUN_WEBHOOK_SIGNING_KEY`.
 
 For a platform installation, save the choice and fields in **Settings → App settings**, then use the normal owner Publish flow. Stored values do not establish which bindings the currently published Worker holds. Platform adoption and installed proof remain separate from this seed's declarations.
 
@@ -66,7 +62,7 @@ Resend, SendGrid and Cloudflare Email Sending use the inputs in the table above 
 
 ### Turn sending off again
 
-Choose **Email off** and publish. For native deployment, put `MAIL_PROVIDER=none` in your private file and run the full deploy command above. It removes existing mail credential bindings, including `MAILGUN_WEBHOOK_SIGNING_KEY`; keeping their values saved does not bind them. Repoint a live Mailgun route before switching off: refused forwards are retried for 8 hours and then dropped.
+Choose **Email off** and publish. For native deployment, put `MAIL_PROVIDER=none` in your private file and run the full deploy command above. The Worker then sends nothing and refuses Mailgun forwards, whatever mail credentials it still holds; remove a held credential with `rer deploy --environment production --unset-secret NAME`. Repoint a live Mailgun route before switching off: refused forwards are retried for 8 hours and then dropped.
 
 ### Stop Mailgun receiving
 
@@ -190,7 +186,7 @@ The installation owner registers an OAuth application for this installation. Use
 
 ### Installation settings
 
-The runtime reads `APP_ORIGIN` for its callback origin. On a native deployment, follow [Custom application origin](INSTALLER.md#custom-application-origin): attach your hostname and retain `H2H_PUBLIC_ORIGIN` in the private deployment env file. The deploy command writes `APP_ORIGIN` from it. If you use the default hosted workers.dev origin, register that actual HTTPS origin instead. Register the exact callback below, replacing `support.example.com` with your HappyToHelp host, without adding a trailing slash:
+The runtime reads `APP_ORIGIN` for its callback origin. On a native deployment, follow [Custom application origin](INSTALLER.md#custom-application-origin): attach your hostname and set `H2H_PUBLIC_ORIGIN` in the private deployment env file. The Worker uses it as `APP_ORIGIN` when it starts. If you use the default hosted workers.dev origin, register that actual HTTPS origin instead. Register the exact callback below, replacing `support.example.com` with your HappyToHelp host, without adding a trailing slash:
 
 | Provider | Installation inputs | Registered redirect URI |
 | --- | --- | --- |

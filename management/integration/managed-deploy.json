@@ -229,6 +229,31 @@
       "binding": "MAIL_RECIPIENTS",
       "environment": "MAIL_RECIPIENTS",
       "optional": true
+    },
+    {
+      "binding": "MAIL_MODE",
+      "environment": "MAIL_MODE",
+      "optional": true
+    },
+    {
+      "binding": "H2H_RER_MAIL_VERSION",
+      "environment": "H2H_RER_MAIL_VERSION",
+      "optional": true
+    },
+    {
+      "binding": "RER_MAILBOX_ID",
+      "environment": "RER_MAILBOX_ID",
+      "optional": true
+    },
+    {
+      "binding": "RER_MAIL_ADDRESS",
+      "environment": "RER_MAIL_ADDRESS",
+      "optional": true
+    },
+    {
+      "binding": "RER_MAIL_CONTROL_URL",
+      "environment": "RER_MAIL_CONTROL_URL",
+      "optional": true
     }
   ],
   "vars": {
@@ -237,6 +262,11 @@
   },
   "publicSettings": [
     "MAIL_PROVIDER",
-    "MAIL_RECIPIENTS"
+    "MAIL_RECIPIENTS",
+    "MAIL_MODE",
+    "H2H_RER_MAIL_VERSION",
+    "RER_MAILBOX_ID",
+    "RER_MAIL_ADDRESS",
+    "RER_MAIL_CONTROL_URL"
   ]
 }

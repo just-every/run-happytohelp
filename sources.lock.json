@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d9f5ecf567a0b093fe68302ba264174b1d7ff3f5ed3bbc12f0b281df12669033",
+      "sha256": "eeab21d7f4bc561660ddb992c0a3d90d02054ee0570096523d5c9b8f0f3a6c61",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1637,7 +1637,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "c504be12d618c1e075d36467b890f1dc41d4ec17be395a62462d937cff1a8865",
+      "sha256": "3c1967086199d922efacd52ece81b21d29f81a1d4327bd1a671e78ef51e784e9",
       "executable": false
     },
     "docs/ACCESSIBILITY-AUDIT-2026-09-30.md": {
@@ -2081,7 +2081,7 @@
       "executable": false
     },
     "management/integration/managed-deploy.json": {
-      "sha256": "ad0a0e0244c1c68dd48f55946240750dca18a9e69903fd93724cea86052426f9",
+      "sha256": "399807dd1a60cd8b20da6c052dbce83bb682f7a850292fe2b1c5835db0401f0c",
       "executable": false
     },
     "management/integration/native-setup.json": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "ec1fd6a4e8af190cae232cc5e7fb124e9bcf034c1100f52e60c37a4ad077f74a",
+      "sha256": "c1f8962326336dd58d1dc7cb34ed710947711e5ae2bb589026be64710d454ca1",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "8da89259378c6c2b389f0948100e2ab65e8ec900f89aa55c971983ac82d31bc3",
+      "sha256": "ce970c8d2e506ef9e659e716073afb2603130d7c3393d04556b101f713d31336",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "316e8173d5e941a21ec03140d545940a63c68546ea20e9f4969a4a65cf760ed3",
+      "sha256": "c03c921ab81338814bd0c046071f4ae8e26c95cc71a971fca5b4a390c22a9e46",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "18953ed4e0ebf65d5cf41da3e77d7192388126adf2012c235f7a3f6d243920ca",
+      "sha256": "c3981c65320af8f95a7461cfd8b758a45b032a09cc1806ab2466a1e8fedd99f2",
       "executable": false
     },
     "size-check.json": {

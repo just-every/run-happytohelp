@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.75 — 2026-12-09
+
+A support-draft poll no longer reads more of a workspace's history each time the installing agent asks for work. The poll's search for waiting requests started from every customer message the workspace has ever kept, so on a workspace with a long history it read rows in proportion to that history. It now starts from open tickets and reads their waiting set in one page, so what it reads follows the number of requests waiting for the team. On a synthetic workspace, a poll with 10 waiting requests and 1,000 solved ones read about 700 rows instead of 4,700, and a poll with 200 waiting requests read about 4,100 instead of 25,800. The support specialist's waiting-conversation search uses the same query.
+
+### Upgrading from 0.4.74
+
+Keep the same D1, R2, private deploy settings, owner-claim bindings and installer signer. Back up the installation before upgrading. Use the deployment instructions in [RELEASE.md](RELEASE.md). This upgrade adds no migration.
+
+### Returning to 0.4.74
+
+Pause draft work, reconcile any in-flight call, and restore the recorded 0.4.74 Worker with its original bindings. Check the existing drafts and delivery count before resuming.
+
 ## 0.4.74 — 2026-12-09
 
 The one-time sign-in command printed by `rer deploy` for a hosted installation with mail off now runs as printed. It selects the checkout’s sole app deployment and the sole owner across its live workspaces. If either choice is ambiguous, use `--environment` to name the deployment or `--email` or `--project` to select the sign-in account. Missing matches and blank selector values produce an error before a link is issued.

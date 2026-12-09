@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "e81e91a57605f698cf6e123a3a712874f0e948a43d89708ea3d4cb04b55ec638",
+      "sha256": "705d446efcf664527cdcfab1afa937c4fd8a6066235c6254146d04a0319d50fe",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0407c0b78c4b9635044405c6c7c6fee4fa61193c62608f9ce6a51b3b80e3e81a",
+      "sha256": "ec1fd6a4e8af190cae232cc5e7fb124e9bcf034c1100f52e60c37a4ad077f74a",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "138b3096f027af15bb80a0b66c400b3ea924915a62fe6515dc4ed518fd5e4fc3",
+      "sha256": "7802d1a8c6504a3038e009b25f31e28a1980a6ae76cdf155465458301cf569dd",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "623a6eed9e687299cc3be8d1146bd5e3c32b91c4ad347e99920433446b9d0ad5",
+      "sha256": "610f45996507d3cbbb4eba16a875fda9d5cb88ae383c85bfeaaacf31ae34037a",
       "executable": false
     },
     "rer-project.json": {
@@ -4529,7 +4529,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "344fe85218ae3298d79a662c2b9628e6da450aa7f8b781bfa9646300d4d3bbb7",
+      "sha256": "18953ed4e0ebf65d5cf41da3e77d7192388126adf2012c235f7a3f6d243920ca",
       "executable": false
     },
     "size-check.json": {
@@ -5885,7 +5885,7 @@
       "executable": false
     },
     "src/modules/conversations/draft-candidates.ts": {
-      "sha256": "cb36432fb699ffdee529a5f3d23d0de757a12d9d7fcc5fac8b6bdb462aa3c1a6",
+      "sha256": "2d464b9afad3d95123928c138c26f2404a81df7ac682aa157a732c0735cc5eaf",
       "executable": false
     },
     "src/modules/conversations/draft-clarification.ts": {
@@ -5965,7 +5965,7 @@
       "executable": false
     },
     "src/modules/conversations/specialist-candidates.ts": {
-      "sha256": "bcde3a6f33cd67e4c2ad0272f1132aaf39c40f4757f71984acb42625ac017a0c",
+      "sha256": "22c4bdc4fa25bfb6dfb8af5e74208a11e46f3d98bc74ffd46d02485f4c655aea",
       "executable": false
     },
     "src/modules/conversations/specialist-context.ts": {

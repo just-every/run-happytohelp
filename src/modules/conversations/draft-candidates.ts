@@ -9,6 +9,9 @@ import {readMacro} from '../macros/store'
 import {actionableRequest,draftReplySources,matchDraftReply,standaloneReply} from './draft-reply-match'
 import {clarificationFor,missingDetailSql} from './draft-clarification'
 
+/** Every page evaluates the whole waiting set before it sorts, so a poll costs one evaluation per page. */
+export const candidatePageSize=500
+
 export interface WaitingTicket {
  id:string
  contact_id:string
@@ -23,13 +26,15 @@ export interface WaitingTicket {
 
 // Workspace notices leave the current request unanswered. Look behind a
 // notice by message revision, then check who authored the resulting turn.
+// CROSS JOIN fixes the order: open tickets from the status-queue index, then their messages. Left free, SQLite
+// starts from every contact-authored message in the workspace and a poll reads its whole history.
 export const eligibleTicket=`FROM conversations c
- JOIN messages latest ON latest.id=c.last_message_id AND latest.project_id=c.project_id AND latest.conversation_id=c.id
- JOIN messages m ON m.id=CASE WHEN latest.actor_role='system' THEN (
+ CROSS JOIN messages latest ON latest.id=c.last_message_id AND latest.project_id=c.project_id AND latest.conversation_id=c.id
+ CROSS JOIN messages m ON m.id=CASE WHEN latest.actor_role='system' THEN (
   SELECT prior.id FROM messages prior WHERE prior.project_id=c.project_id AND prior.conversation_id=c.id
    AND prior.revision<latest.revision AND prior.actor_role<>'system' ORDER BY prior.revision DESC LIMIT 1
  ) ELSE latest.id END AND m.project_id=c.project_id AND m.conversation_id=c.id
- JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
+ CROSS JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
  WHERE c.project_id=?
  AND c.resolved_at IS NULL AND c.status_category IN ('new','open') AND ${writableConversationSql()}
  AND m.actor_role='contact' AND m.actor_id=ct.id AND c.requester_id=ct.id AND m.erased_at IS NULL AND length(trim(m.content))>0
@@ -66,7 +71,7 @@ async function compose(env:Env,actor:Actor,ticket:WaitingTicket,sources:Awaited<
 export async function* draftCandidates(env:Env,actor:Actor,guard?:SqlGuard,conversationId?:string){
  const target=conversationId===undefined?'':'AND c.id=?'
  const targetParams=conversationId===undefined?[]:[conversationId]
- const sources=await draftReplySources(env,actor),pageSize=32
+ const sources=await draftReplySources(env,actor),pageSize=candidatePageSize
  for(let offset=0;;offset+=pageSize){
   const tickets=await env.DB.prepare(`SELECT c.id,c.contact_id,c.brand_id,c.revision,c.ticket_version,c.last_message_id,m.id AS request_message_id,m.content,m.created_at
    ${eligibleTicket} ${target} ${guard?`AND EXISTS(${guard.sql})`:''}

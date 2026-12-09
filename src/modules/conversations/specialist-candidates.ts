@@ -1,7 +1,7 @@
 import type {Actor,Env} from '../../platform/env'
 import type {SqlGuard} from '../../platform/integration-authority'
 import {actionableRequest} from './draft-reply-match'
-import {eligibleTicket,type WaitingTicket} from './draft-candidates'
+import {candidatePageSize,eligibleTicket,type WaitingTicket} from './draft-candidates'
 
 /** The same waiting-on-the-team conditions as the fixed composer, without its
  * saved-reply or clarification match: the specialist writes the words itself.
@@ -9,7 +9,7 @@ import {eligibleTicket,type WaitingTicket} from './draft-candidates'
 export async function* specialistCandidates(env:Env,actor:Actor,guard?:SqlGuard,conversationId?:string){
  const target=conversationId===undefined?'':'AND c.id=?'
  const targetParams=conversationId===undefined?[]:[conversationId]
- const pageSize=32
+ const pageSize=candidatePageSize
  for(let offset=0;;offset+=pageSize){
   const tickets=await env.DB.prepare(`SELECT c.id,c.contact_id,c.brand_id,c.revision,c.ticket_version,c.last_message_id,m.id AS request_message_id,m.content,m.created_at
    ${eligibleTicket} ${target} ${guard?`AND EXISTS(${guard.sql})`:''}

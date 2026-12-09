@@ -57,12 +57,11 @@ export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:t
  }
 }
 export async function recordRerAcceptance(env:Env,input:Pick<EmailInput,'projectId'|'idempotencyKey'>,messageId:string){
- const match=/^message:([^:]+):notification(?::|$)/.exec(input.idempotencyKey)
  const row=await env.DB.prepare('SELECT conversation_id,project_id FROM rer_mail_commands WHERE command_id=?').bind(input.idempotencyKey).first<{conversation_id:string|null;project_id:string}>()
  await env.DB.batch([
   ...(row?[auditStatement(env.DB,{projectId:row.project_id,category:'integration',action:'managed_mail.send_accepted',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}},Date.now(),{sql:'EXISTS(SELECT 1 FROM rer_mail_commands WHERE command_id=? AND accepted_at IS NULL)',params:[input.idempotencyKey]})]:[]),
   env.DB.prepare('UPDATE rer_mailboxes SET last_outbound_at=?,updated_at=? WHERE project_id=?').bind(Date.now(),Date.now(),input.projectId??(await managedMailbox(env))?.project_id??null),
   env.DB.prepare('UPDATE rer_mail_commands SET message_id=?,accepted_at=? WHERE command_id=?').bind(messageId,Date.now(),input.idempotencyKey),
-  ...(row?.conversation_id?emailThreadingStatements(env,{projectId:row.project_id,conversationId:row.conversation_id,keys:[{kind:'message_id',value:messageId,source:'native',sourceRef:match?.[1]||input.idempotencyKey}],createdAt:Date.now()}):[]),
+  ...(row?.conversation_id?emailThreadingStatements(env,{projectId:row.project_id,conversationId:row.conversation_id,keys:[{kind:'message_id',value:messageId,source:'native',sourceRef:input.idempotencyKey}],createdAt:Date.now()}):[]),
  ])
 }

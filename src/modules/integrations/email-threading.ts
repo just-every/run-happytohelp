@@ -40,6 +40,17 @@ export async function resolveEmailThreadCandidates(env:Env,input:ThreadEvidence)
  const possiblePreMigrationReply=!candidates.length&&Boolean(importing||retainedImport)
  return {candidates,conversationIds,conflict:ambiguous||conversationIds.length>1,possiblePreMigrationReply}
 }
+/** The Message-ID a reply to this recipient threads under: the newest mail of the conversation they hold, either a
+ * copy delivered to them (its key's source is that delivery) or mail they wrote that this installation received.
+ * Copies sent to other participants, and identifiers a provider replaced, are never named to them. */
+export async function recipientThreadPrior(env:Env,input:{projectId:string;conversationId:string;messageId:string;recipient:string}){
+ return (await env.DB.prepare(`SELECT k.key_value FROM email_threading_keys k WHERE k.project_id=?1 AND k.conversation_id=?2 AND k.key_kind='message_id'
+  AND k.source_ref<>?3 AND substr(k.source_ref,1,length(?4))<>?4 AND (
+   EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id=k.source_ref AND d.project_id=k.project_id AND lower(d.recipient)=?5 AND d.state<>'failed')
+   OR EXISTS(SELECT 1 FROM inbound_emails ie JOIN messages m ON m.id=ie.message_id AND m.project_id=ie.project_id JOIN contacts ct ON ct.id=m.actor_id AND ct.project_id=m.project_id
+    WHERE ie.project_id=k.project_id AND ie.message_id=k.source_ref AND ie.id=k.key_value AND m.actor_role='contact' AND ?5 IN (lower(ct.email),lower(json_extract(ct.metadata_json,'$.provided_email')))))
+  ORDER BY k.created_at DESC LIMIT 1`).bind(input.projectId,input.conversationId,input.messageId,`message:${input.messageId}:`,input.recipient.toLowerCase()).first<{key_value:string}>())?.key_value
+}
 /** Include these in the same batch as the native message/notification claim. */
 export function emailThreadingStatements(env:Env,input:{projectId:string;conversationId:string;keys:readonly ThreadKey[];createdAt:number}){
  if(input.keys.length>300)throw new Error('Email threading key limit exceeded')

@@ -2,8 +2,9 @@ import {rerMail} from './rer-mail-contract'
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import type {EmailInput} from './email'
-import {emailThreadingStatements,nativeThreadSubject} from './email-threading'
+import {emailThreadingStatements,nativeThreadSubject,recipientThreadPrior} from './email-threading'
 import {recipientReplyAddress} from './email-reply-address'
+import {selectedEmailProvider} from './email-config'
 
 // Internal preparation metadata stays outside the serialized delivery identity.
 export const operatorTicketMessage=Symbol('operator ticket first message')
@@ -23,15 +24,18 @@ export async function prepareConversationEmail(env:Env,input:EmailInput):Promise
   WHERE m.id=? AND m.project_id=? AND m.erased_at IS NULL`).bind(match[1],input.projectId).first<any>()
  if(!row)return input
  const messageId=`<h2h.${await hashToken(input.idempotencyKey)}@happytohelp.invalid>`
- const prior=await env.DB.prepare("SELECT key_value FROM email_threading_keys WHERE project_id=? AND conversation_id=? AND key_kind='message_id' AND source_ref<>? ORDER BY created_at DESC LIMIT 1").bind(input.projectId,row.conversation_id,match[1]).first<{key_value:string}>()
  const primary=input.idempotencyKey===`message:${match[1]}:notification`
  const selectedMailbox=row.mailbox_id||row.conversation_mailbox||undefined,to=primary&&!row.source_kind&&row.to_address?row.to_address:input.to
- const mailbox=selectedMailbox?await env.DB.prepare("SELECT address FROM mailbox_connections WHERE id=? AND project_id=? AND status='connected'").bind(selectedMailbox,input.projectId).first<{address:string}>():null
+ const prior=await recipientThreadPrior(env,{projectId:input.projectId,conversationId:row.conversation_id,messageId:match[1],recipient:to})
+ const mailbox=selectedMailbox?await env.DB.prepare("SELECT address,provider FROM mailbox_connections WHERE id=? AND project_id=? AND status='connected'").bind(selectedMailbox,input.projectId).first<{address:string;provider:string}>():null
  const managed=rerMail(env)&&!selectedMailbox
+ // Cloudflare Email Sending replaces every Message-ID (email-provider.ts) and returns none, so one of ours carried
+ // there never reaches the customer: send none and record none, and the next reply still names the customer's mail.
+ const ownMessageId=!managed&&(Boolean(mailbox&&mailbox.provider!=='forwarding')||selectedEmailProvider(env)!=='cloudflare')
  const receiving=managed?await env.DB.prepare('SELECT inbound_address FROM email_settings WHERE project_id=? AND is_enabled=1').bind(input.projectId).first<{inbound_address:string}>():null
  const replyTo=mailbox?await recipientReplyAddress(env,mailbox.address,input.projectId,row.conversation_id,to):managed?await recipientReplyAddress(env,receiving?.inbound_address,input.projectId,row.conversation_id,to):input.replyTo
- const headers={...input.headers,...(!managed?{'Message-ID':messageId}:{}),...(prior?{'In-Reply-To':prior.key_value,References:prior.key_value}:{})}
- await env.DB.batch(emailThreadingStatements(env,{projectId:input.projectId,conversationId:row.conversation_id,keys:[...(!managed?[{kind:'message_id' as const,value:messageId,source:'native',sourceRef:match[1]}]:[]),{kind:'subject_token',value:`h2h:${row.conversation_id}`,source:'native',sourceRef:match[1]}],createdAt:Date.now()}))
+ const headers={...input.headers,...(ownMessageId?{'Message-ID':messageId}:{}),...(prior?{'In-Reply-To':prior,References:prior}:{})}
+ await env.DB.batch(emailThreadingStatements(env,{projectId:input.projectId,conversationId:row.conversation_id,keys:[...(ownMessageId?[{kind:'message_id' as const,value:messageId,source:'native',sourceRef:input.idempotencyKey}]:[]),{kind:'subject_token',value:`h2h:${row.conversation_id}`,source:'native',sourceRef:match[1]}],createdAt:Date.now()}))
  // Customer-authored fan-out keeps its generic subject: an arbitrary incoming
  // subject must not be propagated to unproven CC participants (R4's notices).
  // A subject edited after a Business reply committed did not receive approval.

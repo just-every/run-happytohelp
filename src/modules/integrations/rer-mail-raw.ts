@@ -22,9 +22,11 @@ export const privateRerMime=(env:Env,raw:Uint8Array,m:RerInboundMetadata)=>priva
  * bytes, including non-UTF8 MIME, and retain the exact original privately above. */
 export function redactedMime(raw:Uint8Array){
  const safe=Uint8Array.from(raw)
- for(let index=0;index+35<=safe.length;index++)if(safe[index]===43&&safe[index+1]===114&&safe[index+2]===46){
-  const token=safe.slice(index+3,index+35)
-  if(token.every(v=>v>=48&&v<=57||v>=97&&v<=102))safe.fill(120,index+3,index+35)
+ const hex=(v:number)=>v>=48&&v<=57||v>=97&&v<=102,base32=(v:number)=>v>=50&&v<=55||v>=97&&v<=122||v>=65&&v<=90
+ // Both reply token forms (reply-token.ts): 32 hex, or 16 base32 ending the local part.
+ for(let index=0;index+20<=safe.length;index++)if(safe[index]===43&&safe[index+1]===114&&safe[index+2]===46){
+  if(index+35<=safe.length&&safe.slice(index+3,index+35).every(hex))safe.fill(120,index+3,index+35)
+  else if(safe[index+19]===64&&safe.slice(index+3,index+19).every(base32))safe.fill(120,index+3,index+19)
  }
  return safe
 }

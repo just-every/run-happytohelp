@@ -9,7 +9,9 @@ export type AuthResults={authserv:string;results:AuthResult[]}
 
 // A quoted string or comment that holds a separator, a quote or a quoted pair is
 // how sender text would reshape the header; honest provider verdicts never need one.
-const STRUCTURAL=/[;()"\\=\s]/
+// `=` is not one: Cloudflare quotes a VERP MAIL FROM (smtp.mailfrom="bounces+id-a=b.com@em.x"),
+// and with no whitespace or `;` a quoted `=` stays inside its own property value.
+const STRUCTURAL=/[;()"\\\s]/
 /** Top-level `;`-separated segments with comments read as whitespace, or null when
  * the quoting or comments are unbalanced or ambiguous. */
 function segments(value:string):string[]|null{

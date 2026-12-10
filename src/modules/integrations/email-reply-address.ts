@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {emailAddress,mailbox} from './inbound-routing'
 import {receivingState} from './inbound-capability'
+import {replySubaddress,replyToken} from './reply-token'
 
 /** The conversation's contact or a participant holding the recipient's address (as its email or preferred address).
  * Both arms read those contacts by key, so the grant reads the thread's own people, not the workspace's contacts. */
@@ -16,10 +17,8 @@ export async function previewReplyAddress(env:Env,address:unknown,projectId:stri
  const route=await receivingState(env,base)
  if(requireKnownRoute&&route.reason==='dns_unknown')throw new Error('The reply route could not be verified')
  if(!route.ready)return undefined
- const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
- const signature=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(JSON.stringify(['reply-v1',projectId,conversationId,email])))
- const token=Array.from(new Uint8Array(signature)).map(byte=>byte.toString(16).padStart(2,'0')).join('').slice(0,32)
- return {address:`${base.slice(0,base.indexOf('@'))}+r.${token}@${base.slice(base.indexOf('@')+1)}`,token,email}
+ const token=await replyToken(secret,['reply-v1',projectId,conversationId,email],base)
+ return {address:replySubaddress(base,token),token,email}
 }
 
 export async function recipientReplyAddress(env:Env,address:unknown,projectId:string,conversationId:string,recipient:string,allowUnscoped=false){

@@ -3,6 +3,7 @@ import {consumeTicketContinuation} from './modules/tickets/continuation'
 import type {Env,Job,LegacyCleanupJob} from './platform/env'
 import {boundedDatabase,queueStatements} from './platform/d1-budget'
 import {consumeJob} from './jobs'
+import {errorReason} from './platform/error-reason'
 import {withWorkflowInvocation} from './modules/workflows/invocation'
 export async function consumeQueue(batch:MessageBatch<Job|LegacyCleanupJob>,env:Env){
  const budget=boundedDatabase(env.DB,queueStatements.limit,queueStatements.reserve)
@@ -17,7 +18,7 @@ export async function consumeQueue(batch:MessageBatch<Job|LegacyCleanupJob>,env:
    const jobEnv=job.type==='knowledge.upgrade'?env:knowledgeWriteEnvironment(env,()=>({projectId:job.projectId}))
    if(!await consumeTicketContinuation(job,jobEnv))await consumeJob(job,jobEnv)
    message.ack()
-  }catch{console.error('Persisted job handler failed',job.type,job.id);message.retry()}
+  }catch(error){console.error('Persisted job handler failed',job.type,job.id,errorReason(error));message.retry()}
  }
  return budget.metrics
 }

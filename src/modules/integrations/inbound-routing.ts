@@ -1,6 +1,8 @@
+import {replyTokenPattern} from './reply-token'
 const mailboxPattern=/^([^@\s]+)@([^@\s]+)$/
 const addressPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const conversationPattern=/^[A-Za-z0-9_-]{1,200}$/
+const replyTokenSuffix=new RegExp(`^r\\.${replyTokenPattern}$`)
 
 export function emailAddress(value:unknown):string|null{
  if(typeof value!=='string'||/[\r\n\0]/.test(value))return null
@@ -17,7 +19,7 @@ export function inboundTarget(value:unknown):{mailbox:string;conversationId:stri
  const plus=match[1].lastIndexOf('+')
  if(plus<1){const base=mailbox(address);return base?{mailbox:base,conversationId:null}:null}
  const local=match[1].slice(0,plus),conversationId=match[1].slice(plus+1)
- if(/^r\.[a-f0-9]{32}$/.test(conversationId)&&mailbox(`${local}@${match[2]}`))return {mailbox:`${local}@${match[2]}`,conversationId:null,replyToken:conversationId.slice(2)}
+ if(replyTokenSuffix.test(conversationId)&&mailbox(`${local}@${match[2]}`))return {mailbox:`${local}@${match[2]}`,conversationId:null,replyToken:conversationId.slice(2)}
  if(!conversationPattern.test(conversationId)||!mailbox(`${local}@${match[2]}`))return null
  return {mailbox:`${local}@${match[2]}`,conversationId}
 }

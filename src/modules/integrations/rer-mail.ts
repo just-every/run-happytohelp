@@ -5,6 +5,8 @@ import {hashToken} from '../../platform/auth'
 import {mailService,mailJson,managedMailbox,maxMailBytes,managedMailAddress} from './rer-mail-contract'
 import {emailThreadingStatements,messageIds} from './email-threading'
 import {auditStatement} from '../audit/record'
+import {isReplySubaddress} from './reply-token'
+import {inboundTarget} from './inbound-routing'
 import {rerMailHeld,authorityUnavailable,rerMailCredentialRefused} from './rer-mail-hold'
 
 export class RerMailFailure extends Error {
@@ -12,7 +14,6 @@ export class RerMailFailure extends Error {
  constructor(state:'failed'|'uncertain'|'held',message:string){super(message);this.state=state}
 }
 const header=(input:EmailInput,name:string)=>Object.entries(input.headers||{}).find(([key])=>key.toLowerCase()===name)?.[1]
-function replyAllowed(base:string,reply:string){const [local,domain]=base.split('@'),suffix=reply.slice(local.length);return reply===base||reply.startsWith(local)&&new RegExp('^\\+r\\.[a-f0-9]{32}@'+domain.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$').test(suffix)}
 function attachments(input:EmailInput){
  let encoded=0
  return input.attachments?.map(file=>{
@@ -28,13 +29,13 @@ function attachments(input:EmailInput){
 export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:typeof fetch=notificationFetch){
  const mailbox=await managedMailbox(env,input.projectId)
  if(!mailbox?.mailbox_id||!mailbox.address||mailbox.state!=='active')throw new RerMailFailure('failed','Managed mailbox is not active')
- if(input.replyTo&&(!mailbox.route_active||!replyAllowed(mailbox.address,input.replyTo)))throw new RerMailFailure('failed','Managed reply routing is not active for this address')
+ if(input.replyTo&&(!mailbox.route_active||!isReplySubaddress(mailbox.address,input.replyTo)))throw new RerMailFailure('failed','Managed reply routing is not active for this address')
  if(/^(?:message:|transcript:)/.test(input.idempotencyKey)&&(!input.replyTo||!mailbox.route_active))throw new RerMailFailure('failed','Customer email requires active reply routing')
  if(input.text.length>1024*1024||(input.html?.length||0)>1024*1024)throw new RerMailFailure('failed','Email content exceeds the managed service limit')
  const payload={mailboxId:mailbox.mailbox_id,messageKey:await hashToken(input.idempotencyKey),to:[input.to],...(input.cc?.length?{cc:input.cc}:{}),...(input.bcc?.length?{bcc:input.bcc}:{}),subject:input.subject.slice(0,200),text:input.text,...(input.html?{html:input.html}:{}),...(input.replyTo?{replyTo:input.replyTo}:{}),...(header(input,'in-reply-to')?{inReplyTo:header(input,'in-reply-to')}:{}),...(header(input,'references')?{references:header(input,'references')}:{}),...(input.attachments?.length?{attachments:attachments(input)}:{}),...(header(input,'auto-submitted')||header(input,'x-auto-response-suppress')?{autoResponseSuppress:true}:{})}
  const body=JSON.stringify(payload)
  if(new TextEncoder().encode(body).length>maxMailBytes)throw new RerMailFailure('failed','Email content exceeds the total size limit')
- const match=/^message:([^:]+):notification(?::|$)/.exec(input.idempotencyKey),replyToken=input.replyTo?.match(/\+r\.([a-f0-9]{32})@/)?.[1]
+ const match=/^message:([^:]+):notification(?::|$)/.exec(input.idempotencyKey),replyToken=input.replyTo?inboundTarget(input.replyTo)?.replyToken:undefined
  const thread=match?await env.DB.prepare('SELECT conversation_id FROM messages WHERE id=? AND project_id=?').bind(match[1],mailbox.project_id).first<{conversation_id:string}>():replyToken?await env.DB.prepare('SELECT conversation_id FROM email_reply_grants WHERE project_id=? AND token_hash=?').bind(mailbox.project_id,await hashToken(replyToken)).first<{conversation_id:string}>():null
  await env.DB.batch([
   auditStatement(env.DB,{projectId:mailbox.project_id,category:'integration',action:'managed_mail.send_started',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}},Date.now(),{sql:'NOT EXISTS(SELECT 1 FROM rer_mail_commands WHERE command_id=?)',params:[input.idempotencyKey]}),

@@ -10,7 +10,7 @@ export async function managedInstallation(name='a',{edge=managedEdge(),bindings=
  return {app,edge,assigned,owner,settings,close:()=>app.close(),ingress:(raw,metadata={},overrides={})=>app.call(inboundPath,ingressOptions(assigned,raw,{workspaceId:owner.projectId,...metadata},overrides))}
 }
 export async function rerMailJourney(){
- const edge=managedEdge(),add=edge.add;edge.add=name=>{const bindings=add(name),address='hth-Synthetic-Case-8@Mail.Example.Test';bindings.MAIL_FROM=bindings.RER_MAIL_ADDRESS=address;edge.installations.get(bindings.MAIL_API_KEY).allocations.get('default').address=address;return bindings}
+ const edge=managedEdge(),add=edge.add;edge.add=name=>{const bindings=add(name),address='hth-Synthetic-Case-Quillbay1-0123456789ABCDEF@Mail.Example.Test';bindings.MAIL_FROM=bindings.RER_MAIL_ADDRESS=address;edge.installations.get(bindings.MAIL_API_KEY).allocations.get('default').address=address;return bindings}
  const i=await managedInstallation('a',{edge}),{app,owner,assigned}=i
  try{
   const state=await i.settings();assert.equal(state.managed.routeActive,true);assert.equal(state.managed.observed,false)
@@ -42,7 +42,7 @@ export async function rerMailJourney(){
   }
   const first=await reply('synthetic-managed-reply')
   const outgoing=edge.sends.find(row=>row.payload.text.includes('Here is your order update.'));assert.ok(outgoing)
-  assert.deepEqual(outgoing.payload.to,['customer@example.test']);assert.deepEqual(outgoing.payload.cc,['copy@example.test']);assert.deepEqual(outgoing.payload.bcc,['private-copy@example.test']);assert.match(outgoing.payload.replyTo,/\+r\.[a-f0-9]{32}@mail\.example\.test$/)
+  assert.deepEqual(outgoing.payload.to,['customer@example.test']);assert.deepEqual(outgoing.payload.cc,['copy@example.test']);assert.deepEqual(outgoing.payload.bcc,['private-copy@example.test']);assert.match(outgoing.payload.replyTo,/^hth-synthetic-case-quillbay1-0123456789abcdef\+r\.[a-z2-7]{16}@mail\.example\.test$/,'a platform mailbox with a 45-character local part gets a reply address within 64')
   assert.equal(outgoing.payload.attachments[0].content,Buffer.from('synthetic attachment').toString('base64'))
   assert.ok(outgoing.payload.inReplyTo.includes('synthetic-message-1'))
   const delivery=await app.first('SELECT * FROM email_deliveries WHERE id=?',`message:${first.id}:notification`);assert.equal(delivery.state,'sent');assert.match(delivery.provider_id,/@mail\.example\.test>$/)

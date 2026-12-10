@@ -8,15 +8,14 @@ import {renderConversationEmail} from '../integrations/email-content'
 import {sendEmail} from '../integrations/email'
 import {receivingState} from '../integrations/inbound-capability'
 import {mailbox} from '../integrations/inbound-routing'
+import {replySubaddress,replyToken} from '../integrations/reply-token'
 import {writableConversationSql} from './merge-read'
 import {publishConversationAction} from './activity'
 
-export async function partnerReplyToken(env:Env,id:string,recipient:string){
+export async function partnerReplyToken(env:Env,id:string,recipient:string,mailbox:string){
  const secret=env.INBOUND_EMAIL_TOKEN
  if(typeof secret!=='string'||!secret)throw new HTTPException(503,{message:'Reply email is not configured'})
- const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign'])
- const bytes=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(JSON.stringify(['partner-v1',id,recipient])))
- return Array.from(new Uint8Array(bytes)).map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,32)
+ return replyToken(secret,['partner-v1',id,recipient],mailbox)
 }
 async function selected(env:Env,projectId:string,id:string,input:any){
  if(!Array.isArray(input.message_ids)||input.message_ids.length<1||input.message_ids.length>50||input.message_ids.some((n:unknown)=>typeof n!=='string'))throw new HTTPException(400,{message:'Select between 1 and 50 customer-visible messages'})
@@ -43,13 +42,13 @@ export async function forwardToPartner(env:Env,actor:Actor,conversation:any,inpu
  if(existing){if(existing.intent_hash!==intent)throw new HTTPException(409,{message:'Forward command identity conflict'});return {id:existing.id,state:existing.state,duplicate:true}}
  const settings=await env.DB.prepare('SELECT inbound_address FROM email_settings WHERE project_id=? AND is_enabled=1').bind(actor.projectId).first<{inbound_address:string}>(),base=mailbox(settings?.inbound_address)
  if(!base||!(await receivingState(env,base)).ready)throw new HTTPException(503,{message:'A receiving mailbox is required for partner replies'})
- const id=crypto.randomUUID(),token=await partnerReplyToken(env,id,recipient),digest=await hashToken(token),rendered=await renderConversationEmail(env,{projectId:actor.projectId,conversationId:conversation.id,messages})
+ const id=crypto.randomUUID(),token=await partnerReplyToken(env,id,recipient,base),digest=await hashToken(token),rendered=await renderConversationEmail(env,{projectId:actor.projectId,conversationId:conversation.id,messages})
  if(rendered.omitted.length)throw new HTTPException(409,{message:'A selected attachment cannot be forwarded. Select messages whose attachments are available and within the email limit.'})
  const text=[note,rendered.text,'Replies are private to the support team.'].filter(Boolean).join('\n\n'),now=Date.now()
  const r=await env.DB.prepare(`INSERT INTO partner_forwards(id,project_id,conversation_id,actor_id,command_key,intent_hash,recipient,subject,content,message_ids_json,grant_hash,created_at)
  SELECT ?,c.project_id,c.id,?,?,?,?,?,?,?,?,? FROM conversations c WHERE c.id=? AND c.project_id=? AND c.ticket_version=? AND ${availableTicketSql()} AND ${writableConversationSql()} AND EXISTS(${guard.sql})`).bind(id,actor.id,command,intent,recipient,subject,text,JSON.stringify(ids),digest,now,conversation.id,actor.projectId,input.expected_version,...guard.params).run()
  if(!r.meta.changes)throw new HTTPException(409,{message:'Ticket or sending authority changed. Preview again.'})
- const replyTo=`${base.slice(0,base.indexOf('@'))}+r.${token}@${base.slice(base.indexOf('@')+1)}`
+ const replyTo=replySubaddress(base,token)
  // The durable prepared row is a send claim. A crash never automatically replays it.
  await env.DB.prepare("UPDATE partner_forwards SET state='sending' WHERE id=?").bind(id).run()
  try{

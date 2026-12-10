@@ -4,6 +4,7 @@ import {notificationContactsSql} from './modules/integrations/notification-conta
 import {applyMessageEffects} from './message-effects'
 import {openRerMailHold} from './modules/integrations/rer-mail-hold'
 import {publishResolution} from './modules/outcomes/state'
+import {errorReason} from './platform/error-reason'
 const RETRY_MS=60*60*1000
 const minimumEffectStatements=120
 const liveProject="EXISTS(SELECT 1 FROM projects p WHERE p.id=o.project_id) AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=o.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)"
@@ -24,7 +25,7 @@ async function effects(env:Env,projectId:string,message:Message,visitorChat=fals
  // gets its first ordered workflow pass before notifications and delivery.
  try{await applyMessageEffects(env,message,actor,undefined,{workflow:visitorChat})}catch(error){
   if(error instanceof CronDeferred||error instanceof Error&&error.message==='WORKER_D1_STATEMENT_LIMIT'||Date.now()-Number(message.created_at)<=RETRY_MS)throw error
-  console.error('Message follow-up abandoned',message.id)
+  console.error('Message follow-up abandoned',message.id,errorReason(error))
  }
 }
 async function complete(env:Env,projectId:string,conversationId:string,done:Message[]){
@@ -54,7 +55,7 @@ export async function dispatchOutbox(env:Env){
    // Operator-created first messages recover in their own queue invocations,
    // including lost notice enqueues. Cron must not execute sibling sends inline.
    if(message.queue_only){queued.push(message);continue}
-   try{await effects(env,row.project_id,message);done.push(message)}catch(error){if(!(error instanceof CronDeferred))console.error('Message follow-up pending',message.id);queued.push(message)}
+   try{await effects(env,row.project_id,message);done.push(message)}catch(error){if(!(error instanceof CronDeferred))console.error('Message follow-up pending',message.id,errorReason(error));queued.push(message)}
   }
   try{if(!await complete(env,row.project_id,row.conversation_id,done))queued.push(...done)}catch{queued.push(...done);console.error('Outbox completion pending')}
   if(queued.length)try{await env.JOBS.sendBatch(queued.map(message=>({body:job(row.project_id,message)})))}catch{console.error('Outbox queue dispatch pending')}

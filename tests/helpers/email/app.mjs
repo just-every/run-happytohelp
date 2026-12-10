@@ -50,9 +50,10 @@ export async function mailApp({bindings={},projectId='p',inbound='inbound@exampl
 
 export const message=({id,to,from='Customer <customer@example.com>',subject='Question about my order',headers='',text='Hello',type='text/plain',authenticated=true})=>{
  // The network fixture supplies the receiving provider's own top verdict. Cases
- // about absent/forged authentication opt out or carry their explicit verdict.
+ // about absent/forged authentication opt out or carry their explicit verdict. Cloudflare
+ // quotes a VERP MAIL FROM, so the default verdict carries one.
  const domain=from.match(/@([a-z0-9.-]+)/i)?.[1]
- const auth=authenticated&&domain&&!/Authentication-Results:/i.test(headers)?`Authentication-Results: mx.cloudflare.net; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}\r\n`:''
+ const auth=authenticated&&domain&&!/Authentication-Results:/i.test(headers)?`Authentication-Results: mx.cloudflare.net; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}; spf=pass smtp.mailfrom="bounces+id-a=${domain}@em.${domain}"\r\n`:''
  return `From: ${from}\r\nTo: ${to}\r\nSubject: ${subject}\r\nMessage-ID: <${id}>\r\n${auth}${headers}MIME-Version: 1.0\r\nContent-Type: ${type}\r\n\r\n${text}`
 }
 

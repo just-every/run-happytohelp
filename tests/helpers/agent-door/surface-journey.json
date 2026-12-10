@@ -209,6 +209,36 @@
       }
     },
     {
+      "id": "status",
+      "tool": "happytohelp.conversations.status",
+      "args": {
+        "id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
+        },
+        "version": {
+          "$from": "update",
+          "pointer": "/ticket/ticket_version"
+        },
+        "status_id": "pending"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
+        }
+      }
+    },
+    {
       "id": "operation",
       "tool": "happytohelp.operations.read",
       "args": {

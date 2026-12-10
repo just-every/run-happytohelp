@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { auditRows } from './audit-rows.mjs';
+import { readEvents } from './event-witness.mjs';
 import { classIds, errorCode } from './protocol.mjs';
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -14,9 +15,7 @@ export const tombstone = value => object(value) && Object.keys(value).sort().joi
 export async function beforeDestruction(c, name) {
  if (!c.document || c.adoptedPolicy?.paused || !c.surface.tools.find(tool => tool.name === name)?.classes.includes('destructive')) return;
  if (c.surface.tools.some(tool => tool.name === `${c.surface.seed}.events.list`)) {
-  const events = await c.tool(`${c.surface.seed}.events.list`, { limit: 200 });
-  if (!Array.isArray(events.result?.structuredContent?.events)) throw new Error('Pre-erasure events must be readable');
-  (c.effectEvents ??= []).push(...events.result.structuredContent.events);
+  (c.effectEvents ??= []).push(...(await readEvents(c)).events);
  }
  const snapshot = await auditRows(c), reviews = await c.personJson('/agents/api/reviews');
  if (!Array.isArray(reviews.reviews) || snapshot.differs !== 0) throw new Error('Pre-erasure audit or review evidence is invalid');

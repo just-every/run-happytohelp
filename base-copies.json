@@ -5627,7 +5627,16 @@
       },
       "originFiles": [
         "modules/agent-door/ADOPTING.md"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/ADOPTING.md": "ed9a3aab262bb8b073e37b5402bf7708310c2251"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/ADOPTING.md": {
+          "sha256": "8fd06affb862b5990db8288331e536a88d19bcdf563abe08620ab503a8843e27",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/adoption",
@@ -5923,7 +5932,31 @@
         "modules/agent-door/conformance/tool-name.mjs",
         "modules/agent-door/conformance/unpair.mjs",
         "modules/agent-door/conformance/webhooks.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/conformance/event-witness.mjs": "562a3a18daa3b47a032aa0397a824fcacea5bb0a",
+        "src/vendor/agent-base/modules/agent-door/conformance/audit.mjs": "562a3a18daa3b47a032aa0397a824fcacea5bb0a",
+        "src/vendor/agent-base/modules/agent-door/conformance/erasure.mjs": "562a3a18daa3b47a032aa0397a824fcacea5bb0a",
+        "src/vendor/agent-base/modules/agent-door/conformance/journey.mjs": "562a3a18daa3b47a032aa0397a824fcacea5bb0a"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/conformance/event-witness.mjs": {
+          "sha256": "1faf0b69a7daf2a0167d39aeb04bd1d12f7ab8f942f413894b704521cd05bf4c",
+          "mode": "100644"
+        },
+        "src/vendor/agent-base/modules/agent-door/conformance/audit.mjs": {
+          "sha256": "739b23653d2d34f80083308db1a386b18bbeadbc78863bd22c2c15fa92569036",
+          "mode": "100644"
+        },
+        "src/vendor/agent-base/modules/agent-door/conformance/erasure.mjs": {
+          "sha256": "25c5ffa3c07bc0dbcb82b50f1eaed4cfb4d8b07a19039ad42578806a932965c9",
+          "mode": "100644"
+        },
+        "src/vendor/agent-base/modules/agent-door/conformance/journey.mjs": {
+          "sha256": "5f4913f14c262e4b86d3137b57655b963c93f47e4ad23a5fbbfa038a9641233e",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/continuation-audit.ts",
@@ -6068,9 +6101,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/events.ts",
       "originPath": "modules/agent-door/events.ts",
-      "revision": "ed9a3aab262bb8b073e37b5402bf7708310c2251",
+      "revision": "a9eb7c200b1031e1cc4d35d49ac7acf0e8f7de99",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/events.ts": "0618fd09fdb05ba490b5623c59f7afceb6ddc45a16eff9283b6bc0563efb93e4"
+        "src/vendor/agent-base/modules/agent-door/events.ts": "006e23423817bbba63d1a4d3365504796bdc4681bfa59eb0a108781c61cb679a"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/events.ts": "100644"

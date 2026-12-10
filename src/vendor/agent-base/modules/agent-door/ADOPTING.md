@@ -763,8 +763,16 @@ Retained event replay, listing and subscription delivery re-read each event's
 current native resource with `ResourceDefinition.read`. A sponsor, actor or
 Business role cannot override that reader's refusal or null result. Readers
 must authorize on every call, including after grants narrow. Unknown resources
-and refused reads produce no event, notification or new cursor. Base approval
-resources use their current approval reader rules.
+and refused reads produce no event or notification. Base approval resources use
+their current approval reader rules.
+
+One `events.list` call spends a bounded number of D1 statements on these reads
+and leaves room in the request for the door's own admission and audit, so it
+can return fewer events than `limit`, or none. Its `cursor` is a checkpoint
+after the last event whose visibility it decided, shown or not: the caller
+passes it as `after` and reads on until a call returns no events and the same
+cursor. A cursor that moves without events shows only that the log moved on,
+never which record, type or content it passed.
 
 Tool names use `<seed>.<segment>(.<segment>)*`: each segment is lowercase
 `[a-z][a-z0-9_]*`. The existing seed-id grammar allows hyphens in the seed

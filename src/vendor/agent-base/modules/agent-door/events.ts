@@ -35,27 +35,47 @@ export async function eventVisible(rt: Runtime, principal: Principal, event: Age
   if (event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return !!businessRole(rt.options.people, person)
   return false
 }
+// A Worker request may run 1,000 D1 statements. Deciding whether the caller may see an event can
+// read the record, so one call spends at most CHECK_BUDGET statements on those checks and reads at
+// most SCAN_ROWS rows, leaving the rest for the door's own admission and audit. A record read is
+// counted at RECORD_CHECK, the dearest a seed's read is measured at; Base's own approval and review
+// checks at BASE_CHECK; policy events and tombstones cost nothing. A record is checked once a call.
+const CHECK_BUDGET = 600, SCAN_ROWS = 2000, PAGE_ROWS = 200, RECORD_CHECK = 20, BASE_CHECK = 8
+function checkCost(rt: Runtime, event: AgentEvent) {
+  if (event.tombstone || event.uri.startsWith(`${rt.options.origin}/agents/policy/`)) return 0
+  return event.uri.startsWith(`${rt.options.origin}/agents/`) ? BASE_CHECK : RECORD_CHECK
+}
+/**
+ * Events after `after`, oldest first. `cursor` is a checkpoint after the last event whose
+ * visibility this call decided, shown or not, so it can move without returning events: a caller
+ * reads on with `after: cursor` until a call returns no events and the same cursor.
+ */
 export async function listEvents(rt: Runtime, principal: Principal, after: string | undefined, limit: number) {
   const position = after ? await rt.options.db.prepare('SELECT sequence FROM agent_door_events WHERE id=?').bind(after).first<{ sequence: number }>() : null
   if (after && !position) return { events: [], cursor: after }
-  const events: AgentEvent[] = []
-  let sequence = position?.sequence ?? 0, cursor = after ?? null
-  // Scan bounded pages, advancing over invisible records without exposing them.
-  while (events.length < limit) {
-    const rows = (await rt.options.db.prepare('SELECT sequence,id,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT 200').bind(sequence).all<{ sequence: number; id: string; event: string }>()).results
-    if (!rows.length) break
+  const events: AgentEvent[] = [], decided = new Map<string, boolean>()
+  let sequence = position?.sequence ?? 0, cursor = after ?? null, spent = 0, scanned = 0
+  for (;;) {
+    const rows = (await rt.options.db.prepare(`SELECT sequence,id,event FROM agent_door_events WHERE sequence>? ORDER BY sequence LIMIT ${PAGE_ROWS}`).bind(sequence).all<{ sequence: number; id: string; event: string }>()).results
     for (const row of rows) {
-      sequence = row.sequence
       const event: AgentEvent = JSON.parse(row.event)
-      if (await eventVisible(rt, principal, event)) { events.push(event); cursor = row.id }
-      if (events.length === limit) break
+      let visible = event.tombstone ? false : decided.get(event.uri)
+      if (visible === undefined) {
+        const cost = checkCost(rt, event)
+        if (spent && spent + cost > CHECK_BUDGET) return { events, cursor }
+        spent += cost
+        decided.set(event.uri, visible = await eventVisible(rt, principal, event))
+      }
+      sequence = row.sequence; cursor = row.id; scanned++
+      if (visible) events.push(event)
+      if (events.length === limit || scanned === SCAN_ROWS) return { events, cursor }
     }
-    if (rows.length < 200) break
+    if (rows.length < PAGE_ROWS) break
   }
   return { events, cursor }
 }
 export const eventsTool = (rt: Runtime): ToolDefinition => ({
-  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person.', scope: 'events:read', readOnly: true,
+  name: `${rt.options.seed}.events.list`, title: 'List events', description: 'Read retained changes visible to the sponsoring person, oldest first. A call does a bounded amount of work, so it can return fewer than limit, or none, while cursor moves on: pass cursor as after and read on until a call returns no events and the same cursor.', scope: 'events:read', readOnly: true,
   inputSchema: { type: 'object', properties: { after: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200 } }, additionalProperties: false },
   outputSchema: { type: 'object', properties: { events: { type: 'array', items: { type: 'object' } }, cursor: { type: ['string', 'null'] } }, required: ['events', 'cursor'], additionalProperties: false },
   classes: ['standard'], clauses: ['BASE-AGENT-010'], classify: () => [{ class: 'standard', facts: { measure: 1 } }],

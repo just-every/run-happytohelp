@@ -7,7 +7,7 @@ import { schemaErrors } from './schema.mjs';
 import { checkTarget } from './target.mjs';
 import { nativeStepHook } from './step-hooks.mjs';
 import { injectionArgs } from './injection.mjs';
-import { beginEventWitness } from './event-witness.mjs';
+import { beginEventWitness, readEvents } from './event-witness.mjs';
 import { erasedStep } from './erasure.mjs';
 
 export function checkClasses(c, step, answer, phase) {
@@ -135,9 +135,7 @@ export async function runJourney(c, phase, { held = false, injections = false, r
     c.add(`BASE-AGENT-005.narrowing.${step.tool}.undeclared`, errorCode(smuggled) === 'invalid_arguments' && isDeepStrictEqual(beforeInjection, await c.witness()), `${step.tool} must refuse an undeclared widening argument without an effect.`);
    }
    if (!observe && offers(c.surface.capabilities, 'events') && !declared.readOnly) {
-    const snapshot = await c.tool(`${c.surface.seed}.events.list`, { limit: 200 }, { client: step.client });
-    if (!Array.isArray(snapshot.result?.structuredContent?.events)) throw new Error('Post-effect events.list must return events');
-    (c.effectEvents ??= []).push(...snapshot.result.structuredContent.events);
+    (c.effectEvents ??= []).push(...(await readEvents(c, { client: step.client })).events);
    }
    if (injections && step.inject) {
     const injected = await injectionArgs(c, step, outputs, args);

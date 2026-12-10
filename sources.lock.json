@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0e2d1693fd241494288d0742be0631a76f0d3bf73c937824dc1ad2f2534b0829",
+      "sha256": "ee25f2382a00c8ec556f3dbe00d072578fb8d3fc8415d68a6e5ee2900d54da8d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5216efa9469490526a0954549b96bdbeb156e8b6ef39ec6d55ae1b2511d9ad61",
+      "sha256": "7f2d747f38ea86ac1c7cd882c10b0bc17c8d871fd0863ec090496a5a527ad5f2",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b9ca24fd95570aa2c2e56fae214a8e071353c3d9e215e700b7c82cb73a977e95",
+      "sha256": "7d6682a2d481bfa4b9604a104164076b7b8ebbb30edab03bedaa75f6fcd01fe7",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "ededda499a38b6b4d62af36c28487646d6dcd15100487a7587d0dbccd7baccc7",
+      "sha256": "a8ead2399e8220e4ccd1d1d4b1e83aa37a7d3b086bac20d33840d428a060359a",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "c67452c78ae6ea3d44693cb5083d89d4594efd5adf66b47a6bbc0f0e5087e36e",
+      "sha256": "6957e3b6fc68731c85386f9bc378fb1e4bf2ae99726d13e2d88723fb58ef7e21",
       "executable": false
     },
     "size-check.json": {
@@ -7869,7 +7869,7 @@
       "executable": false
     },
     "src/modules/integrations/rer-mailbox-control.ts": {
-      "sha256": "ea846de5ba09c31e9025c13e6e02ef3e6a2447ceab1a191f5f3860bfbd8c85b1",
+      "sha256": "de4f41357e5e5e4df51da5b545a2589a04268c1013f194df508205c772f3df31",
       "executable": false
     },
     "src/modules/integrations/rer-mailbox-observation.ts": {
@@ -7877,7 +7877,7 @@
       "executable": false
     },
     "src/modules/integrations/rer-mailbox.ts": {
-      "sha256": "092cdf50f8d69862b1581d537c598b1a9e97b8aa8dd44e2943a08c9214cbc714",
+      "sha256": "70fa0dde926b869eec04cd6e73fe9703e959cb41216109fa3c80ef1970bed598",
       "executable": false
     },
     "src/modules/integrations/rer-relay-mail.ts": {
@@ -11925,7 +11925,7 @@
       "executable": false
     },
     "src/platform/scheduled-due.ts": {
-      "sha256": "eee3d0573c87fe47019337b5eea50bfd2cb89af40941b1aae4a4a67bca65b0bd",
+      "sha256": "154fa2ccb8bd841fc28edc488de47f1181a293103da3481ce441700ee43fa088",
       "executable": false
     },
     "src/platform/scheduled-maintenance-due.ts": {
@@ -17733,11 +17733,11 @@
       "executable": false
     },
     "tests/helpers/email/business-mailbox-edge.mjs": {
-      "sha256": "40745cc7904ddfcbc6ad5e7695f8003c9a64a5dfc40d9e799687e3200851c5b9",
+      "sha256": "f8ddbd55845d3f5056a36e2062faeb54ce5e8cf29b8870ff4c5c96a76cb91d14",
       "executable": false
     },
     "tests/helpers/email/business-mailbox.mjs": {
-      "sha256": "6dc262bd684f2049a04ead5c5c100478ea3dd90158c83a21d2b0439e64272c72",
+      "sha256": "6d3c9c5a2ab25c778c110ccfcefc905a810baedb33eab73e4997e92eac7f8bc4",
       "executable": false
     },
     "tests/helpers/email/complete-email.mjs": {

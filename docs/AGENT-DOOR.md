@@ -32,7 +32,8 @@ The current tools read tickets, customer context, knowledge, connector job
 status, native operations, reports, customer identities, routing rules,
 assistant configuration and email readiness. They can also save a persistent reply draft, update a ticket's
 subject or priority, assign a current teammate, add an internal note, send a
-customer reply and publish a help-center draft.
+customer reply and publish a help-center draft. A manager can also prepare
+starter help for people to review: an unpublished help article and a saved reply.
 The [agent tool registry](agents.md) lists the names and scopes.
 `agent-surface.json` records the input and output schemas. Tool names use
 `happytohelp.<area>.<verb>`; retained changes use `happytohelp.events.list`.
@@ -65,7 +66,7 @@ summary and require a named person's decision. Current people can continue to
 use the native dashboard while agents are paused. Provider spending caps remain
 unenforced; saving a cap does not impose a spending guarantee.
 
-Forwarding, article editing, connector work requests, access and connection
+Forwarding, editing existing articles, connector work requests, access and connection
 changes, erasure, and procedure or routing activation remain in their native
 doors. Device pairing, local process execution, connector claims and results,
 imports and installation retain their native credentials and authority.
@@ -164,6 +165,41 @@ drafts and anonymizes their draft-operation attribution while preserving other
 sponsors and approvers. Operational identifiers remain. Native exports retain
 the draft content, ownership and opaque version; restoring them admits no send.
 
+## Prepare starter help for review
+
+Two internal writes let a manager prepare help content that people review in the
+ordinary HappyToHelp pages before anything is public or used with a customer.
+Each scope is the exact tool name and each is a `standard` internal write.
+
+| Tool | Native permission | Result |
+| --- | --- | --- |
+| `happytohelp.articles.draft` | Knowledge publication, as for a new article in the dashboard | A new help article, always a draft |
+| `happytohelp.saved_replies.create` | Settings management for a shared reply (owner or admin); reply permission for a personal one | A native saved reply with no ticket actions |
+
+`happytohelp.articles.draft` takes `title`, `content`, an optional `summary` and
+optional `category_ids` from the workspace's collections, plus an
+`idempotency_key`. It always creates a new article with status `draft`; it has no
+status argument and cannot edit or publish an existing article. The draft is not
+on the public help center. People review it under **Knowledge**, and the agent can
+read it with `happytohelp.articles.read`. Publishing remains a separate
+`happytohelp.articles.publish` call under its own scope and policy, or a person's
+action in the dashboard.
+
+`happytohelp.saved_replies.create` takes `title`, `content`, an optional
+`visibility` (`shared`, the default, or `personal`) and an `idempotency_key`. A
+shared reply appears in every teammate's saved replies; a personal one belongs to
+the sponsoring person, as in the native editor. The reply carries text only: no
+public reply type, status, tag, assignment, field or attachment action. Creating
+it sends nothing. A person applies it from the composer and sends with the native
+Send. People review it under **Settings → Saved replies**; the agent reads it back
+with `happytohelp.saved_replies.read`.
+
+Both writes run in the native transaction under the sponsor's current membership,
+role and adopted policy, and record the agent, sponsor and approvers as a native
+operation (`happytohelp.operations.read`). A caller without the exact scope, such
+as one holding only the list and read scopes, is refused with `insufficient_scope`
+and creates nothing.
+
 ## Prepare the next unsent reply
 
 A registered connected application can request the single permission
@@ -173,6 +209,13 @@ reply in that workspace. The application uses its grant bearer at `/mcp`.
 The tool and MCP scope are both `happytohelp.drafts.prepare`. Its policy classes
 are `standard` for the draft write and `sensitive` for inspecting private support
 content, including when the search finds no eligible work.
+
+This job belongs to a natively consented application or the installer's grant
+below, never to a Business agent. The door removes `happytohelp.drafts.prepare`
+from a Business bearer even when the token lists it. The tool still appears in
+that agent's `tools/list` with the rest of the catalogue, but its call is refused
+with `insufficient_scope`. A Business agent prepares an unsent reply for a chosen
+conversation with `happytohelp.conversations.draft`.
 
 Call `tools/call` with a fresh opaque `idempotency_key` for each logical job.
 HappyToHelp selects an eligible waiting conversation within the sponsor’s

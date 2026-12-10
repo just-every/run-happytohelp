@@ -7,6 +7,7 @@ import {validateFieldValue} from '../tickets/fields'
 import {assertMacroFieldsReadable} from './read-access'
 import {validateAttachments} from './attachments'
 import {hashToken} from '../../platform/auth'
+import {agentOperation,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 export function macroData(row:any){return {...row,actions:JSON.parse(row.actions_json),scope:JSON.parse(row.scope_json)}}
 const selection=`SELECT v.*,m.created_by owner_id,m.created_at created_at,
  CASE WHEN o.target_id IS NOT NULL THEN coalesce(o.display_name,'Imported author') ELSE (SELECT name FROM users WHERE id=m.created_by) END created_by_name,
@@ -89,6 +90,9 @@ export async function saveMacro(env:Env,actor:Actor,input:unknown,authority:Tick
  ]
  // Return the stored version from the same transaction, including any stored
  // reference tokens. A separate read could fail after the save committed.
+ // An agent's save records its native operation only when this exact version committed.
+ if(authority[nativeAgentAuthority])statements.push(agentOperation(env,authority as NativeAgentAuthority,'saved_reply',macroId,
+  {sql:'EXISTS(SELECT 1 FROM macro_versions WHERE macro_id=? AND version=? AND created_by=? AND created_at=?)',params:[macroId,version,actor.id,now]},{version:String(version)}))
  const result=await env.DB.batch([...statements,
   env.DB.prepare(`${selection} WHERE m.id=? AND m.project_id=?${keyPrefix?` AND m.created_by=? AND EXISTS(${guard.sql})`:''}`).bind(macroId,actor.projectId,...(keyPrefix?[actor.id,...guard.params]:[])),
  ])

@@ -1,6 +1,7 @@
 import supportFixtures from './support-phase-fixtures.mjs'
 import {readFile} from 'node:fs/promises'
 import {draftUpgradeJourney} from './draft-upgrade.mjs'
+import {starterHelpJourney} from './starter-help.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {accessToken,autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
@@ -52,6 +53,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  assert.equal((await rpc('tools/list',{},await accessToken(context,{sub:randomUUID(),email:'unknown@example.test'}))).status,401)
  assert.equal((await rpc('tools/list',{},await accessToken(context,{business:'foreign-business'}))).status,401)
  console.log('PROBE S2: /mcp settings.read linked/foreign project -> native timezone/availability; no raw JSON, nested credentials or cross-project data; unknown sponsor denied')
+ await starterHelpJourney({app,native,call,rpc,context,owner,memberCall})
  const create=async(label)=>{const contact=(await native(P+'/contacts',{body:{name:'Synthetic '+label,email:'synthetic-'+label+'@example.test'}})).data;const ticket=await native('/api/conversations',{body:{projectId:owner.projectId,contactId:contact.id}});return {contact,ticket}}
  const widget=await native(P+'/widget-settings')
  const visitor=await app.ok('/api/identity/widget/session',{body:{widgetKey:widget.widgetKey,identifier:'synthetic-happytohelp-settings-visitor',name:'Synthetic visitor'}})
@@ -195,7 +197,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  const resolve=value=>value&&typeof value==='object'&&value.$fixture?prepared.values[value.$fixture][value.pointer.slice(1)]:value
  for(const step of fixtureJourney){
   const args=Object.fromEntries(Object.entries(step.args).map(([key,value])=>[key,resolve(value)]))
-  if(step.tool===newNames[4])args.idempotency_key=randomUUID()
+  if(!context.surface.tools.find(tool=>tool.name===step.tool).readOnly)args.idempotency_key=randomUUID()
   const answer=await rpc('tools/call',{name:step.tool,arguments:args})
   assert.equal(answer.status,200);assert.ok(!answer.data.result.isError,JSON.stringify(answer.data.result))
   assert.deepEqual(answer.data.result._meta['com.runeditrun/decision'].classes.map(item=>({class:item.class,facts:item.facts})),step.expect)

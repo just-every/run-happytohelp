@@ -9,6 +9,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | Tool | Scope | Access | Policy classes |
 | --- | --- | --- | --- |
 | `happytohelp.ai.read` | `happytohelp.ai.read` | Read | standard |
+| `happytohelp.articles.draft` | `happytohelp.articles.draft` | Write | standard |
 | `happytohelp.articles.list` | `happytohelp.articles.list` | Read | standard, sensitive |
 | `happytohelp.articles.publish` | `happytohelp.articles.publish` | Write | external, sensitive |
 | `happytohelp.articles.read` | `happytohelp.articles.read` | Read | standard, sensitive |
@@ -36,6 +37,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.operations.read` | `happytohelp.operations.read` | Read | standard |
 | `happytohelp.people.read` | `happytohelp.people.read` | Read | standard |
 | `happytohelp.reports.read` | `happytohelp.reports.read` | Read | standard, sensitive |
+| `happytohelp.saved_replies.create` | `happytohelp.saved_replies.create` | Write | standard |
 | `happytohelp.saved_replies.list` | `happytohelp.saved_replies.list` | Read | standard, sensitive |
 | `happytohelp.saved_replies.read` | `happytohelp.saved_replies.read` | Read | standard, sensitive |
 | `happytohelp.settings.read` | `happytohelp.settings.read` | Read | standard, sensitive |

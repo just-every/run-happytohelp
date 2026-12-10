@@ -5,6 +5,7 @@ import {noRequesterId} from '../../modules/customers/no-requester'
 import type {Env,Actor} from '../../platform/env'
 import {ToolRefusal,type Principal,type ClassAndFacts,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {memberAccess} from '../../modules/access/gate'
+import {readMacro} from '../../modules/macros/store'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {getTicket} from '../../modules/tickets/model'
 import {getContextPacket} from '../../modules/customer-context/service'
@@ -86,6 +87,8 @@ export async function operationRead(env:Env,who:Who,id:string){
  // The sponsor's live access to the target applies too: its ticket scope, or its knowledge role and selection.
  if(row.target_type==='conversation'&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')} AND (? NOT IN (?,?) OR ${contactAvailableSql()})`).bind(actor.projectId,row.target_id,actor.id,row.tool,draftJobTool,specialistWriteTool).first())throw new ToolRefusal('not_found')
  if(row.target_type==='article'){const access=await memberAccess(env.DB,actor.projectId,actor.id);if(!(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit'))||access.knowledgeArticleIds!==null&&!access.knowledgeArticleIds.includes(row.target_id))throw new ToolRefusal('not_found')}
+ // A saved reply's operation follows the sponsor's current personal/role/group/brand visibility of that reply.
+ if(row.target_type==='saved_reply')await readMacro(env,actor,row.target_id).catch(()=>{throw new ToolRefusal('not_found')})
  if(row.target_type!=='conversation'&&row.target_type!=='article'&&who.clientId?.startsWith('edition:'))throw new ToolRefusal('not_found')
  return {...row,approvers:JSON.parse(row.approvers_json),label:`${row.agent_name} for ${row.sponsor_name}`}
 }

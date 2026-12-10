@@ -131,6 +131,38 @@
           }
         }
       ]
+    },
+    {
+      "id": "operator-article-draft",
+      "tool": "happytohelp.articles.draft",
+      "args": {
+        "title": "Synthetic starter article",
+        "content": "Synthetic starter help prepared for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-saved-reply-create",
+      "tool": "happytohelp.saved_replies.create",
+      "args": {
+        "title": "Synthetic starter reply",
+        "content": "Synthetic starter reply prepared for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ]
 }

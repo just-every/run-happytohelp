@@ -37,6 +37,84 @@
       }
     },
     {
+      "name": "happytohelp.articles.draft",
+      "scope": "happytohelp.articles.draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "KNOWLEDGE-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "category_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "title",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "const": "draft"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "article",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.articles.list",
       "scope": "happytohelp.articles.list",
       "readOnly": true,
@@ -1348,6 +1426,84 @@
       }
     },
     {
+      "name": "happytohelp.saved_replies.create",
+      "scope": "happytohelp.saved_replies.create",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MACRO-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50000
+          },
+          "visibility": {
+            "enum": [
+              "shared",
+              "personal"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "reply": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "version": {
+                "type": "integer"
+              },
+              "visibility": {
+                "enum": [
+                  "shared",
+                  "personal"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "visibility"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "reply",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.saved_replies.list",
       "scope": "happytohelp.saved_replies.list",
       "readOnly": true,
@@ -2206,6 +2362,38 @@
           "facts": {
             "measure": 1,
             "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-article-draft",
+      "tool": "happytohelp.articles.draft",
+      "args": {
+        "title": "Synthetic starter article",
+        "content": "Synthetic starter help prepared for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-saved-reply-create",
+      "tool": "happytohelp.saved_replies.create",
+      "args": {
+        "title": "Synthetic starter reply",
+        "content": "Synthetic starter reply prepared for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

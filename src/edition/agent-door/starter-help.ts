@@ -7,11 +7,12 @@ import {writeArticle} from '../../modules/knowledge/article-write'
 import {saveMacro} from '../../modules/macros/store'
 import {actorFor} from './read'
 import {targetId} from './input'
+import {starterEdits} from './starter-edit'
 
-/** Internal starter content a manager prepares for people to review. Neither
- * tool publishes, sends or applies anything: publication stays with
+/** Internal starter content a manager prepares for people to review. No tool
+ * here publishes, sends or applies anything: publication stays with
  * articles.publish and a saved reply is only used from the native composer. */
-interface StarterWrite {
+export interface StarterWrite {
  name:string
  title:string
  description:string
@@ -20,8 +21,8 @@ interface StarterWrite {
  input:Record<string,JsonSchema>
  required:string[]
  output:Record<string,JsonSchema>
- permission(args:Record<string,unknown>):Permission
- items(args:Record<string,unknown>):string[]
+ /** The native permission, the record's name and the lines a reviewer sees, under the sponsor's current access. */
+ plan(env:Env,ctx:ToolContext,args:Record<string,unknown>):Promise<{permission:Permission;name:string;items:string[]}>
  write(env:Env,actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority):Promise<{id:string;result:Record<string,unknown>}>
 }
 
@@ -29,9 +30,10 @@ const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denie
 
 function starterTool(env:Env,spec:StarterWrite):ToolDefinition{
  const name='happytohelp.'+spec.name
- const access=(args:Record<string,unknown>,ctx:ToolContext)=>{
+ const access=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
-  return actorFor(env,ctx,spec.permission(args))
+  const plan=await spec.plan(env,ctx,args)
+  return {...plan,actor:await actorFor(env,ctx,plan.permission)}
  }
  return {
   name,scope:name,title:spec.title,description:spec.description,readOnly:false,
@@ -39,9 +41,9 @@ function starterTool(env:Env,spec:StarterWrite):ToolDefinition{
   outputSchema:{type:'object',properties:{...spec.output,operation:targetId},required:[...Object.keys(spec.output),'operation'],additionalProperties:false},
   classes:['standard'],clauses:spec.clauses,
   async classify(args,ctx){await access(args,ctx);return [{class:'standard',facts:{measure:1}}]},
-  async summary(args,ctx){await access(args,ctx);return {target:{name:String(args.title)},items:[spec.title,...spec.items(args)]}},
+  async summary(args,ctx){const plan=await access(args,ctx);return {target:{name:plan.name},items:[spec.title,...plan.items]}},
   async run(args,ctx){
-   const actor=await access(args,ctx),authority=await agentAuthority(env,actor,ctx,name,spec.permission(args))
+   const {actor,permission}=await access(args,ctx),authority=await agentAuthority(env,actor,ctx,name,permission)
    let written:Awaited<ReturnType<StarterWrite['write']>>
    try{written=await spec.write(env,actor,args,authority)}catch(error){
     if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status])
@@ -66,8 +68,7 @@ const articleDraft:StarterWrite={
  required:['title','content'],
  output:{article:{type:'object',properties:{id:targetId,status:{const:'draft'}},required:['id','status'],additionalProperties:false}},
  // Native article writes, drafts included, need knowledge.publish (POST /api/knowledge/:projectId/articles).
- permission:()=>'knowledge.publish',
- items:args=>[String(args.summary??''),String(args.content)].filter(item=>item.trim()),
+ async plan(_env,_ctx,args){return {permission:'knowledge.publish',name:String(args.title),items:[String(args.summary??''),String(args.content)].filter(item=>item.trim())}},
  async write(env,actor,args,authority){
   const {sql,params}=authority[nativeAgentAuthority]
   const {id}=await writeArticle(env,actor.projectId,{title:args.title,content:args.content,summary:args.summary??'',
@@ -85,12 +86,12 @@ const savedReplyCreate:StarterWrite={
  required:['title','content'],
  output:{reply:{type:'object',properties:{id:targetId,version:{type:'integer'},visibility:{enum:['shared','personal']}},required:['id','version','visibility'],additionalProperties:false}},
  // The same permission the native saved-reply editor requires for each visibility.
- permission:args=>args.visibility==='personal'?'conversations.reply':'settings.manage',
- items:args=>[`Visible to: ${args.visibility==='personal'?'the sponsor only':'the workspace'}`,String(args.content)],
+ async plan(_env,_ctx,args){return {permission:args.visibility==='personal'?'conversations.reply':'settings.manage',name:String(args.title),
+  items:[`Visible to: ${args.visibility==='personal'?'the sponsor only':'the workspace'}`,String(args.content)]}},
  async write(env,actor,args,authority){
   const reply=await saveMacro(env,actor,{title:args.title,content:args.content,scope:{visibility:args.visibility??'shared'}},authority)
   return {id:reply.id,result:{reply:{id:reply.id,version:reply.version,visibility:reply.scope.visibility}}}
  },
 }
 
-export const starterHelpTools=(env:Env):ToolDefinition[]=>[articleDraft,savedReplyCreate].map(spec=>starterTool(env,spec))
+export const starterHelpTools=(env:Env):ToolDefinition[]=>[articleDraft,savedReplyCreate,...starterEdits].map(spec=>starterTool(env,spec))

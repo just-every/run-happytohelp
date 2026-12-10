@@ -259,6 +259,84 @@
       }
     },
     {
+      "name": "happytohelp.articles.revise",
+      "scope": "happytohelp.articles.revise",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "KNOWLEDGE-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "source_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "id",
+          "source_revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "article": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "status": {
+                "const": "draft"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "article",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.context.read",
       "scope": "happytohelp.context.read",
       "readOnly": true,
@@ -1604,6 +1682,87 @@
       }
     },
     {
+      "name": "happytohelp.saved_replies.update",
+      "scope": "happytohelp.saved_replies.update",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MACRO-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "reply": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "version": {
+                "type": "integer"
+              },
+              "visibility": {
+                "enum": [
+                  "shared",
+                  "personal"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "visibility"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "reply",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.settings.read",
       "scope": "happytohelp.settings.read",
       "readOnly": true,
@@ -2388,6 +2547,52 @@
       "args": {
         "title": "Synthetic starter reply",
         "content": "Synthetic starter reply prepared for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-article-revise",
+      "tool": "happytohelp.articles.revise",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/draft_id"
+        },
+        "source_revision": {
+          "$fixture": "support",
+          "pointer": "/draft_revision"
+        },
+        "content": "Synthetic starter help revised for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-saved-reply-update",
+      "tool": "happytohelp.saved_replies.update",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/reply_id"
+        },
+        "version": {
+          "$fixture": "support",
+          "pointer": "/reply_version"
+        },
+        "title": "Synthetic operator preparation, revised"
       },
       "expect": [
         {

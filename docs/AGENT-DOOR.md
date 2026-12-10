@@ -33,7 +33,8 @@ status, native operations, reports, customer identities, routing rules,
 assistant configuration and email readiness. They can also save a persistent reply draft, update a ticket's
 subject or priority, assign a current teammate, add an internal note, send a
 customer reply and publish a help-center draft. A manager can also prepare
-starter help for people to review: an unpublished help article and a saved reply.
+starter help for people to review: an unpublished help article and a saved reply,
+and edit either afterwards.
 The [agent tool registry](agents.md) lists the names and scopes.
 `agent-surface.json` records the input and output schemas. Tool names use
 `happytohelp.<area>.<verb>`; retained changes use `happytohelp.events.list`.
@@ -66,7 +67,7 @@ summary and require a named person's decision. Current people can continue to
 use the native dashboard while agents are paused. Provider spending caps remain
 unenforced; saving a cap does not impose a spending guarantee.
 
-Forwarding, editing existing articles, connector work requests, access and connection
+Forwarding, editing published articles, connector work requests, access and connection
 changes, erasure, and procedure or routing activation remain in their native
 doors. Device pairing, local process execution, connector claims and results,
 imports and installation retain their native credentials and authority.
@@ -167,7 +168,7 @@ the draft content, ownership and opaque version; restoring them admits no send.
 
 ## Prepare starter help for review
 
-Two internal writes let a manager prepare help content that people review in the
+Four internal writes let a manager prepare help content that people review in the
 ordinary HappyToHelp pages before anything is public or used with a customer.
 Each scope is the exact tool name and each is a `standard` internal write.
 
@@ -175,11 +176,13 @@ Each scope is the exact tool name and each is a `standard` internal write.
 | --- | --- | --- |
 | `happytohelp.articles.draft` | Knowledge publication, as for a new article in the dashboard | A new help article, always a draft |
 | `happytohelp.saved_replies.create` | Settings management for a shared reply (owner or admin); reply permission for a personal one | A native saved reply with no ticket actions |
+| `happytohelp.articles.revise` | Knowledge publication, and the article in the sponsor's knowledge selection | The same article, still a draft |
+| `happytohelp.saved_replies.update` | As for creating a reply of that visibility; the sponsor must be able to see it | A new version of the same saved reply |
 
 `happytohelp.articles.draft` takes `title`, `content`, an optional `summary` and
 optional `category_ids` from the workspace's collections, plus an
 `idempotency_key`. It always creates a new article with status `draft`; it has no
-status argument and cannot edit or publish an existing article. The draft is not
+status argument and does not edit or publish an existing article. The draft is not
 on the public help center. People review it under **Knowledge**, and the agent can
 read it with `happytohelp.articles.read`. Publishing remains a separate
 `happytohelp.articles.publish` call under its own scope and policy, or a person's
@@ -194,7 +197,19 @@ it sends nothing. A person applies it from the composer and sends with the nativ
 Send. People review it under **Settings → Saved replies**; the agent reads it back
 with `happytohelp.saved_replies.read`.
 
-Both writes run in the native transaction under the sponsor's current membership,
+`happytohelp.articles.revise` takes `id`, the `source_revision` read with
+`happytohelp.articles.read`, at least one of `title`, `content` and `summary`,
+and an `idempotency_key`. Omitted fields, the address and the collections stay as
+they are. A published article is refused with `article_not_draft`; one changed
+since that revision is refused with `revision_conflict`. The earlier text stays in
+the article's history under **Knowledge**.
+
+`happytohelp.saved_replies.update` takes `id`, the `version` read with
+`happytohelp.saved_replies.read`, at least one of `title` and `content`, and an
+`idempotency_key`. Visibility and any ticket actions the reply already has stay as
+they are. A reply changed since that version is refused with `revision_conflict`.
+
+All four writes run in the native transaction under the sponsor's current membership,
 role and adopted policy, and record the agent, sponsor and approvers as a native
 operation (`happytohelp.operations.read`). A caller without the exact scope, such
 as one holding only the list and read scopes, is refused with `insufficient_scope`

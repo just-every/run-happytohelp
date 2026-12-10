@@ -163,6 +163,52 @@
           }
         }
       ]
+    },
+    {
+      "id": "operator-article-revise",
+      "tool": "happytohelp.articles.revise",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/draft_id"
+        },
+        "source_revision": {
+          "$fixture": "support",
+          "pointer": "/draft_revision"
+        },
+        "content": "Synthetic starter help revised for owner review."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-saved-reply-update",
+      "tool": "happytohelp.saved_replies.update",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/reply_id"
+        },
+        "version": {
+          "$fixture": "support",
+          "pointer": "/reply_version"
+        },
+        "title": "Synthetic operator preparation, revised"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ]
 }

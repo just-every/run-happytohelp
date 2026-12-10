@@ -1,5 +1,6 @@
 import adoptionFixtures from './phase-fixtures.mjs'
 import {importPhaseFixture} from './import-phase-fixtures.mjs'
+import {legacyPhaseFixture} from './legacy-phase-fixtures.mjs'
 
 /** New-tool catalogue fixtures are prepared separately from the retained n13
  * adoption rubric. Every phase gets fresh native case/draft ownership. */
@@ -25,5 +26,5 @@ export default async function(input){
  const external={ticket_id:externalTicket.id,revision:externalTicket.revision,last_message_id:externalTicket.last_message_id,
   article_id:article.id,source_revision:article.source_revision}
  const retained=await adoptionFixtures(input)
- return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,support:{project_id:project,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
+ return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),legacyPackage:await legacyPhaseFixture(input,project),external,support:{project_id:project,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
 }

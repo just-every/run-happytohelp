@@ -30,6 +30,24 @@ export async function readAdoptionManifest(env:Env,sha:string,custodyProjectId:s
  return {manifest,sourceRetentionDeadline:null}
 }
 const publicApproval=(a:Awaited<ReturnType<typeof getAdoption>>)=>a?{policyVersion:a.policy_version,approvalVersion:a.approval_version,state:a.state,approvedAt:a.approved_at}:null
+/** What the approver reviews: the exact package, its one destination and the
+ * counts it carries. Ids and counts only; the caller authenticated already. */
+export async function adoptionReview(env:Env,sha:string,setup:string,readReview:AdoptionReviewReader){
+ const {manifest,sourceRetentionDeadline}=await readReview(env,sha,setup)
+ const adoption=await getAdoption(env.DB,sha),exists=!!await env.DB.prepare('SELECT 1 FROM projects WHERE id=?').bind(manifest.source.projectId).first()
+ const reserved=!!await env.DB.prepare(`SELECT 1 FROM legacy_workspace_adoptions a WHERE source_project_id=? AND manifest_sha256<>? AND NOT (${releasableReservation})`).bind(manifest.source.projectId,sha).first()
+ return {manifestSha256:sha,custodyProjectId:setup,sourceProjectId:manifest.source.projectId,destinationProjectId:manifest.source.projectId,policyVersion:2 as const,canApprove:!reserved&&(!exists||adoption?.state==='created'),collision:reserved||exists&&adoption?.state!=='created'?'destination_conflict':null,staffRows:manifest.source.rowCounts.users??0,historicalMembershipRows:(manifest.source.rowCounts.project_users??0)+(manifest.source.rowCounts.memberships??0),membershipPolicy:'historical memberships; no access created',sourceRetentionDeadline,adoption:publicApproval(adoption),erasedScopePolicy:'Legacy intake is unavailable after an erasure in an involved workspace'}
+}
+/** The approval body names exactly the reviewed package and its source workspace. */
+export async function approvalTarget(env:Env,sha:string,setup:string,body:unknown,readReview:AdoptionReviewReader){
+ if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['approvedManifestSha256','sourceProjectId','policyVersion'].includes(k))||(body as Record<string,unknown>).policyVersion!==2)refuse('invalid_request',400)
+ const input=body as Record<string,unknown>
+ if(input.approvedManifestSha256!==sha)refuse('approval_mismatch')
+ const {manifest}=await readReview(env,sha,setup)
+ if(input.sourceProjectId!==manifest.source.projectId)refuse('approval_mismatch')
+ return manifest.source.projectId
+}
+export {publicApproval}
 export function createLegacyAdoptionRoutes(readReview:AdoptionReviewReader=readAdoptionManifest){
  const routes=new Hono<AppEnv>(),root=LEGACY_ROUTE+'/:sha/adoption'
  routes.onError((error,c)=>{
@@ -41,22 +59,16 @@ export function createLegacyAdoptionRoutes(readReview:AdoptionReviewReader=readA
  routes.use(root+'*',async(c,next)=>{c.header('Cache-Control','no-store');if(!hex256(c.req.param('sha')))refuse('invalid_request',400);await next()})
  routes.get(root,async c=>{
   await requireInstallationOwner(c,c.req.param('projectId')!)
-  const sha=c.req.param('sha')!,setup=c.req.param('projectId')!,{manifest,sourceRetentionDeadline}=await readReview(c.env,sha,setup)
-  const adoption=await getAdoption(c.env.DB,sha),exists=!!await c.env.DB.prepare('SELECT 1 FROM projects WHERE id=?').bind(manifest.source.projectId).first()
-  const reserved=!!await c.env.DB.prepare(`SELECT 1 FROM legacy_workspace_adoptions a WHERE source_project_id=? AND manifest_sha256<>? AND NOT (${releasableReservation})`).bind(manifest.source.projectId,sha).first()
-  return c.json({data:{manifestSha256:sha,custodyProjectId:setup,sourceProjectId:manifest.source.projectId,destinationProjectId:manifest.source.projectId,policyVersion:2,canApprove:!reserved&&(!exists||adoption?.state==='created'),collision:reserved||exists&&adoption?.state!=='created'?'destination_conflict':null,staffRows:manifest.source.rowCounts.users??0,historicalMembershipRows:(manifest.source.rowCounts.project_users??0)+(manifest.source.rowCounts.memberships??0),membershipPolicy:'historical memberships; no access created',sourceRetentionDeadline,adoption:publicApproval(adoption),erasedScopePolicy:'Legacy intake is unavailable after an erasure in an involved workspace'}})
+  return c.json({data:await adoptionReview(c.env,c.req.param('sha')!,c.req.param('projectId')!,readReview)})
  })
  routes.post(root+'/approve',async c=>{
   if(c.req.header('Origin')!==new URL(c.req.url).origin||c.req.header('Sec-Fetch-Site')==='cross-site')refuse('origin_refused',403)
   const sha=c.req.param('sha')!,setup=c.req.param('projectId')!,{actor,principal}=await requireInstallationOwner(c,setup)
   await requireStepUp(c,actor,'legacy.adoption')
-  const {bytes}=await readBody(c.req.raw,LEGACY_LIMITS.controlBytes,'control_too_large'),body=parseJson(bytes,'invalid_request') as Record<string,unknown>
-  if(!body||Array.isArray(body)||typeof body!=='object'||Object.keys(body).some(k=>!['approvedManifestSha256','sourceProjectId','policyVersion'].includes(k))||body.policyVersion!==2)refuse('invalid_request',400)
-  if(body.approvedManifestSha256!==sha)refuse('approval_mismatch')
-  const {manifest}=await readReview(c.env,sha,setup)
-  if(body.sourceProjectId!==manifest.source.projectId)refuse('approval_mismatch')
-  const approval=await approveAdoption(c.env.DB,principal,sha,manifest.source.projectId)
-  return c.json({data:{manifestSha256:sha,custodyProjectId:setup,destinationProjectId:manifest.source.projectId,adoption:publicApproval(approval),requiresPreflight:true}},202)
+  const {bytes}=await readBody(c.req.raw,LEGACY_LIMITS.controlBytes,'control_too_large')
+  const source=await approvalTarget(c.env,sha,setup,parseJson(bytes,'invalid_request'),readReview)
+  const approval=await approveAdoption(c.env.DB,principal,sha,source)
+  return c.json({data:{manifestSha256:sha,custodyProjectId:setup,destinationProjectId:source,adoption:publicApproval(approval),requiresPreflight:true}},202)
  })
  return routes
 }

@@ -24,7 +24,7 @@ const clear=(db:D1Database)=>db.prepare('DELETE FROM ik_d1_assertions')
 
 /** Approval reserves only. The HTTP door never creates a canonical workspace.
  * UNIQUE(source_project_id) arbitrates competing packages without disclosing it. */
-export async function approveAdoption(db:D1Database,p:AdoptionPrincipal,sha:string,sourceProjectId:string){
+export async function approveAdoption(db:D1Database,p:AdoptionPrincipal,sha:string,sourceProjectId:string,audit:D1PreparedStatement[]=[]){
  const owner=firstOwnerPredicate(p),previous=await getAdoption(db,sha)
  if(previous&&(previous.custody_project_id!==p.setupProjectId||previous.source_project_id!==sourceProjectId||previous.approver_id!==p.actorId))refuse('adoption_conflict')
  const competing=await db.prepare('SELECT manifest_sha256 FROM legacy_workspace_adoptions WHERE source_project_id=? AND manifest_sha256<>?').bind(sourceProjectId,sha).first<{manifest_sha256:string}>()
@@ -37,7 +37,7 @@ export async function approveAdoption(db:D1Database,p:AdoptionPrincipal,sha:stri
    db.prepare(`INSERT INTO legacy_workspace_adoptions(manifest_sha256,custody_project_id,source_project_id,approver_id,session_hash,policy_version,approval_version,state,approved_at)
     VALUES(?,?,?,?,?,2,1,'reserved',${dbNow}) ON CONFLICT(manifest_sha256) DO UPDATE SET session_hash=excluded.session_hash,approval_version=legacy_workspace_adoptions.approval_version+1,approved_at=excluded.approved_at
     WHERE legacy_workspace_adoptions.approver_id=excluded.approver_id AND legacy_workspace_adoptions.custody_project_id=excluded.custody_project_id AND legacy_workspace_adoptions.source_project_id=excluded.source_project_id`).bind(sha,p.setupProjectId,sourceProjectId,p.actorId,p.sessionHash),
-   assertion(db,owner),clear(db)])
+   ...audit,assertion(db,owner),clear(db)])
  }catch{refuse('adoption_conflict')}
  return (await getAdoption(db,sha))!
 }

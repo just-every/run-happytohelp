@@ -1168,6 +1168,124 @@
       }
     },
     {
+      "name": "happytohelp.import.legacy.approve",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "sourceProjectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "manifestSha256",
+          "sourceProjectId"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.legacy.result",
+      "scope": "happytohelp.import",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "manifestSha256"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.legacy.review",
+      "scope": "happytohelp.import",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "manifestSha256"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.legacy.start",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "manifestSha256"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "happytohelp.import.plan",
       "scope": "happytohelp.import",
       "readOnly": false,
@@ -3028,6 +3146,82 @@
       "expect": [
         {
           "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy-review",
+      "tool": "happytohelp.import.legacy.review",
+      "args": {
+        "manifestSha256": {
+          "$fixture": "legacyPackage",
+          "pointer": "/manifestSha256"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy-approve",
+      "tool": "happytohelp.import.legacy.approve",
+      "args": {
+        "manifestSha256": {
+          "$fixture": "legacyPackage",
+          "pointer": "/manifestSha256"
+        },
+        "sourceProjectId": {
+          "$fixture": "legacyPackage",
+          "pointer": "/sourceProjectId"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy-start",
+      "tool": "happytohelp.import.legacy.start",
+      "args": {
+        "manifestSha256": {
+          "$fixture": "legacyPackage",
+          "pointer": "/manifestSha256"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy-result",
+      "tool": "happytohelp.import.legacy.result",
+      "args": {
+        "manifestSha256": {
+          "$fixture": "legacyPackage",
+          "pointer": "/manifestSha256"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
           "facts": {
             "measure": 1
           }

@@ -75,6 +75,39 @@
         "id": {"$from": "reviews-plan", "pointer": "/planId"}
       },
       "expect": [{"class": "destructive", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "legacy-review",
+      "tool": "happytohelp.import.legacy.review",
+      "args": {
+        "manifestSha256": {"$fixture": "legacyPackage", "pointer": "/manifestSha256"}
+      },
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "legacy-approve",
+      "tool": "happytohelp.import.legacy.approve",
+      "args": {
+        "manifestSha256": {"$fixture": "legacyPackage", "pointer": "/manifestSha256"},
+        "sourceProjectId": {"$fixture": "legacyPackage", "pointer": "/sourceProjectId"}
+      },
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "legacy-start",
+      "tool": "happytohelp.import.legacy.start",
+      "args": {
+        "manifestSha256": {"$fixture": "legacyPackage", "pointer": "/manifestSha256"}
+      },
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "legacy-result",
+      "tool": "happytohelp.import.legacy.result",
+      "args": {
+        "manifestSha256": {"$fixture": "legacyPackage", "pointer": "/manifestSha256"}
+      },
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
     }
   ]
 }

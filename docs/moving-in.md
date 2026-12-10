@@ -11,7 +11,9 @@ An import sends no invitations, mail, widget messages or notifications. It runs 
 The owner of this installation can choose **Legacy HappyToHelp** in **Move in**.
 Upload the export folder, check that the review names the workspace you meant to
 bring over, then approve the import. You may be asked to sign in again. The
-history opens in a separate workspace.
+history opens in a separate workspace. A company connected to its Business can
+leave the review, approval and start of a staged export to its own agent, under
+the access it already gave that agent.
 
 Conversations, customer details, supported attachments, help articles and saved
 replies can come across. Old staff names stay with their replies. If no author
@@ -837,6 +839,12 @@ files unless another plan still uses them. The tools
 operate in the Business-linked workspace and enforce its current policy at
 commit. A policy configured to require a review still applies. An autonomous
 move uses the reviewed fingerprint under the company’s standing authority.
+For an export from an older HappyToHelp workspace, staged under **Move in**,
+the owner's agent uses `happytohelp.import.legacy.review` to read it,
+`happytohelp.import.legacy.approve` to approve exactly that package,
+`happytohelp.import.legacy.start` to start or resume its move-in and
+`happytohelp.import.legacy.result` to follow it. Revoking the agent or its
+consent, or stopping the Business, pauses the move-in at its next step.
 
 The action-bound Base grant routes remain at
 `POST /api/rer/import/{uploads,plan,apply,status,reconcile,undo,cancel,archive,restore-check}`.

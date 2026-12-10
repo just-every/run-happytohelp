@@ -218,8 +218,21 @@ installation owner reviews the setup and source workspace IDs in Move in,
 explicitly approves that exact fingerprint with a recent sign-in proof, then
 starts bounded preflight. An existing destination without this package's
 adoption provenance conflicts even when its fields look equal. Missing native
-owner binding or schema refuses; a workspace admin or Business credential does
-not substitute for the original native owner.
+owner binding or schema refuses; a workspace admin or another Business person
+does not substitute for the original native owner.
+
+The owner's Business agent can take the same steps under the owner's ordinary
+Business grant (`happytohelp.import`, the claimed import door): the MCP tools
+`happytohelp.import.legacy.review`, `.approve`, `.start` and `.result`
+(`agent/`, `edition/agent-door/legacy-import.ts`). Its principal stands where a
+session's token hash does (`agent:` with its agent and consent ids, never a
+64-hex session hash), so an approval and its run belong to that agent and
+consent only. Every approval, custody and run batch checks it with no request
+in hand: the original first owner, the Business link and import door, an
+unstopped Business, the current signed policy, and neither agent nor consent
+revoked. A revoked consent pauses the run in its next batch; a new consent must
+approve again. A browser session cannot run an agent's approval, nor the agent a
+session's.
 
 The source ID becomes a separate historical workspace. Setup, native accounts
 and the Business workspace link stay intact. Only the approving native owner

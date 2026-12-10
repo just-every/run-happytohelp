@@ -2,9 +2,17 @@ import type {Env} from '../../../platform/env'
 import {authority} from '../../move-in/context'
 import {dbNow} from '../lease'
 import {scopeAllowed} from './scope'
+import {agentAuthoritySql,isAgentPrincipal} from '../agent/principal'
 import {CustodyError,getCustody,type CustodyHandle,type CustodyPrincipal} from './types'
-/** Native session plus the existing narrowed-role import permission, checked in each write batch. */
+/** Native session plus the existing narrowed-role import permission, checked in each write batch.
+ * The owner's Business agent holds custody under its standing grant instead. */
 export function custodyPrincipal(p:CustodyPrincipal){
+ if(isAgentPrincipal(p.sessionHash)){
+  const agent=agentAuthoritySql(p.sessionHash,p.actorId,p.projectId)
+  return {sql:`EXISTS(SELECT 1 FROM memberships m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND m.role='owner'
+   AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=m.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL))
+   AND EXISTS(${agent.sql})`,params:[p.projectId,p.actorId,...agent.params]}
+ }
  const a=authority({project_id:p.projectId,actor_id:p.actorId,session_hash:p.sessionHash})
  return {sql:`(${a.sql}) AND NOT EXISTS(SELECT 1 FROM memberships m JOIN member_roles mr ON mr.project_id=m.project_id AND mr.user_id=m.user_id JOIN project_roles pr ON pr.project_id=m.project_id AND pr.id=mr.role_key WHERE m.project_id=? AND m.user_id=? AND m.role<>'owner' AND pr.name<>'' AND (pr.base<>'admin' OR NOT EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(pr.permissions_json) THEN pr.permissions_json ELSE '[]' END) permission WHERE permission.value='data.import')))`,params:[...a.params!,p.projectId,p.actorId]}
 }

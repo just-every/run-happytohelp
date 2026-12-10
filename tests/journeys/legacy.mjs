@@ -217,3 +217,8 @@ test('an owner runs a bounded legacy package through HTTP and queue, stops in-fl
  const {knowledgeIndexDrainJourney}=await import('../helpers/legacy-worker/index-drain.mjs')
  await knowledgeIndexDrainJourney()
 })
+
+test('the owner\'s Business agent reviews, approves and runs its staged legacy package; no other caller, agent or revoked consent can',{timeout:300_000},async()=>{
+ const {legacyAgentApprovalJourney}=await import('../move-in/legacy-agent-approval.mjs')
+ await legacyAgentApprovalJourney()
+})

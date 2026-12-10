@@ -2,6 +2,7 @@ import supportFixtures from './support-phase-fixtures.mjs'
 import {readFile} from 'node:fs/promises'
 import {draftUpgradeJourney} from './draft-upgrade.mjs'
 import {starterHelpJourney} from './starter-help.mjs'
+import {agentStepsJourney} from './agent-steps.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {accessToken,autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
@@ -55,6 +56,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  console.log('PROBE S2: /mcp settings.read linked/foreign project -> native timezone/availability; no raw JSON, nested credentials or cross-project data; unknown sponsor denied')
  await starterHelpJourney({app,native,call,rpc,context,owner,memberCall})
  const create=async(label)=>{const contact=(await native(P+'/contacts',{body:{name:'Synthetic '+label,email:'synthetic-'+label+'@example.test'}})).data;const ticket=await native('/api/conversations',{body:{projectId:owner.projectId,contactId:contact.id}});return {contact,ticket}}
+ await agentStepsJourney({app,call,rpc,context,owner,memberCall,create})
  const widget=await native(P+'/widget-settings')
  const visitor=await app.ok('/api/identity/widget/session',{body:{widgetKey:widget.widgetKey,identifier:'synthetic-happytohelp-settings-visitor',name:'Synthetic visitor'}})
  assert.equal((await app.call(P+'/settings',{token:visitor.token})).status,403)

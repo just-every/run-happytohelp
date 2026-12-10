@@ -11,12 +11,13 @@ import {starterEdits} from './starter-edit'
 
 /** Internal starter content a manager prepares for people to review. No tool
  * here publishes, sends or applies anything: publication stays with
- * articles.publish and a saved reply is only used from the native composer. */
+ * articles.publish and a saved reply is only used from the native composer.
+ * settings-update.ts builds its tool from the same shape. */
 export interface StarterWrite {
  name:string
  title:string
  description:string
- kind:'article'|'saved_reply'
+ kind:'article'|'saved_reply'|'settings'
  clauses:string[]
  input:Record<string,JsonSchema>
  required:string[]
@@ -28,7 +29,7 @@ export interface StarterWrite {
 
 const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
 
-function starterTool(env:Env,spec:StarterWrite):ToolDefinition{
+export function starterTool(env:Env,spec:StarterWrite):ToolDefinition{
  const name='happytohelp.'+spec.name
  const access=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')

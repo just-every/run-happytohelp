@@ -121,7 +121,9 @@ addition to standard; saving an internal draft is a standard internal write.
 Settings reads require `project_id` to equal the installation's linked project.
 They return only stored values from this allowlist: id, name, allowed_origin,
 language, timezone, website, help_center_domain, widget_position,
-default_responder, unavailable_message, presence_away_message, is_enabled,
+default_responder, unavailable_message, presence_away_message, brand_name,
+welcome_message, primary_color, support_phone, support_address, support_hours,
+support_email, support_website, is_enabled,
 collect_email, is_human_response_enabled, is_available,
 is_availability_schedule_enabled, is_presence_away_enabled and
 presence_idle_minutes. `availability_schedule` contains only days, time_from,
@@ -214,6 +216,41 @@ role and adopted policy, and record the agent, sponsor and approvers as a native
 operation (`happytohelp.operations.read`). A caller without the exact scope, such
 as one holding only the list and read scopes, is refused with `insufficient_scope`
 and creates nothing.
+
+## Close a conversation and set the workspace's public details
+
+Two internal writes let a manager do what the dashboard's Status menu and
+Settings → Appearance do. Each scope is the exact tool name and each is a
+`standard` internal write: nothing is sent to a customer.
+
+| Tool | Native permission | Result |
+| --- | --- | --- |
+| `happytohelp.conversations.status` | Ticket management, as for assigning or updating a ticket | The ticket in its new status |
+| `happytohelp.settings.update` | Settings management | The listed public fields saved |
+
+`happytohelp.conversations.status` takes `id`, the ticket's current `version`
+(`ticket_version` from `conversations.read`), the workspace `status_id` and an
+`idempotency_key`. The default statuses are `new`, `open`, `pending`, `on_hold`,
+`solved` and `closed`; a workspace's own statuses use their ids, and an unknown or
+retired one is refused with `invalid_arguments`. A stale `version` is refused with
+`revision_conflict`. Solving or closing runs the same native follow-through as a
+person doing it (the resolution record, notifications, workflow rules and the
+widget's rating prompt), but an agent's change never posts to the customer's
+shared thread. A closed ticket is final, as natively: any later change to it is
+refused.
+
+`happytohelp.settings.update` takes any of `brand_name`, `primary_color`
+(`#RRGGBB`), `welcome_message`, `support_phone`, `support_address`,
+`support_hours`, `support_email` and `support_website`, plus an
+`idempotency_key`. Send only the fields to change; an empty string resets one.
+Each goes through the validation Settings → Appearance uses. Mail, availability
+switches, domains, widget behaviour and security settings are not reachable
+through it. Read the result back with `happytohelp.settings.read`.
+
+Both run in the native transaction under the sponsor's current membership, role
+and adopted policy and record a native operation (`happytohelp.operations.read`).
+A caller holding only read scopes is refused with `insufficient_scope` and
+changes nothing.
 
 ## Prepare the next unsent reply
 

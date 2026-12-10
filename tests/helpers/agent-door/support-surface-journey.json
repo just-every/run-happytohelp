@@ -209,6 +209,21 @@
           }
         }
       ]
+    },
+    {
+      "id": "operator-settings-update",
+      "tool": "happytohelp.settings.update",
+      "args": {
+        "support_hours": "Synthetic hours"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ]
 }

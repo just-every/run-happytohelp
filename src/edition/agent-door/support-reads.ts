@@ -33,7 +33,7 @@ export async function ownDraft(env:Env,ctx:ToolContext,id:string){
  * provider/connection fields and unknown future configuration never cross MCP. */
 export async function projectSettings(env:Env,ctx:ToolContext,projectId:string){
  const actor=await staffProject(env,ctx,projectId),source=await readProjectSettings(env,actor.projectId),settings:Record<string,unknown>={}
- for(const key of ['id','name','allowed_origin','language','timezone','website','help_center_domain','widget_position','default_responder','unavailable_message','presence_away_message'])if(typeof source?.[key]==='string')settings[key]=source[key]
+ for(const key of ['id','name','allowed_origin','language','timezone','website','help_center_domain','widget_position','default_responder','unavailable_message','presence_away_message','brand_name','welcome_message','primary_color','support_phone','support_address','support_hours','support_email','support_website'])if(typeof source?.[key]==='string')settings[key]=source[key]
  for(const key of ['is_enabled','collect_email','is_human_response_enabled','is_available','is_availability_schedule_enabled','is_presence_away_enabled'])if(typeof source?.[key]==='boolean')settings[key]=source[key]
  if(typeof source?.presence_idle_minutes==='number')settings.presence_idle_minutes=source.presence_idle_minutes
  const schedule=source?.availability_schedule

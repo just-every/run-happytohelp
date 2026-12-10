@@ -258,7 +258,12 @@
   ],
   "vars": {
     "MAIL_PROVIDER": "direct",
-    "MAIL_RECIPIENTS": "any"
+    "MAIL_RECIPIENTS": "any",
+    "MAIL_MODE": "",
+    "H2H_RER_MAIL_VERSION": "1",
+    "RER_MAILBOX_ID": "",
+    "RER_MAIL_ADDRESS": "",
+    "RER_MAIL_CONTROL_URL": ""
   },
   "publicSettings": [
     "MAIL_PROVIDER",

@@ -10,7 +10,7 @@ updating and backing up an installation, see
 
 ## 0.4.76 — 2026-12-10
 
-A Business's HappyToHelp now binds its conversation mailbox. With the Business's `mail.mailbox` answer in the private settings file, `rer deploy` now binds `MAIL_MODE`, `H2H_RER_MAIL_VERSION`, `RER_MAILBOX_ID`, `RER_MAIL_ADDRESS` and `RER_MAIL_CONTROL_URL` beside the settings and keys it already bound (`MAIL_RECIPIENTS`, `RER_MAIL_INGRESS_KEY` and the relay sender). Under 0.4.75 the deploy left these five out without a word, because `deploy.json` did not declare them, so the Worker never learned its mailbox, its scheduled check never bound the workspace and the address stayed reserved. Each is declared optional: an installation without a mailbox deploys exactly as before and is asked for nothing new.
+A Business's HappyToHelp now binds its conversation mailbox. With the Business's `mail.mailbox` answer in the private settings file, `rer deploy` now binds `MAIL_MODE`, `H2H_RER_MAIL_VERSION`, `RER_MAILBOX_ID`, `RER_MAIL_ADDRESS` and `RER_MAIL_CONTROL_URL` beside the settings and keys it already bound (`MAIL_RECIPIENTS`, `RER_MAIL_INGRESS_KEY` and the relay sender). Under 0.4.75 the deploy left these five out without a word, because `deploy.json` did not declare them, so the Worker never learned its mailbox, its scheduled check never bound the workspace and the address stayed reserved. Each is declared optional, with the same empty public default the checkout's own `wrangler.jsonc` gives it (`H2H_RER_MAIL_VERSION` defaults to `1`): an installation without a mailbox is asked for nothing new and its Worker behaves as before.
 
 ### Upgrading from 0.4.75
 

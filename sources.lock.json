@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "eeab21d7f4bc561660ddb992c0a3d90d02054ee0570096523d5c9b8f0f3a6c61",
+      "sha256": "11eb745d240f6440537003dcf2ebf7748641b9872ddc2ff5d7c06e2960cc83b8",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1637,7 +1637,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "3c1967086199d922efacd52ece81b21d29f81a1d4327bd1a671e78ef51e784e9",
+      "sha256": "dc15b810550c05828b16a2391afb3d04a9831e687b77fb7ef80f16bb149f1e49",
       "executable": false
     },
     "docs/ACCESSIBILITY-AUDIT-2026-09-30.md": {
@@ -2081,7 +2081,7 @@
       "executable": false
     },
     "management/integration/managed-deploy.json": {
-      "sha256": "399807dd1a60cd8b20da6c052dbce83bb682f7a850292fe2b1c5835db0401f0c",
+      "sha256": "33fad79d157380d879a2f403730ace79e2e9d82d559654d3315117b3bb624d15",
       "executable": false
     },
     "management/integration/native-setup.json": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "ce970c8d2e506ef9e659e716073afb2603130d7c3393d04556b101f713d31336",
+      "sha256": "0e648f09c95bff81aa6b8a4ce6da00eb540f53d816dda4c594320be1a9facef7",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "c03c921ab81338814bd0c046071f4ae8e26c95cc71a971fca5b4a390c22a9e46",
+      "sha256": "105d26226092b018e785d501f0494a0bdfd8c6028e12cd09b525c80138c7a434",
       "executable": false
     },
     "rer-project.json": {

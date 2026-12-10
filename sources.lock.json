@@ -6401,11 +6401,11 @@
       "executable": false
     },
     "src/modules/identity/installation-brand.ts": {
-      "sha256": "71aa6ce20a707773946c666746d13a512ea009376d9510ba58717baed0b987e4",
+      "sha256": "441692d6cfc20a4ef5e70de366dbd57e3a6f4e9c7eb77ec0461bc1b99ae09977",
       "executable": false
     },
     "src/modules/identity/installation-name.ts": {
-      "sha256": "c4e320e0320ecc2f31d6667e47b8d188d6af7694f9e5cf07d579c5b202a19395",
+      "sha256": "ae22128c399357a52920bd2ff089ce8e911d15e0da31efdf6b5004bb43f6569e",
       "executable": false
     },
     "src/modules/identity/invitation-acceptance.ts": {
@@ -6533,7 +6533,7 @@
       "executable": false
     },
     "src/modules/identity/setup.ts": {
-      "sha256": "8de0260c29e36a7bc3bfb1d676005ca81176a9b2b093f178a314f981221619d6",
+      "sha256": "bd894dc6f045d015e4ae9b98dbcfab1c89ebe66e7229047449069dff79cfee45",
       "executable": false
     },
     "src/modules/identity/signout.ts": {

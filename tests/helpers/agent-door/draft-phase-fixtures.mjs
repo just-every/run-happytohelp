@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import supportFixtures from './support-phase-fixtures.mjs'
 import {connectDraftClient} from './draft-client.mjs'
+import {legacyPhaseFixture} from './legacy-phase-fixtures.mjs'
 
 const reply='You can change the delivery address in Orders, then Edit address, until the order ships.'
 
@@ -20,5 +21,6 @@ export default async function(input){
  const wake=await db.prepare('SELECT wake_key FROM h2h_draft_work_wakes WHERE current=1 AND grant_id=? AND conversation_id=?')
   .bind(specialist.clientId.slice('edition:'.length),ticket).first()
  if(!wake)throw new Error('The specialist grant received no wake for its waiting request')
- return {...fixtures,values:{...fixtures.values,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply}},clients:{...fixtures.clients,draft,specialist}}
+ const legacyPackage=await legacyPhaseFixture(input,project)
+ return {...fixtures,values:{...fixtures.values,legacyPackage,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply}},clients:{...fixtures.clients,draft,specialist}}
 }

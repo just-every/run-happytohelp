@@ -1897,7 +1897,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "738d348ae247c028ab89b10625055248de2aaa7cf211ca1998768e67d9980622",
+      "sha256": "1d4339b1ffc72a9a7b007b1eebb8f29290723619d3b76676e9ccf6bbdabb49b5",
       "executable": false
     },
     "LICENSE": {
@@ -17277,7 +17277,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/draft-phase-fixtures.mjs": {
-      "sha256": "ce5f93f92a4f58ca1e09c5479463c8205c24d3240f6a4c32142f5b0aaaf59049",
+      "sha256": "bae58d67bc4091e0c0233bc579dbebd711d971820a0fa0df409b2750d2bcb856",
       "executable": false
     },
     "tests/helpers/agent-door/draft-upgrade.mjs": {
@@ -17429,7 +17429,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/support-phase-fixtures.mjs": {
-      "sha256": "baac24a21ae155606efd95796f7d1c73770cc4392815b23a7f7ad3657f85f7af",
+      "sha256": "73478a430896ba4b7552fdeb91c4cb6480bb9d474d5c9eafbe37041a8e46c0af",
       "executable": false
     },
     "tests/helpers/agent-door/support-surface-journey.json": {

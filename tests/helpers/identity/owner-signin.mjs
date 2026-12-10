@@ -13,7 +13,7 @@ export async function ownerSigninJourney(){
   const request=(path,options={})=>app.request(path,{base:origin,...options})
   const claim=await app.ok('/api/identity/bootstrap',{body:{email,setupToken,password:'reed-studio-test-password',allowedOrigin:'https://reed.test'}})
   const other=await app.seedWorkspace('other')
-  const {db}=app
+  let db=app.db
   // Use the same INSERT ... SELECT as both the preview exchange and hosted rer signin.
   async function mint({created=Date.now(),expires=created+OWNER_SIGNIN_SECONDS*1000}={}){
    const token=randomBytes(32).toString('base64url')
@@ -75,10 +75,24 @@ export async function ownerSigninJourney(){
   await db.prepare("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.suspended_at') WHERE project_id=?").bind(claim.projectId).run()
   assert.equal(await count(),before+1)
 
+  // Managed Open follows the same owner grant into the company workspace.
+  const installationId=randomUUID(),companyInbox=`/projects/${claim.projectId}/conversations`
+  await app.configure({RER_INSTALLATION_ID:installationId,RER_OWNER_CLAIM_INSTALLATION_ID:installationId})
+  db=app.db
+  const opened=await confirm(await mint())
+  assert.equal(opened.status,303)
+  assert.equal(opened.headers.get('location'),companyInbox)
+  const openedWorkspace=await app.ok(`/api/management/bootstrap?inbox=project&projectId=${claim.projectId}`,{
+   base:origin,headers:{Cookie:opened.headers.get('set-cookie').split(';')[0]},
+  })
+  assert.equal(openedWorkspace.currentAgent.id,claim.userId)
+  assert.equal(openedWorkspace.project.id,claim.projectId)
+  assert.equal(openedWorkspace.project.is_company_owner,true)
+
   await db.prepare("UPDATE project_settings SET settings_json=json_set(settings_json,'$.two_factor_roles',json('[\"owner\"]')) WHERE project_id=?").bind(claim.projectId).run()
   const pending=await request(OWNER_SIGNIN_PATH,{raw:true,body:new URLSearchParams({token:await mint()}).toString(),headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded'}})
   assert.equal(pending.status,303)
-  assert.equal(pending.headers.get('location'),'/two-factor?returnTo=%2Fsetup')
+  assert.equal(pending.headers.get('location'),`/two-factor?returnTo=${encodeURIComponent(companyInbox)}`)
   const restricted=await app.call('/api/management/bootstrap',{headers:{Cookie:pending.headers.get('set-cookie').split(';')[0]}})
   assert.equal(restricted.status,401)
   assert.equal(restricted.data.code,'two_factor_required')

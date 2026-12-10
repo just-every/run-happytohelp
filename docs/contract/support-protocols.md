@@ -35,7 +35,9 @@ D1-backed limits (`RATE_LIMITS`) and refused with HTTP 429 and `Retry-After`.
 First-run setup is one screen: the
 owner's email, a password, the website and, only where the server requires one,
 the private setup token. Missing names and colors are derived and every derived
-value can be changed. A completed installation leads the owner to a workspace that
+value can be changed. Business Open enters the company inbox. If there are no
+conversations yet, the owner can open the workspace’s help articles to draft or
+review answers. A completed installation leads the owner to a workspace that
 is already set up, whose Setup page lists only what cannot be done for them (an
 AI service key, the widget on their website and, with a hosted email provider, a
 verified sending domain), leads with the widget, lets the owner skip any of
@@ -50,8 +52,8 @@ no key no assistant is assigned to a new conversation, it stays with the team an
 the AI page and Setup say a key is missing. The first-run Create workspace action
 may send one welcome email to the owner; an uncertain send is never replayed.
 Ordinary workspace creation leads with the widget snippet; Advanced retains the
-server secret and verification examples. Empty inboxes offer installation, a link to
-Setup and a demo. Workspace headers follow workspace switching.
+server secret and verification examples. Outside the company owner’s inbox, empty
+workspaces offer installation, a link to Setup and a demo. Workspace headers follow workspace switching.
 Visitor headers retain the operator's display name.
 
 ## LOCAL-MAIL-001
@@ -155,8 +157,8 @@ not establish a live Slack connection or hosted installation.
 ## ACTIVATION-001
 
 An owner sees the durable,
-project-scoped eight-step list on the Setup page; the genuinely empty inbox
-shows one next action and a link to it, and loads none of it. A
+project-scoped eight-step list on the Setup page. The empty inbox loads none
+of the list. A standalone workspace offers a link to Setup from its empty inbox. A
 step is confirmed only by an observation, never by a saved configuration, an
 installer default or a preset, so a workspace with nothing observed yet is zero
 of its applicable steps. The system runs its own checks: while an owner is signed

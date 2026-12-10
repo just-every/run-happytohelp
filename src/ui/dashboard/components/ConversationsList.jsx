@@ -119,7 +119,7 @@ function ConversationsList({ isFirstRun = false, startHere = false, hideBehindCo
                         : <>
                             { startHere
                                 ? <InboxStart name={ currentAgent.name }/>
-                                : <div className="conversation-empty-state">{ !isFirstRun && <InboxTray/> }<p>No conversations match this view.</p></div> }
+                                : !(isFirstRun && settings.project?.is_company_owner) && <div className="conversation-empty-state">{ !isFirstRun && <InboxTray/> }<p>No conversations match this view.</p></div> }
                         </>
                 ) }
                 { refreshError?.status === 400 && <p className="conversation-search-notice" role="alert">{ refreshError.message }</p> }

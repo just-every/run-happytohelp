@@ -12,6 +12,7 @@ import {serverSecret} from '../../platform/db.ts'
 import {magicLinkLimit} from './magic-link.ts'
 import {sessionCookie} from './session.ts'
 import {signInFactor} from './two-factor/sign-in.ts'
+import {isManagedInstallation} from '../../edition/agent-door/trust.ts'
 
 const lifetime=OWNER_SIGNIN_SECONDS*1000
 const liveGrant=`FROM oa_owner_signins g JOIN h2h_first_owner o
@@ -44,6 +45,7 @@ export function handleOwnerSignin(context){
    if(!grant)throw invalid()
    // Prepare the native redirect before spending the link. The batch rechecks
    // owner, revision, workspace and expiry, and protected routes enforce live MFA.
+   const returnTo=isManagedInstallation(env)?`/projects/${encodeURIComponent(grant.project_id)}/conversations`:'/setup'
    const factor=await signInFactor(db,grant.id,grant.project_id,'owner')
    const session=serverSecret(),sessionHash=await hashToken(session),now=Date.now()
    // D1 serializes the batch. The conditional insert is the admission check.
@@ -59,7 +61,7 @@ export function handleOwnerSignin(context){
       FROM sessions WHERE token_hash=?`).bind(crypto.randomUUID(),now,sessionHash),
    ])
    if(admission.results.length!==1)throw invalid()
-   return {cookie:sessionCookie(session,request.url),returnTo:factor?'/two-factor?returnTo=%2Fsetup':'/setup'}
+   return {cookie:sessionCookie(session,request.url),returnTo:factor?`/two-factor?returnTo=${encodeURIComponent(returnTo)}`:returnTo}
   },
  })(context.req.raw)
 }

@@ -30,6 +30,7 @@ import {memberAccess} from '../access/gate'
 import {projectAccess} from '../access/catalogue'
 import {saveSettings} from './settings-save'
 import {factorPolicyApplies,workspaceFactorMetSql,workspaceFactorRequired} from '../identity/two-factor/workspace-policy'
+import {isManagedInstallation} from '../../edition/agent-door/trust'
 export const projects=new Hono<AppEnv>()
 projects.route('/',brandReports).route('/',brands)
 projects.get('/bootstrap',async c=>{
@@ -45,7 +46,9 @@ projects.get('/bootstrap',async c=>{
  // The actor is already authenticated. Select every workspace's related rows in
  // one round trip instead of authenticating again and reading three times per workspace.
  const [data,platformAdmin]=await Promise.all([c.env.DB.batch<any>([
-  c.env.DB.prepare(`SELECT p.id,p.name,p.widget_key,p.allowed_origin,p.created_at,ps.settings_json,m.role,coalesce(pref.is_primary,0) is_primary,mr.role_key access_key,pr.name access_name,pr.base access_base,pr.permissions_json access_permissions,${workspaceFactorMetSql('p.id','m.user_id')} factor_met FROM projects p LEFT JOIN project_settings ps ON ps.project_id=p.id JOIN memberships m ON m.project_id=p.id LEFT JOIN user_project_preferences pref ON pref.project_id=p.id AND pref.user_id=m.user_id LEFT JOIN member_roles mr ON mr.project_id=p.id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.id=mr.role_key AND pr.project_id=p.id WHERE m.user_id=?`).bind(actor.id),
+  c.env.DB.prepare(`SELECT p.id,p.name,p.widget_key,p.allowed_origin,p.created_at,ps.settings_json,m.role,coalesce(pref.is_primary,0) is_primary,mr.role_key access_key,pr.name access_name,pr.base access_base,pr.permissions_json access_permissions,${workspaceFactorMetSql('p.id','m.user_id')} factor_met,
+    CASE WHEN ? THEN EXISTS(SELECT 1 FROM h2h_first_owner owner WHERE owner.id=m.user_id AND owner.project_id=p.id) ELSE 0 END is_company_owner
+   FROM projects p LEFT JOIN project_settings ps ON ps.project_id=p.id JOIN memberships m ON m.project_id=p.id LEFT JOIN user_project_preferences pref ON pref.project_id=p.id AND pref.user_id=m.user_id LEFT JOIN member_roles mr ON mr.project_id=p.id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.id=mr.role_key AND pr.project_id=p.id WHERE m.user_id=?`).bind(Number(isManagedInstallation(c.env)),actor.id),
   c.env.DB.prepare('SELECT m.project_id hydration_project_id,u.id,u.name,u.email,m.role,s.avatar_url,mr.role_key access_role FROM users u JOIN memberships m ON m.user_id=u.id LEFT JOIN user_settings s ON s.user_id=u.id LEFT JOIN member_roles mr ON mr.project_id=m.project_id AND mr.user_id=m.user_id WHERE EXISTS(SELECT 1 FROM memberships mine WHERE mine.project_id=m.project_id AND mine.user_id=?)').bind(actor.id),
   c.env.DB.prepare('SELECT a.* FROM ai_profiles a WHERE EXISTS(SELECT 1 FROM memberships m WHERE m.project_id=a.project_id AND m.user_id=?)').bind(actor.id),
   c.env.DB.prepare('SELECT p.* FROM plugins p WHERE EXISTS(SELECT 1 FROM memberships m WHERE m.project_id=p.project_id AND m.user_id=?) ORDER BY p.sort_order,p.id').bind(actor.id),
@@ -54,14 +57,14 @@ projects.get('/bootstrap',async c=>{
  const map:Record<string,any>=Object.create(null),blocked=new Set<string>()
  const projectId=c.req.param('projectId')||c.req.query('projectId')||actor.projectId
  for(const p of data[0].results){
-  const {settings_json,access_key,access_name,access_base,access_permissions,factor_met,...summary}=p,appearance=JSON.parse(String(settings_json||'{}'))
+  const {settings_json,access_key,access_name,access_base,access_permissions,factor_met,is_company_owner,...summary}=p,appearance=JSON.parse(String(settings_json||'{}'))
   // Preserve scope()'s current-workspace denial, including a deleted workspace.
   if(p.id===projectId&&appearance.deleted_at!=null)throw new HTTPException(403,{message:'Project not found, or you do not have access to it'})
   // A workspace whose two-factor policy this account does not meet is listed to switch into and enrol, without its
   // teammates, assistants or plugins.
   const required=!factor_met&&factorPolicyApplies(actor)
   if(required){if(p.id===projectId)workspaceFactorRequired();blocked.add(String(p.id))}
-  map[String(p.id)]={...summary,access:projectAccess(p.role,access_key,access_name,access_base,access_permissions),is_demo:appearance.is_demo===true,sidebar_artwork_url:artworkUrl(String(p.id),appearance.sidebar_artwork_id),sidebar_artwork_enabled:appearance.sidebar_artwork_enabled===true,primary_color:appearance.primary_color||null,display_mode:appearance.display_mode||null,brand_image_url:appearance.brand_image_url||null,avatar_url:appearance.avatar_url||null,...(required?{two_factor_required:true}:{}),agents:[],ais:[],plugins:[]}
+  map[String(p.id)]={...summary,access:projectAccess(p.role,access_key,access_name,access_base,access_permissions),is_company_owner:Boolean(is_company_owner),is_demo:appearance.is_demo===true,sidebar_artwork_url:artworkUrl(String(p.id),appearance.sidebar_artwork_id),sidebar_artwork_enabled:appearance.sidebar_artwork_enabled===true,primary_color:appearance.primary_color||null,display_mode:appearance.display_mode||null,brand_image_url:appearance.brand_image_url||null,avatar_url:appearance.avatar_url||null,...(required?{two_factor_required:true}:{}),agents:[],ais:[],plugins:[]}
  }
  const project=map[projectId]
  if(!project)throw new HTTPException(403,{message:'Project not found, or you do not have access to it'})

@@ -4,9 +4,16 @@ import { useDashboardSettings } from '../../native/dashboard-state';
 import { PenLine } from '../../native/drawings';
 import DemoInboxInvitation from './DemoInboxInvitation';
 
-/** The empty inbox of a workspace's owner: a greeting, the one next action, a way to Setup and the demo inbox. */
+/** The empty inbox keeps the next action relevant to how the workspace was set up. */
 export default function InboxStart({ name, penLine = false }) {
     const { project } = useDashboardSettings();
+
+    if (project.is_company_owner) return <section className="inbox-start" data-testid="inbox-start" aria-label="Inbox">
+        <h2 className="inbox-greeting" data-testid="inbox-greeting">{ project.name } inbox</h2>
+        { penLine && <PenLine/> }
+        <p className="inbox-start__lede">Customer conversations will appear here. Start by drafting or reviewing answers to common questions.</p>
+        <Link className="btn btn-primary inbox-start__action" data-testid="inbox-primary-action" to={ `/projects/${ project.id }/articles` }>View help articles</Link>
+    </section>;
 
     return <section className="inbox-start" data-testid="inbox-start" aria-label="Start a conversation">
         <h2 className="inbox-greeting" data-testid="inbox-greeting">{ `Hey, ${ name }!` }</h2>

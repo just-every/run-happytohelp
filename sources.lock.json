@@ -1593,7 +1593,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2ae9ebed58d6a459686f9a09030ee7ebe1bf905a007fffd9f2486be535372ed6",
+      "sha256": "5675a6cd6c93fdd2ffdd87cab26b07d9bfe43ed75b9e4442961ea2fee04e50ae",
       "executable": false
     },
     "agent-contracts.json": {
@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "61490bd3bd38323f7daf545bfb4c3b8e54ebd8d30589f999825a42127684a168",
+      "sha256": "012f0d572e030733c8e6dedb36d394a1255bf2db7f00f580c9360e2add31c840",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1621,7 +1621,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ab136cb8214ce3de52a1a0db289d6d44f809965cdcc6f5b39fd2b67702ef302c",
+      "sha256": "c10ec6f08af9cca3326d3604d4906aae9b4879daef71898b386b4cfad4128bcc",
       "executable": false
     },
     "DEMO.md": {
@@ -1709,7 +1709,7 @@
       "executable": false
     },
     "docs/contract/support-protocols.md": {
-      "sha256": "3073968a790c008d1b88a8d0bb5d557586b6b06c0af2f3f86efb787c07b1ec9c",
+      "sha256": "fe24c37635887e7dc8f2b156c386002bfcba0eedab387d1f27a44a1b7c4eed3f",
       "executable": false
     },
     "docs/customer-portal.md": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0da79eeff8d4c7d53a32df539473b2ce0e9f820ce419e384b45f6c2947faad99",
+      "sha256": "a6cdf7a717804ea73b42140b55efe21492a7d3ec7731baec00c31ce73dee4007",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "44266528650746adb0e873500b144c61792b58bb2e8875087667bf38363c70a9",
+      "sha256": "fff896903d94bbbe51ab577b58b308981175442d3259c0900deda1508ad3a9a3",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "217df2aec88618a047c9a7307e91ee70ff508aee6b40cfd36e36f8ae003bf22c",
+      "sha256": "db9444d1d8c87b1efa587bd02b5b53011e7056c518f1c384958f59d6d22895a6",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "bba8e51acaadc0c0cc2715db224eaf4851ba11eec30e4b412dd15c0ab89e33ee",
+      "sha256": "037baed186ac52d68cd5cb7f3fbc40d61de03bceeaa3d34f648432864580c585",
       "executable": false
     },
     "size-check.json": {
@@ -4845,7 +4845,7 @@
       "executable": false
     },
     "src/edition/agent-door/trust.ts": {
-      "sha256": "df42bfbda55f4520dc38c729d2a76870e75ac88bd4c4937a5be6097926f4ac65",
+      "sha256": "2766384c8f12854144d7658554d853f3b1cddf9371b13319fc72affcf3c1f616",
       "executable": false
     },
     "src/edition/ai/customer-context-provider.ts": {
@@ -6461,7 +6461,7 @@
       "executable": false
     },
     "src/modules/identity/owner-signin.mjs": {
-      "sha256": "4fc5935fbdf8cd921cdd840018bdba0a074b0e960db311a75f6d1b0ce88b15e5",
+      "sha256": "75c5e1879711d11b73fbd3b751007098f749d66a46eeff31ffdaf7a8bbb10e54",
       "executable": false
     },
     "src/modules/identity/README.md": {
@@ -9213,7 +9213,7 @@
       "executable": false
     },
     "src/modules/management/projects.ts": {
-      "sha256": "e367eef2221c9ca45ea7390009f778835588cb3a4b3a5f0ce4a123eb81a3e62d",
+      "sha256": "7d8289d23298cfd2573aee4464337f16be4bc64ef798ce48ea39270cc5a5fe4a",
       "executable": false
     },
     "src/modules/management/provisioning/condition.ts": {
@@ -12509,7 +12509,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/ConversationsList.jsx": {
-      "sha256": "d2db85289ea6878639a15d020fa48ac479f480d9f212cdbf2b368470d21248bc",
+      "sha256": "f233c3afcfb1c71c37a485d8cea13b37e1f9ca1209450c676a3708ec68cc0866",
       "executable": false
     },
     "src/ui/dashboard/components/ConversationSuggestionCard.jsx": {
@@ -12669,7 +12669,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/InboxStart.jsx": {
-      "sha256": "9c6042e67fb479ec5ad26d1e1a94ac6c059b0e499dcce8cbc84d11dec13ad406",
+      "sha256": "f66cbe8d68a1750251783e3caa7c3548c185eeba87d0154e272c0ca452c44c73",
       "executable": false
     },
     "src/ui/dashboard/components/InboxTagFilter.jsx": {
@@ -18101,7 +18101,7 @@
       "executable": false
     },
     "tests/helpers/identity/owner-signin.mjs": {
-      "sha256": "b10e572d356b9239b9ea87fbe9147ee18c8c8afccf5e4cf1f81adb581727ff3a",
+      "sha256": "758622888c25fcb9b304460c3aea23cc71dc45d822ea2d48bc0c4f3dbfdf2e3b",
       "executable": false
     },
     "tests/helpers/identity/recovery-authority/authenticator.mjs": {

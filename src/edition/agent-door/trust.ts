@@ -8,6 +8,10 @@ export function claimedInstallation(env:Env):string|null{
  return typeof id==='string'&&id&&(!env.RER_INSTALLATION_ID||env.RER_INSTALLATION_ID===id)?id:null
 }
 
+export function isManagedInstallation(env:Env):boolean{
+ return Boolean(env.RER_INSTALLATION_ID&&claimedInstallation(env))
+}
+
 export function installationTrust(env:Env,origin:string):Trust|null{
  const values=[env.RER_OWNER_CLAIM_ISSUER,env.RER_OWNER_CLAIM_INSTALLATION_ID,env.RER_OWNER_CLAIM_APP_ORIGIN,env.RER_OWNER_CLAIM_PUBLIC_KEYS]
  if(values.every(value=>value===undefined||value===''))return null

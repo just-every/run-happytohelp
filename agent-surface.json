@@ -790,6 +790,61 @@
       }
     },
     {
+      "name": "happytohelp.conversations.status",
+      "scope": "happytohelp.conversations.status",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "QUEUE-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "status_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "object"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "ticket",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.conversations.update",
       "scope": "happytohelp.conversations.update",
       "readOnly": false,
@@ -1801,6 +1856,87 @@
       }
     },
     {
+      "name": "happytohelp.settings.update",
+      "scope": "happytohelp.settings.update",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IDENTITY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "brand_name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "welcome_message": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "support_phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "support_address": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "support_hours": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "support_email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "support_website": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "primary_color": {
+            "type": "string",
+            "maxLength": 7
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "properties": {
+              "updated": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "updated"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "settings",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.workflows.read",
       "scope": "happytohelp.workflows.read",
       "readOnly": true,
@@ -2076,6 +2212,36 @@
               "pointer": "/ticket/ticket_version"
             }
           }
+        }
+      }
+    },
+    {
+      "id": "status",
+      "tool": "happytohelp.conversations.status",
+      "args": {
+        "id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
+        },
+        "version": {
+          "$from": "update",
+          "pointer": "/ticket/ticket_version"
+        },
+        "status_id": "pending"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
         }
       }
     },
@@ -2593,6 +2759,21 @@
           "pointer": "/reply_version"
         },
         "title": "Synthetic operator preparation, revised"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-settings-update",
+      "tool": "happytohelp.settings.update",
+      "args": {
+        "support_hours": "Synthetic hours"
       },
       "expect": [
         {

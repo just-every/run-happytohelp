@@ -3,7 +3,8 @@ import {canonical} from './rer-edge.mjs'
 // The platform at the network edge, as a Business's mail.mailbox answer is served: one assigned mailbox for one
 // HappyToHelp Worker, authenticated by its own key. The Business's owner-only relay (mail.sender) stays separate.
 // A bound mailbox reports routeActive false until the release operator qualifies the return route; until then every
-// send is refused with mail_route_inactive, with or without replyTo. Every request is recorded.
+// send is refused with mail_route_inactive, with or without replyTo. While controlDown the mailbox control answers 503.
+// Every other request is recorded.
 export function businessMailboxEdge({host='platform.example.test',owner}){
  const prefix=`https://${host}/api/managed-mail`,v1=prefix+'/happytohelp/v1'
  const assigned={
@@ -15,7 +16,7 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
  const sender={MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'noreply@relay.example.test',MAIL_RELAY_URL:prefix+'/send',MAIL_API_KEY:'synthetic-business-sender-authority'}
  const mailbox={mailboxId:assigned.settings.RER_MAILBOX_ID,address:assigned.settings.RER_MAIL_ADDRESS,workspaceId:null,generation:1,state:'reserved',configured:true,observed:false,lastInboundAt:null}
  const ledger=new Map()
- const edge={assigned,sender,mailbox,routeActive:false,relayed:[],controls:[],sends:[],receipts:[],
+ const edge={assigned,sender,mailbox,routeActive:false,controlDown:false,relayed:[],controls:[],sends:[],receipts:[],
   status:()=>({...mailbox,routeActive:mailbox.state==='active'&&edge.routeActive}),
   async outbound(request,{url,body}){
    const target=new URL(url),bearer=request.headers.get('authorization')?.replace(/^Bearer /,'')
@@ -29,6 +30,7 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
    }
    if(bearer!==assigned.secret.MAIL_API_KEY)return Response.json({code:'mail_credential_revoked'},{status:401})
    if(target.pathname.startsWith(new URL(v1+'/mailboxes').pathname)){
+    if(edge.controlDown)return new Response('Temporary control outage',{status:503})
     edge.controls.push({method:request.method,payload})
     if(request.method==='GET')return target.pathname.endsWith('/'+mailbox.mailboxId)?Response.json(edge.status()):Response.json({code:'mailbox_unavailable'},{status:404})
     if(payload.action==='reserve')return payload.allocationKey==='default'?Response.json(edge.status()):Response.json({code:'mailbox_allocation_conflict'},{status:409})

@@ -2,6 +2,12 @@ import type {Env} from '../../platform/env'
 import {HTTPException} from 'hono/http-exception'
 import {mailService,mailJson,managedMailAddress,type ManagedMailbox} from './rer-mail-contract'
 
+/** What the owner reads while a control step that met no conflict keeps retrying. */
+export const controlUnavailable='Managed mailbox could not be activated. Retry the connection.'
+/** Before 0.4.79 such a step stopped for good after eight attempts (about eight minutes), with this reason on its outbox
+ * row, and no redeploy ran it again. A row left that way is due like any pending one. */
+export const abandonedControlSql=`state='failed' AND error='${controlUnavailable}'`
+
 type ControlStatus={mailboxId:string;address:string;workspaceId:string|null;generation:number;state:'reserved'|'active'|'failed'|'revoked';configured:boolean;routeActive:boolean;observed:boolean;lastInboundAt:number|null}
 export function mailboxControlStatus(value:any,row:ManagedMailbox,action:string):ControlStatus{
  if(!value||typeof value.mailboxId!=='string'||!value.mailboxId||typeof value.address!=='string'||!/^hth-[a-zA-Z0-9-]+@[^\s@]+\.[^\s@]+$/.test(value.address)||row.mailbox_id&&row.mailbox_id!==value.mailboxId||row.address&&managedMailAddress(row.address)!==managedMailAddress(value.address)||!Number.isSafeInteger(value.generation)||value.generation<Math.max(1,row.generation)||!['reserved','active','failed','revoked'].includes(value.state)||typeof value.configured!=='boolean'||typeof value.routeActive!=='boolean'||value.workspaceId!==null&&value.workspaceId!==row.project_id||action==='bind'&&(value.state!=='active'||value.workspaceId!==row.project_id)||action==='retire'&&value.state!=='revoked')throw new HTTPException(409,{message:'Managed mailbox assignment conflicts with this workspace'})

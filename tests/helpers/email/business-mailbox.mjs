@@ -48,9 +48,19 @@ export async function businessMailboxJourney(){
   assert.equal((await last()).email_status.state,'not_configured','the original reply is missed on the owner-only relay')
   assert.equal(edge.relayed.length+edge.sends.length,0)
 
-  // The deploy installs the mailbox answer; the seed keeps its own inbound token and encryption key.
+  // The deploy installs the mailbox answer; the seed keeps its own inbound token and encryption key. The platform's
+  // control is unreachable while the deploy settles: the bind keeps retrying past the eight attempts after which a
+  // release before 0.4.79 gave up, and a bind such a release left failed is taken up again by the cron.
+  edge.controlDown=true
   await app.configure({...edge.assigned.settings,...edge.assigned.secret,...seedTokens})
-  await app.scheduled();await app.drainJobs()
+  const outbox=()=>app.first('SELECT state,error FROM rer_mailbox_outbox')
+  for(const attempts of [0,8]){
+   await app.sql('UPDATE rer_mailbox_outbox SET attempts=?,next_at=0',attempts);await app.scheduled();await app.drainJobs()
+   const row=await outbox();assert.equal(row.state,'pending',`attempt ${attempts+1} still retries`);assert.match(row.error,/unavailable \(503\)/)
+  }
+  await app.sql("UPDATE rer_mailbox_outbox SET state='failed',error='Managed mailbox could not be activated. Retry the connection.'")
+  edge.controlDown=false
+  await app.sql('UPDATE rer_mailbox_outbox SET next_at=0');await app.scheduled();await app.drainJobs()
   assert.deepEqual(edge.controls.filter(row=>row.method==='POST').map(row=>row.payload),[{action:'bind',mailboxId:edge.mailbox.mailboxId,workspaceId:project}],'the existing workspace binds the assigned mailbox once')
   const bound=await managed()
   assert.equal(bound.address,edge.mailbox.address);assert.equal(bound.state,'active');assert.equal(bound.routeActive,false)

@@ -10,6 +10,7 @@ import {teammateNoticeDueSql} from '../modules/integrations/teammate-notice-work
 import {emailConfigured} from '../modules/integrations/email-config'
 import {surveySigningConfigured} from '../modules/outcomes/survey-links'
 import {rerMail} from '../modules/integrations/rer-mail-contract'
+import {abandonedControlSql} from '../modules/integrations/rer-mailbox-control'
 
 const now='?6'
 const intents=`JOIN native_integration_events e ON e.id=i.event_id AND e.project_id=i.project_id
@@ -62,7 +63,7 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN (?9 AND (
    EXISTS(SELECT 1 FROM projects p WHERE NOT EXISTS(SELECT 1 FROM rer_mailboxes WHERE project_id=p.id)
     AND NOT EXISTS(SELECT 1 FROM project_settings WHERE project_id=p.id AND json_extract(settings_json,'$.deleted_at') IS NOT NULL))
-   OR EXISTS(SELECT 1 FROM rer_mailbox_outbox WHERE state='pending' AND next_at<=${now} OR state='processing' AND claimed_at<${now}-60000)
+   OR EXISTS(SELECT 1 FROM rer_mailbox_outbox WHERE state='pending' AND next_at<=${now} OR state='processing' AND claimed_at<${now}-60000 OR ${abandonedControlSql})
    OR EXISTS(SELECT 1 FROM rer_mailboxes WHERE state='active' AND route_check_next_at<=${now}))) THEN 1
  WHEN ?10 THEN 1
  WHEN EXISTS(${surveyWalkDueSql(now)}) THEN 1

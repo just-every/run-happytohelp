@@ -839,8 +839,21 @@ files unless another plan still uses them. The tools
 operate in the Business-linked workspace and enforce its current policy at
 commit. A policy configured to require a review still applies. An autonomous
 move uses the reviewed fingerprint under the company’s standing authority.
-For an export from an older HappyToHelp workspace, staged under **Move in**,
-the owner's agent uses `happytohelp.import.legacy.review` to read it,
+For an export from an older HappyToHelp workspace, the owner's agent stages it
+itself with `happytohelp.import.legacy.stage`, one file per call: `manifest.json`
+first, then each file the manifest lists. A file of up to 64 KiB can go inline
+as base64. Any file can go as raw bytes in
+`PUT /api/rer/agent-import/legacy/<manifestSha256>/<file>` with the door's own
+bearer: `application/json` for the manifest (up to 2 MiB), otherwise
+`application/octet-stream` (up to 4 MiB for a rows or context file and 16 MiB
+for an object). The manifest's answer gives the number of files to stage.
+AI usage history stays omitted, as in **Move in**. Each file goes through the
+same checks as the owner's upload: its digest and size against the manifest,
+one source workspace, row counts and the source secret policy. The file is then
+held in this workspace's private custody. The policy and its audit see only the
+file's name and digest. Staging approves nothing; a package the owner staged
+under **Move in** works the same way. The agent then uses
+`happytohelp.import.legacy.review` to read it,
 `happytohelp.import.legacy.approve` to approve exactly that package,
 `happytohelp.import.legacy.start` to start or resume its move-in and
 `happytohelp.import.legacy.result` to follow it. Revoking the agent or its

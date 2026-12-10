@@ -8,9 +8,10 @@ import {approveAdoption,getAdoption} from '../../modules/legacy-import/adoption/
 import {getRun,view} from '../../modules/legacy-import/worker/state'
 import {startRun,resumeRun,runResult} from '../../modules/legacy-import/worker/control'
 import {legacyAgentAccess,agentPackage,refusals} from '../../modules/legacy-import/agent/access'
+import {legacyStageTransportTool} from '../../modules/legacy-import/agent/stage-tool'
 
-/** A staged legacy HappyToHelp package, moved in by the owner's Business agent:
- * review it, approve that exact package, then start and follow its run. Each is
+/** A legacy HappyToHelp package, moved in by the owner's Business agent: stage
+ * it into custody, review it, approve that exact package, then start and follow its run. Each is
  * its own call; none sends mail, switches the help desk or touches old data. */
 const sha:JsonSchema={type:'string',pattern:'^[a-f0-9]{64}$'},source:JsonSchema={type:'string',minLength:1,maxLength:256}
 const input=(properties:Record<string,JsonSchema>)=>({type:'object' as const,properties,required:Object.keys(properties),additionalProperties:false as const})
@@ -33,6 +34,7 @@ export function legacyImportTools(env:Env):ToolDefinition[]{
   async run(args,ctx){return {result:JSON.parse(JSON.stringify(await refusals(()=>run(args,ctx))))}},
  })
  return [
+  legacyStageTransportTool(env),
   tool('review','Review a staged legacy HappyToHelp package','Read what approving a staged legacy HappyToHelp package would do: its one source workspace, the separate workspace it opens in, its row counts and whether it can be approved. Counts and ids only.',true,{manifestSha256:sha},async(args,ctx)=>{
    const {access,pkg}=await admitted(ctx,'review',args,true)
    return {...await adoptionReview(env,pkg.sha,access.actor.project_id,readAdoptionReview),rowCounts:pkg.manifest.source.rowCounts}

@@ -76,6 +76,10 @@ app.all('/api/rer/agent-import/uploads',async c=>{
  const {handleAgentImportUpload}=await import('./modules/move-in/door/agent-upload')
  return await handleAgentImportUpload(c.req.raw,c.env)??c.notFound()
 })
+app.all('/api/rer/agent-import/legacy/*',async c=>{
+ const {handleAgentLegacyStage}=await import('./modules/legacy-import/agent/stage')
+ return await handleAgentLegacyStage(c.req.raw,c.env)??c.notFound()
+})
 app.all(OWNER_CLAIM_STATUS_PATH,c=>ownerClaimStatus(c.req.raw,c.env))
 app.route('/api/rer/cutover-status',cutoverStatus)
 app.use('/api/identity/widget/profile',visitorProfileCredential)

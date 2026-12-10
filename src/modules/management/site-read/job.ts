@@ -21,12 +21,17 @@ async function robotsFor(fetcher: SiteFetcher): Promise<Robots> {
  return robots.status >= 400 ? allowAll : parseRobots(robots.text)
 }
 
+const sameOrigin = (a: string, b: string) => { try { return new URL(a).origin === new URL(b).origin } catch { return false } }
+
 interface Reading {name: string | null; colour: string | null; origin: string; pages: SitePage[]}
 
 async function readSite(env: Env, projectId: string): Promise<Reading> {
  const project = await env.DB.prepare('SELECT allowed_origin FROM projects WHERE id=?').bind(projectId).first<{allowed_origin: string}>()
  if (!project) throw new SiteReadStop('failed', 'project_missing')
- const fetcher = new SiteFetcher(publicOrigin(project.allowed_origin), Date.now() + READ_BUDGET_MS)
+ const origin = publicOrigin(project.allowed_origin)
+ // With no website answered, the claim records the installation's own address: its pages name nothing of the company.
+ if ([env.APP_ORIGIN, env.H2H_PUBLIC_ORIGIN].some(own => typeof own === 'string' && own && sameOrigin(own, origin))) throw new SiteReadStop('skipped', 'own_origin')
+ const fetcher = new SiteFetcher(origin, Date.now() + READ_BUDGET_MS)
  const robots = await robotsFor(fetcher)
  if (!robots('/')) throw new SiteReadStop('skipped', 'robots_disallowed')
  const home = await fetcher.get('/', {max: HOME_MAX, allow: robots})

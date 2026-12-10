@@ -292,6 +292,30 @@ Back up both with the installation; to deploy from another checkout, copy both
 there. Without the secrets file, a redeploy still keeps every secret the live
 Worker already holds and sends only ones it lacks.
 
+### A roll that adds the company mailbox
+
+A Worker first installed with Run Edit Run's owner-only relay keeps that relay's
+mail settings on every later deploy, even after the private `--env-file` gains
+the company mailbox (`mail.mailbox`'s nine settings and two keys). The roll exits
+0, rer prints "this Worker keeps the … it holds", and replies stay owner-only.
+After that roll, run one more deploy with the same file, under the same grant and
+environment, that replaces every mail setting together:
+
+```sh
+rer deploy --environment <environment> --env-file <file> --non-interactive \
+  --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_MODE,MAIL_RECIPIENTS,H2H_RER_MAIL_VERSION,RER_MAILBOX_ID,RER_MAIL_ADDRESS,RER_MAIL_CONTROL_URL,RER_MAIL_INGRESS_KEY
+```
+
+If the file also holds `mail.sender`'s `TEXT_RELAY_URL` and
+`MAIL_SUBSCRIBE_SITE_KEY`, add both to the list. rer refuses a list that leaves
+out a mail setting the file holds, changes nothing, and prints the complete list
+to run. On Run Edit Run's hosting, prefix it with `rer business run --grant <grant> --`
+as for the roll itself. It sets these values as one new version of the code
+already running: nothing is built or migrated. Do not call `mail.mailbox` again
+for this: a new call rotates both keys. Within a few minutes the workspace binds
+its mailbox; `happytohelp.integrations.read` then answers `email.is_enabled` 1
+and **Settings → Email** shows the receiving route active.
+
 The declaration maps native `EMAIL_PROVIDER`, `EMAIL_FROM` and `EMAIL_API_KEY`
 inputs to rer's shared `MAIL_PROVIDER`, `MAIL_FROM` and `MAIL_PROVIDER_API_KEY`
 preflight bindings as well as HappyToHelp's native bindings. The deploy adapter

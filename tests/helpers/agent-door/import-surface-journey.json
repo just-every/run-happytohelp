@@ -77,6 +77,16 @@
       "expect": [{"class": "destructive", "facts": {"measure": 1}}]
     },
     {
+      "id": "legacy-stage",
+      "tool": "happytohelp.import.legacy.stage",
+      "args": {
+        "manifestSha256": {"$fixture": "legacyPackage", "pointer": "/manifestSha256"},
+        "file": "manifest.json",
+        "base64": {"$fixture": "legacyPackage", "pointer": "/manifestBase64"}
+      },
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
       "id": "legacy-review",
       "tool": "happytohelp.import.legacy.review",
       "args": {

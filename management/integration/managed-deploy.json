@@ -254,6 +254,31 @@
       "binding": "RER_MAIL_CONTROL_URL",
       "environment": "RER_MAIL_CONTROL_URL",
       "optional": true
+    },
+    {
+      "binding": "WORKSPACE_NAME",
+      "environment": "WORKSPACE_NAME",
+      "optional": true
+    },
+    {
+      "binding": "OWNER_NAME",
+      "environment": "OWNER_NAME",
+      "optional": true
+    },
+    {
+      "binding": "WIDGET_ORIGIN",
+      "environment": "WIDGET_ORIGIN",
+      "optional": true
+    },
+    {
+      "binding": "PRIMARY_COLOR",
+      "environment": "PRIMARY_COLOR",
+      "optional": true
+    },
+    {
+      "binding": "WELCOME_MESSAGE",
+      "environment": "WELCOME_MESSAGE",
+      "optional": true
     }
   ],
   "vars": {

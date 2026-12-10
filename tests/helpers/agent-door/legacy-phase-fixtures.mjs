@@ -5,7 +5,8 @@ import {join} from 'node:path'
 import {packageFixture} from '../../move-in/legacy-adoption-integration/fixture.mjs'
 
 /** The owner stages a fresh synthetic legacy package through Move in for each
- * phase; the agent journey reviews, approves, starts and reads it. */
+ * phase; the agent journey stages its manifest again, then reviews, approves,
+ * starts and reads it. */
 export async function legacyPhaseFixture({request,origin,cookie,database},project){
  // One legacy run per workspace at a time: the previous phase's run ends here.
  const db=await database('DB')
@@ -19,6 +20,6 @@ export async function legacyPhaseFixture({request,origin,cookie,database},projec
   }
   await put('/manifest',p.bytes,'application/json',{'X-Manifest-SHA256':p.manifestSha256})
   for(const part of [...p.manifest.chunks,...p.manifest.context,...p.manifest.objects])await put('/files/'+part.file,await readFile(join(p.root,part.file)),'application/octet-stream')
-  return {manifestSha256:p.manifestSha256,sourceProjectId}
+  return {manifestSha256:p.manifestSha256,manifestBase64:p.bytes.toString('base64'),sourceProjectId}
  }finally{await rm(directory,{recursive:true,force:true})}
 }

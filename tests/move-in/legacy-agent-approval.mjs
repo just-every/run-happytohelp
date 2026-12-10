@@ -11,10 +11,10 @@ const origin='https://app.example',issuer='https://business.example.test',instal
 const json=(body,headers={})=>({method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)})
 const scope='happytohelp.import',tool=action=>'happytohelp.import.legacy.'+action
 
-/** The owner's Business agent moves in a staged legacy package through the
- * public MCP door: it reviews, approves that one package and runs it, while a
- * caller without the import grant, another Business, another agent and a
- * revoked consent each reach nothing. */
+/** The owner's Business agent stages a legacy package and moves it in through
+ * the public door: it stages, reviews, approves that one package and runs it,
+ * while a caller without the import grant, another Business, mismatched bytes,
+ * another agent and a revoked consent each reach nothing. */
 export async function legacyAgentApprovalJourney(){
  const keys=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),ring={current:await webcrypto.subtle.exportKey('jwk',keys.publicKey)}
  const bindings={APP_ORIGIN:origin,OWNER_EMAIL:email,H2H_SETUP_TOKEN:randomUUID(),RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installation,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(ring),
@@ -30,14 +30,10 @@ export async function legacyAgentApprovalJourney(){
   const adopt=async options=>{const {payload,policy}=await policyEnvelope(context,autonomousPolicy(),options);await h.call('/api/rer/agent-policy',json({policy}));Object.assign(context,{seq:payload.seq,revision:payload.revision})}
   await adopt()
 
-  // The owner stages the package; nothing is approved or written yet.
   const source='synthetic-legacy-source',p=await packageFixture(join(directory,'package'),source),base=`/api/move-in/projects/${project}/legacy-import/${p.manifestSha256}`,sha=p.manifestSha256
-  await h.call(base+'/manifest',{method:'PUT',body:p.bytes,headers:{'Content-Type':'application/json','X-Manifest-SHA256':sha}})
-  for(const part of (await h.call(base+'/status')).data.missing)await h.call(base+'/files/'+part.file,{method:'PUT',body:await readFile(join(p.root,part.file)),headers:{'Content-Type':'application/octet-stream'}})
-  assert.equal((await h.call(base+'/status')).data.missing.length,0)
-
+  const wire=(bearer,name,args)=>h.raw('/mcp',{...json({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{...args,idempotency_key:randomUUID()}}},{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18',Authorization:'Bearer '+bearer})})
   const mcp=async(bearer,action,args)=>{
-   const r=await h.raw('/mcp',{...json({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:tool(action),arguments:{manifestSha256:sha,...args,idempotency_key:randomUUID()}}},{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18',Authorization:'Bearer '+bearer})})
+   const r=await wire(bearer,tool(action),{manifestSha256:sha,...args})
    if(r.response.status!==200)return {refused:'http_'+r.response.status}
    if(r.data.error)return {refused:r.data.error.data?.code??'rpc_'+r.data.error.code}
    if(r.data.result.isError)return {refused:r.data.result._meta?.['com.runeditrun/error']?.code??'tool_error'}
@@ -47,14 +43,58 @@ export async function legacyAgentApprovalJourney(){
   const rows=async()=>({adoptions:(await h.db.prepare('SELECT count(*) n FROM legacy_workspace_adoptions').first()).n,runs:(await h.db.prepare('SELECT count(*) n FROM legacy_import_worker_runs').first()).n,source:(await h.db.prepare('SELECT count(*) n FROM projects WHERE id=?').bind(source).first()).n})
   const untouched=await rows(),outbound=h.outboundRequests.length
   const refused=async(code,...args)=>{const r=await mcp(...args);assert.equal(r.refused,code,args[1]+' '+JSON.stringify(r));assert.deepEqual(await rows(),untouched,args[1]+' wrote')}
-  const manager=await accessToken(context),approval={sourceProjectId:source}
 
-  // Callers without this company's import grant reach nothing.
+  // The manager stages the package itself: the manifest inline through MCP,
+  // each listed file as raw bytes under the same bearer. Staging approves nothing.
+  const listed=[...p.manifest.chunks,...p.manifest.context,...p.manifest.objects],files=listed.filter(part=>part.table!=='ai_usages'),bytesOf=part=>readFile(join(p.root,part.file))
+  const custody=async()=>({held:(await h.db.prepare('SELECT count(*) n FROM legacy_package_custody WHERE manifest_sha256=?').bind(sha).first()).n,
+   keys:(await h.db.prepare('SELECT count(*) n FROM legacy_package_keys WHERE manifest_sha256=?').bind(sha).first()).n,
+   accepted:(await (await h.files).list({prefix:`legacy-package/${sha}/`,include:['customMetadata']})).objects.filter(o=>o.customMetadata?.custodyBody==='accepted').length})
+  const stage=async(bearer,args)=>{const r=await wire(bearer,tool('stage'),{manifestSha256:sha,...args});return r.data.error?{refused:r.data.error.data?.code??'rpc_'+r.data.error.code}:{ok:r.data.result.structuredContent}}
+  const put=async(bearer,file,body,target=sha)=>{
+   const r=await h.raw(`/api/rer/agent-import/legacy/${target}/${file}`,{method:'PUT',body,headers:{Authorization:'Bearer '+bearer,'Content-Type':file==='manifest.json'?'application/json':'application/octet-stream'}})
+   return r.response.ok?{ok:r.data.data}:{refused:r.data.error}
+  }
+  const stager=await accessToken(context),nothing={held:0,keys:0,accepted:0}
+  // Without this company's import grant, from another Business, or with bytes that are not the named package: nothing is held.
   const readOnly=await accessToken({...context,surface:{...context.surface,tools:[{scope:'happytohelp.conversations.read'}]}})
-  for(const action of ['review','approve','start','result'])assert.ok((await mcp(readOnly,action,action==='approve'?approval:{})).refused,action)
-  assert.deepEqual(await rows(),untouched)
+  assert.equal((await stage(readOnly,{file:'manifest.json',base64:p.bytes.toString('base64')})).refused,'insufficient_scope')
   const foreignKeys=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
   const foreign=await accessToken({...context,business:'synthetic-other-business',signer:{...context.signer,privateKey:foreignKeys.privateKey}})
+  assert.equal((await put(foreign,'manifest.json',p.bytes)).refused,'unauthenticated')
+  assert.equal((await put(stager,'manifest.json',p.bytes,'0'.repeat(64))).refused,'digest_mismatch')
+  assert.equal((await put(stager,files[0].file,await bytesOf(files[0]))).refused,'custody_conflict')
+  assert.deepEqual(await custody(),nothing)
+
+  const manifest=await stage(stager,{file:'manifest.json',base64:p.bytes.toString('base64')})
+  assert.equal(manifest.ok?.kind,'manifest',JSON.stringify(manifest));assert.equal(manifest.ok.alreadyPresent,false);assert.equal(manifest.ok.stageFiles,files.length);assert.ok(manifest.ok.omittedRows.ai_usages>0);assert.equal(manifest.ok.sourceProjectId,source)
+  assert.equal((await h.db.prepare('SELECT custody_project_id p FROM legacy_package_custody WHERE manifest_sha256=?').bind(sha).first()).p,project)
+  const tampered=Buffer.from(await bytesOf(files[0]));tampered[0]^=1
+  assert.equal((await put(stager,files[0].file,tampered)).refused,'digest_mismatch')
+  assert.equal((await put(stager,'object-999999.bin',Buffer.from('x'))).refused,'invalid_filename')
+  // AI usage history stays out of custody, as in the owner's own upload.
+  const usage=listed.find(part=>part.table==='ai_usages')
+  assert.equal((await put(stager,usage.file,await bytesOf(usage))).refused,'excluded_file')
+  assert.deepEqual(await custody(),{held:1,keys:1,accepted:1},'refused bytes leave nothing in custody')
+  for(const part of files.slice(0,-1))assert.equal((await put(stager,part.file,await bytesOf(part))).ok?.alreadyPresent,false,part.file)
+  // A revoked consent stages nothing more; what it staged stays unapproved.
+  const staged=await custody()
+  await adopt({revoked:{agents:[],consents:[context.consent]}})
+  assert.equal((await put(stager,files.at(-1).file,await bytesOf(files.at(-1)))).refused,'consent_revoked')
+  assert.deepEqual(await custody(),staged)
+  assert.deepEqual(await rows(),untouched,'staging approves and writes nothing')
+
+  // The manager's next consent finishes staging; a file already held is not stored twice.
+  context.consent=randomUUID()
+  const manager=await accessToken(context),approval={sourceProjectId:source}
+  assert.equal((await put(manager,files[0].file,await bytesOf(files[0]))).ok?.alreadyPresent,true)
+  assert.equal((await put(manager,files.at(-1).file,await bytesOf(files.at(-1)))).ok?.alreadyPresent,false)
+  assert.equal((await h.call(base+'/status')).data.missing.length,0)
+  assert.deepEqual(await custody(),{held:1,keys:files.length+1,accepted:files.length+1})
+
+  // Callers without this company's import grant reach nothing.
+  for(const action of ['review','approve','start','result'])assert.ok((await mcp(readOnly,action,action==='approve'?approval:{})).refused,action)
+  assert.deepEqual(await rows(),untouched)
   await refused('http_401',foreign,'approve',approval)
   await refused('not_found',manager,'approve',{manifestSha256:'0'.repeat(64),...approval})
   await refused('approval_mismatch',manager,'approve',{sourceProjectId:'synthetic-other-source'})
@@ -102,7 +142,8 @@ export async function legacyAgentApprovalJourney(){
   assert.equal(result.journalEqualsPackage,true);assert.equal(result.work.unchanged,true)
   assert.equal((await rows()).source,1)
   assert.ok(await h.db.prepare("SELECT 1 FROM memberships WHERE project_id=? AND user_id=? AND role='owner'").bind(source,(await h.db.prepare('SELECT claim_id FROM owner_setup').first()).claim_id).first())
-  assert.equal((await h.db.prepare("SELECT count(*) n FROM h2h_agent_operations WHERE target_type='legacy_package' AND target_id=?").bind(sha).first()).n,4)
+  // Two approvals, two starts and each file staged once.
+  assert.equal((await h.db.prepare("SELECT count(*) n FROM h2h_agent_operations WHERE target_type='legacy_package' AND target_id=?").bind(sha).first()).n,4+files.length+1)
   assert.deepEqual(h.outboundRequests.slice(outbound),[],'the move-in sends nothing')
 
  }finally{await h.close();await rm(directory,{recursive:true,force:true})}

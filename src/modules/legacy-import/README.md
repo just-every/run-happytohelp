@@ -234,6 +234,17 @@ revoked. A revoked consent pauses the run in its next batch; a new consent must
 approve again. A browser session cannot run an agent's approval, nor the agent a
 session's.
 
+The agent also stages the package itself with `happytohelp.import.legacy.stage`
+(`agent/stage.ts`, `agent/stage-tool.ts`): one file per call, inline base64 up to
+64 KiB through MCP or raw bytes at `PUT /api/rer/agent-import/legacy/<sha>/<file>`
+under the same bearer, within the browser intake's per-kind limits. The bytes
+never reach the shared policy engine; its admission tool sees the file's name,
+digest and size. Custody then runs the browser upload's own intake
+(`package-in/intake.ts`: digest, size, one source workspace, row counts, source
+secret policy) under the agent principal, in the claimed destination's
+workspace, and records each newly held file as an agent operation. A refused
+call stores nothing; a revoked consent is refused before any byte is read.
+
 The source ID becomes a separate historical workspace. Setup, native accounts
 and the Business workspace link stay intact. Only the approving native owner
 receives a new membership. Source people and memberships are archived history;

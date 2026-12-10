@@ -1258,6 +1258,45 @@
       }
     },
     {
+      "name": "happytohelp.import.legacy.stage",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^(manifest\\.json|rows-\\d{6}\\.json|context-\\d{6}\\.json|object-\\d{6}\\.bin)$"
+          },
+          "base64": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 87384
+          }
+        },
+        "required": [
+          "manifestSha256",
+          "file",
+          "base64"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "happytohelp.import.legacy.start",
       "scope": "happytohelp.import",
       "readOnly": false,
@@ -3146,6 +3185,29 @@
       "expect": [
         {
           "class": "destructive",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "legacy-stage",
+      "tool": "happytohelp.import.legacy.stage",
+      "args": {
+        "manifestSha256": {
+          "$fixture": "legacyPackage",
+          "pointer": "/manifestSha256"
+        },
+        "file": "manifest.json",
+        "base64": {
+          "$fixture": "legacyPackage",
+          "pointer": "/manifestBase64"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
           "facts": {
             "measure": 1
           }

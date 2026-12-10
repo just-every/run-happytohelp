@@ -1,17 +1,10 @@
 import type {Env} from '../../../platform/env'
-import {receiverDeployment} from '../../../edition/agent-door/receiver-deployment'
-import {effectOwner} from '../../../edition/agent-door/effect-owner'
 import {prepareEffects} from '../../../vendor/agent-base/modules/agent-door/effect-admission'
 import {withHistoryGuard} from './catchup/effect-guard'
-import {installationTrust} from '../../../edition/agent-door/trust'
-import {happyPeople} from '../../../edition/agent-door/people'
-import {currentGrantScopes} from '../../../edition/agent-door/local-credentials'
-import {createAgentDoor,ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../../vendor/agent-base/modules/agent-door/index'
-import {authenticate} from '../../../vendor/agent-base/modules/agent-door/credentials'
+import {ToolRefusal,type ToolContext} from '../../../vendor/agent-base/modules/agent-door/index'
+import {admitDigest,digestDoor,refusedAdmission,unauthenticated} from './digest-admission'
 import {classify,context} from '../../../vendor/agent-base/modules/agent-door/execution'
 import {narrowPrincipal} from '../../../vendor/agent-base/modules/agent-door/principal'
-import {policyState} from '../../../vendor/agent-base/modules/agent-door/policy-store'
-import {challenge,rpcError} from '../../../vendor/agent-base/modules/agent-door/wire'
 import {createDoorHandler} from '../../import-kit/src/door/handler'
 import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
 import {sql} from '../../import-kit/src/door/store'
@@ -22,6 +15,7 @@ import {discardUnreadRequest,doorBody} from './request-body'
 import {catchupUploadAdmissionTool,catchupUploadName,uploadAdmissionName,uploadAdmissionTool} from './upload-policy'
 import {catchupAccess,catchupRequest,catchupUploadPrefix} from './catchup/access'
 import {uploadEnvelope,uploadRefusal,type UploadEnvelope} from './upload-wire'
+import {legacyStageName} from '../../legacy-import/agent/stage-tool'
 
 const path='/api/rer/agent-import/uploads'
 const headers={'Cache-Control':'no-store'}
@@ -42,54 +36,36 @@ async function upload(request:Request,env:Env,envelope?:UploadEnvelope){
  const refuse=(code:string,status:number)=>uploadRefusal(code,status,envelope)
  try{
   if(request.method!=='POST')return refuse('method_not_allowed',405)
-  const authorization=request.headers.get('Authorization')
   const origin=request.headers.get('Origin')
   if(url.search||request.headers.has('Cookie')||origin&&origin!==url.origin)return refuse('invalid_upload_request',400)
   if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return refuse('json_body_required',400)
-  const trust=installationTrust(env,url.origin)
-  const options:AgentDoorOptions={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin:url.origin,trust,people:happyPeople(env),tools:[lane.tool(env)],receiverQualification:receiverDeployment(env),effectAuthority:(business,installation)=>effectOwner(env,business,installation),
-   // The person door executes this approval under the main door's current scopes;
-   // admit and save the held principal under exactly the same narrowing.
-   currentScopes:principal=>currentGrantScopes(env,principal)}
-  const rt={options,tools:options.tools,now:Date.now}
-  const unauthenticated=()=>envelope?rpcError(null,-32001,'Unauthorized',401,undefined,challenge(rt)):refuse('unauthenticated',401)
-  if(!trust||!authorization||authorization.length>8192)return unauthenticated()
-  const state=await policyState(rt)
-  const principal=await authenticate(options,request,state.business)
-  if(principal?.source!=='business')return unauthenticated()
+  const door=await digestDoor(request,env,lane.tool(env)),{rt,trust,state,principal}=door
+  if(!trust||!state||!principal||!door.ctx)return unauthenticated(rt,envelope,refuse)
+  const options=rt.options
   const {vendor:mcpVendor,idempotency_key:_,...mcpBody}=envelope?.params.arguments??{}
   const vendor=envelope?mcpVendor:request.headers.get('X-Import-Vendor')
   if(typeof vendor!=='string'||!doorVendor(vendor)||!lane.vendors.includes(vendor))return refuse('invalid_upload_request',400)
   const body=envelope?mcpBody:await doorBody(request)
-  let ctx=context(rt,{...principal,operationId:crypto.randomUUID()},'mcp',[])
+  let ctx=door.ctx
   const prefix=await lane.prefix(env,ctx,trust.installationId,vendor)
   if(body.uploadId!==undefined&&(typeof body.uploadId!=='string'||!body.uploadId.startsWith(prefix)))return refuse('not_found',404)
   let digest:string
   try{digest=sha256(canonicalJson(body))}catch{throw new DoorError('invalid_input',400)}
 
-  // Keep the client's negotiated MCP wire. Only the digest enters the policy,
-  // pending approval and replay records, even when the caller sends raw bytes.
-  const rpcHeaders=envelope?new Headers(request.headers):new Headers({Authorization:authorization,'Content-Type':'application/json'})
-  rpcHeaders.delete('Content-Length')
-  const params={name:lane.name,arguments:{vendor,digest,idempotency_key:`upload:${vendor}:${digest}`},
-   ...(envelope?{_meta:envelope.params._meta,requestState:envelope.params.requestState}:{requestState:request.headers.get('X-Import-Request-State')??undefined})}
-  const rpc=await createAgentDoor(options).handle(new Request(url.origin+'/mcp',{method:'POST',headers:rpcHeaders,
-   body:JSON.stringify({jsonrpc:'2.0',id:envelope?envelope.id:1,method:'tools/call',params})}))
-  if(!rpc)throw new Error('upload_admission_unavailable')
-  const decision=await rpc.clone().json() as {error?:{data?:{code?:string}};result?:{requestState?:string;structuredContent?:{authorized?:boolean;admittedFingerprint?:string};_meta?:{'com.runeditrun/error'?:{code?:string;approval?:unknown}}}}
-  if(decision.result?.structuredContent?.authorized!==true){
-   if(envelope)return rpc
-   const refused=decision.result?._meta?.['com.runeditrun/error']
-   return Response.json({error:refused?.code??decision.error?.data?.code??'upload_refused',...(refused?.approval?{approval:refused.approval,requestState:decision.result?.requestState}:{})},{status:rpc.ok?403:rpc.status,headers})
-  }
+  // Only the digest enters the policy, pending approval and replay records,
+  // even when the caller sends raw bytes.
+  const idempotencyKey=`upload:${vendor}:${digest}`
+  const admission=await admitDigest(request,door,envelope,lane.name,{vendor,digest,idempotency_key:idempotencyKey})
+  const {decision}=admission
+  if(!admission.authorized)return refusedAdmission(admission,envelope)
   // Native custody checks and their transactional fences still apply on every
   // retry. A new signed envelope between admission and staging requires a retry.
   if(lane===lanes.catchup&&principal.grant?.catalogue==='rer-agent-classes/2'){
-   const current=await narrowPrincipal(rt,{...principal,operationId:ctx.operationId,idempotencyKey:params.arguments.idempotency_key})
+   const current=await narrowPrincipal(rt,{...principal,operationId:ctx.operationId,idempotencyKey})
    const args={vendor,digest},tool=options.tools[0]
    ctx=context(rt,current,'mcp',[])
    const {fence}=await prepareEffects(rt,tool,args,ctx,state,current,await classify(tool,args,ctx))
-   if(decision.result.structuredContent.admittedFingerprint!==fence.fingerprint)return refuse('approval_evidence_changed',403)
+   if(decision.result!.structuredContent!.admittedFingerprint!==fence.fingerprint)return refuse('approval_evidence_changed',403)
    ctx=withHistoryGuard(ctx,fence)
   }
   const {request:admitted,extra}=await lane.request(env,ctx,vendor)
@@ -119,5 +95,7 @@ export async function handleAgentMcpUpload(request:Request,env:Env){
  const url=new URL(request.url)
  if(url.pathname!=='/mcp'||request.method!=='POST'||url.search||request.headers.get('Content-Type')?.split(';')[0]!=='application/json')return null
  const envelope=uploadEnvelope(await doorBody(request).catch(()=>null))
- return envelope?upload(request,env,envelope):null
+ if(!envelope)return null
+ if(envelope.params.name===legacyStageName)return (await import('../../legacy-import/agent/stage')).stageLegacyEnvelope(request,env,envelope)
+ return upload(request,env,envelope)
 }

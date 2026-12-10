@@ -4,15 +4,14 @@ import {HTTPException} from 'hono/http-exception'
 import type {AppEnv} from '../../../platform/env'
 import {importActor} from '../../move-in/routes'
 import {enforceRole} from '../../access/gate'
-// @ts-expect-error The shared exporter classifier is JavaScript; use its exact policy.
-import {classifySnapshot} from '../../../../scripts/legacy-export/secrets.mjs'
 import {LEGACY_CONTRACT_VERSION,LEGACY_LIMITS,LEGACY_ROUTE} from '../worker-contract'
-import {CustodyError,admitCustody,putCustody,descriptorOrdinal,sourceReady,getCustody,assertCustody} from '../custody'
+import {CustodyError,assertCustody} from '../custody'
 import {checksum} from '../worker/reader'
-import {packageCustody,readCustodyManifest,uploadPrincipal,validateV2Manifest,requireV2Capability} from './v2'
+import {packageCustody,readCustodyManifest,uploadPrincipal,requireV2Capability} from './v2'
+import {fileLimit,intakeFile,intakeManifest,limitCode,listedFile} from './intake'
 import {PackageError,refuse} from './errors'
-import {parseJson,readBody} from './body'
-import {descriptors,exclusions,inventory,safeFile,storageKey,validateManifest} from './manifest'
+import {readBody} from './body'
+import {exclusions,inventory,storageKey} from './manifest'
 import {requireSha} from './storage'
 
 export const packageInRoutes=new Hono<AppEnv>()
@@ -38,30 +37,16 @@ packageInRoutes.put(`${root}/manifest`,intake,async c=>{
  if(c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')refuse(415,'unsupported_media_type','Manifest must be application/json')
  const sha=c.req.param('sha')!,projectId=c.req.param('projectId')!
  if(c.req.header('X-Manifest-SHA256')!==sha)refuse(409,'approval_mismatch','Approved manifest fingerprint differs')
- const {bytes,sha256}=await readBody(c.req.raw,LEGACY_LIMITS.manifestBytes,'manifest_too_large')
- if(sha256!==sha)refuse(422,'digest_mismatch','Manifest bytes differ from its fingerprint')
- const manifest=validateV2Manifest(validateManifest(parseJson(bytes))),principal=uploadPrincipal(c)
- const handle=await admitCustody(c.env,{...principal,sha,sourceProjectId:manifest.source.projectId,destinationProjectId:manifest.source.projectId,mappingPolicyVersion:2})
- const {alreadyPresent}=await putCustody(c.env,handle,principal,{kind:'manifest',body:bytes,sha256:sha,bytes:bytes.length,takeover:true})
+ const {bytes,sha256}=await readBody(c.req.raw,fileLimit('manifest'),limitCode('manifest'))
+ const {manifest,alreadyPresent}=await intakeManifest(c.env,uploadPrincipal(c),sha,bytes,sha256)
  return c.json({data:{manifestSha256:sha,runId:`legacy-package:${sha}`,projectId,sourceProjectId:manifest.source.projectId,alreadyPresent}},alreadyPresent?200:201)
 })
 packageInRoutes.put(`${root}/files/:file`,intake,async c=>{
  if(c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/octet-stream')refuse(415,'unsupported_media_type','Package files must be application/octet-stream')
- const sha=c.req.param('sha')!,projectId=c.req.param('projectId')!,file=c.req.param('file')!
- if(!safeFile(file))refuse(400,'invalid_filename','Invalid package filename')
- const manifest=await readCustodyManifest(c.env,projectId,sha,uploadPrincipal(c)),part=descriptors(manifest).find(p=>p.file===file)
- if(!part)refuse(400,'invalid_filename','File is not listed in the manifest')
- if(part.kind==='chunk'&&exclusions(c.req.query('excludeTables')).includes(part.table!))refuse(409,'excluded_file','AI usage history is omitted from this upload')
- const {bytes,sha256}=await readBody(c.req.raw,part.kind==='object'?LEGACY_LIMITS.objectBytes:LEGACY_LIMITS.partBytes,part.kind==='object'?'object_too_large':'part_too_large',part.bytes)
- if(sha256!==part.sha256)refuse(422,'digest_mismatch','File bytes differ from its manifest')
- if(part.kind!=='object'){
-  const rows=parseJson(bytes,'invalid_request')
-  if(!Array.isArray(rows)||rows.length!==part.count)refuse(422,'row_count_mismatch','File row count differs from its manifest')
-  if(rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))refuse(422,'invalid_scope','Expected source rows')
-  try{classifySnapshot({tables:{[part.table!]:rows}})}catch{refuse(422,'source_policy_refused','File refused by the source secret policy. Re-export with credentials omitted.')}
- }
- const handle=await packageCustody(c.env,projectId,sha,uploadPrincipal(c))
- const {alreadyPresent}=await putCustody(c.env,handle,uploadPrincipal(c),{kind:part.kind,ordinal:descriptorOrdinal(part.kind,file),body:bytes,sha256,bytes:bytes.length,takeover:true})
+ const sha=c.req.param('sha')!,file=c.req.param('file')!,principal=uploadPrincipal(c)
+ const part=await listedFile(c.env,principal,sha,file,c.req.query('excludeTables'))
+ const {bytes,sha256}=await readBody(c.req.raw,fileLimit(part.kind),limitCode(part.kind),part.bytes)
+ const {alreadyPresent}=await intakeFile(c.env,principal,sha,part,bytes,sha256)
  return c.json({data:{file,kind:part.kind,bytes:bytes.length,sha256,alreadyPresent}},alreadyPresent?200:201)
 })
 packageInRoutes.get(`${root}/status`,intake,async c=>{

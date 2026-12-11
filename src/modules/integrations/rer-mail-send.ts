@@ -28,10 +28,9 @@ interface Disposition {original?:Attempt;retry?:Attempt|null;retryAllowed?:unkno
 
 // A status or a missing body may prompt a read. Only the scoped original's
 // machine classification and unused slot can authorize another provider attempt.
-const passingFailure='claim_insert_failed'
 function classifiedOriginal(receipt:Disposition|null){
  const original=receipt?.original
- return original?.state==='failed'&&original.phase==='before_provider_dispatch'&&original.failureCode===passingFailure
+ return original?.state==='failed'&&original.phase==='before_provider_dispatch'&&original.failureCode==='claim_insert_d1_overloaded'
 }
 async function disposition(wire:WireSend,url:URL,retry=false):Promise<Disposition|null>{
  try{
@@ -81,15 +80,16 @@ async function retryRefusedReply(wire:WireSend,scope:ReplyScope):Promise<string|
 }
 
 export async function sendManagedMessage(wire:WireSend,holdable:boolean,reply:ReplyScope|null):Promise<string>{
- const response=await wire.send(wire.service,{method:'POST',redirect:'manual',headers:{Authorization:wire.authorization,'Content-Type':'application/json'},body:wire.body,signal:AbortSignal.timeout(20000)})
+ const signal=AbortSignal.timeout(20000)
+ const response=await wire.send(wire.service,{method:'POST',redirect:'manual',headers:{Authorization:wire.authorization,'Content-Type':'application/json'},body:wire.body,signal})
  if(!response.ok){
   if(holdable&&response.status===401&&rerMailCredentialRefused.includes((await mailJson(response).catch(()=>null))?.code))throw new RerMailFailure('held',rerMailHeld)
-  if(reply&&(response.status>=500||response.status===422)){
-   const result=await mailJson(response).catch(()=>null)
-   const readScope=response.status===422
-    ?result?.state==='failed'&&result.failure?.phase==='before_provider_dispatch'&&result.failure.code===passingFailure
-    :result?.code===undefined||result.code==='mail_transport_unavailable'
-   if(readScope){
+  if(reply&&response.status>=500&&response.status!==504){
+   const result=await mailJson(response).catch(error=>{
+    if(signal.aborted||error?.name==='TimeoutError'||error?.name==='AbortError')throw error
+    return null
+   })
+   if(!signal.aborted&&(result?.code===undefined||result.code==='mail_transport_unavailable')){
     const id=await retryRefusedReply(wire,reply)
     if(id)return id
    }

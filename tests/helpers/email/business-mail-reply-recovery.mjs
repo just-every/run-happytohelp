@@ -28,8 +28,9 @@ export async function businessMailReplyRecovery({app,edge,native,project,rpc}){
  const checks=[]
  for(const [mode,state,providerCalls,retryPosts] of [
   ['transient','sent',1,1],['lost','sent',1,1],['lost-unknown','uncertain',1,1],
-  ['permanent','uncertain',0,0],['legacy','uncertain',0,0],['policy','failed',0,0],
-  ['after','uncertain',0,0],['conflict','failed',0,1],['unknown','uncertain',1,0],['consumed','failed',0,0],['accepted','sent',1,0],
+  ['permanent','uncertain',0,0],['legacy','uncertain',0,0],['insert','uncertain',0,0],['lost-policy','uncertain',0,0],['policy','failed',0,0],['allowance','failed',0,0],
+  ['after','uncertain',0,0],['denied','uncertain',0,0],['timeout','uncertain',0,0],['gateway-timeout','uncertain',0,0],
+  ['conflict','failed',0,1],['unknown','uncertain',1,0],['consumed','failed',0,0],['accepted','sent',1,0],
  ]){
   const attempts=edge.recovery.expect(mode,recipient),content='Synthetic reply for the '+mode+' outcome.'
   const head=await native(path),key=randomUUID(),before=(await bucket()).length

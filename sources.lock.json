@@ -7877,7 +7877,7 @@
       "executable": false
     },
     "src/modules/integrations/rer-mail-send.ts": {
-      "sha256": "d8b680276a53aaa28d699efa00e4fb2a4a8296ce996928e4380ad7eb4907cf6a",
+      "sha256": "6bab08854e7e05527ffd9b451ac0c750e627d9fe5b1b7dee6b69ed69014e7d32",
       "executable": false
     },
     "src/modules/integrations/rer-mail.ts": {
@@ -17789,11 +17789,11 @@
       "executable": false
     },
     "tests/helpers/email/business-mail-recovery-edge.mjs": {
-      "sha256": "e281c32773fe0c0b195efb08488bddd62984d33e720faa255f9cb18b7623f14f",
+      "sha256": "6aab2d80f0277b888e8b0220cb53c63019be858c2470d2d1aa6643199334c2fa",
       "executable": false
     },
     "tests/helpers/email/business-mail-reply-recovery.mjs": {
-      "sha256": "e572ecdc9b7835f13cc5d8efa4105816219f3a04d6087b4f49b368a2130cb894",
+      "sha256": "a8671672042fb1c96fef703f1fb76694e337edeecfc7207dc831f651da59548d",
       "executable": false
     },
     "tests/helpers/email/business-mailbox-edge.mjs": {

@@ -9,6 +9,7 @@ import {businessReplyChannel,messageNotificationRecipients,notificationRecipient
 import {notificationContactsSql} from '../../modules/integrations/notification-contacts'
 import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
+import {committedReplyMailStatus} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
@@ -47,7 +48,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
   input:{id:targetId,content:{type:'string',maxLength:100000},revision:{type:'integer',minimum:0},
    last_message_id:{type:['string','null'],maxLength:200},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true}},
   required:['id','content','revision','last_message_id'],
-  output:{message:{type:'object',properties:{id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']}},required:['id','revision','effects'],additionalProperties:false}},
+  output:{message:{type:'object',properties:{id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'}},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
   target,
   async prepare(actor,args){
    const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]
@@ -111,7 +112,8 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     try{await applyMessageEffects(env,result.message,actor)}catch{effects='pending'}
    }
    try{await broadcastConversationMessage(env,actor.projectId,conversation.id)}catch{effects='pending'}
-   return {message:{id,revision,effects}}
+   const email_status=await committedReplyMailStatus(env,actor.projectId,id)
+   return {message:{id,revision,effects,email_status}}
   },
  }
 }

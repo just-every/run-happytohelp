@@ -23,6 +23,14 @@ yours.
 
 ## Update your installation
 
+**Before a hosted upgrade or any further change, retry or restore**, follow
+[Hosted Worker recovery](../OPERATIONS.md#hosted-worker-recovery). Verify the
+qualified released launcher first on the job’s actual PATH. Historical pins
+below are for reproducing earlier builds. Never return to a Worker with opaque
+secrets using a pre-fix receipt. Backups and local drills cannot prove secret
+inheritance. If proof is missing, leave the serving installation and all
+records intact and refer privately to the installation operator.
+
 ### Release 0.4.28
 
 This release includes the content of the tagged but unreleased v0.4.27. Credential-shaped notification test fixtures blocked source scanning for that tag; they now use short example markers. The local size documentation also reflects the qualified rer 0.2.117 results. v0.4.26 remains the previous public release.
@@ -33,7 +41,7 @@ See [the 0.4.28 release notes](../CHANGELOG.md#0428--2026-11-14) for report coho
 
 ### Keep your installation state
 
-Keep these, so you can always rebuild or roll back:
+Keep these for rebuilding and checking your installation:
 
 - your fork of the source
 - the exact commit and release package (the build **artifact**) you accepted
@@ -81,7 +89,7 @@ Run setup with your existing owner and private answers to apply local migrations
 then start `pnpm exec rer dev --foreground`. For a hosted installation, apply the
 reviewed update only through the owner-authorized deployment path.
 [Upgrade an existing installation](../OPERATIONS.md#upgrade-an-existing-installation)
-covers backup and rollback; [Upgrading from 0.3.x](../OPERATIONS.md#upgrading-from-03x)
+covers backups and recovery limits. [Upgrading from 0.3.x](../OPERATIONS.md#upgrading-from-03x)
 covers retained owners and settings from the older local installer.
 
 > [!IMPORTANT]

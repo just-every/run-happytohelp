@@ -158,7 +158,8 @@ fixtures establish the command boundary, not a live hosted-provider receipt.
 ## Deploy to your Cloudflare account
 
 Use the real `deploy.json` declaration with Base deploy-kit. Start with local
-validation before configuring a live deployment.
+validation before configuring a live deployment. Before changing an existing
+installation, follow [Hosted Worker recovery](#hosted-worker-recovery).
 
 ### Credential-free dry run
 
@@ -977,6 +978,23 @@ computer.
 
 ## Upgrade an existing installation
 
+### Hosted Worker recovery
+
+Before a hosted upgrade and before every mutation, retry or restore, verify that the first `rer` on the actual job’s `PATH` is an installed public release qualified to verify secret inheritance for this deployment path. Do not bypass it with a checkout’s pinned command.
+
+**Do not restore the recorded Worker and bindings from a pre-fix receipt with opaque secrets.** The previous Worker can reinstate stale secrets even if the names match and you believe nothing changed. Installing a newer launcher later cannot supply missing proof. This supersedes earlier hosted return instructions, including those for 0.4.67.
+
+Use only supported recovery after a completed deployment. Match the receipt to this environment, both signed source revisions and the exact previous and serving Worker version IDs. The upload must have acknowledged inheritance of every secret without replacement from that predecessor to that serving version. Before each attempt, confirm the versions are still adjacent in provider history, settings and bindings are unchanged, the same resources and queue consumers are in place, and the previous Worker supports the current D1 schema and migration history.
+
+If any check fails or proof is missing, stop even partway through recovery. Preserve the serving Worker, current settings, D1, R2, Durable Objects, queues and backlog, receipt, journal and private backups. Refer privately to the installation operator. Never switch versions manually, detach consumers or redeploy an old checkout.
+
+Keep the same D1 database and R2 bucket with their encryption keys. A D1
+bookmark, a successful compatibility trial or a copy of the private settings
+cannot prove what the Worker inherited. In particular, replacing mailbox
+secrets can leave the previous Worker with obsolete delivery settings.
+
+### Prepare the update
+
 Back up the selected database, private FILES objects and configuration before
 upgrading. Keep applied migration names and bytes immutable. Read RELEASE.json
 for the revision's additive migration order and buyer recovery obligations.
@@ -1046,7 +1064,7 @@ your Worker secrets, including `INTEGRATION_ENCRYPTION_KEY`, as in
 migrations before publishing. This release's upgrade evidence covers local
 installations; a hosted upgrade is not part of it.
 
-To go back, stop 0.4, check out your 0.3 commit and restore both copies:
+To go back **locally only**, stop 0.4, check out your 0.3 commit and restore both copies:
 replace `.wrangler/state` with `../happytohelp-0.3-state` and `.dev.vars` with
 `../happytohelp-0.3.dev.vars`. Never run 0.3 against a database migrated by 0.4.
 The local state copy and rer archives include Durable Object storage; a raw

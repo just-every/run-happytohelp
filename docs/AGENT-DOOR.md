@@ -114,6 +114,14 @@ there is no recorded mail attempt, or `unavailable` when it was saved and the
 status lookup failed. Failed or uncertain sends are never automatically
 replayed. Reading the status performs no provider work.
 
+When `email_status.checkable` is true, call
+`happytohelp.conversations.reconcile_email` with the conversation `id`, original
+`message_id`, and an `idempotency_key`. Use a fresh key for a later check.
+The operator needs reply permission. A positive receipt confirms provider
+acceptance. A retained refusal before provider dispatch records a failure.
+When acceptance is unknown, keep the original reply and ask the mail
+administrator to trace its command. Each check leaves the transcript intact.
+
 ## Draft-only support preparation
 
 The signed Business door also advertises these native tools. Each scope is the

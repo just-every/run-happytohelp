@@ -30,6 +30,7 @@ const rules:Record<string,Rule>={
  // Conversations
  'POST /api/conversations':'conversations.reply','POST /api/conversations/:id/messages':'conversations.reply','POST /api/conversations/:id/media':'conversations.reply',
  [`PUT ${C}`]:'conversations.manage',[`POST ${C}/actions`]:'conversations.manage',
+ [`POST ${C}/messages/:messageId/email-outcome`]:'conversations.reply',
  [`POST ${C}/notes`]:'conversations.notes',[`DELETE ${C}/notes/:noteId`]:'conversations.notes',
  [`GET ${C}/followers`]:'self',[`POST ${C}/follow`]:'conversations.follow',[`DELETE ${C}/follow`]:'conversations.follow',
  [`POST ${C}/participants`]:'conversations.manage',[`DELETE ${C}/participants/:participantId`]:'conversations.manage',

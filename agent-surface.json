@@ -693,6 +693,56 @@
       }
     },
     {
+      "name": "happytohelp.conversations.reconcile_email",
+      "scope": "happytohelp.conversations.reconcile_email",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "MAIL-001",
+        "SURFACE-001",
+        "SURFACE-002"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "message_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "detail"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.conversations.reply",
       "scope": "happytohelp.conversations.reply",
       "readOnly": false,
@@ -782,6 +832,9 @@
                   },
                   "detail": {
                     "type": "string"
+                  },
+                  "checkable": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2993,6 +3046,35 @@
           "facts": {
             "measure": 1,
             "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        }
+      }
+    },
+    {
+      "id": "reconcile-customer-reply",
+      "tool": "happytohelp.conversations.reconcile_email",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        },
+        "message_id": {
+          "$from": "send-customer-reply",
+          "pointer": "/message/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ],

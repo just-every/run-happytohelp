@@ -5,8 +5,10 @@ export function replyMailStatus(value:string|null){
  const status=recordedMessageMail(value)??{state:'not_recorded'}
  switch(status.state){
   case 'sent':return {...status,detail:'Accepted by the email provider. Recipient delivery is unconfirmed.'}
-  case 'uncertain':return {...status,detail:'Email acceptance is unknown. Check with the provider before resending.'}
-  case 'failed':return {...status,detail:'The email send failed.'}
+  case 'uncertain':return {...status,detail:'checkable' in status&&status.checkable
+   ?'Email acceptance is unknown. Use Check email outcome or call happytohelp.conversations.reconcile_email to look for a provider receipt.'
+   :'Email acceptance is unknown. Check with the provider before resending.'}
+  case 'failed':return {...status,detail:('reason' in status&&status.reason)||'The email send failed.'}
   case 'not_recorded':return {...status,detail:'No email attempt is recorded for this message.'}
   default:return status
  }

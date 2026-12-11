@@ -15,8 +15,8 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
  }
  const sender={MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'noreply@relay.example.test',MAIL_RELAY_URL:prefix+'/send',MAIL_API_KEY:'synthetic-business-sender-authority'}
  const mailbox={mailboxId:assigned.settings.RER_MAILBOX_ID,address:assigned.settings.RER_MAIL_ADDRESS,workspaceId:null,generation:1,state:'reserved',configured:true,observed:false,lastInboundAt:null}
- const ledger=new Map()
- const edge={assigned,sender,mailbox,routeActive:false,controlDown:false,sendDown:false,relayed:[],controls:[],sends:[],receipts:[],
+ const ledger=new Map(),sendUrl=v1+'/send',sendPath=new URL(sendUrl).pathname
+ const edge={assigned,sender,mailbox,routeActive:false,controlDown:false,sendDown:false,loseResponseFor:null,relayed:[],controls:[],sends:[],receipts:[],lookups:[],
   status:()=>({...mailbox,routeActive:mailbox.state==='active'&&edge.routeActive}),
   async outbound(request,{url,body}){
    const target=new URL(url),bearer=request.headers.get('authorization')?.replace(/^Bearer /,'')
@@ -39,10 +39,12 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
     mailbox.workspaceId=payload.workspaceId;mailbox.state='active'
     return Response.json(edge.status())
    }
-   if(request.method==='GET'){
-    const receipt=ledger.get(target.pathname.split('/').pop())
-    return receipt?Response.json(receipt,{status:202}):Response.json({code:'message_unknown'},{status:404})
+   if(request.method==='GET'&&target.pathname.startsWith(sendPath+'/')){
+    const key=target.pathname.slice(sendPath.length+1),receipt=ledger.get(key)?.receipt
+    edge.lookups.push(key)
+    return receipt?Response.json(receipt,{status:receipt.accepted?202:200}):Response.json({code:'message_unknown'},{status:404})
    }
+   if(url!==sendUrl||request.method!=='POST')return Response.json({code:'route_unknown'},{status:404})
    edge.sends.push(payload)
    if(payload.mailboxId!==mailbox.mailboxId)return Response.json({code:'mailbox_unavailable'},{status:404})
    if(mailbox.state!=='active'||!mailbox.workspaceId)return Response.json({code:'mailbox_binding_required'},{status:409})
@@ -50,10 +52,14 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
    const [local,domain]=mailbox.address.split('@')
    if(payload.replyTo&&!new RegExp(`^${local}\\+r\\.[a-f0-9]{32}@${domain.replaceAll('.','\\.')}$`).test(payload.replyTo))return Response.json({code:'reply_to_forbidden'},{status:403})
    if(edge.sendDown)return new Response('Temporary send outage',{status:503})
-   const prior=ledger.get(payload.messageKey)
-   if(prior&&prior.digest!==canonical(payload))return Response.json({code:'message_conflict'},{status:409})
-   const receipt=prior??{accepted:true,state:'accepted',messageId:`<synthetic-${ledger.size+1}@mail.example.test>`,failure:null,digest:canonical(payload)}
-   ledger.set(payload.messageKey,receipt);edge.receipts.push(receipt)
+   const prior=ledger.get(payload.messageKey),digest=canonical(payload)
+   if(prior&&prior.digest!==digest)return Response.json({code:'message_conflict'},{status:409})
+   const receipt=prior?.receipt??(edge.loseResponseFor==='before_provider_dispatch'
+    ?{accepted:false,state:'failed',messageId:null,failure:{phase:'before_provider_dispatch',code:'dispatch_refused',category:'execution',message:'Mail was refused before provider dispatch'}}
+    :{accepted:true,state:'accepted',messageId:`<synthetic-${ledger.size+1}@mail.example.test>`,failure:null})
+   ledger.set(payload.messageKey,{digest,receipt})
+   if(receipt.accepted)edge.receipts.push(receipt)
+   if(edge.loseResponseFor)return new Response('Synthetic response lost after the outcome was retained',{status:503})
    return Response.json(receipt,{status:202})
   },
  }

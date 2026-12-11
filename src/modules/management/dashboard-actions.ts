@@ -14,6 +14,9 @@ import {requestGeneration} from '../ai-support/repository'
 import {clientGenerationId} from '../ai-support/generation-id'
 import {auditStatement,requestSource} from '../audit/record'
 import {createNote} from '../collaboration/notes'
+import {assertWritableConversation,writableConversationSql} from '../conversation-actions/merge-read'
+import {contactAvailableSql} from '../conversations/contact-privacy'
+import {reconcileReplyEmail} from '../integrations/reconcile-reply-email'
 export const dashboardActions=new Hono<AppEnv>()
 /** Assignment and resolution changes made in the dashboard, as the security log records them. */
 async function recordTransition(c:any,actorId:string,before:any,body:any){
@@ -24,6 +27,18 @@ async function recordTransition(c:any,actorId:string,before:any,body:any){
  if(events.length)await c.env.DB.batch(events.map(event=>auditStatement(c.env.DB,{projectId:before.project_id,category:'assignment',action:event.action,actor:{type:'user',id:actorId},source:requestSource(c),target:{type:'conversation',id:before.id},detail:event.detail})))
 }
 const prefix='/projects/:projectId/conversations/:conversationId'
+dashboardActions.post(`${prefix}/messages/:messageId/email-outcome`,async c=>{
+ const {actor,conversation}=await dashboardAccess(c)
+ await assertWritableConversation(c.env,actor.projectId,conversation.id)
+ const guard=await ticketAuthority(c.env,actor,{sessionHash:c.get('sessionHash'),guard:{
+  sql:`EXISTS(SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${writableConversationSql()} AND ${contactAvailableSql()})`,
+  params:[actor.projectId,conversation.id]
+ }},'conversations.reply',conversation.id)
+ const data=await reconcileReplyEmail(c.env,{projectId:actor.projectId,conversationId:conversation.id,
+  messageId:c.req.param('messageId'),actorId:actor.id,source:'dashboard',
+  guard:{sql:`EXISTS(${guard.sql})`,params:guard.params}})
+ return c.json({data})
+})
 dashboardActions.put(prefix,async c=>{const {actor,conversation}=await dashboardAccess(c),b=await c.req.json();let transcriptDelivery;if('send_transcript_to' in b){transcriptDelivery=await emailConversationTranscript(c.env,conversation,actor.id,b,()=>dashboardAccess(c));await auditStatement(c.env.DB,{projectId:conversation.project_id,category:'data',action:'conversation.transcript_sent',actor:{type:'user',id:actor.id},source:requestSource(c),target:{type:'conversation',id:conversation.id},detail:{state:transcriptDelivery?.state??null}}).run()}else{await transitionConversation(c.env,actor,conversation.id,b,c.get('sessionHash'));await recordTransition(c,actor.id,conversation,b)}return c.json({data:await conversationData(c.env,await c.env.DB.prepare('SELECT * FROM conversations WHERE id=?').bind(conversation.id).first(),actor.id),...(transcriptDelivery?{transcript_delivery:transcriptDelivery}:{})})})
 dashboardActions.post(`${prefix}/actions`,async c=>{const {actor,conversation}=await dashboardAccess(c),b=await c.req.json(),data=b.data||b;if(b.action==='markAsRead'){const receipts=await recordMessageReads(c.env,actor,conversation,data.ids,activity=>c.executionCtx.waitUntil(activity));return c.json({read:true,receipts,counts:await inboxCounts(c.env,actor.id,data.globalInbox?undefined:actor.projectId)})}if(b.action==='assignAi'){const aiId=data.ai_id||data.aiId||null;if(aiId&&!await c.env.DB.prepare('SELECT id FROM ai_profiles WHERE id=? AND project_id=? AND is_enabled=1').bind(aiId,actor.projectId).first())throw new HTTPException(400);await transitionConversation(c.env,actor,conversation.id,{ai_id:aiId,agent_id:null},c.get('sessionHash'));return c.json({assigned:true})}if(b.action==='agentAssist')return c.json(await requestGeneration(c.env,{projectId:actor.projectId,conversationId:conversation.id,actor,sessionHash:c.get('sessionHash'),expectedRevision:conversation.revision,kind:'suggestions',instruction:data.options?.instructions,options:data.options,id:data.options?.client_request_id||data.options?.request_id||data.requestId}),202);if(b.action==='request')return c.json(await requestGeneration(c.env,{projectId:actor.projectId,conversationId:conversation.id,actor,expectedRevision:conversation.revision,id:clientGenerationId(data.requestId)}),202);throw new HTTPException(400,{message:'Unknown conversation action'})})
 dashboardActions.post(`${prefix}/notes`,async c=>{const {actor,conversation}=await dashboardAccess(c);const data=await createNote(c.env,actor,conversation.id,await c.req.json(),{sessionHash:c.get('sessionHash'),source:requestSource(c)});return c.json({data},201)})

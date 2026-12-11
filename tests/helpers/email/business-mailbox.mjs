@@ -4,6 +4,7 @@ import {webcrypto,randomUUID,randomBytes} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {businessMailboxEdge} from './business-mailbox-edge.mjs'
+import {reconcileBusinessMailboxReplies} from './business-mailbox-recovery.mjs'
 
 const reply='happytohelp.conversations.reply'
 const read='happytohelp.conversations.read'
@@ -28,8 +29,9 @@ export async function businessMailboxJourney(){
   const iat=seconds(),settings=await signJws(pair.privateKey,kid,'rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installationId,business:'kettle-business',email,owner_id:sub,jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})
   assert.equal((await app.call('/api/rer/business-settings',{body:{settings}})).status,200)
   const context={origin,signer:{issuer,installationId,kid,privateKey:pair.privateKey},person:{email,sub},agentId:randomUUID(),business:'kettle-business',consent:randomUUID(),revision:0,seq:0,surface:JSON.parse(await readFile(new URL('../../../agent-surface.json',import.meta.url),'utf8'))}
-  const rpc=async(name,args)=>{const response=await app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'business-mailbox-journey',version:'1'}}}},
-   headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+await accessToken(context)}});assert.ok(response.data.result,JSON.stringify(response.data));return response.data.result}
+  const rpcResponse=async(name,args,overrides)=>app.call('/mcp',{body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}},'io.modelcontextprotocol/clientInfo':{name:'business-mailbox-journey',version:'1'}}}},
+   headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28',Authorization:'Bearer '+await accessToken(context,overrides)}})
+  const rpc=async(name,args)=>{const response=await rpcResponse(name,args);assert.ok(response.data.result,JSON.stringify(response.data));return response.data.result}
   const adopt=async document=>{const envelope=await policyEnvelope(context,document),response=await app.call('/api/rer/agent-policy',{body:{policy:envelope.policy}});assert.equal(response.status,200,JSON.stringify(response.data));context.revision=envelope.payload.revision;context.seq=envelope.payload.seq}
   const contact=(await native(`/api/management/projects/${project}/contacts`,{body:{name:'Kettle customer',email:customer}})).data
   const conversation=await native('/api/conversations',{body:{projectId:project,contactId:contact.id}})
@@ -122,6 +124,7 @@ export async function businessMailboxJourney(){
    for(const [id,state] of expected)assert.equal(statuses.get(id)?.state,state,`MCP read outcome for ${id}`)
    return statuses
   }
+  let unknown
   for(const {status,state,content} of [
    {status:403,state:'failed',content:'We have your return request.'},
    {status:503,state:'uncertain',content:'Your return label is ready.'},
@@ -145,11 +148,14 @@ export async function businessMailboxJourney(){
     assert.doesNotMatch(detail,/@|"(?:headers|replyTo|inReplyTo|references)"/i,'mail status omits addresses and mail headers')
    }
    assert.equal(toCustomer().length,before+1,`one send after relay HTTP ${status}, scheduler and reads`)
+   if(state==='uncertain')unknown={id:replyMessage.id,key:toCustomer().at(-1).messageKey}
   }
   const sends=toCustomer().length
   await app.scheduled();await app.drainJobs()
   await readOutcomes()
   assert.equal(toCustomer().length,sends,'the recovered relay receives no replay of the uncertain message')
+  const expectOutcome=async(id,state)=>{expected.set(id,state);await readOutcomes()}
+  await reconcileBusinessMailboxReplies({app,edge,owner,native,rpcResponse,conversation,contact,answer,expectOutcome,unknown})
   const retained=JSON.stringify(await app.sql('SELECT * FROM email_deliveries'))+JSON.stringify(await app.sql('SELECT * FROM audit_events'))
   for(const key of Object.values(edge.assigned.secret))assert.ok(!retained.includes(key),'no mailbox key is retained in deliveries or audit')
  }finally{await app.close()}

@@ -30,6 +30,15 @@ export async function beforeStep(input) {
 
 export async function afterStep(input) {
   await checkImport(input)
+  if (input.step.id === 'reconcile-customer-reply') {
+    const {outputs, result, args, request, origin, cookie} = input
+    const {message} = outputs['send-customer-reply']
+    assert.equal(result.state, message.email_status.state)
+    const response = await request(`${origin}/api/conversations/${args.id}/messages`, {headers:{Origin:origin, Cookie:cookie}})
+    assert.ok(response.ok)
+    const {messages} = await response.json()
+    assert.deepEqual(messages.map(({id, revision}) => ({id, revision})), [{id:message.id, revision:message.revision}])
+  }
   if (!isDraftStep(input)) return
   assert.deepEqual(input.result, {persisted_draft_delta:1, delivery_delta:0})
   const db = await input.database('DB')

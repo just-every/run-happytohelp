@@ -43,6 +43,35 @@
       }
     },
     {
+      "id": "reconcile-customer-reply",
+      "tool": "happytohelp.conversations.reconcile_email",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        },
+        "message_id": {
+          "$from": "send-customer-reply",
+          "pointer": "/message/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        }
+      }
+    },
+    {
       "id": "publish-help-article",
       "tool": "happytohelp.articles.publish",
       "args": {

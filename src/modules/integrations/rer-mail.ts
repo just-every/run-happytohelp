@@ -45,7 +45,7 @@ export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:t
  const response=await send(mailService(env.MAIL_RELAY_URL),{method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.MAIL_API_KEY}`,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(20000)})
  if(!response.ok){
   if(holdable&&response.status===401&&rerMailCredentialRefused.includes((await mailJson(response).catch(()=>null))?.code))throw new RerMailFailure('held',rerMailHeld)
-  throw new RerMailFailure(response.status>=500||response.status>=300&&response.status<400?'uncertain':'failed',response.status>=500?'The mail service did not return a confirmed acceptance':response.status===401||response.status===403?authorityUnavailable:response.status===409?'This send conflicts with a retained mail command':'The mail service refused this message before acceptance')
+  throw new RerMailFailure(response.status>=500||response.status===408||response.status>=300&&response.status<400?'uncertain':'failed',response.status>=500||response.status===408?'The mail service did not return a confirmed acceptance':response.status===401||response.status===403?authorityUnavailable:response.status===409?'This send conflicts with a retained mail command':'The mail service refused this message before acceptance')
  }
  const receipt=await mailJson(response)
  if(response.status!==202||receipt.state!=='accepted'||receipt.accepted!==true||messageIds(receipt.messageId).length!==1||messageIds(receipt.messageId)[0]!==receipt.messageId)throw new RerMailFailure(receipt.state==='failed'?'failed':'uncertain',receipt.state==='failed'?'Managed email was refused before acceptance':'Managed email acceptance is unknown')
@@ -59,10 +59,15 @@ export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:t
 }
 export async function recordRerAcceptance(env:Env,input:Pick<EmailInput,'projectId'|'idempotencyKey'>,messageId:string){
  const row=await env.DB.prepare('SELECT conversation_id,project_id FROM rer_mail_commands WHERE command_id=?').bind(input.idempotencyKey).first<{conversation_id:string|null;project_id:string}>()
- await env.DB.batch([
-  ...(row?[auditStatement(env.DB,{projectId:row.project_id,category:'integration',action:'managed_mail.send_accepted',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}},Date.now(),{sql:'EXISTS(SELECT 1 FROM rer_mail_commands WHERE command_id=? AND accepted_at IS NULL)',params:[input.idempotencyKey]})]:[]),
-  env.DB.prepare('UPDATE rer_mailboxes SET last_outbound_at=?,updated_at=? WHERE project_id=?').bind(Date.now(),Date.now(),input.projectId??(await managedMailbox(env))?.project_id??null),
-  env.DB.prepare('UPDATE rer_mail_commands SET message_id=?,accepted_at=? WHERE command_id=?').bind(messageId,Date.now(),input.idempotencyKey),
-  ...(row?.conversation_id?emailThreadingStatements(env,{projectId:row.project_id,conversationId:row.conversation_id,keys:[{kind:'message_id',value:messageId,source:'native',sourceRef:input.idempotencyKey}],createdAt:Date.now()}):[]),
- ])
+ const projectId=row?.project_id??input.projectId??(await managedMailbox(env))?.project_id
+ await env.DB.batch(rerAcceptanceStatements(env,projectId,input.idempotencyKey,row?.conversation_id,messageId))
+}
+
+export function rerAcceptanceStatements(env:Env,projectId:string|undefined,commandId:string,conversationId:string|null|undefined,messageId:string){
+ return [
+  ...(projectId?[auditStatement(env.DB,{projectId,category:'integration',action:'managed_mail.send_accepted',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:commandId}},Date.now(),{sql:'EXISTS(SELECT 1 FROM rer_mail_commands WHERE command_id=? AND accepted_at IS NULL)',params:[commandId]})]:[]),
+  env.DB.prepare('UPDATE rer_mailboxes SET last_outbound_at=?,updated_at=? WHERE project_id=?').bind(Date.now(),Date.now(),projectId??null),
+  env.DB.prepare('UPDATE rer_mail_commands SET message_id=?,accepted_at=? WHERE command_id=?').bind(messageId,Date.now(),commandId),
+  ...(projectId&&conversationId?emailThreadingStatements(env,{projectId,conversationId,keys:[{kind:'message_id',value:messageId,source:'native',sourceRef:commandId}],createdAt:Date.now()}):[]),
+ ]
 }

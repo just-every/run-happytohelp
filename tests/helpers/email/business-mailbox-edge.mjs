@@ -3,7 +3,7 @@ import {canonical} from './rer-edge.mjs'
 // The platform at the network edge, as a Business's mail.mailbox answer is served: one assigned mailbox for one
 // HappyToHelp Worker, authenticated by its own key. The Business's owner-only relay (mail.sender) stays separate.
 // A bound mailbox reports routeActive false until the release operator qualifies the return route; until then every
-// send is refused with mail_route_inactive, with or without replyTo. While controlDown the mailbox control answers 503.
+// send is refused with mail_route_inactive, with or without replyTo. The control and send endpoints can fail independently.
 // Every other request is recorded.
 export function businessMailboxEdge({host='platform.example.test',owner}){
  const prefix=`https://${host}/api/managed-mail`,v1=prefix+'/happytohelp/v1'
@@ -16,7 +16,7 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
  const sender={MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'noreply@relay.example.test',MAIL_RELAY_URL:prefix+'/send',MAIL_API_KEY:'synthetic-business-sender-authority'}
  const mailbox={mailboxId:assigned.settings.RER_MAILBOX_ID,address:assigned.settings.RER_MAIL_ADDRESS,workspaceId:null,generation:1,state:'reserved',configured:true,observed:false,lastInboundAt:null}
  const ledger=new Map()
- const edge={assigned,sender,mailbox,routeActive:false,controlDown:false,relayed:[],controls:[],sends:[],receipts:[],
+ const edge={assigned,sender,mailbox,routeActive:false,controlDown:false,sendDown:false,relayed:[],controls:[],sends:[],receipts:[],
   status:()=>({...mailbox,routeActive:mailbox.state==='active'&&edge.routeActive}),
   async outbound(request,{url,body}){
    const target=new URL(url),bearer=request.headers.get('authorization')?.replace(/^Bearer /,'')
@@ -49,6 +49,7 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
    if(!edge.routeActive)return Response.json({code:'mail_route_inactive'},{status:403})
    const [local,domain]=mailbox.address.split('@')
    if(payload.replyTo&&!new RegExp(`^${local}\\+r\\.[a-f0-9]{32}@${domain.replaceAll('.','\\.')}$`).test(payload.replyTo))return Response.json({code:'reply_to_forbidden'},{status:403})
+   if(edge.sendDown)return new Response('Temporary send outage',{status:503})
    const prior=ledger.get(payload.messageKey)
    if(prior&&prior.digest!==canonical(payload))return Response.json({code:'message_conflict'},{status:409})
    const receipt=prior??{accepted:true,state:'accepted',messageId:`<synthetic-${ledger.size+1}@mail.example.test>`,failure:null,digest:canonical(payload)}

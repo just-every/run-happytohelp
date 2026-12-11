@@ -82,8 +82,8 @@ imports and installation retain their native credentials and authority.
   conversation. The agent door supports email and widget conversations. The
   reply uses the console’s thread, attachment checks and delivery path. Email
   identifies the agent and follows the workspace’s verified and operator-approved
-  address preferences. The tool returns the committed message ID and
-  revision. Check the conversation’s delivery status for the mail outcome.
+  address preferences. The tool returns the committed message ID, revision
+  and the message’s current `email_status`.
 - `happytohelp.articles.publish` requires its exact Business scope, current
   publication permission and access to the selected article. Supply the
   draft’s `id` and `source_revision` and an `idempotency_key`. The draft
@@ -103,6 +103,16 @@ email-origin tickets. A change to the reply frontier, its reviewed audience or
 the draft requires a fresh call and approval. On success, the native records attribute
 the work to the agent, its sponsor and any approvers. Retrying the same
 arguments and key uses the saved outcome under current authority and policy.
+
+Use `happytohelp.conversations.read` for the latest recorded status. The
+transcript includes `email_status` on messages with a recorded outcome,
+including replies sent before the update. In `email_status.state`,
+`sent` means the mail provider accepted the email. Only separate evidence
+can confirm receipt. `failed` means the send failed, and `uncertain` means
+the provider outcome is unknown. A reply can also report `not_recorded` when
+there is no recorded mail attempt, or `unavailable` when it was saved and the
+status lookup failed. Failed or uncertain sends are never automatically
+replayed. Reading the status performs no provider work.
 
 ## Draft-only support preparation
 

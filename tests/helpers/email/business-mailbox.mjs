@@ -6,6 +6,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../..
 import {businessMailboxEdge} from './business-mailbox-edge.mjs'
 
 const reply='happytohelp.conversations.reply'
+const read='happytohelp.conversations.read'
 const approvalPolicy={...autonomousPolicy(),rules:[{id:'all',class:'*',do:'autonomous'},{id:'external-review',class:'external',do:'approval',approver:['sponsor'],wait:'PT1H'}]}
 
 // A Business's HappyToHelp moves from Run Edit Run's owner-only relay to its conversation mailbox (mail.mailbox).
@@ -107,6 +108,48 @@ export async function businessMailboxJourney(){
   assert.ok((await managed()).lastOutboundAcceptanceAt)
   await app.scheduled();await app.drainJobs()
   assert.equal(toCustomer().length,1,'neither the approved reply nor the earlier ones are sent again')
+
+  // The same conversation can contain refused, uncertain and accepted sends. Each fresh MCP read
+  // must report the outcome of the matching message, including older replies when the head changes.
+  await adopt(autonomousPolicy())
+  const expected=new Map([[inactive.id,'failed'],[message.id,'sent']])
+  const readOutcomes=async()=>{
+   const result=await rpc(read,{id:conversation.id})
+   assert.ok(!result.isError&&result.resultType!=='input_required','the Business can read the conversation')
+   const {ticket,messages}=result.structuredContent
+   assert.equal(ticket.id,conversation.id)
+   const statuses=new Map(messages.map(({id,email_status})=>[id,email_status]))
+   for(const [id,state] of expected)assert.equal(statuses.get(id)?.state,state,`MCP read outcome for ${id}`)
+   return statuses
+  }
+  for(const {status,state,content} of [
+   {status:403,state:'failed',content:'We have your return request.'},
+   {status:503,state:'uncertain',content:'Your return label is ready.'},
+   {status:202,state:'sent',content:'We received your package.'},
+  ]){
+   edge.routeActive=status!==403
+   edge.sendDown=status===503
+   const before=toCustomer().length
+   const result=await answer(content)
+   assert.ok(!result.isError&&result.resultType!=='input_required',`reply commits after relay HTTP ${status}`)
+   const {message:replyMessage}=result.structuredContent
+   assert.equal(replyMessage.email_status?.state,state,`MCP reply outcome after relay HTTP ${status}`)
+   const dashboard=await last()
+   assert.equal(dashboard.id,replyMessage.id)
+   assert.equal(dashboard.email_status.state,state)
+   expected.set(replyMessage.id,state)
+   const statuses=await readOutcomes()
+   for(const mailStatus of [replyMessage.email_status,statuses.get(replyMessage.id)]){
+    const detail=JSON.stringify(mailStatus)
+    assert.ok(!detail.includes(content),'mail status omits the reply body')
+    assert.doesNotMatch(detail,/@|"(?:headers|replyTo|inReplyTo|references)"/i,'mail status omits addresses and mail headers')
+   }
+   assert.equal(toCustomer().length,before+1,`one send after relay HTTP ${status}, scheduler and reads`)
+  }
+  const sends=toCustomer().length
+  await app.scheduled();await app.drainJobs()
+  await readOutcomes()
+  assert.equal(toCustomer().length,sends,'the recovered relay receives no replay of the uncertain message')
   const retained=JSON.stringify(await app.sql('SELECT * FROM email_deliveries'))+JSON.stringify(await app.sql('SELECT * FROM audit_events'))
   for(const key of Object.values(edge.assigned.secret))assert.ok(!retained.includes(key),'no mailbox key is retained in deliveries or audit')
  }finally{await app.close()}

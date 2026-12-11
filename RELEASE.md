@@ -1,11 +1,11 @@
-# HappyToHelp 0.4.86
+# HappyToHelp 0.4.87
 
-Support agents can see the email status of each reply. `happytohelp.conversations.reply` returns the current `message.email_status` for the committed message. `happytohelp.conversations.read` shows each message’s recorded email status, including outcomes from earlier replies. The `sent` state confirms provider acceptance only. `failed` and `uncertain` stay visible without automatic redelivery.
+When the managed mail relay confirms a temporary refusal before provider dispatch, HappyToHelp can retry a new desk or manager reply once. The retry uses the original recipients, attachments and threading. If the retry response is lost, HappyToHelp checks its receipt and shows the recorded outcome on the same reply.
 
-### Upgrading from 0.4.85
+### Upgrading from 0.4.86
 
-Back up the installation and record the serving Worker version and its bindings. Deploy through your existing update path with the same D1, R2, bindings and private settings. No migration or new configuration is required.
+Back up the installation and record the serving Worker version and bindings. Deploy through the existing update path with the same D1, R2 and private settings. This update requires no migration.
 
-### Returning to 0.4.85
+### Returning to 0.4.86
 
-Restore the recorded 0.4.85 Worker version and its bindings on the same D1 and R2. Use the Inbox to see recorded reply email status after the rollback.
+Restore the recorded 0.4.86 Worker and its bindings on the same D1 and R2.

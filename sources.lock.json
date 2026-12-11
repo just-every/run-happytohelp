@@ -1593,7 +1593,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "5de8479bf8160dc0cbe9be2b629381f7218a101270e0ff97533aa9b9450ab4ee",
+      "sha256": "aa2660e873d35af80e58b405ae879c2d4c37b19159dbc0d45e083d5c28e4cc98",
       "executable": false
     },
     "agent-contracts.json": {
@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "d746e2c4348aef3b1949395d708d2e84ddb62c82a06eae4eea2ea05fc59c4e4c",
+      "sha256": "20531a77b866848cc6a2a33b5b578475c360274e56cc42d532caa0f65146ec96",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1621,7 +1621,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "55060099678307d205591df7b003f2784b2222a5fe3b6ca22f7e0bcd515f4261",
+      "sha256": "092857b346a51b4165cfb1ed0b8d0ec056b415b542e3e8fba699a6927040f512",
       "executable": false
     },
     "DEMO.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "8bbafc62398d8f53088f7dae937cdf3c3484753f77627f19fe1c2f6c871e0f08",
+      "sha256": "a030ba0bc2f725b452bd44f6736a3bef09fa684ae54e37f8d5c34850aeb9c719",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1709,7 +1709,7 @@
       "executable": false
     },
     "docs/contract/support-protocols.md": {
-      "sha256": "444633a52c0ce94ebac879d1cdfd42b3f73cf6ad1d62dd7827148fc0dce65c25",
+      "sha256": "7223ea9ec618aa239445707a207e6c743627cc5ccf904d143541e29898088579",
       "executable": false
     },
     "docs/customer-portal.md": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "2c84da07e28d6111764fa8a654b6904d05cc1f5d47cd5dcfaa74ad3bbb614afe",
+      "sha256": "ec78a9d4b9b0ef9b3377ac0cad7ededd766b63dea2882cb896a3ffa881bf4c29",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "27ae163359b4d3085cd282cf3a2a83b7db867ebf0eedba17fd1d89ca3b1410af",
+      "sha256": "547ae498724e386f70995adc2ffc6c65e8412e25a14a8634e8e2a0e720710929",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "224a61af0d1187280d2d014c766c8518a8240f54a4a4cf1765661cc0333859ef",
+      "sha256": "d28a4f36462b47de3b3009477e5e02b3fb95bdeaa886370a6b6b4e758910334b",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "746e1bdc88c6d2fd2344386215b1d8e3a6831903b7c24f92b4cd71d18789d2e5",
+      "sha256": "d82bdaa34561228e079312f8b6736c67aa238b65af1d87b22b2e30e6cf61d0e0",
       "executable": false
     },
     "size-check.json": {
@@ -7876,8 +7876,12 @@
       "sha256": "18b87fd1df379f1031de4e0803f58c03c35a272d8c0ea44a26947bf8a20a9369",
       "executable": false
     },
+    "src/modules/integrations/rer-mail-send.ts": {
+      "sha256": "d8b680276a53aaa28d699efa00e4fb2a4a8296ce996928e4380ad7eb4907cf6a",
+      "executable": false
+    },
     "src/modules/integrations/rer-mail.ts": {
-      "sha256": "f704a54b28b83f93109040a71ae0ad2642bd5e79b18045a25bc22147b96ba956",
+      "sha256": "d26c4927e3776728b691f3a0fcf706841985467a14880a3eefec041f7c9c3bc3",
       "executable": false
     },
     "src/modules/integrations/rer-mailbox-adoption.ts": {
@@ -17784,12 +17788,20 @@
       "sha256": "6e82d0e8cea7e19da9d8942c2926839a35daa6410dcd8790fc6d71df7380c528",
       "executable": false
     },
+    "tests/helpers/email/business-mail-recovery-edge.mjs": {
+      "sha256": "e281c32773fe0c0b195efb08488bddd62984d33e720faa255f9cb18b7623f14f",
+      "executable": false
+    },
+    "tests/helpers/email/business-mail-reply-recovery.mjs": {
+      "sha256": "e572ecdc9b7835f13cc5d8efa4105816219f3a04d6087b4f49b368a2130cb894",
+      "executable": false
+    },
     "tests/helpers/email/business-mailbox-edge.mjs": {
-      "sha256": "633be54cb0de20688cfb0fecbe1fde34e8382fe7a42dd24cf46f2b46aff58258",
+      "sha256": "95fe52211f4df0a9deb609b3164d8561eea83441b7ec84904eebf2bb8f672958",
       "executable": false
     },
     "tests/helpers/email/business-mailbox.mjs": {
-      "sha256": "ce212f868c9e003d04d0a5b5131e9282c6ea780a831160584e58e5b863973c41",
+      "sha256": "4053279f331ba0da510f62baa43b1946ac1a655db99db284405036e268817480",
       "executable": false
     },
     "tests/helpers/email/complete-email.mjs": {

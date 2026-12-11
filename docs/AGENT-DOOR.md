@@ -111,8 +111,9 @@ including replies sent before the update. In `email_status.state`,
 can confirm receipt. `failed` means the send failed, and `uncertain` means
 the provider outcome is unknown. A reply can also report `not_recorded` when
 there is no recorded mail attempt, or `unavailable` when it was saved and the
-status lookup failed. Failed or uncertain sends are never automatically
-replayed. Reading the status performs no provider work.
+status lookup failed. During the original reply, the managed relay can confirm
+a temporary pre-dispatch refusal and authorize one retry of the same email.
+Reading the status performs no provider work.
 
 ## Draft-only support preparation
 

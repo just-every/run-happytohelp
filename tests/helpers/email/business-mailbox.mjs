@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {webcrypto,randomUUID,randomBytes} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {businessMailReplyRecovery} from './business-mail-reply-recovery.mjs'
 import {businessMailboxEdge} from './business-mailbox-edge.mjs'
 
 const reply='happytohelp.conversations.reply'
@@ -150,6 +151,7 @@ export async function businessMailboxJourney(){
   await app.scheduled();await app.drainJobs()
   await readOutcomes()
   assert.equal(toCustomer().length,sends,'the recovered relay receives no replay of the uncertain message')
+  await businessMailReplyRecovery({app,edge,native,project,rpc})
   const retained=JSON.stringify(await app.sql('SELECT * FROM email_deliveries'))+JSON.stringify(await app.sql('SELECT * FROM audit_events'))
   for(const key of Object.values(edge.assigned.secret))assert.ok(!retained.includes(key),'no mailbox key is retained in deliveries or audit')
  }finally{await app.close()}

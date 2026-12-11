@@ -2,17 +2,16 @@ import {notificationFetch} from './email-send-window'
 import type {Env} from '../../platform/env'
 import type {EmailInput} from './email'
 import {hashToken} from '../../platform/auth'
-import {mailService,mailJson,managedMailbox,maxMailBytes,managedMailAddress} from './rer-mail-contract'
-import {emailThreadingStatements,messageIds} from './email-threading'
+import {mailService,managedMailbox,maxMailBytes} from './rer-mail-contract'
+import {emailThreadingStatements} from './email-threading'
 import {auditStatement} from '../audit/record'
 import {isReplySubaddress} from './reply-token'
 import {inboundTarget} from './inbound-routing'
-import {rerMailHeld,authorityUnavailable,rerMailCredentialRefused} from './rer-mail-hold'
+import {RerMailFailure,sendManagedMessage} from './rer-mail-send'
+import {operatorTicketMessage} from './email-preparation'
+import {businessReplyMail} from './business-reply-mail'
+export {RerMailFailure} from './rer-mail-send'
 
-export class RerMailFailure extends Error {
- readonly state:'failed'|'uncertain'|'held'
- constructor(state:'failed'|'uncertain'|'held',message:string){super(message);this.state=state}
-}
 const header=(input:EmailInput,name:string)=>Object.entries(input.headers||{}).find(([key])=>key.toLowerCase()===name)?.[1]
 function attachments(input:EmailInput){
  let encoded=0
@@ -23,9 +22,6 @@ function attachments(input:EmailInput){
   return {filename:file.filename,content:file.content,type:file.contentType,disposition:file.contentId?'inline':'attachment',...(file.contentId?{contentId:file.contentId}:{})}
  })
 }
-/** The native delivery claim is already durable. A request is issued at most once;
- * timeouts and malformed/lost responses remain uncertain. Polling never sends. A
- * `holdable` command refused at authenticate is held for the outbox to resend. */
 export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:typeof fetch=notificationFetch){
  const mailbox=await managedMailbox(env,input.projectId)
  if(!mailbox?.mailbox_id||!mailbox.address||mailbox.state!=='active')throw new RerMailFailure('failed','Managed mailbox is not active')
@@ -36,21 +32,18 @@ export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:t
  const body=JSON.stringify(payload)
  if(new TextEncoder().encode(body).length>maxMailBytes)throw new RerMailFailure('failed','Email content exceeds the total size limit')
  const match=/^message:([^:]+):notification(?::|$)/.exec(input.idempotencyKey),replyToken=input.replyTo?inboundTarget(input.replyTo)?.replyToken:undefined
- const thread=match?await env.DB.prepare('SELECT conversation_id FROM messages WHERE id=? AND project_id=?').bind(match[1],mailbox.project_id).first<{conversation_id:string}>():replyToken?await env.DB.prepare('SELECT conversation_id FROM email_reply_grants WHERE project_id=? AND token_hash=?').bind(mailbox.project_id,await hashToken(replyToken)).first<{conversation_id:string}>():null
- await env.DB.batch([
+ const thread=match?await env.DB.prepare('SELECT conversation_id,actor_role FROM messages WHERE id=? AND project_id=?').bind(match[1],mailbox.project_id).first<{conversation_id:string;actor_role:string}>():replyToken?await env.DB.prepare('SELECT conversation_id FROM email_reply_grants WHERE project_id=? AND token_hash=?').bind(mailbox.project_id,await hashToken(replyToken)).first<{conversation_id:string}>():null
+ const [,command]=await env.DB.batch([
   auditStatement(env.DB,{projectId:mailbox.project_id,category:'integration',action:'managed_mail.send_started',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}},Date.now(),{sql:'NOT EXISTS(SELECT 1 FROM rer_mail_commands WHERE command_id=?)',params:[input.idempotencyKey]}),
   env.DB.prepare('INSERT OR IGNORE INTO rer_mail_commands(command_id,project_id,mailbox_id,generation,message_key,conversation_id) VALUES(?,?,?,?,?,?)').bind(input.idempotencyKey,mailbox.project_id,mailbox.mailbox_id,mailbox.generation,payload.messageKey,thread?.conversation_id||null),
  ])
  try{
- const response=await send(mailService(env.MAIL_RELAY_URL),{method:'POST',redirect:'manual',headers:{Authorization:`Bearer ${env.MAIL_API_KEY}`,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(20000)})
- if(!response.ok){
-  if(holdable&&response.status===401&&rerMailCredentialRefused.includes((await mailJson(response).catch(()=>null))?.code))throw new RerMailFailure('held',rerMailHeld)
-  throw new RerMailFailure(response.status>=500||response.status>=300&&response.status<400?'uncertain':'failed',response.status>=500?'The mail service did not return a confirmed acceptance':response.status===401||response.status===403?authorityUnavailable:response.status===409?'This send conflicts with a retained mail command':'The mail service refused this message before acceptance')
- }
- const receipt=await mailJson(response)
- if(response.status!==202||receipt.state!=='accepted'||receipt.accepted!==true||messageIds(receipt.messageId).length!==1||messageIds(receipt.messageId)[0]!==receipt.messageId)throw new RerMailFailure(receipt.state==='failed'?'failed':'uncertain',receipt.state==='failed'?'Managed email was refused before acceptance':'Managed email acceptance is unknown')
- await recordRerAcceptance(env,input,receipt.messageId)
- return receipt.messageId as string
+  const staffReply=thread&&'actor_role' in thread&&['owner','admin','operator'].includes(String(thread.actor_role))
+  const originalReply=command.meta.changes===1&&match&&input[operatorTicketMessage]===false&&(staffReply||input[businessReplyMail])
+  const id=await sendManagedMessage({service:mailService(env.MAIL_RELAY_URL),authorization:`Bearer ${env.MAIL_API_KEY}`,body,send},holdable,
+   originalReply?{mailboxId:payload.mailboxId,generation:mailbox.generation,messageKey:payload.messageKey}:null)
+  await recordRerAcceptance(env,input,id)
+  return id
  }catch(error){
   const state=error instanceof RerMailFailure?error.state:'uncertain'
   await auditStatement(env.DB,{projectId:mailbox.project_id,category:'integration',action:state==='failed'?'managed_mail.send_rejected':state==='held'?'managed_mail.send_held':'managed_mail.send_uncertain',outcome:state==='held'?'refused':'failed',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}}).run()

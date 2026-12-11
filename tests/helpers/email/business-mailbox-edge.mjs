@@ -1,3 +1,4 @@
+import {businessMailRecoveryEdge} from './business-mail-recovery-edge.mjs'
 import {canonical} from './rer-edge.mjs'
 
 // The platform at the network edge, as a Business's mail.mailbox answer is served: one assigned mailbox for one
@@ -15,8 +16,8 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
  }
  const sender={MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'noreply@relay.example.test',MAIL_RELAY_URL:prefix+'/send',MAIL_API_KEY:'synthetic-business-sender-authority'}
  const mailbox={mailboxId:assigned.settings.RER_MAILBOX_ID,address:assigned.settings.RER_MAIL_ADDRESS,workspaceId:null,generation:1,state:'reserved',configured:true,observed:false,lastInboundAt:null}
- const ledger=new Map()
- const edge={assigned,sender,mailbox,routeActive:false,controlDown:false,sendDown:false,relayed:[],controls:[],sends:[],receipts:[],
+ const ledger=new Map(),recovery=businessMailRecoveryEdge(mailbox)
+ const edge={assigned,sender,mailbox,recovery,routeActive:false,controlDown:false,sendDown:false,relayed:[],controls:[],sends:[],receipts:[],
   status:()=>({...mailbox,routeActive:mailbox.state==='active'&&edge.routeActive}),
   async outbound(request,{url,body}){
    const target=new URL(url),bearer=request.headers.get('authorization')?.replace(/^Bearer /,'')
@@ -29,6 +30,8 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
     return Response.json({accepted:true,messageId:`<synthetic-relay-${edge.relayed.length}@relay.example.test>`},{status:202})
    }
    if(bearer!==assigned.secret.MAIL_API_KEY)return Response.json({code:'mail_credential_revoked'},{status:401})
+   const scoped=recovery.scoped(target.pathname,request.method,body)
+   if(scoped)return scoped
    if(target.pathname.startsWith(new URL(v1+'/mailboxes').pathname)){
     if(edge.controlDown)return new Response('Temporary control outage',{status:503})
     edge.controls.push({method:request.method,payload})
@@ -49,6 +52,9 @@ export function businessMailboxEdge({host='platform.example.test',owner}){
    if(!edge.routeActive)return Response.json({code:'mail_route_inactive'},{status:403})
    const [local,domain]=mailbox.address.split('@')
    if(payload.replyTo&&!new RegExp(`^${local}\\+r\\.[a-f0-9]{32}@${domain.replaceAll('.','\\.')}$`).test(payload.replyTo))return Response.json({code:'reply_to_forbidden'},{status:403})
+   if(url!==v1+'/send'||request.method!=='POST')return new Response(null,{status:404})
+   const controlled=recovery.original(payload,body)
+   if(controlled)return controlled
    if(edge.sendDown)return new Response('Temporary send outage',{status:503})
    const prior=ledger.get(payload.messageKey)
    if(prior&&prior.digest!==canonical(payload))return Response.json({code:'message_conflict'},{status:409})

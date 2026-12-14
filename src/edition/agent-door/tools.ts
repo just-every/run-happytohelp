@@ -6,6 +6,8 @@ import {HTTPException} from 'hono/http-exception'
 import {ToolRefusal,type ToolDefinition,type ToolContext,type JsonSchemaObject} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {actorFor,articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,redacted} from './read.ts'
 import {currentGrant} from './local-credentials.ts'
+import {memberAccess} from '../../modules/access/gate'
+import {linkedProject} from './people.ts'
 import {readReport} from '../../modules/reports/read'
 import {reportRange} from '../../modules/reports/calendar'
 import {mutateTicket} from '../../modules/tickets/mutate'
@@ -66,9 +68,31 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('drafts.read','Read your native reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),(a,c)=>ownDraft(env,c,a.id)),
   read('context.read','Read permitted customer context',['CONTEXT-001','IDENTITY-001'],schema({id:string}),async(a,c)=>({context:await contextRead(env,c,a.id)})),
   read('articles.list','Find permitted knowledge articles',['KNOWLEDGE-001','ACCESS-001'],schema({q:{type:'string',maxLength:200}},[]),async(a,ctx)=>{
-   const actor=await actorFor(env,ctx,'knowledge.read'),rows=await env.DB.prepare('SELECT id FROM knowledge_articles WHERE project_id=? AND instr(lower(title),lower(?))>0 ORDER BY id LIMIT 100').bind(actor.projectId,a.q??'').all<{id:string}>(),articles=[]
-   for(const row of rows.results){try{const article:any=await articleRead(env,ctx,row.id);articles.push({id:article.id,title:article.title,status:article.status,source_revision:article.source_revision})}catch(error){if(!(error instanceof ToolRefusal))throw error}}
-   return {articles}
+   const actor=await actorFor(env,ctx,'knowledge.read')
+   const rows=await env.DB.prepare('SELECT id FROM knowledge_articles WHERE project_id=? AND instr(lower(title),lower(?))>0 ORDER BY id LIMIT 100')
+    .bind(actor.projectId,a.q??'').all<{id:string}>()
+   if(!rows.results.length)return {articles:[]}
+   // As in articleRead, recheck native authority after discovery on every pass.
+   // A refused candidate is omitted. Never refill the page from later matches.
+   try{
+    const current=await actorFor(env,ctx,'knowledge.read')
+    if(current.projectId!==actor.projectId||current.id!==actor.id||(await linkedProject(env))?.project_id!==actor.projectId)return {articles:[]}
+    let ids=rows.results.map(row=>row.id)
+    if(ctx.clientId?.startsWith('edition:')){
+     const grant=await currentGrant(env,ctx.clientId.slice(8))
+     if(!grant||grant.principal_id!==current.id||grant.project_id!==current.projectId)return {articles:[]}
+     const targets=new Set<string>(JSON.parse(grant.targets))
+     ids=ids.filter(id=>targets.has(`projects/${current.projectId}/articles/${id}`))
+    }
+    const access=await memberAccess(env.DB,current.projectId,current.id)
+    if(!access||!access.permissions.has('knowledge.read')&&!access.permissions.has('knowledge.edit'))return {articles:[]}
+    const selected=access.knowledgeArticleIds
+    if(selected!==null)ids=ids.filter(id=>selected.includes(id))
+    if(!ids.length)return {articles:[]}
+    const articles=await env.DB.prepare('SELECT id,title,status,source_revision FROM knowledge_articles WHERE project_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id')
+     .bind(current.projectId,JSON.stringify(ids)).all()
+    return {articles:redacted(articles.results)}
+   }catch(error){if(!(error instanceof ToolRefusal))throw error;return {articles:[]}}
   }),
   read('articles.read','Read selected knowledge',['KNOWLEDGE-001','ACCESS-001'],schema({id:string}),async(a,c)=>({article:await articleRead(env,c,a.id)})),
   read('jobs.read','Read connector work without asserting recovery',['DELEGATION-001','PUSH-001'],schema({id:string}),async(a,c)=>({job:await jobRead(env,c,a.id)})),

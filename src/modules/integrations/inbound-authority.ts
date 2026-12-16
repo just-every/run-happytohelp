@@ -3,6 +3,7 @@ import {portalMailboxSql,signedMailboxSql} from '../identity/mailbox'
 import {id} from '../../platform/db.ts'
 import {contactWritableSql} from '../../platform/contact-state.ts'
 import {mayReplySql} from '../access/reply-sql'
+import {writableConversationSql} from '../conversation-actions/merge-read'
 
 // A Symbol cannot arrive in a public JSON message command. Admission rechecks the
 // receipt and sender authority in the transaction that commits the message.
@@ -68,10 +69,30 @@ export async function preferredAddressActor(env:Env,projectId:string,conversatio
  return contact?{id:contact.id,contactId:contact.id,role:'contact',projectId}:null
 }
 
-/** Bare mailbox policy: a fresh email continues the contact's most recently active
- * open non-form thread; closed history or a form submission starts a new one. */
-export async function openEmailConversation(env:Env,projectId:string,contactId:string,mailboxId?:string|null){
- return env.DB.prepare("SELECT * FROM conversations WHERE project_id=? AND contact_id=? AND resolved_at IS NULL AND status_category<>'closed' AND (? IS NULL OR mailbox_id=?) AND NOT EXISTS(SELECT 1 FROM request_form_submissions form WHERE form.conversation_id=conversations.id AND form.project_id=conversations.project_id) ORDER BY updated_at DESC,id LIMIT 1").bind(projectId,contactId,mailboxId??null,mailboxId??null).first<any>()
+/** Shared by selection, retry and guarded creation. Bind project, primary contact
+ * and receiving mailbox as ?1 through ?3. Imported history needs a local message other
+ * than automatic mail. As in inbound-origin, before receipt completion the local
+ * id and conversation identify the admitted message. */
+export const freshMailThreadSql=(alias:string)=>`${alias}.project_id=?1 AND ${alias}.contact_id=?2
+ AND ${alias}.resolved_at IS NULL AND ${alias}.status_category<>'closed'
+ AND (?3 IS NULL OR ${alias}.mailbox_id=?3) AND ${writableConversationSql(alias)}
+ AND NOT EXISTS(SELECT 1 FROM request_form_submissions form WHERE form.conversation_id=${alias}.id AND form.project_id=${alias}.project_id)
+ AND (NOT EXISTS(SELECT 1 FROM move_in_conversations imported WHERE imported.project_id=${alias}.project_id AND imported.conversation_id=${alias}.id)
+  OR EXISTS(SELECT 1 FROM messages written WHERE written.conversation_id=${alias}.id AND written.project_id=${alias}.project_id
+   AND NOT EXISTS(SELECT 1 FROM move_in_message_sources moved WHERE moved.message_id=written.id)
+   AND NOT EXISTS(SELECT 1 FROM inbound_emails mail WHERE mail.project_id=written.project_id
+    AND mail.local_id=written.local_id AND mail.automatic=1
+    AND (mail.message_id=written.id OR (mail.message_id IS NULL AND mail.conversation_id=written.conversation_id)))))`
+
+/** Keep a failed delivery's destination if still eligible, otherwise select afresh. */
+export async function openEmailConversation(env:Env,projectId:string,contactId:string,mailboxId?:string|null,retryId?:string|null){
+ const query=`SELECT * FROM conversations c WHERE ${freshMailThreadSql('c')}`
+ const args=[projectId,contactId,mailboxId??null]
+ if(retryId){
+  const prior=await env.DB.prepare(query+' AND c.id=?4').bind(...args,retryId).first<any>()
+  if(prior)return prior
+ }
+ return env.DB.prepare(query+' ORDER BY c.updated_at DESC,c.id LIMIT 1').bind(...args).first<any>()
 }
 
 /** CC recipients the sender may add. Workspace addresses, members and contacts that

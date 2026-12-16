@@ -32,6 +32,11 @@ await test('erase mounted import states, preserve Freshdesk and Intercom replies
  await phases([mountedErasureStates,async function freshdeskAndIntercomReplies(){await vendorRepliesJourney(vendors.slice(2))},async function signedOutAttachmentRecovery(){await reservationAttachments(['signout'])}])
 })
 
+await test('after a Zendesk move-in, unrelated fresh mail starts its own ticket while keyed replies and live threads continue',{timeout:240_000},async()=>{
+ const {freshMailAfterMoveIn}=await import('../move-in/fresh-mail.mjs')
+ await freshMailAfterMoveIn()
+})
+
 await test('import a documented synthetic Zendesk workspace with a field ledger, repeat it through NDJSON and undo exactly',{timeout:480_000},zendeskFidelityJourney)
 
 await test('move Lantern Wharf from its Zendesk account and Help Center files, repeat and undo', {timeout:480_000}, async()=>{

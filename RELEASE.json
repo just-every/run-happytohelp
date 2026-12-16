@@ -1,14 +1,15 @@
 {
-  "version": "0.4.88",
-  "previousVersion": "0.4.87",
-  "date": "2026-12-14",
+  "version": "0.4.89",
+  "previousVersion": "0.4.88",
+  "date": "2026-12-16",
   "contractChanges": {
-    "KNOWLEDGE-001": "Article searches batch permitted summaries while retaining the existing visibility and revision checks."
+    "MOVE-IN-003": "Fresh email skips ineligible imports and merged sources. Existing mailbox assignment requires admission.",
+    "DELEGATION-001": "A busy agent read can recover in place and reports uncertain outcomes without inviting replay."
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "### Upgrading from 0.4.87\n\nBack up the installation and record the serving Worker version and bindings. Deploy through the existing update path with the same D1, R2 and private settings. This update requires no migration.\n\n### Returning to 0.4.87\n\nRestore the recorded 0.4.87 Worker and its bindings on the same D1 and R2.",
-  "publicReleaseNotes": "A search with `happytohelp.articles.list` could exceed the database statement limit and return HTTP 503. HappyToHelp now reads permitted article summaries in one query per pass and rechecks access and revisions before returning results. The search still considers the first 100 matches in article ID order.",
+  "agentUpdateInstructions": "### Upgrading from 0.4.88\n\nPause writers and mail delivery. Back up the installation and record the serving Worker and bindings. Deploy through the existing update path with the same D1, R2 and private settings. No migration is required.\n\n### Returning to 0.4.88\n\nPause writers and delivery. Preserve the complete current state, including later mail, decisions and pending effects. Restore the recorded 0.4.88 Worker and bindings only with the matching earlier backup in isolation. Keep the newer state intact for a forward return. Reconcile later records and uncertain effects before resuming delivery.",
+  "publicReleaseNotes": "After a move, unrelated email starts a new ticket when no open, writable conversation qualifies. Imported comments and automatic replies alone no longer make an imported ticket eligible. A matched customer reply still follows its thread. A refused reply leaves an existing ticket’s mailbox unchanged. This update leaves earlier mail in place.\n\nAgent reads can now recover from a brief database overload without repeating the whole request. If a read may already have counted against a limit or opened a decision, an interrupted request returns `outcome_unknown` without a retry hint. Check agent activity and pending decisions before taking further action.",
   "migrations": []
 }

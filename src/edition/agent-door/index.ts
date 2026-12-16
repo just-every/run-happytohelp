@@ -11,6 +11,7 @@ import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/
 import {installationTrust} from './trust'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {isAgentPath,ownerSponsorPath} from './path'
+import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
 import {happyPeople,nativePerson} from './people.ts'
 import {happySettings} from './settings.ts'
@@ -60,6 +61,9 @@ async function handleDoor(env:Env,origin:string,request:Request){
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
+ return answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
+}
+async function agentResponse(request:Request,env:Env,path:string){
  const origin=typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
  try{if(path==='/api/rer/business-settings'){
   const response=await happySettings(env).handle(request)

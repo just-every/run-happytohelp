@@ -15,6 +15,7 @@ import {installerDraftJourney} from '../helpers/agent-door/installer-draft.mjs'
 import {specialistDraftJourney} from '../helpers/agent-door/specialist-draft.mjs'
 import {specialistApprovalPrivacyJourney} from '../helpers/agent-door/specialist-approval-privacy.mjs'
 import {nativeDraftPrepareJourney} from '../helpers/agent-door/native-draft-prepare.mjs'
+import {agentDoorOverloadProof} from '../helpers/agent-door/overload.mjs'
 
 // The agent-fix journey runs the real packaged connector, paired to the real
 // application on loopback; only the paid Codex CLI is scripted, against a
@@ -52,6 +53,7 @@ test('the support agent door binds Business ids to native people, preserves scop
  await agentDoorJourney()
 })
 
+test('a paired agent read recovers once and withholds replay advice after admission, and writes keep their original keys',{timeout:420_000},agentDoorOverloadProof)
 test('the installer prepares its exact workspace draft once and loses access on revocation', installerDraftJourney)
 test('the specialist reads the waiting conversation and company knowledge, and its own words stay unsent for a person', specialistDraftJourney)
 test('an approved specialist read stays private through erasure and an approved write leaves exactly one attributed, unsent Inbox draft', specialistApprovalPrivacyJourney)

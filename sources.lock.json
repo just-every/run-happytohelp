@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "4ad0ebf3a1fe3054544447fb850d25a351f61447df784168229203eb7e264da0",
+      "sha256": "de71257eee48a62cfb68bea6d92c76710103ecf38a93b69dc547799f46d6761a",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b512b6a1cd5a3bff0f311ddc9ba96d0e7b08fc2a67c0642239c75ad2c75c4119",
+      "sha256": "a6a4c7252fde072a010e87f16a6abe53c16b4b4987db5c65b0bcce704510bea6",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "0c7ff1ed7bde92b866913ea89560c28767e9ddc6e82f520446482f17d5060f72",
+      "sha256": "a842dc2a518a995e5003ee3bb88f265af8e03672dd5d0745ebb5c0288e6c05b4",
       "executable": false
     },
     "rer-project.json": {
@@ -11801,7 +11801,7 @@
       "executable": false
     },
     "src/modules/workflows/sla-events.ts": {
-      "sha256": "6489e27f4f499fbc5a3422e124558247be8c0460dbbda0c68258dece22ad7a6c",
+      "sha256": "e115c8642cb8f0a23c3e5c1f1cd8ee51c41872c2b107d79db5132b186060a11f",
       "executable": false
     },
     "src/modules/workflows/sla-policy.ts": {
@@ -11825,7 +11825,7 @@
       "executable": false
     },
     "src/modules/workflows/sla.ts": {
-      "sha256": "b2b7528d3a89ae3ac813a910c79556610c3c4d68d379101725f4c24754fe2312",
+      "sha256": "20c34013a44631c12760ff2de19630391b75075ecad36ab872ccdc8889a16826",
       "executable": false
     },
     "src/modules/workflows/time-rule-due.ts": {

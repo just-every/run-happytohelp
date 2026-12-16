@@ -51,7 +51,8 @@ export function slaEvents(ticket:any,{journal,messages,history}:SlaSources,now:n
   const {from,to}=h.changes.status_category
   events.push({id:index<=(through.get(h.at)??-1)?first+index:sequence++,at:h.at,kind:'changed',before_json:JSON.stringify({status_category:from}),after_json:JSON.stringify({status_category:to})})
  }
- if(ticket.resolved_at!=null&&ticket.resolved_at<=now&&!events.some(e=>e.at===ticket.resolved_at&&JSON.parse(e.after_json).status_category==='solved')&&!journal.some(e=>e.at===ticket.resolved_at&&['solved','closed'].includes(JSON.parse(e.after_json).status_category)))events.push({id:sequence++,at:ticket.resolved_at,kind:'changed',before_json:'{}',after_json:JSON.stringify({status_category:'solved'})})
+ const resolved=(e:SlaEvent)=>e.at===ticket.resolved_at&&['solved','closed'].includes(JSON.parse(e.after_json).status_category)
+ if(ticket.resolved_at!=null&&ticket.resolved_at<=now&&!events.some(resolved)&&!journal.some(resolved))events.push({id:sequence++,at:ticket.resolved_at,kind:'changed',before_json:'{}',after_json:JSON.stringify({status_category:'solved'})})
  events.push(...journal.map(({conversation_id,...event}:any)=>event))
  // Creation always precedes messages. Durable events retain journal order.
  return events.sort((a,b)=>a.at-b.at||(a.kind==='created'?-1:b.kind==='created'?1:a.id-b.id))

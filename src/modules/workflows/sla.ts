@@ -59,9 +59,11 @@ export async function syncSlaTickets(env:Env,ids:string[],now=workflowNow(env),l
  await env.DB.batch(statements)
 }
 export async function ticketSla(env:Env,projectId:string,id:string){
+ // Older snapshots can record a direct close as solved. A later journal
+ // event still requires a sync, even if both statuses are terminal.
  const ticket=await env.DB.prepare(`SELECT c.id,EXISTS(SELECT 1 FROM ticket_sla_state s
   WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND c.status_category IN ('solved','closed')
-  AND json_extract(s.state_json,'$.status')=c.status_category
+  AND json_extract(s.state_json,'$.status') IN ('solved',c.status_category)
   AND NOT EXISTS(SELECT 1 FROM workflow_events e WHERE e.project_id=c.project_id AND e.conversation_id=c.id AND e.id>s.last_event_id)) finished
   FROM conversations c WHERE c.project_id=? AND c.id=? AND ${liveSlaTicketSql('c',false)}`).bind(projectId,id).first<{finished:number}>()
  if(!ticket)throw new HTTPException(404)

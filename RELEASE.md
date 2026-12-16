@@ -1,13 +1,13 @@
-# HappyToHelp 0.4.89
+# HappyToHelp 0.4.90
 
-After a move, unrelated email starts a new ticket when no open, writable conversation qualifies. Imported comments and automatic replies alone no longer make an imported ticket eligible. A matched customer reply still follows its thread. A refused reply leaves an existing ticket’s mailbox unchanged. This update leaves earlier mail in place.
+When a teammate replies to a solved ticket, that reply now counts as the answer when the ticket reopens. A new customer message still starts a wait. Reports correct false next-response misses in saved histories, including tickets that were later solved or closed, and retain genuine breaches.
 
-Agent reads can now recover from a brief database overload without repeating the whole request. If a read may already have counted against a limit or opened a decision, an interrupted request returns `outcome_unknown` without a retry hint. Check agent activity and pending decisions before taking further action.
+HappyToHelp also reconciles warning records when it repairs response cycles. A merged conversation stays out of active SLA checks until the merge is undone. These corrections cannot recall notifications already sent.
 
-### Upgrading from 0.4.88
+### Upgrading from 0.4.89
 
-Pause writers and mail delivery. Back up the installation and record the serving Worker and bindings. Deploy through the existing update path with the same D1, R2 and private settings. No migration is required.
+Pause writers, scheduled jobs and delivery. Confirm that in-flight work has finished before backing up. Record the serving Worker, bindings and migration history. Save a consistent copy of D1, R2, Durable Object state and private settings. If you cannot confirm a complete backup and drain, stop here. Use the existing update path with the same bindings. No migration is required. Reads and scheduled checks can update saved SLA records.
 
-### Returning to 0.4.88
+### Returning to 0.4.89
 
-Pause writers and delivery. Preserve the complete current state, including later mail, decisions and pending effects. Restore the recorded 0.4.88 Worker and bindings only with the matching earlier backup in isolation. Keep the newer state intact for a forward return. Reconcile later records and uncertain effects before resuming delivery.
+Pause and drain again. Preserve the complete current installation and its data, including later replies, decisions, warning receipts and pending effects. Restore the recorded 0.4.89 Worker only with its matching earlier backup in isolation, with delivery off. Keep the newer pair intact for a forward return. Check ticket history and reconcile later changes and uncertain deliveries before resuming. Never replay a notification on the strength of a restored queue alone.

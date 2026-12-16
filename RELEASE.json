@@ -1,15 +1,15 @@
 {
-  "version": "0.4.89",
-  "previousVersion": "0.4.88",
+  "version": "0.4.90",
+  "previousVersion": "0.4.89",
   "date": "2026-12-16",
   "contractChanges": {
-    "MOVE-IN-003": "Fresh email skips ineligible imports and merged sources. Existing mailbox assignment requires admission.",
-    "DELEGATION-001": "A busy agent read can recover in place and reports uncertain outcomes without inviting replay."
+    "SLA-001": "A teammate reply that reopens a solved ticket completes the next-response wait. Repair reconciles saved cycles and warning records.",
+    "REPORTS-001": "Team reports distinguish answered reopens from unanswered customer requests in saved SLA histories."
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "### Upgrading from 0.4.88\n\nPause writers and mail delivery. Back up the installation and record the serving Worker and bindings. Deploy through the existing update path with the same D1, R2 and private settings. No migration is required.\n\n### Returning to 0.4.88\n\nPause writers and delivery. Preserve the complete current state, including later mail, decisions and pending effects. Restore the recorded 0.4.88 Worker and bindings only with the matching earlier backup in isolation. Keep the newer state intact for a forward return. Reconcile later records and uncertain effects before resuming delivery.",
-  "publicReleaseNotes": "After a move, unrelated email starts a new ticket when no open, writable conversation qualifies. Imported comments and automatic replies alone no longer make an imported ticket eligible. A matched customer reply still follows its thread. A refused reply leaves an existing ticket’s mailbox unchanged. This update leaves earlier mail in place.\n\nAgent reads can now recover from a brief database overload without repeating the whole request. If a read may already have counted against a limit or opened a decision, an interrupted request returns `outcome_unknown` without a retry hint. Check agent activity and pending decisions before taking further action.",
+  "agentUpdateInstructions": "### Upgrading from 0.4.89\n\nPause writers, scheduled jobs and delivery. Confirm that in-flight work has finished before backing up. Record the serving Worker, bindings and migration history. Save a consistent copy of D1, R2, Durable Object state and private settings. If you cannot confirm a complete backup and drain, stop here. Use the existing update path with the same bindings. No migration is required. Reads and scheduled checks can update saved SLA records.\n\n### Returning to 0.4.89\n\nPause and drain again. Preserve the complete current installation and its data, including later replies, decisions, warning receipts and pending effects. Restore the recorded 0.4.89 Worker only with its matching earlier backup in isolation, with delivery off. Keep the newer pair intact for a forward return. Check ticket history and reconcile later changes and uncertain deliveries before resuming. Never replay a notification on the strength of a restored queue alone.",
+  "publicReleaseNotes": "When a teammate replies to a solved ticket, that reply now counts as the answer when the ticket reopens. A new customer message still starts a wait. Reports correct false next-response misses in saved histories, including tickets that were later solved or closed, and retain genuine breaches.\n\nHappyToHelp also reconciles warning records when it repairs response cycles. A merged conversation stays out of active SLA checks until the merge is undone. These corrections cannot recall notifications already sent.",
   "migrations": []
 }

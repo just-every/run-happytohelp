@@ -33,8 +33,8 @@ export function slaEvents(ticket:any,{journal,messages,history}:SlaSources,now:n
  const oldHistory=history.filter(h=>h.at<=firstJournal&&!statusTimes.has(h.at)).map(h=>({...h,changes:JSON.parse(h.changes_json)})).filter(h=>h.changes.status_category&&h.changes.status_category.from!==h.changes.status_category.to)
  const initialStatus=oldHistory[0]?.changes.status_category.from??(journal.find(e=>e.kind==='created')?JSON.parse(journal.find(e=>e.kind==='created')!.after_json).status_category:'new')
  if(!journal.some(e=>e.kind==='created'))events.push({id:0,at:ticket.created_at,kind:'created',before_json:'{}',after_json:JSON.stringify({status_category:initialStatus})})
- // Negative IDs are local to replay. Reserve the first range for tied
- // reopens only, the next for messages, and the last for other changes.
+ // Negative IDs are local to replay. Reserve the first range for the
+ // status chain through a tied reopen, followed by messages and later changes.
  const first=-messages.length-2*oldHistory.length-1
  let sequence=first+oldHistory.length
  for(const message of messages)if(!journalMessageIds.has(message.id)&&message.created_at<=firstJournal)events.push({id:sequence++,at:message.created_at,kind:message.actor_role==='contact'?'customer_reply':'operator_reply',before_json:'{}',after_json:JSON.stringify({message_id:message.id})})
@@ -42,10 +42,14 @@ export function slaEvents(ticket:any,{journal,messages,history}:SlaSources,now:n
  // Apply the reopen before the tied messages, retaining their revision order.
  // Journal transitions at the boundary have already excluded their duplicates.
  const tied=new Set(events.filter(e=>e.kind==='operator_reply').map(e=>e.at))
+ const through=new Map<number,number>()
  for(const [index,h] of oldHistory.entries()){
   const {from,to}=h.changes.status_category
-  const reopen=tied.has(h.at)&&['solved','closed'].includes(from)&&!['solved','closed'].includes(to)
-  events.push({id:reopen?first+index:sequence++,at:h.at,kind:'changed',before_json:JSON.stringify({status_category:from}),after_json:JSON.stringify({status_category:to})})
+  if(tied.has(h.at)&&['solved','closed'].includes(from)&&!['solved','closed'].includes(to))through.set(h.at,index)
+ }
+ for(const [index,h] of oldHistory.entries()){
+  const {from,to}=h.changes.status_category
+  events.push({id:index<=(through.get(h.at)??-1)?first+index:sequence++,at:h.at,kind:'changed',before_json:JSON.stringify({status_category:from}),after_json:JSON.stringify({status_category:to})})
  }
  if(ticket.resolved_at!=null&&ticket.resolved_at<=now&&!events.some(e=>e.at===ticket.resolved_at&&JSON.parse(e.after_json).status_category==='solved')&&!journal.some(e=>e.at===ticket.resolved_at&&['solved','closed'].includes(JSON.parse(e.after_json).status_category)))events.push({id:sequence++,at:ticket.resolved_at,kind:'changed',before_json:'{}',after_json:JSON.stringify({status_category:'solved'})})
  events.push(...journal.map(({conversation_id,...event}:any)=>event))

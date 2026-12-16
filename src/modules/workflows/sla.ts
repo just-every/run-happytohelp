@@ -1,5 +1,5 @@
-import {ensureSlaHistory} from './sla-repair'
-import {liveSlaTicketSql} from './sla-scope'
+import {ensureSlaHistory,requireSlaHistory} from './sla-repair'
+import {liveSlaTicketSql,legacySlaSql} from './sla-scope'
 export {liveSlaTicketSql} from './sla-scope'
 import {legacyWorkflowAllowedSql} from './run-origin'
 import {HTTPException} from 'hono/http-exception'
@@ -68,9 +68,10 @@ export async function ticketSla(env:Env,projectId:string,id:string){
  if(ticket.finished)await ensureSlaHistory(env,{ids:[id]})
  else await syncSlaTickets(env,[id])
  const [row,alerts]=await Promise.all([
-  env.DB.prepare('SELECT * FROM ticket_sla_state WHERE project_id=? AND conversation_id=?').bind(projectId,id).first<any>(),
+  env.DB.prepare(`SELECT s.*,(${legacySlaSql}) updating FROM ticket_sla_state s WHERE project_id=? AND conversation_id=?`).bind(projectId,id).first<any>(),
   env.DB.prepare('SELECT * FROM sla_alerts WHERE project_id=? AND conversation_id=? ORDER BY created_at DESC,id').bind(projectId,id).all<any>()
  ])
+ requireSlaHistory(!!row?.updating)
  if(!row)return {policy:null,calendar:null,pause_reason:null,clocks:[],alerts:alerts.results.map(slaAlertData)}
  const state=JSON.parse(row.state_json) as SlaState
  return {policy:JSON.parse(row.policy_json) as SlaPolicy,calendar:JSON.parse(row.calendar_json) as WorkflowCalendar,pause_reason:state.pause_reason,clocks:state.clocks.map(({spent_ms,target_ms,breached_at,...clock})=>clock),last_event_id:row.last_event_id,updated_at:row.updated_at,alerts:alerts.results.map(slaAlertData)}

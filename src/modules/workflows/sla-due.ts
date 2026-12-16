@@ -1,3 +1,4 @@
+import {legacySlaSql} from './sla-scope'
 import {repairSlaPage} from './sla-repair'
 import type {Env} from '../../platform/env'
 import {workflowNow} from './clock'
@@ -12,7 +13,7 @@ const journalFrontier=(state:string)=>`COALESCE((SELECT max(e.id) FROM workflow_
 const dueStates=`SELECT s.project_id,s.conversation_id,s.policy_json,s.calendar_json,s.state_json,s.last_event_id,s.updated_at,s.next_check_at,s.policy_id,c.assigned_to,c.ticket_version,c.revision,
  (${liveSlaTicketSql()} AND ${journalFrontier('s')} AND EXISTS(SELECT 1 FROM sla_policies p JOIN workflow_calendars cal ON cal.project_id=p.project_id AND cal.id=p.calendar_id WHERE p.project_id=s.project_id AND p.id=s.policy_id AND p.active=1 AND cal.active=1 AND p.updated_at=json_extract(s.policy_json,'$.updated_at') AND cal.id=json_extract(s.calendar_json,'$.id') AND cal.updated_at=json_extract(s.calendar_json,'$.updated_at'))) current
  FROM ticket_sla_state s JOIN conversations c ON c.project_id=s.project_id AND c.id=s.conversation_id LEFT JOIN workflow_queue_turns q ON q.queue='sla-due' AND q.project_id=s.project_id
- WHERE s.next_check_at<=?1 AND s.conversation_id NOT IN (SELECT value FROM json_each(?2)) ORDER BY coalesce(q.turn,0),s.next_check_at,s.conversation_id LIMIT ${CHUNK}`
+ WHERE s.next_check_at<=?1 AND NOT (${legacySlaSql}) AND NOT EXISTS(SELECT 1 FROM conversation_merges m WHERE m.project_id=c.project_id AND m.source_id=c.id AND m.undone_at IS NULL) AND s.conversation_id NOT IN (SELECT value FROM json_each(?2)) ORDER BY coalesce(q.turn,0),s.next_check_at,s.conversation_id LIMIT ${CHUNK}`
 const saveStates=`UPDATE ticket_sla_state SET state_json=json_extract(u.value,'$.state'),next_check_at=json_extract(u.value,'$.next'),updated_at=?1 FROM json_each(?2) u
  WHERE ticket_sla_state.project_id=json_extract(u.value,'$.p') AND ticket_sla_state.conversation_id=json_extract(u.value,'$.c') AND ticket_sla_state.updated_at=json_extract(u.value,'$.was') AND ticket_sla_state.last_event_id=json_extract(u.value,'$.event') AND ${journalFrontier('ticket_sla_state')}`
 const parkStates=`UPDATE ticket_sla_state SET next_check_at=NULL FROM json_each(?1) u WHERE ticket_sla_state.project_id=json_extract(u.value,'$.p') AND ticket_sla_state.conversation_id=json_extract(u.value,'$.c') AND ticket_sla_state.updated_at=json_extract(u.value,'$.was')`
@@ -23,9 +24,8 @@ const parkStates=`UPDATE ticket_sla_state SET next_check_at=NULL FROM json_each(
  * that cannot be rebuilt leaves the due queue for the rolling backstop scan. */
 export async function runDueSla(env:Env,now=workflowNow(env),spent?:Spent){
  const seen:string[]=[];let recorded=0
- // A full repair page is durable progress. Leave any remaining due rows
- // for the next quantum, never advance a partially upgraded selection.
- if(!await repairSlaPage(env,{due:now}))return {recorded}
+ // Advance ready tickets even when other snapshots need another page.
+ await repairSlaPage(env,{due:now})
  for(;;){
   if(spent?.())break
   const rows=(await env.DB.prepare(dueStates).bind(now,JSON.stringify(seen)).all<any>()).results

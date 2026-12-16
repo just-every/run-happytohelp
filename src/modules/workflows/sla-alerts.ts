@@ -1,3 +1,4 @@
+import {slaQueueReady} from './sla-scope'
 import {repairSlaPage} from './sla-repair'
 import type {Env} from '../../platform/env'
 import {availableTicketSql} from '../tickets/model'
@@ -9,7 +10,7 @@ import type {Spent} from './budget'
 import {boundedDatabase} from '../../platform/d1-budget'
 
 const activeProject=`NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=c.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM move_in_conversations imported WHERE imported.project_id=c.project_id AND imported.conversation_id=c.id) AND NOT EXISTS(SELECT 1 FROM reporting_legacy_conversations legacy WHERE legacy.project_id=c.project_id AND legacy.conversation_id=c.id)`
-const deliveryEligible=`${activeProject} AND ${customerSlaMessageSql()}`
+const deliveryEligible=`${slaQueueReady('c','id')} AND ${activeProject} AND ${customerSlaMessageSql()}`
 export type DesiredSlaAlert={id:string;metric:string;cycle:number;kind:string;recipient:string|null;resolved_at:number|null}
 export function desiredSlaAlerts(ticket:{project_id:string;id:string;assigned_to?:string|null},policy:SlaPolicy,state:SlaState,now:number){
  const desired:DesiredSlaAlert[]=[]
@@ -41,7 +42,7 @@ export function slaAlertStatements(env:Env,tickets:SlaAlertTicket[],now:number,r
  ]
 }
 export async function deliverSlaAlerts(env:Env,now:number,spent?:Spent){
- if(!await repairSlaPage(env,{channel:'notification',now}))return
+ await repairSlaPage(env,{channel:'notification',now})
  // One notice owns this quantum; reserve three statements for an uncertain outcome.
  const recovery=env,budget=boundedDatabase(env.DB,42)
  env={...env,DB:budget.database}

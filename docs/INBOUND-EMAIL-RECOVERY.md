@@ -36,9 +36,12 @@ HappyToHelp rejects the delivery as a conflict before any recovery starts.
 What happens to the repeated delivery depends on how far the first attempt got:
 
 - **The message was never added to the conversation** (the receipt is
-  `failed`). HappyToHelp claims the email for one retry. The retry reuses the
-  same conversation and the same attachment records, and adds exactly one
-  message to the transcript and one outbox record.
+  `failed`). HappyToHelp claims the email for one retry. For fresh mail it
+  reuses the selected conversation while it remains eligible. If that ticket
+  has since become read-only in a merge, for example, HappyToHelp selects
+  another eligible conversation or creates one. A merge alone does not direct
+  the email to the survivor. A successful retry reuses staged attachment
+  records and adds one message and one outbox record.
 - **The message was already added** (only the final "delivered" update was
   lost). The repeat only corrects the receipt to `delivered`. It does not start
   the AI reply or any email-provider work again.

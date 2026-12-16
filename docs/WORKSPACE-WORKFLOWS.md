@@ -104,13 +104,18 @@ notifications, and an answer through a notification's reply address continues th
 chat; any other mail from it starts that address's own email conversation and never
 appears in the widget.
 
-No ordinary email is bounced. Mail to the bare support mailbox, or from someone who
-is not a current recipient of the addressed thread, continues that sender's most
-recently active open conversation or starts one. CC addresses become recipients when
-the sender is verified or used their own reply address; otherwise they are skipped.
-Replies notify the other recipients, excluding the sender. Removing a recipient or
-teammate removes their reply authority; their later mail starts their own
-conversation.
+Fresh mail continues the sender's most recently active eligible open conversation
+or starts one. A connected mailbox considers only its own tickets. Form submissions
+and read-only merge sources are excluded. A moved-in ticket needs a message saved
+here beyond imported history and automatic inbound mail. A matched customer reply
+or a teammate's public reply counts. An out-of-office response stays visible
+without making the ticket eligible on its own.
+
+CC addresses become recipients when the sender is verified or used their own
+reply address. Replies notify the other recipients, excluding the sender.
+Removing a recipient or teammate removes that source of reply authority. If the
+sender cannot be identified as an authorized participant or member of a matched
+thread, the reply goes to Suspended for review.
 
 Visible replies omit conventional quoted history and signatures. **Original email**
 retains the original text in the inbox. Replies and emailed transcripts carry rich

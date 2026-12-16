@@ -178,9 +178,21 @@ Every ordinary email is accepted; none is bounced for who sent it:
 - **Which conversation.** Mail to a conversation's reply address joins it when the
   sender is a current participant (members need a verified From or their own reply
   address), or holds the reply address issued to the email or preferred address of
-  the primary contact or a participant. Everything else, including a fresh email from a customer with an open
-  thread, continues the sender's most recently active open conversation or starts
-  one.
+  the primary contact or a participant. A thread identity mismatch goes to
+  Suspended for review.
+- **Fresh mail.** Use the primary contact's latest unresolved, writable ticket
+  outside forms and final Closed status. Connected mailboxes require a matching
+  assignment. Bare email settings impose no mailbox filter. A merged source is
+  read-only, and its survivor must qualify independently. Imported tickets need
+  at least one local message other than an automatic inbound email. Imported
+  comments and private notes do not count. A saved public reply counts even if
+  sending fails. A failed fresh delivery can reuse its target only while it
+  still qualifies.
+- **Mailbox assignment.** A connected mailbox is set at creation for a new
+  fresh-mail ticket, so an interruption can leave an assigned empty ticket.
+  On an existing ticket the mailbox fills an empty assignment only when the
+  message is admitted. For a Closed follow-up this applies to both the original
+  and the linked ticket. Existing assignments stay in place.
 - **CC recipients** become participants only for a verified sender or a sender using
   their own reply address. Otherwise they are skipped, never a reason to refuse the
   message. Workspace addresses the mail was routed through are always skipped.

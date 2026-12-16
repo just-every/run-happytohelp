@@ -4,14 +4,15 @@ import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {id,requiredString} from '../../platform/db'
 import {hashToken} from '../../platform/auth'
-import {admitMessage} from '../conversations/admission'
+import {admitMessage,messageCommitStatements} from '../conversations/admission'
 import {emailAddress,inboundTarget} from './inbound-routing'
 import {receivingMailbox} from './inbound-receiving'
+import {writableConversationSql} from '../conversation-actions/merge-read'
 import {routingAddresses} from './inbound-sender'
 import {inboundLocalId,legacyInboundLocalId,scopedInboundId} from './inbound-identity'
 import {visibleEmailReply} from './email-reply'
 import {replyGrant} from './email-reply-address'
-import {inboundAuthority,emailContact,emailActor,preferredAddressActor,openEmailConversation,ccContacts} from './inbound-authority'
+import {inboundAuthority,emailContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
 import {mailboxAddress} from '../../platform/mailbox'
 import {classifyInboundEmail,evidenceJson,type EmailEvidence} from './email-classification'
 import {CLOSED_TICKET_FINAL,ClosedTicketRefusal,isMemberAddress} from './closed-ticket-mail'
@@ -136,17 +137,18 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   if(addressed&&!actor)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:'thread_identity_mismatch',candidateId:addressed})
   // That contact's reply to a Closed ticket is admitted into the ticket's linked follow-up
   // (workflows/followups.ts; a retry returns to it), never another open ticket of theirs.
-  // Everything else is the sender's own mail to the support mailbox: it continues
-  // their most recently active open thread or starts one, and is never refused.
+  // With no addressed thread, only the sender's own contact can take this mail.
   if(!actor){
    const contact=await emailContact(env,project.project_id,from)
    if(!contact)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:'contact_unavailable'})
    actor={id:contact.id,contactId:contact.id,projectId:project.project_id,role:'contact'}
-   conversation=(prior?.conversation_id?await env.DB.prepare("SELECT * FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND status_category<>'closed'").bind(prior.conversation_id,project.project_id,contact.id).first<any>():null)||(thread.possiblePreMigrationReply?await newConversation(env,project.project_id,contact.id,recordId,claimToken):await openEmailConversation(env,project.project_id,contact.id,project.mailbox_id))
+   conversation=thread.possiblePreMigrationReply
+    ?await migrationReplyConversation(env,project.project_id,contact.id,recordId,claimToken,prior?.conversation_id)
+    :await openEmailConversation(env,project.project_id,contact.id,project.mailbox_id,prior?.conversation_id)
    if(!conversation){
     const key=id(),now=Date.now()
     await env.DB.batch([
-     env.DB.prepare("INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at,mailbox_id) SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM conversations WHERE project_id=? AND contact_id=? AND resolved_at IS NULL AND status_category<>'closed' AND (? IS NULL OR mailbox_id=?) AND NOT EXISTS(SELECT 1 FROM request_form_submissions form WHERE form.conversation_id=conversations.id AND form.project_id=conversations.project_id))").bind(key,project.project_id,contact.id,now,now,project.mailbox_id,project.project_id,contact.id,project.mailbox_id,project.mailbox_id),
+     env.DB.prepare(`INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at,mailbox_id) SELECT ?4,?1,?2,?5,?5,?3 WHERE NOT EXISTS(SELECT 1 FROM conversations fresh WHERE ${freshMailThreadSql('fresh')})`).bind(project.project_id,contact.id,project.mailbox_id,key,now),
      env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=? AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=?)').bind(key,recordId,claimToken,key,project.project_id),
      trackingStatement(env,key,true),
     ])
@@ -154,7 +156,6 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    }
   }
   await env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=?').bind(conversation.id,recordId,claimToken).run()
-  if(project.mailbox_id)await env.DB.prepare('UPDATE conversations SET mailbox_id=? WHERE id=? AND project_id=? AND mailbox_id IS NULL').bind(project.mailbox_id,conversation.id,project.project_id).run()
   if(thread.possiblePreMigrationReply)await markPreMigrationReply(env,project.project_id,conversation.id)
   // CC recipients become participants atomically with message admission, only for a
   // sender whose identity or reply address is proven; otherwise they are skipped.
@@ -168,7 +169,10 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    await env.DB.prepare('INSERT INTO media(id,project_id,conversation_id,uploaded_by,object_key,filename,content_type,size,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET conversation_id=excluded.conversation_id,uploaded_by=excluded.uploaded_by,object_key=excluded.object_key WHERE media.message_id IS NULL AND media.project_id=excluded.project_id').bind(key,project.project_id,conversation.id,actor.id,objectKey,file.filename,file.contentType,file.content.byteLength,Date.now()).run()
    mediaIds.push(key)
   }
-  const result=await admitMessage(env,{projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender:from,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(possessed?{grant:await hashToken(target.replyToken!)}:{})}})
+  // The receiving mailbox claims an unassigned thread only with the admitted message, so refused
+  // mail never makes a thread eligible for that mailbox's later fresh mail.
+  const claimMailbox=project.mailbox_id?(messageId:string)=>[env.DB.prepare('UPDATE conversations SET mailbox_id=?1 WHERE project_id=?2 AND mailbox_id IS NULL AND id IN (?3,(SELECT conversation_id FROM messages WHERE id=?4)) AND EXISTS(SELECT 1 FROM messages WHERE id=?4)').bind(project.mailbox_id,project.project_id,conversation.id,messageId)]:undefined
+  const result=await admitMessage(env,{...(claimMailbox?{[messageCommitStatements]:claimMailbox}:{}),projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender:from,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(possessed?{grant:await hashToken(target.replyToken!)}:{})}})
   // Closed between routing and admission: a temporary failure, so the retry opens the new ticket.
   if(result.reason==='ticket_closed_followup_required')throw new HTTPException(503,{message:'The addressed ticket was closed; retry later'})
   if(!result.accepted)throw new Error(result.reason)
@@ -179,7 +183,11 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
  }catch(error){await env.DB.prepare("UPDATE inbound_emails SET state='failed',error=? WHERE id=? AND state='processing' AND claim_token=?").bind(String(error).slice(0,1000),recordId,claimToken).run();throw error}
 }
 /** A fresh conversation for an unmatched migration reply, checkpointed for retries. */
-async function newConversation(env:Env,projectId:string,contactId:string,recordId:string,claimToken:string){
+async function migrationReplyConversation(env:Env,projectId:string,contactId:string,recordId:string,claimToken:string,retryId?:string|null){
+ if(retryId){
+  const prior=await env.DB.prepare(`SELECT * FROM conversations c WHERE c.id=? AND c.project_id=? AND c.contact_id=? AND c.status_category<>'closed' AND ${writableConversationSql('c')}`).bind(retryId,projectId,contactId).first<any>()
+  if(prior)return prior
+ }
  const key=id(),now=Date.now()
  await env.DB.batch([
   env.DB.prepare('INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at) VALUES(?,?,?,?,?)').bind(key,projectId,contactId,now,now),

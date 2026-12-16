@@ -5,8 +5,14 @@ import { workflowTime } from './schedule-time';
 export function nextSlaDue(data) {
     if (!data?.policy) return null;
     if (data.pause_reason) return { text: `Paused · ${label(data.pause_reason)}` };
-    const clock = (data.clocks || []).filter(row => !row.completed_at && row.due_at).sort((a, b) => a.due_at - b.due_at)[0];
-    if (!clock) return { text: 'Every target met' };
+    const clocks = data.clocks || [];
+    const clock = clocks.filter(row => !row.completed_at && row.due_at).sort((a, b) => a.due_at - b.due_at)[0];
+    if (!clock) {
+        const missed = clocks.filter(row => row.completed_at && row.breached).length;
+        if (missed) return { text: `${missed} past ${missed === 1 ? 'breach' : 'breaches'} · No open deadlines` };
+        if (clocks.length && clocks.every(row => row.completed_at)) return { text: 'Every target met' };
+        return { text: 'No open deadlines' };
+    }
     return { text: `${label(clock.metric)} ${clock.breached ? 'overdue' : 'due'} ${workflowTime(clock.due_at, data.calendar?.timezone)}`, breached: Boolean(clock.breached), dueAt: clock.due_at };
 }
 

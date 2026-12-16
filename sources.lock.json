@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "49270abcda7b0a0299fcc293199be8e78e33c683d8b319e3ba0bf5be735fa624",
+      "sha256": "4ad0ebf3a1fe3054544447fb850d25a351f61447df784168229203eb7e264da0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "3800592b0bf9887741dc8aa82107493df232d9474838a8869068c2f750c3c644",
+      "sha256": "5fc4bcc45de840341f76765003df4b345b5b6d6a1ce17bcb92bd1d83cb8deadc",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "4fb7c21994e8ba805ba86db0adbbf848eb7007891c08305e16069cbacc554391",
+      "sha256": "b512b6a1cd5a3bff0f311ddc9ba96d0e7b08fc2a67c0642239c75ad2c75c4119",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "07d602bf9395bfb020142afef83c00fdb1c02f42e5f5ccac8f77d4726555e843",
+      "sha256": "0c7ff1ed7bde92b866913ea89560c28767e9ddc6e82f520446482f17d5060f72",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "25fa04728da16c0967240b75176b99413bbee3d8c9e2c34ee1dd5632f5db3327",
+      "sha256": "5c99f411843bce652b97ededd4492976a76a7419bc8bcd44d0edbe72ed20693c",
       "executable": false
     },
     "size-check.json": {
@@ -13057,7 +13057,7 @@
       "executable": false
     },
     "src/ui/dashboard/components/workflows/SlaStatus.jsx": {
-      "sha256": "96ed6bcde39f087514e7550f304e84adf0f944c19cd0986b692937e6dec6b6e2",
+      "sha256": "1fbbdc4a2e673ecd681e9d97f38d8496954eb2c24b5f2342f8d0869a9283ec28",
       "executable": false
     },
     "src/ui/dashboard/components/workflows/WorkflowDue.jsx": {

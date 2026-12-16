@@ -10581,7 +10581,7 @@
       "executable": false
     },
     "src/modules/reports/schedule-dispatch.ts": {
-      "sha256": "b87d51b5fa0e30d505adf086a01f8c9dfe4044ce01a0674a2fb211593db533fd",
+      "sha256": "94d80eeda1e7071342227a0497d4db116148f8b82071558070eb62954d9a6f69",
       "executable": false
     },
     "src/modules/reports/schedule-due.ts": {
@@ -10625,7 +10625,7 @@
       "executable": false
     },
     "src/modules/reports/team-read.ts": {
-      "sha256": "50993301db3187068a5714ef17d00a4805a25689b1ced0af6c12b0ec1bb166b3",
+      "sha256": "e5811082843a0f225831f3ac2aaa7135ad2c842bba45d51270120437566ea152",
       "executable": false
     },
     "src/modules/reports/team-routes.ts": {
@@ -11665,7 +11665,7 @@
       "executable": false
     },
     "src/modules/workflows/presentation.ts": {
-      "sha256": "07892e3a0f3b5310819632e100bc8d3f42e190e1d0f8a0b2c17a42e42ca70446",
+      "sha256": "78acda57995971423046c725d25f15bf61dc2461cd2de39746026c1217fb4b6f",
       "executable": false
     },
     "src/modules/workflows/routes-clock.ts": {
@@ -11685,7 +11685,7 @@
       "executable": false
     },
     "src/modules/workflows/routes-sla.ts": {
-      "sha256": "fc147fde81eb50351481205c120d11b092c943a37ecd7e52620a340ad51cbb24",
+      "sha256": "ae0b1a7835d1977fda3a054ae7d8ce72a75609a87d05c71110e00bec0ced73b9",
       "executable": false
     },
     "src/modules/workflows/routes.ts": {
@@ -11733,7 +11733,7 @@
       "executable": false
     },
     "src/modules/workflows/rule-time.ts": {
-      "sha256": "d04b739fcb6890cb9c6c55f970d8b520bd1e17f81dd3c359f8cbcc46e74411a6",
+      "sha256": "99f43c5bf2a87d6c902a610f05157773edd14b4596d92a0e39ec9f89a8d8f1b9",
       "executable": false
     },
     "src/modules/workflows/rule-validation.ts": {
@@ -11781,39 +11781,47 @@
       "executable": false
     },
     "src/modules/workflows/sla-alerts.ts": {
-      "sha256": "54325f442149a17f488e527ae7d0ec1de19de63ac71a99d5d9be6986cccb7f64",
+      "sha256": "63e351d177d320d6882320eb9a90be9cc3754d335950987d8f60142294e0adaa",
       "executable": false
     },
     "src/modules/workflows/sla-backstop-due.ts": {
-      "sha256": "9f80396ffeed905ec01bbf46cca00f7a0ec4ac7e989b9458afc85f13f208636e",
+      "sha256": "d141b5efe8778fc3f026d3c1c2b80676860caa6249945f461944a24a356101a7",
       "executable": false
     },
     "src/modules/workflows/sla-backstop.ts": {
-      "sha256": "d754277db071621e94fdeb53ce8e58c91e0b5bd8831407bcc43beda3a0e13400",
+      "sha256": "82627d08f8588865c63bc884cc8a0e578a09eb5858051da5763967e23abd76d1",
       "executable": false
     },
     "src/modules/workflows/sla-clocks.ts": {
-      "sha256": "4fa3af0319a0178b98186b9da77f0beba0bf1ac9a38e100d8e774283e79bbda0",
+      "sha256": "2b9924c192b13aeb9e4441510561d5ed8635549037946dedd753dc516118f19c",
       "executable": false
     },
     "src/modules/workflows/sla-due.ts": {
-      "sha256": "a9c38823e1ba30268c38f00d70c362b30d24df7081505d5366561de104bfb013",
+      "sha256": "6b932ce5ce12414de550199d61c88d9258582a0879c0a732fffc834440937e05",
       "executable": false
     },
     "src/modules/workflows/sla-events.ts": {
-      "sha256": "3e674e988ce103b23124aa814ebde02444d1f4cddef87c4db6c266b53f5fdf9f",
+      "sha256": "12910a6cdaafc1bc9687a8dffb485d9d17898f85b05da68974d77e137ba01b00",
       "executable": false
     },
     "src/modules/workflows/sla-policy.ts": {
       "sha256": "fc7284715d90b67f94f792eae6b2f045939a947bff4fa5b8e0b1c9d9796f9f80",
       "executable": false
     },
+    "src/modules/workflows/sla-repair.ts": {
+      "sha256": "3d482409a72896cf2b71e5c7d30f633f62f49a6a746d2e42e218a1c44544cc4f",
+      "executable": false
+    },
+    "src/modules/workflows/sla-scope.ts": {
+      "sha256": "29bc38359cd3f897c31419d6516b9d6938a7fd8c697647e959b9a53f9b06c4aa",
+      "executable": false
+    },
     "src/modules/workflows/sla-slack.ts": {
-      "sha256": "136ace150368e785e8bb1382f46b2e5f75ce993b01357a45bf2c8030f1b19c18",
+      "sha256": "25d8251d9fdacb465c68e9ca8e86bd9c756113f2e942911feee5958417a6f149",
       "executable": false
     },
     "src/modules/workflows/sla.ts": {
-      "sha256": "333fb4e16a29d6421e4b96d727b70a5a701fc4bd918a9cba09d12018603dcd86",
+      "sha256": "aa7002425d981f311364c9a11fdfc9ed89d141f4cef74cf2ad3f5d4f38105d1b",
       "executable": false
     },
     "src/modules/workflows/time-rule-due.ts": {
@@ -18308,6 +18316,10 @@
       "sha256": "4e602aa0a6c7441a22324378bea6b2067c0aaeffff411c677f9b1627b1eb347b",
       "executable": false
     },
+    "tests/helpers/inbox/sla-reopen.mjs": {
+      "sha256": "0602c81b8027d5e81ceae74ed21999c6b45fd488ebd048df09adc0c00f74d258",
+      "executable": false
+    },
     "tests/helpers/inbox/status-lifecycle.mjs": {
       "sha256": "b2aae6b88d148925f17d6a72165258342c71c47c688a4f91d09b14e3930bde4f",
       "executable": false
@@ -19033,7 +19045,7 @@
       "executable": false
     },
     "tests/journeys/inbox.mjs": {
-      "sha256": "2bc24a7ed4ffd3ec1994409ea42836b8755e6482daf1eed191903d3f566857fa",
+      "sha256": "19c0f9cb8b9193245509beda30200de457308fb47f14af10ba5de32130990229",
       "executable": false
     },
     "tests/journeys/installer-nightly.mjs": {

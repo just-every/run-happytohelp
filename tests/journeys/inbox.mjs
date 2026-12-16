@@ -52,3 +52,6 @@ test('SLA field conditions admit only fields readable by every current workspace
 import {ticketReferenceSearch} from '../helpers/inbox/ticket-reference-search.mjs'
 test('inbox finds every readable exact ticket reference prefix without leaking tenant or operator-scoped tickets',ticketReferenceSearch)
 test('a month of support history with SLA, surveys and a webhook on keeps each scheduled minute to a flat, small D1 read cost',{timeout:300_000},scheduledReadBudgetJourney)
+
+import {slaReopenJourney} from '../helpers/inbox/sla-reopen.mjs'
+test('an operator reply reopens without leaving a wait and a customer reopen keeps its deadline',slaReopenJourney)

@@ -1,7 +1,9 @@
+import {ensureSlaHistory} from './sla-repair'
 import type {Env} from '../../platform/env'
 /** Bulk read for an inbox page; SLA calculation is performed by durable work. */
 export async function workflowPresentation(env:Env,rows:any[]){
  if(!rows.length)return new Map<string,any>()
+ await ensureSlaHistory(env,{ids:rows.map(r=>r.id)})
  const ids=JSON.stringify(rows.map(r=>r.id)),[states,snoozes]=await env.DB.batch<any>([
   env.DB.prepare('SELECT conversation_id,state_json FROM ticket_sla_state WHERE conversation_id IN (SELECT value FROM json_each(?))').bind(ids),
   env.DB.prepare("SELECT conversation_id,due_at,dependency_id FROM workflow_schedules WHERE kind='snooze' AND state='pending' AND conversation_id IN (SELECT value FROM json_each(?))").bind(ids)

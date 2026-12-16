@@ -4,10 +4,10 @@ import type {SlaPolicy} from './sla-policy'
 
 export type SlaMetric='first_response'|'next_response'|'resolution'|'unattended'
 export type SlaClock={metric:SlaMetric;cycle:number;started_at:number;due_at:number|null;remaining_minutes:number;completed_at:number|null;breached:boolean;spent_ms:number;target_ms:number;breached_at:number|null}
-export type SlaState={status:string;pause_reason:string|null;clocks:SlaClock[];cursor_at:number;response_count:number;resolution_count:number;waiting:boolean;customer_started:boolean}
+export type SlaState={reply_order?:number;status:string;pause_reason:string|null;clocks:SlaClock[];cursor_at:number;response_count:number;resolution_count:number;waiting:boolean;customer_started:boolean}
 export type SlaEvent={id:number;at:number;kind:string;after_json:string;before_json:string|null}
 const MINUTE=60000
-export function newSlaState(created:number):SlaState{return {status:'new',pause_reason:null,clocks:[],cursor_at:created,response_count:0,resolution_count:0,waiting:false,customer_started:false}}
+export function newSlaState(created:number):SlaState{return {reply_order:1,status:'new',pause_reason:null,clocks:[],cursor_at:created,response_count:0,resolution_count:0,waiting:false,customer_started:false}}
 const terminal=(status:string)=>status==='solved'||status==='closed'
 function pause(state:SlaState,policy:SlaPolicy){return state.status==='pending'?'pending':state.status==='on_hold'&&policy.pause_on_hold?'on_hold':null}
 function start(state:SlaState,metric:SlaMetric,cycle:number,at:number,minutes:number|null){
@@ -58,20 +58,18 @@ export function applySlaEvent(state:SlaState,policy:SlaPolicy,calendar:WorkflowC
   // Widget admission allocates a conversation before there is a request.
   // Only a real customer message establishes a service commitment.
   state.status=after.status_category??'new'
- }else if(event.kind==='changed'){
-  transition(state,policy,after.status_category??state.status,event.at)
- }else if(!after.is_note&&(event.kind==='customer_reply'||event.kind==='operator_reply')){
-  if(event.kind==='customer_reply'){
-   const next=after.status_category??(['pending','on_hold','solved'].includes(state.status)?'open':state.status)
-   transition(state,policy,next,event.at)
-   state.customer_started=true
-   if(!terminal(state.status)){ensureResolution(state,policy,event.at);customerWaiting(state,policy,event.at)}
-  }else finishResponse(state,event.at)
- }
- if(event.kind!=='created'&&after.status_category)transition(state,policy,after.status_category,event.at)
+ }else if(event.kind==='customer_reply'&&!after.is_note){
+  const next=after.status_category??(['pending','on_hold','solved'].includes(state.status)?'open':state.status)
+  transition(state,policy,next,event.at)
+  state.customer_started=true
+  if(!terminal(state.status)){ensureResolution(state,policy,event.at);customerWaiting(state,policy,event.at)}
+ }else if(after.status_category)transition(state,policy,after.status_category,event.at)
  state.pause_reason=pause(state,policy)
  // Recompute due timestamps at the exact transition, without charging pause time.
  advanceSla(state,policy,calendar,event.at)
+ // A public reply can itself reopen the ticket. Finish the wait it just
+ // started, exactly as for Open followed by a reply at the same instant.
+ if(event.kind==='operator_reply'&&!after.is_note)finishResponse(state,event.at)
 }
 /** The next moment the stored state needs the clock: the earliest approaching threshold
  * or due time among open clocks. Paused and terminal tickets wait for an event instead. */

@@ -1,3 +1,4 @@
+import {repairSlaPage} from './sla-repair'
 import type {Env} from '../../platform/env'
 import {memberAccess} from '../access/gate'
 import type {Spent} from './budget'
@@ -17,6 +18,7 @@ const eligible=`EXISTS(SELECT 1 FROM conversations c JOIN sla_policies p ON p.pr
 /** One bounded send per tick. Only an explicit rate-limit refusal may retry.
  * Interrupted claims and unknown provider effects remain terminal and inspectable. */
 export async function deliverSlaSlack(env:Env,now:number,spent?:Spent){
+ if(!await repairSlaPage(env,{channel:'slack',now}))return
  await env.DB.prepare("UPDATE sla_alerts SET slack_state='uncertain',slack_next_attempt_at=NULL,slack_error='Delivery interrupted; reconcile in Slack before further action' WHERE slack_state='sending' AND slack_started_at<?").bind(now-3600000).run()
  if(spent?.())return
  const alert=await env.DB.prepare("SELECT a.* FROM sla_alerts a LEFT JOIN workflow_queue_turns q ON q.queue='sla-slack' AND q.project_id=a.project_id WHERE a.slack_state='pending' AND coalesce(a.slack_next_attempt_at,0)<=? ORDER BY coalesce(q.turn,0),coalesce(a.slack_next_attempt_at,a.created_at),a.id LIMIT 1").bind(now).first<any>()

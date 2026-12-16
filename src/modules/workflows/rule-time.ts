@@ -1,3 +1,4 @@
+import {ensureSlaHistory} from './sla-repair'
 import type {Env} from '../../platform/env'
 import {calendarData} from './calendars'
 import {businessDue,businessMilliseconds} from './calendars-time'
@@ -6,6 +7,7 @@ const anchors:Record<string,string>={pending_at:'marked pending',on_hold_at:'put
 const hours=(value:number)=>new Intl.NumberFormat('en-US',{maximumFractionDigits:1}).format(Math.max(0,value)/3600000)
 export async function evaluateTime(env:Env,projectId:string,ticket:any,definition:RuleDefinition,now:number){
  const time=definition.time!
+ if(time.field==='sla_due_at')await ensureSlaHistory(env,{ids:[ticket.id]})
  const anchor=time.field==='sla_due_at'?(await env.DB.prepare("SELECT min(json_extract(clock.value,'$.due_at')) at FROM ticket_sla_state s,json_each(s.state_json,'$.clocks') clock WHERE s.project_id=? AND s.conversation_id=? AND json_extract(clock.value,'$.due_at') IS NOT NULL AND json_extract(clock.value,'$.completed_at') IS NULL").bind(projectId,ticket.id).first<any>())?.at:ticket[time.field]
  if(typeof anchor!=='number')return {matched:false,due_at:null,explanation:'The time anchor is unavailable'}
  if(time.calendar_id){const row=await env.DB.prepare('SELECT * FROM workflow_calendars WHERE project_id=? AND id=? AND active=1').bind(projectId,time.calendar_id).first<any>();if(!row)return {matched:false,due_at:null,explanation:'The selected business calendar is unavailable'};const calendar=calendarData(row),elapsed=businessMilliseconds(calendar,anchor,now);return {matched:elapsed>=time.hours*3600000,due_at:businessDue(calendar,anchor,time.hours*3600000),explanation:`${hours(elapsed)} business hours since ${anchors[time.field]||'the selected event'}; requires ${time.hours}`}}

@@ -1,3 +1,4 @@
+import {repairSlaPage} from './sla-repair'
 import type {Env} from '../../platform/env'
 import {availableTicketSql} from '../tickets/model'
 import {notifyWorkflow} from './notify'
@@ -28,13 +29,19 @@ const savedFrontier=`EXISTS(SELECT 1 FROM conversations c JOIN ticket_sla_state 
 /** Alerts follow the state saved at `now`: two statements for any number of tickets,
  * clocks or backups. A ticket whose save lost a race keeps its alerts unchanged. */
 export function slaAlertStatements(env:Env,tickets:SlaAlertTicket[],now:number,resolve=true){
+ // A moved receipt retains its ID. The original cycle number may now
+ // belong to a different wait, so give that new alert a distinct identity.
+ const id="CASE WHEN EXISTS(SELECT 1 FROM sla_alerts prior WHERE prior.id=json_extract(a.value,'$.id') AND prior.cycle<>json_extract(a.value,'$.cycle')) THEN json_insert(json_extract(a.value,'$.id'),'$[#]','reply') ELSE json_extract(a.value,'$.id') END"
  const json=JSON.stringify(tickets),clock="json_each(t.value,'$.clocks') clock WHERE json_extract(clock.value,'$.metric')=sla_alerts.metric AND json_extract(clock.value,'$.cycle')=sla_alerts.cycle"
  return [
   ...(resolve?[env.DB.prepare(`UPDATE sla_alerts SET state='resolved',resolved_at=COALESCE(resolved_at,(SELECT json_extract(clock.value,'$.completed_at') FROM ${clock} LIMIT 1),?1) FROM json_each(?2) t WHERE sla_alerts.project_id=json_extract(t.value,'$.p') AND sla_alerts.conversation_id=json_extract(t.value,'$.c') AND sla_alerts.state<>'resolved' AND (sla_alerts.policy_id<>json_extract(t.value,'$.policy') OR json_extract(t.value,'$.status') IN ('solved','closed') OR NOT EXISTS(SELECT 1 FROM ${clock} AND json_extract(clock.value,'$.completed_at') IS NULL)) AND ${savedFrontier}`).bind(now,json)]:[]),
-  env.DB.prepare(`INSERT OR IGNORE INTO sla_alerts(id,project_id,conversation_id,policy_id,metric,cycle,kind,recipient_id,state,created_at,resolved_at,notification_state,slack_destination_id,slack_state) SELECT json_extract(a.value,'$.id'),json_extract(t.value,'$.p'),json_extract(t.value,'$.c'),json_extract(t.value,'$.policy'),json_extract(a.value,'$.metric'),json_extract(a.value,'$.cycle'),json_extract(a.value,'$.kind'),json_extract(a.value,'$.recipient'),CASE WHEN json_extract(a.value,'$.resolved_at') IS NULL THEN 'open' ELSE 'resolved' END,?1,json_extract(a.value,'$.resolved_at'),CASE WHEN json_extract(a.value,'$.resolved_at') IS NOT NULL OR json_extract(a.value,'$.recipient') IS NULL THEN 'complete' ELSE 'pending' END,(SELECT p.slack_destination_id FROM sla_policies p WHERE p.project_id=json_extract(t.value,'$.p') AND p.id=json_extract(t.value,'$.policy')),CASE WHEN json_extract(a.value,'$.resolved_at') IS NULL AND json_extract(a.value,'$.recipient') IS NOT NULL AND EXISTS(SELECT 1 FROM sla_policies p WHERE p.project_id=json_extract(t.value,'$.p') AND p.id=json_extract(t.value,'$.policy') AND p.slack_destination_id IS NOT NULL) THEN 'pending' ELSE 'not_configured' END FROM json_each(?2) t,json_each(t.value,'$.alerts') a WHERE ${savedFrontier}`).bind(now,json)
+  env.DB.prepare(`INSERT OR IGNORE INTO sla_alerts(id,project_id,conversation_id,policy_id,metric,cycle,kind,recipient_id,state,created_at,resolved_at,notification_state,slack_destination_id,slack_state) SELECT ${id},json_extract(t.value,'$.p'),json_extract(t.value,'$.c'),json_extract(t.value,'$.policy'),json_extract(a.value,'$.metric'),json_extract(a.value,'$.cycle'),json_extract(a.value,'$.kind'),json_extract(a.value,'$.recipient'),CASE WHEN json_extract(a.value,'$.resolved_at') IS NULL THEN 'open' ELSE 'resolved' END,?1,json_extract(a.value,'$.resolved_at'),CASE WHEN json_extract(a.value,'$.resolved_at') IS NOT NULL OR json_extract(a.value,'$.recipient') IS NULL THEN 'complete' ELSE 'pending' END,(SELECT p.slack_destination_id FROM sla_policies p WHERE p.project_id=json_extract(t.value,'$.p') AND p.id=json_extract(t.value,'$.policy')),CASE WHEN json_extract(a.value,'$.resolved_at') IS NULL AND json_extract(a.value,'$.recipient') IS NOT NULL AND EXISTS(SELECT 1 FROM sla_policies p WHERE p.project_id=json_extract(t.value,'$.p') AND p.id=json_extract(t.value,'$.policy') AND p.slack_destination_id IS NOT NULL) THEN 'pending' ELSE 'not_configured' END FROM json_each(?2) t,json_each(t.value,'$.alerts') a WHERE ${savedFrontier}
+   AND NOT EXISTS(SELECT 1 FROM sla_alerts prior WHERE prior.project_id=json_extract(t.value,'$.p') AND prior.conversation_id=json_extract(t.value,'$.c') AND prior.policy_id=json_extract(t.value,'$.policy')
+   AND prior.metric=json_extract(a.value,'$.metric') AND prior.cycle=json_extract(a.value,'$.cycle') AND prior.kind=json_extract(a.value,'$.kind') AND prior.recipient_id IS json_extract(a.value,'$.recipient'))`).bind(now,json)
  ]
 }
 export async function deliverSlaAlerts(env:Env,now:number,spent?:Spent){
+ if(!await repairSlaPage(env,{channel:'notification',now}))return
  // One notice owns this quantum; reserve three statements for an uncertain outcome.
  const recovery=env,budget=boundedDatabase(env.DB,42)
  env={...env,DB:budget.database}

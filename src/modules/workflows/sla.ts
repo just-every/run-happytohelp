@@ -1,8 +1,9 @@
+import {ensureSlaHistory} from './sla-repair'
+import {liveSlaTicketSql} from './sla-scope'
+export {liveSlaTicketSql} from './sla-scope'
 import {legacyWorkflowAllowedSql} from './run-origin'
-import {conversationHasMessages} from '../management/inbox-visible'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
-import {availableTicketSql} from '../tickets/model'
 import {workflowNow} from './clock'
 import {calendarData,type WorkflowCalendar} from './calendars'
 import {policyData,policyMatches,type SlaPolicy} from './sla-policy'
@@ -10,7 +11,6 @@ import {applySlaEvent,advanceSla,newSlaState,slaNextCheck,type SlaState} from '.
 import {slaEvents,slaEventSources} from './sla-events'
 import {desiredSlaAlerts,slaAlertStatements,type SlaAlertTicket} from './sla-alerts'
 
-export const liveSlaTicketSql=(alias='c',requireMessages=true)=>`${availableTicketSql(alias)} ${requireMessages?'AND '+conversationHasMessages(alias):''} AND NOT EXISTS(SELECT 1 FROM move_in_conversations imported WHERE imported.project_id=${alias}.project_id AND imported.conversation_id=${alias}.id) AND NOT EXISTS(SELECT 1 FROM reporting_legacy_conversations legacy WHERE legacy.project_id=${alias}.project_id AND legacy.conversation_id=${alias}.id) AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=${alias}.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`
 export function slaAlertData(row:any){return {...row}}
 const keyJson=(rows:{project_id:string;id:string}[])=>JSON.stringify(rows.map(r=>[r.project_id,r.id]))
 const keyed=(alias:string)=>`(${alias}.project_id,${alias}.conversation_id) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?))`
@@ -27,6 +27,7 @@ const saveStates=`INSERT INTO ticket_sla_state(project_id,conversation_id,policy
  * journal, policy and calendar it was computed from, so a race loses only that save. */
 export async function syncSlaTickets(env:Env,ids:string[],now=workflowNow(env),legacyEvent=false){
  if(!ids.length)return
+ await ensureSlaHistory(env,{ids})
  const tickets=(await env.DB.prepare(`SELECT c.*,ct.metadata_json,(SELECT form_id FROM request_form_submissions r WHERE r.project_id=c.project_id AND r.conversation_id=c.id LIMIT 1) form_id,(SELECT json_group_object(v.field_id,json(v.value_json)) FROM ticket_field_values v JOIN ticket_fields f ON f.project_id=v.project_id AND f.id=v.field_id WHERE v.project_id=c.project_id AND v.conversation_id=c.id AND json_array_length(f.read_roles_json)=0 AND json_array_length(f.write_roles_json)=0) fields_json FROM conversations c JOIN contacts ct ON ct.project_id=c.project_id AND ct.id=c.contact_id WHERE c.id IN (SELECT value FROM json_each(?)) AND ${liveSlaTicketSql()}`).bind(JSON.stringify(ids)).all<any>()).results
  if(!tickets.length)return
  const projects=JSON.stringify([...new Set(tickets.map(t=>t.project_id))])
@@ -58,9 +59,14 @@ export async function syncSlaTickets(env:Env,ids:string[],now=workflowNow(env),l
  await env.DB.batch(statements)
 }
 export async function ticketSla(env:Env,projectId:string,id:string){
- const ticket=await env.DB.prepare(`SELECT c.id FROM conversations c WHERE c.project_id=? AND c.id=? AND ${liveSlaTicketSql('c',false)}`).bind(projectId,id).first()
+ const ticket=await env.DB.prepare(`SELECT c.id,EXISTS(SELECT 1 FROM ticket_sla_state s
+  WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND c.status_category IN ('solved','closed')
+  AND json_extract(s.state_json,'$.status')=c.status_category
+  AND NOT EXISTS(SELECT 1 FROM workflow_events e WHERE e.project_id=c.project_id AND e.conversation_id=c.id AND e.id>s.last_event_id)) finished
+  FROM conversations c WHERE c.project_id=? AND c.id=? AND ${liveSlaTicketSql('c',false)}`).bind(projectId,id).first<{finished:number}>()
  if(!ticket)throw new HTTPException(404)
- await syncSlaTickets(env,[id])
+ if(ticket.finished)await ensureSlaHistory(env,{ids:[id]})
+ else await syncSlaTickets(env,[id])
  const [row,alerts]=await Promise.all([
   env.DB.prepare('SELECT * FROM ticket_sla_state WHERE project_id=? AND conversation_id=?').bind(projectId,id).first<any>(),
   env.DB.prepare('SELECT * FROM sla_alerts WHERE project_id=? AND conversation_id=? ORDER BY created_at DESC,id').bind(projectId,id).all<any>()

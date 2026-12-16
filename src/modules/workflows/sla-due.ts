@@ -1,3 +1,4 @@
+import {repairSlaPage} from './sla-repair'
 import type {Env} from '../../platform/env'
 import {workflowNow} from './clock'
 import {advanceSla,slaNextCheck,type SlaState} from './sla-clocks'
@@ -22,6 +23,9 @@ const parkStates=`UPDATE ticket_sla_state SET next_check_at=NULL FROM json_each(
  * that cannot be rebuilt leaves the due queue for the rolling backstop scan. */
 export async function runDueSla(env:Env,now=workflowNow(env),spent?:Spent){
  const seen:string[]=[];let recorded=0
+ // A full repair page is durable progress. Leave any remaining due rows
+ // for the next quantum, never advance a partially upgraded selection.
+ if(!await repairSlaPage(env,{due:now}))return {recorded}
  for(;;){
   if(spent?.())break
   const rows=(await env.DB.prepare(dueStates).bind(now,JSON.stringify(seen)).all<any>()).results

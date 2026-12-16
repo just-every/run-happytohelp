@@ -1,0 +1,3 @@
+import {conversationHasMessages} from '../management/inbox-visible'
+import {availableTicketSql} from '../tickets/model'
+export const liveSlaTicketSql=(alias='c',requireMessages=true)=>`${availableTicketSql(alias)} ${requireMessages?'AND '+conversationHasMessages(alias):''} AND NOT EXISTS(SELECT 1 FROM move_in_conversations imported WHERE imported.project_id=${alias}.project_id AND imported.conversation_id=${alias}.id) AND NOT EXISTS(SELECT 1 FROM reporting_legacy_conversations legacy WHERE legacy.project_id=${alias}.project_id AND legacy.conversation_id=${alias}.id) AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=${alias}.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`

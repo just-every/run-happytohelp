@@ -8,4 +8,5 @@ export const slaBackstopDueSql=(rested:string,sort=false)=>`SELECT p.id FROM pro
  ${sort?"LEFT JOIN workflow_queue_turns q ON q.queue='sla-backstop' AND q.project_id=p.id":''}
  WHERE (EXISTS(SELECT 1 FROM sla_policies policy WHERE policy.project_id=p.id AND policy.active=1) OR EXISTS(SELECT 1 FROM ticket_sla_state state WHERE state.project_id=p.id))
  AND (k.id IS NULL OR k.after_id<>'' OR k.updated_at<=${rested}
+  OR NOT EXISTS(SELECT 1 FROM sla_scheduler_cursors r WHERE r.id='reply-order:'||p.id AND r.after_id='')
   OR ${slaSettingsChanged})`

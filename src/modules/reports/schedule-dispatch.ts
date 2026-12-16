@@ -1,3 +1,4 @@
+import {repairSlaPage} from '../workflows/sla-repair'
 import type {Env} from '../../platform/env'
 import {cronRequire,cronRoom} from '../../platform/cron-budget'
 import {sendEmail} from '../integrations/email'
@@ -39,6 +40,9 @@ export async function dispatchScheduledReports(env:Env,now=Date.now()){
   }
   const recipient=await env.DB.prepare(`SELECT r.user_id FROM report_schedule_recipients r WHERE r.schedule_id=? AND NOT EXISTS(SELECT 1 FROM report_schedule_deliveries d WHERE d.schedule_id=r.schedule_id AND d.window_date=? AND d.recipient_id=r.user_id) ORDER BY r.user_id LIMIT 1`).bind(row.id,row.window_date).first<{user_id:string}>()
   if(!recipient){await advance(env,row,now);continue}
+  // Complete the snapshot upgrade before taking a non-repeatable mail claim.
+  const range=scheduleRange(row,row.window_date,row.timezone)
+  if(!cronRoom(env,48)||!await repairSlaPage(env,{project:row.project_id,start:range.startAt,end:range.endAt}))continue
   const id=`report:${row.id}:${row.window_date}:${recipient.user_id}`
   // This insert is the only send admission. Permission loss makes a durable skip
   // instead of keeping a stale export queued for a future grant.
@@ -50,7 +54,7 @@ export async function dispatchScheduledReports(env:Env,now=Date.now()){
   try{
    const access=await memberAccess(env.DB,row.project_id,recipient.user_id)
    if(!access||access.base==='collaborator'||!access.permissions.has('reports.view')||!access.permissions.has('data.export')){await env.DB.prepare("UPDATE report_schedule_deliveries SET state='skipped',finished_at=? WHERE id=? AND state='claimed'").bind(Date.now(),id).run();continue}
-   const range=scheduleRange(row,row.window_date,row.timezone),report=await readTeamReport(env,row.project_id,range,{teamId:row.team_id,brandId:row.brand_id,includeImported:!!row.include_imported},now,access.key)
+   const report=await readTeamReport(env,row.project_id,range,{teamId:row.team_id,brandId:row.brand_id,includeImported:!!row.include_imported},now,access.key)
    // Read current address and roles after the potentially expensive report query.
    const current=await env.DB.prepare(`SELECT u.email ${reportMemberJoin} WHERE m.project_id=? AND m.user_id=? AND ${reportMemberSql()} AND EXISTS(${authorizedMember}) AND EXISTS(SELECT 1 FROM report_schedules s WHERE s.id=? AND s.paused=0 AND s.window_date=? AND s.next_run_at=?) AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=m.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`).bind(row.project_id,recipient.user_id,row.project_id,row.created_by,row.id,row.window_date,row.next_run_at).first<{email:string}>()
    const finalAccess=await memberAccess(env.DB,row.project_id,recipient.user_id)

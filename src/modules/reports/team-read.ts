@@ -1,3 +1,4 @@
+import {ensureSlaHistory} from '../workflows/sla-repair'
 import type {Env} from '../../platform/env'
 import type {ReportRange} from './calendar'
 import {statement,type TeamReportContext,type TeamReportFilters} from './team-scope'
@@ -20,6 +21,7 @@ async function reportOptions({env,projectId}:TeamReportContext){
 }
 
 export async function readTeamReport(env:Env,projectId:string,range:ReportRange,filters:TeamReportFilters,now=Date.now(),accessRole:string|null=null){
+ await ensureSlaHistory(env,{project:projectId,start:range.startAt,end:range.endAt})
  const context={env,projectId,range,filters,now,accessRole}
  const [denominators,workload,backlog,sla,reopens,handleTime,options,breakdowns]=await Promise.all([
   statement(context,`SELECT COUNT(*) cohort,COALESCE(SUM(imported=0),0) native,COALESCE(SUM(imported=1),0) imported,
@@ -32,7 +34,7 @@ export async function readTeamReport(env:Env,projectId:string,range:ReportRange,
   'Team, brand, account, tag, status and workload agent describe current ticket attributes. Account is the requester’s current explicitly linked company, never an email-domain inference; unlinked requesters have a No account bucket. A tagged ticket counts once in each tag; untagged and unassigned tickets have their own buckets.',
   'Resolved workload means currently solved or closed. Backlog is the current nonterminal set created before the selected end, including tickets older than the selected start. Age is wall time at generatedAt; historical backlog is not reconstructed.',
   'SLA uses persisted policy/calendar business-hour snapshots for the date cohort, including every recorded first response, next response and resolution cycle. Met is completed without breach; breached includes overdue active commitments. Rate is met / (met + breached); unexpired pending cycles and tickets without a snapshot are not successes.',
-  'SLA snapshot timestamps disclose workflow processing freshness. Reports do not replay workflow events, apply today’s policy to old tickets, or change SLA state.',
+  'SLA snapshot timestamps disclose workflow processing freshness. Older reply clocks are corrected at their recorded time using their original policy and calendar.',
   'Reopen rate uses distinct cohort tickets with an observed solved/closed boundary and a subsequent return to an active status in ticket history. Events are all such history transitions over each ticket’s lifetime. Imported history without native status events is reported as unknown.',
   'Handle time sums each recorded session clipped to the selected interval and generatedAt, including work on older matching tickets. Running sessions accrue to generatedAt. Manual duration adjustments are allocated proportionally to the interval overlap; a zero-length adjusted session belongs to its start date. Time is attributed to the session owner; concurrent agents each count their recorded work.',
   'Breakdowns use the incoming cohort and current dimensions. Response and first-resolution distributions publish sample counts, median and nearest-rank p90 in milliseconds; missing or invalid durations are excluded, never zero. CSAT uses the latest cycle response, including reopened cycles; thumbs up or 4–5 is positive. Unrated cycles are excluded from the rate.',

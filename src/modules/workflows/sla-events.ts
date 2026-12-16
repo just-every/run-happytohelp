@@ -3,7 +3,7 @@ import type {SlaEvent} from './sla-clocks'
 
 export const customerSlaMessageSql=(conversation='c')=>`EXISTS(SELECT 1 FROM messages customer_message LEFT JOIN message_authorship customer_authorship ON customer_authorship.message_id=customer_message.id WHERE customer_message.project_id=${conversation}.project_id AND customer_message.conversation_id=${conversation}.id AND customer_message.actor_role='contact' AND COALESCE(customer_authorship.source_kind,'')<>'insight')`
 
-type Sources={journal:SlaEvent[];messages:any[];history:any[]}
+export type SlaSources={journal:SlaEvent[];messages:any[];history:any[]}
 /** The SLA evidence of many tickets in three statements. Messages and history count
  * only before a ticket's first journal event; after it the journal is authoritative. */
 export async function slaEventSources(env:Env,tickets:{project_id:string;id:string}[],now:number){
@@ -14,7 +14,7 @@ export async function slaEventSources(env:Env,tickets:{project_id:string;id:stri
   env.DB.prepare(`SELECT m.conversation_id,m.id,m.created_at,m.actor_role FROM messages m LEFT JOIN message_authorship a ON a.message_id=m.id WHERE ${inKeys('m')} AND ${firstJournal('m','created_at')} AND m.actor_role<>'system' AND COALESCE(a.source_kind,'')<>'insight' ORDER BY m.created_at,m.revision`).bind(now,keys).all<any>(),
   env.DB.prepare(`SELECT h.conversation_id,h.id,h.at,h.changes_json FROM ticket_history h WHERE ${inKeys('h')} AND ${firstJournal('h','at')} ORDER BY h.at,h.id`).bind(now,keys).all<any>()
  ])
- const sources=new Map<string,Sources>(tickets.map(t=>[t.id,{journal:[],messages:[],history:[]}]))
+ const sources=new Map<string,SlaSources>(tickets.map(t=>[t.id,{journal:[],messages:[],history:[]}]))
  for(const row of journal.results)sources.get(row.conversation_id)?.journal.push(row)
  for(const row of messages.results)sources.get(row.conversation_id)?.messages.push(row)
  for(const row of history.results)sources.get(row.conversation_id)?.history.push(row)
@@ -22,7 +22,7 @@ export async function slaEventSources(env:Env,tickets:{project_id:string;id:stri
 }
 /** Old tickets retain their real message and status boundaries. Once installed,
  * the journal is authoritative; duplicate message/history evidence is omitted. */
-export function slaEvents(ticket:any,{journal,messages,history}:Sources,now:number):SlaEvent[]{
+export function slaEvents(ticket:any,{journal,messages,history}:SlaSources,now:number):SlaEvent[]{
  const events:SlaEvent[]=[],journalMessageIds=new Set<string>(),statusTimes=new Set<number>()
  for(const event of journal){
   const after=JSON.parse(event.after_json)
@@ -33,12 +33,22 @@ export function slaEvents(ticket:any,{journal,messages,history}:Sources,now:numb
  const oldHistory=history.filter(h=>h.at<=firstJournal&&!statusTimes.has(h.at)).map(h=>({...h,changes:JSON.parse(h.changes_json)})).filter(h=>h.changes.status_category&&h.changes.status_category.from!==h.changes.status_category.to)
  const initialStatus=oldHistory[0]?.changes.status_category.from??(journal.find(e=>e.kind==='created')?JSON.parse(journal.find(e=>e.kind==='created')!.after_json).status_category:'new')
  if(!journal.some(e=>e.kind==='created'))events.push({id:0,at:ticket.created_at,kind:'created',before_json:'{}',after_json:JSON.stringify({status_category:initialStatus})})
- let sequence=-1000000
+ // Negative IDs are local to replay. Reserve the first range for tied
+ // reopens only, the next for messages, and the last for other changes.
+ const first=-messages.length-2*oldHistory.length-1
+ let sequence=first+oldHistory.length
  for(const message of messages)if(!journalMessageIds.has(message.id)&&message.created_at<=firstJournal)events.push({id:sequence++,at:message.created_at,kind:message.actor_role==='contact'?'customer_reply':'operator_reply',before_json:'{}',after_json:JSON.stringify({message_id:message.id})})
- for(const h of oldHistory)events.push({id:sequence++,at:h.at,kind:'changed',before_json:JSON.stringify({status_category:h.changes.status_category.from}),after_json:JSON.stringify({status_category:h.changes.status_category.to})})
+ // Before the journal a public reply and its reopen were separate rows.
+ // Apply the reopen before the tied messages, retaining their revision order.
+ // Journal transitions at the boundary have already excluded their duplicates.
+ const tied=new Set(events.filter(e=>e.kind==='operator_reply').map(e=>e.at))
+ for(const [index,h] of oldHistory.entries()){
+  const {from,to}=h.changes.status_category
+  const reopen=tied.has(h.at)&&['solved','closed'].includes(from)&&!['solved','closed'].includes(to)
+  events.push({id:reopen?first+index:sequence++,at:h.at,kind:'changed',before_json:JSON.stringify({status_category:from}),after_json:JSON.stringify({status_category:to})})
+ }
  if(ticket.resolved_at!=null&&ticket.resolved_at<=now&&!events.some(e=>e.at===ticket.resolved_at&&JSON.parse(e.after_json).status_category==='solved')&&!journal.some(e=>e.at===ticket.resolved_at&&['solved','closed'].includes(JSON.parse(e.after_json).status_category)))events.push({id:sequence++,at:ticket.resolved_at,kind:'changed',before_json:'{}',after_json:JSON.stringify({status_category:'solved'})})
  events.push(...journal.map(({conversation_id,...event}:any)=>event))
- // Creation precedes same-timestamp message admission; old message revision
- // order is retained, then status transitions, then the durable journal order.
+ // Creation always precedes messages. Durable events retain journal order.
  return events.sort((a,b)=>a.at-b.at||(a.kind==='created'?-1:b.kind==='created'?1:a.id-b.id))
 }

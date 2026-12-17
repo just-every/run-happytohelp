@@ -5,6 +5,7 @@ import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/age
 import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/document'
 import {delegatedUpdate,prepareDelegatedUpdate,type ReviewedUpdate,type UpdateInput} from '../../modules/tickets/delegated-update'
 import {captureGrant,grantGuard} from './effect-authority'
+import {bindNoticeExecution} from './notice-reservation'
 import {actorFor} from './read'
 import {effectOwner} from './effect-owner'
 
@@ -59,15 +60,16 @@ export function withConversationEffects(env:Env,tool:ToolDefinition,run:NativeRu
    },
    async execute(args,ctx,fence){
     const plan=prepared.get(args),customer=isUpdate&&!!plan?.evidence.notices.length
-    if(isUpdate&&(!plan||canonical(plan.evidence)!==canonical(fence.plan.evidence)))return refused()
+    if(isUpdate&&(!plan||canonical(plan.evidence)!==canonical(fence.plan.evidence)||canonical(plan.effects)!==canonical(fence.plan.effects)))return refused()
     const grant=await captureGrant(env,ctx,tool.name,String(args.id))
     const live=await grantGuard(env,grant,customer?fence.fingerprint:undefined)
+    const notice=customer?await bindNoticeExecution(env,grant,fence.fingerprint,plan.evidence.notices,plan.digests):null
     return run(args,ctx,authority=>{
      // The shared receiver fence and the product's grant, ticket and decision
      // checks are consumed by the same D1 write as the operation.
      if(plan){
-      (authority as NativeAgentAuthority&{[delegatedUpdate]:ReviewedUpdate})[delegatedUpdate]={...plan,grant,fingerprint:fence.fingerprint,
-       authorityGuards:[{sql:fence.sql,params:fence.values},{sql:`EXISTS(${live.sql})`,params:live.params}]}
+      (authority as NativeAgentAuthority&{[delegatedUpdate]:ReviewedUpdate})[delegatedUpdate]={...plan,grant:notice?notice.grant:grant,fingerprint:fence.fingerprint,
+       authorityGuards:[{sql:fence.sql,params:fence.values},{sql:`EXISTS(${live.sql})`,params:live.params},...(notice?[notice.guard]:[])]}
       return
      }
      const draftAuthority:DraftAuthority=authority

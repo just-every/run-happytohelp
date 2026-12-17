@@ -5,7 +5,9 @@ import type {WorkflowGuard} from '../workflows/actions'
 import {reviewedNoticeProvider} from './email-config'
 import type {EmailInput} from './email'
 
-export interface DelegatedNoticeMail {effect:NoticeEffect;checks:WorkflowGuard[]}
+export interface DelegatedNoticeMail {
+ effect:NoticeEffect;checks:WorkflowGuard[];eventId:string;projectId:string;conversationId:string
+}
 export const delegatedNoticeMail=Symbol('approved delegated workflow notice')
 
 // Each SELECT has its own expression depth budget. A failed assertion rolls
@@ -36,10 +38,25 @@ export async function matchesNoticeMail(env:Env,input:EmailInput,from:string){
 export async function claimDelegatedDelivery(env:Env,input:EmailInput,from:string){
  const authorization=input[delegatedNoticeMail]
  if(!authorization)return
+ const {effect,projectId,conversationId,eventId}=authorization
+ const event='action:'+eventId+':requester',base=`ticket-notice:${projectId}:${conversationId}:${event}`
+ const key=(i:number)=>i===0?base:base+':contact:'+effect.recipients[i].id
+ const index=effect.recipients.findIndex(r=>r.email===input.to)
+ if(index<0||input.projectId!==projectId||input.idempotencyKey!==key(index))throw new Error('Delegated notification authorization changed')
  if(await matchesNoticeMail(env,input,from)){
   try{
+   // Consume sending exactly once. Only a provider outcome can settle this
+   // attempt. An interrupted claim cannot be retried or release its successor.
+   const previous=index?effect.recipients[index-1]:null
    const [claim]=await env.DB.batch([
-    env.DB.prepare("UPDATE email_deliveries SET updated_at=? WHERE id=? AND state='sending' AND project_id=? AND recipient=? AND subject=?").bind(Date.now(),input.idempotencyKey,input.projectId??null,input.to,input.subject),
+    env.DB.prepare(`UPDATE email_deliveries SET state='uncertain',error='Delivery outcome unknown',updated_at=?
+     WHERE id=? AND state='sending' AND project_id=? AND recipient=? AND subject=? AND intent_hash=?
+     AND EXISTS(SELECT 1 FROM notification_trigger_claims WHERE id=? AND project_id=? AND conversation_id=?
+      AND event=? AND state='claimed' AND outcome_json=?)
+     ${previous?"AND EXISTS(SELECT 1 FROM email_deliveries WHERE id=? AND project_id=? AND recipient=? AND state='sent')":''}`)
+     .bind(Date.now(),input.idempotencyKey,projectId,input.to,input.subject,await hashToken(JSON.stringify({...input,from})),
+      base,projectId,conversationId,event,JSON.stringify({recipients:effect.recipients.map(r=>r.email)}),
+      ...(previous?[key(index-1),projectId,previous.email]:[])),
     ...noticeAssertions(env,authorization),
    ])
    if(claim.meta.changes)return
@@ -47,6 +64,6 @@ export async function claimDelegatedDelivery(env:Env,input:EmailInput,from:strin
    // The provider has received no request from this claimant.
   }
  }
- await env.DB.prepare("UPDATE email_deliveries SET state='failed',error='Delegated notification authorization changed',updated_at=? WHERE id=? AND state='sending'").bind(Date.now(),input.idempotencyKey).run()
+ await env.DB.prepare("UPDATE email_deliveries SET state='failed',error='Delegated notification authorization changed',updated_at=? WHERE id=? AND project_id=? AND recipient=? AND state='sending'").bind(Date.now(),input.idempotencyKey,projectId,input.to).run()
  throw new Error('Delegated notification authorization changed')
 }

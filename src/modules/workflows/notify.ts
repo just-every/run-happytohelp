@@ -63,10 +63,10 @@ export async function notifyWorkflow(env:Env,input:WorkflowNotification):Promise
  try{
   // Rule/run identities can exceed R4's event-id limit; hash the complete scoped
   // identity, including a named backup recipient, without truncation collisions.
-  const eventId=`workflow:${await hashToken(JSON.stringify([projectId,conversationId,id,kind,recipientId??null]))}`
+  const eventId=authorization?.eventId??`workflow:${await hashToken(JSON.stringify([projectId,conversationId,id,kind,recipientId??null]))}`
   const mailAuthorization=authorization&&{...authorization,checks:[...authorization.checks,{
-   sql:"EXISTS(SELECT 1 FROM workflow_notifications WHERE id=? AND project_id=? AND conversation_id=? AND state='sending')",
-   params:[id,projectId,conversationId]}]}
+   sql:"EXISTS(SELECT 1 FROM workflow_notifications WHERE id=? AND project_id=? AND conversation_id=? AND kind=? AND message IS ? AND recipient_id IS NULL AND state='sending')",
+   params:[id,projectId,conversationId,kind,message??null]}]}
   const delivered=await sendTicketNotification(env,{projectId,conversationId,eventId,audience,recipientId,template:workflowNoticeTemplate(kind,message),source:'native',[legacyWorkflowNotice]:legacy,delegated:mailAuthorization,...(kind==='solved'?{customerEvent:'ticket_solved' as const}:{}),guard:{sql:`EXISTS(${ticket})`,params:ticketArgs}})
   const state=delivered.state
   const locallySuppressed=state==='suppressed'&&('deliveries' in delivered||'outcome' in delivered&&Array.isArray(delivered.outcome?.deliveries))

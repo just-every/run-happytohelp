@@ -4673,7 +4673,7 @@
       "executable": false
     },
     "src/edition/agent-door/conversation-effects.ts": {
-      "sha256": "219511309f0047506a2bf462e6ac975c700197c53751e471f4541e1d7fb885e6",
+      "sha256": "b039725045fe079ff2e112b8a4682a0f6d0be872627c003a35ae50db1a5ebe6e",
       "executable": false
     },
     "src/edition/agent-door/draft-admission.ts": {
@@ -4766,6 +4766,10 @@
     },
     "src/edition/agent-door/member-business-erasure.ts": {
       "sha256": "300b2c23f3b069e8868290c341b66dd0f643ae480b4fff0b3b40e3e425904891",
+      "executable": false
+    },
+    "src/edition/agent-door/notice-reservation.ts": {
+      "sha256": "374fb16a0e1ab49937b948da88285b2ad9e543d67becbbbf484c87e4a5465713",
       "executable": false
     },
     "src/edition/agent-door/owner-claim-status.ts": {
@@ -7477,7 +7481,7 @@
       "executable": false
     },
     "src/modules/integrations/delegated-notice-mail.ts": {
-      "sha256": "40aa7fc074fe82beb3f3614195a056f85d3f97f5f2b377affcefe3ee0a6b4975",
+      "sha256": "006ba1fa8c8aa30af798d6f391a42eaccfe7051b7483d3cf49a10b41fe8e6bdd",
       "executable": false
     },
     "src/modules/integrations/email-classification.ts": {
@@ -11653,7 +11657,7 @@
       "executable": false
     },
     "src/modules/workflows/notify-provenance.ts": {
-      "sha256": "c0e55cffb6c8d98e140a8bec64b1d7b1471c5a4344f7c740814a30e32e17ccf7",
+      "sha256": "26d343ae9ea74308826207b9f29a8a2ae98678b6dafb4fc81f69393f69681995",
       "executable": false
     },
     "src/modules/workflows/notify-template.ts": {
@@ -11661,7 +11665,7 @@
       "executable": false
     },
     "src/modules/workflows/notify.ts": {
-      "sha256": "c1676d7262db70c6384a91c3bbaeafb8754c2e9ed7d5247515ca9b13fbe97816",
+      "sha256": "f0c16fcfe3a86474c8afa5006359059607680e8fde60d930b66185c6981e062f",
       "executable": false
     },
     "src/modules/workflows/presentation.ts": {

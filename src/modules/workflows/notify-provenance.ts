@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {rulesSql} from './delegated-rule-plan'
 import {grantGuard,type V2Grant} from '../../edition/agent-door/effect-authority'
-import {noticeReservationGuard,type NoticeGrant} from '../../edition/agent-door/notice-reservation'
+import {noticeReservationGuard,dbNowMs,type NoticeGrant} from '../../edition/agent-door/notice-reservation'
 import type {WorkflowGuard} from './actions'
 import {prepareWorkflowNotice,digestNotice} from './notify-plan'
 
@@ -37,7 +37,7 @@ export async function authorizeWorkflowNotice(env:Env,input:{projectId:string;co
  AND (e.state='complete' AND e.kind='changed' AND e.source='api' AND e.id=json_extract(r.explanation,'$.event')
  AND e.ticket_version=json_extract(r.frontier_json,'$.ticket_version') AND e.revision=json_extract(r.frontier_json,'$.revision')
  AND e.last_message_id IS json_extract(r.frontier_json,'$.last_message_id')
- AND r.lease_until>unixepoch()*1000)
+ AND r.lease_until>${dbNowMs})
  AND json_extract(r.explanation,'$.delegatedOperationId')=n.operation_id
  AND json_extract(v.definition_json,'$.actions')=json(r.actions_json)
  AND json_extract(r.actions_json,'$['||r.cursor||'].type')='notify'
@@ -65,6 +65,12 @@ export async function authorizeWorkflowNotice(env:Env,input:{projectId:string;co
   {sql:`(${rulesSql})=?`,params:[projectId,rules]},
   prepared.guard,
   {sql:`EXISTS(SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND (${runGuard.sql}))`,params:[projectId,conversationId,...runGuard.params]},
+  // Attempt receipts are keyed by the run ID, so it must be the ID its writer
+  // derived from the run's unique rule, version, ticket and event. Binding the
+  // version value as the writer did keeps the driver's number text. A run
+  // restored under any other ID cannot reach its earlier receipts and is refused.
+  {sql:`EXISTS(SELECT 1 FROM workflow_runs WHERE id=? AND project_id=? AND conversation_id=? AND rule_id=? AND version=?
+   AND id='workflow:'||?||':'||?||':'||conversation_id||':'||event_id)`,params:[runId,projectId,conversationId,row.rule_id,row.version,row.rule_id,row.version]},
   {sql:`(SELECT count(*) FROM h2h_delegated_notices WHERE operation_id=?)=?
    AND (SELECT count(*) FROM json_each(?) a JOIN h2h_delegated_notices n
     ON n.operation_id=? AND n.project_id=? AND n.conversation_id=? AND n.grant_json=? AND n.fingerprint=? AND n.rules_digest=?

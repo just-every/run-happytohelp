@@ -9,6 +9,8 @@ type Reservation={approval:string;execution:string;at:number;digest:string;actio
 export type NoticeGrant=V2Grant&{reservation?:Reservation}
 
 const changed=():never=>{throw new Error('Delegated notice reservation unavailable')}
+// Database time in whole milliseconds. unixepoch() alone rounds down to the second.
+export const dbNowMs="CAST(unixepoch('subsec')*1000 AS INTEGER)"
 
 // Base gives the decision and its execution different IDs. During the native
 // write the execution audit and debit exist, but the approval has no result yet.
@@ -41,8 +43,8 @@ async function reservation(env:Env,g:V2Grant,fingerprint:string,actions:Action[]
   AND json_extract(d.evidence,'$.effect')=json_extract(a.saved,'$.evidence.effect')
   AND json_extract(x.evidence,'$.effect')=json_extract(d.evidence,'$.effect')
   AND json_extract(x.evidence,'$.classes')=u.classes AND json_extract(a.saved,'$.classes')=u.classes AND u.classes=?)
- AND json_extract(a.saved,'$.evidence.effect.leaseExpiresAt')>unixepoch()*1000
- AND coalesce(json_extract(a.approvals,'$[0].owner_response_until'),?)>unixepoch()*1000
+ AND json_extract(a.saved,'$.evidence.effect.leaseExpiresAt')>${dbNowMs}
+ AND coalesce(json_extract(a.approvals,'$[0].owner_response_until'),?)>${dbNowMs}
  AND NOT EXISTS(SELECT 1 FROM agent_door_approvals other WHERE other.id<>a.id
   AND (json_extract(other.saved,'$.decision_id')=d.id OR json_extract(other.result,'$.execution_id')=x.id))
  AND (${phase})`

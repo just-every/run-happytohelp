@@ -69,6 +69,9 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
   if(!systemDefault){const authority=await workflowMemberGuard(env,run.project_id,owner?.owner_id??''),references=await validateRuleReferences(env,run.project_id,d,owner!.owner_id);rule.sql+=` AND (${authority.guard.sql}) AND (${references.sql})`;rule.params.push(...authority.guard.params,...references.params)}
  }catch(error){if(budgetError(error))throw error;await setState('cancelled','Workflow owner or referenced configuration is no longer authorized');return await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>()}
  run.lease_token=lease
+ // A reviewed customer notice uses about half a quantum, so each one starts in a
+ // fresh quantum instead of failing at its final claim. The cursor resumes it.
+ const oneNoticePerQuantum=run.origin==='reviewed'
  for(let i=run.cursor;i<actions.length;i++){
   if(i>startingCursor)run=await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>();if(!run||!['running','pending'].includes(run.state)||run.lease_token!==lease)break;if(run.cursor>i)continue
   const frontier=JSON.parse(run.frontier_json),action=actions[i]
@@ -102,7 +105,7 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
     if(result.state!=='complete'){await setState('cancelled','Ticket, authority or configuration changed before action commit');break}
    }
   // Only yield when this run's quantum is full; the durable cursor resumes the next action.
-  if(budget&&budget.statements>=quantumLimit-12&&i+1<actions.length){await continueRun('Action committed; remaining actions continue in the next workflow execution quantum');break}
+  if(budget&&(oneNoticePerQuantum||budget.statements>=quantumLimit-12)&&i+1<actions.length){await continueRun('Action committed; remaining actions continue in the next workflow execution quantum');break}
  }
  const completed=await env.DB.prepare("UPDATE workflow_runs SET state='complete',reason=NULL,updated_at=? WHERE id=? AND lease_token=? AND cursor>=json_array_length(actions_json) AND state IN ('running','pending') RETURNING *").bind(workflowNow(env),runId,lease).first<any>()
  return completed??await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>()

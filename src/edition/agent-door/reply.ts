@@ -1,5 +1,5 @@
 import type {Actor,Env} from '../../platform/env'
-import {agentOperation,nativeAgentAuthority} from '../../platform/agent-authority'
+import {agentOperation,authorityAssertions,nativeAgentAuthority} from '../../platform/agent-authority'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {messageAuthority,messageAuthorship,messageCommit} from '../../modules/conversations/admission'
 import {broadcastConversationMessage,sendConversationMessage} from '../../modules/conversations/send-message'
@@ -88,6 +88,12 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },
+  delivery(actor,{conversation,recipientDigest,recipientIds,readers,subjectDigest}){
+   // The arguments (text and attachments) are already in the plan; this binds who reads it.
+   return {audience:'ticket-customers',recipients:recipientIds.length,evidence:{project:actor.projectId,ticket:conversation.id,
+    channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:conversation.revision,
+    lastMessage:conversation.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
+  },
   async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,readers,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    const audience=replyReadersGuard(readers)
@@ -99,7 +105,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
      args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,
       ...replyReadersParams(conversation.id,actor.projectId),audience.value]},
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
-    [messageCommit]:messageId=>[agentOperation(env,authority,'conversation',conversation.id,
+    [messageCommit]:messageId=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',conversation.id,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
      {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest})],
    })

@@ -4,7 +4,7 @@ import type {SqlGuard} from '../../platform/integration-authority'
 import {requiredString} from '../../platform/db'
 /** Shared dashboard/API publication path. Category links follow the same guarded
  * receipt as the article; current category ownership is rechecked in the batch. */
-export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuard,preserveCategories=false,editorId?:string,recordWrite?:(articleId:string)=>D1PreparedStatement){
+export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuard,preserveCategories=false,editorId?:string,recordWrite?:(articleId:string)=>D1PreparedStatement,assertions:D1PreparedStatement[]=[]){
  const articleId=b.id||crypto.randomUUID(),status=b.status||(b.is_published?'published':'draft')
  const existing=await env.DB.prepare('SELECT project_id,slug FROM knowledge_articles WHERE id=?').bind(articleId).first<{project_id:string;slug:string}>()
  // Omitted category fields are a content-only edit. Preserve the current fence
@@ -34,6 +34,8 @@ export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuar
  if(!preserveCategories)statements.push(
   env.DB.prepare(`DELETE FROM knowledge_article_categories WHERE article_id=? AND EXISTS(SELECT 1 FROM knowledge_articles WHERE id=? AND project_id=?) AND ${predicate}`).bind(articleId,articleId,projectId,...args),
   ...categories.map((category:string)=>env.DB.prepare(`INSERT INTO knowledge_article_categories(article_id,category_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM knowledge_articles WHERE id=? AND project_id=?) AND ${predicate}`).bind(articleId,category,articleId,projectId,...args)))
+ // Caller assertions abort the whole batch when their authority no longer holds.
+ statements.push(...assertions)
  let result:D1Result[]
  try{result=await env.DB.batch(statements)}catch(error){if(String(error).includes('knowledge_article_id_retired'))throw new HTTPException(409,{message:'This article ID was retired. Create a new article with a new ID.'});throw error}
  if(!result[0].meta.changes)throw new HTTPException(409,{message:'Article or authority changed'})

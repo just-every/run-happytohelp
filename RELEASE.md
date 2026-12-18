@@ -1,17 +1,13 @@
-# HappyToHelp 0.4.92
+# HappyToHelp 0.4.93
 
-When an agent's approved ticket update triggers a reviewed workflow rule that notifies customers, each notice now keeps to the approval it was given. Every customer address is claimed once and sent at most once, under the approval and the UTC-day usage it was approved with. A claim that is interrupted is left uncertain for an operator to check and is never sent again automatically. A run restored under a different ID, or one whose approval, lease or UTC day no longer matches, is refused before anything is sent. Lease and approval deadlines now compare in milliseconds, not whole seconds.
+Under a company's reviewed Business policy, an agent can now send a customer reply or publish a help article through the agent door. Each one is a customer send. It waits as one pending approval for the owner that shows the whole reply or article and every recipient, and nothing reaches a customer until the owner approves it. An approved reply or article is sent once, and repeating the same call returns the same result. Each new reply or article asks again. If the reply's recipients or words, or the article, change before the approval, the approval no longer applies and nothing is sent.
 
-Each approved notice action now starts its own pass and the run continues at the next minute, so a second short action no longer fails at its final claim. A later action is cancelled, not sent, if the ticket changes or the UTC day rolls over before its pass.
+The call needs a Business token that carries the reply or publication surface. Until such tokens are issued, these calls stay refused. Agents under the earlier policy work exactly as before.
 
-Known limit: one action fits up to five customer addresses in a pass. With six it sends all six and then ends uncertain, and from seven the later addresses can go unnotified. Nothing is sent twice. 0.4.91 reached up to seven addresses in one action.
+### Upgrading from 0.4.92
 
-The Move in declaration in `importers.json` is now valid and lists Zendesk, Help Scout, Freshdesk, Intercom and the legacy HappyToHelp widget at `/app/move-in`, which already exist. Move in itself is unchanged.
+Pause writers, scheduled jobs and delivery. Confirm that in-flight work has finished before backing up. Record the serving Worker, bindings and migration history. Save a consistent copy of D1, R2, Durable Object state and private settings. If you cannot confirm a complete backup and drain, stop here. Use the existing update path with the same bindings. No migration is required.
 
-### Upgrading from 0.4.91
+### Returning to 0.4.92
 
-Pause writers, scheduled jobs and delivery. Confirm that in-flight work has finished, including any reviewed customer notice run, before backing up. Record the serving Worker, bindings and migration history. Save a consistent copy of D1, R2, Durable Object state and private settings. If you cannot confirm a complete backup and drain, stop here. Use the existing update path with the same bindings. No migration is required. Do not requeue or retry a notice that an earlier version left uncertain.
-
-### Returning to 0.4.91
-
-Pause and drain again. Preserve the complete current installation and its data, including later replies, decisions, receipts and pending effects. Restore the recorded 0.4.91 Worker only with its matching earlier backup in isolation, with delivery off. In 0.4.91 a reviewed run restored under a different ID could send a customer notice again, and notice claims were not bound to the approval's reservation. Keep the newer pair intact for a forward return. Reconcile uncertain deliveries before resuming. Never requeue notices, recreate authorization, move a debit or retry an uncertain attempt as part of a return.
+Pause and drain again. Reject or let expire any pending reply or article approval first: 0.4.92 refuses these calls under a reviewed Business policy, so an approval given after the return sends nothing. Preserve the complete current installation and its data, including later replies, decisions, receipts and pending effects. Restore the recorded 0.4.92 Worker only with its matching earlier backup in isolation, with delivery off. Keep the newer pair intact for a forward return. Reconcile uncertain deliveries before resuming. Never resend a reply or republish an article as part of a return.

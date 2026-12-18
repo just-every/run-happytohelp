@@ -15,6 +15,18 @@ export interface V2Grant {
 }
 const update='happytohelp.conversations.update'
 const draft='happytohelp.conversations.draft'
+// A customer reply or public article is one customer-send surface per tool.
+const customerSurfaces:Record<string,string>={
+ 'happytohelp.conversations.reply':'happytohelp.conversations.reply.customer',
+ 'happytohelp.articles.publish':'happytohelp.articles.publish.public',
+}
+export const customerSurface=(tool:string)=>Object.hasOwn(customerSurfaces,tool)?customerSurfaces[tool]:undefined
+// The surface this grant may use. A customer delivery is only ever bound to an approved plan.
+function grantSurface(tool:string,fingerprint?:string){
+ if(tool===draft)return fingerprint===undefined?draft+'.create':undefined
+ if(tool===update)return update+(fingerprint?'.workflow-customer':'.internal')
+ return fingerprint===undefined?undefined:customerSurface(tool)
+}
 const refuse=():never=>{throw new ToolRefusal('effect_authority_unavailable')}
 const emailDigest=(email:string)=>hashToken(email.trim().toLowerCase())
 export async function captureGrant(env:Env,ctx:ToolContext,tool:string,ticket:string){
@@ -46,13 +58,14 @@ async function currentEnvelope(env:Env){
 // Return an executable SQL fence for the native mutation or final recipient
 // claim. Everything read in JS is pinned in the statement that consumes it.
 export async function grantGuard(env:Env,g:V2Grant,fingerprint?:string):Promise<SqlGuard>{
- if(!g||![update,draft].includes(g.tool)||!Number.isSafeInteger(g.expires)||g.expires<=Date.now()/1000)return refuse()
+ const surface=g&&grantSurface(g.tool,fingerprint)
+ if(!g||!surface||!Number.isSafeInteger(g.expires)||g.expires<=Date.now()/1000)return refuse()
  const envelope=await currentEnvelope(env),policy=envelope.value
  const adoption=policy.effect_adoption
  if(g.predecessor&&(fingerprint||adoption?.predecessor?.document_sha256!==g.predecessor||
     adoption.predecessor.revoked?.agents?.includes(g.actor)||adoption.predecessor.revoked?.consents?.includes(g.consent)))return refuse()
  if(adoption?.owner!==g.owner||adoption.document_sha256!==g.policyDigest||!Array.isArray(adoption.surfaces)||
-    !adoption.surfaces.includes(g.tool===draft?draft+'.create':update+(fingerprint?'.workflow-customer':'.internal')))return refuse()
+    !adoption.surfaces.includes(surface))return refuse()
  if(policy.business!==g.business||policy.sub!==g.installation||policy.seq!==g.seq||policy.revision!==g.revision||
     await document_sha256(policy.document)!==g.policyDigest||policy.revoked?.agents?.includes(g.actor)||
     policy.revoked?.consents?.includes(g.consent))return refuse()
@@ -78,7 +91,6 @@ export async function grantGuard(env:Env,g:V2Grant,fingerprint?:string):Promise<
  // and bind the same withdrawal check to the final native recipient claim.
  if(!g.predecessor&&(g.receiver||policy.receiver_authority||receiverDeployment(env))){
   if(!g.receiver||!g.scopes||!policy.receiver_authority)return refuse()
-  const surface=g.tool===draft?draft+'.create':update+(fingerprint?'.workflow-customer':'.internal')
   const enrolled=await receiverFence({seed:'happytohelp',db:env.DB,receiverQualification:receiverDeployment(env)},
    g.business,g.installation,g.receiver,g.scopes,policy.receiver_authority,g.ownerPerson,surface,
    fingerprint?['own-tool-work','customer-send']:['own-tool-work'])
@@ -87,7 +99,7 @@ export async function grantGuard(env:Env,g:V2Grant,fingerprint?:string):Promise<
   guard.params.push(...enrolled.values)
  }
  if(fingerprint!==undefined){
-  if(!/^[a-f0-9]{64}$/.test(fingerprint)||g.tool!==update)return refuse()
+  if(!/^[a-f0-9]{64}$/.test(fingerprint))return refuse()
   guard.sql+=` AND EXISTS(SELECT 1 FROM agent_door_approvals a JOIN json_each(a.approvals) mark
     WHERE a.state IN ('executing','executed') AND json_extract(a.saved,'$.decision_id')=?
     AND json_extract(a.saved,'$.tool')=? AND json_extract(a.saved,'$.revision')=?

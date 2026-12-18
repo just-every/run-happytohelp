@@ -9,7 +9,14 @@ import {workspaceFactorMetSql} from '../modules/identity/two-factor/workspace-po
 /** A server-only capability; no JSON/header/cookie can create this symbol. */
 export const nativeAgentAuthority=Symbol('native agent authority')
 export interface NativeAgentAuthority {
- [nativeAgentAuthority]:SqlGuard&{ctx:ToolContext;tool:string;projectId:string;operationId:string}
+ [nativeAgentAuthority]:SqlGuard&{ctx:ToolContext;tool:string;projectId:string;operationId:string
+  /** Reviewed effect predicates. Each runs as its own statement in the commit batch, within D1's per-statement limits. */
+  assertions?:SqlGuard[]}
+}
+/** A failed assertion aborts the whole batch with IMPORT_ATOMIC_GUARD. */
+export function authorityAssertions(env:Env,authority:NativeAgentAuthority){
+ return (authority[nativeAgentAuthority].assertions??[]).map(guard=>
+  env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT 0 WHERE NOT coalesce((${guard.sql}),0)`).bind(...guard.params))
 }
 export function agentOperation(env:Env,authority:NativeAgentAuthority,type:string,id:string,guard:{sql:string;params:unknown[]},nativeReceipt:Record<string,string|readonly string[]>={}){
  const {ctx,tool,operationId,projectId}=authority[nativeAgentAuthority]

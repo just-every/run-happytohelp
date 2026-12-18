@@ -123,7 +123,7 @@ export async function effectWorkflowFixture(packet, {enroll, legacy = false} = {
     }
     credential = packet ? packet.bearer : await signBearer(adoption)
     const legacyReceipt = continuity && await continuity.afterAdoption()
-    return {...fixture, adoption, continuity, legacyReceipt, scopedBearer:(scopes, receiver) => signBearer(adoption, scopes, receiver),
+    return {...fixture, adoption, continuity, legacyReceipt, scopedBearer:(scopes, receiver, receipt = adoption) => signBearer(receipt, scopes, receiver),
       refreshBearer:async receipt => { credential = await signBearer(receipt) }, deliveries, nativePage, ownerCookie, reviewerCookie, readTicket, emailTicket, staffTicket, publish, mcp, approver,
       checkNetwork:() => assert.ok(app.requests.every(r => r.url === 'https://api.resend.com/emails' ||
         r.url.startsWith('https://cloudflare-dns.com/dns-query?')), 'all network traffic went to expected local recorder handlers'),

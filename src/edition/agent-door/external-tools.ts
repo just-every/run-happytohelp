@@ -7,6 +7,7 @@ import {replyAction} from './reply'
 import {publicationAction} from './publication'
 import type {Permission} from '../../modules/access/catalogue'
 import {targetId} from './input'
+import {customerEffects,type CustomerDelivery} from './external-effects'
 export interface ExternalAction<State> {
  name:string
  title:string
@@ -26,6 +27,8 @@ export interface ExternalAction<State> {
   content:readonly string[]
   hasAttachments?:boolean
  }>
+ /** The /2 plan evidence of who receives what, from the same prepared snapshot the owner reviews. */
+ delivery(actor:Actor,state:State):CustomerDelivery
  execute(actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority,state:State):Promise<Record<string,unknown>>
 }
 
@@ -36,7 +39,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   return actorFor(env,ctx,action.permission)
  }
  const prepared=new WeakMap<Record<string,unknown>,Awaited<ReturnType<typeof action.prepare>>>()
- return {
+ const definition:ToolDefinition={
   name,scope:name,title:action.title,description:action.description,readOnly:false,
   inputSchema:{type:'object',properties:action.input,required:action.required,additionalProperties:false},
   outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output),'operation'],additionalProperties:false},
@@ -61,22 +64,29 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    if(!snapshot)throw new ToolRefusal('native_evidence_changed')
    return snapshot.summary
   },
-  async run(args,ctx){
-   const actor=await access(ctx),snapshot=prepared.get(args)
-   if(!snapshot)throw new ToolRefusal('native_evidence_changed')
-   const authority=await agentAuthority(env,actor,ctx,name,action.permission,'signed-business')
-   let result:Record<string,unknown>
-   try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){
-    const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
-    if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status])
-    throw error
-   }
-   const operation=authority[nativeAgentAuthority].operationId
-   const uri=`happytohelp://projects/${actor.projectId}/${action.kind}s/${args.id}`
-   ctx.emit(action.kind+'.changed',uri,{operation})
-   return {result:{...result,operation},resources:[{uri,name:action.kind==='conversation'?'Support ticket':'Help article'},
-    {uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
-  },
+  run:(args,ctx)=>run(args,ctx),
+  effectPolicy:customerEffects(env,name,name,access,(actor,args)=>{
+   const snapshot=prepared.get(args)
+   return snapshot&&action.delivery(actor,snapshot.state)
+  },run),
+ }
+ return definition
+ async function run(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:NativeAgentAuthority)=>void){
+  const actor=await access(ctx),snapshot=prepared.get(args)
+  if(!snapshot)throw new ToolRefusal('native_evidence_changed')
+  const authority=await agentAuthority(env,actor,ctx,name,action.permission,'signed-business')
+  bind?.(authority)
+  let result:Record<string,unknown>
+  try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){
+   const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
+   if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status])
+   throw error
+  }
+  const operation=authority[nativeAgentAuthority].operationId
+  const uri=`happytohelp://projects/${actor.projectId}/${action.kind}s/${args.id}`
+  ctx.emit(action.kind+'.changed',uri,{operation})
+  return {result:{...result,operation},resources:[{uri,name:action.kind==='conversation'?'Support ticket':'Help article'},
+   {uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
  }
 }
 

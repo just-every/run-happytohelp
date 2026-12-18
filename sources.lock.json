@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "de71257eee48a62cfb68bea6d92c76710103ecf38a93b69dc547799f46d6761a",
+      "sha256": "f11988bc508d6a2f6dced400ae317ab02713a2a42a3e9f22958e87a32a254486",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1897,7 +1897,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "b88395cfae75b871be5e742641289b3932ec81c9647d870449cd586ee0de61f2",
+      "sha256": "679761e6d0800e4bec61812368b8d9bd3b437c00a7ab96c20fd40361b1624a81",
       "executable": false
     },
     "LICENSE": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5fc4bcc45de840341f76765003df4b345b5b6d6a1ce17bcb92bd1d83cb8deadc",
+      "sha256": "a0bb9ac331d2c6564d8d562bf057ef822c61fcbcfd2f925b6c051aeca1fd0454",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "a6a4c7252fde072a010e87f16a6abe53c16b4b4987db5c65b0bcce704510bea6",
+      "sha256": "9fec629a69db803cf3d31c9bfdd27d1c871020e08ec37a71beefd1939049c481",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "a842dc2a518a995e5003ee3bb88f265af8e03672dd5d0745ebb5c0288e6c05b4",
+      "sha256": "c65e8e95551001352f6097c1de9ddbed297f8b0c775b140e94b4cecbbc997a07",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "5c99f411843bce652b97ededd4492976a76a7419bc8bcd44d0edbe72ed20693c",
+      "sha256": "4606299a3097496bfe5b95094dbee339f4747d9e5c0647685bf31e1e5c2fd520",
       "executable": false
     },
     "size-check.json": {
@@ -17353,7 +17353,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow.mjs": {
-      "sha256": "47006e4dc35e550bba1a94df256232cec4783f1dbde27e0c2c6eae500bb12b18",
+      "sha256": "e79ad1b307e2e155f296a75c7c4986c9032c238c90f2010b91afd1f9300b6864",
       "executable": false
     },
     "tests/helpers/agent-door/enrolled-workflow.mjs": {

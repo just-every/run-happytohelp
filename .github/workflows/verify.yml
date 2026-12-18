@@ -153,7 +153,7 @@ jobs:
     if: ${{ needs.plan.outputs.coverage == 'full' }}
     name: Verify / ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier != 'all' && 60 || 30 }}
+    timeout-minutes: ${{ (matrix.name == 'connections-and-computers' || matrix.name == 'support-and-recovery' || matrix.name == 'public-and-import-browser' && needs.plan.outputs.tier != 'all') && 60 || 30 }}
     env:
       CHECK_BROWSER: ${{ matrix.browser && 'true' || 'false' }}
       CHECK_NAME: ${{ matrix.name }}

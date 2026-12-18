@@ -59,11 +59,13 @@ export async function customerSendJourney() {
     await f.settleEvents()
     assert.equal(deliveries.length, 0)
 
-    // First reply: held for the owner, nothing sent or written.
+    // First reply: held for the owner, nothing sent or written. The ask says his yes covers replies from now on.
     const words = 'Your order ships on Monday.'
     const firstArgs = await replyArgs(first, words)
     const beforeMessages = await messages(first.id)
     const firstAsk = await ask(replyTool, firstArgs, words, [first.from])
+    const askPage = await (await app.request(firstAsk.path.replace('/api', ''), {headers:{Cookie:f.ownerCookie}, raw:true})).text()
+    assert.ok(askPage.includes('data-approval-standing') && askPage.includes('send replies to customers from now on'), 'the first ask says what his yes means')
     await settle()
     assert.equal(sent(words).length, 0, 'nothing reaches the customer before the yes')
     assert.equal(await messages(first.id), beforeMessages)
@@ -77,21 +79,64 @@ export async function customerSendJourney() {
     assert.ok(replayed.structuredContent.message.id)
     await settle()
     assert.equal(sent(words).length, 1, 'the approved reply sends once')
+    const standing = async surface => (await app.first(`SELECT id FROM agent_door_standing_approvals WHERE surface=? AND revoked_at IS NULL`, surface))?.id
+    const replies = await standing(replyTool + '.customer')
+    assert.ok(replies, 'his yes stands for replies to customers')
 
-    // Second reply of the same kind: Base decides each call against the policy, so it asks again.
+    // Second reply of the same kind: it sends once under his standing yes, with no new ask.
     const againWords = 'Your refund is on its way.'
-    const againAsk = await ask(replyTool, await replyArgs(second, againWords), againWords, [second.from])
-    assert.notEqual(againAsk.id, firstAsk.id)
-    assert.equal((await answer(againAsk, 'reject')).data.approval.state, 'rejected')
+    const againArgs = await replyArgs(second, againWords)
+    const before = await pending()
+    const again = resultOf(await call(replyTool, againArgs))
+    assert.equal(again.isError, false, JSON.stringify(again))
+    assert.equal(again._meta['com.runeditrun/receipt'].standing_approval, replies)
+    assert.equal(await pending(), before, 'no new ask')
+    resultOf(await call(replyTool, againArgs))
     await settle()
-    assert.equal(sent(againWords).length, 0, 'a rejected reply is never sent')
+    assert.equal(sent(againWords).length, 1, 'the second reply sends once')
+    assert.deepEqual(sent(againWords)[0].to, [second.from])
 
-    // Publication: held, then public once.
+    // Publication is its own kind: it still asks, then his yes covers articles.
     const page = await article('shipping-dates')
     const pageAsk = await ask(publishTool, page.args, page.content)
     assert.equal((await publicPage(page.slug)).status, 404)
     assert.equal((await answer(pageAsk)).data.approval?.state, 'executed')
     assert.equal((await publicPage(page.slug)).status, 200)
+    assert.ok(await standing(publishTool + '.public'))
+
+    // Stop holds every send while his standing yes stays for when he resumes.
+    const pausedWords = 'We will write again after the pause.'
+    const pausedBearer = await f.scopedBearer(scopes, undefined, await f.setEffectPaused(true))
+    const whileStopped = await f.mcp(replyTool, await replyArgs(second, pausedWords), pausedBearer)
+    await settle()
+    assert.equal(sent(pausedWords).length, 0)
+    bearer = await f.scopedBearer(scopes, undefined, await f.setEffectPaused(false))
+    assert.equal(await standing(replyTool + '.customer'), replies)
+
+    // Take-back racing a send: the message commit asserts the standing yes, so nothing is half-sent.
+    const racedWords = 'This reply loses the race with the take-back.'
+    const raced = await f.mcp(replyTool, await replyArgs(second, racedWords), bearer, {
+      'x-test-statement':'INSERT INTO messages',
+      'x-test-before-statement':`UPDATE agent_door_standing_approvals SET revoked_at='2026-12-18T00:00:00.000Z',revoked_by='race' WHERE id='${replies}'`,
+    })
+    await settle()
+    assert.equal(sent(racedWords).length, 0, 'a take-back during the send refuses the whole send')
+    assert.equal(await standing(replyTool + '.customer'), undefined)
+
+    // After the take-back, replies ask again; a rejected one is never sent.
+    const thirdWords = 'Your replacement is on its way.'
+    const thirdAsk = await ask(replyTool, await replyArgs(second, thirdWords), thirdWords, [second.from])
+    assert.equal((await answer(thirdAsk, 'reject')).data.approval.state, 'rejected')
+    await settle()
+    assert.equal(sent(thirdWords).length, 0, 'a rejected reply is never sent')
+
+    // Take-back is one act on the owner's own page for the article kind too.
+    const articles = await standing(publishTool + '.public')
+    const takeBack = await nativePage('/agents/api/standing/' + articles + '/take-back', {})
+    assert.ok(takeBack.data.standing.revoked_at, JSON.stringify(takeBack.data))
+    const nextPage = await article('returns')
+    await ask(publishTool, nextPage.args, nextPage.content)
+    assert.equal((await publicPage(nextPage.slug)).status, 404)
 
     // Stop after the ask and before the yes: the yes cannot send, and a paused policy holds every effect.
     const stoppedWords = 'We have paused your account.'
@@ -114,6 +159,11 @@ export async function customerSendJourney() {
     assert.deepEqual(unreviewed.door.effects.surfaces, [])
     bearer = await f.scopedBearer(scopes, undefined, unreviewed)
     const blockedReply = await call(replyTool, await replyArgs(stopped, stoppedWords))
+    // A company policy that caps customer sends keeps its cap: it is not the reviewed document, so nothing is sent at all.
+    const capped = await f.advanceRevision({...document, rules:document.rules.map(rule => rule.class === 'customer-send' ? {...rule, max_per_day:20} : rule)})
+    assert.deepEqual(capped.door.effects.surfaces, [])
+    bearer = await f.scopedBearer(scopes, undefined, capped)
+    const cappedReply = await call(replyTool, await replyArgs(stopped, stoppedWords))
 
     // Back on the reviewed document, a revoked consent ends the bearer.
     const restored = await f.advanceRevision(document)
@@ -123,16 +173,21 @@ export async function customerSendJourney() {
     const revokedReply = await call(replyTool, await replyArgs(stopped, stoppedWords))
     await settle()
     assert.equal(sent(stoppedWords).length, 0)
-    assert.equal(deliveries.length, 1, 'one approved reply is the only customer email')
+    assert.equal(deliveries.length, 2, 'the approved reply and the standing reply are the only customer emails')
     f.checkNetwork()
 
     Object.assign(receipt, {reviewedDigest:reviewed.document_sha256, firstAsk:{measure:firstAsk.measure, recipients:[first.from]},
-      firstSent:1, secondReplyAskedAgain:againAsk.id !== firstAsk.id, rejectedSent:0, publication:{heldStatus:404, approvedStatus:200},
+      firstSent:1, secondReplySentUnderStanding:sent(againWords).length, secondReplyNewAsk:false, standingReceipt:again._meta['com.runeditrun/receipt'].standing_approval === replies,
+      whileStopped:errorCode(whileStopped), racedTakeBack:errorCode(raced), afterTakeBackAsked:!!thirdAsk.id, rejectedSent:0,
+      publication:{heldStatus:404, approvedStatus:200, afterTakeBackHeld:404},
       stopBeforeYes:late.data.approval?.state ?? late.status, whilePaused:errorCode(whilePaused),
-      unreviewedPolicy:errorCode(blockedReply), revokedConsent:[revokedReply.status, errorCode(revokedReply)], customerEmails:deliveries.length})
+      unreviewedPolicy:errorCode(blockedReply), cappedPolicy:errorCode(cappedReply), revokedConsent:[revokedReply.status, errorCode(revokedReply)], customerEmails:deliveries.length})
     console.log('HTH_CUSTOMER_SEND_RECEIPT ' + JSON.stringify(receipt))
     assert.equal(errorCode(whilePaused), 'effect_principal_unavailable')
     assert.equal(errorCode(blockedReply), 'effect_principal_unavailable')
+    assert.equal(errorCode(cappedReply), 'effect_principal_unavailable')
+    assert.equal(errorCode(whileStopped), 'effect_principal_unavailable')
+    assert.equal(errorCode(raced), 'standing_approval_withdrawn')
     assert.equal(revokedReply.status, 401)
   } finally {
     await app.close()

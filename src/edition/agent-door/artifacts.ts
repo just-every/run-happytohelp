@@ -50,6 +50,7 @@ const decisions=`SELECT decision_id FROM agent_door_calls WHERE ${calls}
   WHERE type='object' AND json_type(value,'$.draftDecisionId')='text'`
 const match=(sql:string)=>({sql,params:['values']})
 const shared:AgentArtifactMap['artifacts']=[
+ {table:'agent_door_standing_approvals',columns:['id','business','installation','owner','native_owner','surface','rule','classes','granted_at','granted_by_approval','revoked_at','revoked_by'],unrelated:'The owner\'s standing approvals of a kind of customer send and their take-backs. No customer record; installation-private, never portable.'},
  {table:'agent_door_receiver_qualifications',columns:['id','business_id','installation_id','seed','scope','statement_json','withdrawn_at'],unrelated:'Immutable installation deployment qualifications and withdrawals.'},
  {table:'agent_door_effect_head',columns:['id','business','installation','seq','revision','authority','iat'],unrelated:'Signed installation policy continuity. Contains no customer record and must survive native subject retirement.'},
  {table:'agent_door_owner_sponsors',columns:['challenge','business','owner_id','native_owner_id','email','issuer','installation','origin','key_ring','door_key','binding_kid','revision_kid','seq','revision','revision_signature','bound_at','ended','ended_at'],unrelated:'Installation owner custody. Customer erasure leaves it intact and native member erasure retires by native owner id.'},

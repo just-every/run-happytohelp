@@ -67,7 +67,7 @@ export async function currentNativeRecord(rt: Runtime, record: NonNullable<Await
 }
 
 export function nativeProjection(record: NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>, observation: {
-  nativeOwner: string; effect: string; now: number; lease: number; actBy: number; ownerResponse: boolean
+  nativeOwner: string; effect: string; now: number; lease: number; actBy: number; ownerResponse: boolean; manager: boolean
 }) {
   const {id, saved, grant, named, rule, state} = record
   const {nativeOwner, effect, now, lease, actBy, ownerResponse} = observation
@@ -82,5 +82,7 @@ export function nativeProjection(record: NonNullable<Awaited<ReturnType<typeof n
     grant_expires_at:iso(grant.expires*1000), lease_expires_at:iso(lease),
     approval_expires_at:saved.expires_at, act_by:iso(actBy),
     ...(ownerResponse ? {owner_authority:'native_owner'} : {}),
+    // A first ask of a kind: the signed read attests it; the manager's own read carries the words Platform quotes.
+    ...(saved.standing ? observation.manager ? {summary:saved.summary} : {standing:true} : {}),
   }
 }

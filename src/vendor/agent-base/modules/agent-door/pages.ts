@@ -1,6 +1,7 @@
 import { pendingRetirement } from './retired-refs.ts'
 import { retirementNotice } from './page-words.ts'
 import type { AuditRow } from './audit.ts'
+import { standingDoor } from './standing-wire.ts'
 import { approvalDoor, type approvalView } from './approvals.ts'
 import { businessRole, matchingRefs } from './people.ts'
 import { policyState, publicState, unanswered, declaredClasses, setupUrl } from './policy-store.ts'
@@ -153,6 +154,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   if (canAudit && await pendingRetirement(rt.options.db, state.document)) content += `<p data-policy-retirement>${escape(retirementNotice)} <a href="${escape(rt.options.trust ? setupUrl(rt, state) : '#policy-title')}">${rt.options.trust ? 'Manage policy in Business' : 'Edit policy'}</a></p>`
   if (!complete) content += policy
   content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
+  content += await standingList(rt, request, person)
   if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
   if (counts) content += countTable(counts.results, weekStart)
   if (role === 'owner' && rt.options.installer) content += grantList(await installerGrants(rt))
@@ -181,6 +183,7 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   let content = `<h1>${escape(name)}</h1><p class="lead">${escape(attribution(approval))}</p><section aria-label="Request"><p class="state" data-approval-state="${escape(approval.state)}"${approval.code ? ` data-approval-code="${escape(approval.code)}"` : ''}><strong>${escape(approvalStatus(approval.state, approval.code, waiting, eligible.length > 0))}</strong>${approval.state === 'pending' ? ` · expires ${time(approval.expires_at)}` : ''}</p>`
   if (marks.length) content += `<p class="meta">Approved by ${marks.map(mark => `${escape(mark.name ?? 'a person')}, ${time(mark.at)}`).join('; ')}</p>`
   content += actionSummary(approval.summary)
+  if (approval.standing?.words && approval.state === 'pending') content += `<p data-approval-standing>${escape(approval.standing.words)}</p>`
   if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
   content += `<details><summary>Details</summary><dl class="fields"><div><dt>Policy</dt><dd>${rules.length ? escape(rules.join('; ')) : 'No rule was recorded.'}</dd></div><div><dt>Who decides</dt><dd>${escape(await approverNames(rt, approval.approvers))}</dd></div><div><dt>Policy version</dt><dd>${escape(approval.revision ?? 'Not set')}</dd></div><div class="id"><dt>Action</dt><dd>${escape(approval.tool)}</dd></div></dl></details></section>`
   return shell(rt, name, content + zone)
@@ -195,11 +198,35 @@ export async function agentPage(rt: Runtime, request: Request, person: Person | 
   let response: Response
   if (path === '/agents' || path === '/agents/') response = await dashboard(rt, read, person)
   else {
+    const standing = /^\/agents\/standing\/([^/]+)\/?$/.exec(path)
     const match = /^\/agents\/approvals\/([^/]+)\/?$/.exec(path)
+    if (standing) return headless(request, await standingPage(rt, read, person, standing[1]!))
     if (!match) return shell(rt, 'Agents', '<h1>Not found</h1><a href="/agents">Open Agents</a>', 404)
     let id: string
     try { id = decodeURIComponent(match[1]) } catch { return shell(rt, 'Approval', '<h1>Not found</h1><p>This approval link is broken.</p><a href="/agents">Open Agents</a>', 400) }
     response = await approvalPage(rt, read, person, id)
   }
-  return request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response
+  return headless(request, response)
+}
+const headless = (request: Request, response: Response) => request.method === 'HEAD' ? new Response(null, { status: response.status, headers: response.headers }) : response
+
+async function standingList(rt: Runtime, request: Request, person: Person) {
+  const response = await standingDoor(rt, request, person)
+  if (!response.ok) return ''
+  const rows = ((await response.json()) as { standing: Array<{ id: string; surface: string; tool: string | null; granted_at: string; revoked_at: string | null }> }).standing.filter(row => !row.revoked_at)
+  return rows.length ? `<section aria-labelledby="standing-title"><h2 id="standing-title">Standing approvals</h2><ul class="stack">${rows.map(row => `<li><a class="row-title" href="/agents/standing/${segment(row.id)}" data-standing-id="${escape(row.id)}">${escape(row.tool ? actionName(rt, row.tool) : row.surface)}</a><p class="meta">since ${time(row.granted_at)}</p></li>`).join('')}</ul></section>` : ''
+}
+
+/** One standing approval for its native owner: what it lets the manager send, since when, and one Take back. */
+async function standingPage(rt: Runtime, request: Request, person: Person, segmentId: string): Promise<Response> {
+  let id: string
+  try { id = decodeURIComponent(segmentId) } catch { return shell(rt, 'Standing approval', '<h1>Not found</h1><a href="/agents">Open Agents</a>', 400) }
+  const response = await standingDoor(rt, request, person, id)
+  if (!response.ok) return shell(rt, 'Standing approval', '<h1>Not found</h1><p>It does not exist, or it is not yours to see.</p><a href="/agents">Open Agents</a>', 404)
+  const { standing } = await response.json() as { standing: { surface: string; tool: string | null; words: string | null; granted_at: string; granted_by_approval: string; revoked_at: string | null; in_force: boolean } }
+  const name = standing.tool ? actionName(rt, standing.tool) : standing.surface
+  let content = `<h1>${escape(name)}</h1><section aria-label="Standing approval"><p class="state" data-standing-state="${standing.revoked_at ? 'taken-back' : standing.in_force ? 'in-force' : 'not-in-use'}"><strong>${standing.revoked_at ? `Taken back ${time(standing.revoked_at)}` : standing.in_force ? 'Your manager can do this without asking you.' : 'Not in use while agents are paused or your policy asks each time.'}</strong></p>`
+  content += `<p class="meta">Since your yes ${time(standing.granted_at)} · <a href="/agents/approvals/${segment(standing.granted_by_approval)}">first request</a></p>`
+  if (!standing.revoked_at) content += `<div class="actions">${action(`/agents/api/standing/${encodeURIComponent(id)}/take-back`, 'Take back', 'data-standing-action="take-back"')}</div>`
+  return shell(rt, name, content + '</section>' + zone)
 }

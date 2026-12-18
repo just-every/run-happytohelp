@@ -154,6 +154,6 @@ test('an import-off installation binds its attested owner for signed support rea
 
 test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
 
-test('a signed Business reply or publication waits for the owner and sends once', customerSendJourney)
+test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', customerSendJourney)
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

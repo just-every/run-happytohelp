@@ -16,7 +16,13 @@
         "sourceSha256": "e4a986e28b8ee5adad1cf2406680a57661326e076887610c8d174e0dabcd41e0",
         "validation": "synthetic-only",
         "realExport": "not-supplied"
-      }
+      },
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file",
+        "address"
+      ],
+      "export": "Open Move in and either choose Connect Zendesk (give your Zendesk address, the first part of acme.zendesk.com, and the OAuth client Identifier from Admin Center; HappyToHelp reads the account with read access) or upload the Zendesk Admin Center JSON export ZIP or packed offline files. CSV and XML exports are not accepted."
     },
     {
       "incumbent": "HappyToHelp",
@@ -26,6 +32,42 @@
         "file"
       ],
       "export": "Choose the chunked export folder produced by scripts/export-legacy.mjs, including manifest.json, row chunks, context parts and attachment files. AI usage history is excluded by default."
+    },
+    {
+      "incumbent": "Help Scout",
+      "product": "HappyToHelp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file"
+      ],
+      "export": "Run the Help Scout capture script shown on Move in on your own computer (Help Scout App ID, App Secret and mailbox number; it needs curl and jq) to write helpscout-move-in-N.jsonl files, or upload Help Scout JSON API responses as a ZIP. Each upload is at most 2 MiB."
+    },
+    {
+      "incumbent": "Freshdesk",
+      "product": "HappyToHelp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file"
+      ],
+      "export": "Run the Freshdesk capture script shown on Move in on your own computer (your Freshdesk address and an API key) to write ticket batches, then upload the files. Each upload is at most 2 MiB; split larger accounts into complete batches."
+    },
+    {
+      "incumbent": "Intercom",
+      "product": "HappyToHelp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file"
+      ],
+      "export": "Run the Intercom capture script shown on Move in on your own computer (an Intercom access token; it needs curl and jq) to write intercom-move-in-N.jsonl files, or upload a saved Intercom export ZIP with its contacts. Intercom messages carry no attachment bytes yet."
+    },
+    {
+      "incumbent": "HappyToHelp (legacy widget)",
+      "product": "HappyToHelp",
+      "moveIn": "/app/move-in",
+      "accepts": [
+        "file"
+      ],
+      "export": "Choose Legacy HappyToHelp in Move in and upload the export folder produced by scripts/export-legacy.mjs, including manifest.json, row chunks, context parts and attachment files. AI usage history is excluded by default."
     }
   ]
 }

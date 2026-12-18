@@ -81,7 +81,7 @@ export async function effectWorkflowJourney() {
         // this email, directly before its final authority check at the recorder.
         const contact = (await f.native('/api/conversations/' + ticket.id)).contact_id
         const quoted = String(contact).replaceAll("'", "''")
-        schedulerHeaders = {'x-test-statement':"UPDATE email_deliveries SET updated_at=.+state='sending'",
+        schedulerHeaders = {'x-test-statement':"UPDATE email_deliveries SET state='uncertain',error='Delivery outcome unknown'",
           'x-test-before-statement':`UPDATE contacts SET metadata_json=json_set(metadata_json,'$.provided_email','race@requester.example.test','$.provided_email_source','operator') WHERE id='${quoted}'`}
       }
       if (label === 'recipient') await f.changeRecipient(ticket.id)

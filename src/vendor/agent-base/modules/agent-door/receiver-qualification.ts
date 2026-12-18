@@ -40,7 +40,9 @@ const surfaceId = (value: unknown): value is string => typeof value === 'string'
 const unique = (values: readonly unknown[]) => new Set(values).size === values.length
 const epoch = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 const recognizableClass = (value: unknown): value is ClassId => isClass(value,CATALOGUE_V2)
-const autonomousClass = (value: unknown): value is ClassId => value === 'own-tool-work' || value === 'incumbent-read'
+// A claim may also name customer-send: the enrolled statement must list it for the surface, and the adopted
+// document still decides each plan, so naming it never relaxes the owner's own rule for that class.
+const claimClass = (value: unknown): value is ClassId => value === 'own-tool-work' || value === 'incumbent-read' || value === 'customer-send'
 
 export function parseReceiverAuthority(value: unknown): ReceiverAuthority | null {
   if (!record(value) || !closed(value,['epoch','bindings']) || !epoch(value.epoch) || !Array.isArray(value.bindings) ||
@@ -63,7 +65,7 @@ function validIdentity(value: Record<string, unknown>) {
 /** Call only for a supplied claim. A malformed claim must never acquire legacy authority. */
 export function parseReceiverClaim(value: unknown): ReceiverClaim | null {
   if (!record(value) || !closed(value,[...identity,'binding_epoch','effects']) || !validIdentity(value) ||
-      !epoch(value.binding_epoch) || !effects(value.effects,autonomousClass)) return null
+      !epoch(value.binding_epoch) || !effects(value.effects,claimClass)) return null
   const claim = value as unknown as ReceiverClaim
   return Object.freeze({...claim,effects:Object.freeze(claim.effects.map(effect =>
     Object.freeze({surface:effect.surface,classes:Object.freeze([...effect.classes])})))})

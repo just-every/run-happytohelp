@@ -1609,11 +1609,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "ae94319135192d7f8c67ea430c2c285e9d7fa4e4a52cc3685425e0965ec9a855",
+      "sha256": "aa7eae77cebe222b2df1e84f6025b53dfc02aa51da732d3c7569bfd541b7d057",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "feb9256b33966677bc6fb8593340ebc00143147a43b039cbe32927f44bbefd6a",
+      "sha256": "368512671b6d0fe39dde6d49f375a1ed2c505f0a9a95836d6029a1bcb5ede051",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3045,7 +3045,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5701b6a384331bdbc10af03cb98655a2771746aeb014f488fd978ca97b147333",
+      "sha256": "bd5db7006134ed39997acafef3db605c6989e2eb5b55bc4b7d9fe1c7a0f67043",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3129,11 +3129,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "65bb6877231e6d888bd343e0e7f38c73a5a8baf6e840b33e4f6092d7463015d7",
+      "sha256": "7fdfcfeb54c6b6ecf87c2b4b9dc120e0ced61c4beb9de99e0a5edff2c9d6a45d",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "4a4ed2209be4ba49fe5d52644a055839ee8c14097fc118e56ecac7ac5ef1b6ca",
+      "sha256": "48b352dfd19541af313e4dcf2c11fdb00dd05124f9bc9344487a6b2461358fff",
       "executable": false
     },
     "rer-project.json": {
@@ -4493,7 +4493,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "846af9b5c64a4d0af7fc9a933c072001de880cc141fff858640db9fd1d52894a",
+      "sha256": "8d02f8da1ddf5186d1763d41da0a7d00f23e4ea941b5ff275570ebf29e34adf8",
       "executable": false
     },
     "size-check.json": {
@@ -4737,7 +4737,7 @@
       "executable": false
     },
     "src/edition/agent-door/index.ts": {
-      "sha256": "e25ac662c0f6f9a215ca17f395a7426f14942ecf392993f0acfbc1e87f89fd0b",
+      "sha256": "0f6f34e27a186556acb70fd452f8285c5a51a71d789a2b99c632699ac31639a4",
       "executable": false
     },
     "src/edition/agent-door/input.ts": {
@@ -15637,7 +15637,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/receiver-qualification.ts": {
-      "sha256": "dd84abe76a94ef505bfcffefa970c2a7dbfc39d30e12f267caa31754f7b7b1b1",
+      "sha256": "1f696ed74d80763d739fc5ac17670ee5117c22df542599637e46334fd14cefdd",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/registry.ts": {
@@ -17365,7 +17365,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/enrolled-workflow.mjs": {
-      "sha256": "3d38ed737d187c3f4bd289784e1742d1eec5f2e5e7bcef998a46b967150a43ca",
+      "sha256": "523f47ae16585f39f51c740fc010006b1b565f23c8ecb2e2e6c8f414716302f6",
       "executable": false
     },
     "tests/helpers/agent-door/external-actions.mjs": {

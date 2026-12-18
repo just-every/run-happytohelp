@@ -27,7 +27,7 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
  if(installerIdentity)people.person=id=>installerPerson(env,id)
  return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
   requireLocalPolicy:true,receiverQualification:receiverDeployment(env),
-  nativeApprovalRead:['happytohelp.conversations.update'],
+  nativeApprovalRead:['happytohelp.conversations.update','happytohelp.conversations.reply','happytohelp.articles.publish'],
   effectAuthority:(business,installation)=>effectOwner(env,business,installation),
   ...(env.RER_DEMO==='1'?{}:{installer:happyInstaller(env),ownerSponsor:{
    status:request=>ownerClaimStatus(request,env),

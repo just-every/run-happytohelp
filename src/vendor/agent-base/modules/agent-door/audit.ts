@@ -22,7 +22,7 @@ export interface AuditRow {
   resources?: string[]; resource_count?: number
   classification_refusal?: string
 }
-export interface Evidence { reviewSummary?: ApprovalDisplaySummary; seed?: string; effect?: import('./effect-types.ts').EffectBinding; company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
+export interface Evidence { standing?: string; reviewSummary?: ApprovalDisplaySummary; seed?: string; effect?: import('./effect-types.ts').EffectBinding; company_policy?: CompanyPolicyDecision; document: PolicyDocument; usage: Record<string, number>; classes: ClassAndFacts[]; result: string; rules: unknown }
 /** Rules scope to the seed's catalogue listing identity. A rule naming the tool
  * namespace was written for this same seed, so it keeps its scope. */
 export const policySeed = (rt: Runtime) => rt.options.policySeed ?? rt.options.seed

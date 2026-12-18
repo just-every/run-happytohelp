@@ -60,5 +60,5 @@ export async function readNativeApproval(rt: Runtime, lookup: NativeLookup) {
   if (!await currentNativeRecord(rt,record,state.expires,guard)) return null
   const now = rt.now()
   if (!Number.isFinite(actBy) || now >= actBy || 'principal' in lookup && now >= grant.expires*1000) return null
-  return nativeProjection(record,{nativeOwner:owner.id,effect:bound.fingerprint,now,lease:state.expires,actBy,ownerResponse:!!continuation})
+  return nativeProjection(record,{nativeOwner:owner.id,effect:bound.fingerprint,now,lease:state.expires,actBy,ownerResponse:!!continuation,manager:'principal' in lookup})
 }

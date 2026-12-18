@@ -13,6 +13,7 @@ import { json } from './errors.ts'
 import { BEARER_MAX_LIFETIME_SECONDS } from './credentials.ts'
 import { relayDecisions } from './relay.ts'
 import { NATIVE_APPROVAL_READ_PATH, relayNativeApproval } from './native-approval-wire.ts'
+import { STANDING_READ_PATH, relayStanding } from './standing-wire.ts'
 import { advertiseOwnerBinding, bindOwner, OWNER_SPONSOR_BINDING_PATH } from './bind-owner.ts'
 import { policyAdoptedData } from './policy-event.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
@@ -52,6 +53,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       if (['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp'].includes(path)) return json({ resource: `${options.origin}/mcp`, authorization_servers: options.trust ? [options.trust.issuer] : [], scopes_supported: [...new Set([...rt.tools.filter(tool => tool.exposure !== 'invoke').map(tool => tool.scope), ...(offers(options.capabilities, 'resources') ? options.resources?.flatMap(resource => resource.scope ? [resource.scope] : []) ?? [] : [])])].sort(), bearer_methods_supported: ['header'], ...(options.trust ? { bearer_max_lifetime_seconds: BEARER_MAX_LIFETIME_SECONDS } : {}) })
       if (path === '/api/rer/agent-decisions') return relayDecisions(rt, request)
       if (path === NATIVE_APPROVAL_READ_PATH) return relayNativeApproval(rt, request)
+      if (path === STANDING_READ_PATH) return relayStanding(rt, request)
       if (path === OWNER_SPONSOR_BINDING_PATH) return bindOwner(rt, request)
       if (path === INSTALLER_GRANT_PATH) return issueInstallerGrant(rt, request)
       if (path === '/api/rer/agent-policy') {
@@ -65,7 +67,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       }
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
-      if (path === '/agents' || /^\/agents\/approvals\/[^/]+$/.test(path)) {
+      if (path === '/agents' || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
         return (options.presentPage ?? agentPage)(rt, request, person?.active ? person : null)

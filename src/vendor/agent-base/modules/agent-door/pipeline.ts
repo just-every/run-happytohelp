@@ -15,6 +15,7 @@ import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
 import { openApproval, approvalReplay } from './approvals.ts'
+import { activeStanding, standingGuard, standingKind } from './standing.ts'
 import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
 import { acquireDecision, releaseDecision, startExecution, startPending } from './counting.ts'
@@ -292,12 +293,35 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (!dispatch || !fence) return refuse('approval_evidence_changed')
       fence = {sql:'('+fence.sql+') AND ('+dispatch.sql+')',values:[...fence.values,...dispatch.values]}
     }
-    if (decision.result === 'approval' && !dispatch) {
+    // His standing approval for this kind answers the per-call ask; a cap, review or company hold never reaches here.
+    const kind = decision.result === 'approval' && !dispatch && effect && fence
+      ? standingKind(tool, effect.surface, document, decision, state.effectAdoption?.owner, state.effectAdoption?.surfaces, company) : null
+    const standing = kind && effect?.nativeOwner ? await activeStanding(rt, kind, effect.grant.business, effect.grant.installation, effect.nativeOwner) : null
+    if (standing) {
+      const guard = standingGuard(standing)
+      evidence.standing = standing.id
+      if (!await startExecution(rt, row, principal, classes, state, evidence, claim,
+        { ...fence!, sql: '(' + fence!.sql + ') AND ' + guard.sql, values: [...fence!.values, ...guard.values] })) {
+        return refuse(await activeStanding(rt, kind!, standing.business, standing.installation, standing.native_owner) ? 'decision_busy' : 'standing_approval_withdrawn')
+      }
+      owned = key !== null
+      await releaseDecision(rt, row.id); locked = false
+      effected = true
+      const run = await runTool(rt, tool, args, principal, result, door, approvers, row.id, effect, { ...guard, standing: standing.id })
+      result = run.result
+      if (result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: row.id, standing_approval: standing.id,
+        approved_by: [standing.native_owner], prepared_by: preparedBy(principal) }
+      else if (!await activeStanding(rt, kind!, standing.business, standing.installation, standing.native_owner)) result = { ...result, code: 'standing_approval_withdrawn' }
+      await saveCall(rt, principal, claimKey, result, recoverable)
+      const actor = { kind: 'agent' as const, ...preparedBy(principal) }
+      await appendEvents(rt, [...run.effects.map(item => ({ ...item, actor })), ...(result.outcome === 'done' ? [{ type: 'approval.standing',
+        uri: `${rt.options.origin}/agents/standing/${standing.id}`, actor, data: { decision_id: row.id, standing_approval: standing.id, surface: standing.surface } }] : [])], row.id)
+    } else if (decision.result === 'approval' && !dispatch) {
       if (!fence && !await startPending(rt, row, principal, evidence, claim)) return refuse('subject_erased')
       owned = !fence && key !== null
       result = await openApproval(rt, { decision_id: row.id, revision: state.revision, tool: name, args, digest: requestDigest, key, claimKey,
         classes, principal, summary: savedSummary, summary_sha256, approvers: decision.approvers!, expires_at: new Date(rt.now() + durationSeconds(decision.wait)! * 1000).toISOString(), door, evidence,
-        result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, fence ? {row,fence} : undefined)
+        ...(kind ? { standing: kind } : {}), result, ...(expected === undefined ? {} : { expected_revision: expected as string | number }) }, fence ? {row,fence} : undefined)
       if (result.outcome !== 'pending') return { result }
       effected = true
       if (!fence) await saveCall(rt, principal, claimKey, result)

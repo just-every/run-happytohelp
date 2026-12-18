@@ -15,7 +15,7 @@ import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
 import { openApproval, approvalReplay } from './approvals.ts'
-import { activeStanding, standingGuard, standingKind } from './standing.ts'
+import { activeStanding, callKind, firstSendFingerprint, holdDecision, standingApplies, standingGuard, standingOwner, STANDING_RULE, type StandingKind, type StandingRow } from './standing.ts'
 import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
 import { acquireDecision, releaseDecision, startExecution, startPending } from './counting.ts'
@@ -250,6 +250,22 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       evidence.company_policy = company; evidence.result = decision.result
       if (company.decision === 'deny') return refuse('company_policy_denied', { rule: company.rule, revision: company.revision })
     }
+    // Under the /1 policy companies run, a customer-reaching kind waits for the owner's first yes even where his policy lets the
+    // call run; his yes stands for the kind. A /2 document decides customer sends itself.
+    const surface = completed || !state.business || effect ? null : await callKind(rt, tool, args, ctx, classes)
+    let standing: StandingRow | null = null, kind: StandingKind | undefined
+    if (surface && standingApplies(tool, surface, document, decision, company)) {
+      standing = await activeStanding(rt, surface, state.business!, rt.options.trust!.installationId)
+      if (!standing) {
+        const owner = await standingOwner(rt, principal)
+        decision = holdDecision(decision, owner.ref)
+        meta.disposition = decision.result
+        meta.classes = decision.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts }))
+        evidence.result = decision.result; evidence.rules = decision.classes
+        kind = { surface, owner: owner.owner, rule: STANDING_RULE, classes: classes.map(item => item.class).sort(),
+          fingerprint: await firstSendFingerprint(name, args, classes, surface) }
+      }
+    }
     principal = await nativeProof(rt, tool, args, principal, proofReference)
     if (previous && cached) {
       // A newly required review or approval cannot be satisfied by an older receipt.
@@ -282,7 +298,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     const savedSummary = { ...await summary(tool, args, ctx, target), ...(company ? { company_policy: company } : {}) }
     if (recoverable && decision.result === 'review') evidence.reviewSummary = savedSummary
-    const summary_sha256 = await digest(effect ? {summary:savedSummary, effect:effect.fingerprint} : savedSummary)
+    const summary_sha256 = await digest(effect || kind ? {summary:savedSummary, effect:effect?.fingerprint ?? kind!.fingerprint} : savedSummary)
     recordDecision(row, meta)
     const claim = claimKey === null ? undefined : { key: claimKey, digest: requestDigest }
     if (principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent)) return refuse('consent_revoked')
@@ -293,25 +309,21 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (!dispatch || !fence) return refuse('approval_evidence_changed')
       fence = {sql:'('+fence.sql+') AND ('+dispatch.sql+')',values:[...fence.values,...dispatch.values]}
     }
-    // His standing approval for this kind answers the per-call ask; a cap, review or company hold never reaches here.
-    const kind = decision.result === 'approval' && !dispatch && effect && fence
-      ? standingKind(tool, effect.surface, document, decision, state.effectAdoption?.owner, state.effectAdoption?.surfaces, company) : null
-    const standing = kind && effect?.nativeOwner ? await activeStanding(rt, kind, effect.grant.business, effect.grant.installation, effect.nativeOwner) : null
+    // His standing approval for this kind answers the hold, asserted in the start and in the tool's own write.
     if (standing) {
-      const guard = standingGuard(standing)
+      const guard = standingGuard(standing), withdrawn = async () => !await activeStanding(rt, standing!.surface, standing!.business, standing!.installation)
       evidence.standing = standing.id
-      if (!await startExecution(rt, row, principal, classes, state, evidence, claim,
-        { ...fence!, sql: '(' + fence!.sql + ') AND ' + guard.sql, values: [...fence!.values, ...guard.values] })) {
-        return refuse(await activeStanding(rt, kind!, standing.business, standing.installation, standing.native_owner) ? 'decision_busy' : 'standing_approval_withdrawn')
+      if (!await startExecution(rt, row, principal, classes, state, evidence, claim, guard)) {
+        return refuse(await withdrawn() ? 'standing_approval_withdrawn' : 'decision_busy')
       }
       owned = key !== null
       await releaseDecision(rt, row.id); locked = false
       effected = true
-      const run = await runTool(rt, tool, args, principal, result, door, approvers, row.id, effect, { ...guard, standing: standing.id })
+      const run = await runTool(rt, tool, args, principal, result, door, approvers, row.id, undefined, undefined, undefined, guard)
       result = run.result
       if (result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: row.id, standing_approval: standing.id,
         approved_by: [standing.native_owner], prepared_by: preparedBy(principal) }
-      else if (!await activeStanding(rt, kind!, standing.business, standing.installation, standing.native_owner)) result = { ...result, code: 'standing_approval_withdrawn' }
+      else if (await withdrawn()) result = { ...result, code: 'standing_approval_withdrawn' }
       await saveCall(rt, principal, claimKey, result, recoverable)
       const actor = { kind: 'agent' as const, ...preparedBy(principal) }
       await appendEvents(rt, [...run.effects.map(item => ({ ...item, actor })), ...(result.outcome === 'done' ? [{ type: 'approval.standing',

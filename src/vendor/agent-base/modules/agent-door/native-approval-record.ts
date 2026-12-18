@@ -20,8 +20,8 @@ export async function nativeApprovalRecord(rt: Runtime, lookup: NativeLookup) {
     JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
     WHERE c.agent=? AND ${scoped ? 'c.key=?' : 'p.id=? AND a.id=?'}
     AND json_extract(p.saved,'$.decision_id')=a.id AND json_extract(a.row,'$.replay_of') IS NULL
-    AND json_type(a.evidence,'$.effect')='object'
-    AND json_extract(a.evidence,'$.effect')=json_extract(p.saved,'$.evidence.effect')
+    AND (json_type(a.evidence,'$.effect')='object' OR json_type(p.saved,'$.standing')='object')
+    AND json_extract(a.evidence,'$.effect') IS json_extract(p.saved,'$.evidence.effect')
     AND json_extract(a.row,'$.outcome')='pending' AND json_extract(a.row,'$.decision')='approval'
     AND json_extract(a.row,'$.tombstone') IS NULL AND json_extract(p.saved,'$.tombstone') IS NULL`)
     .bind(lookup.manager,...scoped ? [lookup.key] : [lookup.approval,lookup.decision]).first<RecordRow>()
@@ -47,6 +47,8 @@ export async function nativeApprovalRecord(rt: Runtime, lookup: NativeLookup) {
   return {id:row.id, version:row.version, state:row.state, saved, grant, rule:rules[0].rule, named}
 }
 
+export type NativeRecord = NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>
+
 /** Recheck the read against the same approval, audit and current policy lease at its last DB boundary. */
 export async function currentNativeRecord(rt: Runtime, record: NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>,
   lease: number, guard: {sql: string; values: Array<string | number | null>}) {
@@ -56,7 +58,7 @@ export async function currentNativeRecord(rt: Runtime, record: NonNullable<Await
     WHERE p.id=? AND p.version=? AND p.state=? AND json_extract(p.saved,'$.summary_sha256')=?
     AND json_extract(p.saved,'$.decision_id')=a.id AND json_extract(a.row,'$.approval.id')=p.id
     AND json_extract(a.row,'$.tombstone') IS NULL AND json_extract(p.saved,'$.tombstone') IS NULL
-    AND json_extract(a.evidence,'$.effect')=json_extract(p.saved,'$.evidence.effect')
+    AND json_extract(a.evidence,'$.effect') IS json_extract(p.saved,'$.evidence.effect')
     AND ds.local_paused=0 AND json_extract(ds.envelope,'$.paused')=0
     AND json_extract(ds.envelope,'$.exp')*1000=? AND json_extract(ds.envelope,'$.seq')=?
     AND agent.revoked=0 AND agent.sponsor=?

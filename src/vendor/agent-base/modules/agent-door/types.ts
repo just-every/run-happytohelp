@@ -48,6 +48,8 @@ export interface ToolContext {
   readonly approvers: readonly Readonly<{ id: string; name: string }>[]
   readonly now: () => number
   readonly emit: (type: string, uri: string, data?: Record<string, unknown>) => void
+  /** The owner's standing approval this call sends under. Native writes assert it in their own transaction. */
+  readonly standing?: Readonly<import('./effect-types.ts').EffectGuard & { standing: string }>
 }
 export interface NativeTarget { kind: string; id: string }
 export interface InvocationIdentity {
@@ -68,6 +70,12 @@ export interface UndoContext {
 }
 export interface ToolDefinition {
   effectPolicy?: import('./effect-types.ts').EffectPolicy
+  /**
+   * Customer-reaching kinds: the first call of a kind waits for the owner's yes on the exact words, even where his
+   * policy lets it run, and his yes stands for the kind until he takes it back. `words` is the sentence his first
+   * ask shows for each kind; `kind` names the kind this call sends, or null when it reaches no customer.
+   */
+  standing?: { words: Readonly<Record<string, string>>; kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null> }
   name: string; title: string; description: string; scope: string; readOnly: boolean
   /** Only invoke may call this tool; omitted keeps MCP discovery and calls. */
   exposure?: 'invoke'

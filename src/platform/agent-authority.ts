@@ -61,5 +61,8 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
 
 export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{
  const guard=await agentAccessGuard(env,actor,ctx,tool,permission,policy)
- return {[nativeAgentAuthority]:{...guard,operationId:crypto.randomUUID(),projectId:actor.projectId,ctx,tool}}
+ // A send under the owner's standing approval asserts the row in the native write, so a take-back that lands first refuses it whole.
+ const standing=ctx.standing&&{sql:ctx.standing.sql,params:[...ctx.standing.values]}
+ return {[nativeAgentAuthority]:{...guard,...(standing?{sql:`${guard.sql} AND ${standing.sql}`,params:[...guard.params,...standing.params],assertions:[standing]}:{}),
+  operationId:crypto.randomUUID(),projectId:actor.projectId,ctx,tool}}
 }

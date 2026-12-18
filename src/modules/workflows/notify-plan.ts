@@ -19,7 +19,9 @@ export interface NoticeEffect {
 }
 export const digestNotice=(notice:NoticeEffect)=>hashToken(canonical(notice))
 
-export async function prepareWorkflowNotice(env:Env,input:{projectId:string;conversationId:string;kind:string;message?:string;ticket?:{priority?:string|null;subject?:string}}){
+type NoticeInput={projectId:string;conversationId:string;kind:string;message?:string;ticket?:{priority?:string|null;subject?:string}}
+/** The one literal notice a workflow would mail now: its words, sender and proven customer recipients. */
+export async function renderWorkflowNotice(env:Env,input:NoticeInput){
  const {projectId,conversationId,kind}=input
  const params=[conversationId,projectId]
  const row=await env.DB.prepare(noticeInputsSql).bind(...params).first<{facts:string}>()
@@ -43,10 +45,16 @@ export async function prepareWorkflowNotice(env:Env,input:{projectId:string;conv
  const fromAddress=settings?.from_address||String(env.EMAIL_FROM||'')
  if(!fromAddress)throw new ToolRefusal('notice_evidence_unavailable')
  const from=settings?.from_name?`${settings.from_name.replace(/[\r\n"<>]/g,'')} <${fromAddress.match(/<([^>]+)>/)?.[1]||fromAddress}>`:fromAddress
+ return {kind,subject,text,from,provider,recipients,settings,facts:row.facts}
+}
+export async function prepareWorkflowNotice(env:Env,input:NoticeInput){
+ const {projectId,conversationId}=input,params=[conversationId,projectId]
+ const {kind,subject,text,from,provider,recipients,settings,facts}=await renderWorkflowNotice(env,input)
+ const fromAddress=settings?.from_address||String(env.EMAIL_FROM||'')
  const effect:NoticeEffect={kind,subject,text,from,provider,
   recipients:await Promise.all(recipients.map(async recipient=>{
    const reply=await previewReplyAddress(env,settings?.inbound_address,projectId,conversationId,recipient.email,true)
    return {...recipient,replyTo:mailbox(reply?settings.inbound_address:fromAddress),replyDigest:reply?await hashToken(reply.address):null}
   }))}
- return {effect,guard:{sql:`(${noticeInputsSql})=?`,params:[...params,row.facts]}}
+ return {effect,guard:{sql:`(${noticeInputsSql})=?`,params:[...params,facts]}}
 }

@@ -8,6 +8,7 @@ import { decidePolicy } from './audit.ts'
 import { canonical, document_sha256 } from './policy/document.ts'
 import { policyState } from './policy-store.ts'
 import { nativeTarget } from './target.ts'
+import { readFirstAsk } from './native-approval-first.ts'
 import type { EffectGuard } from './effect-types.ts'
 import type { Runtime } from './types.ts'
 
@@ -16,6 +17,7 @@ export async function readNativeApproval(rt: Runtime, lookup: NativeLookup) {
   const record = await nativeApprovalRecord(rt,lookup)
   if (!record) return null
   const {saved,grant,id} = record, bound = saved.evidence.effect
+  if (!bound) return readFirstAsk(rt,record,lookup)
   const tool = rt.tools.find(item => item.name === saved.tool && item.exposure !== 'invoke')
   const state = await policyState(rt), current = await livePrincipal(rt,saved.principal)
   if (!tool?.effectPolicy || !current || !bound || !state.document || !state.expires || state.paused || state.localPaused ||

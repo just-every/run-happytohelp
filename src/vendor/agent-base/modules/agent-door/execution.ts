@@ -19,7 +19,7 @@ import { narrowPrincipal } from './principal.ts'
 import { continuationItem } from './operation.ts'
 
 export interface Effect { type: string; uri: string; data?: Record<string, unknown> }
-export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = [], decidedPolicy?: ToolContext['decidedPolicy']): ToolContext {
+export function context(rt: Runtime, principal: Principal, door: ToolContext['door'], effects: Effect[], approvers: ToolContext['approvers'] = [], decidedPolicy?: ToolContext['decidedPolicy'], standing?: ToolContext['standing']): ToolContext {
   const actor = preparedBy(principal)
   return Object.freeze({ db: rt.options.db, ...(principal.grant ? {grant:Object.freeze({...principal.grant})} : {}),
     ...(principal.ownerSponsor ? { ownerSponsorGuard: ownerSponsorGuard(rt.options, principal.ownerSponsor, principal.person.id) } : {}),
@@ -28,6 +28,7 @@ export function context(rt: Runtime, principal: Principal, door: ToolContext['do
     operationId: principal.operationId!, idempotencyKey: principal.idempotencyKey ?? null,
     continuationItemId: principal.continuationItemId,
     ...(decidedPolicy ? { decidedPolicy } : {}),
+    ...(standing ? { standing: Object.freeze({ sql: standing.sql, values: [...standing.values], standing: standing.standing }) } : {}),
     nativeProof: principal.nativeProof && Object.freeze({ ...principal.nativeProof }),
     actor: Object.freeze({ ...actor, agent: Object.freeze(actor.agent), for: Object.freeze(actor.for) }),
     seed: rt.options.seed, origin: rt.options.origin, now: rt.now, door,
@@ -54,7 +55,7 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, binding?: EffectBinding, dispatch?: import('./effect-types.ts').EffectGuard & { standing?: string }, ownerResponse?: NativeOwnerResponse): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, binding?: EffectBinding, dispatch?: import('./effect-types.ts').EffectGuard, ownerResponse?: NativeOwnerResponse, standing?: ToolContext['standing']): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw new ToolRefusal('sponsor_unavailable')
@@ -70,7 +71,8 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
     const revision = result.decision?.revision
     if (revision == null) throw new ToolRefusal('policy_unset')
     const decidedPolicy = Object.freeze({ source: rt.options.trust ? 'business' as const : 'local' as const, revision })
-    const ctx = context(rt, principal, door, effects, approvers, decidedPolicy)
+    // Under a standing approval the tool's own write asserts the row.
+    const ctx = context(rt, principal, door, effects, approvers, decidedPolicy, standing)
     const state = await policyState(rt)
     if ((principal.grant?.catalogue === 'rer-agent-classes/2' && !binding) || usesEffects(state) !== !!binding) throw new ToolRefusal('policy_changed')
     let value
@@ -83,7 +85,6 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
       if (dispatch) {
         fence.sql = '(' + fence.sql + ') AND (' + dispatch.sql + ')'
         fence.values.push(...dispatch.values)
-        if (dispatch.standing) fence.standing = dispatch.standing
       }
       value = await tool.effectPolicy!.execute(args,ctx,fence)
     } else {

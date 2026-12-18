@@ -27,6 +27,10 @@ export async function legacyContinuity({fixture, rpc, mcp, draft, updateTool, dr
   assert.equal(priorDraft.usage_id, saved.id)
   const installer = await installerContinuity(fixture, rpc, mcp, draft)
 
+  // Under /1 the owner had already said yes to his manager's changes triggering customer notices; that row lets this change run.
+  await app.db.prepare(`INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
+    VALUES(?,?,?,?,?,'happytohelp.workflows.notice.customer','standing-first-send','["standard"]',?,?)`)
+    .bind(randomUUID(), context.business, context.signer.installationId, context.person.sub, owner.userId, new Date().toISOString(), randomUUID()).run()
   const [queued, blocked, human] = await Promise.all(['legacy-mixed-queued', 'legacy-blocked', 'legacy-mixed-human'].map(emailTicket))
   await settleEvents()
   await publish({subject:'Synthetic request legacy-mixed-', message:notice, note:privateNote})

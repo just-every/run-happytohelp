@@ -18,6 +18,7 @@ import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { savedPrincipal } from './principal.ts'
+import { callKind, firstSendFingerprint, holdDecision, standingApplies } from './standing.ts'
 
 /** This person request executes once and has an audit separate from the held call. */
 export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], ownerResponse?:NativeOwnerResponse) {
@@ -108,11 +109,18 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         let fresh = decidePolicy(rt,{ document, revision: state.revision, call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
         const company = fresh.result === 'blocked' || fresh.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, saved.args, classes, target, fresh, ctx)
         fresh = restrictDecision(fresh, company)
+        // A first ask the tool held: the same kind, still let run by his policy, on the same exact action.
+        const first = saved.standing
+        if (first) {
+          if (saved.evidence.effect || await callKind(rt, tool, saved.args, ctx, classes) !== first.surface || !standingApplies(tool, first.surface, document, fresh, company) ||
+            await firstSendFingerprint(saved.tool, saved.args, classes, first.surface) !== first.fingerprint) throw new Error('approval_evidence_changed')
+          fresh = holdDecision(fresh, saved.approvers[0]!)
+        }
         evidence = { seed:rt.options.policySeed ?? rt.options.seed, ...(saved.evidence.effect ? {effect:saved.evidence.effect} : {}), document, usage: sums, classes, result: fresh.result, rules: fresh.classes, ...(company ? { company_policy: company } : {}) }
         result.decision = { ...(company ? { company_policy: company } : {}), id: saved.decision_id, disposition: fresh.result, revision: state.revision, classes: fresh.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
         recordDecision(row, result.decision)
         const display = { ...await summary(tool, saved.args, ctx, target), ...(company ? {company_policy:company} : {}) }
-        if (!sameFacts(saved.classes, classes) || await digest(saved.evidence.effect ? {summary:display,effect:saved.evidence.effect.fingerprint} : display) !== saved.summary_sha256 || canonical(fresh.classes) !== canonical(saved.evidence.rules) || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) || fresh.result !== 'approval') throw new Error('approval_evidence_changed')
+        if (!sameFacts(saved.classes, classes) || await digest(saved.evidence.effect ? {summary:display,effect:saved.evidence.effect.fingerprint} : first ? {summary:display,effect:first.fingerprint} : display) !== saved.summary_sha256 || canonical(fresh.classes) !== canonical(saved.evidence.rules) || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) || fresh.result !== 'approval') throw new Error('approval_evidence_changed')
         row.approval = { id, by }
         if (!await startExecution(rt, row, principal, classes, state, evidence, undefined, fence)) throw new Error(principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent) ? 'consent_revoked' : 'decision_busy')
         await releaseDecision(rt, row.id); locked = false

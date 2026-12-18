@@ -8,6 +8,18 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.96 — 2026-12-19
+
+A manager's agent now waits for the owner's first yes before anything of a kind reaches a customer, on the ordinary agent policy as well. When the owner's policy lets his manager's agent reply to customers, publish help articles, or change a ticket so that a workflow mails the customer, the first of each kind waits as one approval for him that shows the exact words and recipients, and nothing reaches the customer before it. His yes sends it and lets the manager do that kind from then on without asking, until he takes it back on his standing-approval page. Each later send asserts his standing approval in its own write, so a take-back during a send refuses it whole and the next one asks again. Replies, help articles and workflow notices are separate kinds, each with its own first yes, and a customer notice that a manager's change triggers is mailed only while his yes to workflow notices stands. Stop refuses first, and anything stricter in his policy keeps deciding: a cap, a review, his own approval of each send, or a company hold. The approval is kept in this installation, so updating HappyToHelp leaves it standing with nothing to verify again. The 0.4.94 path that let a receiver claim carry customer sends is removed; nothing used it.
+
+### Upgrading from 0.4.95
+
+Pause writers, scheduled jobs and delivery. Confirm that in-flight work has finished before backing up. Record the serving Worker, bindings and migration history. Save a consistent copy of D1, R2, Durable Object state and private settings. If you cannot confirm a complete backup and drain, stop here. Use the existing update path with the same bindings. No migration is required. After the update, the manager's first reply, first article and first notice-triggering change each wait for the owner's yes.
+
+### Returning to 0.4.95
+
+Pause and drain again. 0.4.95 does not hold a first customer send on a policy that lets the manager's call run, so before returning, set the policy to ask before customer sends or keep agents stopped, and take back every standing approval. Preserve the complete current installation and its data, including the standing-approval ledger and its take-backs. Restore the recorded 0.4.95 Worker only with its matching earlier backup in isolation, with delivery off. Keep the newer pair intact for a forward return. Never resend a reply, republish an article or replay a notice as part of a return.
+
 ## 0.4.95 — 2026-12-18
 
 The owner's first yes to a kind of customer send now stands for that kind. When a manager's agent first replies to a customer in the support desk, or first publishes a help article, the owner's approval page shows the whole reply or article and says plainly that his yes also lets the manager send that kind from now on, until he takes it back. After that yes, later replies of that kind send once each without asking him, and each receipt names his standing approval. A help article is its own kind and asks for its own first yes. Taking it back is one act on the owner's standing-approval page: the next send of that kind asks again, and a send already being written when he takes it back is refused whole, never half-sent. Nothing expires it in the middle of work. Stop, a revoked consent or a withdrawn receiver still refuse first. A company policy that caps or reviews customer sends keeps doing so: a standing approval stands in only for the owner's own, unscoped, uncapped ask. Business reads each installation's standing approvals on every load through a signed read and keeps no copy.

@@ -5,6 +5,15 @@ export const legacyTicketEventSql=`e.kind='changed' AND e.source='api' AND EXIST
  WHERE op.project_id=e.project_id AND op.target_type='conversation' AND op.target_id=e.conversation_id
  AND h.project_id=e.project_id AND h.conversation_id=e.conversation_id AND h.source='api' AND h.at=e.at)`
 export const legacyWorkflowAllowedSql='NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)'
+// A manager-caused customer notice at a Business-paired installation goes only under the owner's standing approval of
+// workflow notices, while his Business runs and he is still the workspace owner. The ticket row is c.
+export const legacyCustomerNoticeSql=`(NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL)
+ OR EXISTS(SELECT 1 FROM agent_door_standing_approvals s JOIN agent_door_state ds ON ds.id=1
+  JOIN memberships m ON m.project_id=c.project_id AND m.user_id=s.native_owner AND m.role='owner'
+  WHERE s.surface='happytohelp.workflows.notice.customer' AND s.revoked_at IS NULL
+  AND s.business=json_extract(ds.envelope,'$.business') AND s.installation=json_extract(ds.envelope,'$.sub')
+  AND ds.local_paused=0 AND json_extract(ds.envelope,'$.paused')=0
+  AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)))`
 export const runEventJoin=`LEFT JOIN workflow_events e ON e.id=CAST(substr(r.event_id,7) AS INTEGER)
  AND r.event_id='event:'||e.id AND r.project_id=e.project_id AND r.conversation_id=e.conversation_id`
 export const runOriginSql=`CASE

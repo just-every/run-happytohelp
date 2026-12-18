@@ -24,11 +24,12 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
       if (typeof prepare !== 'function' || typeof execute !== 'function' || !Array.isArray(surfaces) || !surfaces.length ||
         surfaces.some(id => typeof id !== 'string' || !id.trim() || id.length > 200 || !id.startsWith(tool.name)) ||
         new Set(surfaces).size !== surfaces.length) throw new TypeError('Invalid native effect adapter')
-      const standing = tool.effectPolicy.standing
-      if (standing !== undefined && (!standing || typeof standing !== 'object' || !Object.keys(standing).length ||
-        Object.entries(standing).some(([surface, words]) => !surfaces.includes(surface) || typeof words !== 'string' || !words.trim() || words.length > 400)))
-        throw new TypeError('Invalid standing approval surfaces')
     }
+    const standing = tool.standing
+    if (standing !== undefined && (tool.readOnly || !standing || typeof standing.kind !== 'function' || !standing.words || typeof standing.words !== 'object' ||
+      !Object.keys(standing.words).length || Object.entries(standing.words).some(([kind, words]) => !kind.startsWith(options.seed + '.') ||
+        kind.length > 200 || typeof words !== 'string' || !words.trim() || words.length > 400)))
+      throw new TypeError('Invalid standing approval kinds')
     if (tool.exposure !== undefined && tool.exposure !== 'invoke') throw new TypeError(`Invalid exposure: ${tool.name}`)
     if (!tool.classes?.length || new Set(tool.classes).size !== tool.classes.length || tool.classes.some(cls => !isClass(cls))) throw new TypeError(`Invalid classes: ${tool.name}`)
     if (!tool.inputSchema || tool.inputSchema.type !== 'object' || !schemaValid(tool.inputSchema) || tool.outputSchema === undefined || !schemaValid(tool.outputSchema)) throw new TypeError(`Missing or invalid schema: ${tool.name}`)

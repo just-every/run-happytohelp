@@ -14,16 +14,9 @@ export interface EffectPlan {
 export interface EffectGuard { sql: string; values: Array<string | number | null> }
 export interface EffectFence extends EffectGuard {
   plan: EffectPlan; fingerprint: string
-  /** The owner's standing approval this send relies on instead of a per-call approval; the guard already asserts it is active. */
-  standing?: string
 }
 export interface EffectPolicy {
   surfaces: string[]
-  /**
-   * Customer-send surfaces whose first owner approval may stand for the kind, each with the plain sentence his
-   * first ask shows (what his yes sends and that it lets the manager send this kind from now on until he takes it back).
-   */
-  standing?: Readonly<Record<string, string>>
   /** Opt in to a named native owner's direct response. Bind native identity, target and evidence at commit. */
   ownerResponse?(args: Record<string, unknown>, ctx: ToolContext, owner: Person): Promise<EffectGuard | null>
   prepare(args: Record<string, unknown>, ctx: ToolContext): Promise<EffectPlan>

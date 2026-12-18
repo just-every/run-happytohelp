@@ -8,6 +8,8 @@ import {publicationAction} from './publication'
 import type {Permission} from '../../modules/access/catalogue'
 import {targetId} from './input'
 import {customerEffects,type CustomerDelivery} from './external-effects'
+import {customerSurface} from './effect-authority'
+import {externalKind} from './customer-kinds'
 export interface ExternalAction<State> {
  name:string
  title:string
@@ -65,6 +67,8 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    return snapshot.summary
   },
   run:(args,ctx)=>run(args,ctx),
+  // The first reply or article waits for the owner's yes even where his policy lets it run; his yes stands for the kind.
+  standing:externalKind(customerSurface(name)!),
   effectPolicy:customerEffects(env,name,name,access,(actor,args)=>{
    const snapshot=prepared.get(args)
    return snapshot&&action.delivery(actor,snapshot.state)

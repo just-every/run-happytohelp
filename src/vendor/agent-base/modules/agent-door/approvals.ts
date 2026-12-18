@@ -10,8 +10,7 @@ import { appendEvents } from './events.ts'
 import { error, json } from './errors.ts'
 import { matchingRefs, preparedBy, businessRole } from './people.ts'
 import { executeApproval } from './approval-execution.ts'
-import { grantStatements, standingKind, type StandingKind } from './standing.ts'
-import type { Decision } from './policy/decide.ts'
+import { grantStatements, standingYes, type StandingKind } from './standing.ts'
 
 export interface SavedApproval {
   decision_id: string; revision: number | null; tool: string; args: Record<string, unknown>; digest: string; key: string | null; claimKey?: string | null
@@ -83,7 +82,7 @@ export function approvalView(rt: Runtime, row: ApprovalRecord) {
     prepared_by: preparedBy(saved.principal), rules: saved.result.decision?.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action })),
     ...(saved.standing ? { standing: { surface: saved.standing.surface, words: standingWords(rt, saved) } } : {}) }
 }
-const standingWords = (rt: Runtime, saved: SavedApproval) => rt.tools.find(tool => tool.name === saved.tool)?.effectPolicy?.standing?.[saved.standing!.surface] ?? null
+const standingWords = (rt: Runtime, saved: SavedApproval) => rt.tools.find(tool => tool.name === saved.tool)?.standing?.words[saved.standing!.surface] ?? null
 export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedApproval) => (saved as any).tombstone ? !!businessRole(rt.options.people, person) : person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
 export async function approvalDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
   if (!id) {
@@ -135,23 +134,13 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const stored = await retire(rt.options.db, approvals)
   const mark = rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1 WHERE id=? AND version=? AND state=?${guard ? ' AND '+guard.sql : ''}`)
     .bind(nextState, stored.value, id, row.version, 'pending', ...guard?.values ?? [])
-  const standing = complete && !ownerResponse && await standingYes(rt, saved, person)
+  const state = complete && !ownerResponse && saved.standing ? await policyState(rt) : null
+  const standing = state?.business && await standingYes(rt, saved.standing, person, saved.revision, state.revision)
   const [changed] = standing ? await rt.options.db.batch([mark, ...grantStatements(rt, { id, version: row.version + 1 }, standing,
-    saved.evidence.effect!.grant.business, saved.evidence.effect!.grant.installation, person.id)]) : [await mark.run()]
+    state!.business!, rt.options.trust!.installationId, person.id)]) : [await mark.run()]
   if (!changed!.meta.changes) return error('approval_conflict', 409)
   const final = complete ? await executeApproval(rt, id, saved, approvals, ownerResponse) : { state: nextState, code: undefined }
   await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
   const current = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!
   return json({ approval: approvalView(rt, current) })
-}
-
-/** His yes to a first ask writes the standing approval only while the same predicate still holds under the adopted policy. */
-async function standingYes(rt: Runtime, saved: SavedApproval, person: Person) {
-  const bound = saved.evidence.effect, decision = saved.result.decision
-  if (!saved.standing || !bound || !decision || bound.nativeOwner !== person.id) return null
-  const state = await policyState(rt)
-  const kind = standingKind(rt.tools.find(tool => tool.name === saved.tool), bound.surface, state.document,
-    { result: 'approval', classes: decision.classes, approvers: saved.approvers } as unknown as Pick<Decision, 'result' | 'classes' | 'approvers'>, state.effectAdoption?.owner, state.effectAdoption?.surfaces,
-    saved.evidence.company_policy)
-  return kind && kind.surface === saved.standing.surface && kind.owner === bound.owner && kind.rule === saved.standing.rule ? kind : null
 }

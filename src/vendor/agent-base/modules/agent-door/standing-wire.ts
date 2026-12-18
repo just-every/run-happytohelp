@@ -5,7 +5,7 @@ import { error, json, ToolRefusal } from './errors.ts'
 import { appendEvents } from './events.ts'
 import { policyState } from './policy-store.ts'
 import { pullBody } from './relay.ts'
-import { standingKind, takeBack, type StandingRow } from './standing.ts'
+import { standingApplies, takeBack, type StandingRow } from './standing.ts'
 import type { ClassId } from './policy/catalogue.ts'
 import type { Person, Runtime } from './types.ts'
 
@@ -13,17 +13,17 @@ export const STANDING_READ_PATH = '/api/rer/standing-approvals-read'
 const pullType = 'rer-standing-approvals-read+jwt'
 const pullClaims = ['v', 'iss', 'aud', 'sub', 'business', 'owner', 'jti', 'iat', 'exp']
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
-const offersStanding = (rt: Runtime) => rt.tools.some(tool => tool.effectPolicy?.standing)
+const offersStanding = (rt: Runtime) => rt.tools.some(tool => tool.standing)
+const kindTool = (rt: Runtime, surface: string) => rt.tools.find(item => item.standing && Object.hasOwn(item.standing.words, surface))
 const columns = 'id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval,revoked_at,revoked_by'
 
 /** Whether the row would answer the next call of its kind under the policy adopted now. */
 async function inForce(rt: Runtime, row: StandingRow, nativeOwner: string | undefined) {
   const state = await policyState(rt)
   if (!nativeOwner || row.native_owner !== nativeOwner || state.paused || state.localPaused || !state.document) return false
-  const tool = rt.tools.find(item => item.effectPolicy?.surfaces.includes(row.surface))
   const classes = (JSON.parse(row.classes) as ClassId[]).map(cls => ({ class: cls, facts: { measure: 1 } }))
   const decision = decidePolicy(rt, { document: state.document, revision: state.revision, call: { specialist: null, agent: '', classes }, usageToday: () => 0 })
-  return !!standingKind(tool, row.surface, state.document, decision, row.owner, state.effectAdoption?.surfaces)
+  return standingApplies(kindTool(rt, row.surface), row.surface, state.document, decision)
 }
 
 /** Platform's Today reads the tool's standing approvals on every load; it keeps no copy. */
@@ -44,9 +44,12 @@ export async function relayStanding(rt: Runtime, request: Request): Promise<Resp
     !Number.isFinite(now) || iat > now || now >= exp || exp - iat > 60) return error('standing_read_unauthenticated', 401)
   try {
     const state = await policyState(rt)
-    if (state.business !== business || state.effectAdoption?.owner !== owner) return error('standing_unavailable', 404)
+    // The pull names the Business owner; the tool reads its rows only for the person who is that owner here.
     const person = await rt.options.people.sponsor({ sub: owner })
-    const nativeOwner = person?.active ? person.id : undefined
+    const member = person?.active ? await rt.options.people.businessMember?.(person) : null
+    if (state.business !== business || member && (member.role !== 'owner' || member.id !== owner))
+      return error('standing_unavailable', 404)
+    const nativeOwner = member ? person!.id : undefined
     const rows = (await rt.options.db.prepare(`SELECT ${columns} FROM agent_door_standing_approvals
       WHERE business=? AND installation=? AND owner=? AND revoked_at IS NULL ORDER BY surface`).bind(business, trust.installationId, owner).all<StandingRow>()).results
     const standing = []
@@ -84,8 +87,8 @@ export async function standingDoor(rt: Runtime, request: Request, person: Person
 }
 
 async function view(rt: Runtime, row: StandingRow & { revoked_at: string | null }, person: Person) {
-  const tool = rt.tools.find(item => item.effectPolicy?.surfaces.includes(row.surface))
-  return { id: row.id, surface: row.surface, tool: tool?.name ?? null, words: tool?.effectPolicy?.standing?.[row.surface] ?? null,
+  const tool = kindTool(rt, row.surface)
+  return { id: row.id, surface: row.surface, tool: tool?.name ?? null, words: tool?.standing?.words[row.surface] ?? null,
     granted_at: row.granted_at, granted_by_approval: row.granted_by_approval, revoked_at: row.revoked_at,
     in_force: row.revoked_at === null && await inForce(rt, row, person.id) }
 }

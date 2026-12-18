@@ -6,7 +6,7 @@ import {conversationHasMessages} from '../management/inbox-visible'
 import {workflowNow} from './clock'
 import type {WorkflowGuard} from './actions'
 import {authorizeWorkflowNotice,type DelegatedNoticeRun} from './notify-provenance'
-import {noticeOriginSql,legacyWorkflowAllowedSql} from './run-origin'
+import {noticeOriginSql,legacyWorkflowAllowedSql,legacyCustomerNoticeSql} from './run-origin'
 import {legacyWorkflowNotice} from '../integrations/legacy-workflow-mail'
 import {noticeAssertions} from '../integrations/delegated-notice-mail'
 import {workflowNoticeTemplate,customerNoticeKind} from './notify-template'
@@ -41,7 +41,7 @@ export async function notifyWorkflow(env:Env,input:WorkflowNotification):Promise
  if(audience==='member'&&!recipientId)return {state:'cancelled',detail:'The notification requires a named current operator'}
  const authority=authorization?undefined:input.guard
  const legacy=prior?.origin==='legacy'
- const guard=(authority?`AND (${authority.sql})`:'')+(legacy?' AND '+legacyWorkflowAllowedSql:''),args=authority?.params??[]
+ const guard=(authority?`AND (${authority.sql})`:'')+(legacy?' AND '+legacyWorkflowAllowedSql:'')+(legacy&&customer?' AND '+legacyCustomerNoticeSql:''),args=authority?.params??[]
  const recipientCheck=recipientId?(kind==='group'?"AND c.assigned_to IS NULL AND c.group_id=? AND EXISTS(SELECT 1 FROM ticket_groups g WHERE g.project_id=c.project_id AND g.id=c.group_id)":'AND EXISTS(SELECT 1 FROM memberships WHERE project_id=c.project_id AND user_id=?)'):''
  const ticket=`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${availableTicketSql()} AND ${conversationHasMessages()} AND NOT EXISTS(SELECT 1 FROM contact_erasures er WHERE er.project_id=c.project_id AND er.contact_id=c.contact_id) AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=c.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL) ${guard} ${recipientCheck}`
  const ticketArgs=[projectId,conversationId,...args,...(recipientId?[recipientId]:[])]

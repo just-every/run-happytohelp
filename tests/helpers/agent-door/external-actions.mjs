@@ -9,6 +9,18 @@ export const externalMailEdge=request=>request.url===resend?Response.json({id:'f
 
 export async function externalActionsJourney({app,native,call,rpc,adopt,context,owner,person,reviewerSub,reviewerId}){
  const project=owner.projectId
+ const resultOf=response=>{assert.ok(response.data.result,JSON.stringify(response.data));return response.data.result}
+ const standing=async kind=>(await app.first('SELECT id FROM agent_door_standing_approvals WHERE surface=? AND revoked_at IS NULL',kind))?.id
+ // One whole ask to the owner: what he sees, and his answer on it.
+ const ask=async(name,args)=>{
+  const held=resultOf(await rpc('tools/call',{name,arguments:args}))
+  assert.equal(held.resultType,'input_required',JSON.stringify(held))
+  const path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
+  const view=(await person(path,undefined,'h2h_session='+owner.token)).data.approval
+  assert.deepEqual(view.approvers,['person:'+context.person.sub])
+  return {path,view}
+ }
+ const answer=({path,view})=>person(path+'/approve',{revision:view.revision,summary_sha256:view.summary_sha256},'h2h_session='+owner.token)
  const mail=()=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body))
  const bindings={EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:sender,INBOUND_EMAIL_TOKEN:'synthetic-inbound'}
  await app.configure(bindings)
@@ -44,14 +56,25 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
    headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'}})
   assert.equal(signedOut.status,401)
  }
- const sentBefore=mail().length
  assert.equal((await publicArticle(article.slug)).status,404)
+ // His /1 policy lets the reply run, yet the tool holds the first reply for his yes on the exact words; nothing leaves before it.
+ const ownerCookie='h2h_session='+owner.token,ownerPage=(path,body)=>person(path,body,ownerCookie)
+ const settle=async()=>{await app.drainJobs();await app.scheduled()}
+ const firstAsk=await ask(reply,args)
+ assert.ok(firstAsk.view.summary.items.includes(args.content),'he sees the exact words')
+ assert.deepEqual(firstAsk.view.summary.recipients,[first.from])
+ assert.match(firstAsk.view.standing.words,/send replies to customers from now on/)
+ assert.equal((await call(reply,args)).outcome,'pending','a replay before his yes asks nothing new')
+ await settle()
+ const carrying=text=>mail().filter(item=>item.text?.includes(text))
+ assert.equal(carrying(args.content).length,0,'nothing reaches the customer before his yes')
+ assert.equal((await answer(firstAsk)).data.approval.state,'executed')
  const sent=await call(reply,args)
  assert.equal(sent.outcome,'done',JSON.stringify(sent))
  assert.equal((await call(reply,args)).result.message.id,sent.result.message.id)
  assert.equal((await call(reply,{...args,content:'Changed after sending'})).code,'idempotency_conflict')
- const [delivery]=mail().slice(sentBefore)
- assert.equal(mail().length,sentBefore+1)
+ assert.equal(carrying(args.content).length,1)
+ const [delivery]=carrying(args.content)
  assert.deepEqual(delivery.to,[first.from])
  assert.equal(delivery.headers['In-Reply-To'],first.messageId)
  assert.equal(delivery.headers.References,first.messageId)
@@ -63,11 +86,79 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.equal(inbox.agent.name,'Agent door conformance for Morgan Support')
  assert.equal(inbox.email_status.state,'sent')
  const transcript=(await call('happytohelp.conversations.read',{id:args.id})).result
- assert.deepEqual(transcript.messages.at(-1).prepared_by,{agent:'Agent door conformance',sponsor:'Morgan Support',approvers:[]})
+ const prepared=transcript.messages.at(-1).prepared_by
+ assert.deepEqual({...prepared,approvers:prepared.approvers.map(person=>person.name)},{agent:'Agent door conformance',sponsor:'Morgan Support',approvers:['Morgan Support']})
  assert.equal(transcript.attachments[0].id,attachment.data.id)
+ const replies=await standing(reply+'.customer')
+ assert.ok(replies,'his yes stands for replies')
+
+ // Later replies send under his standing yes, once each and with no new ask; the receipt names it.
+ const second=await ticket('standing'),secondArgs={...second.args,content:'Your refund is on its way.'}
+ const again=resultOf(await rpc('tools/call',{name:reply,arguments:secondArgs}))
+ assert.equal(again.isError,false,JSON.stringify(again))
+ assert.equal(again._meta['com.runeditrun/receipt'].standing_approval,replies)
+ assert.deepEqual(carrying(secondArgs.content).map(item=>item.to),[[second.from]])
+
+ // An article is its own kind: it still asks, and his yes publishes it and stands for articles.
+ const pageAsk=await ask(publish,publication)
+ assert.match(pageAsk.view.standing.words,/publish help articles from now on/)
+ assert.equal((await publicArticle(article.slug)).status,404)
+ assert.equal((await answer(pageAsk)).data.approval.state,'executed')
  assert.equal((await call(publish,publication)).result.article.status,'published')
  assert.equal((await call(publish,publication)).result.article.id,id)
  assert.equal((await publicArticle(article.slug)).data.content,article.content)
+ const next=await draft('shipping-standing')
+ assert.equal((await call(publish,{id:next.id,source_revision:next.source_revision,idempotency_key:next.idempotency_key})).outcome,'done','the next article publishes under his yes')
+
+ // Stop refuses a reply even with his standing yes; Resume restores it with nothing to verify again.
+ const stopped=await ticket('stopped'),stoppedArgs={...stopped.args,content:'Held while stopped.'}
+ await adopt(autonomousPolicy(),{paused:true})
+ assert.equal((await call(reply,stoppedArgs)).code,'agents_paused')
+ await adopt()
+ assert.equal(await standing(reply+'.customer'),replies)
+ assert.equal((await call(reply,{...stoppedArgs,idempotency_key:randomUUID()})).outcome,'done')
+ await settle()
+ assert.equal(carrying('Held while stopped.').length,1)
+
+ // Take back is one act; the next reply asks again, and a rejected one never leaves.
+ const taken=await ownerPage('/agents/api/standing/'+replies+'/take-back',{})
+ assert.ok(taken.data.standing.revoked_at,JSON.stringify(taken.data))
+ const third=await ticket('taken-back'),thirdArgs={...third.args,content:'Your replacement is on its way.'}
+ const thirdAsk=await ask(reply,thirdArgs)
+ assert.equal((await ownerPage(thirdAsk.path+'/reject',{revision:thirdAsk.view.revision,summary_sha256:thirdAsk.view.summary_sha256})).data.approval.state,'rejected')
+ await settle()
+ assert.equal(carrying(thirdArgs.content).length,0)
+
+ // A workflow notice the manager's ticket change triggers is a customer kind too: the first change asks with the notice's
+ // words and nothing is mailed; his yes makes the change and the workflow mails the customer; later changes need no ask.
+ const rules=`/api/dashboard/projects/${project}/workflow-rules`,noticeText='We have raised the priority of your request.'
+ const {rule}=await native(rules,{body:{kind:'event',name:'Tell the customer about priority',event_kind:'changed',
+  conditions:{all:[{field:'priority',op:'eq',value:'urgent'}]},actions:[{type:'notify',kind:'customer_update',message:noticeText}]}})
+ await native(rules+'/'+rule.id+'/publish',{body:{}})
+ const notices=()=>carrying(noticeText)
+ const urgent=async label=>{const t=await ticket(label);const row=(await call('happytohelp.conversations.read',{id:t.args.id})).result.ticket
+  return {from:t.from,args:{id:t.args.id,version:row.ticket_version,priority:'urgent',idempotency_key:randomUUID()}}}
+ const firstNotice=await urgent('notice-first')
+ const noticeAsk=await ask('happytohelp.conversations.update',firstNotice.args)
+ assert.ok(noticeAsk.view.summary.items.some(item=>item.includes(noticeText)),JSON.stringify(noticeAsk.view.summary))
+ assert.match(noticeAsk.view.standing.words,/customer notices/)
+ await settle()
+ assert.equal(notices().length,0,'no notice before his yes')
+ assert.equal((await answer(noticeAsk)).data.approval.state,'executed')
+ await settle()
+ assert.deepEqual(notices().map(item=>item.to),[[firstNotice.from]])
+ const secondNotice=await urgent('notice-second')
+ assert.equal((await call('happytohelp.conversations.update',secondNotice.args)).outcome,'done')
+ await settle()
+ assert.deepEqual(notices().map(item=>item.to),[[firstNotice.from],[secondNotice.from]])
+ await native(rules+'/'+rule.id+'/pause',{body:{}})
+ // After a take-back his next yes stands the kind again, from its own first ask.
+ const fourth=await ticket('stands-again'),fourthArgs={...fourth.args,content:'Your order is back in stock.'}
+ assert.equal((await answer(await ask(reply,fourthArgs))).data.approval.state,'executed')
+ const restood=await standing(reply+'.customer')
+ assert.ok(restood&&restood!==replies)
+ await settle()
+ assert.equal(carrying(fourthArgs.content).length,1)
 
  const held=await ticket('held'),heldArgs={...held.args,content:'Your order ships tomorrow.'}
  const stale=await ticket('recipient-change'),staleArgs={...stale.args,content:'This reply needs refreshed recipients.'}

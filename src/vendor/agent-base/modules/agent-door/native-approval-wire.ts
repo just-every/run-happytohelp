@@ -2,6 +2,7 @@ import { verifyJws } from './credentials.ts'
 import { error, json, ToolRefusal } from './errors.ts'
 import { readNativeApproval } from './native-approval-read.ts'
 import { pullBody } from './relay.ts'
+import { CATALOGUE } from './policy/catalogue.ts'
 import type { PolicyState, Principal, Runtime, ToolDefinition } from './types.ts'
 import { challenge, protocolVersion, rpcError, rpcResult, toolResult, type Rpc } from './wire.ts'
 
@@ -62,8 +63,9 @@ function canUseNativeApprovalRead(rt: Runtime, request: Request, principal: Prin
 
 export function advertisesNativeApprovalRead(rt: Runtime, request: Request, state: PolicyState, principal: Principal, visible: readonly ToolDefinition[]): boolean {
   const { grant } = principal
-  return !!state.effectAdoption && !!grant && grant.business === state.business && grant.seq === state.seq &&
-    grant.revision === state.revision && grant.policyDigest === state.effectAdoption.document_sha256 &&
+  // Under /1 only the tool's held first sends are read; their digest is checked on each read.
+  const policy = state.effectAdoption ? grant?.policyDigest === state.effectAdoption.document_sha256 : grant?.catalogue === CATALOGUE && rt.tools.some(tool => tool.standing)
+  return policy && !!grant && grant.business === state.business && grant.seq === state.seq && grant.revision === state.revision &&
     visible.some(tool => principal.scopes.includes(tool.scope) && rt.options.nativeApprovalRead?.includes(tool.name)) &&
     canUseNativeApprovalRead(rt, request, principal)
 }

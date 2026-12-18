@@ -21,6 +21,7 @@ import {specialistTools} from './specialist'
 import {importTools} from './import'
 import {legacyImportTools} from './legacy-import'
 import {externalTools} from './external-tools'
+import {workflowNoticeKind} from './workflow-notice-kind'
 import {starterHelpTools} from './starter-help'
 import {settingsUpdateTools} from './settings-update'
 import {targetId as string} from './input'
@@ -124,7 +125,10 @@ export function happyTools(env:Env):ToolDefinition[]{
    ctx.emit('conversation.changed',uri,{operation})
    return {result:{...result,operation},resources:[{uri,name:'Support ticket'},{uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
   }
+  // A ticket change that makes a workflow mail the customer waits for the owner's first yes to workflow notices.
+  const notice=['conversations.update','conversations.status','conversations.assign'].includes(name)?workflowNoticeKind(env,'conversations.manage'):undefined
   return withConversationEffects(env,{
+  ...(notice?{standing:notice}:{}),
   name:'happytohelp.'+name,title,description:title+' through the native transaction; current role and source revision remain authoritative.',scope:'happytohelp.'+name,readOnly:false,inputSchema:input,outputSchema:output({[name==='conversations.note'?'note':name==='conversations.draft'?'draft':'ticket']:record,operation:string}),classes:['standard'],clauses,
   async classify(args,ctx){await actorFor(env,ctx,permission);await conversationRead(env,ctx,String(args.id));return [{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){await actorFor(env,ctx,permission);const {ticket}=await conversationRead(env,ctx,String(args.id));return {kind:'conversation',id:ticket.id}},
@@ -151,7 +155,7 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(args.subject!==undefined)items.push('Subject: '+String(args.subject))
     if(args.priority!==undefined)items.push('Priority: '+String(args.priority))
    }
-   return {target:{id:ticket.id,name:ticket.subject||'Support ticket'},items}
+   return {target:{id:ticket.id,name:ticket.subject||'Support ticket'},items:[...items,...notice?.items(args)??[]]}
   },
   run,
  },run)

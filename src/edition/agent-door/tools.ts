@@ -1,3 +1,4 @@
+import {conversationList} from './conversation-list'
 import {withSupportReadEffects} from './read-effects'
 import {catchupTools} from './catchup'
 import {withConversationEffects} from './conversation-effects'
@@ -29,7 +30,7 @@ const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
 const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
- 'conversations.list':{conversations:{type:'array',items:{type:'object',properties:{id:string,subject:{type:'string'},revision:{type:'integer'},ticket_version:{type:'integer'},note_count:{type:'integer'}},required:['id','subject','revision','ticket_version','note_count']}}},
+ 'conversations.list':{conversations:{type:'array',items:{type:'object',properties:{id:string,subject:{type:'string'},revision:{type:'integer'},ticket_version:{type:'integer'},note_count:{type:'integer'},needs_reply_message_id:{type:['string','null']}},required:['id','subject','revision','ticket_version','note_count']}}},
  'conversations.read':{ticket:record,messages:array,attachments:array,activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},
  'context.read':{context:record},'articles.list':{articles:array},'articles.read':{article:record},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:array},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:record},
@@ -56,14 +57,9 @@ export function happyTools(env:Env):ToolDefinition[]{
  // Classification and execution reread the evidence against one event cutoff per call.
  const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
-  read('conversations.list','Find support tickets',['CONVERSATION-001','IDENTITY-001'],schema({q:{type:'string',maxLength:200}},[]),async(a,ctx)=>{
-   const actor=await actorFor(env,ctx)
-   let ids=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND instr(lower(subject),lower(?))>0 ORDER BY updated_at DESC,id LIMIT 100').bind(actor.projectId,a.q??'').all<{id:string}>()).results.map(row=>row.id)
-   if(ctx.clientId?.startsWith('edition:')){const g=await currentGrant(env,ctx.clientId.slice(8));ids=ids.filter(id=>g&&JSON.parse(g.targets).includes(`projects/${actor.projectId}/conversations/${id}`))}
-   const conversations=[]
-   for(const id of ids){const {ticket}=await conversationRead(env,ctx,id);conversations.push({id:ticket.id,subject:ticket.subject,revision:ticket.revision,ticket_version:ticket.ticket_version,last_message_id:ticket.last_message_id,note_count:(await env.DB.prepare('SELECT count(*) total FROM conversation_notes WHERE conversation_id=?').bind(id).first<{total:number}>())!.total,assigned_to:ticket.assigned_to,status:ticket.status_category})}
-   return {conversations}
-  }),
+  read('conversations.list','Find support tickets and the latest customer message awaiting a reply',['CONVERSATION-001','IDENTITY-001'],
+   schema({q:{type:'string',maxLength:200},needs_reply:{type:'boolean',description:'Only new or open tickets whose latest public turn is a customer message.'}},[]),
+   (a,ctx)=>conversationList(env,ctx,a)),
   read('conversations.read','Read a support transcript',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),async(a,c)=>conversationRead(env,c,a.id)),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),

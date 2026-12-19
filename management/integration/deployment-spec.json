@@ -1404,6 +1404,12 @@
       "name": "367_agent_standing_approvals.sql",
       "sha256": "5f694fa587ec1d8dc727231a45675ff5b0220002dd5f0d21e0985720dbdc7f4f",
       "sql": "CREATE TABLE IF NOT EXISTS agent_door_standing_approvals (\n  id TEXT PRIMARY KEY NOT NULL,\n  business TEXT NOT NULL,\n  installation TEXT NOT NULL,\n  owner TEXT NOT NULL,\n  native_owner TEXT NOT NULL,\n  surface TEXT NOT NULL,\n  rule TEXT NOT NULL,\n  classes TEXT NOT NULL CHECK(json_valid(classes)),\n  granted_at TEXT NOT NULL,\n  granted_by_approval TEXT NOT NULL,\n  revoked_at TEXT,\n  revoked_by TEXT\n) WITHOUT ROWID;\nCREATE UNIQUE INDEX IF NOT EXISTS agent_door_standing_active\n  ON agent_door_standing_approvals(business, installation, surface) WHERE revoked_at IS NULL;\nCREATE TRIGGER IF NOT EXISTS agent_door_standing_revoke_only\n  BEFORE UPDATE ON agent_door_standing_approvals\n  WHEN OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL OR NEW.revoked_by IS NULL\n    OR NEW.id IS NOT OLD.id OR NEW.business IS NOT OLD.business OR NEW.installation IS NOT OLD.installation\n    OR NEW.owner IS NOT OLD.owner OR NEW.native_owner IS NOT OLD.native_owner OR NEW.surface IS NOT OLD.surface\n    OR NEW.rule IS NOT OLD.rule OR NEW.classes IS NOT OLD.classes OR NEW.granted_at IS NOT OLD.granted_at\n    OR NEW.granted_by_approval IS NOT OLD.granted_by_approval\n  BEGIN SELECT RAISE(ABORT,'standing_approval_immutable'); END;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "368_resend_reply_events.sql",
+      "sha256": "861aa6ed79f0fe08c20070c5e9867eafcbbe57a2c80ce22aa94a59399cbae655",
+      "sql": "-- Keep acceptance and its replay fence independent of later mail-server outcomes.\n-- Only the Resend adapter records this association. Provider IDs are opaque.\nCREATE TABLE resend_reply_receipts(\n delivery_id TEXT PRIMARY KEY REFERENCES email_deliveries(id) ON DELETE CASCADE,\n provider_id TEXT NOT NULL\n);\nCREATE INDEX resend_reply_provider ON resend_reply_receipts(provider_id);\n\nCREATE TABLE resend_reply_events(\n event_hash TEXT PRIMARY KEY,\n delivery_id TEXT NOT NULL REFERENCES resend_reply_receipts(delivery_id) ON DELETE CASCADE,\n state TEXT NOT NULL CHECK(state IN ('delivered','bounced')),\n occurred_at INTEGER NOT NULL\n);\nCREATE INDEX resend_reply_latest ON resend_reply_events(delivery_id,occurred_at DESC,state);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -1455,6 +1461,7 @@
     "EMAIL_API_KEY",
     "MAILGUN_SENDING_KEY",
     "MAILGUN_WEBHOOK_SIGNING_KEY",
+    "RESEND_WEBHOOK_SECRET",
     "LEGACY_AWS_ACCESS_KEY_ID",
     "LEGACY_AWS_SECRET_ACCESS_KEY",
     "EMAIL_FROM",
@@ -1538,7 +1545,8 @@
       "EMAIL_API_KEY",
       "EMAIL_FROM",
       "MAILGUN_SENDING_KEY",
-      "MAILGUN_WEBHOOK_SIGNING_KEY"
+      "MAILGUN_WEBHOOK_SIGNING_KEY",
+      "RESEND_WEBHOOK_SECRET"
     ]
   }
 }

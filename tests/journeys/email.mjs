@@ -1,3 +1,4 @@
+import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import test from 'node:test'
 import {completeMailOutcomes} from '../helpers/email/complete-mail-outcomes.mjs'
@@ -25,3 +26,5 @@ test('a Business\'s HappyToHelp on its conversation mailbox sends a customer an 
 })
 
 test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP',async()=>{await mailboxHistoryJourney()})
+
+test('Resend reports delivery and a delayed bounce on one agent answer, then a customer reply reopens it once',resendReplyJourney)

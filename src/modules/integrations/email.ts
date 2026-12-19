@@ -47,7 +47,7 @@ async function senderFor(env:Env,input:EmailInput){
 async function updateDelivery(env:Env,id:string,state:'sent'|'failed'|'uncertain',error:string|null,providerId:string|null=null){
  await env.DB.prepare('UPDATE email_deliveries SET state=?,provider_id=coalesce(?,provider_id),error=?,updated_at=? WHERE id=?').bind(state,providerId,error,Date.now(),id).run()
 }
-async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,holdable:boolean):Promise<string|null>{
+async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,holdable:boolean):Promise<string|null|{resendId:string}>{
  if((input[legacyWorkflowNotice]||input[delegatedNoticeMail])&&input.mailboxId||input[delegatedNoticeMail]&&selectedEmailProvider(env)!=='resend'){
   await updateDelivery(env,input.idempotencyKey,'failed','Delegated notification transport is unavailable')
   throw new Error('Delegated notification transport is unavailable')
@@ -80,6 +80,7 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
  if(!response.ok){await updateDelivery(env,input.idempotencyKey,response.status>=500?'uncertain':'failed',`Provider HTTP ${response.status}`);throw new HTTPException(502,{message:'Email provider rejected delivery'})}
  const receipt=providerReceipt(env,await response.json(),input.to)
  if(!receipt.accepted){await updateDelivery(env,input.idempotencyKey,'failed','Recipient permanently rejected');throw new HTTPException(502,{message:'Email recipient permanently rejected'})}
+ if(receipt.id&&selectedEmailProvider(env)==='resend'&&/^message:[^:]+:notification(:|$)/.test(input.idempotencyKey))return {resendId:receipt.id}
  return receipt.id
 }
 function sendGridFailure(error:unknown){
@@ -124,11 +125,17 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
    }
   }
   // In a demo copy the send is mocked: it completes with a provider id and nothing leaves.
-  const providerId=await demoEffect(()=>sendThroughSelectedProvider(env,input,from,Boolean(hold)),()=>{
+  const receipt=await demoEffect(()=>sendThroughSelectedProvider(env,input,from,Boolean(hold)),()=>{
    if(input[delegatedNoticeMail])throw new Error('Delegated notification transport is unavailable')
    return `demo_${crypto.randomUUID()}`
   })
-  await updateDelivery(env,input.idempotencyKey,'sent',null,providerId)
+  const providerId=receipt&&typeof receipt==='object'?receipt.resendId:receipt
+  if(receipt&&typeof receipt==='object'){
+   await env.DB.batch([
+    env.DB.prepare("UPDATE email_deliveries SET state='sent',provider_id=?,error=NULL,updated_at=? WHERE id=?").bind(providerId,Date.now(),input.idempotencyKey),
+    env.DB.prepare('INSERT INTO resend_reply_receipts(delivery_id,provider_id) VALUES(?,?)').bind(input.idempotencyKey,providerId),
+   ])
+  }else await updateDelivery(env,input.idempotencyKey,'sent',null,providerId)
   return {id:providerId,state:'sent',...(emailMode(env)==='local'?{mode:'local' as const}:{})}
  }catch(error){
   if(input.mailboxId){

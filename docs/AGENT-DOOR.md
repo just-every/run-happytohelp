@@ -115,6 +115,25 @@ status lookup failed. During the original reply, the managed relay can confirm
 a temporary pre-dispatch refusal and authorize one retry of the same email.
 Reading the status performs no provider work.
 
+For new replies sent through [Resend with delivery webhooks](email.md#resend-delivery-events),
+`email_status.delivery` appears after the first matching report. Its `state`
+is `delivered` when all notification attempts reached receiving mail servers,
+`bounced` when any bounced, or `partial` when only some have confirmed delivery.
+The object counts `delivered`, `bounced` and `unconfirmed` attempts and gives
+the latest provider event time in `updatedAt` (Unix milliseconds). Acceptance
+stays in `email_status.state`. A server accepting mail says nothing about
+whether a person read it. Check a bounce before sending another message.
+
+To find the next customer turn, call `happytohelp.conversations.list` with
+`{"needs_reply":true}`. The most recently updated 100 matching New or Open
+tickets include `needs_reply_message_id`. Match it to `messages[].id` in
+`happytohelp.conversations.read` (latest 1,000 messages in revision order).
+A public answer clears the match. Private notes, system notices and automatic
+mail do not count as answers. When a customer replies to a Solved ticket,
+look for the new message on the reopened ticket. Use its current revision
+and last message ID for a new answer. Reuse the old key only to retrieve the
+original operation.
+
 ## Draft-only support preparation
 
 The signed Business door also advertises these native tools. Each scope is the

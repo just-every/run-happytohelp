@@ -48,7 +48,10 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
   input:{id:targetId,content:{type:'string',maxLength:100000},revision:{type:'integer',minimum:0},
    last_message_id:{type:['string','null'],maxLength:200},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true}},
   required:['id','content','revision','last_message_id'],
-  output:{message:{type:'object',properties:{id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'}},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
+  output:{message:{type:'object',properties:{id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},delivery:{
+   type:'object',properties:{state:{enum:['delivered','bounced','partial']},updatedAt:{type:'integer'},delivered:{type:'integer'},bounced:{type:'integer'},unconfirmed:{type:'integer'}},
+   required:['state','updatedAt','delivered','bounced','unconfirmed'],additionalProperties:false,
+  }},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
   target,
   async prepare(actor,args){
    const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]

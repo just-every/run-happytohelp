@@ -81,6 +81,11 @@
       "optional": true
     },
     {
+      "binding": "RESEND_WEBHOOK_SECRET",
+      "environment": "RESEND_WEBHOOK_SECRET",
+      "optional": true
+    },
+    {
       "binding": "EMAIL_API_KEY_NAME",
       "environment": "EMAIL_API_KEY_NAME",
       "optional": true

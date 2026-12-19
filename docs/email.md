@@ -50,6 +50,23 @@ The mailbox needs every setting and both keys. Nothing makes up a key. A Worker 
 
 The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies its return route, **Settings → Email** shows the receiving route as not active and customer replies are not sent; the owner signs in with a password or `node scripts/hosted-signin.mjs` meanwhile. After qualification, use **Retry connection** or wait for the next route check. Replies an agent prepares keep the approvals the owner set: a reply waiting for approval sends nothing, and an approved reply is sent once.
 
+### Resend delivery events
+
+For an installation sending through Resend, subscribe to `email.delivered`
+and `email.bounced` at `POST /api/integrations/email/resend/events` on the
+installation origin. Bind that endpoint's signing secret as the optional
+`RESEND_WEBHOOK_SECRET` in the private deployment environment. Keep the
+sending key and inbound gateway token separate. With no signing secret,
+the endpoint refuses callbacks and replies still record acceptance.
+
+The Worker verifies the Svix signature over the original body and allows
+five minutes of clock skew on the signed request. It matches a unique
+Resend receipt and its single primary recipient for replies accepted since
+migration 368. It ignores unmatched reports and deduplicates the signed
+event ID. The latest provider event time wins, with bounces first on a tie.
+No webhook sends mail or changes ticket status. Read the result through
+[the agent transcript](AGENT-DOOR.md#send-a-reply-or-publish-a-draft).
+
 ### Turn Mailgun on
 
 Choose **Your email provider**, then **Mailgun**, and enter the verified sending domain, region, sender address and domain-scoped sending key. Enter the separate HTTP webhook signing key to receive Mailgun forwards; incoming Mailgun mail refuses without it. The Routes administration key is not a sending or signing key.

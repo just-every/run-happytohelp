@@ -101,6 +101,7 @@
         "EMAIL_API_KEY",
         "MAILGUN_SENDING_KEY",
         "MAILGUN_WEBHOOK_SIGNING_KEY",
+        "RESEND_WEBHOOK_SECRET",
         "LEGACY_AWS_ACCESS_KEY_ID",
         "LEGACY_AWS_SECRET_ACCESS_KEY",
         "EMAIL_FROM",
@@ -161,7 +162,8 @@
           "EMAIL_API_KEY",
           "EMAIL_FROM",
           "MAILGUN_SENDING_KEY",
-          "MAILGUN_WEBHOOK_SIGNING_KEY"
+          "MAILGUN_WEBHOOK_SIGNING_KEY",
+          "RESEND_WEBHOOK_SECRET"
         ]
       }
     },

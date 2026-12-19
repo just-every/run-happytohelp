@@ -1,10 +1,15 @@
 import type {Env} from '../../platform/env'
-import {recordedMessageMail,recordedMessageMailSql} from '../../modules/integrations/message-mail-status'
+import {recordedMessageMail,agentMessageMailSql} from '../../modules/integrations/message-mail-status'
 
 export function replyMailStatus(value:string|null){
  const status=recordedMessageMail(value)??{state:'not_recorded'}
  switch(status.state){
-  case 'sent':return {...status,detail:'Accepted by the email provider. Recipient delivery is unconfirmed.'}
+  case 'sent':
+   if('delivery' in status&&status.delivery){
+    const detail={delivered:'The provider confirmed delivery to the receiving mail server.',bounced:'The provider reported a bounce. Check the address before following up.',partial:'The provider confirmed delivery for some recipients.'}
+    return {...status,detail:detail[status.delivery.state]}
+   }
+   return {...status,detail:'Accepted by the email provider. Recipient delivery is unconfirmed.'}
   case 'uncertain':return {...status,detail:'Email acceptance is unknown. Check with the provider before resending.'}
   case 'failed':return {...status,detail:'The email send failed.'}
   case 'not_recorded':return {...status,detail:'No email attempt is recorded for this message.'}
@@ -14,7 +19,7 @@ export function replyMailStatus(value:string|null){
 
 export async function committedReplyMailStatus(env:Env,project:string,id:string){
  try{
-  const result=await env.DB.prepare(`SELECT ${recordedMessageMailSql} status FROM messages m WHERE m.project_id=? AND m.id=?`).bind(project,id).first<{status:string|null}>()
+  const result=await env.DB.prepare(`SELECT ${agentMessageMailSql} status FROM messages m WHERE m.project_id=? AND m.id=?`).bind(project,id).first<{status:string|null}>()
   if(result)return replyMailStatus(result.status)
  }catch{
   // A read failure after admission must never turn a committed reply into a

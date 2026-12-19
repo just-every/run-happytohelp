@@ -520,6 +520,10 @@
           "q": {
             "type": "string",
             "maxLength": 200
+          },
+          "needs_reply": {
+            "type": "boolean",
+            "description": "Only new or open tickets whose latest public turn is a customer message."
           }
         },
         "required": [],
@@ -549,6 +553,12 @@
                 },
                 "note_count": {
                   "type": "integer"
+                },
+                "needs_reply_message_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -782,6 +792,38 @@
                   },
                   "detail": {
                     "type": "string"
+                  },
+                  "delivery": {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "enum": [
+                          "delivered",
+                          "bounced",
+                          "partial"
+                        ]
+                      },
+                      "updatedAt": {
+                        "type": "integer"
+                      },
+                      "delivered": {
+                        "type": "integer"
+                      },
+                      "bounced": {
+                        "type": "integer"
+                      },
+                      "unconfirmed": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "state",
+                      "updatedAt",
+                      "delivered",
+                      "bounced",
+                      "unconfirmed"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [

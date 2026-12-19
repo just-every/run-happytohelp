@@ -4,7 +4,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {AppEnv} from '../../platform/env'
 import {scope} from '../management/common'
 import {reportRange,validTimezone} from './calendar'
-import {readReport,ordinaryReportGuard} from './read'
+import {readConversationReport,readReport,ordinaryReportGuard} from './read'
 import {ticketScopeSql} from '../access/ticket-scope'
 import {exportCSV,summaryCSV} from './csv'
 import {exportTranscripts} from './transcripts'
@@ -35,7 +35,7 @@ reports.get('/projects/:projectId/reports',async c=>{
   await check()
   return new Response(body,{status:200,headers:{'Content-Type':`${transcripts?'application/json':'text/csv'}; charset=utf-8`,'Content-Disposition':`attachment; filename="${query.format}"`,'Cache-Control':'no-store'}})
  }
- const report=await readReport(c.env,actor.projectId,range,actor.id),campaigns=await campaignReport(c.env,actor.projectId,range.startAt,range.endAt)
+ const report=await readConversationReport(c.env,actor.projectId,range,actor.id),campaigns=await campaignReport(c.env,actor.projectId,range.startAt,range.endAt)
  // Campaign aggregates have no ticket-cohort parameter. Refuse this ordinary
  // response if they could disclose excluded tickets; their retention stays unchanged.
  if(campaigns.length&&await c.env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND NOT ${ticketScopeSql('?')} LIMIT 1`).bind(actor.projectId,actor.id).first())throw new HTTPException(403,{message:'This report includes campaign data outside your ticket selection.'})

@@ -56,6 +56,15 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
   const nativeReport=await report(member.token),expectedReport=before?await report(owner.token):nativeReport,t=await tool('reports.read',reportArgs)
   assert.equal(t.outcome,'done',JSON.stringify(t));assert.deepEqual(t.result.report,expectedReport)
   for(const [actual,expected] of [[nativeReport.volume,2],[nativeReport.aiResolution,{count:1,total:2,rate:0.5}],[nativeReport.satisfaction,{positive:1,total:2,rate:0.5}],[nativeReport.daily.map(r=>[r.conversations,r.resolved,r.ai,r.rated,r.positive]),[[2,2,1,2,1]]],[nativeReport.comments.map(r=>[r.conversationId,r.comment]),[['synthetic-hh-97','Synthetic CSAT synthetic-hh-97'],['synthetic-hh-95','Synthetic CSAT synthetic-hh-95']]]])assert.deepEqual(actual,expected)
+  assert.equal(t.result.report.conversationEvents.correctResolutions.unknown,before?3:2)
+  // Both tickets predate this second window. Only one belongs to the selected group.
+  for(const [id] of rows.slice(0,2))await app.db.prepare(`INSERT INTO ticket_history(id,project_id,conversation_id,actor_type,source,at,changes_json)
+   VALUES(?,?,?,'system','dashboard',?,'{"status_category":{"from":"solved","to":"open"}}')`).bind(id+'-reopen',p,id,at+86400000).run()
+  const next={start:'2026-03-09',end:'2026-03-10'}
+  const later=(await tool('reports.read',next)).result.report
+  assert.equal(later.volume,0)
+  assert.equal(later.conversationEvents.reopenings.events,before?2:1)
+  assert.equal((await call('happytohelp.reports.read',next)).result.report.conversationEvents.reopenings.threads,2)
   probe('P5','/mcp reports.read selected rated cohort',t.result.report)
   for(const [label,value,token] of [['NULL',null,member.token],['owner',empty,owner.token],['all',{groupIds:groups,includeUngrouped:true},member.token]]){
    await scope(value)
@@ -71,6 +80,8 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
   const emptyReport=await tool('reports.read',reportArgs)
   assert.deepEqual(emptyReport.result.report,await report(before?owner.token:member.token))
   assert.equal(emptyReport.result.report.volume,before?3:0)
+  assert.equal(emptyReport.result.report.conversationEvents.correctResolutions.unknown,before?3:0)
+  assert.equal((await tool('reports.read',next)).result.report.conversationEvents.reopenings.events,before?2:0)
   const foreign=await app.seedWorkspace('synthetic-hh-98')
   const foreignURI=await resource(rows[0][0],await credential(),foreign.projectId)
   assert.equal(foreignURI.data.error.data.code,'resource_unavailable')

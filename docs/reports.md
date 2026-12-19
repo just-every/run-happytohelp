@@ -28,6 +28,19 @@ Each conversation contributes once. Reopened conversations leave both rate denom
 
 Conversations CSV contains the ID, creation timestamp, first-response duration, known first-resolution timestamp and duration, current open/resolved status, latest recorded outcome, rating and comment. An open conversation can retain an earlier cycle's history in the CSV, while remaining excluded from current resolution/rating rates. Summary CSV uses exactly the page's cohort, counts and percentile conventions and includes only its aggregate metrics and daily series. It contains no individual conversation records or comments, and its query count is independent of cohort size. Timestamps in CSV are UTC and durations are seconds. String cells with leading formula characters `=`, `+`, `-` or `@` (including after whitespace), or a leading tab or carriage return, receive a leading apostrophe and all cells are quoted.
 
+## Conversation events
+
+Call `happytohelp.reports.read` with `{"start":"2026-03-08","end":"2026-03-09"}` and read `report.conversationEvents`. The operator equivalent is `GET /api/dashboard/projects/:projectId/reports?period=custom&start=2026-03-08&end=2026-03-09` under `conversationEvents`. Both require current report access and apply the caller’s ticket selection. A refused request returns no figures.
+
+The workspace calendar defines the half-open interval `[from,to)` returned in UTC. The exclusive event cutoff `asOf` is the earlier of `to` and the read time. For example, this day in America/New_York runs from 05:00 UTC on March 8 to 04:00 UTC on March 9. Each read uses the records currently held, including older message-bearing tickets. Active merge sources are excluded.
+
+- **Reopenings** count distinct ticket history event IDs that changed the category from Solved or Closed to Open during the interval. `events` counts occurrences and `threads` counts distinct conversations. Two reopenings on one older thread contribute two events and one thread even when calendar volume is zero.
+- **Correct resolutions** require an explicit positive verdict for a distinct resolution ID resolved in the interval. There is no authorized adjudication source. `coverage` is `no_source`, `count` is null, `assessed` is zero observed verdicts and `unknown` counts distinct recorded resolution IDs, including past cycles. Closing a ticket, silence, absence of a reopening, customer recovery and satisfaction ratings supply no correctness verdict.
+
+A complete local event window can have zero reopenings. `partial` means the window is still open, an in-scope ticket has imported or incomplete history (`incompleteThreads`), or a recorded transition lacks an endpoint (`incompleteTransitions`). Counts then describe only observed events. A failed event query returns `read_failed` with null observations. The report never reads provider originals or repairs history.
+
+To assess correctness, the workspace must authorize a reviewer or system to supply a verdict linked to the workspace and resolution ID, with an event ID, decision time and revision order. Count the latest applicable verdict once per resolution through the cutoff. Coverage must specify the eligible resolution interval and how far adjudications are complete. Complete imported history likewise requires authorized, timestamped transitions with stable event and ticket IDs, both categories and confirmed window coverage.
+
 ## Team report
 
 Open **Reports → Team report** to see workload by agent, team, channel, brand, account or tag. Choose a calendar range, team and brand, then apply the filters. **Include imported history** is off initially. Turning it on includes imported tickets in this panel and its export, with separate native and imported counts. It does not change the original daily-volume report above.

@@ -1829,7 +1829,7 @@
       "executable": false
     },
     "docs/reports.md": {
-      "sha256": "771c58cbdf9e536f8f0681a2c2a318d13ef6582f9c9fcca6e256f396a945fc61",
+      "sha256": "272bf4c79bed0ca38899c39fc280b2db59d24c973e220959b5f3184446fcf273",
       "executable": false
     },
     "docs/request-forms.md": {
@@ -4865,7 +4865,7 @@
       "executable": false
     },
     "src/edition/agent-door/tools.ts": {
-      "sha256": "498e9ba6c410926ef0176c5ed3e7e204d52b6906ed88ee22849bc4d3e749e4bf",
+      "sha256": "a0b16cd4dc01418e5caeee0d0dabfce69ad37601a22765ad83799aa393879390",
       "executable": false
     },
     "src/edition/agent-door/trust.ts": {
@@ -10564,6 +10564,10 @@
       "sha256": "b269b0233c7e311e4e5d61d5da8aa373cb6624f641288a25af5f63d7e2a9e088",
       "executable": false
     },
+    "src/modules/reports/conversation-events.ts": {
+      "sha256": "cc6caaab1a4cc825569563dfda76bcde47c15172cc119b5ed21c5e18e42c4e33",
+      "executable": false
+    },
     "src/modules/reports/csv.ts": {
       "sha256": "f5e37795eb6f2a44d12e4859da208ac57c69fd02e9c066902ecd3e83b18194b3",
       "executable": false
@@ -10585,7 +10589,7 @@
       "executable": false
     },
     "src/modules/reports/read.ts": {
-      "sha256": "8112a6ce477912ec114823da0eec443c86622e7aaa61ed565004040de618e6e7",
+      "sha256": "fa387ce6a2ab60b7afe5f6d09e52ce4e2b90d3b89188194c2f3d8e3a4dbda091",
       "executable": false
     },
     "src/modules/reports/README.md": {
@@ -10593,7 +10597,7 @@
       "executable": false
     },
     "src/modules/reports/routes.ts": {
-      "sha256": "0a9d8b02c8bd341f2071e94965c333f6f801037cf2766921a2d7d922d1bb1d8f",
+      "sha256": "97d01a7447268b2a762cdd16d51deae946494aa6ec76fa96fb5fc632e16ab2a5",
       "executable": false
     },
     "src/modules/reports/schedule-calendar.ts": {
@@ -17537,7 +17541,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {
-      "sha256": "21c331166ed6f8280a0094226d1a77756afcc513d652eb69a1fffd737392cef5",
+      "sha256": "2ba4033bd62d24d77f91a9305c45ce6265d9e1d00bbfa49c708dbb7258d2d1b7",
       "executable": false
     },
     "tests/helpers/ai/advice-procedures-browser.mjs": {
@@ -19181,7 +19185,7 @@
       "executable": false
     },
     "tests/journeys/reports.mjs": {
-      "sha256": "a4c482c7493a7a54f85b5d4f29ae5a361ef4c49bbcda566e9fe7bc0c4587556f",
+      "sha256": "1638340259348bf8e3c193c4e244cf9559f116f4067b231c3f08860a46dff1e1",
       "executable": false
     },
     "tests/journeys/restore.mjs": {
@@ -19638,6 +19642,10 @@
     },
     "tests/reports/cohort-projection.mjs": {
       "sha256": "e55e7e41bb3805c57c75651da8c84c250ac3b50d3022561d7b5cf38cd029ea57",
+      "executable": false
+    },
+    "tests/reports/conversation-events.mjs": {
+      "sha256": "cb9d6ffaacf10b5ac870c0dd3dcace21734bc95501e7ac91dc43a66497133892",
       "executable": false
     },
     "tests/reports/figures.mjs": {

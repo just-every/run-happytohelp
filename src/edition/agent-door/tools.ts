@@ -8,7 +8,7 @@ import {actorFor,articleRead,contextRead,conversationRead,jobRead,operationRead,
 import {currentGrant} from './local-credentials.ts'
 import {memberAccess} from '../../modules/access/gate'
 import {linkedProject} from './people.ts'
-import {readReport} from '../../modules/reports/read'
+import {readConversationReport} from '../../modules/reports/read'
 import {reportRange} from '../../modules/reports/calendar'
 import {mutateTicket} from '../../modules/tickets/mutate'
 import {createNote} from '../../modules/collaboration/notes'
@@ -53,6 +53,8 @@ export function happyTools(env:Env):ToolDefinition[]{
   },prepared)
  }
  const projectRead=async(ctx:ToolContext)=>{if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope');return actorFor(env,ctx)}
+ // Classification and execution reread the evidence against one event cutoff per call.
+ const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
   read('conversations.list','Find support tickets',['CONVERSATION-001','IDENTITY-001'],schema({q:{type:'string',maxLength:200}},[]),async(a,ctx)=>{
    const actor=await actorFor(env,ctx)
@@ -100,7 +102,9 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('operations.read','Read attributed native work',['AGENT-002'],schema({id:string}),async(a,c)=>({operation:await operationRead(env,c,a.id)})),
   read('reports.read','Read native workspace report',['REPORTS-001'],schema({start:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},end:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'}}),async(a,ctx)=>{
    await projectRead(ctx);const actor=await actorFor(env,ctx,'reports.view'),settings=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>(),timezone=JSON.parse(settings?.settings_json??'{}').timezone??'UTC'
-   return redacted({report:await readReport(env,actor.projectId,reportRange({period:'custom',start:a.start,end:a.end},timezone),actor.id)})
+   const cutoff=reportCutoffs.get(a)??ctx.now()
+   reportCutoffs.set(a,cutoff)
+   return redacted({report:await readConversationReport(env,actor.projectId,reportRange({period:'custom',start:a.start,end:a.end},timezone),actor.id,cutoff)})
   }),
   read('people.read','Read customer identities',['IDENTITY-001','ACCESS-001'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {people:(await env.DB.prepare(`SELECT id,name,email FROM contacts WHERE project_id=? AND ${contactWritable} ORDER BY id LIMIT 100`).bind(actor.projectId).all()).results}}),
   read('workflows.read','Read current routing rules',['AUTOMATION-001','AUTOMATION-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return redacted({workflows:(await env.DB.prepare('SELECT id,name,state,updated_at FROM workflow_rules WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results})}),

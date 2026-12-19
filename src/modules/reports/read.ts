@@ -2,6 +2,7 @@ import {HTTPException} from 'hono/http-exception'
 import {ticketScopeSql} from '../access/ticket-scope'
 import type {Env} from '../../platform/env'
 import {addDays,calendarBoundary,type ReportRange} from './calendar'
+import {conversationEvents} from './conversation-events'
 import {calendarDaySQL} from './read-calendar'
 export interface DailyReportRow{date:string;conversations:number;resolved:number;ai:number;rated:number;positive:number}
 export interface ReportRow{id:string;created_at:number;resolved_at:number|null;latest_resolved_at:number|null;first_reply_at:number|null;first_visitor_at:number|null;first_resolved_at:number|null;outcome:string|null;value:number|null;comment:string|null;rating_updated_at:number|null;resolution_id:string|null}
@@ -39,6 +40,12 @@ export async function ordinaryReportGuard(env:Env,projectId:string,userId:string
  const check:ReportScopeCheck=async()=>{if(JSON.stringify(await current())!==signature)throw new HTTPException(403,{message:'Your report access changed. Start a new report.'})}
  return {check,scoped:initial.ticket_scope_json!==null}
 }
+/** The operator and agent JSON reports share the same ticket selection. */
+export async function readConversationReport(env:Env,projectId:string,range:ReportRange,userId:string,now=Date.now()){
+ const [report,events]=await Promise.all([readReport(env,projectId,range,userId),conversationEvents(env,projectId,range,userId,now)])
+ return {...report,conversationEvents:events}
+}
+
 export async function readReport(env:Env,projectId:string,range:ReportRange,userId:string|null=null){
  const boundaries=Array.from({length:range.days+1},(_,i)=>calendarBoundary(addDays(range.start,i),range.timezone))
  const days=Array.from({length:range.days},(_,i)=>({date:addDays(range.start,i),start:boundaries[i],end:boundaries[i+1]}))

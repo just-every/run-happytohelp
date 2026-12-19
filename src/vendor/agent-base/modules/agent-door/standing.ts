@@ -19,8 +19,8 @@ export interface StandingRow {
   rule: string; classes: string; granted_at: string; granted_by_approval: string
 }
 
-/** The hold's rule id in decisions, approval reads and rows: no policy rule asked, the tool did. */
-export const STANDING_RULE = 'standing-first-send'
+/** The hold's rule id in decisions, approval reads and rows: no policy rule asked, the tool did. Business's Today matches it. */
+export const STANDING_RULE = 'ask-customer-send'
 const limits = ['max', 'max_per_day', 'counterparty', 'direction'] as const
 
 /** The one eligibility predicate, used at the call, the first send and the signed read: his policy lets the call run

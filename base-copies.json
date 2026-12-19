@@ -6707,9 +6707,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/standing.ts",
       "originPath": "modules/agent-door/standing.ts",
-      "revision": "b8f29243503ca81c4cda6cd4ddf1b37a24583bcd",
+      "revision": "e83ab7f8ef02d0dd5a46387fdf8fdfb9ddf48ebf",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/standing.ts": "86e2ee0aa65d4e6216fb9fc277c01b8f7cd0c50b26690f02e5e727405e7997ed"
+        "src/vendor/agent-base/modules/agent-door/standing.ts": "362637f9ae5680d8a77466af85f1ac31a58a156a769ad01cc9163e9cdfe53567"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/standing.ts": "100644"

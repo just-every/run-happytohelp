@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "24923792df8d4623b3af71205c5ab45b04f73eb25411eacb3d963d8d4cbf5b06",
+      "sha256": "0291297cb054fe10101822eec735977c7e634cfad2a1cb92293fde79543a5be4",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -15709,7 +15709,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/standing.ts": {
-      "sha256": "86e2ee0aa65d4e6216fb9fc277c01b8f7cd0c50b26690f02e5e727405e7997ed",
+      "sha256": "362637f9ae5680d8a77466af85f1ac31a58a156a769ad01cc9163e9cdfe53567",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/subscriptions.ts": {
@@ -17377,7 +17377,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow-continuity.mjs": {
-      "sha256": "759f3da82dc50ce89b27161df490e22357ffb68249b037f28356915fcaf0558a",
+      "sha256": "0ffdec4725495792dbee1b1ea2567b45100401b96c47dd88e5541cb14322943a",
       "executable": false
     },
     "tests/helpers/agent-door/effect-workflow-fixture.mjs": {

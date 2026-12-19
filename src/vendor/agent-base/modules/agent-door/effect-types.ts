@@ -14,6 +14,8 @@ export interface EffectPlan {
 export interface EffectGuard { sql: string; values: Array<string | number | null> }
 export interface EffectFence extends EffectGuard {
   plan: EffectPlan; fingerprint: string
+  /** The owner's standing approval this send relies on instead of a per-call approval; the guard already asserts it is active. */
+  standing?: string
 }
 export interface EffectPolicy {
   surfaces: string[]

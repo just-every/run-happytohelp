@@ -27,6 +27,7 @@ export function registry(options: AgentDoorOptions): ToolDefinition[] {
     }
     const standing = tool.standing
     if (standing !== undefined && (tool.readOnly || !standing || typeof standing.kind !== 'function' || !standing.words || typeof standing.words !== 'object' ||
+      standing.relay !== undefined && typeof standing.relay !== 'boolean' ||
       !Object.keys(standing.words).length || Object.entries(standing.words).some(([kind, words]) => !kind.startsWith(options.seed + '.') ||
         kind.length > 200 || typeof words !== 'string' || !words.trim() || words.length > 400)))
       throw new TypeError('Invalid standing approval kinds')

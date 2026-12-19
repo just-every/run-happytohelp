@@ -55,7 +55,7 @@ export async function livePrincipal(rt: Runtime, saved: Principal): Promise<Prin
   if (revoked(state, saved)) return null
   return person?.active && person.id === saved.person.id && !agent?.revoked ? narrowPrincipal(rt, { ...saved, person }) : null
 }
-export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, binding?: EffectBinding, dispatch?: import('./effect-types.ts').EffectGuard, ownerResponse?: NativeOwnerResponse, standing?: ToolContext['standing']): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
+export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<string, unknown>, principal: Principal, result: CallResult, door: ToolContext['door'], approvers: ToolContext['approvers'] = [], usageId = result.decision!.id, binding?: EffectBinding, dispatch?: import('./effect-types.ts').EffectGuard & { standing?: string }, ownerResponse?: NativeOwnerResponse, standing?: ToolContext['standing']): Promise<{ result: CallResult; effects: Effect[]; undo?: unknown }> {
   const effects: Effect[] = []
   try {
     if (await businessEnded(rt, principal)) throw new ToolRefusal('sponsor_unavailable')
@@ -85,6 +85,7 @@ export async function runTool(rt: Runtime, tool: ToolDefinition, args: Record<st
       if (dispatch) {
         fence.sql = '(' + fence.sql + ') AND (' + dispatch.sql + ')'
         fence.values.push(...dispatch.values)
+        if (dispatch.standing) fence.standing = dispatch.standing
       }
       value = await tool.effectPolicy!.execute(args,ctx,fence)
     } else {

@@ -14,6 +14,12 @@ export const legacyCustomerNoticeSql=`(NOT EXISTS(SELECT 1 FROM agent_door_state
   AND s.business=json_extract(ds.envelope,'$.business') AND s.installation=json_extract(ds.envelope,'$.sub')
   AND ds.local_paused=0 AND json_extract(ds.envelope,'$.paused')=0
   AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)))`
+// A manager's reply through the agent door: its native operation names the message this operator_reply event carries.
+// A customer notice it triggers waits for the same standing approval on /1; a reviewed /2 document keeps deciding as before.
+const managerReplyEventSql=`e.kind='operator_reply' AND EXISTS(SELECT 1 FROM h2h_agent_operations op
+ WHERE op.project_id=e.project_id AND op.target_type='conversation' AND op.target_id=e.conversation_id
+ AND json_extract(op.result_json,'$.message_id')=e.last_message_id)`
+export const managerReplyNoticeSql=`(EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1) OR ${legacyCustomerNoticeSql})`
 export const runEventJoin=`LEFT JOIN workflow_events e ON e.id=CAST(substr(r.event_id,7) AS INTEGER)
  AND r.event_id='event:'||e.id AND r.project_id=e.project_id AND r.conversation_id=e.conversation_id`
 export const runOriginSql=`CASE
@@ -27,3 +33,4 @@ export const runOriginSql=`CASE
     AND json_type(op.result_json,'$.history_id') IS NOT NULL) THEN 'clock' END
  END`
 export const noticeOriginSql=`SELECT ${runOriginSql} FROM workflow_runs r ${runEventJoin} WHERE r.id=?`
+export const managerReplySql=`SELECT coalesce(${managerReplyEventSql},0) FROM workflow_runs r ${runEventJoin} WHERE r.id=?`

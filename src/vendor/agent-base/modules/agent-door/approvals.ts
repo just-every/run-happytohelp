@@ -134,10 +134,9 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const stored = await retire(rt.options.db, approvals)
   const mark = rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1 WHERE id=? AND version=? AND state=?${guard ? ' AND '+guard.sql : ''}`)
     .bind(nextState, stored.value, id, row.version, 'pending', ...guard?.values ?? [])
-  const state = complete && !ownerResponse && saved.standing ? await policyState(rt) : null
-  const standing = state?.business && await standingYes(rt, saved.standing, person, saved.revision, state.revision)
-  const [changed] = standing ? await rt.options.db.batch([mark, ...grantStatements(rt, { id, version: row.version + 1 }, standing,
-    state!.business!, rt.options.trust!.installationId, person.id)]) : [await mark.run()]
+  const standing = complete && !ownerResponse ? await standingYes(rt, saved, person) : null
+  const [changed] = standing ? await rt.options.db.batch([mark, ...grantStatements(rt, { id, version: row.version + 1 }, standing.kind,
+    standing.business, standing.installation, person.id)]) : [await mark.run()]
   if (!changed!.meta.changes) return error('approval_conflict', 409)
   const final = complete ? await executeApproval(rt, id, saved, approvals, ownerResponse) : { state: nextState, code: undefined }
   await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)

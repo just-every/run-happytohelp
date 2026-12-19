@@ -18,7 +18,7 @@ import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { savedPrincipal } from './principal.ts'
-import { callKind, firstSendFingerprint, holdDecision, standingApplies } from './standing.ts'
+import { callKind, firstSendFingerprint, holdDecision, standingApplies, standingCall } from './standing.ts'
 
 /** This person request executes once and has an audit separate from the held call. */
 export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], ownerResponse?:NativeOwnerResponse) {
@@ -112,9 +112,10 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         // The kind is planned as at the call, so the tool's summary is the one he approved. A first ask the tool held must
         // still be the same kind, let run by his policy, on the same exact action.
         const surface = state.business && !saved.evidence.effect ? await callKind(rt, tool, saved.args, ctx, classes) : null
-        const first = saved.standing
+        // A /2 first ask is his policy's own ask; the tool's hold is the /1 one.
+        const first = saved.evidence.effect ? undefined : saved.standing
         if (first) {
-          if (surface !== first.surface || !standingApplies(tool, first.surface, document, fresh, company) ||
+          if (surface !== first.surface || !standingApplies(tool, first.surface, document, fresh, standingCall(rt, principal), company) ||
             await firstSendFingerprint(saved.tool, saved.args, classes, first.surface) !== first.fingerprint) throw new Error('approval_evidence_changed')
           fresh = holdDecision(fresh, saved.approvers[0]!)
         }

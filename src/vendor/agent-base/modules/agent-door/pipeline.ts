@@ -15,7 +15,7 @@ import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
 import { openApproval, approvalReplay } from './approvals.ts'
-import { activeStanding, callKind, firstSendFingerprint, holdDecision, standingApplies, standingGuard, standingOwner, STANDING_RULE, type StandingKind, type StandingRow } from './standing.ts'
+import { activeStanding, callKind, effectStanding, firstSendFingerprint, holdDecision, standingApplies, standingCall, standingGuard, standingOwner, STANDING_RULE, type StandingKind, type StandingRow } from './standing.ts'
 import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
 import { acquireDecision, releaseDecision, startExecution, startPending } from './counting.ts'
@@ -254,7 +254,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     // call run; his yes stands for the kind. A /2 document decides customer sends itself.
     const surface = completed || !state.business || effect ? null : await callKind(rt, tool, args, ctx, classes)
     let standing: StandingRow | null = null, kind: StandingKind | undefined
-    if (surface && standingApplies(tool, surface, document, decision, company)) {
+    if (surface && standingApplies(tool, surface, document, decision, standingCall(rt, principal), company)) {
       standing = await activeStanding(rt, surface, state.business!, rt.options.trust!.installationId)
       if (!standing) {
         const owner = await standingOwner(rt, principal)
@@ -309,17 +309,29 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (!dispatch || !fence) return refuse('approval_evidence_changed')
       fence = {sql:'('+fence.sql+') AND ('+dispatch.sql+')',values:[...fence.values,...dispatch.values]}
     }
-    // His standing approval for this kind answers the hold, asserted in the start and in the tool's own write.
+    // Under a /2 document his policy asks for the plan itself; his standing yes of the kind answers that ask.
+    let bound: { owner: string; nativeOwner: string } | undefined
+    if (effect && fence && !dispatch && !completed && decision.result === 'approval') {
+      const asked = effectStanding(tool, effect.surface, document, decision, state.effectAdoption?.owner, state.effectAdoption?.surfaces, company)
+      if (asked && effect.nativeOwner) {
+        kind = { ...asked, fingerprint: effect.fingerprint }
+        bound = { owner: asked.owner, nativeOwner: effect.nativeOwner }
+        standing = await activeStanding(rt, asked.surface, effect.grant.business, effect.grant.installation, bound)
+      }
+    }
+    // His standing approval for this kind answers the ask, asserted in the start and in the tool's own write.
     if (standing) {
-      const guard = standingGuard(standing), withdrawn = async () => !await activeStanding(rt, standing!.surface, standing!.business, standing!.installation)
+      const guard = standingGuard(standing), withdrawn = async () => !await activeStanding(rt, standing!.surface, standing!.business, standing!.installation, bound)
       evidence.standing = standing.id
-      if (!await startExecution(rt, row, principal, classes, state, evidence, claim, guard)) {
+      if (!await startExecution(rt, row, principal, classes, state, evidence, claim,
+        effect ? { sql: '(' + fence!.sql + ') AND ' + guard.sql, values: [...fence!.values, ...guard.values] } : guard)) {
         return refuse(await withdrawn() ? 'standing_approval_withdrawn' : 'decision_busy')
       }
       owned = key !== null
       await releaseDecision(rt, row.id); locked = false
       effected = true
-      const run = await runTool(rt, tool, args, principal, result, door, approvers, row.id, undefined, undefined, undefined, guard)
+      const run = effect ? await runTool(rt, tool, args, principal, result, door, approvers, row.id, effect, guard)
+        : await runTool(rt, tool, args, principal, result, door, approvers, row.id, undefined, undefined, undefined, guard)
       result = run.result
       if (result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: row.id, standing_approval: standing.id,
         approved_by: [standing.native_owner], prepared_by: preparedBy(principal) }

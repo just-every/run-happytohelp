@@ -20,6 +20,8 @@ export function workflowNoticeKind(env:Env,permission:'conversations.manage'):No
  const planned=new WeakMap<Record<string,unknown>,Notice[]>()
  return {
   words:{[WORKFLOW_NOTICE]:CUSTOMER_KINDS[WORKFLOW_NOTICE]},
+  // Business's Today does not carry workflow notices: the owner sees and takes this one back on HappyToHelp's own page.
+  relay:false,
   async kind(args,ctx){
    const notices=await plan(env,ctx,permission,args)
    planned.set(args,notices)

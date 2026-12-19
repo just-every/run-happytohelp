@@ -73,9 +73,10 @@ export interface ToolDefinition {
   /**
    * Customer-reaching kinds: the first call of a kind waits for the owner's yes on the exact words, even where his
    * policy lets it run, and his yes stands for the kind until he takes it back. `words` is the sentence his first
-   * ask shows for each kind; `kind` names the kind this call sends, or null when it reaches no customer.
+   * ask shows for each kind; `kind` names the kind this call sends, or null when it reaches no customer. `relay: false`
+   * keeps the kinds off Business's signed standing read: the owner sees and takes them back on the tool's own page.
    */
-  standing?: { words: Readonly<Record<string, string>>; kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null> }
+  standing?: { words: Readonly<Record<string, string>>; relay?: boolean; kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null> }
   name: string; title: string; description: string; scope: string; readOnly: boolean
   /** Only invoke may call this tool; omitted keeps MCP discovery and calls. */
   exposure?: 'invoke'

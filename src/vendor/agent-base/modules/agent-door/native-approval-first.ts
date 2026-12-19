@@ -5,7 +5,7 @@ import { currentNativeRecord, nativeProjection, type NativeLookup, type NativeRe
 import { CATALOGUE } from './policy/catalogue.ts'
 import { canonical, document_sha256 } from './policy/document.ts'
 import { policyState } from './policy-store.ts'
-import { callKind, firstSendFingerprint, holdDecision, standingApplies } from './standing.ts'
+import { callKind, firstSendFingerprint, holdDecision, standingApplies, standingCall } from './standing.ts'
 import { nativeTarget } from './target.ts'
 import type { Runtime } from './types.ts'
 
@@ -38,7 +38,7 @@ export async function readFirstAsk(rt: Runtime, record: NativeRecord, lookup: Na
       specialist: current.agent.specialist ?? null, agent: current.agent.id, classes }, usageToday: usageToday(await usage(rt, state.document, current)) })
     const company = await companyDecision(rt, saved.tool, saved.args, classes, target, policy, ctx)
     const fresh = restrictDecision(policy, company)
-    if (!standingApplies(tool, first.surface, state.document, fresh, company)) return null
+    if (!standingApplies(tool, first.surface, state.document, fresh, standingCall(rt, current), company)) return null
     const display = { ...await summary(tool, saved.args, ctx, target), ...(company ? { company_policy: company } : {}) }
     if (canonical(holdDecision(fresh, saved.approvers[0]!).classes) !== canonical(saved.evidence.rules) || canonical(display) !== canonical(saved.summary)) return null
   }

@@ -1,9 +1,12 @@
-import type { Decision } from './policy/decide.ts'
-import type { ApproverRef, PolicyDocument } from './policy/document.ts'
+import type { Decision, PolicyCall } from './policy/decide.ts'
+import { scopeFields, type ApproverRef, type PolicyDocument, type Rule } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
 import type { EffectGuard } from './effect-types.ts'
 import type { ClassAndFacts, CompanyPolicyDecision, Person, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
+import type { SavedApproval } from './approvals.ts'
 import { digest } from './execution.ts'
+import { policyState } from './policy-store.ts'
+import { businessRunning } from './business-state.ts'
 
 /**
  * The tool's own hold on a customer-reaching kind. When the owner's policy would let his manager's call run, the
@@ -22,15 +25,49 @@ export interface StandingRow {
 /** The hold's rule id in decisions, approval reads and rows: no policy rule asked, the tool did. Business's Today matches it. */
 export const STANDING_RULE = 'ask-customer-send'
 const limits = ['max', 'max_per_day', 'counterparty', 'direction'] as const
+/** The class a customer send carries under the /1 catalogue; Business's Today weighs only its rules and `*`. */
+const SENDS = 'external'
+/** Who is calling, as far as it is known: a rule scoped to another seed, specialist or agent cannot decide the call. */
+export type StandingCall = Pick<PolicyCall, 'seed'> & Partial<Pick<PolicyCall, 'specialist' | 'agent'>>
+export const standingCall = (rt: Runtime, principal: Principal): StandingCall =>
+  ({ seed: rt.options.policySeed ?? rt.options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id })
+const reaches = (rule: Rule, call: StandingCall) => (['seed', 'specialist', 'agent'] as const)
+  .every(key => rule[key] === undefined || call[key] === undefined || rule[key] === call[key])
 
-/** The one eligibility predicate, used at the call, the first send and the signed read: his policy lets the call run
- * with no cap, counterparty or direction on any rule that could decide it, and no company hold. */
+/** The one eligibility predicate, used at the call, the first send and the signed read: his policy lets the call run,
+ * no cap, counterparty or direction sits on a `*` or customer-send rule that reaches this call, and no company hold.
+ * Business's Today asks under the same rule (firstSendStands) but weighs every such rule, so the tool asks whenever
+ * Today would, and also where only another seed's cap stands. */
 export function standingApplies(tool: ToolDefinition | undefined, surface: string | null, document: PolicyDocument | null,
-  decision: Pick<Decision, 'result' | 'classes'>, company?: CompanyPolicyDecision | null): boolean {
+  decision: Pick<Decision, 'result' | 'classes'>, call: StandingCall, company?: CompanyPolicyDecision | null): boolean {
   if (!surface || !tool?.standing || !Object.hasOwn(tool.standing.words, surface) || !document || company && company.decision !== 'allow') return false
   if (decision.result !== 'autonomous') return false
-  const classes = decision.classes.map(item => item.class as string)
-  return !document.rules.some(rule => (rule.class === '*' || classes.includes(rule.class)) && limits.some(field => rule[field] !== undefined))
+  return !document.rules.some(rule => (rule.class === '*' || rule.class === SENDS) && reaches(rule, call) && limits.some(field => rule[field] !== undefined))
+}
+
+/**
+ * Under a reviewed /2 document his own policy asks him for each customer-send plan. His yes to the first plan of a kind
+ * stands for the kind when that ask is his alone and unscoped, every other class runs on its own, and no cap, review or
+ * company hold decides it.
+ */
+export function effectStanding(tool: ToolDefinition | undefined, surface: string, document: PolicyDocument | null,
+  decision: Pick<Decision, 'result' | 'classes' | 'approvers'>, owner: string | undefined, adopted: readonly string[] | undefined,
+  company?: CompanyPolicyDecision | null): Omit<StandingKind, 'fingerprint'> | null {
+  if (!tool?.standing || !Object.hasOwn(tool.standing.words, surface) || !tool.effectPolicy?.surfaces.includes(surface) ||
+      !document || !owner || !adopted?.includes(surface) || company && company.decision !== 'allow') return null
+  const named = 'person:' + owner
+  if (decision.result !== 'approval' || decision.approvers?.length !== 1 || decision.approvers[0] !== named) return null
+  const classes = decision.classes.map(item => item.class)
+  let ask: Rule | undefined
+  for (const item of decision.classes) {
+    if (item.class !== 'customer-send') { if (item.do !== 'autonomous') return null; continue }
+    ask = document.rules.find(rule => rule.id === item.rule)
+    if (item.do !== 'approval' || !ask || ask.class !== 'customer-send' || ask.do !== 'approval' ||
+        scopeFields.some(field => ask![field] !== undefined) || ask.approver?.length !== 1 || ask.approver[0] !== named) return null
+  }
+  if (!ask || document.rules.some(rule => (rule.class === '*' || classes.includes(rule.class as ClassId)) &&
+      limits.some(field => rule[field] !== undefined))) return null
+  return { surface, owner, rule: ask.id, classes: [...classes].sort() }
 }
 
 /** The kind this call sends, while the installation answers to a Business. Local installations keep their own policy. */
@@ -58,10 +95,12 @@ export function holdDecision(decision: Decision, approver: string): Decision {
 
 const activeRow = `FROM agent_door_standing_approvals WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL`
 
-/** The active row of the kind, while the person who said yes is still the Business owner. */
-export async function activeStanding(rt: Runtime, surface: string, business: string, installation: string) {
+/** The active row of the kind, while the person who said yes is still the Business owner. A /2 send names the adopted
+ * owner and his native person, and the row must be theirs. */
+export async function activeStanding(rt: Runtime, surface: string, business: string, installation: string, bound?: { owner: string; nativeOwner: string }) {
   const row = await rt.options.db.prepare(`SELECT * ${activeRow}`).bind(business, installation, surface).first<StandingRow>()
   if (!row) return null
+  if (bound) return row.owner === bound.owner && row.native_owner === bound.nativeOwner ? row : null
   const person = await rt.options.people.person(row.native_owner)
   const member = person?.active ? await rt.options.people.businessMember?.(person) : null
   return member?.role === 'owner' && member.id === row.owner ? row : null
@@ -73,12 +112,27 @@ export function standingGuard(row: StandingRow): EffectGuard & { standing: strin
     values: [row.business, row.installation, row.surface, row.id, row.owner, row.native_owner], standing: row.id }
 }
 
-/** His yes writes the row only from the Business owner, under the policy the first ask was decided under. */
-export async function standingYes(rt: Runtime, kind: StandingKind | undefined, person: Person, revision: number | null, current: number | null) {
-  if (!kind || !rt.options.trust || revision !== current) return null
+/** His yes writes the row only from the Business owner, under the policy the first ask was decided under, and never
+ * while his Business or this installation is stopped: that yes cannot send, so it cannot stand either. */
+export async function standingYes(rt: Runtime, saved: SavedApproval, person: Person) {
+  const kind = saved.standing, trust = rt.options.trust
+  if (!kind || !trust) return null
+  const state = await policyState(rt)
+  if (state.paused || state.localPaused || !await businessRunning(rt.options.people)) return null
+  const bound = saved.evidence.effect
+  if (bound) {
+    const decision = saved.result.decision
+    if (!decision || bound.nativeOwner !== person.id) return null
+    const again = effectStanding(rt.tools.find(tool => tool.name === saved.tool), bound.surface, state.document,
+      { result: 'approval', classes: decision.classes as Decision['classes'], approvers: saved.approvers as ApproverRef[] },
+      state.effectAdoption?.owner, state.effectAdoption?.surfaces, saved.evidence.company_policy)
+    if (!again || again.surface !== kind.surface || again.owner !== bound.owner || again.rule !== kind.rule) return null
+    return { kind: { ...again, fingerprint: kind.fingerprint }, business: bound.grant.business, installation: bound.grant.installation }
+  }
+  if (!state.business || saved.revision !== state.revision) return null
   const member = await rt.options.people.businessMember?.(person)
   if (member?.role !== 'owner' || kind.owner && member.id !== kind.owner) return null
-  return { ...kind, owner: member.id }
+  return { kind: { ...kind, owner: member.id }, business: state.business, installation: trust.installationId }
 }
 
 /** Written by his yes, in the same batch as the approval mark it depends on. One approval grants at most once, so a late
@@ -86,9 +140,11 @@ export async function standingYes(rt: Runtime, kind: StandingKind | undefined, p
 export function grantStatements(rt: Runtime, approval: { id: string; version: number }, kind: StandingKind,
   business: string, installation: string, nativeOwner: string) {
   const db = rt.options.db, marked = `EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND version=? AND state='executing')`
+  // A Stop that lands after the yes was read still refuses the grant in the same batch.
+  const running = `EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND json_extract(envelope,'$.paused')=0)`
   return [
     db.prepare(`INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
-      SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${marked} AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals
+      SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${marked} AND ${running} AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals
         WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL)
         AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE granted_by_approval=?)`)
       .bind(crypto.randomUUID(), business, installation, kind.owner, nativeOwner, kind.surface, kind.rule, JSON.stringify(kind.classes),

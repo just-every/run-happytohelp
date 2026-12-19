@@ -1,11 +1,11 @@
 import { businessRunning } from './business-state.ts'
 import { verifyJws } from './credentials.ts'
-import { decidePolicy } from './audit.ts'
+import { decidePolicy, policySeed } from './audit.ts'
 import { error, json, ToolRefusal } from './errors.ts'
 import { appendEvents } from './events.ts'
 import { policyState } from './policy-store.ts'
 import { pullBody } from './relay.ts'
-import { standingApplies, takeBack, type StandingRow } from './standing.ts'
+import { effectStanding, standingApplies, takeBack, type StandingRow } from './standing.ts'
 import type { ClassId } from './policy/catalogue.ts'
 import type { Person, Runtime } from './types.ts'
 
@@ -23,8 +23,13 @@ async function inForce(rt: Runtime, row: StandingRow, nativeOwner: string | unde
   if (!nativeOwner || row.native_owner !== nativeOwner || state.paused || state.localPaused || !state.document) return false
   const classes = (JSON.parse(row.classes) as ClassId[]).map(cls => ({ class: cls, facts: { measure: 1 } }))
   const decision = decidePolicy(rt, { document: state.document, revision: state.revision, call: { specialist: null, agent: '', classes }, usageToday: () => 0 })
-  return standingApplies(kindTool(rt, row.surface), row.surface, state.document, decision)
+  const tool = kindTool(rt, row.surface)
+  if (state.effectAdoption) return !!effectStanding(tool, row.surface, state.document, decision, row.owner, state.effectAdoption.surfaces)
+  // The row answers any of the owner's agents, so a rule scoped to one agent counts.
+  return standingApplies(tool, row.surface, state.document, decision, { seed: policySeed(rt) })
 }
+/** Business's Today carries only the kinds a tool relays; the others stay on the tool's own page. */
+const relayed = (rt: Runtime, surface: string) => kindTool(rt, surface)?.standing?.relay !== false
 
 /** Platform's Today reads the tool's standing approvals on every load; it keeps no copy. */
 export async function relayStanding(rt: Runtime, request: Request): Promise<Response> {
@@ -53,7 +58,7 @@ export async function relayStanding(rt: Runtime, request: Request): Promise<Resp
     const rows = (await rt.options.db.prepare(`SELECT ${columns} FROM agent_door_standing_approvals
       WHERE business=? AND installation=? AND owner=? AND revoked_at IS NULL ORDER BY surface`).bind(business, trust.installationId, owner).all<StandingRow>()).results
     const standing = []
-    for (const row of rows) standing.push({ id: row.id, surface: row.surface, granted_at: row.granted_at, granted_by_approval: row.granted_by_approval,
+    for (const row of rows.filter(item => relayed(rt, item.surface))) standing.push({ id: row.id, surface: row.surface, granted_at: row.granted_at, granted_by_approval: row.granted_by_approval,
       in_force: await inForce(rt, row, nativeOwner) })
     if (rt.now() / 1000 >= exp) return error('standing_unavailable', 404)
     return json({ v: 1, jti, business, installation: trust.installationId, owner, native_owner: nativeOwner ?? null,

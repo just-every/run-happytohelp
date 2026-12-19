@@ -44,9 +44,15 @@ export async function businessMailboxJourney(){
   const managed=async()=>(await native(`/api/management/projects/${project}/email-settings`)).managed
   await adopt(autonomousPolicy())
 
+  // The first reply waits for the owner's yes even though his policy lets replies run; his yes sends it and stands for replies.
   // Owner-only relay: the reply is committed but cannot reach the customer, and nothing is sent for it.
-  const missed=await answer('Your kettle ships on Monday.')
-  assert.ok(!missed.isError&&missed.resultType!=="input_required",JSON.stringify(missed))
+  const firstHeld=await answer('Your kettle ships on Monday.')
+  assert.equal(firstHeld.resultType,'input_required',JSON.stringify(firstHeld))
+  const ownerPage={Origin:origin,Cookie:'h2h_session='+owner.token},firstAsk='/agents/api/approvals/'+firstHeld._meta['com.runeditrun/approval'].id
+  const view=(await app.call(firstAsk,{headers:ownerPage})).data.approval
+  const yes=await app.call(firstAsk+'/approve',{body:{revision:view.revision,summary_sha256:view.summary_sha256},headers:ownerPage})
+  assert.equal(yes.data.approval?.state,'executed',JSON.stringify(yes.data))
+  await app.drainJobs();await app.scheduled();await app.drainJobs()
   assert.equal((await last()).email_status.state,'not_configured','the original reply is missed on the owner-only relay')
   assert.equal(edge.relayed.length+edge.sends.length,0)
 

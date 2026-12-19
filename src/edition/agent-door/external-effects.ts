@@ -39,14 +39,9 @@ export function customerEffects(env:Env,name:string,scope:string,access:(ctx:Too
   async execute(args,ctx,fence){
    const grant=await captureGrant(env,ctx,name,String(args.id))
    const live=await grantGuard(env,grant,fence.fingerprint)
-   try{
-    return await run(args,ctx,authority=>{
-     authority[nativeAgentAuthority].assertions=[{sql:fence.sql,params:fence.values},{sql:`EXISTS(${live.sql})`,params:live.params}]
-    })
-   }catch(error){
-    if(String(error).includes('IMPORT_ATOMIC_GUARD'))throw new ToolRefusal('effect_evidence_unavailable')
-    throw error
-   }
+   return run(args,ctx,authority=>{
+    authority[nativeAgentAuthority].assertions=[{sql:fence.sql,params:fence.values},{sql:`EXISTS(${live.sql})`,params:live.params}]
+   })
   },
  }
 }

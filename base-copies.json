@@ -5675,9 +5675,9 @@
     {
       "path": "src/vendor/agent-base/modules/agent-door/approval-execution.ts",
       "originPath": "modules/agent-door/approval-execution.ts",
-      "revision": "b8f29243503ca81c4cda6cd4ddf1b37a24583bcd",
+      "revision": "893228d9529bae94d77a7dcb91da69f7a0b5f69e",
       "files": {
-        "src/vendor/agent-base/modules/agent-door/approval-execution.ts": "536391b6fe9ad17d14dff2240789fe264bb68bf22424985d1212eb33bef6e06e"
+        "src/vendor/agent-base/modules/agent-door/approval-execution.ts": "c6d48d3f67adcea0cc5a5ba1617e52ebca4f3ad8af119e1d6227243b72d46663"
       },
       "modes": {
         "src/vendor/agent-base/modules/agent-door/approval-execution.ts": "100644"

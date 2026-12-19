@@ -84,6 +84,8 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){
    const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
    if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status])
+   // A reviewed predicate (his standing row, the effect fence, the live grant) failed in the commit, so nothing was written.
+   if(String(error).includes('IMPORT_ATOMIC_GUARD'))throw new ToolRefusal('effect_evidence_unavailable')
    throw error
   }
   const operation=authority[nativeAgentAuthority].operationId

@@ -151,6 +151,16 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.equal((await call('happytohelp.conversations.update',secondNotice.args)).outcome,'done')
  await settle()
  assert.deepEqual(notices().map(item=>item.to),[[firstNotice.from],[secondNotice.from]])
+ // His own per-call rule is stricter than his standing yes: the change asks again, and his yes to it makes the change.
+ const thirdNotice=await urgent('notice-strict')
+ await adopt({...autonomousPolicy(),rules:[{id:'all',class:'*',do:'autonomous'},{id:'ask-tickets',class:'standard',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'}]})
+ const strictAsk=await ask('happytohelp.conversations.update',thirdNotice.args)
+ assert.equal(strictAsk.view.standing,undefined,'a per-call ask is not a first ask')
+ const strictYes=await answer(strictAsk)
+ assert.equal(strictYes.data.approval.state,'executed',JSON.stringify(strictYes.data))
+ await settle()
+ assert.deepEqual(notices().map(item=>item.to).at(-1),[thirdNotice.from])
+ await adopt()
  await native(rules+'/'+rule.id+'/pause',{body:{}})
  // After a take-back his next yes stands the kind again, from its own first ask.
  const fourth=await ticket('stands-again'),fourthArgs={...fourth.args,content:'Your order is back in stock.'}
@@ -159,6 +169,17 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.ok(restood&&restood!==replies)
  await settle()
  assert.equal(carrying(fourthArgs.content).length,1)
+ // A take-back that lands while a reply is being written refuses that reply whole.
+ const raced=await ticket('raced'),racedArgs={...raced.args,content:'This reply loses the race with the take-back.'}
+ const lost=resultOf(await rpc('tools/call',{name:reply,arguments:racedArgs},undefined,{'x-test-statement':'INSERT INTO messages',
+  'x-test-before-statement':`UPDATE agent_door_standing_approvals SET revoked_at='2026-12-19T00:00:00.000Z',revoked_by='race' WHERE id='${restood}'`}))
+ assert.equal(lost._meta['com.runeditrun/error']?.code,'standing_approval_withdrawn',JSON.stringify(lost))
+ await settle()
+ assert.equal(carrying(racedArgs.content).length,0,'nothing half-sent')
+ assert.equal(await standing(reply+'.customer'),undefined)
+ // His next yes stands replies again for the rest of this journey.
+ const fifth=await ticket('stands-once-more')
+ assert.equal((await answer(await ask(reply,{...fifth.args,content:'Thank you for your patience.'}))).data.approval.state,'executed')
 
  const held=await ticket('held'),heldArgs={...held.args,content:'Your order ships tomorrow.'}
  const stale=await ticket('recipient-change'),staleArgs={...stale.args,content:'This reply needs refreshed recipients.'}

@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "f64fa702817cccad7f62d95ccde3e4276494e138a422bfd23269c378fc2ed9a5",
+      "sha256": "24923792df8d4623b3af71205c5ab45b04f73eb25411eacb3d963d8d4cbf5b06",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -4713,11 +4713,11 @@
       "executable": false
     },
     "src/edition/agent-door/external-effects.ts": {
-      "sha256": "f670c81dd1437c147ea84d76ac856b6d0c3ba168b338b4e1a8d03e0c8caf4690",
+      "sha256": "8e7bf738a0d46827200e8c233ecdb1a601795e5626196100879dc27bff3bd84f",
       "executable": false
     },
     "src/edition/agent-door/external-tools.ts": {
-      "sha256": "36f142848fc833d870bc3987e71907f3250a324ee3ece79ceeb91194bac10a56",
+      "sha256": "552c7c010bae2a3cf8e57c30193d7380664f6fd646b325874599b03ad372f22e",
       "executable": false
     },
     "src/edition/agent-door/hosted-approvals.ts": {
@@ -15289,7 +15289,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/approval-execution.ts": {
-      "sha256": "536391b6fe9ad17d14dff2240789fe264bb68bf22424985d1212eb33bef6e06e",
+      "sha256": "c6d48d3f67adcea0cc5a5ba1617e52ebca4f3ad8af119e1d6227243b72d46663",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/approvals.ts": {
@@ -17393,7 +17393,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/external-actions.mjs": {
-      "sha256": "788e78133a8cb37740054605a6b04a12318cece561c1e778b37ada1dfe14c319",
+      "sha256": "d5d1a85346dd53036e6ab288061bab2f0c1f4bb690d24d3288fb048f3d675dba",
       "executable": false
     },
     "tests/helpers/agent-door/external-audience.mjs": {
@@ -17861,7 +17861,7 @@
       "executable": false
     },
     "tests/helpers/email/business-mailbox.mjs": {
-      "sha256": "4053279f331ba0da510f62baa43b1946ac1a655db99db284405036e268817480",
+      "sha256": "fb79d76b876716e1de3ec7b47d609573299b875fd40b34bf3b1728d5a5fb1763",
       "executable": false
     },
     "tests/helpers/email/complete-email.mjs": {

@@ -109,10 +109,12 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         let fresh = decidePolicy(rt,{ document, revision: state.revision, call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes }, usageToday: usageToday(sums) })
         const company = fresh.result === 'blocked' || fresh.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, saved.args, classes, target, fresh, ctx)
         fresh = restrictDecision(fresh, company)
-        // A first ask the tool held: the same kind, still let run by his policy, on the same exact action.
+        // The kind is planned as at the call, so the tool's summary is the one he approved. A first ask the tool held must
+        // still be the same kind, let run by his policy, on the same exact action.
+        const surface = state.business && !saved.evidence.effect ? await callKind(rt, tool, saved.args, ctx, classes) : null
         const first = saved.standing
         if (first) {
-          if (saved.evidence.effect || await callKind(rt, tool, saved.args, ctx, classes) !== first.surface || !standingApplies(tool, first.surface, document, fresh, company) ||
+          if (surface !== first.surface || !standingApplies(tool, first.surface, document, fresh, company) ||
             await firstSendFingerprint(saved.tool, saved.args, classes, first.surface) !== first.fingerprint) throw new Error('approval_evidence_changed')
           fresh = holdDecision(fresh, saved.approvers[0]!)
         }

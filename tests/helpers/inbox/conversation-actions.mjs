@@ -13,7 +13,8 @@ export async function conversationActionsJourney(){
  const state=id=>read(ticket(id)+'/ticket')
  const history=id=>read(ticket(id)+'/merged-history')
  const journal=id=>read(ticket(id)+'/merges')
- const reports=()=>read(base+'/reports?days=7')
+ // The report's conversation-event cutoff is the read time inside an open window, so compare the cohort without it.
+ const reports=async()=>{const report=await read(base+'/reports?days=7');assert.ok(Date.parse(report.conversationEvents.asOf)<=Date.now());delete report.conversationEvents.asOf;return report}
  const mergeBody=async(source,target)=>({source_id:source,source_version:(await state(source)).ticket_version,target_version:(await state(target)).ticket_version})
  const rejected=async(path,body,status)=>{
   const result=await app.call(path,{headers:operator,body})

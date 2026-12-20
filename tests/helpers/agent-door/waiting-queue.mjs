@@ -1,3 +1,4 @@
+import {queueHistory} from './queue-history.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
@@ -16,7 +17,7 @@ export async function waitingQueueJourney(){
   const p=owner.projectId,P='/api/management/projects/'+p
   const contact=async name=>(await native(P+'/contacts',{body:{name}})).data.id
   const requester=await contact('Synthetic requester'),author=await contact('Separate inbound author')
-  const rpc=async(method,params={},token)=>app.call('/mcp',{token:token??await bearer([list,read]),
+  const rpc=async(method,params={},token)=>app.call('/mcp',{token:token??await bearer([list,read],{consent:randomUUID()}),
    headers:{'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
    body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
   const call=(name,args,token)=>rpc('tools/call',{name,arguments:args},token)
@@ -77,8 +78,15 @@ export async function waitingQueueJourney(){
   assert.deepEqual(await scan({}),ids('T'))
   assert.deepEqual(await effects(),before)
   for(const args of [{...waiting,q:'Same',cursor},{q:waiting.q,cursor},{...waiting,cursor,limit:50},{...waiting,cursor:cursor+'x'}])await refused(list,args,restart)
-  for(const token of [await bearer([list]),await bearer([list,read],{consent:randomUUID()}),await bearer([list,read],{client_id:'another-client'})])
+  for(const token of [await bearer([list]),await bearer([list,read],{act:{sub:randomUUID(),name:'Other manager'}}),await bearer([list,read],{client_id:'another-client'})])
    await refused(list,{...waiting,cursor},restart,token)
+  await refused(list,{...waiting,cursor:cursor.replace('.100.','.999999999999900.')},restart)
+  const bound=()=>f.boundBearer([list],randomUUID())
+  const start=await ok(list,waiting,await bound())
+  const more={...waiting,cursor:start.next_cursor}
+  const end=await ok(list,more,await bound())
+  assert.deepEqual(end.conversations.map(r=>r.id),['T101'])
+  assert.equal(end.next_cursor,null)
   await insert('A',at+1000,true)
   assert.deepEqual(await scan(waiting),ids('T'))
   assert.deepEqual(await scan({q:waiting.q}),[...ids('A'),...ids('T')])
@@ -165,10 +173,11 @@ export async function waitingQueueJourney(){
   assert.ok(last.next_cursor)
   await f.revokeConsent(f.context.consent)
   for(const [tool,args] of [[list,{...waiting,cursor:last.next_cursor}],[read,{id:'T003',needs_reply_message_id:'T003-question'}]]){
-   const denied=await call(tool,args)
+   const denied=await call(tool,args,await bearer([list,read]))
    assert.ok(denied.status===401||denied.status===403||denied.data.result?.isError)
    assert.equal(denied.data.result?.structuredContent,undefined)
   }
+  await queueHistory(f,{page,ok,refused,call,list,read,requester,at})
   console.log('Signed queue passed: 101 tied, 101 newer answered, 101 newer waiting, restart and rescan, exact turn behind 1000 notices, reassignment, erasure and revocation')
  }finally{await app.close()}
 }

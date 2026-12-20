@@ -14,6 +14,9 @@ const contactId=(column:'m.actor_id'|'c.requester_id')=>`SELECT ct.id FROM conta
  AND coalesce(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1
  AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1`
 
+const humanTurn=`NOT EXISTS(SELECT 1 FROM inbound_emails ie WHERE ie.project_id=c.project_id
+  AND ie.conversation_id=c.id AND ie.automatic=1 AND (ie.message_id=m.id OR ie.local_id=m.local_id))`
+
 // Select the latest public turn BEFORE checking its author. An answer, erased
 // turn or imported message must never uncover an earlier question.
 export const waitingTurnSql=`CASE WHEN c.status_category IN ('new','open') AND c.resolved_at IS NULL
@@ -21,11 +24,36 @@ export const waitingTurnSql=`CASE WHEN c.status_category IN ('new','open') AND c
  SELECT CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL
   AND EXISTS(${contactId('m.actor_id')})
   AND NOT EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id)
+  AND m.revision<=c.revision
+  AND (SELECT count(*) FROM messages tail WHERE tail.project_id=c.project_id AND tail.conversation_id=c.id
+   AND tail.revision>m.revision)=c.revision-m.revision
+  AND EXISTS(SELECT 1 FROM messages head WHERE head.id=c.last_message_id AND head.project_id=c.project_id
+   AND head.conversation_id=c.id AND head.revision=c.revision)
   THEN m.id END FROM messages m
  WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system'
- AND NOT EXISTS(SELECT 1 FROM inbound_emails ie WHERE ie.project_id=c.project_id
-  AND ie.conversation_id=c.id AND ie.automatic=1 AND (ie.message_id=m.id OR ie.local_id=m.local_id))
+ AND ${humanTurn}
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
+
+// Only page rows need historical clocks. Preserve every revision when
+// deciding completeness. Never pair across a hidden or missing predecessor.
+export const replyEvidenceSql=`(WITH turns AS MATERIALIZED (
+ SELECT m.revision,m.created_at,
+  CASE WHEN m.erased_at IS NOT NULL OR EXISTS(SELECT 1 FROM move_in_message_sources src WHERE src.message_id=m.id)
+    OR (m.revision=c.revision AND m.id IS NOT c.last_message_id) THEN 'gap'
+   WHEN m.actor_role='system' OR NOT (${humanTurn}) THEN 'skip'
+   WHEN m.actor_role='contact' AND EXISTS(${contactId('m.actor_id')}) THEN 'inbound'
+   WHEN m.actor_role IN ('owner','admin','operator') THEN 'staff'
+   ELSE 'gap' END kind
+ FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id=c.id
+), history AS (
+ SELECT max(revision) FILTER(WHERE kind='inbound') inbound,
+  coalesce(max(revision) FILTER(WHERE kind='staff'),0) staff
+ FROM turns HAVING count(*)=c.revision AND min(revision)=1 AND max(revision)=c.revision AND max(kind='gap')=0
+)
+SELECT json_object('reply_state',CASE WHEN staff>inbound THEN 'answered' ELSE 'unanswered' END,
+ 'latest_inbound_at',(SELECT created_at FROM turns WHERE revision=inbound),
+ 'continuous_wait_since',(SELECT created_at FROM turns WHERE kind='inbound' AND revision>staff ORDER BY revision LIMIT 1))
+ FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()})`
 
 export const visibleTicketSql=`c.project_id=? AND instr(lower(c.subject),lower(?))>0
  AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}

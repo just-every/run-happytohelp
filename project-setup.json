@@ -63,11 +63,10 @@
     },
     {
       "name": "OWNER_NAME",
-      "label": "Your name",
+      "label": "Public display name",
       "kind": "text",
       "group": "owner",
-      "required": false,
-      "default": ""
+      "required": true
     },
     {
       "name": "OWNER_EMAIL",

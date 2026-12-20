@@ -535,8 +535,8 @@
           "cursor": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 96,
-            "description": "Pass next_cursor with the same filters, limit and authority. On queue_restart_required discard prior pages and restart without cursor."
+            "maxLength": 128,
+            "description": "Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor."
           }
         },
         "required": [],
@@ -618,6 +618,29 @@
                     "null"
                   ],
                   "description": "Inbound revision, independent of the ticket frontier."
+                },
+                "reply_state": {
+                  "type": "string",
+                  "enum": [
+                    "unanswered",
+                    "answered",
+                    "unknown"
+                  ],
+                  "description": "Public staff response after latest inbound in complete native history. Independent of ticket status and delivery. Gaps leave this unknown."
+                },
+                "latest_inbound_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Latest customer turn in complete history, Unix milliseconds."
+                },
+                "continuous_wait_since": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown."
                 },
                 "waiting_since": {
                   "type": [

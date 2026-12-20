@@ -86,20 +86,20 @@ and refresh. Do this only when future eligible sends are wanted.
 **Stock 0.4.102 ignores every hold and cutoff.** Even after restore, a
 previously ineligible address might recover, an old job might run or a
 ticket might reopen. Draining queues alone does not make rollback safe.
-Use stock only on a store that never used these controls. Otherwise use
-this compatibility return if the agent tools or UI must be rolled back.
+Stock 0.4.103 keeps those protections but can discard hidden drafts on
+read or send queued teammate mail to a previous address. Use this
+compatibility build to return the queue tools to 0.4.103.
 
 1. Pause writers, ingress, schedules, consumers and delivery. Let active
    requests finish and reconcile claimed work separately. Record the Worker,
    configuration, bindings and three revisions per workspace. Back up D1,
    R2 and Durable Objects. Keep pending work in place.
 2. In a fresh checkout with both verified tags, build the prior source with
-   the notice-aware native modules retained. These are the only changes
-   under `src/modules` between these exact tags.
+   the draft reader, slot and delivery guards retained.
 
    ```sh
-   git switch --detach v0.4.102
-   git restore --source=v0.4.103 --staged --worktree -- src/modules
+   git switch --detach v0.4.103
+   git restore --source=v0.4.104 --staged --worktree -- src/modules src/edition/agent-door/support-reads.ts
    pnpm install --frozen-lockfile
    pnpm run source:lock
    pnpm run source:check
@@ -108,7 +108,8 @@ this compatibility return if the agent tools or UI must be rolled back.
 
 3. Use that build with the recorded configuration and the **same** stores.
    Switch all Worker entry points together. Do not mix in stock consumers.
-   The older UI and agent catalogue lack the controls. In the native owner's
+   Discard old cursors. Keep restricted drafts and queued mail in place.
+   Preserve current setup answers. In the native owner's
    authenticated session, GET `/api/management/projects/{projectId}/automatic-notices`.
    Verify the project, the top-level, workflow and survey revisions, hold
    states, mail settings and pending work before resuming. Leave holds

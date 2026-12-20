@@ -18,6 +18,6 @@
   "verifyWorkflow": "verify.yml",
   "setup": {
     "path": "project-setup.json",
-    "sha256": "3d307c8c22fd2fecdf6f43b445d00552cd8f1d4ed899a7f828079e9e29bc54b9"
+    "sha256": "86f646fd9f1f263d4c49a001ac896b49caa8cc01e7f7851c0f23aa005738f315"
   }
 }

@@ -6,7 +6,7 @@ const q={type:'string',maxLength:200,description:'Literal ticket subject substri
 export const listInput={
  q,needs_reply:{type:'boolean',description:'Only New or Open tickets whose latest public turn is an unanswered customer message.'},
  limit:{type:'integer',minimum:1,maximum:100,description:'Page size, default 100.'},
- cursor:{type:'string',minLength:1,maxLength:96,description:'Pass next_cursor with the same filters, limit and authority. On queue_restart_required discard prior pages and restart without cursor.'},
+ cursor:{type:'string',minLength:1,maxLength:128,description:'Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor.'},
 }
 export const listOutput={
  conversations:{type:'array',maxItems:100,items:{type:'object',properties:{
@@ -15,6 +15,9 @@ export const listOutput={
   assigned_to:{...nullableId,description:'Current assignee.'},requester_id:{...nullableId,description:'Current requester. Neither authorship nor a delivery address.'},
   needs_reply_message_id:{...nullableId,description:'Pass with id to happytohelp.conversations.read for the exact current inbound turn.'},
   needs_reply_message_revision:{type:['integer','null'],description:'Inbound revision, independent of the ticket frontier.'},
+  reply_state:{type:'string',enum:['unanswered','answered','unknown'],description:'Public staff response after latest inbound in complete native history. Independent of ticket status and delivery. Gaps leave this unknown.'},
+  latest_inbound_at:{type:['integer','null'],description:'Latest customer turn in complete history, Unix milliseconds.'},
+  continuous_wait_since:{type:['integer','null'],description:'First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown.'},
   waiting_since:{type:['integer','null'],description:'Creation time of that message in Unix milliseconds, null when no reply is due.'},
  },required:['id','subject','revision','ticket_version','note_count','needs_reply_message_id','needs_reply_message_revision','waiting_since']}},
  next_cursor:{...nullableId,description:'Null at the end of this visible queue. Continue with cursor otherwise.'},

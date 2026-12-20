@@ -135,7 +135,9 @@ order, most recently updated first, then ascending ticket ID for ties.
 1. Keep each page's `conversations`. If `next_cursor` is null, the visible
    matches are exhausted for that read, even when the page is full.
 2. Otherwise pass its value as `cursor` with the same filters and limit on the
-   same installation, sponsor, agent, client, consent and scopes. Treat the
+   same installation, sponsor, agent, client and scopes. A fresh equivalent
+   grant works. Each invocation must independently pass current policy,
+   Stop, sponsorship and visibility checks. Treat the
    cursor as opaque. It grants no access. Never edit priority to page.
 3. On `queue_restart_required`, discard the partial scan and start again
    without a cursor. If authority was withdrawn, stop. A fresh poll without a
@@ -150,11 +152,25 @@ rows are read as they stand. A change during policy evaluation can also refuse
 the call with `native_evidence_changed`. Start a new walk in that case.
 Stable data yields each visible ID once. Continuous changes can prevent
 completion, and checking earlier rows costs more on deeper pages.
+The installation's generated integration key authenticates the position
+before any offset query. Key rotation requires a new walk.
 
 ## Read the exact inbound turn
 
 `waiting_since` is the creation time in Unix milliseconds of the latest
-qualifying customer message. Use it for wait age, even after a ticket edit.
+qualifying customer message on a ticket in the reply queue. Repeated
+questions can make that time more recent than the start of the wait.
+
+On the unfiltered list, check `status` and `reply_state` separately. Pending
+can still be `unanswered` even with a null `needs_reply_message_id`. A later
+public staff turn gives `answered`, without proving delivery. For complete
+native history, `latest_inbound_at` dates the latest customer turn and
+`continuous_wait_since` dates the first still-unanswered turn after the last
+staff response. Both use Unix milliseconds. A missing, erased, imported or
+ambiguous turn can leave the history `unknown` and both clocks null. Never
+infer an answer from queue disappearance or pair an older question with
+an answer across a gap.
+
 New or Open unresolved tickets can be waiting. A public answer ends the wait.
 System notices, automatic inbound mail and private notes do not answer it.
 Erased turns, moved-in messages and merged sources cannot establish a wait.
@@ -168,6 +184,9 @@ unavailable or mismatched selection returns `not_found`. Refresh the queue.
 The result has one redacted inbound message in `messages[0]`, a current
 ticket summary including its current `tag_names` and empty attachments, activity and jobs arrays. The ordinary
 `{"id":"T001"}` read still returns the latest 1,000 messages in revision order.
+Do not fetch that transcript automatically to fill gaps. A later answer
+may copy erased material. Exclude dependent answers and later context
+whose independence you cannot establish.
 
 - `messages[0].revision` matches `needs_reply_message_revision` at listing
   under stable data. The message's `actor_id` and `actor_role` record who wrote
@@ -324,6 +343,10 @@ installer, specialist, local computer and owner-binding grants gain no rights.
 3. Inspect again before calling `happytohelp.notices.restore` with the
    held project and revision and a new `idempotency_key`. Only the same
    agent, sponsor and consent can release that exact hold through MCP.
+   Ordinary manager calls may receive new consent each time. The hold
+   persists across calls, Stop and grant changes. If the original grant
+   is unavailable, a native owner must inspect and restore that family
+   under **Settings → Notifications**. A queue cursor cannot restore a hold.
    A stale revision conflicts. Retry a lost response with the **same** key
    and arguments. A replayed receipt describes the original transition.
    Read again for current state.

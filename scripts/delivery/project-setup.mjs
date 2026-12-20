@@ -13,7 +13,11 @@ function projectSetup(native) {
  // private deployment binding so the owner is never asked for a public value.
  field('OWNER_EMAIL').required=false;
  // Platform requires the account name. The installer's optional-name hint only applies locally.
- delete field('OWNER_NAME').help;
+ const name=field('OWNER_NAME');
+ name.label='Public display name';
+ name.required=true;
+ delete name.default;
+ delete name.help;
  Object.assign(field('EMAIL_FROM'),{kind:'secret',input:'entered',ownerVisible:true});
  field('EMAIL_API_KEY').presentations.push(...field('CLOUDFLARE_EMAIL_API_KEY').presentations);
  field('EMAIL_PROVIDER').options=field('EMAIL_PROVIDER').options.filter(option=>option.value!=='development');

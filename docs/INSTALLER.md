@@ -27,7 +27,7 @@ from the checkout to stop the managed app.
 ## Importing the repository as a project
 
 For a new project, use an account with a verified email address. The importer
-assigns it privately to the first owner. Enter your display name and the website
+assigns it privately to the first owner. Enter a nonblank public display name and the website
 where the widget will run. Choose mail off and AI later to start without a
 provider. For direct mail, enter the sender and provider key in private fields.
 The mailbox issuer supplies conversation ingress separately.

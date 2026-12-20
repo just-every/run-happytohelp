@@ -1,19 +1,20 @@
 {
-  "version": "0.4.98",
-  "previousVersion": "0.4.97",
-  "date": "2026-12-19",
+  "version": "0.4.99",
+  "previousVersion": "0.4.98",
+  "date": "2026-12-20",
   "contractChanges": {
-    "MAIL-001": "Agents can find unanswered customer messages with needs_reply and read delivery or bounce events for new Resend replies. A signed callback updates the delivery record while the original send receipt stays unchanged."
+    "PROCEDURE-001": "Choose rollout size, separate version review and dependency lookup review.",
+    "PUSH-003": "Choose whether to stop a rollout and who handles the reopened case."
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "### Upgrading from 0.4.97\n\nPause writers, schedules and delivery, drain pending work and back up D1, R2, Durable Objects, bindings and the serving Worker. Apply 368_resend_reply_events.sql after 367 before starting the new Worker. For Resend delivery tracking, configure RESEND_WEBHOOK_SECRET and the signed events subscription in docs/email.md.\n\n### Returning to 0.4.97\n\nPause and drain again, disable the subscription and restore the 0.4.97 Worker. Keep both new tables, migration history and replay records. Never resend mail to reconstruct a delivery result.",
-  "publicReleaseNotes": "Agents can find unanswered customer messages with needs_reply and read delivery or bounce events for new Resend replies. A signed callback updates the delivery record while the original send receipt stays unchanged.",
+  "agentUpdateInstructions": "### Upgrading from 0.4.98\n\nPause writers, schedules and delivery. Drain outstanding work, record the serving Worker and bindings, and back up D1, R2 and Durable Objects. Apply 369_procedure_rollout_choices.sql after 368 before starting the new Worker. Active rollouts retain their limits and use continue and keep. For a different reopening rule, stop the rollout and approve a new one with the desired settings before resuming.\n\n### Returning to 0.4.98\n\nPause and drain again. Stop affected rollouts before switching to the 0.4.98 Worker on the same stores. Keep migration 369, its triggers, all decisions, history and replay records. The old controls cannot manage the new choices or show limits above 100. Keep procedure changes and regression checks paused until upgraded again. Never replay jobs, approvals, messages or provider requests.",
+  "publicReleaseNotes": "An assistant can check follow-up dependencies and keep an authorized reply and assignment. Leads can require review after every lookup. Follow-up proposals still need acceptance. Checks for copied references and direct English promises or recovery claims cannot cover every wording.\n\nAdvice rollouts can include more than 100 conversations. By default a reopening records the outcome, keeps the assignment and lets other cases continue. Leads can route the reopened case to the team or owner and independently stop the rollout. Separate version approval is optional for new versions. Prior proposal reviews, rejections, tool revocations and explicit stops still apply.\n\nUpdated Vite, Hono, Seroval, ws and semver in the application and the affected ws and Sharp dependencies in the local proof tools.",
   "migrations": [
     {
-      "id": "368_resend_reply_events.sql",
-      "buyerSteps": "Apply after 367_agent_standing_approvals.sql before serving the Worker. To record delivery and bounce events for new Resend replies, bind RESEND_WEBHOOK_SECRET and subscribe the signed endpoint described in docs/email.md. Keep both receipt and event tables with the delivery history."
+      "id": "369_procedure_rollout_choices.sql",
+      "buyerSteps": "Pause writers, schedules and delivery. Drain outstanding work, record the serving Worker and bindings, and back up D1, R2 and Durable Objects. Apply 369_procedure_rollout_choices.sql after 368 before starting the new Worker. Active rollouts retain their limits and use continue and keep. For a different reopening rule, stop the rollout and approve a new one with the desired settings before resuming."
     }
   ]
 }

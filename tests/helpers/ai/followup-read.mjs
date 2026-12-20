@@ -166,6 +166,9 @@ async function linkedIssues(a){
  assert.equal(result.dependencies[0].progress,'unconfirmed')
  assert.equal(result.messages[0].content,description)
  handedOff(await lookup(a,await a.visitor(),()=>"I can't promise we'll fix it, but I promise we'll send an update."),a.workspace.users.owner)
+ const mixed='The “We will send your export” label is only a status.'
+ handedOff(await lookup(a,await a.visitor(),()=>mixed+' Good news, your export is fixed.'),a.workspace.users.owner)
+ handedOff(await lookup(a,await a.visitor(),()=>mixed+" I'll personally follow up tomorrow.",'I see “We will send your export”.'),a.workspace.users.owner)
  return link
 }
 

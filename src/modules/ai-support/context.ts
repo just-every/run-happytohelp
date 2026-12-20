@@ -36,8 +36,7 @@ export async function replyContext(env:Env,projectId:string,conversationId:strin
  const publicSources=new Map<string,PublicReference>(),selectedCitations:PublicReference[]=[]
  const enabled=(name:string)=>(name!=='propose_followup'||!!generationId)&&(!procedure||procedure.tools.includes(name))
  const canPropose=enabled('propose_followup')
- const customerText=timeline.findLast(entry=>entry.role==='contact')?.content??''
- const review=followupReview({reviewReads:procedure?.reviewFollowupReads,canPropose,customerText})
+ const review=followupReview({reviewReads:procedure?.reviewFollowupReads,canPropose})
  const scoped=contextTools(env,projectId,conversationId,evidenceIds,publicSources,selectedCitations,generationId,review)
   .filter(tool=>enabled(tool.definition.function.name))
  const tools=[...scoped,...repoTools,...(!procedure&&audience==='agent'&&generationId?await operatorKnowledgeTools(env,projectId,generationId):[])]
@@ -49,6 +48,6 @@ export async function replyContext(env:Env,projectId:string,conversationId:strin
  }
  const assistPacket={company:project,customer,conversation,timeline:boundTimeline(timeline),private_notes:boundTimeline(privateNotes),activity:boundActivity(activity),summaries:[],knowledge:{readiness:'search-required',catalog:[]},capabilities,drafting_identity:{kind:'human-operator'},history_window:{entries:timeline.length,has_earlier:timeline.length===100}}
  const packet=customerReplyPacket({assistPacket})
- packet.capabilities=capabilities
+ packet.capabilities={...capabilities,handoff:'switch_agent'}
  return {conversation,packet,tools,selectedCitations,review,assistPacket,evidenceIds,policies,agent:{id:profile.id,is_ai:true,name:profile.name,ai:{id:profile.id,name:profile.name,avatar_url:profile?.avatar_url||null}}}
 }

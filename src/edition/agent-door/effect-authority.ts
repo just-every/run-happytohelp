@@ -7,6 +7,8 @@ import {workspaceFactorMetSql} from '../../modules/identity/two-factor/workspace
 import {receiverFence,type ReceiverClaim} from '../../vendor/agent-base/modules/agent-door/receiver-qualification'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
+import {ARTICLE} from './customer-kinds'
+import {confirmedPublication} from './publication-standing'
 
 export interface V2Grant {
  business:string; installation:string; actor:string; sponsor:string; subject:string; owner:string; ownerPerson:string
@@ -104,6 +106,10 @@ export async function grantGuard(env:Env,g:V2Grant,fingerprint?:string,standing?
   guard.sql+=` AND EXISTS(SELECT 1 FROM agent_door_standing_approvals s WHERE s.id=? AND s.revoked_at IS NULL
     AND s.business=? AND s.installation=? AND s.surface=? AND s.owner=? AND s.native_owner=?)`
   guard.params.push(standing,g.business,g.installation,surface,g.owner,g.ownerPerson)
+  if(surface===ARTICLE){
+   guard.sql+=' AND '+confirmedPublication
+   guard.params.push(standing)
+  }
  }else if(fingerprint!==undefined){
   if(!/^[a-f0-9]{64}$/.test(fingerprint))return refuse()
   guard.sql+=` AND EXISTS(SELECT 1 FROM agent_door_approvals a JOIN json_each(a.approvals) mark

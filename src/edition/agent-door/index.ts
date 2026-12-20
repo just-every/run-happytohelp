@@ -1,3 +1,5 @@
+import {approvePublication} from './publication-approval'
+import {publicationHistory,publicationReads} from './publication-standing'
 import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
@@ -52,11 +54,18 @@ async function handleDoor(env:Env,origin:string,request:Request){
  if(path!=='/api/rer/agent-policy'&&!await env.DB.prepare('SELECT id FROM agent_door_effect_head WHERE id=1').first()){
   options.tools=options.tools.filter(tool=>tool.scope!==catchupScope)
  }
- if(request.method==='POST'){
-  const approvalId=/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(new URL(request.url).pathname)?.[1]
-  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
+ const approvalId=request.method==='POST'?/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(path)?.[1]:undefined
+ if(approvalId){
+  options.people=approvalPeople(env,options.people,request,approvalId)
+  const publication=await approvePublication(options,request,approvalId)
+  if(publication)return publication
  }
- return createAgentDoor(options).handle(request)
+ const history=path==='/agents/api/standing'||path.startsWith('/agents/api/standing/')
+ if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
+  options.db=publicationReads(options.db)
+ }
+ const response=await createAgentDoor(options).handle(request)
+ return history&&response?.ok?publicationHistory(env.DB,response):response
 }
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname

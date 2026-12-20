@@ -11,7 +11,7 @@ const standardPolicy = {schema:'rer-agent-policy/1', catalogue:CATALOGUE, rules:
 
 export async function sponsorBindingFixture({document = standardPolicy, business = randomUUID(), sub = randomUUID(),
   outbound, issuer = 'https://business.example.test', origin = 'https://support.example.test',
-  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys} = {}) {
+  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys, withTicket = true} = {}) {
   const setupToken = randomUUID(), password = randomUUID(), kid = randomUUID()
   const key = await webcrypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify'])
   const publicKeys = {[kid]:await webcrypto.subtle.exportKey('jwk', key.publicKey)}
@@ -38,7 +38,7 @@ export async function sponsorBindingFixture({document = standardPolicy, business
       return ticket
     }
     const question = 'Synthetic test marker 321-54-6789. Please clarify the status of my request.'
-    const ticket = await intake(question)
+    const ticket = withTicket ? await intake(question) : undefined
 
     let revision = 1, seq = 1, currentDocument = document
     const revokedConsents = []

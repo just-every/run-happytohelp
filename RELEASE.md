@@ -1,13 +1,13 @@
-# HappyToHelp 0.4.100
+# HappyToHelp 0.4.101
 
-When an assistant repeats a follow-up that a teammate already accepted, it can keep the conversation and give an authorized answer. The quote, owner, deadline, stop condition and dependency must still match. The repeat adds no commitment or acceptance record.
+When you approve a first public help article, your manager can publish future guides without asking each time only after HappyToHelp confirms publication of the exact draft you reviewed. If the draft changed or the outcome is uncertain, other requests stay open.
 
-New, pending or changed promises still require review. A repeat cannot clear another reason for review, including a workspace rule to review dependency lookups. Checks for copied private details and unsupported English claims cannot catch every wording.
+Confirmed earlier approvals still work under your current policy. Unconfirmed approvals remain in the history and grant no permission. You can take back standing approval in Agents.
 
-### Upgrading from 0.4.99
+### Upgrading from 0.4.100
 
-Pause writers, schedules and delivery. Drain outstanding work, record the serving Worker and bindings, and back up D1, R2 and Durable Objects. Switch to the new Worker on the same stores. No migration or change to permissions is required.
+Pause agents, writers, schedules and delivery. Drain outstanding work, record the Worker and bindings, and back up D1, R2 and Durable Objects. Install the new Worker on the same stores. No migration is required. Check the public article and its receipt before acting on an uncertain outcome.
 
-### Returning to 0.4.99
+### Returning to 0.4.100
 
-Pause and drain again. Restore the 0.4.99 Worker and its recorded bindings on the same stores. Keep migration 369, the ledger, history and replay records. Repeated proposals will again require review. Do not restore an old snapshot or replay messages, jobs, approvals, notifications or provider requests.
+Pause and drain again. Disable agent article publication before restoring the previous Worker and bindings on the same stores. Keep publication disabled until the fix is restored. The older Worker can honor unconfirmed approvals. Keep migration 369, the ledger, approvals, receipts and replay records. Never restore an older snapshot or replay approvals, jobs, notifications or provider requests.

@@ -6,7 +6,7 @@ export const ARTICLE='happytohelp.articles.publish.public'
 export const WORKFLOW_NOTICE='happytohelp.workflows.notice.customer'
 export const CUSTOMER_KINDS:Readonly<Record<string,string>>={
  [REPLY]:'Your yes sends this reply and lets your manager send replies to customers from now on without asking you. You can take it back at any time.',
- [ARTICLE]:'Your yes publishes this article and lets your manager publish help articles from now on without asking you. You can take it back at any time.',
+ [ARTICLE]:'If this exact draft publishes successfully, your yes lets your manager publish help articles from now on without asking you. Your policy still applies. You can take this permission back at any time.',
  [WORKFLOW_NOTICE]:'Your yes makes this change and lets the workflow mail the customer, and lets your manager’s changes trigger customer notices from now on without asking you. You can take it back at any time.',
 }
 

@@ -1,14 +1,14 @@
 {
-  "version": "0.4.100",
-  "previousVersion": "0.4.99",
+  "version": "0.4.101",
+  "previousVersion": "0.4.100",
   "date": "2026-12-20",
   "contractChanges": {
-    "PUSH-002": "An unchanged repeat of an accepted follow-up can preserve an otherwise authorized assistant reply."
+    "KNOWLEDGE-001": "Standing approval for future public articles requires a confirmed first publication of the reviewed draft."
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "### Upgrading from 0.4.99\n\nPause writers, schedules and delivery. Drain outstanding work, record the serving Worker and bindings, and back up D1, R2 and Durable Objects. Switch to the new Worker on the same stores. No migration or change to permissions is required.\n\n### Returning to 0.4.99\n\nPause and drain again. Restore the 0.4.99 Worker and its recorded bindings on the same stores. Keep migration 369, the ledger, history and replay records. Repeated proposals will again require review. Do not restore an old snapshot or replay messages, jobs, approvals, notifications or provider requests.",
-  "publicReleaseNotes": "When an assistant repeats a follow-up that a teammate already accepted, it can keep the conversation and give an authorized answer. The quote, owner, deadline, stop condition and dependency must still match. The repeat adds no commitment or acceptance record.\n\nNew, pending or changed promises still require review. A repeat cannot clear another reason for review, including a workspace rule to review dependency lookups. Checks for copied private details and unsupported English claims cannot catch every wording.",
+  "agentUpdateInstructions": "### Upgrading from 0.4.100\n\nPause agents, writers, schedules and delivery. Drain outstanding work, record the Worker and bindings, and back up D1, R2 and Durable Objects. Install the new Worker on the same stores. No migration is required. Check the public article and its receipt before acting on an uncertain outcome.\n\n### Returning to 0.4.100\n\nPause and drain again. Disable agent article publication before restoring the previous Worker and bindings on the same stores. Keep publication disabled until the fix is restored. The older Worker can honor unconfirmed approvals. Keep migration 369, the ledger, approvals, receipts and replay records. Never restore an older snapshot or replay approvals, jobs, notifications or provider requests.",
+  "publicReleaseNotes": "When you approve a first public help article, your manager can publish future guides without asking each time only after HappyToHelp confirms publication of the exact draft you reviewed. If the draft changed or the outcome is uncertain, other requests stay open.\n\nConfirmed earlier approvals still work under your current policy. Unconfirmed approvals remain in the history and grant no permission. You can take back standing approval in Agents.",
   "migrations": []
 }

@@ -1,3 +1,4 @@
+import {confirmedPublication} from './publication-standing'
 import type {Actor,Env} from '../../platform/env'
 import {agentOperation,authorityAssertions,nativeAgentAuthority} from '../../platform/agent-authority'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
@@ -52,13 +53,17 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
     sourceRevision:article.source_revision,publicationVersion:article.publication_version,wordsDigest:article.wordsDigest}}
   },
   async execute(actor,_args,authority,article){
-   const {sql,params}=authority[nativeAgentAuthority]
+   const grant=authority[nativeAgentAuthority],{sql,params,ctx}=grant
+   if(ctx.standing)(grant.assertions??=[]).push({sql:confirmedPublication,params:[ctx.standing.standing]})
    const guard={sql:`SELECT 1 WHERE EXISTS(${sql}) AND EXISTS(SELECT 1 FROM knowledge_articles
     WHERE id=? AND project_id=? AND status='draft' AND publication_version=?)`,
     params:[...params,article.id,actor.projectId,article.publication_version]}
    const {wordsDigest:_words,...row}=article
    const {id}=await writeArticle(env,actor.projectId,{...row,status:'published'},guard,true,actor.id,
-    id=>agentOperation(env,authority,'article',id,{sql:'changes()=1',params:[]}),authorityAssertions(env,authority))
+    id=>agentOperation(env,authority,'article',id,{sql:'changes()=1',params:[]},{
+     decision_id:ctx.operationId,source_revision:String(article.source_revision),publication_version:article.publication_version,
+     words_sha256:article.wordsDigest,
+    }),authorityAssertions(env,authority))
    return {article:{id,status:'published'}}
   },
  }

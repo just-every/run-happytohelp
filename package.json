@@ -97,7 +97,7 @@
     "h2h-widget-gfm": "npm:remark-gfm@^4.0.0",
     "h2h-widget-markdown": "npm:react-markdown@^9.0.1",
     "highlight.js": "^10.7.3",
-    "hono": "4.13.11",
+    "hono": "4.13.16",
     "html-to-text": "10.0.1",
     "i18n-iso-countries": "^6.3.0",
     "initials": "^3.1.1",
@@ -129,7 +129,7 @@
     "use-file-input": "^1.0.0",
     "use-window-focus": "^1.3.0",
     "uuid": "14.0.1",
-    "ws": "8.21.0",
+    "ws": "8.23.0",
     "zod": "4.6.6"
   },
   "devDependencies": {
@@ -147,7 +147,7 @@
     "playwright": "1.63.0-alpha-2026-08-31",
     "sass": "^1.93.0",
     "typescript": "5.9.3",
-    "vite": "8.2.4",
+    "vite": "8.2.6",
     "wrangler": "4.129.1"
   },
   "packageManager": "pnpm@10.12.4",
@@ -156,7 +156,11 @@
       "sharp": "^0.35.5",
       "undici@>=7.0.0 <7.30.1": "7.30.1",
       "source-map-js@>=1.0.0 <1.2.2": "^1.2.2",
-      "zod@<4.6.6": "4.6.6"
+      "zod@<4.6.6": "4.6.6",
+      "semver@>=6.0.0 <6.3.2": "6.3.2",
+      "sharp>semver": "7.8.6",
+      "seroval@>=1.0.0 <1.6.11": "1.6.11",
+      "ws@>=8.0.0 <8.23.0": "8.23.0"
     },
     "onlyBuiltDependencies": [
       "esbuild",

@@ -170,14 +170,16 @@ export async function sendEmail(env:Env,input:EmailInput,defer?:DeferEmailDelive
  const from=await senderFor(env,input)
  validateEmailInput(input,from)
  if(localMailOrigin(env))return suppressDevelopment(env,await renderMail(env,input),from)
- const intentHash=await hashToken(JSON.stringify({...input,from})),existing=await env.DB.prepare('SELECT state,provider_id,intent_hash FROM email_deliveries WHERE id=?').bind(input.idempotencyKey).first<DeliveryRow>()
- if(existing){
-  if(existing.intent_hash!==intentHash)throw new HTTPException(409,{message:'Email command identity conflict'})
-  if(existing.state==='sent')return {id:existing.provider_id,state:'sent',...(emailMode(env)==='local'?{mode:'local' as const}:{})}
-  throw new HTTPException(409,{message:`Email delivery ${existing.state}; reconcile before retrying`})
- }
+ const intentHash=await hashToken(JSON.stringify({...input,from}))
  const now=Date.now(),guard=await mailClaimSql(env,input),claimed=await env.DB.prepare(`${guard.prefix}INSERT OR IGNORE INTO email_deliveries SELECT ?,?,?,?,?,'sending',NULL,NULL,?,? WHERE ${guard.sql}`).bind(...guard.params,input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now).run()
  if(!claimed.meta.changes){
+  // Only a missed claim needs a replay lookup. Keep first sends within the incident batch budget.
+  const existing=await env.DB.prepare('SELECT state,provider_id,intent_hash FROM email_deliveries WHERE id=?').bind(input.idempotencyKey).first<DeliveryRow>()
+  if(existing){
+   if(existing.intent_hash!==intentHash)throw new HTTPException(409,{message:'Email command identity conflict'})
+   if(existing.state==='sent')return {id:existing.provider_id,state:'sent',...(emailMode(env)==='local'?{mode:'local' as const}:{})}
+   throw new HTTPException(409,{message:`Email delivery ${existing.state}; reconcile before retrying`})
+  }
   if(input[businessReplyMail])throw new HTTPException(409,{message:'Business reply delivery is no longer authorized'})
   await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,?,?,?,'failed',NULL,'Knowledge access changed; edit and resend',?,?)").bind(input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now).run()
   throw new HTTPException(409,{message:'Knowledge access changed; edit and resend'})

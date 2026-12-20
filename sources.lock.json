@@ -7581,7 +7581,7 @@
       "executable": false
     },
     "src/modules/integrations/email.ts": {
-      "sha256": "6c1e4b0296737aa673937f42358961b3675547c3c072879eff7fcdd9bf75fdda",
+      "sha256": "5ca082bb13872aa57df301612fbdc8a0f99d2fc25585745d5f5b18634d807ff3",
       "executable": false
     },
     "src/modules/integrations/github-discovery.ts": {
@@ -10893,7 +10893,7 @@
       "executable": false
     },
     "src/modules/tickets/problem-delivery.ts": {
-      "sha256": "a99c7dd0f4748b4e17dc6496e95fc9f1b25663eb62f6b1deac1694c81ebd2550",
+      "sha256": "debcd1302fc53f23a3ed62471b1ad93578263619262c008ad47e08f899116b1c",
       "executable": false
     },
     "src/modules/tickets/problem-erasure.ts": {
@@ -10909,7 +10909,7 @@
       "executable": false
     },
     "src/modules/tickets/problem-model.ts": {
-      "sha256": "b0a5d5077f6156efc3d64a2a64ec46f7b4dbe5c25ab08adf95e11edf6b34952d",
+      "sha256": "216617d7cc2bae616dee3a3bc7be10bb458acd24b5ad82dbf63c1e496afeec8d",
       "executable": false
     },
     "src/modules/tickets/problem-preview.ts": {

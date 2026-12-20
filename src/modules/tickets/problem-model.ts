@@ -11,7 +11,11 @@ export function parseFrontier(value:any):ProblemFrontier{
 }
 export function sameFrontier(ticket:any,expected:ProblemFrontier){return ticket.id===expected.id&&ticket.ticket_version===expected.expected_version&&ticket.revision===expected.expected_revision&&ticket.last_message_id===expected.expected_last_message_id}
 export const problemAvailableSql=(alias='c')=>`${availableTicketSql(alias)} AND ${writableConversationSql(alias)} AND EXISTS(SELECT 1 FROM contacts pc WHERE pc.project_id=${alias}.project_id AND pc.id=${alias}.contact_id AND coalesce(json_extract(pc.metadata_json,'$.is_blocked'),0)!=1 AND coalesce(json_extract(pc.metadata_json,'$.is_deleted'),0)!=1)`
-export const problemRequesterSql=(alias='c')=>`(SELECT json_object('id',id,'name',name,'email',email,'metadata_json',metadata_json) FROM contacts WHERE project_id=${alias}.project_id AND id=${alias}.contact_id)`
+// Read email enablement with the requester on each check. This leaves room
+// for the Resend receipt writes in a multi-incident recovery.
+export const problemRequesterSql=(alias='c')=>`(SELECT json_object('id',id,'name',name,'email',email,'metadata_json',metadata_json,
+ 'email_enabled',(SELECT is_enabled FROM email_settings WHERE project_id=${alias}.project_id))
+ FROM contacts WHERE project_id=${alias}.project_id AND id=${alias}.contact_id)`
 export async function problemTicket(env:Env,actor:Actor,id:string,authority:TicketAuthority){
  const current=await ticketAuthority(env,actor,authority,'conversations.manage',id)
  // Composed message guards reuse this authority without adding its full SQL

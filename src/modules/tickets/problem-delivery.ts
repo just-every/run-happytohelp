@@ -7,8 +7,8 @@ import {recipientReplyAddress} from '../integrations/email-reply-address'
 import {loopSuppressionHeaders} from '../integrations/notification-delivery'
 import {notificationAddress} from '../integrations/notification-recipients'
 import {problemAvailableSql,problemRequesterSql} from './problem-model'
-export async function problemDestination(env:Env,projectId:string,ticket:any,requester?:{id:string;name:string|null;email:string|null;metadata_json:string}){
- const contact=requester??await env.DB.prepare('SELECT id,name,email,metadata_json FROM contacts WHERE project_id=? AND id=?').bind(projectId,ticket.contact_id).first<any>()
+export async function problemDestination(env:Env,projectId:string,ticket:any,requester?:{id:string;name:string|null;email:string|null;metadata_json:string;email_enabled:number|null}){
+ const contact=requester??await env.DB.prepare('SELECT id,name,email,metadata_json,(SELECT is_enabled FROM email_settings WHERE project_id=contacts.project_id) email_enabled FROM contacts WHERE project_id=? AND id=?').bind(projectId,ticket.contact_id).first<any>()
  if(!contact)return {reason:'Requester is unavailable'}
  const metadata=JSON.parse(contact.metadata_json||'{}')
  if(metadata.is_erased||metadata.is_erasing||metadata.is_deleted||metadata.is_blocked)return {reason:'Requester is unavailable'}
@@ -17,8 +17,7 @@ export async function problemDestination(env:Env,projectId:string,ticket:any,req
  if(metadata.portal_notification_emails===0)return {reason:'Requester has opted out of email notifications'}
  const recipient=notificationAddress(contact)
  if(!recipient)return {reason:'Requester has no usable email reply address'}
- const settings=await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(projectId).first<{is_enabled:number}>()
- if(settings?.is_enabled===0)return {reason:'Workspace email is disabled'}
+ if(contact.email_enabled===0)return {reason:'Workspace email is disabled'}
  if(ticket.mailbox_id){if(!await env.DB.prepare("SELECT 1 FROM mailbox_connections WHERE project_id=? AND id=? AND status='connected'").bind(projectId,ticket.mailbox_id).first())return {reason:'Incident mailbox is disconnected'}}
  else if(!emailConfigured(env))return {reason:emailOffMessage}
  return {channel:'email',contact_id:contact.id,contact_name:contact.name,contact_email:contact.email,metadata_json:contact.metadata_json,recipient,mailbox_id:ticket.mailbox_id??null}

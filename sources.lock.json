@@ -14713,7 +14713,7 @@
       "executable": false
     },
     "src/ui/native/pages/procedures/advice.css": {
-      "sha256": "e65df1fb072792b2d21f8fa6fc26e79c5573597d0ed205baef5cc2a4d497b573",
+      "sha256": "b1d2737d637ec04c98ca5dfa97480b1df4e83ba38ae5cd1f0afed8b4b78426de",
       "executable": false
     },
     "src/ui/native/pages/procedures/ProcedureSettings.jsx": {

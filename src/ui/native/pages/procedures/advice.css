@@ -1,6 +1,7 @@
 .advice-review { margin-block: 1rem; }
 .advice-review .form-switch {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 12px;
   padding-left: 0;

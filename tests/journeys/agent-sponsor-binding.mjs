@@ -1,3 +1,4 @@
+import {waitingQueueJourney} from '../helpers/agent-door/waiting-queue.mjs'
 import './automatic-notices.mjs'
 import './agent-publication.mjs'
 import assert from 'node:assert/strict'
@@ -46,6 +47,7 @@ function bindingRefused(response, label) {
 }
 
 test('an import-off installation binds its attested owner for signed support read and draft', async () => {
+  await waitingQueueJourney()
   const fixture = await sponsorBindingFixture()
   const {app, owner, native, email, password, ticket, question, context, revision} = fixture
   const cookie = `h2h_session=${owner.token}`

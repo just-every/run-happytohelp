@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+
+const list='happytohelp.conversations.list',read='happytohelp.conversations.read'
+const version='2026-07-28',subject='Same synthetic issue',at=Date.UTC(2026,10,1)
+const ids=prefix=>Array.from({length:101},(_,i)=>prefix+String(i+1).padStart(3,'0'))
+const sequence='WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<101) '
+const restart='queue_restart_required'
+
+export async function waitingQueueJourney(){
+ const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native,bearer}=f
+ try{
+  await f.connect()
+  await f.adopt()
+  const p=owner.projectId,P='/api/management/projects/'+p
+  const contact=async name=>(await native(P+'/contacts',{body:{name}})).data.id
+  const requester=await contact('Synthetic requester'),author=await contact('Separate inbound author')
+  const rpc=async(method,params={},token)=>app.call('/mcp',{token:token??await bearer([list,read]),
+   headers:{'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
+   body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
+  const call=(name,args,token)=>rpc('tools/call',{name,arguments:args},token)
+  const ok=async(name,args,token)=>{
+   const {status,data}=await call(name,args,token)
+   assert.equal(status,200)
+   assert.ok(data.result?.structuredContent,JSON.stringify(data.error??data.result?._meta?.['com.runeditrun/error']))
+   return data.result.structuredContent
+  }
+  const refused=async(name,args,code,token)=>{
+   const {data}=await call(name,args,token)
+   assert.equal(data.result?.structuredContent,undefined)
+   assert.equal(data.result?._meta?.['com.runeditrun/error']?.code??data.error?.data?.code,code)
+  }
+  const tools=(await rpc('tools/list')).data.result.tools
+  const discover=name=>tools.find(tool=>tool.name===name)
+  assert.ok(discover(list).inputSchema.properties.cursor)
+  assert.ok(discover(list).outputSchema.properties.next_cursor)
+  assert.ok(discover(read).inputSchema.properties.needs_reply_message_id)
+  const insert=async(prefix,time,answered=false)=>{
+   await app.db.batch([
+    app.db.prepare(sequence+`INSERT INTO conversations(id,project_id,contact_id,subject,status_id,status_category,revision,last_message_id,created_at,updated_at)
+     SELECT printf('%s%03d',?,i),?,CASE WHEN ?='T' AND i=1 THEN ? ELSE ? END,?,'open','open',?,printf('%s%03d-%s',?,i,?),?,? FROM seq`)
+     .bind(prefix,p,prefix,author,requester,subject,answered?2:1,prefix,answered?'answer':'question',time,time),
+    app.db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+     SELECT id||'-question',project_id,id,id||'-question',contact_id,'contact','Synthetic inbound '||id,1,created_at FROM conversations WHERE project_id=? AND id GLOB ?`)
+     .bind(p,prefix+'[0-9][0-9][0-9]'),
+    ...(answered?[app.db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+     SELECT last_message_id,project_id,id,last_message_id,?,'owner','Later public answer',2,updated_at FROM conversations WHERE project_id=? AND id GLOB ?`)
+     .bind(owner.userId,p,prefix+'[0-9][0-9][0-9]')]:[]),
+   ])
+  }
+  const waiting={q:'sYnThEtIc IsSuE',needs_reply:true}
+  const page=args=>ok(list,args)
+  const scan=async args=>{
+   const found=[]
+   let cursor
+   do{
+    const result=await page({...args,...(cursor?{cursor}:{})})
+    found.push(...result.conversations.map(row=>row.id))
+    assert.equal(new Set(found).size,found.length)
+    cursor=result.next_cursor
+    if(cursor!==null)assert.ok(cursor&&result.conversations.length===(args.limit??100))
+   }while(cursor!==null)
+   return found
+  }
+  const effects=async()=>Promise.all(['conversation_reads','macro_drafts','notification_inbox','operator_notifications','email_deliveries','conversation_notes','contacts'].map(table=>app.sql('SELECT * FROM '+table+' ORDER BY rowid')))
+  await insert('T',at)
+  const before=await effects()
+  const first=await page(waiting),cursor=first.next_cursor
+  assert.deepEqual(first,await page(waiting))
+  assert.deepEqual(first.conversations.map(r=>r.id),ids('T').slice(0,100))
+  assert.equal(first.conversations[0].waiting_since,at)
+  assert.equal(first.conversations[0].needs_reply_message_revision,1)
+  assert.ok(cursor)
+  assert.deepEqual(await scan(waiting),ids('T'))
+  assert.deepEqual(await scan({needs_reply:true}),ids('T'))
+  assert.deepEqual(await scan({}),ids('T'))
+  assert.deepEqual(await effects(),before)
+  for(const args of [{...waiting,q:'Same',cursor},{q:waiting.q,cursor},{...waiting,cursor,limit:50},{...waiting,cursor:cursor+'x'}])await refused(list,args,restart)
+  for(const token of [await bearer([list]),await bearer([list,read],{consent:randomUUID()}),await bearer([list,read],{client_id:'another-client'})])
+   await refused(list,{...waiting,cursor},restart,token)
+  await insert('A',at+1000,true)
+  assert.deepEqual(await scan(waiting),ids('T'))
+  assert.deepEqual(await scan({q:waiting.q}),[...ids('A'),...ids('T')])
+  assert.deepEqual((await page({...waiting,cursor})).conversations.map(r=>r.id),['T101'])
+  await insert('W',at+2000)
+  await refused(list,{...waiting,cursor},restart)
+  assert.deepEqual(await scan(waiting),[...ids('W'),...ids('T')])
+  assert.deepEqual(await scan({needs_reply:true,limit:2,q:'missing'}),[])
+  const tie=await page(waiting)
+  const patch=async(id,changes)=>native('/api/dashboard/projects/'+p+'/conversations/'+id+'/ticket',{method:'PATCH',
+   body:{expected_version:(await app.first('SELECT ticket_version FROM conversations WHERE id=?',id)).ticket_version,...changes}})
+  await patch('T101',{priority:'urgent'})
+  await refused(list,{...waiting,cursor:tie.next_cursor},restart)
+  const reordered=['T101',...ids('W'),...ids('T').slice(0,-1)]
+  assert.deepEqual(await scan(waiting),reordered)
+  assert.deepEqual(await scan({...waiting,limit:50}),reordered)
+  await patch('T101',{subject:'Different issue'})
+  assert.deepEqual(await scan(waiting),reordered.slice(1))
+  assert.deepEqual(await scan({q:'Different',needs_reply:true,limit:1}),['T101'])
+  const id='T001',message=id+'-question',exact={id,needs_reply_message_id:message,q:waiting.q}
+  assert.equal((await ok(read,exact)).ticket.requester_id,author)
+  await app.db.batch([
+   app.db.prepare("INSERT INTO workspace_tags(id,project_id,name,normalized_name) VALUES('shipping',?,'Shipping','shipping')").bind(p),
+   app.db.prepare("INSERT INTO conversation_tags(project_id,conversation_id,tag_id) VALUES(?,?,'shipping')").bind(p,id),
+   app.db.prepare('UPDATE messages SET content=? WHERE id=?').bind('Original issue 321-54-6789 password="synthetic-private-text"',message),
+   app.db.prepare(`WITH RECURSIVE seq(i) AS (VALUES(2) UNION ALL SELECT i+1 FROM seq WHERE i<1001)
+    INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+    SELECT 'notice-'||i,?,?,'notice-'||i,'system','system','System notice',i,?+i FROM seq`).bind(p,id,at),
+   app.db.prepare("UPDATE conversations SET revision=1001,last_message_id='notice-1001' WHERE id=?").bind(id),
+  ])
+  await patch(id,{assigned_to:owner.userId,priority:'high',requester_id:requester})
+  const effectsBeforeRead=await effects(),network=app.requests.length
+  await app.takeJobs()
+  const row=(await page(waiting)).conversations.find(r=>r.id===id)
+  assert.equal(row.needs_reply_message_id,message)
+  assert.equal(row.waiting_since,at)
+  assert.equal(row.revision,1001)
+  assert.equal(row.assigned_to,owner.userId)
+  assert.equal(row.requester_id,requester)
+  assert.equal(row.priority,'high')
+  assert.ok(!JSON.stringify(row).includes('Original issue'))
+  const transcript=await ok(read,{id})
+  assert.equal(transcript.messages.length,1000)
+  assert.ok(transcript.messages.every(m=>m.actor_role==='system'))
+  const result=await call(read,exact)
+  assert.deepEqual(result.data.result._meta['com.runeditrun/decision'].classes.map(c=>c.class).sort(),['sensitive','standard'])
+  const turn=result.data.result.structuredContent
+  assert.deepEqual(turn.messages,[{id:message,revision:1,actor_id:author,actor_role:'contact',created_at:at,content:'Original issue 321-54-6789 password="[REDACTED]"'}])
+  assert.deepEqual(turn.ticket.tag_names,['Shipping'])
+  assert.equal(turn.ticket.assigned_to,owner.userId)
+  assert.equal(turn.ticket.requester_id,requester)
+  assert.doesNotMatch(JSON.stringify(turn),/synthetic-private-text|System notice|recipient|billing|@/)
+  for(const args of [{...exact,q:'Different'},{...exact,id:'T002'},{...exact,needs_reply_message_id:'notice-1001'},
+   {id:'A001',needs_reply_message_id:'A001-question'},{id:'A001',needs_reply_message_id:'A001-answer'}])await refused(read,args,'not_found')
+  await refused(read,exact,'insufficient_scope',await bearer([list]))
+  assert.deepEqual(await effects(),effectsBeforeRead)
+  assert.deepEqual(await app.takeJobs(),[])
+  assert.equal(app.requests.length,network)
+  await app.db.prepare('UPDATE messages SET content=? WHERE id=?').bind('Edited question',message).run()
+  assert.equal((await ok(read,exact)).messages[0].content,'Edited question')
+  const beforeErase=await page(waiting)
+  await native(P+'/contacts/'+author+'/erase',{body:{}})
+  await refused(list,{...waiting,cursor:beforeErase.next_cursor},restart)
+  await refused(read,exact,'not_found')
+  assert.ok(!(await scan(waiting)).includes(id))
+  // An automatic inbound is transparent. A later answer ends the wait.
+  const next={id:'T002',needs_reply_message_id:'T002-question'}
+  const addTurn=async(role,actor,revision)=>{
+   const key='turn-'+revision
+   await app.db.batch([
+    app.db.prepare('INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+     .bind(key,p,next.id,key,actor,role,'Later message '+revision,revision,at+revision),
+    app.db.prepare('UPDATE conversations SET revision=?,last_message_id=? WHERE id=?').bind(revision,key,next.id),
+   ])
+  }
+  await addTurn('contact',requester,2)
+  await app.db.prepare("INSERT INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,created_at,automatic,message_id,local_id) VALUES('auto',?,?,'fixture','complete',?,1,'turn-2','turn-2')").bind(p,next.id,at+2).run()
+  assert.equal((await ok(read,next)).messages[0].id,next.needs_reply_message_id)
+  await refused(read,{...next,needs_reply_message_id:'turn-2'},'not_found')
+  await addTurn('owner',owner.userId,3)
+  await refused(read,next,'not_found')
+  assert.ok(!(await scan(waiting)).includes(next.id))
+  const last=await page(waiting)
+  assert.ok(last.next_cursor)
+  await f.revokeConsent(f.context.consent)
+  for(const [tool,args] of [[list,{...waiting,cursor:last.next_cursor}],[read,{id:'T003',needs_reply_message_id:'T003-question'}]]){
+   const denied=await call(tool,args)
+   assert.ok(denied.status===401||denied.status===403||denied.data.result?.isError)
+   assert.equal(denied.data.result?.structuredContent,undefined)
+  }
+  console.log('Signed queue passed: 101 tied, 101 newer answered, 101 newer waiting, restart and rescan, exact turn behind 1000 notices, reassignment, erasure and revocation')
+ }finally{await app.close()}
+}

@@ -83,6 +83,33 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
   assert.equal(emptyReport.result.report.conversationEvents.correctResolutions.unknown,before?3:0)
   assert.equal((await tool('reports.read',next)).result.report.conversationEvents.reopenings.events,before?2:0)
   const foreign=await app.seedWorkspace('synthetic-hh-98')
+  // A cursor is bound to the native sponsor and live group selection even
+  // when the same agent could see the same first ticket through another door.
+  const filter={q:'Scoped waiting fixture',limit:1,needs_reply:true}
+  const addWaiting=async(project,id,contact,group)=>app.db.batch([
+   app.db.prepare("INSERT INTO conversations(id,project_id,contact_id,group_id,subject,revision,last_message_id,created_at,updated_at) VALUES(?,?,?,?,?,1,?,1,1)").bind(id,project,contact,group,filter.q,id+'-in'),
+   app.db.prepare("INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES(?,?,?,?,?,'contact',?,1,1)").bind(id+'-in',project,id,id+'-in',contact,'Scoped inbound '+id),
+  ])
+  for(const [id,contact,group] of rows)await addWaiting(p,id+'-queue',contact,group)
+  const foreignContact=(await app.ok('/api/management/projects/'+foreign.projectId+'/contacts',{token:foreign.tokens.owner,body:{name:'Synthetic other requester'}})).data
+  await addWaiting(foreign.projectId,'foreign-queue',foreignContact.id,null)
+  await scope(selected)
+  const list='conversations.list',read='conversations.read',exact=id=>({id,needs_reply_message_id:id+'-in'})
+  const first=(await tool(list,filter)).result
+  assert.deepEqual(first.conversations.map(c=>c.id),[rows[0][0]+'-queue'])
+  assert.ok(first.next_cursor)
+  const more={...filter,cursor:first.next_cursor}
+  const last=(await tool(list,more)).result
+  assert.deepEqual(last.conversations.map(c=>c.id),[rows[2][0]+'-queue'])
+  assert.equal(last.next_cursor,null)
+  const selectedRead=exact(last.conversations[0].id)
+  assert.equal((await tool(read,selectedRead)).result.messages[0].actor_id,visible)
+  for(const hidden of [rows[1][0]+'-queue','foreign-queue'])assert.equal((await tool(read,exact(hidden))).code,'not_found')
+  assert.equal((await call('happytohelp.'+list,more)).code,'queue_restart_required')
+  await scope(empty)
+  assert.equal((await tool(list,more)).code,'queue_restart_required')
+  assert.deepEqual((await tool(list,filter)).result,{conversations:[],next_cursor:null})
+  assert.equal((await tool(read,selectedRead)).code,'not_found')
   const foreignURI=await resource(rows[0][0],await credential(),foreign.projectId)
   assert.equal(foreignURI.data.error.data.code,'resource_unavailable')
   // A Business-linked native person who belongs only to another project is
@@ -90,6 +117,11 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
   await app.db.prepare("INSERT INTO memberships VALUES(?,?,'operator')").bind(foreign.projectId,member.actor.id).run()
   await app.db.prepare('DELETE FROM memberships WHERE project_id=? AND user_id=?').bind(p,member.actor.id).run()
   try{
+   for(const [name,args] of [[list,more],[read,selectedRead]]){
+    const lost=await rpc('tools/call',{name:'happytohelp.'+name,arguments:args},await credential())
+    assert.equal(lost.status,401)
+    assert.equal(lost.data.result,undefined)
+   }
    for(const [method,params] of [['tools/call',{name:'happytohelp.context.read',arguments:{id:rows[0][0]}}],['tools/call',{name:'happytohelp.reports.read',arguments:reportArgs}],['resources/read',{uri:`happytohelp://projects/${p}/conversations/${rows[0][0]}/context`}]]){
     const r=await rpc(method,params,await credential());assert.equal(r.status,401);assert.equal(r.data.result,undefined)
    }

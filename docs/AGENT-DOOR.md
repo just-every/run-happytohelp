@@ -124,15 +124,62 @@ the latest provider event time in `updatedAt` (Unix milliseconds). Acceptance
 stays in `email_status.state`. A server accepting mail says nothing about
 whether a person read it. Check a bounce before sending another message.
 
-To find the next customer turn, call `happytohelp.conversations.list` with
-`{"needs_reply":true}`. The most recently updated 100 matching New or Open
-tickets include `needs_reply_message_id`. Match it to `messages[].id` in
-`happytohelp.conversations.read` (latest 1,000 messages in revision order).
-A public answer clears the match. Private notes, system notices and automatic
-mail do not count as answers. When a customer replies to a Solved ticket,
-look for the new message on the reopened ticket. Use its current revision
-and last message ID for a new answer. Reuse the old key only to retrieve the
-original operation.
+## Walk the waiting queue
+
+Call `happytohelp.conversations.list` with `{"needs_reply":true}`. Add
+`q` for a literal subject substring (SQLite lower-case matching) and optionally
+`limit` from 1 to 100. The default is 100. Omitting `needs_reply` or setting
+it to false includes answered tickets too. The first page keeps the existing
+order, most recently updated first, then ascending ticket ID for ties.
+
+1. Keep each page's `conversations`. If `next_cursor` is null, the visible
+   matches are exhausted for that read, even when the page is full.
+2. Otherwise pass its value as `cursor` with the same filters and limit on the
+   same installation, sponsor, agent, client, consent and scopes. Treat the
+   cursor as opaque. It grants no access. Never edit priority to page.
+3. On `queue_restart_required`, discard the partial scan and start again
+   without a cursor. If authority was withdrawn, stop. A fresh poll without a
+   cursor always starts at the current head.
+
+This is a live walk. A continuation rechecks all previously returned IDs in
+order, their conversation revisions, ticket versions and waiting message IDs
+against the same database snapshot as the next page. A new matching ticket
+at the front, an answer to a listed request or a priority edit moving a ticket
+across the boundary can force a restart. Changes entirely after the consumed
+rows are read as they stand. A change during policy evaluation can also refuse
+the call with `native_evidence_changed`. Start a new walk in that case.
+Stable data yields each visible ID once. Continuous changes can prevent
+completion, and checking earlier rows costs more on deeper pages.
+
+## Read the exact inbound turn
+
+`waiting_since` is the creation time in Unix milliseconds of the latest
+qualifying customer message. Use it for wait age, even after a ticket edit.
+New or Open unresolved tickets can be waiting. A public answer ends the wait.
+System notices, automatic inbound mail and private notes do not answer it.
+Erased turns, moved-in messages and merged sources cannot establish a wait.
+When a customer reopens a Solved ticket, look for the new turn.
+
+Use the row's `id` and `needs_reply_message_id` with
+`happytohelp.conversations.read`. For example, to also recheck the subject,
+send `{"id":"T001","needs_reply_message_id":"T001-question","q":"shipping"}`.
+The existing read scope and current ticket access are required. A stale,
+unavailable or mismatched selection returns `not_found`. Refresh the queue.
+The result has one redacted inbound message in `messages[0]`, a current
+ticket summary including its current `tag_names` and empty attachments, activity and jobs arrays. The ordinary
+`{"id":"T001"}` read still returns the latest 1,000 messages in revision order.
+
+- `messages[0].revision` matches `needs_reply_message_revision` at listing
+  under stable data. The message's `actor_id` and `actor_role` record who wrote
+  it. The content is the stored text at read time. No edit history is implied.
+- `subject`, `channel`, `priority`, `status`, `assigned_to` and `requester_id`
+  describe the ticket now. The requester may have changed. These identities
+  do not establish historical ownership, billing responsibility or who would
+  receive an answer. Review the actual audience through the reply approval.
+- Use the current ticket `revision` and `last_message_id` for any separately
+  authorized reply. Reuse an old key only to retrieve the original operation.
+  Listing and reading leave read receipts, contacts, drafts and notifications
+  alone.
 
 ## Draft-only support preparation
 

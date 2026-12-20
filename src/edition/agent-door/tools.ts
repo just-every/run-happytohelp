@@ -1,5 +1,7 @@
 import {noticeClauses,noticeReport,noticeWrite,readNotices} from './notices'
 import {conversationList} from './conversation-list'
+import {waitingTurnRead} from './waiting-turn'
+import {listInput,listOutput,readInput} from './conversation-schema'
 import {withSupportReadEffects} from './read-effects'
 import {catchupTools} from './catchup'
 import {withConversationEffects} from './conversation-effects'
@@ -32,7 +34,7 @@ const schema=(properties:Record<string,unknown>={},required=Object.keys(properti
 const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
- 'conversations.list':{conversations:{type:'array',items:{type:'object',properties:{id:string,subject:{type:'string'},revision:{type:'integer'},ticket_version:{type:'integer'},note_count:{type:'integer'},needs_reply_message_id:{type:['string','null']}},required:['id','subject','revision','ticket_version','note_count']}}},
+ 'conversations.list':listOutput,
  'conversations.read':{ticket:record,messages:array,attachments:array,activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},
  'context.read':{context:record},'articles.list':{articles:array},'articles.read':{article:record},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:array},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:record},
@@ -60,9 +62,12 @@ export function happyTools(env:Env):ToolDefinition[]{
  const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
   read('conversations.list','Find support tickets and the latest customer message awaiting a reply',['CONVERSATION-001','IDENTITY-001'],
-   schema({q:{type:'string',maxLength:200},needs_reply:{type:'boolean',description:'Only new or open tickets whose latest public turn is a customer message.'}},[]),
-   (a,ctx)=>conversationList(env,ctx,a)),
-  read('conversations.read','Read a support transcript',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),async(a,c)=>conversationRead(env,c,a.id)),
+   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a)),
+  read('conversations.read','Read a support transcript or the exact waiting turn',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
+   if(a.needs_reply_message_id!==undefined)return waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q)
+   if(a.q!==undefined)throw new ToolRefusal('invalid_arguments')
+   return conversationRead(env,c,a.id)
+  }),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
   read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing and claims',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),

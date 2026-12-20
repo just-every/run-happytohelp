@@ -519,11 +519,24 @@
         "properties": {
           "q": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Literal ticket subject substring, using SQLite lower-case matching."
           },
           "needs_reply": {
             "type": "boolean",
-            "description": "Only new or open tickets whose latest public turn is a customer message."
+            "description": "Only New or Open tickets whose latest public turn is an unanswered customer message."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Page size, default 100."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "description": "Pass next_cursor with the same filters, limit and authority. On queue_restart_required discard prior pages and restart without cursor."
           }
         },
         "required": [],
@@ -534,6 +547,7 @@
         "properties": {
           "conversations": {
             "type": "array",
+            "maxItems": 100,
             "items": {
               "type": "object",
               "properties": {
@@ -554,11 +568,63 @@
                 "note_count": {
                   "type": "integer"
                 },
-                "needs_reply_message_id": {
+                "created_at": {
+                  "type": "integer",
+                  "description": "Unix milliseconds."
+                },
+                "updated_at": {
+                  "type": "integer",
+                  "description": "Unix milliseconds."
+                },
+                "last_message_id": {
                   "type": [
                     "string",
                     "null"
                   ]
+                },
+                "status": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "assigned_to": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Current assignee."
+                },
+                "requester_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Current requester. Neither authorship nor a delivery address."
+                },
+                "needs_reply_message_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Pass with id to happytohelp.conversations.read for the exact current inbound turn."
+                },
+                "needs_reply_message_revision": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Inbound revision, independent of the ticket frontier."
+                },
+                "waiting_since": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Creation time of that message in Unix milliseconds, null when no reply is due."
                 }
               },
               "required": [
@@ -566,13 +632,24 @@
                 "subject",
                 "revision",
                 "ticket_version",
-                "note_count"
+                "note_count",
+                "needs_reply_message_id",
+                "needs_reply_message_revision",
+                "waiting_since"
               ]
             }
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null at the end of this visible queue. Continue with cursor otherwise."
           }
         },
         "required": [
-          "conversations"
+          "conversations",
+          "next_cursor"
         ],
         "additionalProperties": false
       }
@@ -654,6 +731,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "needs_reply_message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, actor_id and actor_role, even outside the latest 1,000 turns. Returns a ticket summary and empty related arrays. Refresh list on not_found."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Optional subject filter to recheck with needs_reply_message_id."
           }
         },
         "required": [

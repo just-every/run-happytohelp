@@ -29,13 +29,26 @@ export async function replyContext(env:Env,projectId:string,conversationId:strin
  if(procedure&&procedure.model!==profile.model)throw new Error('PROCEDURE_MODEL_CHANGED: review the selected assistant model')
  const policies=profile?.prompt?[profile.prompt]:[]
  if(procedure)policies.push(procedure.instructions,`Escalation: ${procedure.humanEscalation}`)
- const packet=customerReplyPacket({assistPacket:{company:project,customer,conversation,timeline:boundTimeline(timeline),private_notes:boundTimeline(privateNotes),activity:boundActivity(activity),summaries:[],knowledge:{readiness:'search-required',catalog:[]},history_window:{entries:timeline.length,has_earlier:timeline.length===100}}})
- packet.capabilities={account_mutations:[],retrieval:['search_knowledge','read_knowledge_source','cite_knowledge','read_conversation_entry','read_conversation_history','search_conversation_history'],repository_retrieval:[]}
  const evidenceIds=new Set([...timeline,...privateNotes,...activity].map(entry=>entry.evidence_id))
- const repoTools=await repositoryTools(env,projectId,audience,evidenceIds)
- const publicSources=new Map<string,PublicReference>(),selectedCitations:PublicReference[]=[],review=followupReview(procedure?.reviewFollowupReads)
- const tools=[...contextTools(env,projectId,conversationId,evidenceIds,publicSources,selectedCitations,generationId,review),...repoTools,...(audience==='agent'&&generationId?await operatorKnowledgeTools(env,projectId,generationId):[])].filter(tool=>!procedure||procedure.tools.includes(tool.definition.function.name))
- packet.capabilities.repository_retrieval=repoTools.map(tool=>tool.definition.function.name)
- const assistPacket={company:project,customer,conversation,timeline:boundTimeline(timeline),private_notes:boundTimeline(privateNotes),activity:boundActivity(activity),summaries:[],knowledge:{readiness:'search-required',catalog:[]},capabilities:{account_mutations:[],retrieval:['search_knowledge','read_knowledge_source','cite_knowledge','read_conversation_entry','read_conversation_history','search_conversation_history'],repository_retrieval:repoTools.map(tool=>tool.definition.function.name)},drafting_identity:{kind:'human-operator'},history_window:{entries:timeline.length,has_earlier:timeline.length===100}}
+ // A procedure can only offer its selected context tools. Do not fetch repository
+ // policy or advertise retrieval that this generation cannot use.
+ const repoTools=procedure?[]:await repositoryTools(env,projectId,audience,evidenceIds)
+ const publicSources=new Map<string,PublicReference>(),selectedCitations:PublicReference[]=[]
+ const enabled=(name:string)=>(name!=='propose_followup'||!!generationId)&&(!procedure||procedure.tools.includes(name))
+ const canPropose=enabled('propose_followup')
+ const customerText=timeline.findLast(entry=>entry.role==='contact')?.content??''
+ const review=followupReview({reviewReads:procedure?.reviewFollowupReads,canPropose,customerText})
+ const scoped=contextTools(env,projectId,conversationId,evidenceIds,publicSources,selectedCitations,generationId,review)
+  .filter(tool=>enabled(tool.definition.function.name))
+ const tools=[...scoped,...repoTools,...(!procedure&&audience==='agent'&&generationId?await operatorKnowledgeTools(env,projectId,generationId):[])]
+ const capabilities={
+  account_mutations:[],
+  retrieval:scoped.map(tool=>tool.definition.function.name).filter(name=>name!=='propose_followup'),
+  repository_retrieval:repoTools.map(tool=>tool.definition.function.name),
+  ...(enabled('list_followup_dependencies')?{reviewFollowupReads:procedure?.reviewFollowupReads===true}:{}),
+ }
+ const assistPacket={company:project,customer,conversation,timeline:boundTimeline(timeline),private_notes:boundTimeline(privateNotes),activity:boundActivity(activity),summaries:[],knowledge:{readiness:'search-required',catalog:[]},capabilities,drafting_identity:{kind:'human-operator'},history_window:{entries:timeline.length,has_earlier:timeline.length===100}}
+ const packet=customerReplyPacket({assistPacket})
+ packet.capabilities=capabilities
  return {conversation,packet,tools,selectedCitations,review,assistPacket,evidenceIds,policies,agent:{id:profile.id,is_ai:true,name:profile.name,ai:{id:profile.id,name:profile.name,avatar_url:profile?.avatar_url||null}}}
 }

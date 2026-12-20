@@ -233,7 +233,8 @@ send customer messages automatically or add refund or other business-action tool
 At `/api/ai-support/projects/:projectId/conversations/:conversationId/obligations`,
 GET lists quoted proposals and accepted history. POST proposes an exact
 `messageId`/`quote`, `ownerId`, future Unix-millisecond `dueAt`, `stopCondition`
-and optional linked `dependencyId`. POST `/:id/accept` requires the current
+and optional linked `dependencyId`. A valid future date can be more than a year
+away. It does not extend the assistant's access. POST `/:id/accept` requires the current
 `version`, accepted `ownerId` and `dueAt`; it can explicitly set a linked
 `dependencyId`. Only a human with conversation-management permission accepts
 material changes. A handoff does not silently change that accepted responsibility.
@@ -244,7 +245,10 @@ inspectable. Completing the follow-up does not establish engineering progress.
 
 The assistant can check `list_followup_dependencies` and continue with an
 otherwise permitted reply, even when the list is empty or a dependency is stale.
-The lookup grants no send or approval rights. Keep internal references, links
+The assistant's retrieval list reflects the active procedure and revocations.
+When `propose_followup` is unavailable, the lookup returns only freshness,
+readback time and progress for each dependency. The lookup grants no send or
+approval rights. Keep internal references, links
 and notes private. Never promise an update based on a lookup. A closed issue
 requires matching readback within 24 hours and separate evidence of recovery
 before the lookup reports recovery. Missing or stale evidence remains unconfirmed
@@ -265,6 +269,9 @@ require a human after every dependency lookup, enable the lookup under
 dependency lookup** (`reviewFollowupReads: true`). The server enforces this
 for customer replies in that version's cohort, including empty results.
 Omitting the flag leaves the normal reply and handoff rules in effect.
+Asking about a quoted label or explaining that an update cannot be promised
+can stay with the assistant. A direct promise or an unsupported recovery claim
+still needs review.
 Workspace draft and off modes still prevent automatic replies. Procedures can
 only narrow the available tools. Use mandatory review if every response needs
 inspection. Checks for copied references, verbatim notes and some direct English

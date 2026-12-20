@@ -41,3 +41,12 @@ export async function assistantApp({bindings={},prompt='Use evidence',assistantM
  const action=(conversationId,action,data,token=owner)=>app.call(`/api/dashboard/projects/${p}/conversations/${conversationId}/actions`,{token,body:{action,data}})
  return {app,ai,p,workspace,owner,visitor,generations,run,action,providerCalls:()=>ai.calls.length,close:()=>app.close()}
 }
+
+export const packet=body=>{
+ const strings=[]
+ const visit=value=>{if(typeof value==='string')strings.push(value);else if(value&&typeof value==='object')Object.values(value).forEach(visit)}
+ visit(body.input)
+ const text=strings.find(value=>value.startsWith('Scoped customer-reply context:\n'))
+ assert.ok(text,'the configured provider receives the native scoped context')
+ return JSON.parse(text.slice(text.indexOf('\n')+1))
+}

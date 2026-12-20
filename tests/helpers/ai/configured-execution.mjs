@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {assistantApp,model} from './app.mjs'
+import {assistantApp,model,packet} from './app.mjs'
 import {openaiStream,openaiToolCall} from '../openai-stream.mjs'
 import {proactiveReplyModes,replyModeMailHolds} from './reply-mode-followups.mjs'
 import {assertInboxDerived} from '../inbox/derived.mjs'
@@ -8,14 +8,6 @@ const trace=async(a,v)=>(await a.app.call(`/api/ai-support/projects/${a.p}/conve
 const generation=(a,id)=>a.app.call(`/api/ai-support/projects/${a.p}/generations/${id}`,{token:a.owner,status:200}).then(r=>r.data)
 const spend=async a=>(await a.app.call(`/api/dashboard/projects/${a.p}/ai-spend`,{token:a.owner,status:200})).data.data
 const replies=async v=>(await v.transcript()).messages.filter(m=>m.actor_role==='ai')
-const packet=body=>{
- const strings=[]
- const visit=value=>{if(typeof value==='string')strings.push(value);else if(value&&typeof value==='object')Object.values(value).forEach(visit)}
- visit(body.input)
- const text=strings.find(value=>value.startsWith('Scoped customer-reply context:\n'))
- assert.ok(text,'the configured provider receives the native scoped context')
- return JSON.parse(text.slice(text.indexOf('\n')+1))
-}
 
 // Continue the existing answering journey, without registering another test. All
 // business commands enter native routes; only provider responses are fixtures.

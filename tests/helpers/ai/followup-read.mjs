@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {assistantApp,model} from './app.mjs'
+import {assistantApp,model,packet} from './app.mjs'
 import {openaiToolCall} from '../openai-stream.mjs'
 
 const read='list_followup_dependencies'
@@ -37,31 +37,72 @@ export async function followupReadJourney(){
   await a.run([{type:'ai.generate',id:trace.generationId,projectId:a.p}])
   assert.equal(turn,2,'job replay never calls the provider twice')
   assert.equal((await ticket(a,v)).messages.length,1)
-  await linkedIssues(a)
+  await exportCase(a)
+  const link=await linkedIssues(a)
   await authorityChanges(a)
-  await companyReview(a)
+  await companyReview(a,link)
   assert.ok(a.app.requests.every(request=>new URL(request.url).hostname==='api.openai.com'),'only the isolated model fixture was called')
  }finally{await a.close()}
 }
 
+async function exportCase(a){
+ const {app,p,owner}=a,v=await a.visitor()
+ const base=`/api/dashboard/projects/${p}`
+ const triage=async enabled=>{
+  const path=base+'/triage-settings'
+  const {data}=await app.ok(path,{token:owner})
+  await app.ok(path,{token:owner,method:'PUT',body:{...data,enabled}})
+ }
+ await triage(true)
+ const question='Does the screen say “We will send your export” or show a download button?'
+ const first=await lookup(a,v,()=>question,'How do I download my export?')
+ const {data}=await app.ok(base+`/conversations/${v.conversationId}/triage`,{token:owner})
+ assert.equal(data.values.intent,'how_to')
+ await triage(false)
+ assert.deepEqual(first.dependencies,[])
+ assert.equal(first.assignment.handoffs,0,'asking about a label is not a promise')
+ assert.equal(first.messages[0].content,question)
+ assert.ok(packet(first).capabilities.retrieval.includes(read))
+ const reply=`The “We will send your export” label is separate from the download button. I can't promise we'll send a copy. Use the download button for this file.`
+ const next=await lookup(a,v,()=>reply,'I see both “We will send your export” and a download button. Can you send me a copy too?')
+ assert.deepEqual(next.messages.map(m=>m.content),[question,reply])
+ assert.deepEqual(next.assignment,{assigned_to:null,ai_id:'ai',handoffs:0,obligations:0})
+ const quote='Please check the export again in 18 months.'
+ const dueAt=Date.now()+548*86400000
+ const proposal=await lookup(a,v,({message})=>openaiToolCall('propose_followup',{
+  messageId:message.id,quote,ownerId:'human',dueAt,stopCondition:'Customer confirms the new export.',dependencyId:null
+ }),quote)
+ const {obligations}=await app.ok(`/api/ai-support/projects/${p}/conversations/${v.conversationId}/obligations`,{token:owner})
+ assert.deepEqual(obligations.map(o=>[o.state,o.quote,o.due_at,o.accepted_by]),[['proposed',quote,dueAt,null]])
+ assert.equal(proposal.assignment.handoffs,1)
+ assert.deepEqual(proposal.messages,next.messages)
+}
+
 // Only the model edge is scripted. Inspect the actual result supplied to the second round.
-async function lookup(a,v,next=()=>answer){
- let output,input,turn=0
+async function lookup(a,v,next=()=>answer,request='Which export details do you need?'){
+ let output,input,offered,turn=0
  a.ai.respond=body=>{
-  if(++turn===1)return openaiToolCall(read,{})
+  if(body.text?.format?.name==='ticket_triage'){
+   const prediction=value=>({value,confidence:.96,quote:'How do I download'})
+   return {intent:prediction('how_to'),sentiment:prediction('neutral'),language:prediction('en')}
+  }
+  if(++turn===1){
+   offered=body.tools.map(tool=>tool.name)
+   return openaiToolCall(read,{})
+  }
   if(turn===2){
    input=body.input
    output=input.find(item=>item.type==='function_call_output')?.output
-   return next()
+   return next(admitted)
   }
   return 'This message must stay unsent.'
  }
- await v.say('Which export details do you need?')
+ const admitted=await v.say(request)
  await a.run()
  const result=await ticket(a,v)
  assert.equal(result.trace.toolTrace.calls[0].toolName,read)
  assert.equal(result.trace.toolTrace.calls[0].state,'completed')
- return {...result,input,dependencies:JSON.parse(output).dependencies}
+ return {...result,input,offered,dependencies:JSON.parse(output).dependencies}
 }
 
 function handedOff(result,agent){
@@ -114,9 +155,18 @@ async function linkedIssues(a){
  assert.equal(claim.assignment.handoffs,1)
  assert.deepEqual(claim.messages.map(m=>m.content),[answer,uncertain])
  handedOff(await lookup(a,await a.visitor(),()=>"I'll follow up tomorrow."),a.workspace.users.owner)
+ handedOff(await lookup(a,await a.visitor(),()=>'Our promise is “We will send the file tomorrow.”'),a.workspace.users.owner)
  const other=await lookup(a,await a.visitor())
  assert.deepEqual(other.dependencies,[],'no links from another ticket')
  assert.equal(other.messages[0].content,answer)
+ const fixedWidth=await a.visitor()
+ await link(fixedWidth)
+ const description='The format is fixed-width text. Which editor are you using?'
+ const result=await lookup(a,fixedWidth,()=>description)
+ assert.equal(result.dependencies[0].progress,'unconfirmed')
+ assert.equal(result.messages[0].content,description)
+ handedOff(await lookup(a,await a.visitor(),()=>"I can't promise we'll fix it, but I promise we'll send an update."),a.workspace.users.owner)
+ return link
 }
 
 async function authorityChanges(a){
@@ -142,7 +192,7 @@ async function authorityChanges(a){
  await mode('auto')
 }
 
-async function companyReview(a){
+async function companyReview(a,link){
  const {app,p,owner}=a
  const base=`/api/ai-support/projects/${p}/procedures/exports`
  const post=async(path,body,status=200)=>(await app.call(base+path,{token:owner,body,status})).data
@@ -166,10 +216,18 @@ async function companyReview(a){
  }
  const reviewed=await lookup(a,await enrolled())
  assert.deepEqual(reviewed.dependencies,[])
+ assert.deepEqual(reviewed.offered.sort(),[read,'switch_agent'])
+ const {capabilities}=packet(reviewed)
+ assert.deepEqual(capabilities.retrieval,[read])
+ assert.equal(capabilities.reviewFollowupReads,true)
  assert.match(JSON.stringify(reviewed.input),/Escalate export exceptions/)
  assert.equal(reviewed.trace.procedure.versionId,version.id)
  handedOff(reviewed,a.workspace.users.owner)
- const stopped=await lookup(a,await enrolled(),async()=>{await post(path+'/stop',{});return answer})
+ const visitor=await enrolled()
+ await link(visitor)
+ const stopped=await lookup(a,visitor,async()=>{await post(path+'/stop',{});return answer})
+ assert.deepEqual(stopped.dependencies.map(d=>Object.keys(d).sort()),[['progress','readbackAt','stale']])
+ assert.doesNotMatch(JSON.stringify(stopped.input),/EX-77|private-issue-id|issues.example/)
  assert.equal(stopped.trace.procedure.releaseState,'stopped')
  assert.equal(stopped.trace.state,'cancelled')
  assert.equal(stopped.assignment.handoffs,0)

@@ -10,14 +10,31 @@ export function dependencyEvidence(row: Evidence, now = Date.now()) {
 
 const normalize = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 
-// Narrow backstops for direct English promises and affirmative recovery claims.
-// Avoid treating a question or "I can't confirm ... is fixed" as a claim.
-const commitment = /\b(?:i|we|our team)(?:['’]ll| will| promise to) (?:follow up|update you|send|contact|reach out|check back|get back|keep you|notify|email|call|fix|resolve)\b/
-const recovery = /^(?:it['’]s|(?:it|this|(?:your|the) \w+) (?:is|was|has been)) (?:now )?(?:fixed|resolved|restored|working again|back to normal)\b/
+// Plain-text backstops for the final answer only. Keep these separate from
+// procedure policy, tool effects and the copy check over the entire response.
+const commitment = /\b(?:i|we|our team)(?:['’]ll| will| promise to) (?:follow up|update you|send|contact|reach out|check back|get back|keep you|notify|email|call|fix|resolve)\b/g
+const recovery = /^(?:it['’]s|(?:it|this|(?:your|the) \w+) (?:is|was|has been)) (?:now )?(?:fixed|resolved|restored|working again|back to normal)\b(?!-\w)/
 const confirmation = /^(?:we(?:['’]ve| have)? (?:fixed|resolved|restored|observed recovery)|recovery is confirmed)\b/
 
+function unsupportedClaim(text: string, unconfirmed: boolean, customerText: string) {
+  return text.split(/(?<=[.!?]) /).some(sentence => {
+    // A quoted label and a denial are not promises. Check each mention so
+    // neither can conceal a second, affirmative commitment in the same reply.
+    const prose = sentence.replace(/“[^“”]*”|"[^"]*"|`[^`]*`/g, quote => {
+      const mentioned = sentence.endsWith('?') || customerText.includes(quote.slice(1, -1))
+      return mentioned && quote !== sentence ? ' ' : quote
+    })
+    for (const match of prose.matchAll(commitment)) {
+      const before = prose.slice(0, match.index)
+      if (/(?:n['’]t|cannot|not) (?:promise|guarantee|confirm|say) (?:that |whether )?$/.test(before)) continue
+      return true
+    }
+    return unconfirmed && !sentence.endsWith('?') && (recovery.test(sentence) || confirmation.test(sentence))
+  })
+}
+
 /** Review is scoped to one generation. A read can never clear a proposal. */
-export function followupReview(reviewReads = false) {
+export function followupReview({reviewReads = false, canPropose = false, customerText = ''} = {}) {
   const references = new Set<string>()
   let read = false
   let required = false
@@ -35,8 +52,10 @@ export function followupReview(reviewReads = false) {
         references.add(row.dependency_id)
         references.add(issueKey)
         references.add(row.url)
-        // Keep the reference for an exact proposal. Omit URLs and raw provider state.
-        return {...evidence, issueKey}
+        // Only an offered proposal needs a reference. Even in read-only mode
+        // keep the server-side copy guard over every linked reference.
+        const {stale, readbackAt, progress} = evidence
+        return canPropose ? {...evidence, issueKey} : {stale, readbackAt, progress}
       })
     },
     required(response: string, notes: {id: string, content: string}[]) {
@@ -44,13 +63,10 @@ export function followupReview(reviewReads = false) {
       if (!read) return false
       if (reviewReads) return true
       const text = normalize(response)
-      if (commitment.test(text)) return true
-      if (unconfirmed && text.split(/(?<=[.!?]) /).some(sentence =>
-        !sentence.endsWith('?') && (recovery.test(sentence) || confirmation.test(sentence)))) return true
-
       // Withhold a verbatim echo even if the model ignored the privacy instructions.
       const copied = (value: string) => !!value.trim() && text.includes(normalize(value))
-      return [...references].some(copied) || notes.some(note => copied(note.id) || copied(note.content))
+      if ([...references].some(copied) || notes.some(note => copied(note.id) || copied(note.content))) return true
+      return unsupportedClaim(text, unconfirmed, normalize(customerText))
     },
   }
 }

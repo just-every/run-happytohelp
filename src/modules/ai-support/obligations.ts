@@ -13,7 +13,7 @@ import {auditStatement,requestSource} from '../audit/record'
 const path='/projects/:projectId/conversations/:conversationId/obligations'
 const live=`${activeSourceProjectSql('c.project_id')} AND ${contactAvailableSql()}`
 async function terms(env:Env,pid:string,cid:string,b:any){
- if(typeof b.ownerId!=='string'||!Number.isSafeInteger(b.dueAt)||b.dueAt<=Date.now()||b.dueAt>Date.now()+366*86400000)throw new HTTPException(400,{message:'An active owner and future due time within a year are required'})
+ if(typeof b.ownerId!=='string'||!Number.isSafeInteger(b.dueAt)||b.dueAt<=Date.now()||!Number.isFinite(new Date(b.dueAt).getTime()))throw new HTTPException(400,{message:'An active owner and valid future due time are required'})
  if(!await env.DB.prepare('SELECT 1 FROM memberships WHERE project_id=? AND user_id=?').bind(pid,b.ownerId).first())throw new HTTPException(400,{message:'Owner must belong to this workspace'})
  if(b.dependencyId&&!await env.DB.prepare('SELECT 1 FROM escalation_links WHERE project_id=? AND conversation_id=? AND issue_id=?').bind(pid,cid,b.dependencyId).first())throw new HTTPException(400,{message:'Dependency must be linked to this conversation'})
 }

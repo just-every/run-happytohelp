@@ -255,10 +255,14 @@ before the lookup reports recovery. Missing or stale evidence remains unconfirme
 and can trigger an internal reminder.
 
 `propose_followup` accepts a linked `dependencyId` or null and may propose
-`ownerId: "human"` for review. A proposal during a customer reply still requires
-a human handoff and blocks the model draft, even after another lookup. Operator
-assistance and pre-due drafts stay unsent. Reminders and drafts remain subject
-to workspace permissions.
+`ownerId: "human"` for review. A new or pending proposal, a conflict or a
+change to the terms requires a human handoff and blocks the model draft.
+Repeating the same quoted passage of the same message can leave an otherwise
+permitted reply with the assistant only when the open follow-up still has the
+accepted owner, deadline, stop condition and dependency. The repeat adds no
+acceptance history and cannot clear review required by another action in the
+same turn. Operator assistance and pre-due drafts stay unsent. Reminders and
+drafts remain subject to workspace permissions.
 
 Leads manage advice procedures at `/api/ai-support/projects/:projectId/procedures`.
 POST `/:key/versions` creates an immutable `intent`, `instructions`, `model` and

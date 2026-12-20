@@ -1,3 +1,4 @@
+import {followupGuard} from './obligations';
 import {tracedTools} from './tool-trace';
 import {tracedTools as executionTools} from './execution-tools';
 import {handoffTool} from './handoff';
@@ -110,12 +111,14 @@ export async function executeGenerationProvider(
     });
   }), () => demoGeneration(env, row, clientOptions));
   if (row.kind !== 'reply') return { result, usage: usageResult };
+  const guard = followupGuard(row.project_id, row.conversation_id, context.review.accepted);
   const requiresHumanReview = result?.requiresHumanReview === true
-    || context.review.required(result?.response ?? '', context.packet.evidence.private_notes);
+    || context.review.required(result?.response ?? '', context.packet.evidence.private_notes)
+    || (guard !== undefined && !await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.args).first());
   if (requiresHumanReview) {
     await checkCurrent();
     await executionTools(env,row,[handoffTool(env,row,effects)],checkCurrent)[0].function('human');
   }
   // Even a refused explicit handoff must not turn into a customer answer.
-  return { result: {...result, requiresHumanReview: requiresHumanReview || handoffRequested, citations: context.selectedCitations}, usage: usageResult };
+  return { followupGuard: guard, result: {...result, requiresHumanReview: requiresHumanReview || handoffRequested, citations: context.selectedCitations}, usage: usageResult };
 }

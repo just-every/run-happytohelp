@@ -60,11 +60,11 @@ export async function handleGeneration(env: Env, job: Job, effects: GenerationEf
     const deadline = setTimeout(() => abort.abort(new Error('GENERATION_DEADLINE')), 180000);
     try {
         await checkCurrent();
-        const { result, usage: usageResult } = await executeGenerationProvider(env, row, attemptId, abort, checkCurrent, effects, () => { providerStarted = true; });
+        const { result, usage: usageResult, followupGuard } = await executeGenerationProvider(env, row, attemptId, abort, checkCurrent, effects, () => { providerStarted = true; });
         // A generation cancelled meanwhile (by an operator or contact erasure) does not keep provider output.
         await env.DB.prepare("UPDATE ai_generations SET output_json=? WHERE id=? AND state<>'cancelled'").bind(JSON.stringify({ result:await knowledgeAnswerFields(env,row.project_id,row.id,result), usage: usageResult }), row.id).run();
         await checkCurrent();
-        const admitted = await finalizeGeneration(env,row,attemptId,result,usageResult);
+        const admitted = await finalizeGeneration(env,row,attemptId,result,usageResult,followupGuard);
         finalCommitted = admitted?.accepted ?? false;
         if (admitted?.accepted && admitted.message) {
             await effects.messageCommitted(env,row,admitted.message,JSON.parse(row.actor_json),Boolean(admitted.duplicate));

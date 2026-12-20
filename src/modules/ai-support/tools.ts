@@ -41,9 +41,17 @@ export function contextTools(env:Env,projectId:string,conversationId:string,evid
   return {dependencies:review.lookup(rows.results,nowUnixMs),responsibleOwner:'human',nowUnixMs}
  }),
  tool(contextToolDefinitions.propose_followup,async(messageId:string,quote:string,ownerId:string,dueAt:number,stopCondition:string,dependencyId:string|null)=>{
-  review.requireReview()
-  if(!generationId||!await env.DB.prepare("SELECT 1 FROM ai_generations WHERE id=? AND project_id=? AND conversation_id=? AND state='running'").bind(generationId,projectId,conversationId).first())throw new Error('Current generation required')
-  return proposeObligation(env,projectId,conversationId,{messageId,quote,ownerId,dueAt,stopCondition,dependencyId})
+  try{
+   if(!generationId||!await env.DB.prepare("SELECT 1 FROM ai_generations WHERE id=? AND project_id=? AND conversation_id=? AND state='running'").bind(generationId,projectId,conversationId).first())throw new Error('Current generation required')
+   const {proposal,acceptedVersion}=await proposeObligation(env,projectId,conversationId,{messageId,quote,ownerId,dueAt,stopCondition,dependencyId})
+   if(acceptedVersion===undefined)review.requireReview()
+   else review.acceptedDuplicate(proposal.id,acceptedVersion,dependencyId)
+   return proposal
+  }catch(error){
+   // The provider may continue after a failed proposal.
+   review.requireReview()
+   throw error
+  }
  }),
  tool(contextToolDefinitions.search_knowledge,async(query:string,locale:string|null)=>{
   const rows=await searchKnowledgeToolSources(env,projectId,query,readers,locale??undefined)

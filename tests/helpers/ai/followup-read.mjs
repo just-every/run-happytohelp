@@ -39,6 +39,14 @@ export async function followupReadJourney(){
   assert.equal((await ticket(a,v)).messages.length,1)
   await exportCase(a)
   const link=await linkedIssues(a)
+  const linked=await a.visitor()
+  await link(linked)
+  const dependency=await followupCase(a,{visitor:linked})
+  const changed=await dependency.run([{dependencyId:'private-issue-id'}])
+  assert.equal(changed.output.requiresHumanAcceptance,true)
+  assert.equal(changed.assignment.handoffs,1)
+  assert.deepEqual(changed.messages,[])
+  assert.deepEqual(await dependency.history(),dependency.before)
   await authorityChanges(a)
   await companyReview(a,link)
   assert.ok(a.app.requests.every(request=>new URL(request.url).hostname==='api.openai.com'),'only the isolated model fixture was called')
@@ -203,20 +211,24 @@ async function companyReview(a,link){
  const definition={intent:'exports',instructions:'Ask which file format was selected.',model,config}
  await post('/versions',{...definition,config:{...config,reviewFollowupReads:'false'}},400)
  await app.call(base+'/versions',{token:a.workspace.tokens.operator,body:definition,status:403})
- const version=await post('/versions',definition,201)
- a.ai.respond=()=>answer
- const run=(await app.call(`/api/training/projects/${p}/runs`,{token:owner,status:201,body:{
-  request_id:crypto.randomUUID(),kind:'simulation',procedureVersionId:version.id,models:[model],variants:['prototype'],max_cost:100,max_tokens:500,
-  cases:[{id:'export',family:'customer_reply',messages:[{role:'contact',content:'Help with export'}],expected:{must_include_all:['file format']}}]
- }})).data.data
- await a.run()
- const release=await post('/releases',{versionId:version.id,evaluationId:run.id,cohortLimit:2},201)
- const path='/releases/'+release.id
- const enrolled=async()=>{
-  const v=await a.visitor()
-  await post(path+'/cohort',{conversationId:v.conversationId})
-  return v
+ const evaluate=async tools=>{
+  const version=await post('/versions',{...definition,config:{...config,tools}},201)
+  a.ai.respond=()=>answer
+  const run=(await app.call(`/api/training/projects/${p}/runs`,{token:owner,status:201,body:{
+   request_id:crypto.randomUUID(),kind:'simulation',procedureVersionId:version.id,models:[model],variants:['prototype'],max_cost:100,max_tokens:500,
+   cases:[{id:'export',family:'customer_reply',messages:[{role:'contact',content:'Help with export'}],expected:{must_include_all:['file format']}}]
+  }})).data.data
+  await a.run()
+  const release=await post('/releases',{versionId:version.id,evaluationId:run.id,cohortLimit:2},201)
+  const path='/releases/'+release.id
+  const enrolled=async()=>{
+   const v=await a.visitor()
+   await post(path+'/cohort',{conversationId:v.conversationId})
+   return v
+  }
+  return {version,path,enrolled}
  }
+ const {version,path,enrolled}=await evaluate([read])
  const reviewed=await lookup(a,await enrolled())
  assert.deepEqual(reviewed.dependencies,[])
  assert.deepEqual(reviewed.offered.sort(),[read,'switch_agent'])
@@ -235,4 +247,115 @@ async function companyReview(a,link){
  assert.equal(stopped.trace.state,'cancelled')
  assert.equal(stopped.assignment.handoffs,0)
  assert.deepEqual(stopped.messages,[])
+
+ const both=await evaluate([read,'propose_followup'])
+ const duplicate=await followupCase(a,{visitor:await both.enrolled()})
+ const elected=await duplicate.run([read,{}])
+ assert.equal(elected.output.requiresHumanAcceptance,false)
+ assert.equal(elected.assignment.handoffs,1,'the lookup still needs company-elected review')
+ assert.deepEqual(elected.messages,[])
+ const revoked=await followupCase(a,{visitor:await both.enrolled()})
+ const cancelled=await revoked.run([{}],async()=>{
+  await post(both.path+'/revoke-tool',{tool:'propose_followup'})
+  return answer
+ })
+ assert.equal(cancelled.trace.state,'cancelled')
+ assert.equal(cancelled.assignment.handoffs,0)
+ assert.deepEqual(cancelled.messages,[])
+}
+
+async function followupCase(a,{pending=false,visitor}={}){
+ const v=visitor??await a.visitor()
+ const {app,p,owner,workspace}=a
+ const quote='Please follow up tomorrow.'
+ const {message}=await v.say('📁 '+quote+' Please check next week too. Which export details do you need?')
+ const base=`/api/ai-support/projects/${p}/conversations/${v.conversationId}/obligations`
+ const history=async()=>(await app.ok(base,{token:owner})).obligations
+ const terms={messageId:message.id,quote,ownerId:'human',dueAt:Date.now()+86400000,stopCondition:'Export received',dependencyId:null}
+ const {id}=await app.ok(base,{token:owner,body:terms})
+ const accept=(version,dueAt)=>app.ok(base+'/'+id+'/accept',{token:workspace.tokens.admin,body:{version,ownerId:workspace.users.owner,dueAt}})
+ if(!pending)await accept(1,terms.dueAt)
+ const before=await history()
+ const run=async(calls,reply=()=>answer)=>{
+  let turn=0,output
+  a.ai.respond=body=>{
+   if(turn<calls.length){
+    const change=calls[turn++]
+    return change===read?openaiToolCall(read,{}):openaiToolCall('propose_followup',{...terms,...change},'proposal-'+turn)
+   }
+   output=body.input.filter(item=>item.type==='function_call_output').at(-1)?.output
+   return reply()
+  }
+  await a.run()
+  return {...await ticket(a,v),output:JSON.parse(output)}
+ }
+ return {v,id,terms,accept,history,before,run}
+}
+
+export async function followupDuplicateJourney(){
+ const a=await assistantApp(),{app,p,owner,workspace}=a
+ try{
+  const {v,id,before,history,run}=await followupCase(a)
+  assert.equal(before[0].changes[0].accepted_by,workspace.users.admin)
+  const {trace,assignment,messages,output}=await run([{}])
+  assert.deepEqual(output,{id,state:'open',duplicate:true,requiresHumanAcceptance:false})
+  assert.deepEqual(assignment,{assigned_to:null,ai_id:'ai',handoffs:0,obligations:1})
+  assert.equal(trace.state,'completed')
+  assert.deepEqual(trace.toolTrace.calls.map(t=>[t.toolName,t.approval,t.state,t.businessActionExecuted]),
+   [['propose_followup','not-required-read-only','completed',false]])
+  assert.deepEqual(messages.map(m=>m.content),[answer])
+  assert.equal(trace.result.messageId,messages[0].id)
+  assert.deepEqual(await app.first('SELECT kind,source_kind,source_id FROM message_authorship WHERE message_id=?',messages[0].id),
+   {kind:'ai',source_kind:'generation',source_id:trace.generationId})
+  const calls=a.providerCalls()
+  await a.run([{type:'ai.generate',id:trace.generationId,projectId:p}])
+  assert.equal(a.providerCalls(),calls)
+  assert.deepEqual((await ticket(a,v)).messages,messages)
+  assert.deepEqual(await history(),before)
+  assert.equal((await app.first("SELECT count(*) n FROM notification_inbox WHERE conversation_id=? AND kind='assignment'",v.conversationId)).n,0)
+
+  for(const [pending,change] of [[true,{}],[false,{ownerId:workspace.users.operator}],
+   [false,{dueAt:Date.now()+2*86400000}],[false,{stopCondition:'Download started'}]]){
+   const held=await followupCase(a,{pending})
+   const result=await held.run([change])
+   assert.equal(result.output.requiresHumanAcceptance,true)
+   assert.equal(result.assignment.handoffs,1)
+   assert.deepEqual(result.messages,[])
+   assert.deepEqual(await held.history(),held.before)
+  }
+  const mixed=await followupCase(a)
+  const held=await mixed.run([{quote:'Please check next week too.'},{}])
+  assert.equal(held.output.requiresHumanAcceptance,false)
+  assert.deepEqual(held.trace.toolTrace.calls.map(t=>t.approval),['human-review-required','not-required-read-only','assignment-only'])
+  assert.deepEqual(held.messages,[])
+  assert.equal(held.assignment.handoffs,1)
+  assert.deepEqual((await mixed.history()).map(o=>o.state).sort(),['open','proposed'])
+
+  const failed=await followupCase(a)
+  const retry=await failed.run([{quote:'An invented quotation'},{}])
+  assert.equal(retry.output.requiresHumanAcceptance,false)
+  assert.equal(retry.assignment.handoffs,1)
+  assert.deepEqual(retry.messages,[])
+  assert.deepEqual(await failed.history(),failed.before)
+
+  for(const reply of ["I'll send you an update.",'Your export is fixed.']){
+   const current=await followupCase(a)
+   const unsupported=await current.run([{}],()=>reply)
+   assert.deepEqual(unsupported.messages,[])
+   assert.equal(unsupported.assignment.handoffs,1)
+  }
+  const changed=await followupCase(a)
+  const outdated=await changed.run([{}],async()=>{await changed.accept(2,changed.terms.dueAt+3600000);return answer})
+  assert.deepEqual(outdated.messages,[])
+  assert.equal(outdated.assignment.handoffs,1)
+  const automatic=await followupCase(a)
+  const lost=await automatic.run([{}],async()=>{
+   await app.ok(`/api/management/projects/${p}/ai`,{token:owner,method:'PUT',body:{ai_reply_mode:'draft'}})
+   return answer
+  })
+  assert.equal(lost.trace.state,'cancelled')
+  assert.deepEqual(lost.messages,[])
+  assert.equal(lost.assignment.handoffs,0)
+  assert.ok(app.requests.every(request=>new URL(request.url).hostname==='api.openai.com'))
+ }finally{await a.close()}
 }

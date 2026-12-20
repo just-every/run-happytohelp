@@ -37,11 +37,18 @@ function unsupportedClaim(text: string, unconfirmed: boolean) {
 /** Review is scoped to one generation. A read can never clear a proposal. */
 export function followupReview({reviewReads = false, canPropose = false} = {}) {
   const references = new Set<string>()
+  const accepted: {id: string, version: number}[] = []
   let read = false
   let required = false
   let confirmedUntil = Infinity
   return {
     requireReview() { required = true },
+    accepted,
+    acceptedDuplicate(id: string, version: number, dependencyId: string | null) {
+      accepted.push({id, version})
+      references.add(id)
+      if (dependencyId) references.add(dependencyId)
+    },
     lookup(rows: LinkedIssue[], now: number) {
       read = true
       if (!rows.length) confirmedUntil = 0
@@ -61,13 +68,13 @@ export function followupReview({reviewReads = false, canPropose = false} = {}) {
     },
     required(response: string, notes: {id: string, content: string}[]) {
       if (required) return true
-      if (!read) return false
-      if (reviewReads) return true
+      if (!read && !accepted.length) return false
+      if (read && reviewReads) return true
       const text = normalize(response)
       // Withhold a verbatim echo even if the model ignored the privacy instructions.
       const copied = (value: string) => !!value.trim() && text.includes(normalize(value))
       if ([...references].some(copied) || notes.some(note => copied(note.id) || copied(note.content))) return true
-      return unsupportedClaim(text, confirmedUntil < Date.now())
+      return unsupportedClaim(text, !read || confirmedUntil < Date.now())
     },
   }
 }

@@ -3,11 +3,11 @@ import type { Env, Actor } from '../../platform/env';
 import type { Generation } from './repository';
 import { transition } from './repository';
 import { assistanceProfileSql } from './selection';
-import { admitMessage } from '../conversations/admission';
+import { admitMessage, messageAuthority, type MessageInput } from '../conversations/admission';
 import { aiGenerationSql } from './reply-mode';
 
 /** Commit only while the captured conversation and policy frontier still match. */
-export async function finalizeGeneration(env: Env, row: Generation, attemptId: string, result: any, usage: unknown) {
+export async function finalizeGeneration(env: Env, row: Generation, attemptId: string, result: any, usage: unknown, followupGuard?: MessageInput[typeof messageAuthority]) {
   if (row.kind === 'suggestions') {
     const completed = await env.DB.prepare(`
       UPDATE ai_generations SET state='completed',output_json=?,updated_at=?
@@ -44,6 +44,7 @@ export async function finalizeGeneration(env: Env, row: Generation, attemptId: s
     expectedLastMessageId: row.source_last_message_id,
     generationId: row.id,
     citations: result.citations,
+    [messageAuthority]: followupGuard,
   });
   if (!admitted.accepted) await transition(env, row.id, 'superseded', admitted.reason);
   await finishAttempt(env, attemptId, admitted.accepted);

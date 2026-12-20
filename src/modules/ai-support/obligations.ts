@@ -33,8 +33,39 @@ export async function proposeObligation(env:Env,pid:string,cid:string,b:any){
  const start=Array.from(source!.content.slice(0,index)).length,end=start+Array.from(b.quote).length
  const id=crypto.randomUUID(),now=Date.now()
  const result=await env.DB.prepare(`INSERT INTO followup_obligations(id,project_id,conversation_id,message_id,quote_start,quote_end,owner_id,due_at,stop_condition,dependency_id,created_at,updated_at) SELECT ?,c.project_id,c.id,?,?,?,?,?,?,?,?,? FROM conversations c WHERE c.id=? AND c.project_id=? AND ${live} AND EXISTS(SELECT 1 FROM messages WHERE id=? AND conversation_id=c.id AND content=?) AND EXISTS(SELECT 1 FROM memberships WHERE project_id=c.project_id AND user_id=?) AND NOT EXISTS(SELECT 1 FROM followup_obligations WHERE project_id=c.project_id AND conversation_id=c.id AND message_id=? AND quote_start=? AND quote_end=?)`).bind(id,b.messageId,start,end,b.ownerId,b.dueAt,b.stopCondition,b.dependencyId||null,now,now,cid,pid,b.messageId,source!.content,b.ownerId,b.messageId,start,end).run()
- if(!result.meta.changes){const prior=await env.DB.prepare('SELECT id,state FROM followup_obligations WHERE project_id=? AND conversation_id=? AND message_id=? AND quote_start=? AND quote_end=?').bind(pid,cid,b.messageId,start,end).first<{id:string;state:string}>();if(prior)return {...prior,duplicate:true,requiresHumanAcceptance:prior.state==='proposed'};throw new HTTPException(409,{message:'Source or authority changed'})}
- return {id,state:'proposed',requiresHumanAcceptance:true}
+ if(result.meta.changes)return {proposal:{id,state:'proposed',requiresHumanAcceptance:true}}
+
+ // A quote identifies the obligation, not its terms. Only one open acceptance
+ // with the current receipt and the exact resolved terms is a no-op.
+ const {results}=await env.DB.prepare(`SELECT o.id,o.state,o.version,
+  (o.state='open' AND o.owner_id=? AND o.due_at=? AND o.stop_condition=? AND o.dependency_id IS ?
+   AND EXISTS(SELECT 1 FROM followup_changes h WHERE h.obligation_id=o.id AND h.version=o.version
+    AND h.owner_id=o.owner_id AND h.due_at=o.due_at AND h.accepted_by=o.accepted_by AND h.accepted_at=o.accepted_at)
+  ) unchanged
+  FROM followup_obligations o JOIN conversations c ON c.id=o.conversation_id AND c.project_id=o.project_id
+  JOIN messages m ON m.id=o.message_id AND m.project_id=c.project_id AND m.conversation_id=c.id
+  WHERE c.project_id=? AND c.id=? AND o.message_id=? AND o.quote_start=? AND o.quote_end=?
+   AND m.content=? AND m.erased_at IS NULL AND ${live}
+  LIMIT 2`).bind(b.ownerId,b.dueAt,b.stopCondition,b.dependencyId??null,pid,cid,b.messageId,start,end,source!.content)
+  .all<{id:string;state:string;version:number;unchanged:number}>()
+ if(results.length!==1)throw new HTTPException(409,{message:'Source or authority changed'})
+ const prior=results[0]
+ const proposal={id:prior.id,state:prior.state,duplicate:true,requiresHumanAcceptance:prior.unchanged!==1}
+ return {proposal,acceptedVersion:prior.unchanged===1?prior.version:undefined}
+}
+
+// Acceptance can change without advancing the conversation revision. Recheck
+// the same versions after the model answers and inside atomic message admission.
+export function followupGuard(pid:string,cid:string,accepted:{id:string;version:number}[]){
+ if(!accepted.length)return
+ return {sql:`(SELECT count(*) FROM json_each(?) a
+  JOIN followup_obligations o ON o.id=json_extract(a.value,'$.id') AND o.version=json_extract(a.value,'$.version')
+  JOIN memberships m ON m.project_id=o.project_id AND m.user_id=o.owner_id
+  JOIN messages source ON source.id=o.message_id AND source.project_id=o.project_id AND source.conversation_id=o.conversation_id
+  WHERE o.project_id=? AND o.conversation_id=? AND o.state='open' AND o.due_at>? AND source.erased_at IS NULL
+   AND (o.dependency_id IS NULL OR EXISTS(SELECT 1 FROM escalation_links l
+    WHERE l.project_id=o.project_id AND l.conversation_id=o.conversation_id AND l.issue_id=o.dependency_id)))=?`,
+  args:[JSON.stringify(accepted),pid,cid,Date.now(),accepted.length]}
 }
 const evidenceSql=`SELECT o.*,substr(m.content,o.quote_start+1,o.quote_end-o.quote_start) quote,
  i.issue_key,i.url dependency_url,i.closed,
@@ -62,7 +93,7 @@ obligationRoutes.get(path,async c=>{
  for(const row of rows.results){const changes=await c.env.DB.prepare('SELECT version,owner_id,due_at,accepted_by,accepted_at FROM followup_changes WHERE obligation_id=? ORDER BY version').bind(row.id).all();const completion=await c.env.DB.prepare("SELECT actor_id reviewerId,at,json_extract(detail_json,'$.confirmationMessageId') confirmationMessageId FROM audit_events WHERE project_id=? AND target_type='obligation' AND target_id=? AND action='followup.completed' ORDER BY at DESC,id DESC LIMIT 1").bind(row.project_id,row.id).first();obligations.push({...present(row),changes:changes.results,completion:completion||null})}
  return c.json({obligations})
 })
-obligationRoutes.post(path,async c=>c.json(await proposeObligation(c.env,c.req.param('projectId')!,c.req.param('conversationId')!,await c.req.json()),201))
+obligationRoutes.post(path,async c=>c.json((await proposeObligation(c.env,c.req.param('projectId')!,c.req.param('conversationId')!,await c.req.json())).proposal,201))
 obligationRoutes.post(path+'/:id/accept',async c=>{
  const pid=c.req.param('projectId')!,cid=c.req.param('conversationId')!,id=c.req.param('id')!,b=await c.req.json(),actor=c.get('actor'),now=Date.now()
  await terms(c.env,pid,cid,b)

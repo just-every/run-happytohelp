@@ -17,7 +17,8 @@ export function tracedTools(env:Env,row:Generation,tools:any[],checkCurrent:()=>
   try{
    await checkCurrent()
    const result=await tool.function(...args),handoff=assignment&&result?.transferred===true,denied=result?.found===false||assignment&&!handoff
-   await env.DB.prepare('UPDATE ai_tool_traces SET state=?,finished_at=?,error_category=?,responsible_user_id=? WHERE id=?').bind(handoff?'handoff':denied?'denied':'completed',Date.now(),denied?'unavailable-or-denied':null,handoff?result.agent.id:null,id).run()
+   const unchanged=name==='propose_followup'&&result?.duplicate===true&&result.requiresHumanAcceptance===false
+   await env.DB.prepare('UPDATE ai_tool_traces SET state=?,finished_at=?,error_category=?,responsible_user_id=?,approval=coalesce(?,approval) WHERE id=?').bind(handoff?'handoff':denied?'denied':'completed',Date.now(),denied?'unavailable-or-denied':null,handoff?result.agent.id:null,unchanged?'not-required-read-only':null,id).run()
    if(!handoff)await checkCurrent()
    return result
   }catch(error){

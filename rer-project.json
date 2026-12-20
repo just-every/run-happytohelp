@@ -2,7 +2,6 @@
   "schema": 1,
   "projectId": "just-every/happytohelp",
   "name": "HappyToHelp",
-  "verifyWorkflow": "verify.yml",
   "sourceRepository": "https://github.com/just-every/run-happytohelp",
   "license": "MIT",
   "deployment": {
@@ -16,8 +15,9 @@
     "artifact": "node scripts/delivery/build.mjs --clean",
     "recovery": "Retain exact source, D1 SQL and all R2 bytes; preserve applied migration identities. Follow docs/INDEPENDENT-RELEASE.md. Stop jobs before a consistent backup, restore to fresh isolated resources, reconcile uncertain provider attempts, and verify owner authority and data before switching traffic. Complete automatic RER export requires Durable Object support; do not describe a D1/R2-only backup as complete."
   },
+  "verifyWorkflow": "verify.yml",
   "setup": {
-    "path": "rer-setup.json",
-    "sha256": "ffad57d3d302faa864fa06ddb9b6cd9e8b6adb99e63f0a0398c31a00ce763570"
+    "path": "project-setup.json",
+    "sha256": "3d307c8c22fd2fecdf6f43b445d00552cd8f1d4ed899a7f828079e9e29bc54b9"
   }
 }

@@ -1,13 +1,13 @@
-# HappyToHelp 0.4.101
+# HappyToHelp 0.4.102
 
-When you approve a first public help article, your manager can publish future guides without asking each time only after HappyToHelp confirms publication of the exact draft you reviewed. If the draft changed or the outcome is uncertain, other requests stay open.
+When you import the repository as a project, setup uses your verified account email privately for the first owner. Enter your display name and widget website, then choose mail and AI settings. You can leave mail off and decide about AI later.
 
-Confirmed earlier approvals still work under your current policy. Unconfirmed approvals remain in the history and grant no permission. You can take back standing approval in Agents.
+Local setup still accepts or generates a private password. Existing owners keep their sign-in.
 
-### Upgrading from 0.4.100
+### Upgrading from 0.4.101
 
-Pause agents, writers, schedules and delivery. Drain outstanding work, record the Worker and bindings, and back up D1, R2 and Durable Objects. Install the new Worker on the same stores. No migration is required. Check the public article and its receipt before acting on an uncertain outcome.
+Pause agents, writers, schedules and delivery. Drain work, record the Worker, plan and bindings, and back up D1, R2 and Durable Objects. Use the new source on the same stores. No migration is required. Keep existing generated secrets and any mailbox-issued bindings. Check owner sign-in before resuming.
 
-### Returning to 0.4.100
+### Returning to 0.4.101
 
-Pause and drain again. Disable agent article publication before restoring the previous Worker and bindings on the same stores. Keep publication disabled until the fix is restored. The older Worker can honor unconfirmed approvals. Keep migration 369, the ledger, approvals, receipts and replay records. Never restore an older snapshot or replay approvals, jobs, notifications or provider requests.
+Pause and drain again. Restore the recorded Worker and its matching configuration on the same stores. Keep migration 369, owners, decisions, receipts and replay records. The older source cannot start a new generic import. Do not rerun setup or replay jobs, publications, approvals or provider requests.

@@ -6,6 +6,7 @@
     "name": "HappyToHelp",
     "sourceRepository": "just-every/run-happytohelp",
     "license": "MIT",
+    "verifyWorkflow": "verify.yml",
     "deployment": {
       "target": "cloudflare-workers",
       "artifactFile": "happytohelp-worker-artifact.json"
@@ -18,8 +19,9 @@
       "recovery": "Retain exact source, D1 SQL and all R2 bytes; preserve applied migration identities. Follow docs/INDEPENDENT-RELEASE.md. Stop jobs before a consistent backup, restore to fresh isolated resources, reconcile uncertain provider attempts, and verify owner authority and data before switching traffic. Complete automatic RER export requires Durable Object support; do not describe a D1/R2-only backup as complete."
     }
   },
+  "setup": {"manifestFile": "project-setup.json"},
   "managed": {
-    "workflowRef": "runeditrun/delivery/.github/workflows/trusted-build.yml@ff70d729948753ffdcceeca94aad063af2dcd979",
+    "workflowRef": "runeditrun/delivery/.github/workflows/trusted-build.yml@34cf6c23b5cb86eff0068049bc39feeb38c8ffa9",
     "artifactFile": "happytohelp-worker-artifact.json",
     "buildProfile": "project",
     "verificationProfiles": [
@@ -122,8 +124,7 @@
         "MAILBOX_SOCKET_PORTS",
         "MAILBOX_IMAP_AUTHSERV",
         "FORMS_TURNSTILE_SECRET_KEY",
-        "MAIL_API_KEY",
-        "RER_MAIL_INGRESS_KEY"
+        "MAIL_API_KEY"
       ],
       "surfaces": {
         "app": {

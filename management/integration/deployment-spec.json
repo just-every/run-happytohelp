@@ -1488,8 +1488,7 @@
     "MAILBOX_SOCKET_PORTS",
     "MAILBOX_IMAP_AUTHSERV",
     "FORMS_TURNSTILE_SECRET_KEY",
-    "MAIL_API_KEY",
-    "RER_MAIL_INGRESS_KEY"
+    "MAIL_API_KEY"
   ],
   "schedules": [
     "* * * * *"

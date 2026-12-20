@@ -1,14 +1,14 @@
 {
-  "version": "0.4.101",
-  "previousVersion": "0.4.100",
+  "version": "0.4.102",
+  "previousVersion": "0.4.101",
   "date": "2026-12-20",
   "contractChanges": {
-    "KNOWLEDGE-001": "Standing approval for future public articles requires a confirmed first publication of the reviewed draft."
+    "NATIVE-001": "Repository import uses the verified account email privately and keeps password setup local."
   },
   "proseChanges": [],
   "extensionPointChanges": [],
   "breaking": false,
-  "agentUpdateInstructions": "### Upgrading from 0.4.100\n\nPause agents, writers, schedules and delivery. Drain outstanding work, record the Worker and bindings, and back up D1, R2 and Durable Objects. Install the new Worker on the same stores. No migration is required. Check the public article and its receipt before acting on an uncertain outcome.\n\n### Returning to 0.4.100\n\nPause and drain again. Disable agent article publication before restoring the previous Worker and bindings on the same stores. Keep publication disabled until the fix is restored. The older Worker can honor unconfirmed approvals. Keep migration 369, the ledger, approvals, receipts and replay records. Never restore an older snapshot or replay approvals, jobs, notifications or provider requests.",
-  "publicReleaseNotes": "When you approve a first public help article, your manager can publish future guides without asking each time only after HappyToHelp confirms publication of the exact draft you reviewed. If the draft changed or the outcome is uncertain, other requests stay open.\n\nConfirmed earlier approvals still work under your current policy. Unconfirmed approvals remain in the history and grant no permission. You can take back standing approval in Agents.",
+  "agentUpdateInstructions": "### Upgrading from 0.4.101\n\nPause agents, writers, schedules and delivery. Drain work, record the Worker, plan and bindings, and back up D1, R2 and Durable Objects. Use the new source on the same stores. No migration is required. Keep existing generated secrets and any mailbox-issued bindings. Check owner sign-in before resuming.\n\n### Returning to 0.4.101\n\nPause and drain again. Restore the recorded Worker and its matching configuration on the same stores. Keep migration 369, owners, decisions, receipts and replay records. The older source cannot start a new generic import. Do not rerun setup or replay jobs, publications, approvals or provider requests.",
+  "publicReleaseNotes": "When you import the repository as a project, setup uses your verified account email privately for the first owner. Enter your display name and widget website, then choose mail and AI settings. You can leave mail off and decide about AI later.\n\nLocal setup still accepts or generates a private password. Existing owners keep their sign-in.",
   "migrations": []
 }

@@ -1,0 +1,596 @@
+{
+  "schema": 1,
+  "title": "HappyToHelp",
+  "groups": [
+    {
+      "id": "workspace",
+      "label": "Workspace"
+    },
+    {
+      "id": "owner",
+      "label": "Your account"
+    },
+    {
+      "id": "email",
+      "label": "Email delivery"
+    },
+    {
+      "id": "ai",
+      "label": "AI replies (optional)"
+    },
+    {
+      "id": "managed-mail",
+      "label": "Managed email",
+      "audience": "developer"
+    }
+  ],
+  "fields": [
+    {
+      "name": "WORKSPACE_NAME",
+      "label": "Workspace name",
+      "kind": "text",
+      "group": "workspace",
+      "required": false,
+      "help": "Optional. Left empty, we name the workspace from your website."
+    },
+    {
+      "name": "WIDGET_ORIGIN",
+      "label": "Website where customers will use chat",
+      "kind": "url",
+      "group": "workspace",
+      "required": true,
+      "localDefault": {
+        "from": "origin"
+      },
+      "placeholder": "https://example.com",
+      "help": "The chat widget will be allowed on this website."
+    },
+    {
+      "name": "PRIMARY_COLOR",
+      "label": "Brand colour",
+      "kind": "colour",
+      "group": "workspace",
+      "required": false,
+      "help": "Optional. Left empty, we choose a colour for you and you can change it later."
+    },
+    {
+      "name": "WELCOME_MESSAGE",
+      "label": "Chat welcome message",
+      "kind": "text",
+      "group": "workspace",
+      "required": false,
+      "help": "The first message visitors see when they open chat. Up to 1000 characters."
+    },
+    {
+      "name": "OWNER_NAME",
+      "label": "Your name",
+      "kind": "text",
+      "group": "owner",
+      "required": false,
+      "default": ""
+    },
+    {
+      "name": "OWNER_EMAIL",
+      "label": "Your email",
+      "kind": "email",
+      "group": "owner",
+      "required": false,
+      "prefill": "account-email"
+    },
+    {
+      "name": "MAIL_MODE",
+      "label": "Email delivery",
+      "kind": "select",
+      "group": "email",
+      "required": true,
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "label": "Email off"
+        },
+        {
+          "value": "own",
+          "label": "Your email provider"
+        },
+        {
+          "value": "rer",
+          "label": "Run Edit Run managed email"
+        }
+      ],
+      "help": "Off keeps saved provider keys dormant. Choose a provider and publish to turn email on."
+    },
+    {
+      "name": "EMAIL_PROVIDER",
+      "label": "Email service",
+      "kind": "select",
+      "group": "email",
+      "required": true,
+      "default": "later",
+      "options": [
+        {
+          "value": "cloudflare",
+          "label": "Cloudflare Email Sending"
+        },
+        {
+          "value": "resend",
+          "label": "Resend"
+        },
+        {
+          "value": "sendgrid",
+          "label": "SendGrid"
+        },
+        {
+          "value": "mailgun",
+          "label": "Mailgun"
+        },
+        {
+          "value": "later",
+          "label": "Set up email later"
+        }
+      ],
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      }
+    },
+    {
+      "name": "EMAIL_FROM",
+      "label": "Sender email address",
+      "kind": "secret",
+      "group": "email",
+      "required": false,
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "cloudflare"
+          },
+          "required": true
+        },
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "resend"
+          },
+          "required": true
+        },
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "sendgrid"
+          },
+          "required": true
+        },
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "mailgun"
+          },
+          "required": true
+        }
+      ],
+      "help": "Use an address on your verified sending domain.",
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      },
+      "input": "entered",
+      "ownerVisible": true
+    },
+    {
+      "name": "EMAIL_ACCOUNT_ID",
+      "label": "Email Sending account",
+      "kind": "text",
+      "group": "email",
+      "required": false,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      },
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "cloudflare"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "EMAIL_API_KEY",
+      "label": "Email sending token",
+      "kind": "secret",
+      "group": "email",
+      "required": false,
+      "ownerVisible": true,
+      "input": "entered",
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "resend"
+          },
+          "required": true
+        },
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "sendgrid"
+          },
+          "required": true
+        },
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "cloudflare"
+          },
+          "required": true
+        }
+      ],
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      }
+    },
+    {
+      "name": "MAILGUN_DOMAIN",
+      "label": "Mailgun sending domain",
+      "kind": "text",
+      "group": "email",
+      "required": false,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      },
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "mailgun"
+          },
+          "required": true
+        }
+      ],
+      "placeholder": "mail.example.com",
+      "help": "Your verified Mailgun sending domain, without a URL or path."
+    },
+    {
+      "name": "MAILGUN_REGION",
+      "label": "Mailgun region",
+      "kind": "select",
+      "group": "email",
+      "required": false,
+      "default": "us",
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      },
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "mailgun"
+          },
+          "required": true
+        }
+      ],
+      "options": [
+        {
+          "value": "us",
+          "label": "United States"
+        },
+        {
+          "value": "eu",
+          "label": "Europe"
+        }
+      ]
+    },
+    {
+      "name": "MAILGUN_SENDING_KEY",
+      "label": "Mailgun domain sending key",
+      "kind": "secret",
+      "group": "email",
+      "required": false,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      },
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "mailgun"
+          },
+          "required": true
+        }
+      ],
+      "help": "Use a domain-scoped sending key for this domain, not an account or Routes key."
+    },
+    {
+      "name": "MAILGUN_WEBHOOK_SIGNING_KEY",
+      "label": "Mailgun webhook signing key",
+      "kind": "secret",
+      "group": "email",
+      "required": false,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "own"
+      },
+      "presentations": [
+        {
+          "when": {
+            "field": "EMAIL_PROVIDER",
+            "equals": "mailgun"
+          },
+          "required": false
+        }
+      ],
+      "help": "Required to receive Mailgun forwards. Copy the HTTP webhook signing key from Mailgun. Incoming Mailgun mail is refused without it."
+    },
+    {
+      "name": "AI_PROVIDER",
+      "label": "AI service",
+      "kind": "select",
+      "group": "ai",
+      "required": true,
+      "default": "later",
+      "options": [
+        {
+          "value": "openai",
+          "label": "OpenAI"
+        },
+        {
+          "value": "anthropic",
+          "label": "Anthropic (Claude)"
+        },
+        {
+          "value": "google",
+          "label": "Google (Gemini)"
+        },
+        {
+          "value": "deepseek",
+          "label": "DeepSeek"
+        },
+        {
+          "value": "xai",
+          "label": "xAI (Grok)"
+        },
+        {
+          "value": "openrouter",
+          "label": "OpenRouter"
+        },
+        {
+          "value": "later",
+          "label": "Set up AI later"
+        }
+      ],
+      "help": "Choose where AI replies come from. You can add a key later; nothing is sent to a provider until you do."
+    },
+    {
+      "name": "OPENAI_API_KEY",
+      "label": "OpenAI API key",
+      "kind": "secret",
+      "group": "ai",
+      "required": true,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "AI_PROVIDER",
+        "equals": "openai"
+      }
+    },
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "label": "Anthropic (Claude) API key",
+      "kind": "secret",
+      "group": "ai",
+      "required": true,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "AI_PROVIDER",
+        "equals": "anthropic"
+      }
+    },
+    {
+      "name": "GOOGLE_API_KEY",
+      "label": "Google (Gemini) API key",
+      "kind": "secret",
+      "group": "ai",
+      "required": true,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "AI_PROVIDER",
+        "equals": "google"
+      }
+    },
+    {
+      "name": "DEEPSEEK_API_KEY",
+      "label": "DeepSeek API key",
+      "kind": "secret",
+      "group": "ai",
+      "required": true,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "AI_PROVIDER",
+        "equals": "deepseek"
+      }
+    },
+    {
+      "name": "XAI_API_KEY",
+      "label": "xAI (Grok) API key",
+      "kind": "secret",
+      "group": "ai",
+      "required": true,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "AI_PROVIDER",
+        "equals": "xai"
+      }
+    },
+    {
+      "name": "OPENROUTER_API_KEY",
+      "label": "OpenRouter API key",
+      "kind": "secret",
+      "group": "ai",
+      "required": true,
+      "ownerVisible": true,
+      "input": "entered",
+      "when": {
+        "field": "AI_PROVIDER",
+        "equals": "openrouter"
+      }
+    },
+    {
+      "name": "H2H_SETUP_TOKEN",
+      "label": "Private owner setup token",
+      "kind": "secret",
+      "required": true,
+      "generate": "hex",
+      "ownerVisible": false
+    },
+    {
+      "name": "INBOUND_EMAIL_TOKEN",
+      "label": "Private inbound email token",
+      "kind": "secret",
+      "required": true,
+      "generate": "hex",
+      "ownerVisible": true,
+      "help": "Generated for you. Your email provider presents it when it forwards replies to this workspace."
+    },
+    {
+      "name": "SESSION_SECRET",
+      "label": "Private operator sign-in key",
+      "kind": "secret",
+      "required": true,
+      "generate": "hex",
+      "ownerVisible": false
+    },
+    {
+      "name": "INTEGRATION_ENCRYPTION_KEY",
+      "label": "Private integration encryption key",
+      "kind": "secret",
+      "required": true,
+      "generate": "base64",
+      "ownerVisible": false
+    },
+    {
+      "name": "H2H_OWNER_RECOVERY_KEY",
+      "label": "Owner recovery key",
+      "kind": "secret",
+      "required": true,
+      "generate": "hex",
+      "ownerVisible": false,
+      "help": "Generated for you and never shown. If the owner loses every second factor, set a new value with rer and use it once at /owner-recovery."
+    },
+    {
+      "name": "MAIL_FROM",
+      "label": "Managed sender address",
+      "kind": "text",
+      "group": "managed-mail",
+      "required": true,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      }
+    },
+    {
+      "name": "MAIL_RELAY_URL",
+      "label": "Managed sending service",
+      "kind": "url",
+      "group": "managed-mail",
+      "required": true,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      }
+    },
+    {
+      "name": "H2H_RER_MAIL_VERSION",
+      "label": "Conversation mail version",
+      "kind": "text",
+      "group": "managed-mail",
+      "required": true,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      },
+      "default": "1"
+    },
+    {
+      "name": "RER_MAILBOX_ID",
+      "label": "Managed mailbox identity",
+      "kind": "text",
+      "group": "managed-mail",
+      "required": true,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      }
+    },
+    {
+      "name": "RER_MAIL_ADDRESS",
+      "label": "Managed receiving address",
+      "kind": "text",
+      "group": "managed-mail",
+      "required": true,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      }
+    },
+    {
+      "name": "RER_MAIL_CONTROL_URL",
+      "label": "Managed mailbox service",
+      "kind": "url",
+      "group": "managed-mail",
+      "required": true,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      }
+    },
+    {
+      "name": "MAIL_API_KEY",
+      "label": "Private managed mail authority",
+      "kind": "secret",
+      "required": false,
+      "when": {
+        "field": "MAIL_MODE",
+        "equals": "rer"
+      },
+      "ownerVisible": false,
+      "input": "managed"
+    }
+  ],
+  "steps": [
+    {
+      "type": "owner-claim",
+      "mode": "signed",
+      "emailField": "OWNER_EMAIL",
+      "tokenField": "H2H_SETUP_TOKEN",
+      "path": "/auth/bootstrap"
+    }
+  ],
+  "business": {
+    "settings": 1,
+    "values": [
+      "display_name"
+    ],
+    "team": {
+      "roles": {
+        "admin": "admin",
+        "member": "operator"
+      }
+    }
+  }
+}

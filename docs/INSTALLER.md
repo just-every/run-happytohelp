@@ -24,6 +24,18 @@ The owner arrives in the Inbox. The optional connection checks are under **Setti
 No private answers, email service or AI account are needed. Use `rer dev --stop`
 from the checkout to stop the managed app.
 
+## Importing the repository as a project
+
+For a new project, use an account with a verified email address. The importer
+assigns it privately to the first owner. Enter your display name and the website
+where the widget will run. Choose mail off and AI later to start without a
+provider. For direct mail, enter the sender and provider key in private fields.
+The mailbox issuer supplies conversation ingress separately.
+
+Leave generated values blank when saving again. Do not enter a local password
+in project answers. A new email setting cannot replace an existing owner.
+The private answers below are for the native installer.
+
 ## Expert / contributor alternatives
 
 If you already have **Node.js 22 or later** (with npm) and Git, check with

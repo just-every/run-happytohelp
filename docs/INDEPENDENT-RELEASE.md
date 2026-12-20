@@ -366,6 +366,11 @@ it if you deliver builds yourself or want to check a published build. To build
 it, run `pnpm exec rer build` or `pnpm exec rer verify`. Both run the pinned Base producer
 (the packaging step, fixed to an exact upstream version) after Vite.
 
+- Edit native questions in `rer-setup.json`. Run
+  `node scripts/delivery/project-setup.mjs --write` to refresh the project
+  questions in `project-setup.json` and their digest in `rer-project.json`.
+  Stage the changes before updating the source lock. The package includes the
+  project questions under its own `rer-setup.json` name.
 - The producer writes `delivery-artifact/happytohelp-worker-artifact.json`.
 - A normal build first cleans only its own generated `delivery-artifact/`
   output. Run directly (`node scripts/delivery/build.mjs`), the producer

@@ -175,6 +175,14 @@ successful key returns its receipt without rolling back a newer edit. There are
 no attachments in this tool. Saving never creates a message, queues mail or calls
 a provider. Human Send remains an independent native action.
 
+A null draft can also mean the saved reply or a field it used is now hidden.
+Neither a dashboard GET nor a signed read (including policy classification)
+discards it. Restore access to see the same version. A hidden draft blocks
+creation and replacement. A teammate with current reply access can explicitly
+clear their own version with DELETE on the ticket's `macro-draft` route and
+its known `usage_id`. A stale version leaves newer work alone. Archiving a
+macro still clears drafts derived from it. Privacy erasure still applies.
+
 The minimal operator allowlist for finding a saved reply and preparing a known
 case is:
 

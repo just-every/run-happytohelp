@@ -2,7 +2,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {listMacros,readMacro,macroData} from '../../modules/macros/store'
-import {readDraft} from '../../modules/macros/apply'
+import {readDraft} from '../../modules/macros/draft'
 import {readProjectSettings} from '../../modules/management/read-settings'
 import {actorFor,conversationRead,redacted} from './read'
 

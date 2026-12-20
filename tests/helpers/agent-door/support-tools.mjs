@@ -1,3 +1,4 @@
+import {restrictedDraft} from './restricted-draft.mjs'
 import supportFixtures from './support-phase-fixtures.mjs'
 import {readFile} from 'node:fs/promises'
 import {draftUpgradeJourney} from './draft-upgrade.mjs'
@@ -68,6 +69,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  assert.equal((await call(newNames[4],{id:foreignTicket.id,content:'Cannot draft across tenants',draft_id:null,revision:foreignTicket.revision,last_message_id:foreignTicket.last_message_id,idempotency_key:randomUUID()})).code,'not_found')
  const erased=await create('erase-draft'),retained=await create('retain-draft'),C=id=>D+'/conversations/'+id
  const args=(ticket,content,draft_id=null)=>({id:ticket.id,content,draft_id,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})
+ await restrictedDraft({app,native,owner,member,memberCall,create,adopt,P,C,args,group,shared})
  const macroCase=await create('macro-draft')
  const applied=await native(P+'/macros/'+shared.id+'/apply',{body:{conversation_id:macroCase.ticket.id,expected_ticket_version:macroCase.ticket.ticket_version,version:shared.version,command_id:randomUUID()}})
  assert.equal(applied.data.results[0].status,'applied',JSON.stringify(applied))

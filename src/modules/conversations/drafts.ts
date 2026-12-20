@@ -1,3 +1,4 @@
+import {replaceableDraft} from '../macros/draft'
 import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {agentOperation,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
@@ -13,7 +14,8 @@ export type DraftAuthority=TicketAuthority&{[reviewedDraftGuards]?:SqlGuard[]}
 export async function saveReplyDraft(env:Env,actor:Actor,conversationId:string,input:{content:unknown;draft_id:string|null;revision:number;last_message_id:string|null},authority:DraftAuthority){
  const content=requiredString(input.content,'content',50000)
  const guard=await ticketAuthority(env,actor,authority,'conversations.reply')
- await getTicket(env,actor,conversationId)
+ const ticket=await getTicket(env,actor,conversationId)
+ if(input.draft_id!==null)await replaceableDraft(env,actor,conversationId,ticket.brand_id??actor.projectId)
  const version=crypto.randomUUID(),now=Date.now()
  // Check each grant predicate under the same D1 transaction as the draft.
  // Splitting the statements keeps installation-bound grants within D1's SQL limits.

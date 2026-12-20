@@ -111,6 +111,14 @@ here beyond imported history and automatic inbound mail. A matched customer repl
 or a teammate's public reply counts. An out-of-office response stays visible
 without making the ticket eligible on its own.
 
+A note can create a teammate inbox entry while email is unavailable. When
+mail resumes, each pending email must still match the teammate's confirmed
+profile address, current ticket access, follow or assignment rules and email
+preference. A pending profile change takes effect on confirmation. A mismatch
+ends the email leg as `complete` without delivery or forwarding. The inbox
+entry and independent channels keep their own rules. A change after the
+send claim cannot recall the attempt. Uncertain outcomes stay terminal.
+
 CC addresses become recipients when the sender is verified or used their own
 reply address. Replies notify the other recipients, excluding the sender.
 Removing a recipient or teammate removes that source of reply authority. If the

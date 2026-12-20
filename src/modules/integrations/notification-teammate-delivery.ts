@@ -1,7 +1,8 @@
 import {ticketReference} from '../tickets/reference'
 import type {Env} from '../../platform/env'
 import {cronRoom} from '../../platform/cron-budget'
-import {notificationTicket,notificationTicketSql} from './triggers/eligibility'
+import {ticketScopeSql} from '../access/ticket-scope'
+import {notificationTicketSql} from './triggers/eligibility'
 import {deliverNotification,loopSuppressionHeaders} from './notification-delivery'
 import {emailConfigured} from './email'
 import {recipientReplyAddress} from './email-reply-address'
@@ -10,31 +11,32 @@ type Notice={id:string;project_id:string;conversation_id:string;user_id:string;k
 /** Claim into uncertainty before any provider work. A process lost after this
  * commit leaves a visible outcome and cannot cause an automatic replay. */
 export async function deliverTeammateNotice(env:Env,row:Notice){
- const ticket=await notificationTicket(env,row.project_id,row.conversation_id)
- const user=await env.DB.prepare(`SELECT u.email,p.email preference,s.is_notifiable_on_conversation_assignment legacy_assignment,e.inbound_address,e.is_enabled
- FROM memberships m JOIN users u ON u.id=m.user_id LEFT JOIN notification_preferences p ON p.project_id=m.project_id AND p.user_id=m.user_id AND p.kind=?
- LEFT JOIN user_settings s ON s.user_id=m.user_id LEFT JOIN email_settings e ON e.project_id=m.project_id WHERE m.project_id=? AND m.user_id=?`).bind(row.kind,row.project_id,row.user_id).first<any>()
  const relation=row.kind==='assignment'?'c.assigned_to=?':row.kind==='group'?`c.assigned_to IS NULL AND EXISTS(SELECT 1 FROM ticket_group_members gm WHERE gm.project_id=c.project_id AND gm.group_id=c.group_id AND gm.user_id=?)`:row.kind==='follower'?`EXISTS(SELECT 1 FROM conversation_followers f WHERE f.conversation_id=c.id AND f.user_id=?)`:'1'
  const relationArgs=relation==='1'?[]:[row.user_id]
- const currentAudience=ticket&&await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ${relation}`).bind(row.conversation_id,row.project_id,...relationArgs).first()
- const allowed=ticket&&user&&currentAudience&&row.email&&user.preference!==0&&!(row.kind==='assignment'&&user.preference==null&&user.legacy_assignment===0)&&user.is_enabled!==0
- if(!allowed){await env.DB.prepare("UPDATE notification_inbox SET state='complete' WHERE id=? AND state IN ('pending','awaiting_provider')").bind(row.id).run();return}
- if(!emailConfigured(env)){await env.DB.prepare("UPDATE notification_inbox SET state='awaiting_provider' WHERE id=? AND state='pending'").bind(row.id).run();return}
- const claim=await env.DB.prepare(`UPDATE notification_inbox SET state='uncertain' WHERE id=? AND state IN ('pending','awaiting_provider')
- AND EXISTS(SELECT 1 FROM memberships WHERE project_id=? AND user_id=?)
- AND EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)
- AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ${relation})
- AND NOT EXISTS(SELECT 1 FROM notification_preferences WHERE project_id=? AND user_id=? AND kind=? AND email=0)`)
- .bind(row.id,row.project_id,row.user_id,row.conversation_id,row.project_id,row.conversation_id,row.project_id,...relationArgs,row.project_id,row.user_id,row.kind).run()
- if(!claim.meta.changes)return
+ // The captured destination belongs to this event. Decide and consume the
+ // pending row atomically, even when a profile or preference just changed.
+ const claim=await env.DB.prepare(`UPDATE notification_inbox SET state=CASE WHEN email=1 AND email_address=?
+  AND EXISTS(SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id
+   LEFT JOIN notification_preferences p ON p.project_id=m.project_id AND p.user_id=m.user_id AND p.kind=notification_inbox.kind
+   LEFT JOIN user_settings s ON s.user_id=m.user_id LEFT JOIN email_settings e ON e.project_id=m.project_id
+   WHERE m.project_id=notification_inbox.project_id AND m.user_id=notification_inbox.user_id
+    AND u.email=notification_inbox.email_address AND coalesce(e.is_enabled,1)=1
+    AND coalesce(p.email,CASE WHEN notification_inbox.kind='assignment' THEN s.is_notifiable_on_conversation_assignment END,1)=1)
+  AND EXISTS(SELECT 1 FROM (${notificationTicketSql}) c WHERE ${relation} AND ${ticketScopeSql('?')})
+  THEN ? ELSE 'complete' END
+  WHERE id=? AND project_id=? AND conversation_id=? AND user_id=? AND kind=? AND state IN ('pending','awaiting_provider')
+  RETURNING state,(SELECT inbound_address FROM email_settings WHERE project_id=?) inbound_address`)
+ .bind(row.email_address,row.conversation_id,row.project_id,...relationArgs,row.user_id,emailConfigured(env)?'uncertain':'awaiting_provider',
+  row.id,row.project_id,row.conversation_id,row.user_id,row.kind,row.project_id).first<{state:string;inbound_address:string|null}>()
+ if(claim?.state!=='uncertain')return
  let state='uncertain'
  try{
   const url=typeof env.APP_ORIGIN==='string'?new URL(`/projects/${encodeURIComponent(row.project_id)}/conversations/${encodeURIComponent(row.conversation_id)}`,env.APP_ORIGIN).href:''
-  const replyTo=user.inbound_address?await recipientReplyAddress(env,user.inbound_address,row.project_id,row.conversation_id,row.email_address):undefined
+  const replyTo=claim.inbound_address?await recipientReplyAddress(env,claim.inbound_address,row.project_id,row.conversation_id,row.email_address):undefined
   const outcome=await deliverNotification(env,{projectId:row.project_id,to:row.email_address,subject:`Support ticket ${ticketReference(row.conversation_id)}`,text:`${notificationLabels[row.kind]}${url?'\n\nOpen ticket: '+url:''}`,replyTo,headers:loopSuppressionHeaders({}),idempotencyKey:row.id})
   state=outcome.state==='sending'?'uncertain':outcome.state
  }catch{}
- await env.DB.prepare('UPDATE notification_inbox SET state=? WHERE id=?').bind(state,row.id).run()
+ await env.DB.prepare("UPDATE notification_inbox SET state=? WHERE id=? AND state='uncertain'").bind(state,row.id).run()
 }
 export async function dispatchPendingTeammateNotifications(env:Env,options:{projectId?:string;conversationId?:string}={}){
  // Provider-blocked mail is dormant until configuration changes. Its inbox entry

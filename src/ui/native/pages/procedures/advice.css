@@ -1,0 +1,13 @@
+.advice-review { margin-block: 1rem; }
+.advice-review .form-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-left: 0;
+  min-height: 44px;
+}
+.advice-review .form-switch .form-check-input {
+  flex: none;
+  margin: 0;
+}
+.advice-review .form-check-label { min-width: 0; }

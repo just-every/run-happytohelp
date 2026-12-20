@@ -1,3 +1,4 @@
+import './advice.css';
 import React, {useRef,useState} from 'react';
 import {nativeRequest} from '../../transport';
 import {Field,Feedback,Section} from '../forms';
@@ -25,8 +26,10 @@ export default function ProcedureSettings({projectId,runs,onEvaluate}){
    <form aria-label="Create procedure version" onSubmit={create}><Section title="Draft a procedure" description="Saving creates a new immutable version. Existing conversations keep their original version.">
     {field('key','Procedure key',{required:true})}{field('intent','Intent',{required:true})}{field('instructions','Procedure instructions',{type:'textarea',required:true})}{field('model','Procedure model',{required:true})}{field('humanEscalation','Human escalation rule',{type:'textarea',rows:2,required:true})}
     <fieldset><legend>Permitted tools</legend>{tools.map(tool=><Field key={tool} name={'procedure-tool-'+tool} label={tool} type="checkbox" value={draft.tools.includes(tool)} onChange={(_,checked)=>setDraft(d=>({...d,tools:checked?[...d.tools,tool]:d.tools.filter(t=>t!==tool)}))}/>)}</fieldset>
+    <fieldset className="advice-review"><legend>Review requirements</legend>
     {field('requireVersionReview','Require a separate approval before rollout',{type:'checkbox'})}
     {draft.tools.includes('list_followup_dependencies')&&field('reviewFollowupReads','Require human review after a follow-up dependency lookup',{type:'checkbox'})}
+    </fieldset>
     <div className="settings-grid">{field('maxCost','Procedure evaluation budget (USD)',{type:'number',min:0.01,max:1000,step:'any',required:true})}{field('maxTokens','Procedure output token limit',{type:'number',min:1,max:32000,required:true})}</div>
     <button className="btn btn-primary" disabled={busy}>Create procedure version</button>
    </Section></form>

@@ -14712,8 +14712,12 @@
       "sha256": "e64b02e5319fe9ac363d11d428e7604afa8b4f1f63afbfe477de8493f8493c75",
       "executable": false
     },
+    "src/ui/native/pages/procedures/advice.css": {
+      "sha256": "e65df1fb072792b2d21f8fa6fc26e79c5573597d0ed205baef5cc2a4d497b573",
+      "executable": false
+    },
     "src/ui/native/pages/procedures/ProcedureSettings.jsx": {
-      "sha256": "a8da93b687a08a22564b091ebf63f400476bba510fca7e06af61e9d44528f60f",
+      "sha256": "18dcb9983630b90543155d6a2048c847a82a0f1f8a78f80c7430512a55dcad11",
       "executable": false
     },
     "src/ui/native/pages/ProcedureSettings.jsx": {

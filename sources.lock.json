@@ -17605,7 +17605,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/support-tools.mjs": {
-      "sha256": "94d0ecbfe73d39fde58caf9f75347ea09f813c92be40826b7c7a4aac90fee67a",
+      "sha256": "40ea39374bf151836871dc64125924951385b7d7cd4b9a5edcc65889809538c2",
       "executable": false
     },
     "tests/helpers/agent-door/surface-journey.json": {

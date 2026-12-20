@@ -6,6 +6,7 @@ import {agentStepsJourney} from './agent-steps.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {accessToken,autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {resolveArgs} from '../../../src/vendor/agent-base/modules/agent-door/conformance/protocol.mjs'
 import {archivePolicy} from '../../../scripts/installer/portability-policy.mjs'
 
 // Functional native operator qualification. This is separate from the fixed
@@ -196,13 +197,14 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  }
  const prepared=await supportFixtures({request:(url,init)=>app.request(new URL(url).pathname,{...init,raw:true}),origin:context.origin,cookie:'h2h_session='+owner.token,now:Date.now()})
  const fixtureJourney=JSON.parse(await readFile(new URL('./support-surface-journey.json',import.meta.url),'utf8')).journey
- const resolve=value=>value&&typeof value==='object'&&value.$fixture?prepared.values[value.$fixture][value.pointer.slice(1)]:value
+ const outputs=new Map()
  for(const step of fixtureJourney){
-  const args=Object.fromEntries(Object.entries(step.args).map(([key,value])=>[key,resolve(value)]))
+  const args=resolveArgs(step.args,outputs,{fixtures:prepared.values})
   if(!context.surface.tools.find(tool=>tool.name===step.tool).readOnly)args.idempotency_key=randomUUID()
   const answer=await rpc('tools/call',{name:step.tool,arguments:args})
   assert.equal(answer.status,200);assert.ok(!answer.data.result.isError,JSON.stringify(answer.data.result))
   assert.deepEqual(answer.data.result._meta['com.runeditrun/decision'].classes.map(item=>({class:item.class,facts:item.facts})),step.expect)
+  outputs.set(step.id,answer.data.result.structuredContent)
  }
  await app.configure({H2H_TEST_CAPTURE_QUEUE:undefined})
  console.log('PROBE S5: scoped /mcp case -> saved reply -> Settings -> conversations.draft -> drafts.read -> real persisted reply, zero provider calls/jobs/messages; allowlist='+allowlist.join(','))

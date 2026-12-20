@@ -1,15 +1,13 @@
-# HappyToHelp 0.4.99
+# HappyToHelp 0.4.100
 
-An assistant can check follow-up dependencies and keep an authorized reply and assignment. Leads can require review after every lookup. Follow-up proposals still need acceptance. Checks for copied references and direct English promises or recovery claims cannot cover every wording.
+When an assistant repeats a follow-up that a teammate already accepted, it can keep the conversation and give an authorized answer. The quote, owner, deadline, stop condition and dependency must still match. The repeat adds no commitment or acceptance record.
 
-Advice rollouts can include more than 100 conversations. By default a reopening records the outcome, keeps the assignment and lets other cases continue. Leads can route the reopened case to the team or owner and independently stop the rollout. Separate version approval is optional for new versions. Prior proposal reviews, rejections, tool revocations and explicit stops still apply.
+New, pending or changed promises still require review. A repeat cannot clear another reason for review, including a workspace rule to review dependency lookups. Checks for copied private details and unsupported English claims cannot catch every wording.
 
-Updated Vite, Hono, Seroval, ws and semver in the application and the affected ws and Sharp dependencies in the local proof tools.
+### Upgrading from 0.4.99
 
-### Upgrading from 0.4.98
+Pause writers, schedules and delivery. Drain outstanding work, record the serving Worker and bindings, and back up D1, R2 and Durable Objects. Switch to the new Worker on the same stores. No migration or change to permissions is required.
 
-Pause writers, schedules and delivery. Drain outstanding work, record the serving Worker and bindings, and back up D1, R2 and Durable Objects. Apply 369_procedure_rollout_choices.sql after 368 before starting the new Worker. Active rollouts retain their limits and use continue and keep. For a different reopening rule, stop the rollout and approve a new one with the desired settings before resuming.
+### Returning to 0.4.99
 
-### Returning to 0.4.98
-
-Pause and drain again. Stop affected rollouts before switching to the 0.4.98 Worker on the same stores. Keep migration 369, its triggers, all decisions, history and replay records. The old controls cannot manage the new choices or show limits above 100. Keep procedure changes and regression checks paused until upgraded again. Never replay jobs, approvals, messages or provider requests.
+Pause and drain again. Restore the 0.4.99 Worker and its recorded bindings on the same stores. Keep migration 369, the ledger, history and replay records. Repeated proposals will again require review. Do not restore an old snapshot or replay messages, jobs, approvals, notifications or provider requests.

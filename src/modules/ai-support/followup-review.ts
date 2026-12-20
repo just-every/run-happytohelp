@@ -34,18 +34,25 @@ function unsupportedClaim(text: string, unconfirmed: boolean) {
   return false
 }
 
+// Kept in memory only for the final admission check.
+export type AcceptedFollowup = {
+  id: string, version: number, ownerId: string, dueAt: number,
+  stopCondition: string, dependencyId: string | null, quote: string
+}
+
 /** Review is scoped to one generation. A read can never clear a proposal. */
 export function followupReview({reviewReads = false, canPropose = false} = {}) {
   const references = new Set<string>()
-  const accepted: {id: string, version: number}[] = []
+  const accepted: AcceptedFollowup[] = []
   let read = false
   let required = false
   let confirmedUntil = Infinity
   return {
     requireReview() { required = true },
     accepted,
-    acceptedDuplicate(id: string, version: number, dependencyId: string | null) {
-      accepted.push({id, version})
+    acceptedDuplicate(terms: AcceptedFollowup) {
+      accepted.push(terms)
+      const {id, dependencyId} = terms
       references.add(id)
       if (dependencyId) references.add(dependencyId)
     },

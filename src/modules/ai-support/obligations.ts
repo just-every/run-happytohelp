@@ -1,4 +1,4 @@
-import {dependencyEvidence} from './followup-review'
+import {dependencyEvidence,type AcceptedFollowup} from './followup-review'
 import {ticketScopeSql} from '../access/ticket-scope'
 import {cronRoom} from '../../platform/cron-budget'
 import {Hono} from 'hono'
@@ -51,21 +51,33 @@ export async function proposeObligation(env:Env,pid:string,cid:string,b:any){
  if(results.length!==1)throw new HTTPException(409,{message:'Source or authority changed'})
  const prior=results[0]
  const proposal={id:prior.id,state:prior.state,duplicate:true,requiresHumanAcceptance:prior.unchanged!==1}
- return {proposal,acceptedVersion:prior.unchanged===1?prior.version:undefined}
+ const accepted:AcceptedFollowup|undefined=prior.unchanged===1?{
+  id:prior.id,version:prior.version,ownerId:b.ownerId,dueAt:b.dueAt,
+  stopCondition:b.stopCondition,dependencyId:b.dependencyId??null,quote:b.quote
+ }:undefined
+ return {proposal,accepted}
 }
 
 // Acceptance can change without advancing the conversation revision. Recheck
 // the same versions after the model answers and inside atomic message admission.
-export function followupGuard(pid:string,cid:string,accepted:{id:string;version:number}[]){
+export function followupGuard(pid:string,cid:string,accepted:AcceptedFollowup[]){
  if(!accepted.length)return
  return {sql:`(SELECT count(*) FROM json_each(?) a
   JOIN followup_obligations o ON o.id=json_extract(a.value,'$.id') AND o.version=json_extract(a.value,'$.version')
+  JOIN followup_changes h ON h.obligation_id=o.id AND h.version=o.version
+   AND h.owner_id=o.owner_id AND h.due_at=o.due_at AND h.accepted_by=o.accepted_by AND h.accepted_at=o.accepted_at
   JOIN memberships m ON m.project_id=o.project_id AND m.user_id=o.owner_id
+  JOIN conversations c ON c.id=o.conversation_id AND c.project_id=o.project_id
+  JOIN contacts visitor ON visitor.id=c.contact_id AND visitor.project_id=c.project_id
   JOIN messages source ON source.id=o.message_id AND source.project_id=o.project_id AND source.conversation_id=o.conversation_id
-  WHERE o.project_id=? AND o.conversation_id=? AND o.state='open' AND o.due_at>? AND source.erased_at IS NULL
+  WHERE o.project_id=? AND o.conversation_id=? AND o.state='open' AND o.due_at>unixepoch('subsec')*1000
+   AND o.owner_id=json_extract(a.value,'$.ownerId') AND o.due_at=json_extract(a.value,'$.dueAt')
+   AND o.stop_condition=json_extract(a.value,'$.stopCondition') AND o.dependency_id IS json_extract(a.value,'$.dependencyId')
+   AND source.erased_at IS NULL AND substr(source.content,o.quote_start+1,o.quote_end-o.quote_start)=json_extract(a.value,'$.quote')
+   AND coalesce(json_extract(visitor.metadata_json,'$.is_blocked'),0)!=1 AND ${live}
    AND (o.dependency_id IS NULL OR EXISTS(SELECT 1 FROM escalation_links l
     WHERE l.project_id=o.project_id AND l.conversation_id=o.conversation_id AND l.issue_id=o.dependency_id)))=?`,
-  args:[JSON.stringify(accepted),pid,cid,Date.now(),accepted.length]}
+  args:[JSON.stringify(accepted),pid,cid,accepted.length]}
 }
 const evidenceSql=`SELECT o.*,substr(m.content,o.quote_start+1,o.quote_end-o.quote_start) quote,
  i.issue_key,i.url dependency_url,i.closed,

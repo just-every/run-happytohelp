@@ -43,9 +43,9 @@ export function contextTools(env:Env,projectId:string,conversationId:string,evid
  tool(contextToolDefinitions.propose_followup,async(messageId:string,quote:string,ownerId:string,dueAt:number,stopCondition:string,dependencyId:string|null)=>{
   try{
    if(!generationId||!await env.DB.prepare("SELECT 1 FROM ai_generations WHERE id=? AND project_id=? AND conversation_id=? AND state='running'").bind(generationId,projectId,conversationId).first())throw new Error('Current generation required')
-   const {proposal,acceptedVersion}=await proposeObligation(env,projectId,conversationId,{messageId,quote,ownerId,dueAt,stopCondition,dependencyId})
-   if(acceptedVersion===undefined)review.requireReview()
-   else review.acceptedDuplicate(proposal.id,acceptedVersion,dependencyId)
+   const {proposal,accepted}=await proposeObligation(env,projectId,conversationId,{messageId,quote,ownerId,dueAt,stopCondition,dependencyId})
+   if(accepted===undefined)review.requireReview()
+   else review.acceptedDuplicate(accepted)
    return proposal
   }catch(error){
    // The provider may continue after a failed proposal.

@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "5d3e298397e51b468b8f45f6517eac1f612f1cb895c25f493027c7f03fed64cb",
+      "sha256": "aa24f9f11fb9c6cd52cc410f7293d84b46ddf8cf74b23d4f061b8ffaebd8d52d",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3057,7 +3057,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "323ad0c0ec98676a65c6e2fe0db012678cbf6fe7c940f07be4fc8afb92311cef",
+      "sha256": "5b02b58d9b674302b8fa54efc6f1168000b4a66f3432ff23cb4e5655df7fecf7",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3141,11 +3141,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fabe50f26eb62ef8cd7f704351b72a0469249019c43d0e3fc2cd31c204e44af5",
+      "sha256": "2d4bbb5ba36bf2fbaf996f505c9b9025c7018ef3efa571460c299a277167a767",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "c347aa8dfc6a03cee3afa79bb42490f9de702a6d94007446030fe7b83a3f14f6",
+      "sha256": "cfd2fd55d389c9c2f9e9deed6926a2e9ccef6275f65ad0bf71ad2eba5b3cc3cc",
       "executable": false
     },
     "rer-project.json": {
@@ -4505,7 +4505,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "1afbacaee78ec21f1aa696b9543231c6e10c9ebd1581297b5ab750917df10f9e",
+      "sha256": "957b662c4b46a01242affc605c98e97805f586a12bc1c34f6b368a212d202866",
       "executable": false
     },
     "size-check.json": {
@@ -5209,7 +5209,7 @@
       "executable": false
     },
     "src/modules/ai-support/followup-review.ts": {
-      "sha256": "ca6635fc02d906f96bb1dcc4f16d8b4a9accd44c430498ddbe9c9de5383e97dd",
+      "sha256": "632fba15bf6fe3d6fb737cb31baa032fc7fbfae32a87b4f7f275a4c090f044f5",
       "executable": false
     },
     "src/modules/ai-support/generation-currentness.ts": {
@@ -5277,7 +5277,7 @@
       "executable": false
     },
     "src/modules/ai-support/obligations.ts": {
-      "sha256": "cac4c3125a0b1770553ece26fa1e8db1159d939ea50047a5852217a991bae454",
+      "sha256": "d7488ef9ba975fd90b8bcbe2773dddfc4cf55b3a53a503e0cd644f5b7558493d",
       "executable": false
     },
     "src/modules/ai-support/presentation.ts": {
@@ -5353,7 +5353,7 @@
       "executable": false
     },
     "src/modules/ai-support/tools.ts": {
-      "sha256": "9018322813e33a1d56154f50fa867a55bf2d177148427f0f4bb7b684e9fff14c",
+      "sha256": "50ce8dbf9b0ceeccd77d44d77ac3b334468bcb7eed9b37fe07935c9de79c2d1e",
       "executable": false
     },
     "src/modules/ai-support/trace-outcomes.ts": {

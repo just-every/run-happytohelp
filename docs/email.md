@@ -4,6 +4,123 @@ Use **Settings → Email** to configure sending, forwarding and connected mailbo
 
 Forwarding uses the installation's email provider. Connected mailboxes receive and send through the account you authorize. Disconnecting stops intake and sending while keeping ticket history.
 
+## Inspect or hold automatic customer notices
+
+Use **Settings → Notifications → Automatic customer notices** in the intended
+workspace. Expand **Request received** and **Ticket solved** to inspect the saved
+and effective choices. Refresh before changing the hold. A hold applies to both
+events across the whole workspace, including newly added overrides. Saving a
+template does not lift it. Changing the hold never saves unsaved template edits.
+
+Choose **Hold both notices** and confirm to stop new automatic claims. Inbound
+email still enters the inbox and staff can keep replying. On **Restore saved
+choices**, review the current choices and confirm. The original settings plus
+any intervening edits apply to future eligible events. Restore never turns on
+a disabled setting or sends a backlog. Other owners or admins cannot overwrite
+an active hold with a second one. A native owner can explicitly release the
+displayed hold, including after a sponsoring manager loses access.
+
+Each event starts **on** without a saved default. A matching channel and brand
+wins, then channel alone, then brand alone, then the saved all-channel,
+all-brand default. The workspace is the default brand. An inbound email record
+selects email even on a widget ticket. Unmatched channels use wildcard rules.
+An enabled choice permits a notice subject to mail availability, ticket
+eligibility, proof of address, contact preferences and valid template values.
+The status reads stored configuration without contacting a mail service or
+testing DNS.
+
+- The hold covers unclaimed automatic acknowledgements and solved notices.
+  The first customer message or first resolution at or before the restore
+  cutoff remains excluded, even if a delayed job runs, an address is added,
+  or the ticket is solved again. An older unsolved ticket can still earn
+  its first solved notice after restore.
+- One durable claim covers the eligible audience on the ticket. A claim
+  made before the hold can finish during it. A claim may also be interrupted.
+  A complete outcome records provider acceptance only. Reconcile uncertain
+  outcomes before taking further action.
+- Pending outbox counts include unrelated work. Participant copies, teammate
+  alerts, surveys, scheduled replies and explicit workflow actions, even
+  actions with similar names, have separate controls and can still send.
+  Review those settings individually.
+
+### Workflow customer emails
+
+Expand **Published rules** to see the live versions and ordered actions,
+including timed rules. Drafts do not change this list. **Hold customer
+actions** skips explicit requester notifications, including proven customer
+participants, across existing and new rules. The workflow records the skip
+and continues to routing, staff alerts and other actions. It keeps the
+original authority checks. A skipped customer action appears as held in
+the inspection and as not delivered with a reason in rule history.
+
+The hold covers unclaimed work, including older queued events, runs already
+planned and timers due through restore. A later timer can still qualify.
+Changing status to solved alone can trigger a solved notice and a survey,
+even if the rule has no notification step. Use the other holds separately.
+A resolution first committed after restore is a new event.
+
+### Email survey invitations
+
+**Hold survey email** leaves saved survey choices and delays in place.
+An invitation requires an eligible current resolution with fresh, proven
+customer input, an eligible mailbox, no response or opt-out, active survey
+settings, signing and outbound mail. The hold excludes unclaimed invitations
+for resolutions through restore, even before discovery or when due later.
+These can appear as suppressed alongside local transport suppression.
+Reopening invalidates a pending invitation. Another eligible cycle after
+restore can invite again. Widget ratings, portal responses and invitations
+on messaging channels remain separate.
+
+Each category has its own revision and confirmation. Refresh after a
+conflict. A failed rule can already have sent mail to some recipients.
+A missing or erased record cannot tell you who received a message.
+Check the transport for interrupted work. Staff replies, message copies to
+participants, scheduled replies, webhooks and scripts can still send.
+
+### Upgrade and undo
+
+No migration is needed. Keep the stores and all issuer bindings. To undo an
+individual hold, inspect that category, confirm **Restore saved choices**
+and refresh. Do this only when future eligible sends are wanted.
+
+**Stock 0.4.102 ignores every hold and cutoff.** Even after restore, a
+previously ineligible address might recover, an old job might run or a
+ticket might reopen. Draining queues alone does not make rollback safe.
+Use stock only on a store that never used these controls. Otherwise use
+this compatibility return if the agent tools or UI must be rolled back.
+
+1. Pause writers, ingress, schedules, consumers and delivery. Let active
+   requests finish and reconcile claimed work separately. Record the Worker,
+   configuration, bindings and three revisions per workspace. Back up D1,
+   R2 and Durable Objects. Keep pending work in place.
+2. In a fresh checkout with both verified tags, build the prior source with
+   the notice-aware native modules retained. These are the only changes
+   under `src/modules` between these exact tags.
+
+   ```sh
+   git switch --detach v0.4.102
+   git restore --source=v0.4.103 --staged --worktree -- src/modules
+   pnpm install --frozen-lockfile
+   pnpm run source:lock
+   pnpm run source:check
+   pnpm run build
+   ```
+
+3. Use that build with the recorded configuration and the **same** stores.
+   Switch all Worker entry points together. Do not mix in stock consumers.
+   The older UI and agent catalogue lack the controls. In the native owner's
+   authenticated session, GET `/api/management/projects/{projectId}/automatic-notices`.
+   Verify the project, the top-level, workflow and survey revisions, hold
+   states, mail settings and pending work before resuming. Leave holds
+   intact. If a deliberate release is needed, PUT to the same route with
+   `{"family":"workflow","action":"restore","revision":"<current revision>"}`
+   or substitute `automatic` or `survey` and its matching revision. Read back.
+4. Resume normal processing once the checks agree. Retain audit, claims,
+   approvals and replay records. Never reset, replay jobs, resend provider
+   requests or overwrite current data with an earlier snapshot. If the
+   dispatch guards themselves must be removed, keep processing paused
+   until a compatible fix can preserve the exclusions.
+
 ## Installation email choice
 
 Choose **Email off**, **Your email provider** or **Run Edit Run managed email** in native setup. Platform installations use the existing **Settings → App settings** and owner Publish flow when the platform carries this mail-choice contract. Workspace **Settings → Email** manages mailboxes and senders; it does not store installation provider keys.

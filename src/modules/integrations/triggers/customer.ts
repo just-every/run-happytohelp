@@ -1,3 +1,5 @@
+import {noticeAllowedSql} from './control'
+import {selectedTriggerSql} from './inspection'
 import {notificationTemplateContext} from './context'
 import type {Env} from '../../../platform/env'
 import {emailConfigured,sendEmails,type EmailInput} from '../email'
@@ -24,8 +26,11 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
   const first=await env.DB.prepare("SELECT id FROM messages WHERE conversation_id=? AND project_id=? AND actor_role='contact' ORDER BY revision,id LIMIT 1").bind(ticket.id,event.projectId).first<{id:string}>()
   if(first?.id!==event.eventId)return {state:'not_new_request'}
  }
- const custom=await env.DB.prepare(`SELECT * FROM notification_triggers WHERE project_id=? AND event=? AND channel IN ('*',?) AND brand_id IN ('*',?) ORDER BY (channel<>'*')+(brand_id<>'*') DESC,channel DESC LIMIT 1`).bind(event.projectId,event.event,ticket.notification_channel,ticket.brand_id??event.projectId).first<any>()
- const trigger=event.template?{...event.template,enabled:1,expected_reply_time:event.expectedReplyTime}:custom??defaultTriggers.find(t=>t.event===event.event)!
+ const scope=[event.projectId,event.event,ticket.notification_channel,ticket.brand_id??event.projectId]
+ const allowed=noticeAllowedSql(event.event==='request_received'),identity=[event.projectId,event.projectId,ticket.id]
+ const custom=event.template?null:await env.DB.prepare(`SELECT * FROM (SELECT 1) LEFT JOIN (${selectedTriggerSql}) ON true WHERE ${allowed}`).bind(...scope,...identity).first<any>()
+ if(!event.template&&!custom)return {state:'held'}
+ const trigger=event.template?{...event.template,enabled:1,expected_reply_time:event.expectedReplyTime}:custom?.event?custom:defaultTriggers.find(t=>t.event===event.event)!
  if(!trigger.enabled)return {state:'disabled'}
  if(!emailConfigured(env))return {state:'not_configured'}
  const settings=await env.DB.prepare('SELECT inbound_address,is_enabled FROM email_settings WHERE project_id=?').bind(event.projectId).first<any>()
@@ -50,6 +55,14 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
   return {state:'template_error',error:message}
  }
  // This fence owns the complete immutable recipient set, including development suppression.
+ // Recheck the overlay, winning template and routing in the same statement as
+ // the once-per-ticket claim. Explicit workflow actions have their own guard.
+ const automatic=event.template?null:{
+  sql:`${allowed} AND NOT EXISTS(SELECT 1 FROM email_settings WHERE project_id=? AND is_enabled=0)
+   AND EXISTS(SELECT 1 FROM (SELECT 1) LEFT JOIN (${selectedTriggerSql}) ON true
+    WHERE event IS ? AND enabled IS ? AND subject IS ? AND body IS ? AND expected_reply_time IS ?)`,
+  params:[...identity,event.projectId,...scope,custom.event,custom.enabled,custom.subject,custom.body,custom.expected_reply_time]
+ }
  const snapshot=contacts.results.filter(contact=>recipients.some(r=>r.id===contact.id))
  const bound=event.delegated
  const claim=bound?(await env.DB.batch([
@@ -57,7 +70,8 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
    VALUES(?,?,?,?,'claimed',?,?)`).bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({recipients:recipients.map(r=>r.email)}),Date.now()),
   ...noticeAssertions(env,bound),
  ]))[0]:await env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,state,outcome_json,created_at)
- SELECT ?,?,?,?,'claimed',?,? WHERE EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)
+ SELECT ?,?,?,?,'claimed',?,? WHERE EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible ${automatic?'WHERE notification_channel=? AND coalesce(brand_id,project_id)=?':''})
+ ${automatic?'AND '+automatic.sql:''}
  ${event.guard?'AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ('+event.guard.sql+'))':''}
  AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM contacts current
  WHERE current.id=json_extract(j.value,'$.id') AND current.project_id=? AND current.email IS json_extract(j.value,'$.email')
@@ -65,7 +79,7 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  AND current.is_verified IS json_extract(j.value,'$.is_verified') AND current.external_id IS json_extract(j.value,'$.external_id')
  AND (json_extract(j.value,'$.notice_grant_proven')!=1 OR ${consumedReplyGrantSql('current','?')})
  AND (current.id=? OR EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=? AND cp.contact_id=current.id AND ${noticeParticipantProofSql('current','cp')}))))`)
- .bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({recipients:recipients.map(r=>r.email)}),Date.now(),ticket.id,event.projectId,...(event.guard?[ticket.id,event.projectId,...event.guard.params]:[]),JSON.stringify(snapshot),event.projectId,ticket.id,ticket.contact_id,ticket.id).run()
+ .bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({recipients:recipients.map(r=>r.email)}),Date.now(),ticket.id,event.projectId,...(automatic?[...scope.slice(2),...automatic.params]:[]),...(event.guard?[ticket.id,event.projectId,...event.guard.params]:[]),JSON.stringify(snapshot),event.projectId,ticket.id,ticket.contact_id,ticket.id).run()
  if(!claim.meta.changes){const saved=await env.DB.prepare('SELECT state,outcome_json FROM notification_trigger_claims WHERE id=?').bind(id).first<any>();return saved?{state:saved.state,outcome:JSON.parse(saved.outcome_json)}:{state:'cancelled'}}
  try{
   const outcomes=await sendEmails(env,inputs)

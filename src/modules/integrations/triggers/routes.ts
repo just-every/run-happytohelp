@@ -1,7 +1,9 @@
+import {inspectNotices,noticeChannels} from './inspection'
+import {changeNoticeControl} from './control'
 import {ticketScopeSql} from '../../access/ticket-scope'
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
-import type {AppEnv} from '../../../platform/env'
+import type {Actor,AppEnv} from '../../../platform/env'
 import {auditStatement,requestSource} from '../../audit/record'
 import {scope} from '../../management/common'
 import {ticketAuthority} from '../../tickets/model'
@@ -11,6 +13,19 @@ import {teammateKinds,notificationLabels} from '../notification-kinds'
 import {contactAvailableSql} from '../../conversations/contact-privacy'
 export const notificationRoutes=new Hono<AppEnv>()
 const path='/projects/:projectId'
+notificationRoutes.get(`${path}/automatic-notices`,async c=>{
+ const actor=await scope(c,true)
+ if(!(await memberAccess(c.env.DB,actor.projectId,actor.id))?.permissions.has('settings.manage'))throw new HTTPException(403)
+ c.header('Cache-Control','no-store')
+ return c.json(await inspectNotices(c.env,actor as Actor))
+})
+notificationRoutes.put(`${path}/automatic-notices`,async c=>{
+ const actor=await scope(c,true)
+ const guard=await ticketAuthority(c.env,actor as Actor,{sessionHash:c.get('sessionHash'),source:'dashboard'},'settings.manage')
+ const body=await c.req.json()
+ if(!body||!['hold','restore'].includes(body.action)||typeof body.revision!=='string'||Object.keys(body).some(k=>!['action','revision','family'].includes(k))||('family' in body&&!['automatic','workflow','survey'].includes(body.family)))throw new HTTPException(400)
+ return c.json(await changeNoticeControl(c.env,actor as Actor,body.action,body.revision,guard,undefined,body.family))
+})
 notificationRoutes.get(`${path}/notification-triggers`,async c=>{
  const actor=await scope(c),rows=await c.env.DB.prepare('SELECT * FROM notification_triggers WHERE project_id=? ORDER BY event,channel,brand_id').bind(actor.projectId).all<any>()
  const defaults=defaultTriggers.filter(d=>!rows.results.some(r=>r.event===d.event&&r.channel==='*'&&r.brand_id==='*'))
@@ -21,13 +36,13 @@ notificationRoutes.get(`${path}/notification-triggers`,async c=>{
 notificationRoutes.put(`${path}/notification-triggers`,async c=>{
  const actor=await scope(c,true),access=await memberAccess(c.env.DB,actor.projectId,actor.id)
  if(!access?.permissions.has('settings.manage'))throw new HTTPException(403)
- const guard=await ticketAuthority(c.env,actor as any,{sessionHash:c.get('sessionHash'),source:'dashboard'},'settings.manage')
+ const guard=await ticketAuthority(c.env,actor as Actor,{sessionHash:c.get('sessionHash'),source:'dashboard'},'settings.manage')
  const body=await c.req.json(),entries=body.triggers
  if(!Array.isArray(entries)||!entries.length||entries.length>30)throw new HTTPException(400,{message:'Provide up to 30 trigger templates'})
  const seen=new Set<string>()
  const statements=[]
  for(const entry of entries){
-  if(!defaultTriggers.some(d=>d.event===entry.event)||!['*','widget','email','form','api'].includes(entry.channel)||!['*',actor.projectId].includes(entry.brand_id)||![true,false,0,1].includes(entry.enabled))throw new HTTPException(400,{message:'Invalid trigger scope'})
+  if(!defaultTriggers.some(d=>d.event===entry.event)||!noticeChannels.includes(entry.channel)||!['*',actor.projectId].includes(entry.brand_id)||![true,false,0,1].includes(entry.enabled))throw new HTTPException(400,{message:'Invalid trigger scope'})
   const key=JSON.stringify([entry.event,entry.channel,entry.brand_id]);if(seen.has(key))throw new HTTPException(400,{message:'Duplicate trigger scope'});seen.add(key)
   for(const [field,max] of [['subject',200],['body',10000],['expected_reply_time',200]] as const)if(typeof entry[field]!=='string'||!entry[field].trim()||entry[field].length>max||field==='subject'&&/[\r\n]/.test(entry[field]))throw new HTTPException(400,{message:`Invalid ${field}`})
   // Validate syntax through the shared macro renderer. Missing values remain

@@ -41,6 +41,13 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.import.upload` | `happytohelp.import` | Write | sensitive |
 | `happytohelp.integrations.read` | `happytohelp.integrations.read` | Read | standard |
 | `happytohelp.jobs.read` | `happytohelp.jobs.read` | Read | standard |
+| `happytohelp.notices.hold` | `happytohelp.notices.hold` | Write | standard |
+| `happytohelp.notices.read` | `happytohelp.notices.read` | Read | standard |
+| `happytohelp.notices.restore` | `happytohelp.notices.restore` | Write | standard |
+| `happytohelp.notices.survey.hold` | `happytohelp.notices.survey.hold` | Write | standard |
+| `happytohelp.notices.survey.restore` | `happytohelp.notices.survey.restore` | Write | standard |
+| `happytohelp.notices.workflow.hold` | `happytohelp.notices.workflow.hold` | Write | standard |
+| `happytohelp.notices.workflow.restore` | `happytohelp.notices.workflow.restore` | Write | standard |
 | `happytohelp.operations.read` | `happytohelp.operations.read` | Read | standard |
 | `happytohelp.people.read` | `happytohelp.people.read` | Read | standard |
 | `happytohelp.reports.read` | `happytohelp.reports.read` | Read | standard, sensitive |

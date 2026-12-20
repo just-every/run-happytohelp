@@ -1,3 +1,4 @@
+import './automatic-notices.mjs'
 import './agent-publication.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'

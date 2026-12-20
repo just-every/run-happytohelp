@@ -4,6 +4,7 @@ import {sendTicketNotification,type TicketNotificationAction} from '../integrati
 import {availableTicketSql} from '../tickets/model'
 import {conversationHasMessages} from '../management/inbox-visible'
 import {workflowNow} from './clock'
+import {heldNotice,workflowNoticeHold} from './notice-hold'
 import type {WorkflowGuard} from './actions'
 import {authorizeWorkflowNotice,type DelegatedNoticeRun} from './notify-provenance'
 import {noticeOriginSql,legacyWorkflowAllowedSql,legacyCustomerNoticeSql,managerReplySql,managerReplyNoticeSql} from './run-origin'
@@ -29,6 +30,7 @@ export async function notifyWorkflow(env:Env,input:WorkflowNotification):Promise
  }
  if(prior?.origin==='unbound'||prior?.origin==='clock')return {state:'cancelled',detail:'Workflow source event is unavailable'}
  const customer=customerNoticeKind(kind)
+ if(customer&&!runId)return {state:'cancelled',detail:'Customer notification is missing its workflow run'}
  let authorization:Awaited<ReturnType<typeof authorizeWorkflowNotice>>|undefined
  if(prior?.origin==='reviewed'||input.delegated){
   if(!runId||!input.guard||!customer||recipientId)return {state:'cancelled',detail:'Delegated notification is unbound'}
@@ -47,33 +49,42 @@ export async function notifyWorkflow(env:Env,input:WorkflowNotification):Promise
  const ticketArgs=[projectId,conversationId,...args,...(recipientId?[recipientId]:[])]
  if(!authorization&&!await env.DB.prepare(ticket).bind(...ticketArgs).first())return {state:'cancelled',detail:'Ticket, recipient or workflow is no longer eligible'}
  const pending=env.DB.prepare(`INSERT OR IGNORE INTO workflow_notifications(id,project_id,conversation_id,kind,recipient_id,message,state,detail,created_at,updated_at) SELECT ?,?,?,?,?,?,'pending',NULL,?,? WHERE EXISTS(${ticket})`).bind(id,projectId,conversationId,kind,recipientId??null,message??null,now,now,...ticketArgs)
- const send=env.DB.prepare(`UPDATE workflow_notifications SET state='sending',detail=NULL,updated_at=? WHERE id=? AND project_id=? AND state='pending' AND EXISTS(${ticket})`).bind(now,id,projectId,...ticketArgs)
- let claim:D1Result
+ // Decide and persist the disposition in the very statement that takes the
+ // pending claim. An interrupted invocation can never replay a held action.
+ const hold=customer&&runId?workflowNoticeHold(projectId,runId):null
+ const disposition=hold?`(state,detail)=(SELECT CASE WHEN held THEN 'not_delivered' ELSE 'sending' END,
+  CASE WHEN held THEN ? END FROM (SELECT ${hold.sql} held))`:"state='sending',detail=NULL"
+ const send=env.DB.prepare(`UPDATE workflow_notifications SET ${disposition},updated_at=? WHERE id=? AND project_id=? AND state='pending' AND EXISTS(${ticket}) RETURNING state`).bind(...(hold?[heldNotice.detail,...hold.params]:[]),now,id,projectId,...ticketArgs)
+ let claim:D1Result<{state:string}>
  if(authorization){
-  try{const batch=await env.DB.batch([pending,send,...noticeAssertions(env,authorization)]);claim=batch[1]}
+  try{const batch=await env.DB.batch<{state:string}>([pending,send,...noticeAssertions(env,authorization)]);claim=batch[1]}
   catch{return {state:'cancelled',detail:'Delegated notification authorization changed'}}
  }else{
   await pending.run()
-  claim=await send.run()
+  claim=await send.all<{state:string}>()
  }
  if(!claim.meta.changes){
   if(authorization)await env.DB.prepare("UPDATE workflow_notifications SET state='cancelled',detail='Delegated notification authorization changed',updated_at=? WHERE id=? AND project_id=? AND state='pending'").bind(now,id,projectId).run()
   const row=await env.DB.prepare('SELECT state,detail FROM workflow_notifications WHERE id=? AND project_id=?').bind(id,projectId).first<any>();return {state:row?.state==='sending'?'uncertain':row?.state??'cancelled',detail:row?.detail}}
+ if(claim.results[0]?.state==='not_delivered')return heldNotice
+ if(claim.results[0]?.state!=='sending')return {state:'uncertain',detail:'The workflow notification claim could not be confirmed'}
+ const dispatch:WorkflowGuard={sql:`EXISTS(${ticket})${hold?' AND NOT '+hold.sql:''}`,params:[...ticketArgs,...(hold?.params??[])]}
  let result:WorkflowNotificationResult
  try{
   // Rule/run identities can exceed R4's event-id limit; hash the complete scoped
   // identity, including a named backup recipient, without truncation collisions.
   const eventId=authorization?.eventId??`workflow:${await hashToken(JSON.stringify([projectId,conversationId,id,kind,recipientId??null]))}`
   const mailAuthorization=authorization&&{...authorization,checks:[...authorization.checks,{
-   sql:"EXISTS(SELECT 1 FROM workflow_notifications WHERE id=? AND project_id=? AND conversation_id=? AND kind=? AND message IS ? AND recipient_id IS NULL AND state='sending')",
-   params:[id,projectId,conversationId,kind,message??null]}]}
-  const delivered=await sendTicketNotification(env,{projectId,conversationId,eventId,audience,recipientId,template:workflowNoticeTemplate(kind,message),source:'native',[legacyWorkflowNotice]:legacy,delegated:mailAuthorization,...(kind==='solved'?{customerEvent:'ticket_solved' as const}:{}),guard:{sql:`EXISTS(${ticket})`,params:ticketArgs}})
+   sql:`EXISTS(SELECT 1 FROM workflow_notifications WHERE id=? AND project_id=? AND conversation_id=? AND kind=? AND message IS ? AND recipient_id IS NULL AND state='sending')${hold?' AND NOT '+hold.sql:''}`,
+   params:[id,projectId,conversationId,kind,message??null,...(hold?.params??[])]}]}
+  const delivered=await sendTicketNotification(env,{projectId,conversationId,eventId,audience,recipientId,template:workflowNoticeTemplate(kind,message),source:'native',[legacyWorkflowNotice]:legacy,delegated:mailAuthorization,...(kind==='solved'?{customerEvent:'ticket_solved' as const}:{}),guard:dispatch})
   const state=delivered.state
   const locallySuppressed=state==='suppressed'&&('deliveries' in delivered||'outcome' in delivered&&Array.isArray(delivered.outcome?.deliveries))
   result=state==='complete'||state==='sent'||locallySuppressed?{state:'complete',...(state==='suppressed'?{detail:'Development mail was suppressed; no external delivery occurred'}:{})}
    :state==='not_configured'?{state:'not_delivered',detail:'Not sent: outbound email is off for this installation'}
    :state==='no_recipient'?{state:'not_delivered',detail:customer?'Not sent: no proven eligible customer address':'Not sent: no current permitted member is eligible for this notice'}
    :state==='disabled'?{state:'not_delivered',detail:'Not sent: ticket email is disabled'}
+   :state==='cancelled'&&hold&&await env.DB.prepare(`SELECT 1 WHERE ${hold.sql}`).bind(...hold.params).first()?heldNotice
    :state==='cancelled'||state==='not_new_request'||state==='suppressed'?{state:'cancelled',detail:'Ticket, recipient or workflow changed before the delivery claim'}
    :state==='failed'||state==='template_error'?{state:'failed',detail:state==='template_error'?'Notification template could not be rendered':'Email delivery failed'}
    :{state:'uncertain',detail:'Delivery outcome is unknown; automatic replay is forbidden'}

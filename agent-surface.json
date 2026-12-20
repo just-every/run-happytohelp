@@ -1667,6 +1667,517 @@
       }
     },
     {
+      "name": "happytohelp.notices.hold",
+      "scope": "happytohelp.notices.hold",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "held": {
+            "const": true
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision",
+          "held",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notices.read",
+      "scope": "happytohelp.notices.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "notices": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "project_id",
+              "revision",
+              "held",
+              "through",
+              "owned",
+              "can_restore",
+              "mail",
+              "events",
+              "activity",
+              "workflow",
+              "survey",
+              "limits"
+            ],
+            "properties": {
+              "project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "held": {
+                "type": "boolean"
+              },
+              "through": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Inclusive event cutoff in Unix milliseconds."
+              },
+              "owned": {
+                "type": "boolean"
+              },
+              "can_restore": {
+                "type": "boolean",
+                "description": "This caller holds the matching restore scope and hold. Policy must still allow execution."
+              },
+              "workflow": {
+                "type": "object"
+              },
+              "survey": {
+                "type": "object"
+              },
+              "mail": {
+                "type": "object"
+              },
+              "activity": {
+                "type": "object"
+              },
+              "limits": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "event",
+                    "stored",
+                    "effective",
+                    "claims",
+                    "summary"
+                  ],
+                  "properties": {
+                    "event": {
+                      "enum": [
+                        "request_received",
+                        "ticket_solved"
+                      ]
+                    },
+                    "summary": {
+                      "enum": [
+                        "all_on",
+                        "all_off",
+                        "mixed"
+                      ]
+                    },
+                    "stored": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "effective": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "claims": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "notices"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notices.restore",
+      "scope": "happytohelp.notices.restore",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "held": {
+            "const": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision",
+          "held",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notices.survey.hold",
+      "scope": "happytohelp.notices.survey.hold",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "held": {
+            "const": true
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision",
+          "held",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notices.survey.restore",
+      "scope": "happytohelp.notices.survey.restore",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "held": {
+            "const": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision",
+          "held",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notices.workflow.hold",
+      "scope": "happytohelp.notices.workflow.hold",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "held": {
+            "const": true
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision",
+          "held",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notices.workflow.restore",
+      "scope": "happytohelp.notices.workflow.restore",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "held": {
+            "const": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision",
+          "held",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.operations.read",
       "scope": "happytohelp.operations.read",
       "readOnly": true,
@@ -2994,6 +3505,151 @@
       "tool": "happytohelp.settings.update",
       "args": {
         "support_hours": "Synthetic hours"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-read",
+      "tool": "happytohelp.notices.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-hold",
+      "tool": "happytohelp.notices.hold",
+      "args": {
+        "project_id": {
+          "$from": "notices-read",
+          "pointer": "/notices/project_id"
+        },
+        "revision": {
+          "$from": "notices-read",
+          "pointer": "/notices/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-restore",
+      "tool": "happytohelp.notices.restore",
+      "args": {
+        "project_id": {
+          "$from": "notices-hold",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "notices-hold",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-workflow-hold",
+      "tool": "happytohelp.notices.workflow.hold",
+      "args": {
+        "project_id": {
+          "$from": "notices-read",
+          "pointer": "/notices/project_id"
+        },
+        "revision": {
+          "$from": "notices-read",
+          "pointer": "/notices/workflow/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-workflow-restore",
+      "tool": "happytohelp.notices.workflow.restore",
+      "args": {
+        "project_id": {
+          "$from": "notices-workflow-hold",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "notices-workflow-hold",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-survey-hold",
+      "tool": "happytohelp.notices.survey.hold",
+      "args": {
+        "project_id": {
+          "$from": "notices-read",
+          "pointer": "/notices/project_id"
+        },
+        "revision": {
+          "$from": "notices-read",
+          "pointer": "/notices/survey/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-survey-restore",
+      "tool": "happytohelp.notices.survey.restore",
+      "args": {
+        "project_id": {
+          "$from": "notices-survey-hold",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "notices-survey-hold",
+          "pointer": "/revision"
+        }
       },
       "expect": [
         {

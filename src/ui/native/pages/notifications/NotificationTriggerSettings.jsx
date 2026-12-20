@@ -1,3 +1,4 @@
+import AutomaticNotices from './AutomaticNotices';
 import React,{useEffect,useState} from 'react';
 import {nativeRequest} from '../../transport';
 import {Section,Feedback} from '../forms';
@@ -13,7 +14,7 @@ export default function NotificationTriggerSettings({projectId}){
  const addScope=()=>{const brand_id=brandOnly?projectId:'*';if(data.data.some(row=>row.event===newEvent&&row.channel===newChannel&&row.brand_id===brand_id)){setError('This channel and brand already have a template.');return;}const source=data.data.find(row=>row.event===newEvent);markDirty();setSaved(false);setData(d=>({...d,data:[...d.data,{...source,channel:newChannel,brand_id}]}));};
  const submit=async e=>{e.preventDefault();setBusy(true);setError('');try{await nativeRequest(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({triggers:data.data})});markSaved();setSaved(true);}catch(e){setError(e.message);}finally{setBusy(false);}};
  if(!data)return <Feedback error={error}/>;
- return <form onSubmit={submit} className="project-parity-narrow"><Feedback {...{error,saved}}/><Section title="Customer notifications" description="Send one acknowledgement and one solved notice per ticket to the requester and proven customer CCs. Machine mail and imported history stay quiet.">
+ return <form onSubmit={submit} className="project-parity-narrow"><Feedback {...{error,saved}}/>{data.can_manage&&<AutomaticNotices key={projectId} projectId={projectId} saved={saved}/>}<Section title="Customer notifications" description="Choose templates for one acknowledgement and one solved notice per ticket to the requester and proven customer CCs. Machine mail and imported history stay quiet.">
  <p className="settings-note">Use macro placeholders such as {'{{requester.first_name | there}}'}, {'{{ticket.id}}'}, {'{{brand.name}}'} and {'{{expected_reply_time}}'}. {'{{ticket.id}}'} inserts the short support reference, such as #CA164BF0. Missing values are shown below and block that notice.</p>
  {data.data.map((row,index)=><fieldset key={`${row.event}:${row.channel}:${row.brand_id}`} disabled={!data.can_manage} className="mb-4"><legend className="h6">{row.event==='request_received'?'Request received':'Ticket solved'} · {row.channel==='*'?'All channels':row.channel} · {row.brand_id==='*'?'All brands':'This workspace brand'}</legend>
  <label className="form-check"><input className="form-check-input" type="checkbox" checked={!!row.enabled} onChange={e=>change(index,'enabled',e.target.checked)}/><span className="form-check-label">Enabled</span></label>

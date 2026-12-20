@@ -5,6 +5,7 @@ import {grantGuard,type V2Grant} from '../../edition/agent-door/effect-authority
 import {noticeReservationGuard,dbNowMs,type NoticeGrant} from '../../edition/agent-door/notice-reservation'
 import type {WorkflowGuard} from './actions'
 import {prepareWorkflowNotice,digestNotice} from './notify-plan'
+import {heldNoticeDetail,workflowNoticeHold} from './notice-hold'
 
 interface BoundNotice {
  operationId:string;projectId:string;conversationId:string;ruleId:string;version:number;index:number
@@ -59,6 +60,9 @@ export async function authorizeWorkflowNotice(env:Env,input:{projectId:string;co
  const {guard:reservation,actions}=await noticeReservationGuard(env,grant,row.fingerprint,row.operation_id,index,prepared.effect.recipients.length)
  // The reservation covers the entire immutable action list, including actions
  // already completed and repeated addresses in different actions.
+ // A held predecessor permits another suppressed receipt only while this
+ // same run is fenced. A live send still requires every prior action complete.
+ const hold=workflowNoticeHold(projectId,runId)
  const checks:WorkflowGuard[]=[
   {sql:`EXISTS(${authority.sql})`,params:authority.params},
   {sql:`EXISTS(${select} AND n.grant_json=? AND n.fingerprint=? AND n.notice_digest=? AND n.rules_digest=?)`,params:[...args,row.grant_json,row.fingerprint,row.notice_digest,row.rules_digest]},
@@ -77,8 +81,9 @@ export async function authorizeWorkflowNotice(env:Env,input:{projectId:string;co
     AND n.rule_id=json_extract(a.value,'$.ruleId') AND n.version=json_extract(a.value,'$.version')
     AND n.action_index=a.key AND n.action_index=json_extract(a.value,'$.index') AND n.notice_digest=json_extract(a.value,'$.digest')
     WHERE a.key>=? OR EXISTS(SELECT 1 FROM workflow_notifications prior WHERE prior.id=?||':action:'||a.key
-     AND prior.project_id=n.project_id AND prior.conversation_id=n.conversation_id AND prior.state='complete'))=?`,
-   params:[row.operation_id,actions.length,JSON.stringify(actions),row.operation_id,projectId,conversationId,row.grant_json,row.fingerprint,row.rules_digest,index,runId,actions.length]},
+     AND prior.project_id=n.project_id AND prior.conversation_id=n.conversation_id AND (prior.state='complete'
+      OR prior.state='not_delivered' AND prior.detail=? AND ${hold.sql})))=?`,
+   params:[row.operation_id,actions.length,JSON.stringify(actions),row.operation_id,projectId,conversationId,row.grant_json,row.fingerprint,row.rules_digest,index,runId,heldNoticeDetail,...hold.params,actions.length]},
   reservation,
  ]
  const eventId='workflow:'+await hashToken(JSON.stringify([projectId,conversationId,id,input.kind,null]))

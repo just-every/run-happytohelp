@@ -224,6 +224,151 @@
           }
         }
       ]
+    },
+    {
+      "id": "notices-read",
+      "tool": "happytohelp.notices.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-hold",
+      "tool": "happytohelp.notices.hold",
+      "args": {
+        "project_id": {
+          "$from": "notices-read",
+          "pointer": "/notices/project_id"
+        },
+        "revision": {
+          "$from": "notices-read",
+          "pointer": "/notices/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-restore",
+      "tool": "happytohelp.notices.restore",
+      "args": {
+        "project_id": {
+          "$from": "notices-hold",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "notices-hold",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-workflow-hold",
+      "tool": "happytohelp.notices.workflow.hold",
+      "args": {
+        "project_id": {
+          "$from": "notices-read",
+          "pointer": "/notices/project_id"
+        },
+        "revision": {
+          "$from": "notices-read",
+          "pointer": "/notices/workflow/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-workflow-restore",
+      "tool": "happytohelp.notices.workflow.restore",
+      "args": {
+        "project_id": {
+          "$from": "notices-workflow-hold",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "notices-workflow-hold",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-survey-hold",
+      "tool": "happytohelp.notices.survey.hold",
+      "args": {
+        "project_id": {
+          "$from": "notices-read",
+          "pointer": "/notices/project_id"
+        },
+        "revision": {
+          "$from": "notices-read",
+          "pointer": "/notices/survey/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "notices-survey-restore",
+      "tool": "happytohelp.notices.survey.restore",
+      "args": {
+        "project_id": {
+          "$from": "notices-survey-hold",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "notices-survey-hold",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     }
   ]
 }

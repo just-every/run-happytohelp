@@ -247,11 +247,73 @@ operation (`happytohelp.operations.read`). A caller without the exact scope, suc
 as one holding only the list and read scopes, is refused with `insufficient_scope`
 and creates nothing.
 
+## Control automatic customer notices
+
+Each notice tool requires its **own exact name as a scope**, a
+current sponsor with `settings.manage` in the linked workspace and policy
+admission. The native class is `standard`. Catalogue 2 treats the operations
+as internal `own-tool-work` subject to the receiver's authority. Appearance,
+installer, specialist, local computer and owner-binding grants gain no rights.
+
+1. Call `happytohelp.notices.read` with `{}`. Use `notices.project_id` and
+   `notices.revision` from the result. Each event lists its stored scopes,
+   the winning rule for every channel and brand combination, and aggregate
+   claims. A wildcard in the effective table represents the remaining cases.
+   `configured` includes the implicit on choice. `effective` also applies
+   the hold. Mail configuration and pending work appear separately. The
+   report omits templates, addresses, ticket identifiers and message content.
+2. Call `happytohelp.notices.hold` with `project_id`, `revision` and a fresh
+   `idempotency_key`. Both `request_received` and `ticket_solved` are held.
+   Retain the returned revision and operation ID. A pending approval has
+   changed nothing. Check the decision and read back the state.
+3. Inspect again before calling `happytohelp.notices.restore` with the
+   held project and revision and a new `idempotency_key`. Only the same
+   agent, sponsor and consent can release that exact hold through MCP.
+   A stale revision conflicts. Retry a lost response with the **same** key
+   and arguments. A replayed receipt describes the original transition.
+   Read again for current state.
+
+Use the same procedure separately for each family. Each write takes the
+top-level `project_id`, the indicated value as `revision` and its own fresh
+`idempotency_key`. A hold never grants the matching restore scope.
+
+| What to control | Revision from read | Hold | Restore |
+| --- | --- | --- | --- |
+| Both ticket triggers | `notices.revision` | `happytohelp.notices.hold` | `happytohelp.notices.restore` |
+| Explicit workflow customer mail | `notices.workflow.revision` | `happytohelp.notices.workflow.hold` | `happytohelp.notices.workflow.restore` |
+| Email survey invitations | `notices.survey.revision` | `happytohelp.notices.survey.hold` | `happytohelp.notices.survey.restore` |
+
+Read `workflow.rules` in publication order. Inspect the active version,
+event or timer, condition counts, ordered actions, audience types and
+effective customer choices. A status-only action can still trigger automatic
+mail. The action flag describes permission under the hold. Matching, current
+authority, eligible recipients and transport are checked at execution.
+`pending_events` includes unrelated events. `unqueued_customer_actions`
+counts planned customer actions without a notice record. `notifications`
+separates staff from customer action states. `claims` groups customer audience
+claims by outcome, separately counting recorded recipients and acceptances.
+A failed batch can include accepted mail. Missing customer records or
+audience evidence can reflect erasure. Zero recorded outcomes cannot
+establish zero attempts.
+
+`survey.eligible` counts undiscovered eligible email cycles. `pending` includes
+delayed work and work awaiting cleanup. `due` counts eligible pending rows
+whose delay has elapsed. Check signing, origin and mail separately. Sending
+or claimed work may be interrupted or in flight. Reconcile unknowns with
+the transport without resending. The report cannot count network requests
+or establish delivery.
+
+Every write records a native settings operation and a project audit event.
+Stop, withdrawal and detachment never lift a hold. A native owner can recover
+it in [Notifications](email.md#inspect-or-hold-automatic-customer-notices).
+Read that guide for the precise cutoff and exceptions. No notice write changes
+inbound routing, sends mail itself or recalls a previously claimed attempt.
+
 ## Close a conversation and set the workspace's public details
 
 Two internal writes let a manager do what the dashboard's Status menu and
 Settings → Appearance do. Each scope is the exact tool name and each is a
-`standard` internal write: nothing is sent to a customer.
+`standard` internal write. Status changes can trigger separate automatic mail.
 
 | Tool | Native permission | Result |
 | --- | --- | --- |

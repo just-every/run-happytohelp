@@ -5,6 +5,7 @@ import type {Env} from '../../platform/env'
 import {applyWorkflowActions,type WorkflowGuard} from './actions'
 import type {WorkflowAction} from './actions-validation'
 import {notifyWorkflow} from './notify'
+import {heldNotice} from './notice-hold'
 import {sendWorkflowWebhook} from './webhook'
 import {routeTicket} from './routing'
 import {ruleTicket,type RuleDefinition} from './rule-model'
@@ -89,7 +90,7 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
     const result=await notifyWorkflow(env,{projectId:run.project_id,conversationId:run.conversation_id,id:actionId,kind:action.kind,recipientId:action.recipient_id,message:action.message,guard,
      ...(operationId?{delegated:{operationId,ruleId:run.rule_id,version:run.version,index:i,runId}}:{})})
     if(result.state==='pending'){if(attempt>=RUN_ATTEMPTS)await env.DB.prepare("UPDATE workflow_notifications SET state='not_delivered',detail=?,updated_at=? WHERE id=? AND state='pending'").bind(`${result.detail??'Notification delivery is waiting'}. Stopped after ${RUN_ATTEMPTS} attempts.`,workflowNow(env),actionId).run();await defer('not_delivered',result.detail??'Notification delivery is waiting');break}
-    if(result.state!=='complete'){await setState(result.state,result.detail??`Notification ${result.state.replace('_',' ')}`);break}
+    if(result.state!=='complete'&&!(result.state===heldNotice.state&&result.detail===heldNotice.detail)){await setState(result.state,result.detail??`Notification ${result.state.replace('_',' ')}`);break}
     await env.DB.prepare("UPDATE workflow_runs SET cursor=max(cursor,?),state='running',updated_at=? WHERE id=? AND cursor=? AND state IN ('running','pending') AND lease_token=?").bind(i+1,workflowNow(env),runId,i,lease).run()
    }else if(action.type==='route'){
     const result=await routeTicket(env,run.conversation_id,actionId,guard,(accepted,args)=>[
@@ -107,7 +108,11 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
   // Only yield when this run's quantum is full; the durable cursor resumes the next action.
   if(budget&&(oneNoticePerQuantum||budget.statements>=quantumLimit-12)&&i+1<actions.length){await continueRun('Action committed; remaining actions continue in the next workflow execution quantum');break}
  }
- const completed=await env.DB.prepare("UPDATE workflow_runs SET state='complete',reason=NULL,updated_at=? WHERE id=? AND lease_token=? AND cursor>=json_array_length(actions_json) AND state IN ('running','pending') RETURNING *").bind(workflowNow(env),runId,lease).first<any>()
+ const completed=await env.DB.prepare(`UPDATE workflow_runs SET state='complete',reason=(
+  SELECT n.detail FROM json_each(workflow_runs.actions_json) action JOIN workflow_notifications n
+   ON n.id=workflow_runs.id||':action:'||action.key AND n.project_id=workflow_runs.project_id
+   WHERE n.state='not_delivered' AND n.detail=? LIMIT 1
+ ),updated_at=? WHERE id=? AND lease_token=? AND cursor>=json_array_length(actions_json) AND state IN ('running','pending') RETURNING *`).bind(heldNotice.detail,workflowNow(env),runId,lease).first<any>()
  return completed??await env.DB.prepare('SELECT * FROM workflow_runs WHERE id=?').bind(runId).first<any>()
  }catch(error){
   if(budgetError(error)){

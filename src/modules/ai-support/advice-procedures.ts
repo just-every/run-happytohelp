@@ -1,3 +1,4 @@
+import {ticketScopeSql} from '../access/ticket-scope'
 import {redactKnowledgeDraft} from '../knowledge/proposals'
 import {validateProcedureProposal,procedureCycles} from './procedure-reports'
 import {settingsGuard} from './procedure-authority'
@@ -24,7 +25,7 @@ procedureRoutes.use(root+'*',async(c,next)=>{
 })
 procedureRoutes.get(root,async c=>{
  const pid=c.req.param('projectId')!,[versions,releases]=await Promise.all([c.env.DB.prepare('SELECT * FROM advice_procedure_versions WHERE project_id=? ORDER BY procedure_key,version').bind(pid).all<any>(),c.env.DB.prepare('SELECT * FROM procedure_releases WHERE project_id=? ORDER BY created_at,id').bind(pid).all()])
- return c.json({versions:versions.results.map(v=>({...v,config:JSON.parse(v.config_json),proposal:JSON.parse(v.proposal_json),config_json:undefined,proposal_json:undefined})),releases:releases.results,businessActionsAvailable:false})
+ return c.json({versions:versions.results.map(v=>({...v,config:JSON.parse(v.config_json),proposal:JSON.parse(v.proposal_json),config_json:undefined,proposal_json:undefined})),releases:releases.results.map(({extended_limit,...r})=>({...r,cohort_limit:extended_limit??r.cohort_limit})),businessActionsAvailable:false})
 })
 procedureRoutes.get(root+'/:key/versions/:versionId/replay-preview',async c=>{
  const pid=c.req.param('projectId')!,key=c.req.param('key')!,version=await c.env.DB.prepare('SELECT proposal_json FROM advice_procedure_versions WHERE id=? AND project_id=? AND procedure_key=?').bind(c.req.param('versionId')!,pid,key).first<{proposal_json:string}>()
@@ -43,8 +44,10 @@ procedureRoutes.post(root+'/:key/versions',async c=>{
  const pid=c.req.param('projectId')!,key=c.req.param('key')!,b=await c.req.json(),id=crypto.randomUUID(),now=Date.now()
  if(!/^[a-z0-9-]{1,80}$/.test(key)||!validText(b.instructions,16000)||!validText(b.intent,200)||!validText(b.model,200))throw new HTTPException(400,{message:'Procedure key, intent, instructions and model are required'})
  const config=b.config
- if(!config||Object.keys(config).some(k=>!['tools','humanEscalation','reviewFollowupReads','maxCost','maxTokens'].includes(k))||!Array.isArray(config.tools)||config.tools.some((x:any)=>!procedureTools.includes(x))||new Set(config.tools).size!==config.tools.length||typeof config.humanEscalation!=='string'||!config.humanEscalation.trim()||!Number.isFinite(config.maxCost)||config.maxCost<=0||config.maxCost>1000||!Number.isInteger(config.maxTokens)||config.maxTokens<1||config.maxTokens>32000||JSON.stringify(config).length>16000)throw new HTTPException(400,{message:'Declare bounded evaluation cost/tokens, enabled read-only tools and human escalation'})
+ if(!config||Object.keys(config).some(k=>!['tools','humanEscalation','reviewFollowupReads','requireVersionReview','maxCost','maxTokens'].includes(k))||!Array.isArray(config.tools)||config.tools.some((x:any)=>!procedureTools.includes(x))||new Set(config.tools).size!==config.tools.length||typeof config.humanEscalation!=='string'||!config.humanEscalation.trim()||!Number.isFinite(config.maxCost)||config.maxCost<=0||config.maxCost>1000||!Number.isInteger(config.maxTokens)||config.maxTokens<1||config.maxTokens>32000||JSON.stringify(config).length>16000)throw new HTTPException(400,{message:'Declare bounded evaluation cost/tokens, enabled read-only tools and human escalation'})
  if(config.reviewFollowupReads!==undefined&&typeof config.reviewFollowupReads!=='boolean')throw new HTTPException(400,{message:'Follow-up lookup review must be a boolean'})
+ if(config.requireVersionReview!==undefined&&typeof config.requireVersionReview!=='boolean')throw new HTTPException(400,{message:'Version review must be a boolean'})
+ config.requireVersionReview??=false
  const proposal=await validateProcedureProposal(c.env,pid,key,b.proposal)
  const guard=settingsGuard(c)
  const result=await c.env.DB.prepare(`INSERT INTO advice_procedure_versions SELECT ?,?,?,(SELECT coalesce(max(version),0)+1 FROM advice_procedure_versions WHERE project_id=? AND procedure_key=?),?,?,?,?,?,?,? WHERE ${guard.sql} RETURNING id,version`).bind(id,pid,key,pid,key,b.intent,b.instructions,b.model,JSON.stringify(config),JSON.stringify(proposal),c.get('actor').id,now,...guard.args).first()
@@ -54,29 +57,33 @@ procedureRoutes.post(root+'/:key/versions',async c=>{
 })
 procedureRoutes.post(root+'/:key/releases',async c=>{
  const pid=c.req.param('projectId')!,key=c.req.param('key')!,b=await c.req.json(),id=crypto.randomUUID(),now=Date.now()
- if(!validText(b.versionId,200)||!validText(b.evaluationId,200)||!Number.isInteger(b.cohortLimit)||b.cohortLimit<1||b.cohortLimit>100)throw new HTTPException(400,{message:'Choose a bounded cohort of 1–100 conversations'})
+ if(!validText(b.versionId,200)||!validText(b.evaluationId,200)||!Number.isSafeInteger(b.cohortLimit)||b.cohortLimit<1)throw new HTTPException(400,{message:'Choose a positive whole number of conversations'})
+ const {onReopen='continue',reopenHandler='keep'}=b
+ if(!['continue','stop'].includes(onReopen)||!['keep','owner','team'].includes(reopenHandler))throw new HTTPException(400,{message:'Choose a reopening action and handler'})
+ // Preserve the separate review on existing proposals. A recorded rejection
+ // always blocks release, including when a separate review was optional.
+ const approved=`coalesce((SELECT state FROM procedure_reviews WHERE version_id=v.id ORDER BY created_at DESC,rowid DESC LIMIT 1)='approved',coalesce(json_extract(v.config_json,'$.requireVersionReview'),v.proposal_json<>'{}')=0)`
  // Clients cannot supply checks or a pass flag. Only this exact version's
  // completed runner receipts, with every declared assertion passing, qualify.
  const guard=settingsGuard(c)
- const result=await c.env.DB.prepare(`INSERT INTO procedure_releases(id,project_id,procedure_key,version_id,evaluation_id,cohort_limit,state,approved_by,created_at,stopped_at) SELECT ?,v.project_id,v.procedure_key,v.id,r.id,?,'active',?, ?,NULL FROM advice_procedure_versions v JOIN training_runs r ON r.project_id=v.project_id AND json_extract(r.config,'$.procedureVersionId')=v.id WHERE v.id=? AND v.project_id=? AND v.procedure_key=? AND r.id=? AND (v.proposal_json='{}' OR (SELECT state FROM procedure_reviews WHERE version_id=v.id ORDER BY created_at DESC,rowid DESC LIMIT 1)='approved') AND r.status='completed' AND r.case_count>0 AND (SELECT count(*) FROM training_cases tc WHERE tc.run_id=r.id)=r.case_count AND NOT EXISTS(SELECT 1 FROM training_cases tc WHERE tc.run_id=r.id AND (tc.status<>'completed' OR coalesce(json_extract(tc.checks,'$.passed'),0)<>1)) AND NOT EXISTS(SELECT 1 FROM procedure_releases WHERE project_id=v.project_id AND procedure_key=v.procedure_key AND state='active') AND ${guard.sql}`).bind(id,b.cohortLimit,c.get('actor').id,now,b.versionId,pid,key,b.evaluationId,...guard.args).run()
- if(!result.meta.changes)throw new HTTPException(409,{message:'This exact version needs completed passing evaluations and no active release'})
+ const result=await c.env.DB.prepare(`INSERT INTO procedure_releases(id,project_id,procedure_key,version_id,evaluation_id,cohort_limit,extended_limit,on_reopen,reopen_handler,state,approved_by,created_at,stopped_at) SELECT ?,v.project_id,v.procedure_key,v.id,r.id,?,?,?,?,'active',?, ?,NULL FROM advice_procedure_versions v JOIN training_runs r ON r.project_id=v.project_id AND json_extract(r.config,'$.procedureVersionId')=v.id WHERE v.id=? AND v.project_id=? AND v.procedure_key=? AND r.id=? AND ${approved} AND r.status='completed' AND r.case_count>0 AND (SELECT count(*) FROM training_cases tc WHERE tc.run_id=r.id)=r.case_count AND NOT EXISTS(SELECT 1 FROM training_cases tc WHERE tc.run_id=r.id AND (tc.status<>'completed' OR coalesce(json_extract(tc.checks,'$.passed'),0)<>1)) AND NOT EXISTS(SELECT 1 FROM procedure_releases WHERE project_id=v.project_id AND procedure_key=v.procedure_key AND state='active') AND ${guard.sql}`).bind(id,Math.min(100,b.cohortLimit),b.cohortLimit>100?b.cohortLimit:null,onReopen,reopenHandler,c.get('actor').id,now,b.versionId,pid,key,b.evaluationId,...guard.args).run()
+ if(!result.meta.changes)throw new HTTPException(409,{message:'This exact version needs completed passing evaluations, any required review and no active release'})
  await auditStatement(c.env.DB,{projectId:pid,category:'approval',action:'procedure.release.approved',actor:{type:'user',id:c.get('actor').id},source:requestSource(c),target:{type:'procedure_release',id}}).run()
- return c.json({id,versionId:b.versionId,state:'active',cohortLimit:b.cohortLimit},201)
+ return c.json({id,versionId:b.versionId,state:'active',cohortLimit:b.cohortLimit,onReopen,reopenHandler},201)
 })
 procedureRoutes.post(root+'/:key/releases/:releaseId/cohort',async c=>{
  const pid=c.req.param('projectId')!,rid=c.req.param('releaseId')!,b=await c.req.json()
  if(!validText(b.conversationId,200))throw new HTTPException(400,{message:'Conversation required'})
  const guard=settingsGuard(c)
- const result=await c.env.DB.prepare(`INSERT INTO procedure_cohort SELECT c.id,c.project_id,r.id,? FROM conversations c JOIN procedure_releases r ON r.project_id=c.project_id JOIN advice_procedure_versions v ON v.id=r.version_id WHERE c.id=? AND c.project_id=? AND r.id=? AND r.procedure_key=? AND r.state='active' AND ${activeSourceProjectSql('c.project_id')} AND ${contactAvailableSql()} AND (SELECT count(*) FROM procedure_cohort WHERE release_id=r.id)<r.cohort_limit AND NOT EXISTS(SELECT 1 FROM procedure_cohort prior JOIN procedure_releases current ON current.id=prior.release_id WHERE prior.conversation_id=c.id AND current.state='active') AND ${guard.sql}`).bind(Date.now(),b.conversationId,pid,rid,c.req.param('key')!,...guard.args).run()
+ const result=await c.env.DB.prepare(`INSERT INTO procedure_cohort SELECT c.id,c.project_id,r.id,? FROM conversations c JOIN procedure_releases r ON r.project_id=c.project_id JOIN advice_procedure_versions v ON v.id=r.version_id WHERE c.id=? AND c.project_id=? AND r.id=? AND r.procedure_key=? AND r.state='active' AND ${activeSourceProjectSql('c.project_id')} AND ${contactAvailableSql()} AND ${ticketScopeSql('?')} AND (SELECT count(*) FROM procedure_cohort WHERE release_id=r.id)<coalesce(r.extended_limit,r.cohort_limit) AND NOT EXISTS(SELECT 1 FROM procedure_cohort prior JOIN procedure_releases current ON current.id=prior.release_id WHERE prior.conversation_id=c.id AND current.state='active') AND ${guard.sql}`).bind(Date.now(),b.conversationId,pid,rid,c.req.param('key')!,c.get('actor').id,...guard.args).run()
  if(!result.meta.changes)throw new HTTPException(409,{message:'Release unavailable, cohort full or conversation already enrolled'})
  return c.json({enrolled:true})
 })
 procedureRoutes.post(root+'/:key/releases/:releaseId/stop',async c=>{
  const pid=c.req.param('projectId')!,rid=c.req.param('releaseId')!,now=Date.now()
  const guard=settingsGuard(c)
- const result=await c.env.DB.batch([c.env.DB.prepare(`UPDATE procedure_releases SET state='stopped',stopped_at=? WHERE id=? AND project_id=? AND procedure_key=? AND state='active' AND ${guard.sql}`).bind(now,rid,pid,c.req.param('key')!,...guard.args),
- c.env.DB.prepare(`UPDATE ai_generations SET state='cancelled',updated_at=? WHERE project_id=? AND state IN ('queued','running') AND ${guard.sql} AND EXISTS(SELECT 1 FROM procedure_releases WHERE id=? AND project_id=? AND procedure_key=?) AND conversation_id IN (SELECT conversation_id FROM procedure_cohort WHERE release_id=? AND project_id=?)`).bind(new Date(now).toISOString(),pid,...guard.args,rid,pid,c.req.param('key')!,rid,pid)])
- if(!result[0].meta.changes)throw new HTTPException(409,{message:'Active release not found'})
+ const result=await c.env.DB.prepare(`UPDATE procedure_releases SET state='stopped',stopped_at=? WHERE id=? AND project_id=? AND procedure_key=? AND state='active' AND ${guard.sql}`).bind(now,rid,pid,c.req.param('key')!,...guard.args).run()
+ if(!result.meta.changes)throw new HTTPException(409,{message:'Active release not found'})
  return c.json({stopped:true,evidencePreserved:true})
 })
 procedureRoutes.post(root+'/:key/releases/:releaseId/revoke-tool',async c=>{
@@ -84,7 +91,7 @@ procedureRoutes.post(root+'/:key/releases/:releaseId/revoke-tool',async c=>{
  if(!procedureTools.includes(b.tool))throw new HTTPException(400,{message:'Unknown read-only tool'})
  const guard=settingsGuard(c)
  const result=await c.env.DB.batch([c.env.DB.prepare(`INSERT OR IGNORE INTO procedure_revocations SELECT id,?,?,? FROM procedure_releases WHERE id=? AND project_id=? AND procedure_key=? AND state='active' AND ${guard.sql}`).bind(b.tool,c.get('actor').id,now,rid,pid,c.req.param('key')!,...guard.args),
- c.env.DB.prepare(`UPDATE ai_generations SET state='cancelled',updated_at=? WHERE project_id=? AND state IN ('queued','running') AND ${guard.sql} AND EXISTS(SELECT 1 FROM procedure_releases WHERE id=? AND project_id=? AND procedure_key=?) AND conversation_id IN (SELECT conversation_id FROM procedure_cohort WHERE release_id=? AND project_id=?)`).bind(new Date(now).toISOString(),pid,...guard.args,rid,pid,c.req.param('key')!,rid,pid)])
+ c.env.DB.prepare(`UPDATE ai_generations SET state='cancelled',updated_at=? WHERE project_id=? AND state IN ('queued','running') AND ${guard.sql} AND EXISTS(SELECT 1 FROM procedure_releases WHERE id=? AND project_id=? AND procedure_key=? AND state='active') AND conversation_id IN (SELECT conversation_id FROM procedure_cohort WHERE release_id=? AND project_id=?)`).bind(new Date(now).toISOString(),pid,...guard.args,rid,pid,c.req.param('key')!,rid,pid)])
  if(!result[0].meta.changes)throw new HTTPException(409,{message:'Active release or new revocation required'})
  return c.json({revoked:true})
 })
@@ -101,15 +108,15 @@ procedureRoutes.post(root+'/:key/versions/:versionId/review',async c=>{
  return c.json({reviewed:true,state:b.state})
 })
 procedureRoutes.post(root+'/:key/releases/:releaseId/check-regression',async c=>{
- const pid=c.req.param('projectId')!,key=c.req.param('key')!,rid=c.req.param('releaseId')!,guard=settingsGuard(c),now=Date.now()
- const release=await c.env.DB.prepare("SELECT version_id,created_at,state FROM procedure_releases WHERE id=? AND project_id=? AND procedure_key=?").bind(rid,pid,key).first<{version_id:string;created_at:number;state:string}>()
- if(!release)throw new HTTPException(404)
- const observed=await c.env.DB.prepare(`${procedureCycles} SELECT count(*) denominator,sum(reopenedAt IS NOT NULL) reopened FROM cases WHERE versionId=? AND resolvedAt>=?`).bind(pid,pid,key,release.version_id,release.created_at).first<{denominator:number;reopened:number}>()
- if(release.state==='stopped')return c.json({regression:!!observed?.reopened,stopped:true,denominator:observed?.denominator||0,reopened:observed?.reopened||0,evidencePreserved:true})
- if(!observed?.reopened)return c.json({regression:false,denominator:observed?.denominator||0,criterion:'Stop on any reopened attributed resolution cycle in this rollout.'})
- const result=await c.env.DB.batch([c.env.DB.prepare(`UPDATE procedure_releases SET state='stopped',stopped_at=? WHERE id=? AND project_id=? AND state='active' AND ${guard.sql}`).bind(now,rid,pid,...guard.args),c.env.DB.prepare(`UPDATE ai_generations SET state='cancelled',updated_at=? WHERE project_id=? AND state IN ('queued','running') AND ${guard.sql} AND conversation_id IN (SELECT conversation_id FROM procedure_cohort WHERE release_id=?)`).bind(new Date(now).toISOString(),pid,...guard.args,rid)])
- if(!result[0].meta.changes)throw new HTTPException(409,{message:'Release or authority changed'})
- return c.json({regression:true,stopped:true,denominator:observed.denominator,reopened:observed.reopened,evidencePreserved:true})
+ const pid=c.req.param('projectId')!,key=c.req.param('key')!,rid=c.req.param('releaseId')!
+ // Reopening is handled atomically at the native transition. A check is
+ // observational, even for a later release of the same version.
+ const row=await c.env.DB.prepare(`${procedureCycles}
+ SELECT r.state,r.on_reopen,r.reopen_handler,count(c.resolutionId) denominator,count(c.reopenedAt) reopened
+ FROM procedure_releases r LEFT JOIN cases c ON c.releaseId=r.id
+ WHERE r.id=? AND r.project_id=? AND r.procedure_key=? GROUP BY r.id`).bind(pid,pid,key,rid,pid,key).first<any>()
+ if(!row)throw new HTTPException(404)
+ return c.json({regression:row.reopened>0,stopped:row.state==='stopped',onReopen:row.on_reopen,reopenHandler:row.reopen_handler,denominator:row.denominator,reopened:row.reopened,evidencePreserved:true})
 })
 /** Bind evaluation input to an immutable procedure. Existing runner safeguards
  * provide budgets, raw usage, isolated no-action execution and no uncertain replay. */
@@ -127,7 +134,7 @@ export async function procedureEvaluation(env:Env,pid:string,b:any){
 export async function selectedProcedure(env:Env,pid:string,cid:string,generationId?:string){
  const v=await env.DB.prepare('SELECT v.*,r.id release_id,r.state FROM procedure_cohort pc JOIN procedure_releases r ON r.id=pc.release_id AND r.project_id=pc.project_id JOIN advice_procedure_versions v ON v.id=r.version_id AND v.project_id=r.project_id WHERE pc.conversation_id=? AND pc.project_id=? ORDER BY pc.created_at DESC,r.created_at DESC,r.id DESC LIMIT 1').bind(cid,pid).first<any>()
  if(!v)return null
- if(v.state!=='active')throw new Error('PROCEDURE_STOPPED: a human must review this conversation')
+ if(v.state!=='active')throw new Error('PROCEDURE_STOPPED: enroll this conversation in an approved rollout to resume')
  const config=JSON.parse(v.config_json),revoked=await env.DB.prepare('SELECT tool_name FROM procedure_revocations WHERE release_id=?').bind(v.release_id).all<{tool_name:string}>()
  if(generationId)await env.DB.prepare('INSERT OR IGNORE INTO procedure_generation VALUES(?,?,?)').bind(generationId,v.release_id,v.id).run()
  return {...v,humanEscalation:config.humanEscalation,reviewFollowupReads:config.reviewFollowupReads===true,tools:config.tools.filter((name:string)=>!revoked.results.some(x=>x.tool_name===name))}

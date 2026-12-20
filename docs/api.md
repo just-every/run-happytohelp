@@ -262,8 +262,8 @@ to workspace permissions.
 
 Leads manage advice procedures at `/api/ai-support/projects/:projectId/procedures`.
 POST `/:key/versions` creates an immutable `intent`, `instructions`, `model` and
-`config` (`tools`, `humanEscalation`, `maxCost`, `maxTokens` and optional boolean
-`reviewFollowupReads`). The human escalation rule guides the assistant. To
+`config` (`tools`, `humanEscalation`, `maxCost`, `maxTokens` and optional booleans
+`reviewFollowupReads` and `requireVersionReview`). The human escalation rule guides the assistant. To
 require a human after every dependency lookup, enable the lookup under
 **Advice procedures** and select **Require human review after a follow-up
 dependency lookup** (`reviewFollowupReads: true`). The server enforces this
@@ -282,20 +282,41 @@ with `procedureVersionId` to evaluate that exact version: only customer-reply
 cases with declared `expected.must_include_all` outcomes and the version's model
 and budget qualify. These evaluations perform no business actions.
 
-POST `/:key/releases` accepts `versionId`, `evaluationId` and a `cohortLimit` of
-1–100 only after every stored case passes. POST `/:key/releases/:releaseId/cohort`
-explicitly enrolls a `conversationId`. POST `.../revoke-tool` narrows authority;
-POST `.../stop` stops the rollout. A stopped conversation fails closed until a
-lead explicitly enrolls it in another approved release. Restored archives retain
-history and stop all releases; they never restore live rollout authority.
+POST `/:key/releases` takes `versionId`, `evaluationId` and `cohortLimit`, a
+positive safe integer. The exact version must pass every stored evaluation case.
+Choose two independent settings for an attributed reopening.
+
+- `onReopen` defaults to `continue`. Choose `stop` to stop that release and
+  cancel its queued and running generations, including other enrolled cases.
+- `reopenHandler` defaults to `keep`, preserving the current assignment.
+  Choose `team` to clear the assistant for team pickup or `owner` to assign
+  the current workspace owner if available. Both apply only to the reopened
+  case and preserve an assigned teammate. Neither grants access or sends a reply.
+
+These defaults also apply to active rollouts created before these options
+existed. Their original limits and revocations still apply. GET the procedure
+catalog to inspect `cohort_limit`, `on_reopen` and `reopen_handler`.
+POST `/:key/releases/:releaseId/cohort` explicitly enrolls an in-scope
+`conversationId`. Enrollment cancels a running answer prepared under older
+rules. POST `.../revoke-tool` narrows authority. POST `.../stop` stops the
+rollout. A stopped conversation cannot resume procedure work until enrolled
+in another approved release. Enrollment never assigns an assistant.
+Restored archives retain history and stop all releases.
 
 A version may carry a `proposal` naming `fromVersionId`, `resolutionIds` and an
-`expectedEffect`; its cited native cycles must include a reopening or negative
+`expectedEffect`. Its cited native cycles must include a reopening or negative
 CSAT. POST `/:key/versions/:versionId/review` records an `approved` or `rejected`
-review and `reason`; GET `.../reviews` preserves both decisions. A proposal needs
-approval as well as passing evaluations before release. POST
-`/:key/releases/:releaseId/check-regression` explicitly checks the rollout and
-reports its gate and stops it on any attributed reopening. Native resolution reopenings also enforce that gate automatically: the exact active rollout stops, queued/running generations cancel and an active human regains responsibility. Returning to AI requires explicit enrollment in an approved release and a human handback.
+review and `reason`. GET `.../reviews` preserves both decisions. Choose
+`requireVersionReview: true` for separate approval before rollout. New versions
+default to false. Existing proposed versions retain their review requirement.
+A latest rejection blocks release in either mode. These choices never accept
+a customer follow-up proposal.
+
+POST `/:key/releases/:releaseId/check-regression` reports the release’s
+original resolution and reopening counts and its current state. The last
+committed procedure answer in each cycle identifies the exact release.
+The native reopening applies the choices once. Checking again cannot stop
+another rollout of the same version. A resolution alone cannot prove recovery.
 
 GET `/api/ai-support/projects/:projectId/procedure-reports/:key` requires report
 permission. It reports committed-answer resolution-cycle denominators, reopen and

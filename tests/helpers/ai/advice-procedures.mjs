@@ -23,7 +23,7 @@ export async function proceduresJourney(){
  const passed=await evaluate(v2.id,'human can review')
  assert.equal(passed.cases[0].checks.passed,true)
  assert.equal((await call(`/${key}/releases`,{body:{versionId:v1.id,evaluationId:passed.id,cohortLimit:1}})).status,409,'passing evidence from another version is refused')
- const release=(await call(`/${key}/releases`,{body:{versionId:v2.id,evaluationId:passed.id,cohortLimit:1},status:201})).data
+ const release=(await call(`/${key}/releases`,{body:{versionId:v2.id,evaluationId:passed.id,cohortLimit:1,onReopen:'stop',reopenHandler:'owner'},status:201})).data
  const customer=await a.visitor(),outside=await a.visitor()
  await call(`/${key}/releases/${release.id}/cohort`,{body:{conversationId:customer.conversationId},status:200})
  assert.equal((await call(`/${key}/releases/${release.id}/cohort`,{body:{conversationId:outside.conversationId}})).status,409)
@@ -47,7 +47,7 @@ export async function proceduresJourney(){
  const cycle=await app.first('SELECT id FROM conversation_resolutions WHERE conversation_id=? ORDER BY ordinal DESC LIMIT 1',customer.conversationId)
  await app.call(`/api/conversations/${customer.conversationId}/widget-events`,{token:customer.token,body:{action:'rateResolution',data:{resolutionId:cycle.id,value:-1,comment:'Still broken'}},status:200})
  await app.call(`/api/dashboard/projects/${p}/conversations/${customer.conversationId}`,{token:owner,method:'PUT',body:{resolved:false},status:200})
- assert.equal((await call('',{status:200})).data.releases.find(r=>r.id===release.id).state,'stopped','native reopening automatically stops its exact released procedure')
+ assert.equal((await call('',{status:200})).data.releases.find(r=>r.id===release.id).state,'stopped','elected reopening stop applies to its exact released procedure')
  assert.equal((await call('',{status:200})).data.releases.find(r=>r.id===release.id).regression_resolution_id,cycle.id)
  assert.equal((await app.first('SELECT assigned_to FROM conversations WHERE id=?',customer.conversationId)).assigned_to,a.workspace.users.owner,'regression restores a responsible human before more AI work')
  const reportPath=`/api/ai-support/projects/${p}/procedure-reports/${key}`
@@ -57,13 +57,14 @@ export async function proceduresJourney(){
  assert.ok(report.accounting.length>0);assert.equal(report.providerCostEstimateUsd,null);assert.equal(report.priceData,'unavailable');assert.ok(report.failureClusters.some(c=>c.category==='provider-or-runtime-error'));assert.ok(report.generations.some(g=>!g.customerMessageCommitted&&g.failureCategory));assert.ok(report.evaluationCoverage.some(v=>v.versionId===v1.id&&v.passed===0))
  assert.equal((await app.call(reportPath,{token:customer.token})).status,403)
  const proposal={fromVersionId:v2.id,resolutionIds:[cycle.id],expectedEffect:'Reduce reopened refund-advice cases with clearer human escalation.'}
- const v3=(await call(`/${key}/versions`,{body:{...definition,proposal},status:201})).data
+ const v3=(await call(`/${key}/versions`,{body:{...definition,config:{...definition.config,requireVersionReview:true},proposal},status:201})).data
  const callsBeforePreview=a.providerCalls()
  const replayPreview=(await call(`/${key}/versions/${v3.id}/replay-preview`,{status:200})).data
  assert.equal(replayPreview.cases[0].resolutionId,cycle.id);assert.equal(replayPreview.cases[0].sourceVersionId,v2.id)
  assert.ok(replayPreview.cases[0].messages.length>0);assert.equal(replayPreview.executionAvailable,false);assert.equal(a.providerCalls(),callsBeforePreview,'previewing historical cases never sends customer text to a provider')
  assert.equal((await call(`/${key}/versions/${v3.id}/replay-preview`,{token:customer.token})).status,403)
  const replay=await evaluate(v3.id,'human can review')
+ await call(`/${key}/releases`,{body:{versionId:v3.id,evaluationId:replay.id,cohortLimit:1},status:409})
  await call(`/${key}/versions/${v3.id}/review`,{body:{state:'rejected',reason:'The first draft does not address this failure.'},status:200})
  assert.equal((await call(`/${key}/releases`,{body:{versionId:v3.id,evaluationId:replay.id,cohortLimit:1}})).status,409)
  await call(`/${key}/versions/${v3.id}/review`,{body:{state:'approved',reason:'Reviewed the case and passing replay.'},status:200})
@@ -101,5 +102,43 @@ export async function proceduresJourney(){
  assert.equal((await app.call(`/api/training/projects/${p}/runs/${failed.id}`,{token:owner,status:200})).data.data.cases[0].checks.passed,false,'rollback preserves failing evidence')
  trace=(await app.call(`/api/ai-support/projects/${p}/conversations/${customer.conversationId}/trace`,{token:owner,status:200})).data.traces[0]
  assert.equal(trace.procedure.versionId,v2.id);assert.equal(trace.procedure.releaseState,'stopped')
+ await reopeningChoices(a,call,key,v2.id,passed.id)
  }finally{await a.close()}
+}
+
+// Reopen A while B is in its provider call. C is queued outside the rollout.
+async function reopeningChoices(a,call,key,versionId,evaluationId){
+ const {app,ai,owner,p}=a
+ const root='/'+key+'/releases'
+ const rollout={versionId,evaluationId,cohortLimit:101}
+ await call(root,{body:{...rollout,onReopen:'invalid'},status:400})
+ await call(root,{body:{...rollout,reopenHandler:'invalid'},status:400})
+ for(const stop of [false,true]){
+  const options=stop?{onReopen:'stop',reopenHandler:'team'}:{}
+  const {id}=(await call(root,{body:{...rollout,...options},status:201})).data
+  const post=async(path,body={})=>(await call(root+'/'+id+'/'+path,{body,status:200})).data
+  const A=await a.visitor(),B=await a.visitor(),C=await a.visitor()
+  for(const ticket of [A,B])await post('cohort',{conversationId:ticket.conversationId})
+  assert.equal((await post('check-regression')).denominator,0,'earlier releases of this version are separate')
+  const resolve=resolved=>app.call(`/api/dashboard/projects/${p}/conversations/${A.conversationId}`,{token:owner,method:'PUT',body:{resolved},status:200})
+  const assignment=ticket=>app.first('SELECT assigned_to,ai_id FROM conversations LEFT JOIN conversation_ai ON conversation_id=id WHERE id=?',ticket.conversationId)
+  ai.respond=()=> 'Refunds need payment review.'
+  await A.say('How do refunds work?');await a.run();await resolve(true)
+  await B.say('When does a refund arrive?');await C.say('How do I export a file?')
+  let during
+  ai.respond=async()=>{
+   ai.respond=()=> 'Choose Download.'
+   await resolve(false)
+   during=await Promise.all([A,B,C].map(assignment))
+   return 'The payment team can check the date.'
+  }
+  await a.run()
+  const keep={assigned_to:null,ai_id:'ai'}
+  assert.deepEqual(during,[stop?{assigned_to:null,ai_id:null}:keep,keep,keep])
+  const result=await post('check-regression')
+  assert.deepEqual([result.stopped,result.denominator,result.reopened],[stop,1,1])
+  assert.equal((await a.generations(B.conversationId)).at(-1).state,stop?'cancelled':'completed')
+  assert.equal((await a.generations(C.conversationId)).at(-1).state,'completed')
+  if(!stop)await post('stop')
+ }
 }

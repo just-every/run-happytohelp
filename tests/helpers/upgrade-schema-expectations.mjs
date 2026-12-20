@@ -36,6 +36,7 @@ const viewMigrations=['363_specialist_draft_grants.sql'].map(migration=>{
   return {migration,replacements};
 });
 export const schemaExceptions = [
+  {migration: '369_procedure_rollout_choices.sql', names: ['procedure_releases', 'procedure_reopening_stop'], change: 'Adds an extended limit and two reopening choices. Replaces the unconditional reopening trigger with release-specific handling.'},
   {migration: '363_specialist_draft_grants.sql', names: ['h2h_draft_work_grants'], change: 'Replaces the draft-work grant view with the checked-in definition: the same two columns, adding specialist job grants beside draft preparation'},
   ...ticketProjectionMigrations.map(({migration,replacements})=>({
     migration,names:[...replacements.keys()],change:'Replaces derived indexes and triggers with the checked-in migration definitions',
@@ -110,6 +111,12 @@ export function expectedSchema(before, after, added) {
     if (added.includes('182_import_kit_reversal_retirement.sql') && name === 'ik_d1_stream_revision_update') wanted = {...entry, sql: streamRetirementTrigger};
     if (added.includes('293_knowledge_references.sql') && knowledgeUpgradeTriggers[name]) wanted = {...entry, sql: knowledgeUpgradeTriggers[name]};
     if (added.includes('340_ticket_update_writes.sql') && sameValueTriggers[name]) wanted = {...wanted, sql: sameValueTriggers[name](wanted.sql)};
+    if (added.includes('369_procedure_rollout_choices.sql') && name === 'procedure_reopening_stop') {
+      if (after[name] !== undefined || after.procedure_reopening?.tbl_name !== 'conversation_resolutions'
+        || after.procedure_stop_work?.tbl_name !== 'procedure_releases'
+        || after.procedure_enrollment_policy?.tbl_name !== 'procedure_cohort') changed.push(name);
+      continue;
+    }
     // 341: ticket_handle_conversation_recent replaces this index, whose columns are its prefix.
     if (added.includes('341_open_ticket_poll_reads.sql') && name === 'ticket_handle_conversation') {
       if (after[name] !== undefined) changed.push(name);
@@ -177,6 +184,11 @@ END`;
 // Expected additions/replacements are explicit, independent of the migration
 // files under test. Let SQLite serialize ALTER/RENAME without ignoring schema.
 const tableChanges = [
+  {migration: '369_procedure_rollout_choices.sql', table: 'procedure_releases', sql: [
+    'extended_limit INTEGER CHECK(extended_limit > 100)',
+    "on_reopen TEXT NOT NULL DEFAULT 'continue' CHECK(on_reopen IN ('continue','stop'))",
+    "reopen_handler TEXT NOT NULL DEFAULT 'keep' CHECK(reopen_handler IN ('keep','owner','team'))",
+  ].map(column => `ALTER TABLE procedure_releases ADD COLUMN ${column};`).join('\n')},
   {migration: '352_first_content_native_setup.sql', table: 'owner_setup', sql: 'ALTER TABLE owner_setup ADD COLUMN first_content INTEGER NOT NULL DEFAULT 0 CHECK(first_content IN (0,1));'},
   {migration: '335_socket_replay_projection.sql', table: 'conversation_outbox', sql: 'ALTER TABLE conversation_outbox ADD COLUMN message_json TEXT; ALTER TABLE conversation_outbox ADD COLUMN media_json TEXT;'},
   {migration: '328_legacy_workspace_adoption.sql', table: 'move_in_notes', sql: 'ALTER TABLE move_in_notes ADD COLUMN bucket_id TEXT;'},

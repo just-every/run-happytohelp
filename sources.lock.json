@@ -18949,7 +18949,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "b4f9a986fcd19b980d48d9d2d497a1d894d29244e2e4e070c209b2b0b458ba75",
+      "sha256": "a2b3c9ef54764243af41d9385214c616fe4f481bedab78e105d2b2ac4510d13a",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

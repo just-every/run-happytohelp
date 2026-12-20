@@ -1,3 +1,4 @@
+import {dependencyEvidence} from './followup-review'
 import {ticketScopeSql} from '../access/ticket-scope'
 import {cronRoom} from '../../platform/cron-budget'
 import {Hono} from 'hono'
@@ -43,9 +44,8 @@ const evidenceSql=`SELECT o.*,substr(m.content,o.quote_start+1,o.quote_end-o.quo
  JOIN conversations c ON c.id=o.conversation_id AND c.project_id=o.project_id
  LEFT JOIN escalation_issues i ON i.id=o.dependency_id AND i.project_id=o.project_id`
 function present(row:any){
- const stale=!!row.dependency_id&&(!row.readback_at||row.readback_at<Date.now()-86400000)
- const observed=!!row.dependency_id&&!stale&&row.closed===1&&row.recovery==='observed'
- return {...row,dependency:{id:row.dependency_id,stale,readbackAt:row.readback_at||null,progress:observed?'recovery observed':'unconfirmed'},
+ const dependency=dependencyEvidence(row),stale=dependency.stale,observed=dependency.progress==='recovery observed'
+ return {...row,dependency,
   reminderDue:row.state==='open'&&(row.due_at<=Date.now()+86400000||stale),
   draft:row.state==='open'&&row.due_at<=Date.now()+86400000?{content:observed?'We have observed recovery on the linked work. Please let us know if the problem continues.':'Your follow-up is due. We do not yet have current evidence confirming progress or recovery; we are checking with the responsible teammate.',requiresHumanSend:true}:null}
 }

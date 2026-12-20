@@ -237,13 +237,40 @@ and optional linked `dependencyId`. POST `/:id/accept` requires the current
 `version`, accepted `ownerId` and `dueAt`; it can explicitly set a linked
 `dependencyId`. Only a human with conversation-management permission accepts
 material changes. A handoff does not silently change that accepted responsibility.
-POST `/:id/complete` requires a current `version`, `stopConditionMet: true`, a fresh human/customer `confirmationMessageId` and its exact `quote`; the original promise is not completion evidence. The reviewer and evidence ID remain inspectable. Completing the follow-up does not establish engineering progress. Model extraction can use `list_followup_dependencies` and `propose_followup`; the latter accepts a linked `dependencyId` or null and may propose `ownerId: "human"` for review. A customer-facing generation using either internal tool transfers to a responsible human; its model draft cannot pass customer-message admission. Operator assistance remains unsent for review. Internal reminders also chase missing or stale dependency readback before the pre-due drafting window. Reminders and pre-due drafts are permission scoped; a closed engineering
-issue without current readback and observed recovery remains unconfirmed.
+POST `/:id/complete` requires a current `version`, `stopConditionMet: true`, a
+fresh human or customer `confirmationMessageId` and its exact `quote`. The
+original promise cannot establish completion. The reviewer and evidence ID remain
+inspectable. Completing the follow-up does not establish engineering progress.
+
+The assistant can check `list_followup_dependencies` and continue with an
+otherwise permitted reply, even when the list is empty or a dependency is stale.
+The lookup grants no send or approval rights. Keep internal references, links
+and notes private. Never promise an update based on a lookup. A closed issue
+requires matching readback within 24 hours and separate evidence of recovery
+before the lookup reports recovery. Missing or stale evidence remains unconfirmed
+and can trigger an internal reminder.
+
+`propose_followup` accepts a linked `dependencyId` or null and may propose
+`ownerId: "human"` for review. A proposal during a customer reply still requires
+a human handoff and blocks the model draft, even after another lookup. Operator
+assistance and pre-due drafts stay unsent. Reminders and drafts remain subject
+to workspace permissions.
 
 Leads manage advice procedures at `/api/ai-support/projects/:projectId/procedures`.
 POST `/:key/versions` creates an immutable `intent`, `instructions`, `model` and
-`config` (`tools`, `humanEscalation`, `maxCost`, `maxTokens`). Tools can only narrow
-the application's existing read-only surface. Submit an ordinary training run
+`config` (`tools`, `humanEscalation`, `maxCost`, `maxTokens` and optional boolean
+`reviewFollowupReads`). The human escalation rule guides the assistant. To
+require a human after every dependency lookup, enable the lookup under
+**Advice procedures** and select **Require human review after a follow-up
+dependency lookup** (`reviewFollowupReads: true`). The server enforces this
+for customer replies in that version's cohort, including empty results.
+Omitting the flag leaves the normal reply and handoff rules in effect.
+Workspace draft and off modes still prevent automatic replies. Procedures can
+only narrow the available tools. Use mandatory review if every response needs
+inspection. Checks for copied references, verbatim notes and some direct English
+claims cannot detect every paraphrase or language.
+
+Submit an ordinary training run
 with `procedureVersionId` to evaluate that exact version: only customer-reply
 cases with declared `expected.must_include_all` outcomes and the version's model
 and budget qualify. These evaluations perform no business actions.

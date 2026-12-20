@@ -43,7 +43,8 @@ procedureRoutes.post(root+'/:key/versions',async c=>{
  const pid=c.req.param('projectId')!,key=c.req.param('key')!,b=await c.req.json(),id=crypto.randomUUID(),now=Date.now()
  if(!/^[a-z0-9-]{1,80}$/.test(key)||!validText(b.instructions,16000)||!validText(b.intent,200)||!validText(b.model,200))throw new HTTPException(400,{message:'Procedure key, intent, instructions and model are required'})
  const config=b.config
- if(!config||Object.keys(config).some(k=>!['tools','humanEscalation','maxCost','maxTokens'].includes(k))||!Array.isArray(config.tools)||config.tools.some((x:any)=>!procedureTools.includes(x))||new Set(config.tools).size!==config.tools.length||typeof config.humanEscalation!=='string'||!config.humanEscalation.trim()||!Number.isFinite(config.maxCost)||config.maxCost<=0||config.maxCost>1000||!Number.isInteger(config.maxTokens)||config.maxTokens<1||config.maxTokens>32000||JSON.stringify(config).length>16000)throw new HTTPException(400,{message:'Declare bounded evaluation cost/tokens, enabled read-only tools and human escalation'})
+ if(!config||Object.keys(config).some(k=>!['tools','humanEscalation','reviewFollowupReads','maxCost','maxTokens'].includes(k))||!Array.isArray(config.tools)||config.tools.some((x:any)=>!procedureTools.includes(x))||new Set(config.tools).size!==config.tools.length||typeof config.humanEscalation!=='string'||!config.humanEscalation.trim()||!Number.isFinite(config.maxCost)||config.maxCost<=0||config.maxCost>1000||!Number.isInteger(config.maxTokens)||config.maxTokens<1||config.maxTokens>32000||JSON.stringify(config).length>16000)throw new HTTPException(400,{message:'Declare bounded evaluation cost/tokens, enabled read-only tools and human escalation'})
+ if(config.reviewFollowupReads!==undefined&&typeof config.reviewFollowupReads!=='boolean')throw new HTTPException(400,{message:'Follow-up lookup review must be a boolean'})
  const proposal=await validateProcedureProposal(c.env,pid,key,b.proposal)
  const guard=settingsGuard(c)
  const result=await c.env.DB.prepare(`INSERT INTO advice_procedure_versions SELECT ?,?,?,(SELECT coalesce(max(version),0)+1 FROM advice_procedure_versions WHERE project_id=? AND procedure_key=?),?,?,?,?,?,?,? WHERE ${guard.sql} RETURNING id,version`).bind(id,pid,key,pid,key,b.intent,b.instructions,b.model,JSON.stringify(config),JSON.stringify(proposal),c.get('actor').id,now,...guard.args).first()
@@ -129,5 +130,5 @@ export async function selectedProcedure(env:Env,pid:string,cid:string,generation
  if(v.state!=='active')throw new Error('PROCEDURE_STOPPED: a human must review this conversation')
  const config=JSON.parse(v.config_json),revoked=await env.DB.prepare('SELECT tool_name FROM procedure_revocations WHERE release_id=?').bind(v.release_id).all<{tool_name:string}>()
  if(generationId)await env.DB.prepare('INSERT OR IGNORE INTO procedure_generation VALUES(?,?,?)').bind(generationId,v.release_id,v.id).run()
- return {...v,tools:config.tools.filter((name:string)=>!revoked.results.some(x=>x.tool_name===name))}
+ return {...v,humanEscalation:config.humanEscalation,reviewFollowupReads:config.reviewFollowupReads===true,tools:config.tools.filter((name:string)=>!revoked.results.some(x=>x.tool_name===name))}
 }

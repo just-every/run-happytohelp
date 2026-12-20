@@ -36,6 +36,7 @@ export async function executeGenerationProvider(
     context.packet.trigger.server_instructions.push({ visibility: 'server-trigger', content: row.instruction });
   }
 
+  let handoffRequested = false;
   const trace = {
     async onEvent(event: any) {
       // Ensemble yields agent_start before entering provider.createResponseStream.
@@ -47,6 +48,7 @@ export async function executeGenerationProvider(
       // continue after a tool lookup failure can publish a false success claim.
       if (row.kind === 'reply' && event.type === 'tool_start') {
         const offered = context.tools.find(tool => tool.definition.function.name === event.tool_call?.function?.name);
+        if (offered?.definition.function.name === 'switch_agent') handoffRequested = true;
         if (!offered) {
           const error = new Error('Unoffered customer tool denied');
           abort.abort(error);
@@ -107,9 +109,13 @@ export async function executeGenerationProvider(
       trace,
     });
   }), () => demoGeneration(env, row, clientOptions));
-  if(row.kind==='reply'&&context.followupReview.required){
+  if (row.kind !== 'reply') return { result, usage: usageResult };
+  const requiresHumanReview = result?.requiresHumanReview === true
+    || context.review.required(result?.response ?? '', context.packet.evidence.private_notes);
+  if (requiresHumanReview) {
     await checkCurrent();
     await executionTools(env,row,[handoffTool(env,row,effects)],checkCurrent)[0].function('human');
   }
-  return { result: row.kind === 'reply' ? {...result, requiresHumanReview:context.followupReview.required,citations: context.selectedCitations} : result, usage: usageResult };
+  // Even a refused explicit handoff must not turn into a customer answer.
+  return { result: {...result, requiresHumanReview: requiresHumanReview || handoffRequested, citations: context.selectedCitations}, usage: usageResult };
 }

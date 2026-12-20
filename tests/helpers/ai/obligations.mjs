@@ -66,11 +66,29 @@ export async function obligationsJourney(){
  const promised=(await app.call(`/api/conversations/${proposedVisitor.conversationId}/messages`,{token:owner,body:{localId:crypto.randomUUID(),content:'I will follow up tomorrow.',expectedRevision:current.revision,expectedLastMessageId:current.lastMessageId},status:200})).data.message
  await app.db.prepare("INSERT INTO escalation_links(id,project_id,conversation_id,issue_id,created_at) VALUES('model-link',?,?,'issue',1)").bind(p,proposedVisitor.conversationId).run()
  await a.action(proposedVisitor.conversationId,'assignAi',{ai_id:'ai'})
- await proposedVisitor.say('Please track that promise.')
+ const request=await proposedVisitor.say('Please track that promise.')
  let turn=0
- a.ai.respond=body=>{if(++turn===1)return openaiToolCall('list_followup_dependencies',{},'followup-dependencies');if(turn===2){assert.match(JSON.stringify(body.input),/EX-1/);return openaiToolCall('propose_followup',{messageId:promised.id,quote:'follow up tomorrow',ownerId:'human',dueAt:Date.now()+86400000,stopCondition:'A teammate supplies the follow-up.',dependencyId:'issue'},'propose-followup')}return 'A teammate can review the follow-up.'}
+ a.ai.respond=body=>{
+  if(++turn===1)return openaiToolCall('list_followup_dependencies',{},'followup-dependencies')
+  if(turn===2){
+   assert.match(JSON.stringify(body.input),/EX-1/)
+   const result=JSON.parse(body.input.find(item=>item.type==='function_call_output').output)
+   assert.equal(result.dependencies[0].progress,'unconfirmed','a closed issue needs its own observation on this ticket')
+   return openaiToolCall('propose_followup',{messageId:promised.id,quote:'follow up tomorrow',ownerId:'human',dueAt:Date.now()+86400000,stopCondition:'A teammate supplies the follow-up.',dependencyId:'issue'},'propose-followup')
+  }
+  if(turn===3)return openaiToolCall('list_followup_dependencies',{},'recheck-after-proposal')
+  return 'A teammate can review the follow-up.'
+ }
  await a.run()
  const extracted=(await app.call(`/api/ai-support/projects/${p}/conversations/${proposedVisitor.conversationId}/obligations`,{token:owner,status:200})).data.obligations[0]
+ const {traces}=(await app.call(`/api/ai-support/projects/${p}/conversations/${proposedVisitor.conversationId}/trace`,{token:owner,status:200})).data
+ const proposalTrace=traces.find(t=>t.sourceLastMessageId===request.message.id)
+ assert.deepEqual(proposalTrace.toolTrace.calls.map(t=>[t.toolName,t.approval,t.state]),[
+  ['list_followup_dependencies','not-required-read-only','completed'],
+  ['propose_followup','human-review-required','completed'],
+  ['list_followup_dependencies','not-required-read-only','completed'],
+  ['switch_agent','assignment-only','handoff'],
+ ],'a second read cannot clear proposal review')
  assert.equal((await proposedVisitor.transcript()).messages.filter(m=>m.actor_role==='ai').length,0,'internal promise and dependency work never publishes an unapproved customer update')
  assert.equal((await app.first('SELECT assigned_to FROM conversations WHERE id=?',proposedVisitor.conversationId)).assigned_to,workspace.users.owner,'internal promise work transfers the next customer response to a human')
  assert.equal(extracted.state,'proposed');assert.equal(extracted.accepted_by,null);assert.equal(extracted.quote,'follow up tomorrow');assert.equal(extracted.dependency_id,'issue')

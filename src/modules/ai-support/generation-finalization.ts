@@ -28,7 +28,7 @@ export async function finalizeGeneration(env: Env, row: Generation, attemptId: s
   }
 
   if(result?.requiresHumanReview===true){
-    await transition(env,row.id,'superseded','Internal promise/dependency work requires human review before a customer update');
+    await transition(env,row.id,'superseded','Human review required before a customer update');
     await finishAttempt(env,attemptId,false);
     return null;
   }

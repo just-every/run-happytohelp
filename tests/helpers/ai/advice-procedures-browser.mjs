@@ -21,9 +21,15 @@ export async function proceduresBrowserJourney({runtime,browser,shot}){
    await page.getByLabel('Procedure model',{exact:true}).fill('gpt-5.6-luna')
    await page.getByLabel('Procedure evaluation budget (USD)',{exact:true}).fill('100')
    await page.getByLabel('Human escalation rule',{exact:true}).fill('A person must review every payment change.')
+   await page.getByLabel('list_followup_dependencies',{exact:true}).check()
+   const review=page.getByLabel('Require human review after a follow-up dependency lookup',{exact:true})
+   assert.equal(await review.isChecked(),false)
+   await review.check()
    await page.getByRole('button',{name:'Create procedure version',exact:true}).click()
    await page.getByText('Immutable procedure version created.',{exact:false}).waitFor()
    version=(await call(base)).versions[0]
+   assert.equal(version.config.reviewFollowupReads,true)
+   await page.getByText('Every follow-up dependency lookup requires human review.',{exact:false}).waitFor()
    await capture(page,shot,`procedure-version-${width}.png`)
    const evaluate=async expected=>{
     await page.getByRole('button',{name:'Use version in evaluation form',exact:true}).click()

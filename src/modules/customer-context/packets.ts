@@ -20,7 +20,16 @@ export async function readContextSource(env:Env,projectId:string,subjectId:strin
   env.DB.prepare('SELECT id,action,occurred_at AS created_at FROM context_actions WHERE project_id=? AND subject_id=? ORDER BY occurred_at DESC,id DESC LIMIT 60').bind(projectId,subjectId).all<any>(),
   env.DB.prepare('SELECT id,summary,created_at FROM context_summaries WHERE project_id=? AND subject_id=? ORDER BY created_at DESC,id DESC LIMIT 12').bind(projectId,subjectId).all<any>(),
   env.DB.prepare('SELECT *,dismissed_at AS closed_at,help_type AS ai_type FROM context_insights WHERE project_id=? AND subject_id=? ORDER BY created_at DESC,id DESC LIMIT 20').bind(projectId,subjectId).all<any>(),
-  env.DB.prepare(`SELECT m.id,m.content,m.created_at,CASE WHEN m.actor_role='contact' THEN c.contact_id ELSE NULL END contact_id FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id WHERE m.project_id=? AND (c.contact_id=? OR m.actor_id=?) ${userId?`AND ${ticketScopeSql('?')}`:''} ORDER BY m.created_at DESC,m.id DESC LIMIT 40`).bind(projectId,subjectId,subjectId,...(userId?[userId]:[])).all<any>(),
+  // Ticket access can transfer. A participant's words are evidence only for
+  // the recorded author, never for a replacement requester or mailbox owner.
+  env.DB.prepare(`SELECT m.id,m.content,m.created_at,o.contact_id FROM messages m
+   JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
+   LEFT JOIN ticket_contact_origins o ON o.project_id=m.project_id AND o.conversation_id=m.conversation_id
+    AND o.message_id=m.id AND o.contact_id=m.actor_id AND m.actor_role='contact'
+   WHERE m.project_id=? AND m.erased_at IS NULL AND
+    ((m.actor_role<>'contact' AND c.contact_id=?) OR o.contact_id=?)
+   ${userId?`AND ${ticketScopeSql('?')}`:''} ORDER BY m.created_at DESC,m.id DESC LIMIT 40`)
+   .bind(projectId,subjectId,subjectId,...(userId?[userId]:[])).all<any>(),
   knowledgeCatalog(env,projectId,anonymousReaders).then(results=>({results})),
   env.DB.prepare('SELECT id,action,occurred_at AS created_at FROM context_actions WHERE project_id=? AND subject_id=? ORDER BY occurred_at,id LIMIT 60').bind(projectId,subjectId).all<any>(),
   env.DB.prepare('SELECT id,summary,created_at FROM context_summaries WHERE project_id=? AND subject_id=? ORDER BY created_at,id LIMIT 12').bind(projectId,subjectId).all<any>(),

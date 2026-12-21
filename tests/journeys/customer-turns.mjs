@@ -1,3 +1,4 @@
+import {turnAuthors} from '../helpers/agent-door/turn-authors.mjs'
 import test from 'node:test'
 import {installation} from '../helpers/agent-door/turn-fixture.mjs'
 import {upgrade,widgetFile,apiReply,reviewedMail,mergeErasure,importedHistory,portalForm} from '../helpers/agent-door/turn-admission.mjs'
@@ -18,3 +19,5 @@ test('customer turn relay across outage, response loss, restart, refusals, Stop 
  await installation(relayRefusals)
  await installation(controls)
 })
+
+test('public authors survive mailbox verification and reassignment under scoped reads',()=>installation(turnAuthors,name=>name<'373_ticket_contact_origins.sql'))

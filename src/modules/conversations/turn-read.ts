@@ -1,3 +1,4 @@
+import {authorEvidence,authorSql} from './author-read'
 import {apiAppendSql} from './customer-turn'
 import {contactAvailableSql} from './contact-privacy'
 
@@ -31,6 +32,8 @@ export const turnSql=`CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL A
   AND r.message_id=m.id AND r.automatic=1) THEN json_object('origin','automatic_email')
  ELSE json_object('origin','unknown') END) END END`
 
-export function withTurn<T extends {turn_json?:unknown}>({turn_json,...message}:T){
- return {...message,...(typeof turn_json==='string'?{customer_turn:JSON.parse(turn_json)}:{})}
+export const operatorTurnSql=`${turnSql} turn_json,${authorSql} author_json`
+
+export function withTurn<T extends {turn_json?:unknown;author_json?:unknown}>({turn_json,author_json,...message}:T){
+ return {...message,...(author_json===undefined?{}:{author:authorEvidence(author_json)}),...(typeof turn_json==='string'?{customer_turn:JSON.parse(turn_json)}:{})}
 }

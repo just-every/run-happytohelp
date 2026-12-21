@@ -6,7 +6,7 @@ export const opened='product.ticket_opened',reply='product.customer_reply'
 export const read='happytohelp.conversations.read',list='happytohelp.conversations.list'
 const issuer='https://platform.example.test',to='inbox@example.test'
 const version='2026-07-28'
-export async function installation(flow){
+export async function installation(flow,migrate=true){
  const wire=[],ledger=new Map(),answers=[],gateway=randomUUID(),credential=randomBytes(32).toString('base64url')
  const outbound=async(request,{url,body})=>{
   const event=JSON.parse(body)
@@ -21,7 +21,7 @@ export async function installation(flow){
   if(answer==='lost')throw new Error('Synthetic response lost after record')
   return Response.json({status:'recorded'},{status:201})
  }
- const f=await sponsorBindingFixture({outbound,issuer,withTicket:false})
+ const f=await sponsorBindingFixture({outbound,issuer,migrate,withTicket:false})
  const {app,owner,native,bearer}=f,p=owner.projectId
  try{
   await f.connect()
@@ -33,10 +33,11 @@ export async function installation(flow){
   await app.presenceAwayOff(p)
   await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(p,to).run()
   const mail=(body,status=201)=>app.call('/api/integrations/email/inbound',{token:gateway,body:{to,text:'Synthetic question',from:'customer@example.test',messageId:randomUUID(),...body},status}).then(r=>r.data)
-  const rpc=async(name,args)=>{
-   const result=await app.call('/mcp',{token:await bearer([list,read],{consent:randomUUID()}),
+  const callTool=async(name,args,consent=randomUUID())=>app.call('/mcp',{token:await bearer([list,read],{consent}),
     headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
     body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
+  const rpc=async(name,args)=>{
+   const result=await callTool(name,args)
    return result.data.result?.structuredContent??result.data.result?._meta?.['com.runeditrun/error']?.code??result.data.error?.data?.code
   }
   const state=id=>app.first('SELECT * FROM customer_turns WHERE message_id=?',id)
@@ -48,7 +49,7 @@ export async function installation(flow){
    return {token,id:ticket.id}
   }
   const submit=({id,token},body,status=200)=>app.call('/api/conversations/'+id+'/messages',{token,body,status}).then(r=>r.data)
-  await flow({...f,wire,ledger,answers,config,mail,rpc,state,messages,visitor,submit,p,desk:'/api/dashboard/projects/'+p+'/conversations/',manage:'/api/management/projects/'+p})
+  await flow({...f,wire,ledger,answers,config,mail,rpc,callTool,state,messages,visitor,submit,p,desk:'/api/dashboard/projects/'+p+'/conversations/',manage:'/api/management/projects/'+p})
  }finally{
   await app.close()
   assert.equal(wire.length,app.requests.length)

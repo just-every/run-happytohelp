@@ -125,5 +125,25 @@ export async function attributionJourney(){
    assert.deepEqual((await invalid.widget('insights',{},200)).data.insights,[])
    assert.deepEqual((await c.context(`/${invalid.contactId}/insights`,{status:200})).data,[])
   }
+  // Transferring the ticket does not transfer the former customer's words
+  // into the new requester's profile, even with identical message text.
+  const original=await visitor('Original'),replacement=await visitor('Replacement')
+  const path='/api/conversations/'+original.conversationId
+  const post=async(token,expectedRevision)=>(await app.ok(path+'/messages',{token,body:{
+   expectedRevision,localId:'turn-'+expectedRevision,content:'I need help with my account',
+  }})).message
+  const first=await post(original.token,0)
+  const ticket=await app.ok(path,{token:c.workspace.tokens.owner})
+  await app.ok('/api/dashboard/projects/'+p+'/conversations/'+ticket.id+'/ticket',{method:'PATCH',token:c.workspace.tokens.owner,
+   body:{expected_version:ticket.ticket_version,requester_id:replacement.contactId}})
+  const second=await post(replacement.token,1)
+  assert.notEqual(first.id,second.id)
+  for(const [subject,own] of [[original.contactId,first],[replacement.contactId,second]]){
+   const job=await generate(subject)
+   const saved=await app.first('SELECT packet_json FROM context_jobs WHERE project_id=? AND subject_id=? AND id=?',p,subject,job.id)
+   const turns=JSON.parse(saved.packet_json).packet.evidence.filter(item=>item.source==='customer_message')
+   assert.deepEqual(turns.map(item=>item.id),['message:'+own.id])
+  }
+
  }finally{await c.close()}
 }

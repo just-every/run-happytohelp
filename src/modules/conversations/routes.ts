@@ -1,5 +1,6 @@
 import {transcriptFilesSql} from './public-files'
-import {turnSql,withTurn} from './turn-read'
+import {authorEvidence,originalRequesterSql} from './author-read'
+import {operatorTurnSql,withTurn} from './turn-read'
 import {customerTurn,declineMeasurement,startCustomerTicket} from './customer-turn'
 import {widgetAddressAllowed} from '../widget/allowed-addresses'
 import {customerMailboxHistorySql} from '../move-in/mailbox-privacy'
@@ -63,14 +64,16 @@ routes.get('/:id/imported-history',async c=>{
  const source=JSON.parse(row.source_json)
  return c.json({sourceId:source.id,history:source.history??{metrics:'missing',audits:'missing',events:[]}})
 })
-routes.get('/:id/messages',async c=>{const {actor,conversation}=await access(c);const [messages,media]=await c.env.DB.batch<any>([
- c.env.DB.prepare(`SELECT m.*${actor.role==='contact'?'':','+turnSql+' turn_json'} FROM messages m WHERE m.conversation_id=? AND m.project_id=? ORDER BY revision`).bind(conversation.id,actor.projectId),
- c.env.DB.prepare(`${transcriptFilesSql} AND f.project_id=? AND f.conversation_id=?`).bind(actor.projectId,conversation.id)
+routes.get('/:id/messages',async c=>{const {actor,conversation}=await access(c);const [messages,media,origin]=await c.env.DB.batch<any>([
+ c.env.DB.prepare(`SELECT m.*${actor.role==='contact'?'':','+operatorTurnSql} FROM messages m WHERE m.conversation_id=? AND m.project_id=? ORDER BY revision`).bind(conversation.id,actor.projectId),
+ c.env.DB.prepare(`${transcriptFilesSql} AND f.project_id=? AND f.conversation_id=?`).bind(actor.projectId,conversation.id),
+ ...(actor.role==='contact'?[]:[c.env.DB.prepare(`SELECT ${originalRequesterSql} requester_json FROM conversations c
+  WHERE c.project_id=? AND c.id=?`).bind(actor.projectId,conversation.id)])
  ]);const byMessage=new Map<string,any[]>();for(const {message_id,...item} of media.results){const key=String(message_id);if(!byMessage.has(key))byMessage.set(key,[]);byMessage.get(key)!.push(item)}for(const message of messages.results){if(actor.role==='contact')delete message.content_raw;message.media=byMessage.get(String(message.id))||[]}
  // Inbound email carries its origin, so an automatic notice that earned no reply is visible as such.
  await attachInboundOrigins(c.env,String(conversation.project_id),messages.results as any[])
  const mergedInto=actor.role==='contact'?await customerMergeTarget(c.env,actor.projectId,conversation.id,actor.contactId||actor.id):null
- return c.json({...(actor.role==='contact'?{widget:await widgetConversationState(c.env,actor.projectId,String(conversation.id),actor.contactId!)}:{}),...(mergedInto?{mergedInto}:{}),messages:messages.results.map(withTurn),revision:conversation.revision,lastMessageId:conversation.last_message_id,resolution:await resolutionState(c.env,String(conversation.project_id),String(conversation.id))})})
+ return c.json({...(actor.role==='contact'?{widget:await widgetConversationState(c.env,actor.projectId,String(conversation.id),actor.contactId!)}:{}),...(mergedInto?{mergedInto}:{}),...(origin?{original_requester:authorEvidence(origin.results[0]?.requester_json)}:{}),messages:messages.results.map(withTurn),revision:conversation.revision,lastMessageId:conversation.last_message_id,resolution:await resolutionState(c.env,String(conversation.project_id),String(conversation.id))})})
 routes.post('/:id/messages',async c=>{
  const receivedAt=Date.now(),started=performance.now(),{actor,conversation}=await access(c,true),accessed=performance.now(),b=await c.req.json()
  // Dashboard sends identify the rendered ticket separately from the route.

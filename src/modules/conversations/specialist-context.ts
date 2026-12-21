@@ -1,3 +1,4 @@
+import {authorEvidence,authorSql,originalRequesterSql} from './author-read'
 import type {Actor,Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {memberAccess} from '../access/gate'
@@ -45,12 +46,12 @@ function scrubEarlier(text:string,person:{name:string|null;email:string|null}){
  return redactRepositoryContent(out)
 }
 
-async function transcript(env:Env,actor:Actor,conversationId:string){
- const rows=(await env.DB.prepare(`SELECT actor_role,content,created_at FROM (SELECT actor_role,content,created_at,revision FROM messages
+async function transcript(env:Env,actor:Actor,ticket:WaitingTicket){
+ const rows=(await env.DB.prepare(`SELECT m.revision,m.actor_role,m.content,m.created_at,m.id=? waiting,${authorSql} author_json FROM (SELECT * FROM messages
   WHERE project_id=? AND conversation_id=? AND erased_at IS NULL AND actor_role<>'system' AND length(trim(content))>0
-  ORDER BY revision DESC LIMIT ?) ORDER BY revision`).bind(actor.projectId,conversationId,limits.messages)
-  .all<{actor_role:string;content:string;created_at:number}>()).results
- return rows.map(row=>({from:row.actor_role==='contact'?'customer':'team',text:redactRepositoryContent(clip(row.content,limits.messageText)),at:iso(row.created_at)}))
+  ORDER BY revision DESC LIMIT ?) m ORDER BY revision`).bind(ticket.request_message_id,actor.projectId,ticket.id,limits.messages)
+  .all<{actor_role:string;content:string;created_at:number;revision:number;waiting:number;author_json:string|null}>()).results
+ return rows.map(row=>({revision:row.revision,author:authorEvidence(row.author_json),waiting:!!row.waiting,from:row.actor_role==='contact'?'customer':'team',text:redactRepositoryContent(clip(row.content,limits.messageText)),at:iso(row.created_at)}))
 }
 
 async function savedReplies(env:Env,actor:Actor,wanted:Set<string>){
@@ -121,15 +122,15 @@ async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:S
 export async function specialistContext(env:Env,actor:Actor,ticket:WaitingTicket,{earlier}:{earlier:boolean}){
  const [project,conversation]=await Promise.all([
   env.DB.prepare('SELECT name FROM projects WHERE id=?').bind(actor.projectId).first<{name:string}>(),
-  env.DB.prepare('SELECT subject FROM conversations WHERE project_id=? AND id=?').bind(actor.projectId,ticket.id).first<{subject:string|null}>(),
+  env.DB.prepare(`SELECT c.subject,${originalRequesterSql} requester_json FROM conversations c WHERE c.project_id=? AND c.id=?`).bind(actor.projectId,ticket.id).first<{subject:string|null;requester_json:string|null}>(),
  ])
  const wanted=topicTerms(`${conversation?.subject??''} ${ticket.content}`)
  const [messages,replies,pages,answers]=await Promise.all([
-  transcript(env,actor,ticket.id),savedReplies(env,actor,wanted),articles(env,actor,wanted),earlier?earlierAnswers(env,actor,ticket.id,wanted):[],
+  transcript(env,actor,ticket),savedReplies(env,actor,wanted),articles(env,actor,wanted),earlier?earlierAnswers(env,actor,ticket.id,wanted):[],
  ])
  return {
   company:{name:project?.name??''},
-  conversation:{subject:redactRepositoryContent(conversation?.subject??''),messages,question:redactRepositoryContent(clip(ticket.content,limits.messageText))},
+  conversation:{original_requester:authorEvidence(conversation?.requester_json),subject:redactRepositoryContent(conversation?.subject??''),messages,question:redactRepositoryContent(clip(ticket.content,limits.messageText))},
   knowledge:{saved_replies:replies,articles:pages,earlier_answers:answers},
  }
 }

@@ -10,6 +10,7 @@
     "migrations/370_customer_turns.sql",
     "migrations/371_notification_publications.sql",
     "migrations/372_publication_address_tracking.sql",
+    "migrations/373_ticket_contact_origins.sql",
     "tests/helpers/email/notification-publications.mjs",
     "tests/journeys/customer-turns.mjs",
     "tests/journeys/runtime.mjs"

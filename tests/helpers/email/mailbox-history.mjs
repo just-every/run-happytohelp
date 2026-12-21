@@ -44,7 +44,7 @@ export async function mailboxHistoryJourney({browserProof}={}){
  try{
   const w=await app.seedWorkspace('synthetic-happytohelp-history'),token=w.tokens.owner,base=`/api/management/projects/${w.projectId}`,boxes=base+'/mailboxes'
   const ok=(path,body,method)=>app.ok(path,{token,body,method})
-  const tables=['contacts','context_subjects','conversations','messages','media','workspace_tags','conversation_tags','move_in_conversations','move_in_message_sources','move_in_attachment_bytes','move_in_origins']
+  const tables=['ticket_contact_origins','contacts','context_subjects','conversations','messages','media','workspace_tags','conversation_tags','move_in_conversations','move_in_message_sources','move_in_attachment_bytes','move_in_origins']
   const snapshot=async()=>Object.fromEntries(await Promise.all(tables.map(async table=>[table,(await app.sql(`SELECT * FROM ${table}`)).map(row=>JSON.stringify(row)).sort()])))
   const other=await app.seedWorkspace('synthetic-happytohelp-history-other')
   const restricted=(await ok(base+'/roles',{name:'History without integration access',base:'admin',permissions:[]})).data
@@ -90,6 +90,13 @@ export async function mailboxHistoryJourney({browserProof}={}){
    assert.equal(conversations.length,prior.n+1)
    const latest=conversations.at(-1),rows=await app.sql('SELECT * FROM messages WHERE conversation_id=? ORDER BY revision',latest.id)
    assert.equal(rows.length,2);assert.match(rows[0].content,/café/);assert.deepEqual(rows.map(m=>m.actor_role),provider==='imap'?['contact','operator']:['contact','contact'])
+   const {messages,original_requester}=await ok('/api/conversations/'+latest.id+'/messages')
+   assert.deepEqual(original_requester,{kind:'unknown'})
+   assert.equal(messages[0].author.kind,'contact')
+   assert.match(messages[0].author.ref,/^[a-f0-9]{32}$/)
+   assert.deepEqual(messages.map(m=>m.id),rows.map(m=>m.id))
+   assert.equal(messages[1].author.kind,provider==='imap'?'unknown':'contact')
+   assert.doesNotMatch(JSON.stringify(messages.map(m=>m.author)),/@|mailbox|name/)
    if(provider==='imap'){
     const sourceAuthor=await app.first('SELECT author_json FROM move_in_message_sources WHERE message_id=?',rows[1].id)
     assert.equal(JSON.parse(sourceAuthor.author_json).name,'Unknown source author')

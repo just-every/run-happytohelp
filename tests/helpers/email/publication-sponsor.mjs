@@ -60,7 +60,12 @@ export async function sponsoredAudience(){
    if(change==='stop')await setPaused(true)
    await app.configure({});await app.scheduled()
    if(change==='stop')await setPaused(false)
-   const {messages}=await rpc('read',{id})
+   const {messages,ticket:after}=await rpc('read',{id})
+   assert.equal(after.original_requester.kind,'contact')
+   assert.deepEqual(messages[0].author,after.original_requester)
+   assert.deepEqual(messages[1].author,{kind:'sponsored'})
+   assert.equal(messages[1].actor_id,owner.userId)
+   if(change==='requester')assert.equal(after.requester_id,replacement)
    assert.equal(messages.length,2)
    const status=messages[1].email_status
    assert.equal(status.state,change==='other-ticket'?'sent':'recipient_changed')

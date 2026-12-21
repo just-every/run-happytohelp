@@ -41,7 +41,11 @@ export async function widgetFile(fixture){
  assert.doesNotMatch(JSON.stringify(exact),/unrelated|no bytes|object_key|https?:|event_key/)
  assert.ok(!JSON.stringify(exact).includes(file.id))
  assert.ok(!JSON.stringify(exact).includes(row.event_key))
- assert.equal((await app.ok('/api/conversations/'+id+'/messages',{token})).messages[0].customer_turn,undefined)
+ const customer=await app.ok('/api/conversations/'+id+'/messages',{token})
+ assert.equal(customer.messages[0].customer_turn,undefined)
+ assert.equal(customer.messages[0].author,undefined)
+ assert.equal(customer.original_requester,undefined)
+ assert.ok(!JSON.stringify(customer).includes(exact.ticket.original_requester.ref))
  await app.tick()
  assert.equal((await state(message.id)).state,'recorded')
  await app.scheduled()
@@ -172,7 +176,7 @@ export async function mergeErasure(fixture){
 
 // historical rows stay inert, a new customer turn on imported history appends once
 export async function importedHistory(fixture){
- const {app,visitor,submit,state,wire,messages,p}=fixture
+ const {app,visitor,submit,state,wire,messages,p,rpc}=fixture
  const v=await visitor(),id=v.id
  await app.db.batch([
   app.db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
@@ -183,6 +187,7 @@ export async function importedHistory(fixture){
  ])
  assert.equal(await state('old'),null)
  assert.deepEqual((await messages(id))[0].customer_turn,{origin:'imported'})
+ assert.deepEqual((await rpc(read,{id})).ticket.original_requester,{kind:'unknown'})
  const {message}=await submit(v,{localId:randomUUID(),expectedRevision:1,content:'New question'})
  assert.equal((await state(message.id)).event_type,reply)
  await app.scheduled()
@@ -245,8 +250,13 @@ export async function upgrade(){
   await applyMigrations(app.db,name=>name===migration)
   assert.deepEqual(await app.sql('SELECT * FROM messages ORDER BY revision'),before)
   assert.deepEqual(await app.sql('SELECT * FROM customer_turns'),[])
-  const {messages}=await app.ok('/api/conversations/ticket/messages',{token:tokens.owner})
+  await applyMigrations(app.db,name=>name>migration)
+  assert.deepEqual(await app.sql('SELECT * FROM messages ORDER BY revision'),before)
+  const {messages,original_requester}=await app.ok('/api/conversations/ticket/messages',{token:tokens.owner})
   assert.deepEqual(messages.map(m=>m.customer_turn),[{origin:'unknown'},{origin:'api_append'}])
+  assert.deepEqual(original_requester,{kind:'unknown'})
+  assert.deepEqual(messages.map(m=>m.author),[{kind:'unknown'},{kind:'unknown'}])
+  assert.deepEqual(await app.sql('SELECT * FROM ticket_contact_origins'),[])
   await app.db.batch([
    app.db.prepare("INSERT INTO api_conversations(conversation_id,project_id,credential_id,credential_name,source_product) VALUES('ticket',?,'machine','machine','orders')").bind(p),
    app.db.prepare(`INSERT INTO api_requests(project_id,source_product,key_digest,body_digest,claim,created_at,conversation_id,contact_id,status,response_json)

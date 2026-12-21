@@ -219,8 +219,8 @@ may copy erased material. Exclude dependent answers and later context
 whose independence you cannot establish.
 
 - `messages[0].revision` matches `needs_reply_message_revision` at listing
-  under stable data. The message's `actor_id` and `actor_role` record who wrote
-  it. The content is the stored text at read time. No edit history is implied.
+  under stable data. Use `author` for attribution. The content is the stored
+  text at read time. No edit history is implied.
 - `subject`, `channel`, `priority`, `status`, `assigned_to` and `requester_id`
   describe the ticket now. The requester may have changed. These identities
   do not establish historical ownership, billing responsibility or who would
@@ -229,6 +229,59 @@ whose independence you cannot establish.
   authorized reply. Reuse an old key only to retrieve the original operation.
   Listing and reading leave read receipts, contacts, drafts and notifications
   alone.
+
+## Who asked and who replied
+
+On either signed `happytohelp.conversations.read` result, compare
+`ticket.original_requester` with `messages[].author`. The operator transcript
+at `GET /api/conversations/{id}/messages` puts `original_requester` at the top
+level. Operator message buckets carry the same `author`. Customer sessions
+receive none of these fields.
+
+For example, two messages with identical text at revisions 1 and 2 can have
+different contact references. If the first reference matches the original
+requester, that contact wrote the first message. If the second reference
+appears again at revision 4, the same participant wrote that turn too. Use
+the message ID and revision to identify each turn. A reference identifies
+one recorded contact **within this ticket only**. Separate accounts for one
+person can have different references.
+
+| Recorded field | How to interpret it |
+| --- | --- |
+| `kind: contact` with `ref` | The opening requester or the contact recorded on that message. A mailbox merge preserves the old reference. A new message under the merged account can have a different one. |
+| `kind: staff` | The staff account in `actor_id` posted this turn. It may have used drafting assistance. |
+| `kind: sponsored` | Read `prepared_by` for the agent, sponsor and approvers. The native actor can be the sponsor. |
+| `kind: imported_staff` | The source recorded a staff actor. The historical ID conveys no native membership. |
+| `kind: ai` or `kind: system` | An assistant or system turn. |
+| `kind: unknown` | The record cannot safely establish this attribution. Leave it unresolved. |
+
+`requester_id` describes current access. The contact in `actor_id` can
+change during mailbox verification. Neither field proves who originally
+wrote a message. An imported requester may already have changed before
+export. A mailbox's sent copy alone cannot identify the staff writer.
+Erasure removes affected references even after reassignment. A delivery
+receipt, current profile, Reply-To or address change supplies no missing
+authorship. Check the existing reply approval for the actual audience.
+Attribution grants no access, approval, delivery or retry permission.
+
+### Adopting the change on a retained store
+
+Pause ingress, writers, agent jobs, consumers, schedules and delivery.
+Drain work and reconcile pending claims. Keep the serving Worker and its
+bindings and verify a coordinated backup of D1, R2 and Durable Objects.
+After migration 372, apply `373_ticket_contact_origins.sql` before the
+candidate Worker accepts writes. It creates no references for prior rows.
+Check a prior ticket for unknown contact evidence, then verify matching
+references for a new synthetic requester and first turn, different references
+for another participant, and unchanged audience holds before reopening.
+
+To undo, pause and drain again. The prior Worker can ignore the additive
+table while the triggers remain in place. For a full reversal restore the
+matching prior Worker, bindings and coordinated snapshot in isolation.
+Account for intervening writes and reapply privacy fences and erasures
+before reopening. Reconcile outstanding deliveries and approvals without
+replaying uncertain sends. Never reset the retained store or rebuild
+authorship from today's contacts.
 
 ## Inspect incoming customer turns
 
@@ -697,7 +750,10 @@ model or provider for this job.
 2. Call `happytohelp.drafts.context` with `{"wake_key":"<wake key>"}`. It returns the
    company name, the conversation's public turns and waiting question, and at most
    five saved replies, three published knowledge pages and three earlier team
-   answers, ranked by the words of the question. Autonomous reads can include
+   answers, ranked by the words of the question. Compare the conversation's
+   `original_requester` with each turn's `author` as above. Use `revision` and
+   `waiting: true` to locate the exact question even when text repeats.
+   Autonomous reads can include
    redacted earlier answers from other conversations the sponsor can see in the
    workspace. When company policy requires approval, the stored result and the
    result collected by the caller both contain `knowledge.earlier_answers: []`.

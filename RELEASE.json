@@ -20,6 +20,10 @@
     {
       "id": "372_publication_address_tracking.sql",
       "buyerSteps": "Keep delivery, schedules, consumers and writers paused after 371. Apply 372_publication_address_tracking.sql before starting the new Worker. Keep existing proofs and check pending work and all notice holds before resuming."
+    },
+    {
+      "id": "373_ticket_contact_origins.sql",
+      "buyerSteps": "Pause writers, ingress, delivery, schedules and agents. Verify a joint backup of D1, R2 and Durable Objects. Apply 373 after 372 before resuming with the candidate Worker. Check unknown prior history and a new ticket through the authorized read. For undo stop again and restore the matching prior Worker and snapshot together, reconciling later writes, erasures and delivery claims before reopening. See docs/AGENT-DOOR.md."
     }
   ]
 }

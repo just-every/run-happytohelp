@@ -11,14 +11,14 @@ const standardPolicy = {schema:'rer-agent-policy/1', catalogue:CATALOGUE, rules:
 
 export async function sponsorBindingFixture({document = standardPolicy, business = randomUUID(), sub = randomUUID(),
   outbound, issuer = 'https://business.example.test', origin = 'https://support.example.test',
-  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys, withTicket = true} = {}) {
+  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys, migrate = true, withTicket = true} = {}) {
   const setupToken = randomUUID(), password = randomUUID(), kid = randomUUID()
   const key = await webcrypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify'])
   const publicKeys = {[kid]:await webcrypto.subtle.exportKey('jwk', key.publicKey)}
   const sign = (typ, claims) => signJws(key.privateKey, kid, typ, claims)
   const context = {origin, business, signer:{issuer, installationId, kid, privateKey:key.privateKey},
     person:{email, sub}, agentId:randomUUID(), consent:randomUUID(), surface:{tools:[], specialist:'support agent'}}
-  const app = await startApp({origin, outbound, cf:{country:'AU'}, captureQueue:true, bindings:{
+  const app = await startApp({origin, outbound, migrate, cf:{country:'AU'}, captureQueue:true, bindings:{
     APP_ORIGIN:origin, H2H_SETUP_TOKEN:setupToken, H2H_SETUP_OWNER_EMAIL:email,
     RER_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_ISSUER:issuer, RER_OWNER_CLAIM_APP_ORIGIN:origin,
     RER_OWNER_CLAIM_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(policyKeys ?? publicKeys),

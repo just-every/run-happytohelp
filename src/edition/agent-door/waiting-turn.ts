@@ -1,10 +1,12 @@
-import {turnSql,withTurn} from '../../modules/conversations/turn-read'
+import {authorEvidence,originalRequesterSql} from '../../modules/conversations/author-read'
+import {operatorTurnSql,withTurn} from '../../modules/conversations/turn-read'
 import {publicFileSql} from '../../modules/conversations/public-files'
 import type {Env} from '../../platform/env'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {writableConversationSql} from '../../modules/conversation-actions/merge-read'
+import {livePortalContact} from '../../modules/portal/identity'
 import {realContactSql} from '../../modules/customers/no-requester'
 import {selectedTarget} from './local-credentials'
 import {actorFor,redacted} from './read'
@@ -13,8 +15,7 @@ import {actorFor,redacted} from './read'
 // conversation contact. Check the two privacy fences independently.
 const contactId=(column:'m.actor_id'|'c.requester_id')=>`SELECT ct.id FROM contacts ct
  WHERE ct.id=${column} AND ct.project_id=c.project_id AND ${realContactSql('ct')}
- AND coalesce(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1
- AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1`
+ AND ${livePortalContact()}`
 
 const humanTurn=`NOT EXISTS(SELECT 1 FROM inbound_emails ie WHERE ie.project_id=c.project_id
   AND ie.conversation_id=c.id AND ie.automatic=1 AND (ie.message_id=m.id OR ie.local_id=m.local_id))`
@@ -71,8 +72,8 @@ export const issueSql=`c.id,c.subject,c.revision,c.ticket_version,c.last_message
 export async function waitingTurnRead(env:Env,ctx:ToolContext,id:string,messageId:string,q=''){
  const actor=await actorFor(env,ctx)
  await selectedTarget(env,ctx,'conversations',id)
- const row=await env.DB.prepare(`SELECT ${issueSql},m.id message_id,m.content,m.revision message_revision,
-  m.actor_id,m.actor_role,m.created_at message_created_at,${turnSql} turn_json,
+ const row=await env.DB.prepare(`SELECT ${issueSql},${originalRequesterSql} requester_json,m.id message_id,m.content,m.revision message_revision,
+  CASE WHEN instr(m.actor_id,'@')=0 THEN m.actor_id END actor_id,m.actor_role,m.created_at message_created_at,${operatorTurnSql},
   (SELECT json_group_array(json_object('filename',substr(f.filename,1,255),'content_type',substr(f.content_type,1,128),'size',f.size) ORDER BY f.id)
    FROM media f WHERE f.project_id=m.project_id AND f.conversation_id=m.conversation_id AND f.message_id=m.id
     AND f.uploaded_by=m.actor_id AND ${publicFileSql}) files,
@@ -83,12 +84,12 @@ export async function waitingTurnRead(env:Env,ctx:ToolContext,id:string,messageI
   WHERE ${visibleTicketSql} AND c.id=? AND m.id=? AND m.id=(${waitingTurnSql})`)
   .bind(actor.projectId,q,actor.id,id,messageId).first()
  if(!row)throw new ToolRefusal('not_found')
- const {message_id,content,message_revision,actor_id,actor_role,message_created_at,tag_names,turn_json,files,...ticket}=row
+ const {message_id,content,message_revision,actor_id,actor_role,message_created_at,tag_names,requester_json,turn_json,author_json,files,...ticket}=row
  const attachments=JSON.parse(String(files)).map((file:{filename:string;content_type:string;size:number})=>({
   filename:/[\\/:@\x00-\x1f]|(?:token|password|secret|api[_-]?key)=/i.test(file.filename)?'attachment':file.filename,
   content_type:/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(file.content_type)?file.content_type:'application/octet-stream',
   size:file.size,
  }))
- return redacted({ticket:{...ticket,tag_names:JSON.parse(String(tag_names))},messages:[withTurn({turn_json,id:message_id,content,revision:message_revision,actor_id,actor_role,created_at:message_created_at})],
+ return redacted({ticket:{...ticket,original_requester:authorEvidence(requester_json),tag_names:JSON.parse(String(tag_names))},messages:[withTurn({turn_json,author_json,id:message_id,content,revision:message_revision,actor_id,actor_role,created_at:message_created_at})],
   attachments,activity:[],jobs:[]})
 }

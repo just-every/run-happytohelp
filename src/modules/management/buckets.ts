@@ -1,4 +1,4 @@
-import {turnSql,withTurn} from '../conversations/turn-read'
+import {operatorTurnSql,withTurn} from '../conversations/turn-read'
 import type {Env} from '../../platform/env'
 import {messagesData,iso,person} from './dashboard-data'
 import {trackedTranscripts} from './tracked-transcript'
@@ -14,7 +14,7 @@ export async function bucketsData(env:Env,conversation:any,bucketIds:string[]){
  const [data,tracked,ceilings]=await Promise.all([
   env.DB.batch<any>([
    env.DB.prepare('SELECT * FROM conversation_buckets WHERE conversation_id=? AND id IN (SELECT value FROM json_each(?))').bind(conversation.id,ids),
-   env.DB.prepare(`SELECT m.*,${turnSql} turn_json FROM messages m WHERE project_id=? AND conversation_id=? AND coalesce(bucket_id,conversation_id) IN (SELECT value FROM json_each(?)) ORDER BY revision`).bind(conversation.project_id,conversation.id,ids),
+   env.DB.prepare(`SELECT m.*,${operatorTurnSql} FROM messages m WHERE project_id=? AND conversation_id=? AND coalesce(bucket_id,conversation_id) IN (SELECT value FROM json_each(?)) ORDER BY revision`).bind(conversation.project_id,conversation.id,ids),
    ...(root?[
     env.DB.prepare(`SELECT n.*,coalesce((SELECT agent_name||' for '||sponsor_name FROM h2h_agent_operations op WHERE op.project_id=?2 AND json_extract(op.result_json,'$.note_id')=n.id),u.name) name FROM conversation_notes n JOIN users u ON u.id=n.user_id WHERE n.conversation_id=?1 UNION ALL SELECT id,conversation_id,user_id,content,created_at,name FROM api_notes WHERE conversation_id=?1 ORDER BY created_at`).bind(conversation.id,conversation.project_id)
    ]:[env.DB.prepare('SELECT * FROM conversation_notes WHERE 0')]),

@@ -134,7 +134,9 @@ export async function waitingQueueJourney(){
   const result=await call(read,exact)
   assert.deepEqual(result.data.result._meta['com.runeditrun/decision'].classes.map(c=>c.class).sort(),['sensitive','standard'])
   const turn=result.data.result.structuredContent
-  assert.deepEqual(turn.messages,[{customer_turn:{origin:'unknown'},id:message,revision:1,actor_id:author,actor_role:'contact',created_at:at,content:'Original issue 321-54-6789 password="[REDACTED]"'}])
+  assert.match(turn.ticket.original_requester.ref,/^[a-f0-9]{32}$/)
+  assert.deepEqual(turn.ticket.original_requester,transcript.ticket.original_requester)
+  assert.deepEqual(turn.messages,[{author:{kind:'contact',ref:turn.ticket.original_requester.ref},customer_turn:{origin:'unknown'},id:message,revision:1,actor_id:author,actor_role:'contact',created_at:at,content:'Original issue 321-54-6789 password="[REDACTED]"'}])
   assert.deepEqual(turn.ticket.tag_names,['Shipping'])
   assert.equal(turn.ticket.assigned_to,owner.userId)
   assert.equal(turn.ticket.requester_id,requester)

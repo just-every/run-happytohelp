@@ -37,9 +37,14 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  const contact=await env.DB.prepare('SELECT email,external_id FROM contacts WHERE project_id=? AND id=?').bind(projectId,contactId).first<{email:string|null;external_id:string|null}>()
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
  const operations=(await env.DB.prepare("SELECT id,project_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<OperationRef>()).results
+ // Approved reads may retain a participant's ticket-local reference even
+ // after a requester transfer. Match it before the final erasure batch.
+ const origins=await env.DB.prepare(`SELECT DISTINCT ref FROM ticket_contact_origins WHERE project_id=?1
+  AND contact_id IN (SELECT ?2 UNION ALL SELECT contact_id FROM mailbox_contact_aliases WHERE project_id=?1 AND canonical_id=?2)`)
+  .bind(projectId,contactId).all<{ref:string}>()
  const recipientRefs=await replyErasureContactRefs(env.DB,projectId,contactId)
  const wakes=await contactDraftWakes(env,projectId,contactId)
- const values=[...wakes.keys,contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
+ const values=[...origins.results.map(row=>row.ref),...wakes.keys,contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
   ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operationRefs(operations)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),

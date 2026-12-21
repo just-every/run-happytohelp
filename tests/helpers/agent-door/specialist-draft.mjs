@@ -110,6 +110,12 @@ export async function specialistDraftJourney() {
       const found = first.data.result.structuredContent
       assert.equal(found.conversation.question, question)
       assert.deepEqual(found.conversation.messages.map(item => item.from), ['customer'])
+      const [turn] = found.conversation.messages
+      assert.equal(turn.revision, 1)
+      assert.equal(turn.waiting, true)
+      assert.equal(turn.author.kind, 'contact')
+      assert.match(turn.author.ref, /^[a-f0-9]{32}$/)
+      assert.deepEqual(turn.author, found.conversation.original_requester)
       assert.equal(found.knowledge.articles[0].content, policy.before)
       assert.deepEqual(found.knowledge.saved_replies.map(item => item.title), ['Invoice copy'], 'internal-note replies are not offered')
       const answer = found.knowledge.earlier_answers.find(item => item.answer.includes('Billing history'))

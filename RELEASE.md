@@ -1,13 +1,13 @@
-# HappyToHelp 0.4.106
+# HappyToHelp 0.4.107
 
-Staff replies, scheduled answers and inquiry acknowledgments keep the audience recorded when the work was committed. Reassigning a requester can transfer access to earlier messages. It cannot redirect their email. A conflicting Reply-To from another ticket stops a staff send. Sponsored answers still use the eligible canonical address or an operator’s approved choice.
+Support can now compare the opening requester with the author of each public message, even after a mailbox merge or ticket reassignment. Use the message ID and revision to distinguish identical turns. Contact references work within one ticket. Missing or erased evidence reads as unknown.
 
-Check the ticket for accepted copies, stopped mail or an unknown result before following up. A provider’s acceptance does not prove delivery. The status can compare the primary copy with today’s preference without showing a private address.
+Use the signed ticket read or operator transcript. Customer views gain no author references. Requester access can transfer, while existing audience checks, approvals and Stop still govern replies.
 
-### Upgrading from 0.4.105
+### Upgrading from 0.4.106
 
-Pause ingress, writers, agents, schedules, consumers and delivery. Drain active work, record the serving Worker and bindings and reconcile pending claims. Back up D1, R2 and Durable Objects together. After 370, apply 371_notification_publications.sql and then 372_publication_address_tracking.sql before starting the new Worker and consumers. Keep grants, drafts, holds, erasure records and delivery history. Check owner access, scoped reads, pending schedules and notice controls before resuming. Leave reporting off without independent permission.
+Pause ingress, writers, agents, schedules, consumers and delivery. Drain requests, record the serving Worker and bindings and reconcile pending claims. Verify a joint backup of D1, R2 and Durable Objects. Apply `373_ticket_contact_origins.sql` once after 372. Start 0.4.107 in isolation. Check scoped reads, unknown older contact history, new turns on a synthetic store, erasure, Stop and audience holds before resuming. No backfill.
 
-### Returning to 0.4.105
+### Returning to 0.4.106
 
-Pause and drain again. Reconcile attempts against existing receipts and preserve uncertainty on missing responses. Follow [retained-store undo](docs/email.md#upgrade-and-retained-store-undo-for-migrations-371-and-372). Retain 370, 371 and 372 along with the migration ledger and current stores. Restore the recorded 0.4.105 Worker and bindings for isolated reads only. Keep writers, agents, job processing and mail paused until a guarded Worker is back. Never replay submissions, approvals, jobs or provider requests.
+Pause and drain again. Keep the current stores, migration ledger and 373. Restore the recorded 0.4.106 Worker and bindings for isolated reads only. Its reads lack the new attribution and privacy checks. The database triggers still record new origins and remove erased ones if writes occur. Keep writers, agents, consumers, schedules and delivery paused until 0.4.107 or a corrected release returns. Reconcile claims and receipts, leave uncertain outcomes unknown and never replay work. See [retained-store instructions](docs/AGENT-DOOR.md#adopting-the-change-on-a-retained-store).

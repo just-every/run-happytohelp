@@ -272,18 +272,26 @@ Pause ingress, writers, agent jobs, consumers, schedules and delivery.
 Drain work and reconcile pending claims. Keep the serving Worker and its
 bindings and verify a coordinated backup of D1, R2 and Durable Objects.
 After migration 372, apply `373_ticket_contact_origins.sql` before the
-candidate Worker accepts writes. It creates no references for prior rows.
+0.4.107 Worker accepts writes. It creates no references for prior rows.
 Check a prior ticket for unknown contact evidence, then verify matching
-references for a new synthetic requester and first turn, different references
+references on an isolated test store for a new synthetic requester and first turn, different references
 for another participant, and unchanged audience holds before reopening.
 
-To undo, pause and drain again. The prior Worker can ignore the additive
-table while the triggers remain in place. For a full reversal restore the
-matching prior Worker, bindings and coordinated snapshot in isolation.
-Account for intervening writes and reapply privacy fences and erasures
-before reopening. Reconcile outstanding deliveries and approvals without
-replaying uncertain sends. Never reset the retained store or rebuild
-authorship from today's contacts.
+For same-store undo, pause and drain again. Keep D1, R2, Durable Objects,
+migration 373 and its ledger entry intact. Restore the recorded 0.4.106
+Worker and bindings for isolated operator reads only. Keep external access,
+agents, writers, consumers, schedules and delivery paused. The old Worker
+lacks the new attribution and privacy checks. Its database still runs the
+373 triggers on inserts and erasures. A write could record new references
+or delete existing ones, and the old erasure path cannot clean up all
+stored agent results containing references.
+
+Before reopening, restore 0.4.107 or a corrected Worker. Reconcile any
+intervening changes, erasures, approvals, pending claims and receipts.
+Verify access, attribution, Stop and audience holds again. Keep missing
+outcomes unknown. Never replay jobs, submissions, approvals or provider
+requests. Do not restore an older snapshot over current data, rerun 373
+or backfill from current contacts.
 
 ## Inspect incoming customer turns
 

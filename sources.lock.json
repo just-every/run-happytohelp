@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "6e20d3d0d31fd03fbdfd92295ceb84a7a483a6cf085b365b21b0a80b7bb0dd9a",
+      "sha256": "2a043f361dd6ce7fe017a223217c4dd391aa631d103196da0b5c4356df7d2be0",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a17bc4f455a2281851e209027397d76fbe8b3b0c3bfd26bc430498d84843d9f3",
+      "sha256": "8495018d1d23ce430880e93e9b07ca1aba587a95bedc53f245c14495b15426c5",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -3073,7 +3073,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "610a2b2ef3ca41c589a70169b32698e17d8bba1fb3d335b5b5a22af9f785bb2a",
+      "sha256": "fd7b53e2246a5e9be602641396c6759ba1da29fbb916dc26340dc202d9d38c33",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3161,11 +3161,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d219914af71f909351e312ba9f0c92208415a81d384bcd32a7ad710633a0d7fe",
+      "sha256": "814a3b140aaaf3774c12af15899c6ca58e3155ea8f6569b83c1c8d61a85f343a",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "58a79610c597565d8958038740232a8430bf2ae0641f89071472f35fb8c9d04f",
+      "sha256": "03417f4d2dff9ce702963415bee1bd8feb58a26f1b9b8094ad2ba3d6137acf4d",
       "executable": false
     },
     "rer-project.json": {
@@ -4529,7 +4529,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "75878552d4e660d82c4ec5321830fbb90fd96dd6c9cb9ddcbf7471ef5ce91dbd",
+      "sha256": "7b49fcf134ac1c9654a1546e5833a0144fd2ca8e535a1389f6377e98eb0e9155",
       "executable": false
     },
     "size-check.json": {
@@ -18173,7 +18173,7 @@
       "executable": false
     },
     "tests/helpers/erasure/outcomes.mjs": {
-      "sha256": "171ac76c7277049fc0ba40801b9e7e3fbd18c6e222c37dd9193368861967fb97",
+      "sha256": "7d8bc9cbbdc75d7118ecfbbfc152124127af35e83bcf1baf8ecb662987a7cfe9",
       "executable": false
     },
     "tests/helpers/escalations/edge.mjs": {
@@ -19269,7 +19269,7 @@
       "executable": false
     },
     "tests/journeys/customer-turns.mjs": {
-      "sha256": "2cd0bd8c290f6585489bb4474ab152a7b3dd7677453fd57ff932a82d4b0306e4",
+      "sha256": "e17e62651f66b879661923c85e586de6ae7d819781d1c80fff21dae2f286c282",
       "executable": false
     },
     "tests/journeys/customers.mjs": {

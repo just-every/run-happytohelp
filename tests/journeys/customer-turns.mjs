@@ -4,8 +4,9 @@ import {installation} from '../helpers/agent-door/turn-fixture.mjs'
 import {upgrade,widgetFile,apiReply,reviewedMail,mergeErasure,importedHistory,portalForm} from '../helpers/agent-door/turn-admission.mjs'
 import {retryDelivery,relayRefusals,controls} from '../helpers/agent-door/turn-delivery.mjs'
 
-test('customer turns at native admission, scoped reads, duplicate and erasure',async()=>{
+test('customer turns at native admission, scoped authors across merge and reassignment, duplicate and erasure',async()=>{
  await upgrade()
+ await installation(turnAuthors,name=>name<'373_ticket_contact_origins.sql')
  await installation(widgetFile)
  await installation(apiReply)
  await installation(reviewedMail)
@@ -19,5 +20,3 @@ test('customer turn relay across outage, response loss, restart, refusals, Stop 
  await installation(relayRefusals)
  await installation(controls)
 })
-
-test('public authors survive mailbox verification and reassignment under scoped reads',()=>installation(turnAuthors,name=>name<'373_ticket_contact_origins.sql'))

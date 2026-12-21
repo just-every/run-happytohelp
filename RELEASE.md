@@ -1,13 +1,17 @@
-# HappyToHelp 0.4.107
+# HappyToHelp 0.4.108
 
-Support can now compare the opening requester with the author of each public message, even after a mailbox merge or ticket reassignment. Use the message ID and revision to distinguish identical turns. Contact references work within one ticket. Missing or erased evidence reads as unknown.
+Support can find published replies whose email stopped after a requester change, even when nobody wrote back. List tickets with `mail_stopped: requester_changed`, then pass a listed message ID as `stopped_message_id` to read that reply, even outside the latest 1,000 turns.
 
-Use the signed ticket read or operator transcript. Customer views gain no author references. Requester access can transfer, while existing audience checks, approvals and Stop still govern replies.
+Check `email_status.requester_copy` for the requester at publication. It separates who was included, provider acceptance, the latest delivery report and current portal access. A requester’s copy may have reached the provider before a later copy stopped. If the acknowledgement was lost, acceptance stays unknown. Check with the provider and never resend to find out. The operator transcript also shows exceptions under the reply’s mail status.
 
-### Upgrading from 0.4.106
+### Upgrading from 0.4.107
 
-Pause ingress, writers, agents, schedules, consumers and delivery. Drain requests, record the serving Worker and bindings and reconcile pending claims. Verify a joint backup of D1, R2 and Durable Objects. Apply `373_ticket_contact_origins.sql` once after 372. Start 0.4.107 in isolation. Check scoped reads, unknown older contact history, new turns on a synthetic store, erasure, Stop and audience holds before resuming. No backfill.
+Pause and drain writers, agents, schedules, consumers and delivery. Record the serving Worker and bindings and back up D1, R2 and Durable Objects together. Keep the current stores, grants, drafts, holds and erasure records. Leave migration 373 applied. No migration or backfill is needed. Older replies without a recorded publication have an unknown requester copy.
 
-### Returning to 0.4.106
+Refresh tool discovery with `tools/list`. Check scoped reads, Stop and the waiting queue before resuming. See [Find stopped replies](docs/AGENT-DOOR.md#find-replies-whose-email-stopped-after-a-requester-change). A stopped reply gives no permission to send, reopen or retry.
 
-Pause and drain again. Keep the current stores, migration ledger and 373. Restore the recorded 0.4.106 Worker and bindings for isolated reads only. Its reads lack the new attribution and privacy checks. The database triggers still record new origins and remove erased ones if writes occur. Keep writers, agents, consumers, schedules and delivery paused until 0.4.107 or a corrected release returns. Reconcile claims and receipts, leave uncertain outcomes unknown and never replay work. See [retained-store instructions](docs/AGENT-DOOR.md#adopting-the-change-on-a-retained-store).
+### Returning to 0.4.107
+
+Pause and drain again. Restore the recorded 0.4.107 Worker and bindings over the same stores and refresh tool discovery. Keep 373 and its ledger entry. Never replay jobs, approvals or provider requests.
+
+0.4.107 silently ignores `mail_stopped` and `stopped_message_id` and returns the ordinary list or the whole transcript. Treat a row without `stopped_replies` or a message without `mail_stopped` as unfiltered. Discard filtered cursors on `queue_restart_required`. The older Worker omits `requester_copy`. Keep uncertain outcomes unknown.

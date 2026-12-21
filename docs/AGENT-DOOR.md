@@ -342,7 +342,7 @@ repair reporting.
 
 ### Upgrade and retained-store undo
 
-For 0.4.106, follow [migration 371 and retained-store undo](email.md#upgrade-and-retained-store-undo-for-migration-371).
+For 0.4.106, follow [migrations 371 and 372 and retained-store undo](email.md#upgrade-and-retained-store-undo-for-migrations-371-and-372).
 The steps below cover the earlier 0.4.104 to 0.4.105 transition and the SQL
 for retiring pending reports before an undo.
 

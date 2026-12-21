@@ -9,6 +9,7 @@
     "migrations/0007_conversation_history.sql",
     "migrations/370_customer_turns.sql",
     "migrations/371_notification_publications.sql",
+    "migrations/372_publication_address_tracking.sql",
     "tests/helpers/email/notification-publications.mjs",
     "tests/journeys/customer-turns.mjs",
     "tests/journeys/runtime.mjs"

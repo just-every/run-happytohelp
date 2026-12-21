@@ -26,7 +26,7 @@ export async function publicationUpgrade(){
   }
   const claims=()=>app.sql("SELECT * FROM email_deliveries WHERE intent_hash='original' ORDER BY id")
   const before=await claims()
-  await applyMigrations(db,name=>name===migration)
+  await applyMigrations(db,name=>name>=migration)
   await app.configure({})
   await app.scheduled();await app.scheduled()
   const {data}=await app.ok('/api/dashboard/projects/'+p+'/conversations/ticket/buckets/ticket',{token:tokens.owner})

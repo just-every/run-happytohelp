@@ -42,13 +42,15 @@ reply to discover a recipient. Reconcile an uncertain request with the provider
 before taking any further action. A retry of the original command does not
 authorize another send.
 
-### Upgrade and retained-store undo for migration 371
+### Upgrade and retained-store undo for migrations 371 and 372
 
 Pause ingress, writers, agents, consumers, schedules and outbound mail. Drain work
 already in flight and inventory holds, open schedules and unresolved claims.
 Save the serving Worker and bindings and take a consistent backup of D1, R2
-and Durable Objects. Apply `371_notification_publications.sql` after 370 before
-starting the new Worker and consumers. Keep grants, drafts, erasure records,
+and Durable Objects. After 370, apply `371_notification_publications.sql` and
+then `372_publication_address_tracking.sql` before starting the new Worker and
+consumers. Tracking starts with a recorded audience. Importing a contact alone
+creates no authority to send. Keep grants, drafts, erasure records,
 existing claims and notice holds. Leave turn reporting off without independent
 permission. Check the native owner’s access and all three hold revisions. No older destination
 is backfilled. Review stopped legacy work individually. Check scoped reads,
@@ -58,7 +60,7 @@ retain delivery history but cannot authorize sending from old publications.
 For undo, pause and drain again. Reconcile outstanding attempts with existing
 receipts. Keep unknown outcomes unresolved. Use the [report retirement
 SQL](AGENT-DOOR.md#upgrade-and-retained-store-undo) and verify zero pending
-report retries. Retain 370, 371, the migration ledger and current stores. Restore
+report retries. Retain 370, 371 and 372 along with the migration ledger and current stores. Restore
 the previous Worker and matching bindings for scoped reads, then verify
 history, holds and claims. The older Worker does not enforce these audience
 checks. Keep writers, agents, delivery and job processing paused until a guarded

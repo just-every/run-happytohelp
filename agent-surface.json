@@ -531,7 +531,7 @@
             "enum": [
               "requester_changed"
             ],
-            "description": "requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about portal access, reading, other copies or whether the customer still needs an answer. Combine with needs_reply to require both."
+            "description": "requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about reading or whether the customer still needs an answer. Read each reply exactly for its email_status.requester_copy. Combine with needs_reply to require both."
           },
           "limit": {
             "type": "integer",
@@ -819,7 +819,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "From stopped_replies in conversations.list with mail_stopped. Read only that published reply in messages[0], with content, revision, author, email_status and mail_stopped, even outside the latest 1,000 turns, plus a ticket summary with the current requester. No files, activity or jobs. not_found once it is erased, hidden or no longer qualifies."
+            "description": "From stopped_replies in conversations.list with mail_stopped. Read only that published reply in messages[0], with content, revision, author, email_status (including requester_copy for the requester it was published for) and mail_stopped, even outside the latest 1,000 turns, plus a ticket summary with the current requester. No files, activity or jobs. not_found once it is erased, hidden or no longer qualifies."
           }
         },
         "required": [

@@ -8,7 +8,7 @@ const timestamp={type:'integer',description:'Unix milliseconds.'}
 const q={type:'string',maxLength:200,description:'Literal ticket subject substring, using SQLite lower-case matching.'}
 export const listInput={
  q,needs_reply:{type:'boolean',description:'Only New or Open tickets whose latest public turn is an unanswered customer message.'},
- mail_stopped:{type:'string',enum:[...mailStopFilters],description:'requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about portal access, reading, other copies or whether the customer still needs an answer. Combine with needs_reply to require both.'},
+ mail_stopped:{type:'string',enum:[...mailStopFilters],description:'requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about reading or whether the customer still needs an answer. Read each reply exactly for its email_status.requester_copy. Combine with needs_reply to require both.'},
  limit:{type:'integer',minimum:1,maximum:100,description:'Page size, default 100.'},
  cursor:{type:'string',minLength:1,maxLength:128,description:'Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor.'},
 }
@@ -36,5 +36,5 @@ export const readInput={
  id:targetId,
  needs_reply_message_id:{...targetId,description:'From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, author, actor_id and actor_role, even outside the latest 1,000 turns. Includes customer_turn provenance and reporting state, a ticket summary and only public file metadata for this turn. No file access, activity or jobs. Refresh list on not_found.'},
  q:{...q,description:'Optional subject filter to recheck with needs_reply_message_id.'},
- stopped_message_id:{...targetId,description:'From stopped_replies in conversations.list with mail_stopped. Read only that published reply in messages[0], with content, revision, author, email_status and mail_stopped, even outside the latest 1,000 turns, plus a ticket summary with the current requester. No files, activity or jobs. not_found once it is erased, hidden or no longer qualifies.'},
+ stopped_message_id:{...targetId,description:'From stopped_replies in conversations.list with mail_stopped. Read only that published reply in messages[0], with content, revision, author, email_status (including requester_copy for the requester it was published for) and mail_stopped, even outside the latest 1,000 turns, plus a ticket summary with the current requester. No files, activity or jobs. not_found once it is erased, hidden or no longer qualifies.'},
 }

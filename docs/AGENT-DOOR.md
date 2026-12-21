@@ -282,23 +282,47 @@ revision, author, `email_status` as in the transcript and
 `mail_stopped` with the same two times, even outside the latest 1,000 turns.
 The ticket summary shows the current requester. There are no files, activity
 or jobs. A reply that is erased, hidden or no longer qualifies returns
-`not_found`.
+`not_found`. An older release ignores both arguments: it returns the ordinary
+list and the whole transcript. A row without `stopped_replies`, or a message
+without `mail_stopped`, was not filtered.
+
+`email_status.requester_copy` on that read says what happened to the
+requester the reply was published for, with each fact kept separate. Typical
+stopped replies read:
+
+- `unknown` with `reason` `stopped` and `accepted: false`: the mail stopped
+  before any recipient was chosen, so nobody got a copy of this reply.
+- `excluded` with `reason` `opted_out`: their notices were off, so no copy
+  was ever addressed to them.
+- `included` with `copy.state` `sent` and `accepted: true` (and
+  `copy.delivery` with delivery webhooks): their own copy went out before the
+  change, and only later copies stopped.
+- `included` with `copy.state` `uncertain` and no `accepted`: their copy's
+  acceptance is unknown, for example after a lost acknowledgement. Check with
+  the provider. Never resend to find out.
+
+`current_requester` is normally `false` here. `ref` is the ticket-local
+reference of their own turns. `transcript_access` says only whether they can
+read this ticket in the customer portal now.
 
 This is historical mail evidence only:
 
 - It never permits sending, reopening, retargeting or retrying. A new answer
   goes through an ordinary reply with its own approval and audience.
-- It does not show that anybody lacked access, left the reply unread or got no
-  earlier mail, or that the customer still needs an answer. The new requester
-  may read the reply in the portal or widget, and other copies may have been
-  accepted earlier. Check `email_status` and the transcript.
+- It does not show that anybody lacked access in the past, left the reply
+  unread or got no earlier mail, or that the customer still needs an answer.
+  The new requester may read the reply in the portal or widget, and earlier
+  replies may have reached the former requester. Check each reply's
+  `email_status.requester_copy` in the transcript.
 - Coverage: published staff and sponsored replies with a recorded publication,
   a stopped claim, and a ticket history change away from that publication's
   requester before the stop. Not listed: replies from before publications were
   recorded, scheduled replies, stops for another reason (a Reply-To learned on
   another ticket, participants, authorization or Stop), and any evidence a
   requester's erasure removed. A missing row is not proof that mail went out.
-- No addresses or former requester identities are returned.
+- No addresses or contact IDs are returned. The former requester appears only
+  as the ticket-local `requester_copy.ref`, which disappears when they are
+  erased.
 
 ## Who asked and who replied
 

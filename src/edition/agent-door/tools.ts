@@ -66,7 +66,7 @@ export function happyTools(env:Env):ToolDefinition[]{
  const tools:ToolDefinition[]=[
   read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
    schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a)),
-  read('conversations.read','Read a support transcript or the exact waiting turn',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
+  read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    if(a.stopped_message_id!==undefined){
     if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw new ToolRefusal('invalid_arguments')
     return stoppedReplyRead(env,c,a.id,a.stopped_message_id)

@@ -1593,7 +1593,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "156bacc0cfee9da039ce3624f072a38881247e9a80914059be1a3d22987ec90d",
+      "sha256": "fd6a698fd5804022b429d6dcf43e3c5e6d675bc12c9790b63ec78d55b66148ff",
       "executable": false
     },
     "agent-contracts.json": {
@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "6edcd164044315fa8ee9b2519dd865cd94a643709ec2f74114ed38fff26b2bcc",
+      "sha256": "a79d2f6a0c64c956afe93289dfae8ebcfa6c31a4e789b0994e4b16c3c9cb185d",
       "executable": false
     },
     "AGENTS.md": {
@@ -1621,7 +1621,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "59fefb382452620036e306b920f8960a0f9f2564efd448b6aec44af066609679",
+      "sha256": "7e41e329eddbe6b5988c6af6e757c232b438bcdbe06cd087343c8964ff8b9afa",
       "executable": false
     },
     "DEMO.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "f7508d16b9b2d426756d422879ddc39f53b244a2d62e5ae57d4ec2fd72352e04",
+      "sha256": "11001a8c99998adf7086e4105bf72ff0241c98b6f9d99a426ebc490b3f8c7128",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -4717,7 +4717,7 @@
       "executable": false
     },
     "src/edition/agent-door/conversation-schema.ts": {
-      "sha256": "c01103b4ccd2c54119e154f9286fd2a78d08b1cff9272031c05b6ba78303dad6",
+      "sha256": "cc937eae7dc6b0b419c962c8c0c51db51a61d90e5d9486dcecca71312b1d3ec2",
       "executable": false
     },
     "src/edition/agent-door/customer-kinds.ts": {
@@ -4929,7 +4929,7 @@
       "executable": false
     },
     "src/edition/agent-door/tools.ts": {
-      "sha256": "c6b7191667af9a0c3c1d562f24b98e8d16afb5415163a1380479bddd67de8185",
+      "sha256": "e66a9444e5e3b96614b7448ae5841387ff787422d9814dd96796ada1f8530849",
       "executable": false
     },
     "src/edition/agent-door/trust.ts": {
@@ -17681,7 +17681,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/stopped-mail.mjs": {
-      "sha256": "4439cf4e8b7db51bd0f2a843eeb02c767849740a885a9f3e314b48eca79d1808",
+      "sha256": "653ac2905f18f6c48cbbfc58478885636a88d18cb75bdb4b7b8fb7fa99ec18d1",
       "executable": false
     },
     "tests/helpers/agent-door/support-phase-fixtures.mjs": {

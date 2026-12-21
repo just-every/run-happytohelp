@@ -37,20 +37,16 @@ export const requesterStops=(select:string)=>`(WITH stopped AS MATERIALIZED (
  FROM stopped s WHERE s.stopped_at IS NOT NULL
 ) ${select})`
 
-const listed=`SELECT json_object('id',id,'revision',revision,'created_at',created_at,'stopped_at',stopped_at,'requester_changed_at',requester_changed_at) item
- FROM evidence WHERE requester_changed_at IS NOT NULL ORDER BY revision DESC,id DESC LIMIT ${stoppedReplyLimit}`
-// Page rows carry the newest replies and a count. The frontier digest binds
-// every listed reply, so a stop that lands behind a cursor restarts the scan.
+const listed=(before?:number)=>`SELECT json_object('id',id,'revision',revision,'created_at',created_at,'stopped_at',stopped_at,'requester_changed_at',requester_changed_at) item
+ FROM evidence WHERE requester_changed_at IS NOT NULL${before===undefined?'':` AND revision<${Math.trunc(before)}`} ORDER BY revision DESC LIMIT ${stoppedReplyLimit+1}`
+// Page rows carry the newest replies, or those below a continuation's
+// revision, and a count of all. The frontier digest binds every listed reply,
+// so a stop that lands behind a queue cursor restarts the scan.
 export const stopFilterSql=`AND EXISTS${requesterStops('SELECT 1 FROM evidence WHERE requester_changed_at IS NOT NULL')}`
 export const stopFrontierSql=`${requesterStops(`SELECT group_concat(id||':'||revision,' ') FROM (SELECT id,revision FROM evidence
  WHERE requester_changed_at IS NOT NULL ORDER BY revision,id)`)} stops`
-export const stopPageSql=`${requesterStops(`SELECT json_object('count',(SELECT count(*) FROM evidence WHERE requester_changed_at IS NOT NULL),
- 'items',(SELECT json_group_array(json(item)) FROM (${listed})))`)} stopped_json`
-
-export function stoppedReplies(value:string){
- const {count,items}=JSON.parse(value) as {count:number;items:{id:string;revision:number;created_at:number;stopped_at:number;requester_changed_at:number}[]}
- return {stopped_reply_count:count,stopped_replies:items.map(({id,revision,...times})=>({message_id:id,message_revision:revision,...times}))}
-}
+export const stopPageSql=(before?:number)=>`${requesterStops(`SELECT json_object('count',(SELECT count(*) FROM evidence WHERE requester_changed_at IS NOT NULL),
+ 'items',(SELECT json_group_array(json(item)) FROM (${listed(before)})))`)} stopped_json`
 
 // Read one listed reply exactly. Its public text and current mail status are
 // what the transcript shows for it; nothing here authorizes another send.

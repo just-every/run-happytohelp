@@ -8,11 +8,12 @@ export const restart=():never=>{throw new ToolRefusal('queue_restart_required','
 
 // Authenticate the offset before it can control database work. This protects
 // scan cost only. Every call still needs its own live grant and visibility.
-async function signature(env:Env,scope:unknown,offset:number,digest:string){
+export async function cursorSignature(env:Env,parts:unknown[]){
  const secret=env.INTEGRATION_ENCRYPTION_KEY
  if(typeof secret!=='string'||secret.length<32)throw new ToolRefusal('queue_unavailable','Check the installation integration key.')
- return hmac(new TextEncoder().encode(secret),JSON.stringify(['support-queue/v1',scope,offset,digest]))
+ return hmac(new TextEncoder().encode(secret),JSON.stringify(parts))
 }
+const signature=(env:Env,scope:unknown,offset:number,digest:string)=>cursorSignature(env,['support-queue/v1',scope,offset,digest])
 export async function position(env:Env,scope:unknown,limit:number,cursor?:string){
  if(cursor===undefined)return {offset:0}
  const match=/^v1\.([1-9]\d{0,14})\.([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(cursor)

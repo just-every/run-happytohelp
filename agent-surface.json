@@ -544,6 +544,12 @@
             "minLength": 1,
             "maxLength": 128,
             "description": "Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor."
+          },
+          "stopped_replies_cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "From a row's stopped_replies_cursor, with mail_stopped and nothing else. Returns only that ticket's row, with its next older stopped_replies, the current stopped_reply_count and the next stopped_replies_cursor, null at the last. Replies newer than the first page are not repeated: list again to see them. Needs current access to the ticket. not_found once the ticket is hidden or no longer qualifies. On queue_restart_required list again."
           }
         },
         "required": [],
@@ -659,7 +665,7 @@
                 "stopped_replies": {
                   "type": "array",
                   "maxItems": 20,
-                  "description": "Only with mail_stopped. Newest affected replies first. Pass message_id as stopped_message_id with id to happytohelp.conversations.read for that exact reply.",
+                  "description": "Only with mail_stopped. Newest affected replies first, at most 20 per page. Pass message_id as stopped_message_id with id to happytohelp.conversations.read for that exact reply.",
                   "items": {
                     "type": "object",
                     "properties": {
@@ -696,7 +702,15 @@
                 },
                 "stopped_reply_count": {
                   "type": "integer",
-                  "description": "Only with mail_stopped. All affected replies on this ticket; read the transcript for any beyond stopped_replies."
+                  "description": "Only with mail_stopped. All affected replies on this ticket now."
+                },
+                "stopped_replies_cursor": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 512,
+                  "description": "Only with mail_stopped. Pass as stopped_replies_cursor with mail_stopped for this ticket's next older stopped replies. Null when none remain."
                 }
               },
               "required": [

@@ -267,13 +267,27 @@ The existing list scope, cursor rules and visibility apply. Add `q`, `limit`
 and `cursor` as for the waiting queue. `needs_reply` keeps its meaning. With
 both filters, a ticket must match both. Rows of every status are included.
 
-Each row adds `stopped_replies`, newest first, at most 20, and
-`stopped_reply_count` for all of them. Each entry gives `message_id`,
-`message_revision`, `created_at`, `stopped_at` (the first stopped claim) and
-`requester_changed_at` (the first recorded change away from the requester at
-publication, between the reply and that stop). Times are Unix milliseconds.
-A stop that lands behind your cursor restarts the walk with
+Each row adds `stopped_replies`, newest first, at most 20,
+`stopped_reply_count` for all of them and `stopped_replies_cursor`. Each entry
+gives `message_id`, `message_revision`, `created_at`, `stopped_at` (the first
+stopped claim) and `requester_changed_at` (the first recorded change away from
+the requester at publication, between the reply and that stop). Times are Unix
+milliseconds. A stop that lands behind your cursor restarts the walk with
 `queue_restart_required`.
+
+When a ticket has more than 20, `stopped_replies_cursor` is a string. Call
+`happytohelp.conversations.list` with
+`{"mail_stopped":"requester_changed","stopped_replies_cursor":"…"}` and no other
+argument. The result has only that ticket's row, with its next older replies,
+the current count and the next cursor, and `next_cursor` null. Repeat until
+`stopped_replies_cursor` is null. Together the pages hold every reply that
+qualified when you started, each once, in message revision order, even when
+they share times. A reply that stops after you started is newer than your
+first page: list again to see it, and compare `stopped_reply_count`. One that
+no longer qualifies, for example after an erasure, drops out. Each call needs
+current access. A hidden ticket, or one with no qualifying reply left, returns
+`not_found`. A cursor from another caller, filter or ticket returns
+`queue_restart_required`; list again.
 
 Read one reply exactly with
 `{"id":"T001","stopped_message_id":"T001-reply"}` on
@@ -282,9 +296,15 @@ revision, author, `email_status` as in the transcript and
 `mail_stopped` with the same two times, even outside the latest 1,000 turns.
 The ticket summary shows the current requester. There are no files, activity
 or jobs. A reply that is erased, hidden or no longer qualifies returns
-`not_found`. An older release ignores both arguments: it returns the ordinary
-list and the whole transcript. A row without `stopped_replies`, or a message
-without `mail_stopped`, was not filtered.
+`not_found`.
+
+0.4.108 ignores `stopped_replies_cursor` and returns the ordinary filtered
+first page. Its rows have no `stopped_replies_cursor`, so beyond the newest 20
+only the latest 1,000 turns of the transcript are reachable there. A
+`stopped_message_id` you already hold reads the same on 0.4.108. 0.4.107 and
+earlier ignore `mail_stopped` and `stopped_message_id` too: they return the
+ordinary list and the whole transcript. A row without `stopped_replies`, or a
+message without `mail_stopped`, was not filtered.
 
 `email_status.requester_copy` on that read says what happened to the
 requester the reply was published for, with each fact kept separate. Typical

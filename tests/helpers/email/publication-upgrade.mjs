@@ -33,10 +33,15 @@ export async function publicationUpgrade(){
   const status=id=>data.messages.find(m=>m.id===id).email_status
   assert.equal(status('unclaimed').state,'recipient_unverified')
   assert.ok(status('unclaimed').detail)
+  // No publication recorded the requester, so a current requester cannot supply one.
+  const {detail,...unclaimed}=status('unclaimed').requester_copy
+  assert.ok(detail)
+  assert.deepEqual(unclaimed,{audience:'unknown',reason:'not_recorded',accepted:false})
   for(const id of ['sent','uncertain']){
    assert.equal(status(id).state,id)
    assert.equal(status(id).primary,undefined)
    assert.equal(status(id).requester_rule,undefined)
+   assert.deepEqual([status(id).requester_copy.audience,status(id).requester_copy.reason,'accepted' in status(id).requester_copy],['unknown','not_recorded',false])
    assert.doesNotMatch(JSON.stringify(status(id)),/@/)
   }
   assert.deepEqual(await claims(),before)

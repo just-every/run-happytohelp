@@ -1,6 +1,13 @@
 import type {Env} from '../../platform/env'
 import {recordedMessageMail,agentMessageMailSql} from '../../modules/integrations/message-mail-status'
 
+const flag={type:'boolean'}
+export const requesterCopySchema={type:'object',description:'The requester recorded when this answer was committed and their own copy.',properties:{
+ audience:{enum:['included','excluded','unknown']},reason:{type:'string'},
+ copy:{type:'object',properties:{state:{type:'string'},primary:flag,route:{type:'string'},delivery:{enum:['delivered','bounced']}},required:['state','primary'],additionalProperties:false},
+ accepted:flag,current_requester:flag,ref:{type:'string'},transcript_access:flag,detail:{type:'string'},
+},required:['audience','detail'],additionalProperties:false}
+
 export function replyMailStatus(value:string|null){
  const status=recordedMessageMail(value)??{state:'not_recorded'}
  switch(status.state){

@@ -9,7 +9,7 @@ import {businessReplyChannel,messageNotificationRecipients,notificationRecipient
 import {notificationContactsSql} from '../../modules/integrations/notification-contacts'
 import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
-import {committedReplyMailStatus} from './reply-mail-status'
+import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
@@ -55,7 +55,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    },delivery:{
    type:'object',properties:{state:{enum:['delivered','bounced','partial']},updatedAt:{type:'integer'},delivered:{type:'integer'},bounced:{type:'integer'},unconfirmed:{type:'integer'}},
    required:['state','updatedAt','delivered','bounced','unconfirmed'],additionalProperties:false,
-  }},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
+  },requester_copy:requesterCopySchema},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
   target,
   async prepare(actor,args){
    const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]

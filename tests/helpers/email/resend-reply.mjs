@@ -61,10 +61,13 @@ export async function resendReplyJourney(){
   assert.equal((await state()).delivery,undefined)
   await post(event('delivered',now-2000))
   assert.equal((await state()).delivery.state,'delivered')
+  assert.equal((await state()).requester_copy.copy.delivery,'delivered')
   await post(bounce);await post(bounce)
   const outcome=await state()
   assert.equal(outcome.state,'sent')
   assert.deepEqual(outcome.delivery,{state:'bounced',updatedAt:now,delivered:0,bounced:1,unconfirmed:0})
+  // The bounce belongs to the requester's own accepted copy.
+  assert.deepEqual([outcome.requester_copy.audience,outcome.requester_copy.copy,outcome.requester_copy.accepted],['included',{state:'sent',primary:true,route:'canonical',delivery:'bounced'},true])
   assert.doesNotMatch(JSON.stringify(outcome),/@/)
   await rpc('status',{id,version:(await read()).ticket.ticket_version,status_id:'solved',idempotency_key:randomUUID()})
   assert.equal((await read()).ticket.status_category,'solved')

@@ -784,7 +784,7 @@
             "items": {
               "type": "object"
             },
-            "description": "Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake."
+            "description": "Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it."
           },
           "attachments": {
             "type": "array",
@@ -961,6 +961,67 @@
                       "delivered",
                       "bounced",
                       "unconfirmed"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "requester_copy": {
+                    "type": "object",
+                    "description": "The requester recorded when this answer was committed and their own copy.",
+                    "properties": {
+                      "audience": {
+                        "enum": [
+                          "included",
+                          "excluded",
+                          "unknown"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "copy": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string"
+                          },
+                          "primary": {
+                            "type": "boolean"
+                          },
+                          "route": {
+                            "type": "string"
+                          },
+                          "delivery": {
+                            "enum": [
+                              "delivered",
+                              "bounced"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "primary"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "accepted": {
+                        "type": "boolean"
+                      },
+                      "current_requester": {
+                        "type": "boolean"
+                      },
+                      "ref": {
+                        "type": "string"
+                      },
+                      "transcript_access": {
+                        "type": "boolean"
+                      },
+                      "detail": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "audience",
+                      "detail"
                     ],
                     "additionalProperties": false
                   }

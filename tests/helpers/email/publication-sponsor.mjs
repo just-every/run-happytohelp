@@ -70,6 +70,16 @@ export async function sponsoredAudience(){
    const status=messages[1].email_status
    assert.equal(status.state,change==='other-ticket'?'sent':'recipient_changed')
    if(change==='other-ticket')assert.deepEqual(status.primary,{route:'canonical',current_requester:true,matches_preference:false})
+   // The requester recorded at publication and their own copy, matched by ticket-local ref.
+   const {detail,...own}=status.requester_copy,stays=change==='other-ticket'||change==='stop'
+   assert.ok(detail)
+   assert.deepEqual(own,{...{
+    'other-ticket':{audience:'included',copy:{state:'sent',primary:true,route:'canonical'},accepted:true},
+    requester:{audience:'unknown',reason:'stopped',accepted:false},
+    claim:{audience:'unknown',reason:'unattributed',accepted:false},
+    submission:{audience:'included',copy:{state:'recipient_changed',primary:true,route:'canonical'},accepted:false},
+    stop:{audience:'unknown',reason:'stopped',accepted:false},
+   }[change],current_requester:stays,ref:after.original_requester.ref,transcript_access:stays})
    assert.doesNotMatch(JSON.stringify(status),/@/)
    assert.ok(messages[1].prepared_by)
    await rpc('reply',args)

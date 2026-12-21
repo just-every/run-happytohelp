@@ -1,6 +1,7 @@
 import {audienceChanged,audienceUnknown,reviewAudience} from './notification-publication'
 import {abandonedNotificationReason} from './email-send-window'
 import {agentRecipientsChanged} from './notification-recipients'
+import {requesterCopyCte,requesterCopySql,requesterCopy,type RequesterEvidence} from './requester-copy'
 
 // Correlated with an authorized messages row (m). The ID range uses the delivery
 // primary key for both the original command and its per-recipient siblings.
@@ -19,15 +20,20 @@ function mailStatusSql(events:boolean){return `(WITH attempts AS (
     JOIN contacts ct ON ct.id=slot.contact_id AND ct.project_id=slot.project_id
     WHERE slot.delivery_id=d.id AND slot.message_id=m.id AND slot.project_id=m.project_id AND slot.conversation_id=m.conversation_id)
   END destination,
-  d.updated_at,d.state='uncertain' AND d.error='${abandonedNotificationReason}' abandoned
+  d.updated_at,d.state='uncertain' AND d.error='${abandonedNotificationReason}' abandoned,
+  d.id='message:'||m.id||':notification' is_primary,d.intent_hash,own.contact_id owner,own.destination route,
+  CASE WHEN own.delivery_id IS NULL AND substr(d.id,1,length('message:'||m.id||':notification:contact:'))='message:'||m.id||':notification:contact:'
+   THEN substr(d.id,length('message:'||m.id||':notification:contact:')+1) END keyed
  FROM email_deliveries d
+ LEFT JOIN notification_delivery_contacts own ON own.delivery_id=d.id AND own.project_id=m.project_id
+  AND own.conversation_id=m.conversation_id AND own.message_id=m.id
  ${events?`LEFT JOIN resend_reply_events event ON event.event_hash=(
   SELECT e.event_hash FROM resend_reply_events e WHERE e.delivery_id=d.id AND d.state='sent' AND d.recipient<>''
   ORDER BY e.occurred_at DESC,e.state LIMIT 1)`:''}
  WHERE d.project_id=m.project_id
   AND d.id>='message:'||m.id||':notification' AND d.id<'message:'||m.id||':notification;'
   AND (d.id='message:'||m.id||':notification' OR substr(d.id,1,length('message:'||m.id||':notification:'))='message:'||m.id||':notification:')
- )
+ ),${requesterCopyCte(events)}
  SELECT json_object('state',(SELECT state FROM attempts ORDER BY CASE state
   WHEN 'uncertain' THEN 1 WHEN 'sending' THEN 2 WHEN 'rate_limited' THEN 3
   WHEN 'consent_refused' THEN 4 WHEN 'recipient_changed' THEN 5 WHEN 'recipient_unverified' THEN 5 WHEN 'failed' THEN 6 ELSE 7 END LIMIT 1),
@@ -39,7 +45,9 @@ function mailStatusSql(events:boolean){return `(WITH attempts AS (
   'intent',(SELECT p.requester_rule FROM notification_publications p WHERE p.kind='message' AND p.work_id=m.id
     AND p.project_id=m.project_id AND p.conversation_id=m.conversation_id),
   'destination',max(destination),'accepted',count(*) FILTER(WHERE state='sent'),
-  'updatedAt',max(updated_at),'abandoned',max(abandoned)) FROM attempts HAVING count(*)>0)`}
+  'updatedAt',max(updated_at),'abandoned',max(abandoned),
+  'live',count(*) FILTER(WHERE state IN ('sent','uncertain','sending')),
+  'requester',${requesterCopySql}) FROM attempts HAVING count(*)>0)`}
 export const recordedMessageMailSql=mailStatusSql(false)
 export const agentMessageMailSql=mailStatusSql(true)
 
@@ -68,7 +76,7 @@ function destinationDetail({route,current_requester, matches_preference}:Primary
 
 export function recordedMessageMail(value:string|null){
  if(!value)return null
- const {state,updatedAt,abandoned,delivery,destination,accepted,intent}=JSON.parse(value) as {intent:string|null;destination:string|null;accepted:number;state:string;updatedAt:number;abandoned:number|null;delivery?:{state:'delivered'|'bounced'|'partial';updatedAt:number;delivered:number;bounced:number;unconfirmed:number}|null}
+ const {state,updatedAt,abandoned,delivery,destination,accepted,intent,live,requester}=JSON.parse(value) as {intent:string|null;destination:string|null;accepted:number;state:string;updatedAt:number;abandoned:number|null;delivery?:{state:'delivered'|'bounced'|'partial';updatedAt:number;delivered:number;bounced:number;unconfirmed:number}|null;live:number;requester:RequesterEvidence|null}
  const primary=primaryCopy(destination)
  let detail=''
  if(state==='recipient_unverified')detail=audienceUnknown+'. '+reviewAudience
@@ -79,5 +87,6 @@ export function recordedMessageMail(value:string|null){
  }
  if(state==='sent'&&primary)detail=destinationDetail(primary)
  return {state,updatedAt,...(intent?{requester_rule:intent}:{}),...(accepted?{accepted_copies:accepted}:{}),...(primary?{primary}:{}),
-  ...(detail?{detail}:{}),...(delivery?{delivery}:{}),...(abandoned?{reason:abandonedNotificationReason}:{})}
+  ...(detail?{detail}:{}),...(delivery?{delivery}:{}),...(abandoned?{reason:abandonedNotificationReason}:{}),
+  requester_copy:requesterCopy(requester,live)}
 }

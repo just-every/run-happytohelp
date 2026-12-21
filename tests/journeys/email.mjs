@@ -1,6 +1,7 @@
 import {ticketPreferenceHistory,requesterChange,scheduledAudience,fanOut,journalAudience} from '../helpers/email/notification-publications.mjs'
 import {sponsoredAudience} from '../helpers/email/publication-sponsor.mjs'
 import {publicationUpgrade} from '../helpers/email/publication-upgrade.mjs'
+import {requesterCopies} from '../helpers/email/requester-copies.mjs'
 import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import test from 'node:test'
@@ -21,6 +22,7 @@ test('a customer email is admitted once, receives safe scoped replies and notifi
  await requesterChange()
  await scheduledAudience()
  await fanOut()
+ await requesterCopies()
  await journalAudience()
  await completeMailOutcomes()
  await conversationActionsJourney()

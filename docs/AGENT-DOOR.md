@@ -131,6 +131,32 @@ preference without changing this ticket’s message revision.
   Only for the same requester can `primary.matches_preference` compare the
   recorded destination with the current preference. Missing evidence stays
   unknown. None of these fields reveals the mailbox.
+- `requester_copy` answers “did this answer include the person who was
+  requester when it was committed, and what happened to their copy?” It reads
+  only the publication’s recorded requester and the copy claimed for that
+  contact, wherever it sits in the fan-out. Read each field on its own:
+  - `audience` is `included` when a copy was addressed to them, `excluded`
+    when the fan-out ran without them (`reason` is `opted_out` when their
+    notices were off, otherwise `not_selected`), or `unknown`.
+  - `copy.state` is that copy’s own attempt, with the same values as
+    `email_status.state`. `copy.primary` says whether it was the first slot.
+    With delivery webhooks, `copy.delivery` is that copy’s latest report.
+  - `accepted` is `true` only when the provider accepted their copy and `false`
+    when it failed, was never made, or no copy of the answer was accepted for
+    anyone. It is absent while acceptance is unknown, for example after a lost
+    acknowledgement. Never resend to find out.
+  - `current_requester` compares that recorded account, followed through a
+    verified mailbox merge, with the requester now. `ref` is the same
+    ticket-local reference as `author.ref` on their turns, when they wrote or
+    opened the ticket. `transcript_access` says whether they could read this
+    ticket in the customer portal now. It says nothing about past access or
+    reading.
+  - `unknown` keeps a `reason`: `not_recorded` (sent before publications were
+    recorded), `unavailable` (erased or removed), `stopped` (the send stopped
+    before recipients were chosen), `unattributed` (a refused primary claim
+    without a recorded recipient) or `multiple_copies`. Unknown never becomes
+    a guess from a current address, requester, route or count. After a merge,
+    another recorded account of the same person is a separate copy.
 - `recipient_changed` means authorization changed or could no longer be
   verified. `recipient_unverified` means the original audience is unknown.
   A partial fan-out may already have accepted copies. Check the requester,

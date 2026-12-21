@@ -131,7 +131,14 @@
         "properties": {
           "q": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Literal article title substring, using SQLite lower-case matching. Article text is not searched. Omit to list every permitted article."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 217,
+            "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
           }
         },
         "required": [],
@@ -144,11 +151,20 @@
             "type": "array",
             "items": {
               "type": "object"
-            }
+            },
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when nothing more is available. Otherwise pass as cursor for the next page."
           }
         },
         "required": [
-          "articles"
+          "articles",
+          "next_cursor"
         ],
         "additionalProperties": false
       }
@@ -2496,7 +2512,14 @@
       ],
       "inputSchema": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 217,
+            "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
+          }
+        },
         "required": [],
         "additionalProperties": false
       },
@@ -2507,11 +2530,20 @@
             "type": "array",
             "items": {
               "type": "object"
-            }
+            },
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when nothing more is available. Otherwise pass as cursor for the next page."
           }
         },
         "required": [
-          "people"
+          "people",
+          "next_cursor"
         ],
         "additionalProperties": false
       }

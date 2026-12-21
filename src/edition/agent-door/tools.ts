@@ -1,5 +1,7 @@
 import {noticeClauses,noticeReport,noticeWrite,readNotices} from './notices'
 import {conversationList} from './conversation-list'
+import {articleList,articleListInput} from './article-list'
+import {afterId,idPage,nextCursor,pageCursor,pageSize} from './id-page'
 import {waitingTurnRead} from './waiting-turn'
 import {stoppedReplyRead} from './stopped-mail'
 import {listInput,listOutput,readInput} from './conversation-schema'
@@ -10,9 +12,6 @@ import type {Env} from '../../platform/env'
 import {HTTPException} from 'hono/http-exception'
 import {ToolRefusal,type ToolDefinition,type ToolContext,type JsonSchemaObject} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {actorFor,articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,redacted} from './read.ts'
-import {currentGrant} from './local-credentials.ts'
-import {memberAccess} from '../../modules/access/gate'
-import {linkedProject} from './people.ts'
 import {readConversationReport} from '../../modules/reports/read'
 import {reportRange} from '../../modules/reports/calendar'
 import {mutateTicket} from '../../modules/tickets/mutate'
@@ -40,7 +39,7 @@ const readOutputs:Record<string,Record<string,unknown>>={
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},
- 'context.read':{context:record},'articles.list':{articles:array},'articles.read':{article:record},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:array},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:record},
+ 'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:record},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:record},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
@@ -82,33 +81,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('settings.read','Read nonsecret native workspace Settings',['IDENTITY-001'],schema({project_id:string}),(a,c)=>projectSettings(env,c,a.project_id)),
   read('drafts.read','Read your native reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),(a,c)=>ownDraft(env,c,a.id)),
   read('context.read','Read permitted customer context',['CONTEXT-001','IDENTITY-001'],schema({id:string}),async(a,c)=>({context:await contextRead(env,c,a.id)})),
-  read('articles.list','Find permitted knowledge articles',['KNOWLEDGE-001','ACCESS-001'],schema({q:{type:'string',maxLength:200}},[]),async(a,ctx)=>{
-   const actor=await actorFor(env,ctx,'knowledge.read')
-   const rows=await env.DB.prepare('SELECT id FROM knowledge_articles WHERE project_id=? AND instr(lower(title),lower(?))>0 ORDER BY id LIMIT 100')
-    .bind(actor.projectId,a.q??'').all<{id:string}>()
-   if(!rows.results.length)return {articles:[]}
-   // As in articleRead, recheck native authority after discovery on every pass.
-   // A refused candidate is omitted. Never refill the page from later matches.
-   try{
-    const current=await actorFor(env,ctx,'knowledge.read')
-    if(current.projectId!==actor.projectId||current.id!==actor.id||(await linkedProject(env))?.project_id!==actor.projectId)return {articles:[]}
-    let ids=rows.results.map(row=>row.id)
-    if(ctx.clientId?.startsWith('edition:')){
-     const grant=await currentGrant(env,ctx.clientId.slice(8))
-     if(!grant||grant.principal_id!==current.id||grant.project_id!==current.projectId)return {articles:[]}
-     const targets=new Set<string>(JSON.parse(grant.targets))
-     ids=ids.filter(id=>targets.has(`projects/${current.projectId}/articles/${id}`))
-    }
-    const access=await memberAccess(env.DB,current.projectId,current.id)
-    if(!access||!access.permissions.has('knowledge.read')&&!access.permissions.has('knowledge.edit'))return {articles:[]}
-    const selected=access.knowledgeArticleIds
-    if(selected!==null)ids=ids.filter(id=>selected.includes(id))
-    if(!ids.length)return {articles:[]}
-    const articles=await env.DB.prepare('SELECT id,title,status,source_revision FROM knowledge_articles WHERE project_id=? AND id IN (SELECT value FROM json_each(?)) ORDER BY id')
-     .bind(current.projectId,JSON.stringify(ids)).all()
-    return {articles:redacted(articles.results)}
-   }catch(error){if(!(error instanceof ToolRefusal))throw error;return {articles:[]}}
-  }),
+  read('articles.list','Find permitted knowledge articles by title',['KNOWLEDGE-001','ACCESS-001'],schema(articleListInput,[]),(a,ctx)=>articleList(env,ctx,a)),
   read('articles.read','Read selected knowledge',['KNOWLEDGE-001','ACCESS-001'],schema({id:string}),async(a,c)=>({article:await articleRead(env,c,a.id)})),
   read('jobs.read','Read connector work without asserting recovery',['DELEGATION-001','PUSH-001'],schema({id:string}),async(a,c)=>({job:await jobRead(env,c,a.id)})),
   read('operations.read','Read attributed native work',['AGENT-002'],schema({id:string}),async(a,c)=>({operation:await operationRead(env,c,a.id)})),
@@ -118,7 +91,13 @@ export function happyTools(env:Env):ToolDefinition[]{
    reportCutoffs.set(a,cutoff)
    return redacted({report:await readConversationReport(env,actor.projectId,reportRange({period:'custom',start:a.start,end:a.end},timezone),actor.id,cutoff)})
   }),
-  read('people.read','Read customer identities',['IDENTITY-001','ACCESS-001'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {people:(await env.DB.prepare(`SELECT id,name,email FROM contacts WHERE project_id=? AND ${contactWritable} ORDER BY id LIMIT 100`).bind(actor.projectId).all()).results}}),
+  read('people.read','Read customer identities',['IDENTITY-001','ACCESS-001'],schema({cursor:pageCursor},[]),async(a,ctx)=>{
+   const after=await afterId('people',a.cursor),actor=await projectRead(ctx)
+   const rows=await env.DB.prepare(`SELECT id,name,email FROM contacts WHERE project_id=? AND id>? AND ${contactWritable} ORDER BY id LIMIT ?`)
+    .bind(actor.projectId,after,pageSize+1).all<{id:string}>()
+   const {page,next_cursor}=await idPage('people',rows.results)
+   return {people:page,next_cursor}
+  }),
   read('workflows.read','Read current routing rules',['AUTOMATION-001','AUTOMATION-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return redacted({workflows:(await env.DB.prepare('SELECT id,name,state,updated_at FROM workflow_rules WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results})}),
   read('ai.read','Read configured support assistants',['AI-001','AGENT-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {assistants:(await env.DB.prepare('SELECT id,name,model,is_enabled FROM ai_profiles WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results}}),
   read('integrations.read','Read connection readiness without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {email:(await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(actor.projectId).first())??{is_enabled:0}}}),

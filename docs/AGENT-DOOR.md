@@ -38,7 +38,14 @@ and edit either afterwards.
 The [agent tool registry](agents.md) lists the names and scopes.
 `agent-surface.json` records the input and output schemas. Tool names use
 `happytohelp.<area>.<verb>`; retained changes use `happytohelp.events.list`.
-Ticket and article searches return at most 100 records. Transcript reads return
+Ticket and article searches and customer lists return at most 100 records a page.
+`next_cursor` is null at the end; otherwise pass it as `cursor` with the same
+other arguments. `happytohelp.articles.list` matches titles, not article text, and
+applies the sponsor's knowledge selection before it fills a page, so every
+permitted match is reachable and nothing in the answer depends on articles the
+agent cannot read. Access that changes during a call refuses it with
+`native_evidence_changed`: call again. `queue_restart_required` means the cursor
+belongs to other arguments: start again without one. Transcript reads return
 the first 1,000 messages and up to 200 attributed operations; they do not promise
 a complete export of a longer history. Use the native export door for that job.
 Reports include the native calendar aggregates and customer feedback. Protected

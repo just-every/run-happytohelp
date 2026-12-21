@@ -7869,7 +7869,7 @@
       "executable": false
     },
     "src/modules/integrations/notification-claim.ts": {
-      "sha256": "d06f34aa8652d673a3a3b1dbbddb0bdf41c0551baa72b47b8cdaf05d5298c3ee",
+      "sha256": "827d041c4d7b0e0ec47d35ffef54bbf2db6ddce7389480075293b17b3b7aaf1b",
       "executable": false
     },
     "src/modules/integrations/notification-contacts.ts": {
@@ -13249,7 +13249,7 @@
       "executable": false
     },
     "src/ui/dashboard/hooks/useConversationLoading.jsx": {
-      "sha256": "d0dcefe81914782dca99c70f74b46a57078772a51dea264d2881ad464f063b74",
+      "sha256": "3041778cc0f17c9835082779c3ea0fb88c7924d94d2070867de186b9ed00652e",
       "executable": false
     },
     "src/ui/dashboard/hooks/useConversationSuggestions.jsx": {

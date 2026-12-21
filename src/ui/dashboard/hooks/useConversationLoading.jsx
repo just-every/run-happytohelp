@@ -166,7 +166,9 @@ function useConversationLoading({
             setIsRefreshing(true);
         }
 
-        setIsMainVisible(true);
+        // A reply can finish while the operator is choosing the next ticket.
+        // Refresh the transcript without reopening it over the mobile list.
+        if (!quietly) setIsMainVisible(true);
 
         let initialFailed = false;
         const initialId = initialNavigation ? initialInboxReadsId : null;

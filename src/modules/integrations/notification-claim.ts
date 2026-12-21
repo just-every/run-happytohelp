@@ -5,22 +5,21 @@ import type {EmailInput} from './email'
 import {businessReplyMail,businessReplyMailSql} from './business-reply-mail'
 import {audienceChanged,publicationMail,publicationSql} from './notification-publication'
 
-function publicationGuard(input:EmailInput){
- const work=input[publicationMail],approval=input[businessReplyMail]
- if(!work)return '1'
- if(!input.projectId)return '0'
- return publicationSql(input.projectId,work)+(approval?` AND ${businessReplyMailSql(input.projectId,approval)}`:'')
+function approvalGuard(input:EmailInput){
+ const approval=input[businessReplyMail]
+ return approval?businessReplyMailSql(input.projectId!,approval):'1'
 }
 
-// Even a refusal owns its delivery key. A missed INSERT must never be treated
-// as a sending claim. Scope each final check to this exact, still live slot.
+// Audience drift consumes the delivery key. An erased approval cannot create
+// a delivery record at all, even a refusal. Neither result permits submission.
 function publicationClaim(env:Env,input:EmailInput,intentHash:string,now:number,knowledge:{prefix:string;params:unknown[];sql:string}){
- return env.DB.prepare(`${knowledge.prefix}INSERT INTO email_deliveries
-  SELECT ?,?,iif(refusal IS NULL,?,''),iif(refusal IS NULL,?,''),?,iif(refusal IS NULL,'sending','failed'),NULL,refusal,?,?
-  FROM (SELECT CASE WHEN ${publicationGuard(input)}
+ if(!input.projectId)throw new Error('A notification publication needs a workspace')
+ return env.DB.prepare(`${knowledge.prefix}INSERT INTO email_deliveries SELECT
+  ?,?,iif(refusal IS NULL,?,''),iif(refusal IS NULL,?,''),?,iif(refusal IS NULL,'sending','failed'),NULL,refusal,?,?
+  FROM (SELECT CASE WHEN ${publicationSql(input.projectId,input[publicationMail]!)}
     THEN CASE WHEN ${knowledge.sql} THEN NULL ELSE 'Knowledge access changed; edit and resend' END
-    ELSE ? END refusal) RETURNING state`)
-  .bind(...knowledge.params,input.idempotencyKey,input.projectId!,input.to,input.subject,intentHash,now,now,audienceChanged)
+    ELSE ? END refusal) WHERE ${approvalGuard(input)} RETURNING state`)
+  .bind(...knowledge.params,input.idempotencyKey,input.projectId,input.to,input.subject,intentHash,now,now,audienceChanged)
 }
 
 export class PublicationStopped extends Error {}
@@ -31,7 +30,7 @@ export async function claimSubmission(env:Env,input:EmailInput){
   AND state='sending' AND error IS NULL AND recipient=?
   AND EXISTS(SELECT 1 FROM notification_delivery_contacts slot WHERE slot.delivery_id=email_deliveries.id
    AND slot.project_id=email_deliveries.project_id AND slot.conversation_id=? AND slot.message_id=? AND slot.contact_id=? AND slot.destination=?)
-  AND ${publicationGuard(input)} RETURNING id`)
+  AND ${publicationSql(input.projectId!,slot)} AND ${approvalGuard(input)} RETURNING id`)
   .bind(Date.now(),input.idempotencyKey,input.projectId!,input.to,slot.conversationId,slot.messageId,slot.contactId,slot.destination).first()
  if(row)return
  await env.DB.prepare(`UPDATE email_deliveries SET state='failed',error=?,updated_at=?

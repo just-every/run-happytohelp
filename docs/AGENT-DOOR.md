@@ -258,7 +258,9 @@ person can have different references.
 `requester_id` describes current access. The contact in `actor_id` can
 change during mailbox verification. Neither field proves who originally
 wrote a message. An imported requester may already have changed before
-export. A mailbox's sent copy alone cannot identify the staff writer.
+export. A Freshdesk description attributed solely from that requester
+has an unknown writer. Later entries with a recorded user can still be
+attributed. A mailbox's sent copy alone cannot identify the staff writer.
 Erasure removes affected references even after reassignment. A delivery
 receipt, current profile, Reply-To or address change supplies no missing
 authorship. Check the existing reply approval for the actual audience.

@@ -36,7 +36,12 @@ WHEN NEW.actor_role='contact' AND NEW.erased_at IS NULL BEGIN
  WHERE ct.project_id=NEW.project_id AND ct.id=NEW.actor_id AND ct.id<>('no-requester:'||NEW.project_id)
  AND json_extract(ct.metadata_json,'$.is_deleted') IS NOT 1
  AND json_extract(ct.metadata_json,'$.is_erasing') IS NOT 1
- AND json_extract(ct.metadata_json,'$.is_erased') IS NOT 1;
+ AND json_extract(ct.metadata_json,'$.is_erased') IS NOT 1
+ -- The Freshdesk mapper assigns the description to the exported requester.
+ -- Only subsequent conversation entries have their own recorded user_id.
+ AND NOT EXISTS(SELECT 1 FROM move_in_conversations i WHERE i.project_id=NEW.project_id
+  AND i.conversation_id=NEW.conversation_id AND i.vendor='freshdesk'
+  AND NEW.local_id='import:description:'||i.source_id);
 END;
 
 CREATE TRIGGER ticket_contact_turn_erased AFTER UPDATE OF erased_at ON messages

@@ -35,11 +35,11 @@ export const sponsoredOperationSql=`op.id=a.source_id AND op.project_id=a.projec
 export const authorSql=`CASE
  WHEN m.erased_at IS NOT NULL OR NOT EXISTS(SELECT 1 FROM conversations tc
   WHERE tc.id=m.conversation_id AND tc.project_id=m.project_id AND ${contactAvailableSql('tc')}) THEN NULL
+ WHEN EXISTS(SELECT 1 FROM message_authorship a WHERE a.project_id=m.project_id
+  AND a.message_id=m.id AND a.source_kind='legacy_import' AND a.kind='unknown') THEN NULL
  WHEN m.actor_role='contact' THEN ${contactRef('m.conversation_id','m.project_id','m.id')}
  WHEN m.actor_role='ai' THEN json_object('kind','ai')
- WHEN m.actor_role='system' THEN CASE WHEN NOT EXISTS(SELECT 1 FROM message_authorship a
-  WHERE a.project_id=m.project_id AND a.message_id=m.id AND a.source_kind='legacy_import' AND a.kind='unknown')
-  THEN json_object('kind','system') END
+ WHEN m.actor_role='system' THEN json_object('kind','system')
  WHEN m.actor_role IN ('operator','admin','owner') THEN CASE
   WHEN EXISTS(SELECT 1 FROM message_authorship a WHERE a.message_id=m.id AND a.project_id=m.project_id
    AND a.source_kind='business-agent') THEN (SELECT json_object('kind','sponsored')

@@ -66,6 +66,15 @@ export async function reviewImportJourney(){
    assert.equal(Date.parse(answer.created_at),answerAt,'the original answer time survives import')
    assert.ok(buckets.flatMap(bucket=>bucket.events).some(event=>event.type==='INTERNAL_NOTE'&&event.content===source.private),'the original private note reaches only the operator timeline')
    const transcript=await h.call(`/api/conversations/${thread.id}/messages`)
+   assert.deepEqual(transcript.original_requester,{kind:'unknown'})
+   assert.deepEqual(answer.author,{kind:'imported_staff'})
+   if(source.vendor==='freshdesk'){
+    assert.deepEqual(transcript.messages.map(m=>[m.content,m.author.kind]),[
+     ['Where is my refund?','unknown'],['Refund sent.','imported_staff'],['Thanks!','contact'],
+    ])
+    const recorded=await rows(h,'SELECT message_id,ref FROM ticket_contact_origins WHERE conversation_id=?',thread.id)
+    assert.deepEqual(recorded,[{message_id:transcript.messages[2].id,ref:transcript.messages[2].author.ref}])
+   }
    assert.ok(!JSON.stringify(transcript).includes(source.private),'the customer transcript never includes the private note')
    const times=await rows(h,'SELECT created_at FROM messages ORDER BY created_at')
    assert.ok(times.every(item=>item.created_at<Date.parse('2025-01-01')),'original message times survive import')

@@ -56,6 +56,15 @@ export async function turnAuthors(f){
  assert.equal(await rpc(read,{...old,needs_reply_message_id:'contact'}),'not_found')
  for(const value of [outsider,foreign.users.owner])assert.ok(!JSON.stringify(malformed).includes(value))
 
+ // A legacy role without a recorded writer cannot acquire one from
+ // today's membership, even if the actor key now names a local user.
+ await app.db.batch([
+  app.db.prepare("UPDATE messages SET actor_id=? WHERE project_id=? AND id='operator'").bind(owner.userId,p),
+  app.db.prepare("INSERT INTO message_authorship(message_id,project_id,kind,source_kind,recorded_at) VALUES('operator',?,'unknown','legacy_import',?)").bind(p,Date.now()),
+ ])
+ const legacy=(await rpc(read,old)).messages[2]
+ assert.deepEqual([legacy.id,legacy.actor_id,legacy.author],['operator',null,{kind:'unknown'}])
+
  const first=await mail({from,cc:[cc],text,replyTo:'routing@example.test'})
  const id=first.conversationId,second=await mail({from:cc,conversationId:id,text})
  const original=first.message.actor_id,participant=second.message.actor_id

@@ -1,3 +1,5 @@
+import {publicationMail,type PublicationSlot} from './notification-publication'
+import {claimEmailBatch,claimSubmission,PublicationStopped} from './notification-claim'
 import {canonicaliseMail,mailClaimSql,renderMail} from '../knowledge/mail-door'
 import {notificationFetch,notificationSendSignal,withNotificationSendWindow} from './email-send-window'
 import {enforceRateLimit,RateLimitExceeded} from '../../platform/rate-limits'
@@ -18,13 +20,13 @@ import {prepareConversationEmail,operatorTicketMessage} from './email-preparatio
 import {sendViaMailbox,mailboxSender} from './mailboxes/send'
 import {mailboxForDelivery} from './mailboxes/store'
 import {legacyWorkflowFetch,legacyWorkflowNotice} from './legacy-workflow-mail'
-import {claimDelegatedDelivery,delegatedNoticeMail,noticeAssertions,type DelegatedNoticeMail} from './delegated-notice-mail'
+import {claimDelegatedDelivery,delegatedNoticeMail,type DelegatedNoticeMail} from './delegated-notice-mail'
 import {businessReplyMail,type BusinessReplyMail} from './business-reply-mail'
 
 /** `headers` are extra message headers (loop suppression on notifications); like every
  * other field they are part of the delivery identity. */
 export interface EmailAttachment {filename:string;content:string;contentType:string;contentId?:string}
-export interface EmailInput {[legacyWorkflowNotice]?:boolean;[delegatedNoticeMail]?:DelegatedNoticeMail;[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
+export interface EmailInput {[publicationMail]?:PublicationSlot;[legacyWorkflowNotice]?:boolean;[delegatedNoticeMail]?:DelegatedNoticeMail;[operatorTicketMessage]?:boolean;[businessReplyMail]?:BusinessReplyMail;to:string;cc?:readonly string[];bcc?:readonly string[];mailboxId?:string;agentId?:string;fromAddress?:string;subject:string;text:string;html?:string;attachments?:readonly EmailAttachment[];projectId?:string;idempotencyKey:string;replyTo?:string;headers?:Readonly<Record<string,string>>}
 /** The host retains provider execution only after every sending claim is durable. */
 export type DeferEmailDelivery=(delivery:Promise<unknown>)=>void
 type DeliveryRow={state:string;provider_id:string|null;intent_hash:string}
@@ -56,12 +58,13 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
   const selected=await mailboxForDelivery(env,input.projectId,input.mailboxId)
   if(!selected)throw new HTTPException(409,{message:'Mailbox is no longer connected'})
   const mailboxInput={...input,projectId:input.projectId,mailboxId:input.mailboxId}
-  if(selected.provider!=='forwarding')return (await sendViaMailbox(env,mailboxInput)).id
+  if(selected.provider!=='forwarding')return (await sendViaMailbox(env,mailboxInput,()=>claimSubmission(env,input))).id
   const sender=await mailboxSender(env,mailboxInput)
   input={...input,text:sender.text,html:sender.html}
  }
  const send=input[legacyWorkflowNotice]?legacyWorkflowFetch(env,input.idempotencyKey):notificationFetch
  if(rerMail(env))return sendRerMail(env,input,holdable,send)
+ await claimSubmission(env,input)
  if(selectedEmailProvider(env)==='sendgrid'){
   const receipt=await sendGridDelivery(env,input,from,send)
   return receipt.providerMessageId
@@ -138,6 +141,7 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
   }else await updateDelivery(env,input.idempotencyKey,'sent',null,providerId)
   return {id:providerId,state:'sent',...(emailMode(env)==='local'?{mode:'local' as const}:{})}
  }catch(error){
+  if(error instanceof PublicationStopped)return {id:null,state:'failed'}
   if(input.mailboxId){
    const mailbox=await env.DB.prepare('SELECT state FROM mailbox_sends WHERE id=? AND project_id=? AND mailbox_id=?').bind(input.idempotencyKey,input.projectId??null,input.mailboxId).first<{state:string}>()
    if(mailbox?.state==='failed'){await updateDelivery(env,input.idempotencyKey,'failed','Connected mailbox rejected delivery');throw error}
@@ -202,14 +206,7 @@ export async function sendEmails(env:Env,inputs:readonly EmailInput[],defer?:Def
   return suppressDevelopment(env,await renderMail(env,input),from)
  }))
  const now=Date.now()
- // D1 batch is one transaction. A duplicate primary claim rolls back every
- // participant claim; only the process that owns the whole set may submit it.
- const guards=await Promise.all(prepared.map(({input})=>mailClaimSql(env,input)))
- const statements=prepared.map(({input,intentHash},index)=>env.DB.prepare(`${guards[index].prefix}INSERT INTO email_deliveries SELECT ?,?,?,?,?,'sending',NULL,NULL,?,? WHERE ${guards[index].sql}`).bind(...guards[index].params,input.idempotencyKey,input.projectId||null,input.to,input.subject,intentHash,now,now))
- const authorizations=new Set(prepared.map(({input})=>input[delegatedNoticeMail]))
- for(const authorization of authorizations)if(authorization)statements.push(...noticeAssertions(env,authorization))
- const claims=await env.DB.batch(statements)
- if(prepared.some(({input},i)=>input[delegatedNoticeMail]&&!claims[i].meta.changes))throw new Error('Delegated notification authorization changed')
+ if(!await claimEmailBatch(env,prepared,now))return prepared.map(()=>({state:'failed',id:null}))
  const submit=async({input,from}:typeof prepared[number])=>{
   try{return {...await submitClaimed(env,input,from,holdable?{}:undefined),recipient:input.to}}
   catch(error){
@@ -219,11 +216,13 @@ export async function sendEmails(env:Env,inputs:readonly EmailInput[],defer?:Def
   }
  }
  const delivery=withNotificationSendWindow(prepared.map(({input})=>input.idempotencyKey),now,async()=>{
-  if(!prepared[0].input[delegatedNoticeMail])return Promise.all(prepared.map(submit))
+  const delegated=prepared[0].input[delegatedNoticeMail]
+  if(!delegated&&!prepared[0].input[publicationMail])return Promise.all(prepared.map(submit))
+  // Check each published copy in turn so an intervening change stops later copies.
   // A Stop or uncertain outcome on one recipient fences every subsequent one.
   const outcomes:EmailOutcome[]=[]
   for(const entry of prepared){
-   if(outcomes.length&&outcomes[outcomes.length-1].state!=='sent'){
+   if(delegated&&outcomes.length&&outcomes[outcomes.length-1].state!=='sent'){
     await updateDelivery(env,entry.input.idempotencyKey,'failed','An earlier delegated delivery did not complete')
     outcomes.push({state:'failed',id:null,recipient:entry.input.to})
    }else outcomes.push(await submit(entry))
@@ -239,7 +238,7 @@ export async function sendEmails(env:Env,inputs:readonly EmailInput[],defer?:Def
  * the same messageKey, to its recorded recipient. Nothing else is ever sent again. */
 export async function resendHeldEmails(env:Env,inputs:readonly EmailInput[]){
  if(emailExplicitlyOff(env))return
- await Promise.all(inputs.map(async input=>{
+ for(let input of inputs){
   try{
    input=await canonicaliseMail(env,await prepareConversationEmail(env,input))
    const from=await senderFor(env,input)
@@ -247,5 +246,5 @@ export async function resendHeldEmails(env:Env,inputs:readonly EmailInput[]){
    const started=Date.now(),since=await claimRerMailHold(env,input)
    if(since!==null)await withNotificationSendWindow([input.idempotencyKey],started,()=>submitClaimed(env,input,from,{since}))
   }catch{console.error('Held managed mail remains pending')}
- }))
+ }
 }

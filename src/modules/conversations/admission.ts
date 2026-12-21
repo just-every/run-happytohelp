@@ -1,3 +1,4 @@
+import {publishMessageMail} from '../integrations/notification-publication'
 import {customerTurn,recordCustomerTurn,type Intake} from './customer-turn'
 import {customerMailboxHistorySql} from '../move-in/mailbox-privacy'
 import {knowledgeWords} from '../knowledge/words'
@@ -204,6 +205,9 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  // conversation evidence that authorized it, so only a replay rechecks it.
  if(actor.role!=='contact')statements.push(env.DB.prepare('DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(projectId,conversationId,actor.id,messageId))
  if(input[messageCommitStatements])statements.push(...input[messageCommitStatements]!(messageId))
+ statements.push(publishMessageMail(env,messageId))
+ const scheduled=input[scheduledAdmission]
+ if(scheduled)statements.unshift(scheduled.cancelDrift)
  const committedIndex=statements.length
  statements.push(
   env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(messageId),

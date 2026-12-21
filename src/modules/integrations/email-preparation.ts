@@ -1,3 +1,4 @@
+import {publicationMail} from './notification-publication'
 import {rerMail} from './rer-mail-contract'
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
@@ -18,7 +19,7 @@ export async function prepareConversationEmail(env:Env,input:EmailInput):Promise
   a.source_kind,json_extract(agent.result_json,'$.notification_subject_digest') authorized_subject_digest,
   EXISTS(SELECT 1 FROM operator_ticket_commands cmd WHERE cmd.project_id=m.project_id AND cmd.conversation_id=m.conversation_id AND cmd.local_id=m.local_id) operator_ticket_message
   FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
-  LEFT JOIN email_message_options o ON o.project_id=m.project_id AND o.conversation_id=m.conversation_id AND o.local_id=m.local_id
+  LEFT JOIN email_message_options o ON o.project_id=m.project_id AND o.conversation_id=m.conversation_id AND o.local_id=m.local_id AND o.agent_id=m.actor_id AND m.actor_role NOT IN ('contact','ai')
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'
   LEFT JOIN h2h_agent_operations agent ON agent.id=a.source_id AND agent.project_id=m.project_id
   WHERE m.id=? AND m.project_id=? AND m.erased_at IS NULL`).bind(match[1],input.projectId).first<any>()
@@ -40,7 +41,8 @@ export async function prepareConversationEmail(env:Env,input:EmailInput):Promise
  // subject must not be propagated to unproven CC participants (R4's notices).
  // A subject edited after a Business reply committed did not receive approval.
  const subject=row.source_kind&&row.authorized_subject_digest!==await hashToken(row.subject)?input.subject:row.subject||input.subject
- return {...input,[operatorTicketMessage]:Boolean(row.operator_ticket_message),to,replyTo,subject:row.actor_role==='contact'?input.subject:nativeThreadSubject(subject,row.conversation_id),headers,
+ const slot=input[publicationMail]
+ return {...input,...(slot&&primary&&row.to_address&&!row.source_kind?{[publicationMail]:{...slot,destination:'explicit'}}:{}),[operatorTicketMessage]:Boolean(row.operator_ticket_message),to,replyTo,subject:row.actor_role==='contact'?input.subject:nativeThreadSubject(subject,row.conversation_id),headers,
   mailboxId:row.mailbox_id||row.conversation_mailbox||undefined,agentId:row.agent_id||(row.actor_role!=='contact'&&row.actor_role!=='ai'?row.actor_id:undefined),fromAddress:row.from_address||undefined,
   ...(primary&&!row.source_kind?{cc:row.cc_json?JSON.parse(row.cc_json):[],bcc:row.bcc_json?JSON.parse(row.bcc_json):[]}:{})}
 }

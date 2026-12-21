@@ -26,12 +26,24 @@ notificationRoutes.put(`${path}/automatic-notices`,async c=>{
  if(!body||!['hold','restore'].includes(body.action)||typeof body.revision!=='string'||Object.keys(body).some(k=>!['action','revision','family'].includes(k))||('family' in body&&!['automatic','workflow','survey'].includes(body.family)))throw new HTTPException(400)
  return c.json(await changeNoticeControl(c.env,actor as Actor,body.action,body.revision,guard,undefined,body.family))
 })
+// Historical claims may include a private envelope. A settings read only
+// reports the disposition of each delivery, including a partial fan-out.
+function publicOutcome(row:{state:string;outcome_json:string}){
+ const outcome=JSON.parse(row.outcome_json)
+ if(row.state==='recipient_changed'){
+  const count=outcome.deliveries?.filter((d:{state:string})=>d.state==='sent').length
+  const accepted=count?'Provider accepted '+count+(count===1?' copy. ':' copies. '):''
+  return {error:accepted+'Audience changed or unverified. Review the requester and prior deliveries before following up.'}
+ }
+ if(row.state==='template_error')return {error:outcome.error}
+ return Array.isArray(outcome.deliveries)?{deliveries:outcome.deliveries.map(({state}:{state:string})=>({state}))}:{}
+}
 notificationRoutes.get(`${path}/notification-triggers`,async c=>{
  const actor=await scope(c),rows=await c.env.DB.prepare('SELECT * FROM notification_triggers WHERE project_id=? ORDER BY event,channel,brand_id').bind(actor.projectId).all<any>()
  const defaults=defaultTriggers.filter(d=>!rows.results.some(r=>r.event===d.event&&r.channel==='*'&&r.brand_id==='*'))
  const access=await memberAccess(c.env.DB,actor.projectId,actor.id)
  const claims=await c.env.DB.prepare(`SELECT t.conversation_id,t.event,t.state,t.outcome_json,t.created_at FROM notification_trigger_claims t JOIN conversations c ON c.project_id=t.project_id AND c.id=t.conversation_id WHERE t.project_id=? AND t.event NOT LIKE 'team:%' AND ${ticketScopeSql('?')} ORDER BY t.created_at DESC LIMIT 50`).bind(actor.projectId,actor.id).all<any>()
- return c.json({data:[...defaults,...rows.results],can_manage:['owner','admin'].includes(actor.role)&&access?.permissions.has('settings.manage'),outcomes:claims.results.map(row=>({...row,outcome:JSON.parse(row.outcome_json),outcome_json:undefined}))})
+ return c.json({data:[...defaults,...rows.results],can_manage:['owner','admin'].includes(actor.role)&&access?.permissions.has('settings.manage'),outcomes:claims.results.map(row=>({...row,outcome:publicOutcome(row),outcome_json:undefined}))})
 })
 notificationRoutes.put(`${path}/notification-triggers`,async c=>{
  const actor=await scope(c,true),access=await memberAccess(c.env.DB,actor.projectId,actor.id)

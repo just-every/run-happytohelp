@@ -46,9 +46,10 @@ export async function resolveEmailThreadCandidates(env:Env,input:ThreadEvidence)
 export async function recipientThreadPrior(env:Env,input:{projectId:string;conversationId:string;messageId:string;recipient:string}){
  return (await env.DB.prepare(`SELECT k.key_value FROM email_threading_keys k WHERE k.project_id=?1 AND k.conversation_id=?2 AND k.key_kind='message_id'
   AND k.source_ref<>?3 AND substr(k.source_ref,1,length(?4))<>?4 AND (
-   EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id=k.source_ref AND d.project_id=k.project_id AND lower(d.recipient)=?5 AND d.state<>'failed')
-   OR EXISTS(SELECT 1 FROM inbound_emails ie JOIN messages m ON m.id=ie.message_id AND m.project_id=ie.project_id JOIN contacts ct ON ct.id=m.actor_id AND ct.project_id=m.project_id
-    WHERE ie.project_id=k.project_id AND ie.message_id=k.source_ref AND ie.id=k.key_value AND m.actor_role='contact' AND ?5 IN (lower(ct.email),lower(json_extract(ct.metadata_json,'$.provided_email')))))
+   EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id=k.source_ref AND d.project_id=k.project_id AND lower(d.recipient)=?5 AND d.state='sent')
+   OR EXISTS(SELECT 1 FROM inbound_emails ie JOIN messages m ON m.id=ie.message_id AND m.project_id=ie.project_id
+    WHERE ie.project_id=k.project_id AND ie.conversation_id=k.conversation_id AND ie.message_id=k.source_ref AND ie.id=k.key_value AND m.actor_role='contact' AND m.conversation_id=k.conversation_id
+    AND json_valid(ie.evidence_json) AND ?5 IN (json_extract(ie.evidence_json,'$.mail_from'),json_extract(ie.evidence_json,'$.reply_target'),lower(json_extract(ie.evidence_json,'$.header_from')) )))
   ORDER BY k.created_at DESC LIMIT 1`).bind(input.projectId,input.conversationId,input.messageId,`message:${input.messageId}:`,input.recipient.toLowerCase()).first<{key_value:string}>())?.key_value
 }
 /** Include these in the same batch as the native message/notification claim. */

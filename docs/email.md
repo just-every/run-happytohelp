@@ -4,6 +4,55 @@ Use **Settings → Email** to configure sending, forwarding and connected mailbo
 
 Forwarding uses the installation's email provider. Connected mailboxes receive and send through the account you authorize. Disconnecting stops intake and sending while keeping ticket history.
 
+## Who receives a delayed answer
+
+Check the requester and participants **before** replying or scheduling. A staff
+reply can use an authenticated sender’s Reply-To only when this ticket has
+matching evidence. Another ticket can change the contact’s current preference
+without changing this ticket’s revision. If the preference conflicts, verify it
+with the customer and have an operator choose the address before composing
+a new reply. An operator’s saved choice applies across the contact’s tickets.
+A sponsored answer or automatic acknowledgment uses the eligible canonical
+From address or an operator-approved address. A sender-supplied Reply-To
+alone gives neither of them permission to use it.
+
+The message or schedule records its requester and audience when committed.
+The first inquiry also owns its acknowledgment. A message-triggered workflow
+uses the original journal message. Reassigning the requester transfers the
+ticket relationship, including access to existing history wherever ordinary
+widget or portal rules grant the requester access. Review that history first.
+Authorship, sponsor attribution, participant and company access keep their
+own rules. Reassignment cannot transfer authorization to email earlier work.
+Even moving the ticket back does not release that work.
+
+Use the answer’s email status, the schedule reason or the notification outcome
+for the affected ticket. A recorded acceptance can identify how the primary
+copy was addressed and whether it matches the present preference, without
+displaying the address. Acceptance does not confirm delivery. A stopped
+fan-out can include already accepted copies. Check those copies before
+following up. Missing historical evidence stays unknown. Never send a test
+reply to discover a recipient. Reconcile an uncertain request with the provider
+before taking any further action. A retry of the original command does not
+authorize another send.
+
+### Upgrade and retained-store undo for migration 371
+
+Pause ingress, writers, consumers, schedules and outbound mail. Drain work
+already in flight and inventory holds, open schedules and unresolved claims.
+Save the serving Worker and bindings and take a consistent backup of D1, R2
+and Durable Objects. Apply `371_notification_publications.sql` after 370 before
+starting the new Worker. Keep existing claims and holds. No older destination
+is backfilled. Review stopped legacy work individually. Check scoped reads,
+deduplication and outstanding dispositions before resuming. Portable restores
+retain delivery history but cannot authorize sending from old publications.
+
+For undo, pause and reconcile again. Keep 371 and the current stores. Restore
+the previous Worker and matching bindings for scoped reads, then verify
+history, holds and claims. The older Worker does not enforce these audience
+checks. Keep writers, delivery and job processing paused until a guarded
+Worker is restored. Never rewind the stores or replay jobs, approvals or
+provider requests to recover a missing response.
+
 ## Inspect or hold automatic customer notices
 
 Use **Settings → Notifications → Automatic customer notices** in the intended

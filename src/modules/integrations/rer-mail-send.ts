@@ -8,6 +8,7 @@ export class RerMailFailure extends Error {
 
 interface ReplyScope {mailboxId:string;generation:number;messageKey:string}
 interface WireSend {
+ authorizeRetry?:()=>Promise<void>
  service:URL
  authorization:string
  body:string
@@ -71,6 +72,7 @@ async function retryRefusedReply(wire:WireSend,scope:ReplyScope):Promise<string|
   const settled=retryOutcome(before)
   if(settled)return settled
  }else{
+  await wire.authorizeRetry?.()
   const sent=retryOutcome(await disposition(wire,new URL(url.href+'/retry'),true))
   if(sent)return sent
   const settled=retryOutcome(await disposition(wire,url))

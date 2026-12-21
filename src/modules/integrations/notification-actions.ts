@@ -10,6 +10,7 @@ import {recipientReplyAddress} from './email-reply-address'
 import {legacyWorkflowNotice} from './legacy-workflow-mail'
 import type {DelegatedNoticeMail} from './delegated-notice-mail'
 export interface TicketNotificationAction {
+ publicationId?:string
  [legacyWorkflowNotice]?:boolean;delegated?:DelegatedNoticeMail;
  projectId:string;conversationId:string;eventId:string;audience:'requester'|'assignee'|'group'|'followers'|'member';recipientId?:string;
  guard?:{sql:string;params:unknown[]};customerEvent?:'request_received'|'ticket_solved';

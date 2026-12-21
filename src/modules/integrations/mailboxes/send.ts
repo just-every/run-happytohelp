@@ -1,3 +1,4 @@
+import {PublicationStopped} from '../notification-claim'
 import {requireLiveMailbox} from './mode'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../../platform/env'
@@ -29,7 +30,7 @@ export async function mailboxSender(env:Env,input:MailboxSendInput){
  return {row,fromAddress:from,displayName:row.display_name,text:input.text+(signature?.text?'\n\n'+signature.text:''),
   html:input.html?input.html+(signature?.html?'<br><br>'+signature.html:signature?.text?'<br><br>'+escape(signature.text):''):undefined}
 }
-export async function sendViaMailbox(env:Env,input:MailboxSendInput):Promise<{id:string|null;state:'sent'}>{
+export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:()=>Promise<void>):Promise<{id:string|null;state:'sent'}>{
  if(!input.idempotencyKey||input.idempotencyKey.length>200||!input.text||typeof input.subject!=='string')throw new HTTPException(400,{message:'Invalid mailbox message'})
  const sender=await mailboxSender(env,input),row=sender.row
  if(row.provider==='forwarding')throw new HTTPException(409,{message:'Forwarding mailbox uses the installation email sender'})
@@ -48,11 +49,16 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput):Promise<{id
  if(!claim.meta.changes)throw new HTTPException(409,{message:'Mailbox send already claimed or connection changed'})
  try{
   let providerId:string|null=null
-  if(row.provider==='imap')providerId=await smtpSend(env,await readCredential<ImapCredential>(env,row),sender.fromAddress,r.all,raw)
+  if(row.provider==='imap'){
+   const credential=await readCredential<ImapCredential>(env,row)
+   await authorize?.()
+   providerId=await smtpSend(env,credential,sender.fromAddress,r.all,raw)
+  }
   else{
    const token=await accessToken(env,row)
    const live=await mailboxForDelivery(env,row.project_id,row.id)
    if(!live||live.credential_version!==row.credential_version)throw new HTTPException(409,{message:'Mailbox connection changed'})
+   await authorize?.()
    if(row.provider==='gmail'){
     const receipt=await providerJson('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{...bearer(token),'Content-Type':'application/json'},body:JSON.stringify({raw:base64url(raw)})})
     if(typeof receipt.id!=='string')throw new Error('Mailbox provider omitted delivery identity')
@@ -62,6 +68,10 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput):Promise<{id
   await env.DB.batch([env.DB.prepare("UPDATE mailbox_sends SET state='sent',provider_id=?,updated_at=? WHERE id=? AND state='sending'").bind(providerId,Date.now(),input.idempotencyKey),auditStatement(env.DB,{projectId:input.projectId,category:'integration',action:'mailbox.send_accepted',actor:{type:'system'},source:'system',target:{type:'mailbox_delivery',id:input.idempotencyKey}})])
   return {id:providerId,state:'sent'}
  }catch(error){
+  if(error instanceof PublicationStopped){
+   await env.DB.prepare("UPDATE mailbox_sends SET state='failed',error_code='recipient_changed',updated_at=? WHERE id=? AND state='sending'").bind(Date.now(),input.idempotencyKey).run()
+   throw error
+  }
   const definitive=error instanceof SmtpRejection||error instanceof MailboxProviderError&&error.status>=400&&error.status<500&&error.status!==408
   await env.DB.batch([env.DB.prepare('UPDATE mailbox_sends SET state=?,error_code=?,updated_at=? WHERE id=? AND state=\'sending\'').bind(definitive?'failed':'uncertain',definitive?`${error instanceof SmtpRejection?'smtp':'provider'}_${error.status}`:'outcome_unknown',Date.now(),input.idempotencyKey),auditStatement(env.DB,{projectId:input.projectId,category:'integration',action:definitive?'mailbox.send_rejected':'mailbox.send_uncertain',outcome:'failed',actor:{type:'system'},source:'system',target:{type:'mailbox_delivery',id:input.idempotencyKey}})])
   throw new HTTPException(502,{message:definitive?'Mailbox provider rejected delivery':'Mailbox delivery outcome unknown; reconcile before retrying'})

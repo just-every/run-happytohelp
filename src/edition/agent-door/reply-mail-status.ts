@@ -4,12 +4,14 @@ import {recordedMessageMail,agentMessageMailSql} from '../../modules/integration
 export function replyMailStatus(value:string|null){
  const status=recordedMessageMail(value)??{state:'not_recorded'}
  switch(status.state){
-  case 'sent':
+  case 'sent':{
+   const destination='detail' in status&&status.detail?' '+status.detail:''
    if('delivery' in status&&status.delivery){
     const detail={delivered:'The provider confirmed delivery to the receiving mail server.',bounced:'The provider reported a bounce. Check the address before following up.',partial:'The provider confirmed delivery for some recipients.'}
-    return {...status,detail:detail[status.delivery.state]}
+    return {...status,detail:detail[status.delivery.state]+destination}
    }
-   return {...status,detail:'Accepted by the email provider. Recipient delivery is unconfirmed.'}
+   return {...status,detail:'Accepted by the email provider. Recipient delivery is unconfirmed.'+destination}
+  }
   case 'uncertain':return {...status,detail:'Email acceptance is unknown. Check with the provider before resending.'}
   case 'failed':return {...status,detail:'The email send failed.'}
   case 'not_recorded':return {...status,detail:'No email attempt is recorded for this message.'}

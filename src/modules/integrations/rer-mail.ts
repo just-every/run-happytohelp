@@ -1,3 +1,4 @@
+import {claimSubmission,PublicationStopped} from './notification-claim'
 import {notificationFetch} from './email-send-window'
 import type {Env} from '../../platform/env'
 import type {EmailInput} from './email'
@@ -38,14 +39,15 @@ export async function sendRerMail(env:Env,input:EmailInput,holdable=false,send:t
   env.DB.prepare('INSERT OR IGNORE INTO rer_mail_commands(command_id,project_id,mailbox_id,generation,message_key,conversation_id) VALUES(?,?,?,?,?,?)').bind(input.idempotencyKey,mailbox.project_id,mailbox.mailbox_id,mailbox.generation,payload.messageKey,thread?.conversation_id||null),
  ])
  try{
+  await claimSubmission(env,input)
   const staffReply=thread&&'actor_role' in thread&&['owner','admin','operator'].includes(String(thread.actor_role))
   const originalReply=command.meta.changes===1&&match&&input[operatorTicketMessage]===false&&(staffReply||input[businessReplyMail])
-  const id=await sendManagedMessage({service:mailService(env.MAIL_RELAY_URL),authorization:`Bearer ${env.MAIL_API_KEY}`,body,send},holdable,
+  const id=await sendManagedMessage({authorizeRetry:()=>claimSubmission(env,input),service:mailService(env.MAIL_RELAY_URL),authorization:`Bearer ${env.MAIL_API_KEY}`,body,send},holdable,
    originalReply?{mailboxId:payload.mailboxId,generation:mailbox.generation,messageKey:payload.messageKey}:null)
   await recordRerAcceptance(env,input,id)
   return id
  }catch(error){
-  const state=error instanceof RerMailFailure?error.state:'uncertain'
+  const state=error instanceof RerMailFailure?error.state:error instanceof PublicationStopped?'failed':'uncertain'
   await auditStatement(env.DB,{projectId:mailbox.project_id,category:'integration',action:state==='failed'?'managed_mail.send_rejected':state==='held'?'managed_mail.send_held':'managed_mail.send_uncertain',outcome:state==='held'?'refused':'failed',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}}).run()
   throw error
  }

@@ -1,3 +1,4 @@
+import {audienceChanged,audienceUnknown,reviewAudience} from './notification-publication'
 import {abandonedNotificationReason} from './email-send-window'
 import {agentRecipientsChanged} from './notification-recipients'
 
@@ -7,9 +8,17 @@ function mailStatusSql(events:boolean){return `(WITH attempts AS (
  SELECT CASE
    WHEN d.state='failed' AND d.error LIKE 'Outbound notice rate limit%' THEN 'rate_limited'
    WHEN d.state='failed' AND d.error='Requester unavailable or email notices disabled' THEN 'consent_refused'
-   WHEN d.state='failed' AND d.error='${agentRecipientsChanged}' THEN 'recipient_changed'
+   WHEN d.state='failed' AND d.error IN ('${agentRecipientsChanged}','${audienceChanged}') THEN 'recipient_changed'
+   WHEN d.state='failed' AND d.error='${audienceUnknown}' THEN 'recipient_unverified'
    ELSE d.state END state,
   ${events?'event.state outcome,event.occurred_at,':''}
+  CASE WHEN d.id='message:'||m.id||':notification' AND d.state='sent' AND d.recipient<>'' THEN
+   (SELECT json_object('route',slot.destination,'sameRequester',slot.contact_id=t.contact_id,
+     'current',lower(trim(d.recipient))=lower(trim(coalesce(nullif(json_extract(ct.metadata_json,'$.provided_email'),''),ct.email))))
+    FROM notification_delivery_contacts slot JOIN conversations t ON t.id=slot.conversation_id AND t.project_id=slot.project_id
+    JOIN contacts ct ON ct.id=slot.contact_id AND ct.project_id=slot.project_id
+    WHERE slot.delivery_id=d.id AND slot.message_id=m.id AND slot.project_id=m.project_id AND slot.conversation_id=m.conversation_id)
+  END destination,
   d.updated_at,d.state='uncertain' AND d.error='${abandonedNotificationReason}' abandoned
  FROM email_deliveries d
  ${events?`LEFT JOIN resend_reply_events event ON event.event_hash=(
@@ -21,18 +30,48 @@ function mailStatusSql(events:boolean){return `(WITH attempts AS (
  )
  SELECT json_object('state',(SELECT state FROM attempts ORDER BY CASE state
   WHEN 'uncertain' THEN 1 WHEN 'sending' THEN 2 WHEN 'rate_limited' THEN 3
-  WHEN 'consent_refused' THEN 4 WHEN 'recipient_changed' THEN 5 WHEN 'failed' THEN 6 ELSE 7 END LIMIT 1),
+  WHEN 'consent_refused' THEN 4 WHEN 'recipient_changed' THEN 5 WHEN 'recipient_unverified' THEN 5 WHEN 'failed' THEN 6 ELSE 7 END LIMIT 1),
   ${events?`'delivery',CASE WHEN count(outcome)>0 THEN json_object(
    'state',CASE WHEN count(*) FILTER(WHERE outcome='bounced')>0 THEN 'bounced'
     WHEN count(outcome)=count(*) THEN 'delivered' ELSE 'partial' END,
    'updatedAt',max(occurred_at),'delivered',count(*) FILTER(WHERE outcome='delivered'),
    'bounced',count(*) FILTER(WHERE outcome='bounced'),'unconfirmed',count(*)-count(outcome)) END,`:''}
+  'intent',(SELECT p.requester_rule FROM notification_publications p WHERE p.kind='message' AND p.work_id=m.id
+    AND p.project_id=m.project_id AND p.conversation_id=m.conversation_id),
+  'destination',max(destination),'accepted',count(*) FILTER(WHERE state='sent'),
   'updatedAt',max(updated_at),'abandoned',max(abandoned)) FROM attempts HAVING count(*)>0)`}
 export const recordedMessageMailSql=mailStatusSql(false)
 export const agentMessageMailSql=mailStatusSql(true)
 
+// Only a real accepted claim describes a historical send. Do not expose the
+// mailbox, the slot identity or another contact's preference to either reader.
+function routeName(route:string){
+ switch(route){
+  case 'canonical':return 'the canonical address'
+  case 'reply_to':return 'the ticket Reply-To'
+  case 'explicit':return 'the chosen ticket address'
+  case 'operator':return 'the operator’s choice'
+  default:return 'the saved preference'
+ }
+}
+function destinationDetail(value:string|null){
+ if(!value)return ''
+ const {route,sameRequester,current}=JSON.parse(value)
+ const source=routeName(route)
+ const comparison=!sameRequester?'That recipient is not the current requester.':current===0?'The current preference differs.':current===1?'It matches the current preference.':''
+ return ('The primary copy used '+source+'. '+comparison).trim()
+}
+
 export function recordedMessageMail(value:string|null){
  if(!value)return null
- const {state,updatedAt,abandoned,delivery}=JSON.parse(value) as {state:string;updatedAt:number;abandoned:number|null;delivery?:{state:'delivered'|'bounced'|'partial';updatedAt:number;delivered:number;bounced:number;unconfirmed:number}|null}
- return {state,updatedAt,...(delivery?{delivery}:{}),...(abandoned?{reason:abandonedNotificationReason}:{})}
+ const {state,updatedAt,abandoned,delivery,destination,accepted,intent}=JSON.parse(value) as {intent:string|null;destination:string|null;accepted:number;state:string;updatedAt:number;abandoned:number|null;delivery?:{state:'delivered'|'bounced'|'partial';updatedAt:number;delivered:number;bounced:number;unconfirmed:number}|null}
+ let detail=''
+ if(state==='recipient_unverified')detail=audienceUnknown+'. '+reviewAudience
+ if(state==='recipient_changed'){
+  const prior=accepted?'The provider accepted '+accepted+(accepted===1?' copy. ':' copies. '):''
+  const rule=intent?'The planned requester address was '+routeName(intent)+'. ':''
+  detail=prior+audienceChanged+'. '+rule+reviewAudience
+ }
+ if(state==='sent')detail=destinationDetail(destination)
+ return {state,updatedAt,...(detail?{detail}:{}),...(delivery?{delivery}:{}),...(abandoned?{reason:abandonedNotificationReason}:{})}
 }

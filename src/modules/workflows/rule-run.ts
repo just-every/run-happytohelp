@@ -24,7 +24,10 @@ const budgetError=(error:unknown)=>error instanceof Error&&error.message==='WORK
 export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
  const budget=spent?boundedDatabase(env.DB,quantumLimit,5):null
  if(budget)env={...env,DB:budget.database}
- let run=await env.DB.prepare(`SELECT r.*,v.definition_json,v.event_after_id,w.owner_id,e.event_key,${runOriginSql} origin,
+ let run=await env.DB.prepare(`SELECT r.*,v.definition_json,v.event_after_id,w.owner_id,e.event_key,
+  CASE WHEN e.kind IN ('created','customer_reply','operator_reply') THEN coalesce((
+   SELECT m.id FROM messages m WHERE m.id=e.last_message_id AND m.project_id=e.project_id
+    AND m.conversation_id=e.conversation_id AND m.revision=e.revision), '') END publication_id,${runOriginSql} origin,
   ${legacyWorkflowAllowedSql} legacy_allowed,CASE WHEN json_valid(r.explanation) THEN json_extract(r.explanation,'$.delegatedOperationId') END delegated_operation
   FROM workflow_runs r ${runEventJoin} LEFT JOIN workflow_rule_versions v ON v.rule_id=r.rule_id AND v.version=r.version
   LEFT JOIN workflow_rules w ON w.id=r.rule_id WHERE r.id=?`).bind(runId).first<any>()
@@ -87,7 +90,7 @@ export async function executeRuleRun(env:Env,runId:string,spent?:Spent){
     if(result.state!=='complete'){await setState(result.state==='pending'?'failed':result.state,result.detail??'Webhook did not complete');break}
     await env.DB.prepare("UPDATE workflow_runs SET cursor=max(cursor,?),state='running',updated_at=? WHERE id=? AND cursor=? AND state IN ('running','pending') AND lease_token=?").bind(i+1,workflowNow(env),runId,i,lease).run()
    }else if(action.type==='notify'){
-    const result=await notifyWorkflow(env,{projectId:run.project_id,conversationId:run.conversation_id,id:actionId,kind:action.kind,recipientId:action.recipient_id,message:action.message,guard,
+    const result=await notifyWorkflow(env,{projectId:run.project_id,conversationId:run.conversation_id,id:actionId,kind:action.kind,recipientId:action.recipient_id,message:action.message,guard,publicationId:run.publication_id,
      ...(operationId?{delegated:{operationId,ruleId:run.rule_id,version:run.version,index:i,runId}}:{})})
     if(result.state==='pending'){if(attempt>=RUN_ATTEMPTS)await env.DB.prepare("UPDATE workflow_notifications SET state='not_delivered',detail=?,updated_at=? WHERE id=? AND state='pending'").bind(`${result.detail??'Notification delivery is waiting'}. Stopped after ${RUN_ATTEMPTS} attempts.`,workflowNow(env),actionId).run();await defer('not_delivered',result.detail??'Notification delivery is waiting');break}
     if(result.state!=='complete'&&!(result.state===heldNotice.state&&result.detail===heldNotice.detail)){await setState(result.state,result.detail??`Notification ${result.state.replace('_',' ')}`);break}

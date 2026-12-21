@@ -1,3 +1,4 @@
+import {publicationMail,publicationSql,audienceChanged,audienceUnknown} from './notification-publication'
 import {problemMessageDelivery} from '../tickets/problem-delivery'
 import {notifyTicketEvent} from './triggers'
 import type {Actor,Env} from '../../platform/env'
@@ -43,12 +44,15 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  // Observe current authority, destinations and preparation together. The primary
  // claim still fences the complete fan-out before any recipient is reconstructed
  // on replay, and sendEmails claims every destination in one transaction.
+ const publication={messageId:String(message.id),conversationId:String(message.conversation_id)}
  const data=await env.DB.batch<any>([
-  env.DB.prepare(`SELECT d.state,d.provider_id,d.recipient,a.source_kind,
+  env.DB.prepare(`SELECT d.state,d.provider_id,d.recipient,a.source_kind,p.work_id,
+   EXISTS(SELECT 1 FROM email_deliveries WHERE id>=? AND id<?) sibling,${publicationSql(actor.projectId,publication)} authorized,
    json_extract(op.result_json,'$.notification_recipient_digest') recipient_digest
    FROM (SELECT 1) base LEFT JOIN email_deliveries d ON d.id=?
+   LEFT JOIN notification_publications p ON p.kind='message' AND p.work_id=? AND p.project_id=?
    LEFT JOIN message_authorship a ON a.message_id=? AND a.source_kind='business-agent'
-   LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=a.project_id`).bind(deliveryId,message.id),
+   LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=a.project_id`).bind(deliveryId+':',deliveryId+';',deliveryId,message.id,actor.projectId,message.id),
   env.DB.prepare("SELECT p.id FROM projects p WHERE p.id=? AND NOT EXISTS(SELECT 1 FROM project_settings s WHERE s.project_id=p.id AND json_extract(s.settings_json,'$.deleted_at') IS NOT NULL)").bind(actor.projectId),
   ...(configured?[
    env.DB.prepare('SELECT c.*,ct.email,ct.metadata_json,EXISTS(SELECT 1 FROM operator_ticket_commands cmd WHERE cmd.project_id=c.project_id AND cmd.conversation_id=c.id AND cmd.local_id=(SELECT local_id FROM messages WHERE id=?)) operator_ticket_message FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id WHERE c.id=? AND c.project_id=?').bind(message.id,message.conversation_id,actor.projectId),
@@ -60,6 +64,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
   ]:[])
  ])
  const observed=data[0].results[0],prior=observed.state?observed:undefined
+ if(!prior&&observed.sibling)return {state:'uncertain'}
  if(prior&&!await openRerMailHolds(env,deliveryId)){await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId,prior)}
  // An AI-authored message is emailed to a customer only while the workspace's AI replies are
  // automatic. Otherwise its customer email ends for good, a held send included, so neither outbox
@@ -87,7 +92,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  const flags=JSON.parse(conversation.metadata_json||'{}')
  if(!prior&&conversation.operator_ticket_message&&(['is_erasing','is_erased','is_deleted','is_blocked'].some(key=>flags[key])||flags.portal_notification_emails===0)){
   const now=Date.now()
-  await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,?,?,?,'failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,conversation.email||'',conversation.subject||'','consent-refused','Requester unavailable or email notices disabled',now,now).run()
+  await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,?,?,?,'failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,'','','consent-refused','Requester unavailable or email notices disabled',now,now).run()
   return {id:null,state:'consent_refused'}
  }
  const settings=data[3].results[0]
@@ -98,16 +103,20 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
    :data[5]?.results[0]):undefined
  const recipientRole=observed.source_kind??message.actor_role
  const {recipients,state}=messageNotificationRecipients(contacts,sender,recipientRole,message.actor_role==='contact'?senderId:undefined)
- if(observed.source_kind&&observed.recipient_digest!==await notificationRecipientDigest(conversation.channel,recipients)){
-  if(prior){await endRerMailHolds(env,deliveryId,agentRecipientsChanged,{action:'email.agent_recipients_changed',outcome:'refused',detail:{reason:'recipient_changed'}});return recorded(env,deliveryId)}
+ if(!observed.authorized||observed.source_kind&&observed.recipient_digest!==await notificationRecipientDigest(conversation.channel,recipients)){
+  const reason=!observed.work_id?audienceUnknown:observed.authorized?agentRecipientsChanged:audienceChanged
+  if(prior){await endRerMailHolds(env,deliveryId,reason,{action:'email.recipients_changed',outcome:'refused',detail:{reason:'recipient_changed'}});await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId)}
   const now=Date.now()
-  await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,'','','consent-refused','failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,agentRecipientsChanged,now,now).run()
+  await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,'','','consent-refused','failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,reason,now,now).run()
   return {id:null,state:'consent_refused'}
  }
- if(!recipients.length)return operatorActivity||{state}
+ if(!recipients.length){
+  if(message.actor_role!=='contact')await env.DB.prepare("UPDATE notification_publications SET disposition=? WHERE kind='message' AND work_id=? AND project_id=? AND disposition IS NULL").bind(state,message.id,actor.projectId).run()
+  return operatorActivity||{state}
+ }
  const {omitted,...content}=await renderConversationEmail(env,{projectId:actor.projectId,conversationId:conversation.id,messages:[message]})
  const authorization=observed.source_kind?{[businessReplyMail]:{messageId:String(message.id),recipientDigest:String(observed.recipient_digest)}}:{}
- const inputs:EmailInput[]=await Promise.all(recipients.map(async(recipient,index)=>{const replyTo=settings?await recipientReplyAddress(env,settings.inbound_address,actor.projectId,conversation.id,recipient.email):undefined;return {...(replyTo?content:await withChatReplyNotice(env,actor.projectId,content)),...authorization,replyTo,projectId:actor.projectId,to:recipient.email,subject:'Reply to your support conversation',headers:loopSuppressionHeaders(message),idempotencyKey:index===0?deliveryId:`${deliveryId}:contact:${recipient.id}`}}))
+ const inputs:EmailInput[]=await Promise.all(recipients.map(async(recipient,index)=>{const replyTo=settings?await recipientReplyAddress(env,settings.inbound_address,actor.projectId,conversation.id,recipient.email):undefined;return {...(replyTo?content:await withChatReplyNotice(env,actor.projectId,content)),...authorization,[publicationMail]:{...publication,contactId:recipient.id,destination:recipient.destination},replyTo,projectId:actor.projectId,to:recipient.email,subject:'Reply to your support conversation',headers:loopSuppressionHeaders(message),idempotencyKey:index===0?deliveryId:`${deliveryId}:contact:${recipient.id}`}}))
  if(prior){await resendHeldSchedule(env,message.id).run();await resendHeldEmails(env,inputs);await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId)}
  try{return outcome(await sendEmails(env,inputs,defer,true))}
  catch(error){const existing=await recorded(env,deliveryId);if(existing)return existing;throw error}

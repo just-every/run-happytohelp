@@ -104,7 +104,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:Number(args.revision),
     expectedLastMessageId:args.last_message_id as string|null,mediaIds:args.media_ids as string[]|undefined,
     requireAvailableRequester:true,
-    [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND mailbox_id IS ? AND channel=? AND subject IS ?) AND ${audience.sql}`,
+    [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND coalesce(requester_id,contact_id)=contact_id AND mailbox_id IS ? AND channel=? AND subject IS ?) AND ${audience.sql}`,
      args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,
       ...replyReadersParams(conversation.id,actor.projectId),audience.value]},
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},

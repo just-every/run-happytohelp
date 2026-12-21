@@ -1,3 +1,4 @@
+import './notification-publications.mjs'
 import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import test from 'node:test'

@@ -69,14 +69,26 @@ ON CONFLICT(project_id,contact_id) DO UPDATE SET last_erased_at=excluded.last_er
  context_records=context_records+excluded.context_records,sessions=sessions+excluded.sessions,ticket_records=ticket_records+excluded.ticket_records`
 
 /** Keep the delivery identity while removing recipient and conversation text. */
+const deliveryContacts=`SELECT delivery_id FROM notification_delivery_contacts WHERE project_id=?1 AND
+ (contact_id=?2 OR contact_id IN (SELECT contact_id FROM mailbox_contact_aliases WHERE project_id=?1 AND canonical_id=?2))`
 function emailDeliveries(env: Env, request: Pick<ErasureRequest,'projectId'|'contactId'|'emails'>) {
   return env.DB.prepare(`UPDATE email_deliveries SET recipient='',subject='' WHERE project_id=?1 AND (recipient<>'' OR subject<>'') AND (
-   id IN (SELECT 'message:'||id||':notification' FROM messages WHERE ${messages})
+   id IN (${deliveryContacts}) OR id IN (SELECT 'message:'||id||':notification' FROM messages WHERE ${messages})
    OR (id GLOB 'message:*:notification:*' AND substr(id,9,instr(substr(id,9),':')-1) IN (SELECT id FROM messages WHERE ${messages}))
    OR lower(recipient) IN (SELECT value FROM json_each(?3)))`)
     .bind(request.projectId, request.contactId, JSON.stringify(request.emails))
 }
-export function emailEvidenceStatements(env:Env,request:Pick<ErasureRequest,'projectId'|'contactId'|'emails'>){return [emailDeliveries(env,request),...erasureInboundEvidenceStatements(env.DB,request)]}
+export function emailEvidenceStatements(env:Env,request:Pick<ErasureRequest,'projectId'|'contactId'|'emails'>){
+ // Remove grants while the original delivery still identifies the mailbox,
+ // including in the earlier identity fence of a resumable erasure.
+ return [
+  env.DB.prepare(`DELETE FROM email_reply_grants WHERE project_id=?1 AND (conversation_id IN (${conversations})
+     OR EXISTS(SELECT 1 FROM notification_delivery_contacts s JOIN email_deliveries d ON d.id=s.delivery_id
+       WHERE s.delivery_id IN (${deliveryContacts}) AND s.conversation_id=email_reply_grants.conversation_id AND d.recipient=email_reply_grants.recipient)
+     OR lower(recipient) IN (SELECT value FROM json_each(?3)))`).bind(request.projectId,request.contactId,JSON.stringify(request.emails)),
+  emailDeliveries(env,request),...erasureInboundEvidenceStatements(env.DB,request),
+ ]
+}
 
 export async function erasureStatements(env: Env, request: ErasureRequest) {
   const {projectId, contactId, actorId, now} = request
@@ -105,7 +117,6 @@ export async function erasureStatements(env: Env, request: ErasureRequest) {
     ...await importErasureStatements(env,projectId,contactId,request.emails),
     ...eraseSurveyStatements(env,projectId,contactId),
     ...['conversation_ratings','conversation_rating_history'].map(table=>bound(`UPDATE ${table} SET comment='' WHERE resolution_id IN (SELECT id FROM conversation_resolutions WHERE project_id=?1 AND (contact_id=?2 OR conversation_id IN (${conversations}))) AND comment<>''`)),
-    env.DB.prepare(`DELETE FROM email_reply_grants WHERE project_id=?1 AND (conversation_id IN (${conversations}) OR lower(recipient) IN (SELECT value FROM json_each(?3)))`).bind(projectId,contactId,JSON.stringify(request.emails)),
     // Inbound email claims keep only the classifier's rule names; sender, subject and headers go.
     ...emailEvidenceStatements(env, request),
     // AI work on these conversations: stop active generations, keep usage accounting, remove generated text.

@@ -1,3 +1,4 @@
+import {scheduleAudienceSql,reviewAudience,audienceChanged} from '../integrations/notification-publication'
 import {ticketScopeSql} from '../access/ticket-scope'
 import type {Actor,Env} from '../../platform/env'
 import {syncSlaTickets} from './sla'
@@ -26,13 +27,21 @@ async function sendScheduledReply(env:Env,row:any,now:number,refresh:Set<string>
   await env.DB.prepare("INSERT INTO workflow_queue_turns(queue,project_id,turn) SELECT 'schedules',?,coalesce(max(turn),0)+1 FROM workflow_queue_turns WHERE queue='schedules' ON CONFLICT(queue,project_id) DO UPDATE SET turn=excluded.turn").bind(row.project_id).run()
   const access=await memberAccess(env.DB,row.project_id,row.sender_id)
   if(!access?.permissions.has('conversations.reply')){await settle(env,row.id,'cancelled','The sender no longer has permission to reply',now,undefined,row.version);return}
+  const checkAudience=()=>env.DB.prepare(`SELECT 1 FROM workflow_schedules ws WHERE ws.id=? AND ${scheduleAudienceSql}`).bind(row.id).first()
+  const refusal=audienceChanged+'. '+reviewAudience
+  if(!await checkAudience()){await settle(env,row.id,'cancelled',refusal,now,undefined,row.version);return}
   // Set this before awaiting the claim: even a failed response can conceal a
   // committed sending claim, which must never be admitted again automatically.
   attempted=true
   const claim=await env.DB.prepare(`UPDATE workflow_schedules SET state='sending',attempted_at=?,updated_at=?,version=version+1 WHERE id=? AND state='pending' AND version=? AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=workflow_schedules.conversation_id AND c.project_id=workflow_schedules.project_id AND c.revision=workflow_schedules.expected_revision AND c.last_message_id IS workflow_schedules.expected_last_message_id AND c.assigned_to IS workflow_schedules.expected_assignee AND c.group_id IS workflow_schedules.expected_group_id AND c.status_category NOT IN ('solved','closed') AND NOT EXISTS(SELECT 1 FROM contact_erasures e WHERE e.project_id=c.project_id AND e.contact_id=c.contact_id))`).bind(now,now,row.id,row.version).run()
   if(!claim.meta.changes){await settle(env,row.id,'cancelled','Ticket changed before the scheduled reply',now,undefined,row.version);return}
   const actor:Actor={id:row.sender_id,projectId:row.project_id,role:row.sender_role}
-  const result=await admitMessage(env,{projectId:row.project_id,conversationId:row.conversation_id,actor,localId:`schedule:${row.id}`,content:row.body,expectedRevision:row.expected_revision,expectedLastMessageId:row.expected_last_message_id,[scheduledAdmission]:{sql:liveScheduleSql,params:[row.id]}})
+  // Keep the audience check in the admission transaction, outside the
+  // already deep ticket/knowledge predicate. Cancellation removes the live
+  // sending authority required by the immediately following message INSERT.
+  const cancelDrift=env.DB.prepare(`UPDATE workflow_schedules AS ws SET state='cancelled',reason=?,updated_at=?,version=version+1
+   WHERE ws.id=? AND ws.state='sending' AND NOT ${scheduleAudienceSql}`).bind(refusal,now,row.id)
+  const result=await admitMessage(env,{projectId:row.project_id,conversationId:row.conversation_id,actor,localId:`schedule:${row.id}`,content:row.body,expectedRevision:row.expected_revision,expectedLastMessageId:row.expected_last_message_id,[scheduledAdmission]:{cancelDrift,sql:liveScheduleSql,params:[row.id]}})
   if(!result.accepted){await settle(env,row.id,'cancelled',result.reason??'Message admission refused',now);return}
   messageId=String(result.message!.id)
   refresh.add(row.conversation_id)
@@ -43,7 +52,7 @@ async function sendScheduledReply(env:Env,row:any,now:number,refresh:Set<string>
   // A held managed send is pending, never an unknown outcome: the schedule stays
   // sending until the hold's resend or expiry settles it (schedule-mail.ts).
   const held=deliveries.some(d=>d.state==='sending'&&d.error===rerMailHeld),uncertain=deliveries.some(d=>d.state==='uncertain'||d.state==='sending'&&d.error!==rerMailHeld),failed=deliveries.some(d=>d.state==='failed')
-  await settle(env,row.id,uncertain?'uncertain':failed?'failed':held?'sending':'sent',uncertain?scheduledMailUncertain:failed?scheduledMailFailed:held?scheduledMailHeld:null,now,messageId)
+  await settle(env,row.id,uncertain?'uncertain':failed?'failed':held?'sending':'sent',uncertain?scheduledMailUncertain:failed?(deliveries.some(d=>d.error===audienceChanged)?refusal:scheduledMailFailed):held?scheduledMailHeld:null,now,messageId)
  }catch(error){
   // Even a DB exception can hide a successful commit. No automatic replay.
   const limited=error instanceof Error&&error.message==='WORKER_D1_STATEMENT_LIMIT'

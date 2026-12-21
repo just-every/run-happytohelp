@@ -11,7 +11,7 @@ import {noticeOriginSql,legacyWorkflowAllowedSql,legacyCustomerNoticeSql,manager
 import {legacyWorkflowNotice} from '../integrations/legacy-workflow-mail'
 import {noticeAssertions} from '../integrations/delegated-notice-mail'
 import {workflowNoticeTemplate,customerNoticeKind} from './notify-template'
-export interface WorkflowNotification {delegated?:DelegatedNoticeRun;projectId:string;conversationId:string;id:string;kind:string;recipientId?:string;message?:string;guard?:WorkflowGuard}
+export interface WorkflowNotification {publicationId?:string;delegated?:DelegatedNoticeRun;projectId:string;conversationId:string;id:string;kind:string;recipientId?:string;message?:string;guard?:WorkflowGuard}
 export interface WorkflowNotificationResult {state:'pending'|'complete'|'failed'|'uncertain'|'cancelled'|'not_delivered';detail?:string}
 /** The workflow claim owns execution; R4 owns recipient proof, the immutable
  * audience and provider delivery. A lost claim is uncertain, never replayable. */
@@ -77,10 +77,11 @@ export async function notifyWorkflow(env:Env,input:WorkflowNotification):Promise
   const mailAuthorization=authorization&&{...authorization,checks:[...authorization.checks,{
    sql:`EXISTS(SELECT 1 FROM workflow_notifications WHERE id=? AND project_id=? AND conversation_id=? AND kind=? AND message IS ? AND recipient_id IS NULL AND state='sending')${hold?' AND NOT '+hold.sql:''}`,
    params:[id,projectId,conversationId,kind,message??null,...(hold?.params??[])]}]}
-  const delivered=await sendTicketNotification(env,{projectId,conversationId,eventId,audience,recipientId,template:workflowNoticeTemplate(kind,message),source:'native',[legacyWorkflowNotice]:legacy,delegated:mailAuthorization,...(kind==='solved'?{customerEvent:'ticket_solved' as const}:{}),guard:dispatch})
+  const delivered=await sendTicketNotification(env,{projectId,conversationId,eventId,audience,recipientId,publicationId:input.publicationId,template:workflowNoticeTemplate(kind,message),source:'native',[legacyWorkflowNotice]:legacy,delegated:mailAuthorization,...(kind==='solved'?{customerEvent:'ticket_solved' as const}:{}),guard:dispatch})
   const state=delivered.state
   const locallySuppressed=state==='suppressed'&&('deliveries' in delivered||'outcome' in delivered&&Array.isArray(delivered.outcome?.deliveries))
   result=state==='complete'||state==='sent'||locallySuppressed?{state:'complete',...(state==='suppressed'?{detail:'Development mail was suppressed; no external delivery occurred'}:{})}
+   :state==='recipient_changed'?{state:'cancelled',detail:'Notification audience changed or could not be verified. Review the requester and prior deliveries before following up.'}
    :state==='not_configured'?{state:'not_delivered',detail:'Not sent: outbound email is off for this installation'}
    :state==='no_recipient'?{state:'not_delivered',detail:customer?'Not sent: no proven eligible customer address':'Not sent: no current permitted member is eligible for this notice'}
    :state==='disabled'?{state:'not_delivered',detail:'Not sent: ticket email is disabled'}

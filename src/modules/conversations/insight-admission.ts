@@ -1,3 +1,4 @@
+import {publishMessageMail} from '../integrations/notification-publication'
 import {renderKnowledgeFields} from '../knowledge/reference-store'
 import {readerSet} from '../knowledge/door'
 import {admitMessage,atomicMessage,reservedLocalId} from './admission'
@@ -29,6 +30,7 @@ export async function admitInsightPair(env:Env,input:{actor:Actor;conversationId
  env.DB.prepare(`UPDATE conversations SET revision=revision+2,last_message_id=?,resolved_at=NULL,updated_at=?,status_id=CASE WHEN status_category IN ('pending','on_hold','solved') THEN 'open' ELSE status_id END,status_category=CASE WHEN status_category IN ('pending','on_hold','solved') THEN 'open' ELSE status_category END,ticket_actor_id=?,ticket_actor_type='contact',ticket_source='customer_reply' WHERE id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(contactId,now,actor.id,conversationId,contactId),
  ...(input.assistantId?[env.DB.prepare(`INSERT INTO conversation_ai(conversation_id,ai_id) SELECT c.id,? FROM conversations c WHERE c.id=? AND c.assigned_to IS NULL AND EXISTS(SELECT 1 FROM messages WHERE id=?) AND EXISTS(SELECT 1 FROM ai_profiles WHERE id=? AND project_id=c.project_id AND is_enabled=1) ON CONFLICT(conversation_id) DO UPDATE SET ai_id=excluded.ai_id`).bind(input.assistantId,conversationId,contactId,input.assistantId)]:[]),
  env.DB.prepare('INSERT INTO conversation_outbox(project_id,conversation_id,message_id,created_at) SELECT project_id,conversation_id,id,created_at FROM messages WHERE id IN (?,?) ORDER BY revision').bind(aiId,contactId),
+ publishMessageMail(env,aiId,contactId),
  // Read a competing replay in the same transaction; only this pair's first insert may produce effects.
  env.DB.prepare('SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id IN (?,?) ORDER BY revision').bind(conversationId,actor.projectId,aiLocalId,contactLocalId)
  ]}})

@@ -1,3 +1,4 @@
+import {publishMessageMail} from '../integrations/notification-publication'
 import {recordCustomerTurn} from '../conversations/customer-turn'
 import type {Env} from '../../platform/env'
 import {trackingStatement} from '../outcomes/tracking'
@@ -18,6 +19,7 @@ export function ticketStatements(env:Env,project:string,credential:any,plan:Tick
   trackingStatement(env,id,true),
   env.DB.prepare('UPDATE conversations SET revision=1,last_message_id=? WHERE id=? AND project_id=?').bind(messageId,id,project),
   env.DB.prepare('INSERT INTO conversation_outbox(project_id,conversation_id,message_id,created_at,delivered_at) VALUES(?,?,?,?,?)').bind(project,id,messageId,now,actorType==='user'?now:null),
+  publishMessageMail(env,messageId),
   env.DB.prepare("INSERT INTO ticket_history VALUES(?,?,?,?,?,'api',?,?)").bind(crypto.randomUUID(),project,id,actorId,actorType,now,JSON.stringify({...history,credential_id:credential.id,credential_name:credential.name,source_product:credential.source_product,source_ref:input.ref})),
  ]
 }

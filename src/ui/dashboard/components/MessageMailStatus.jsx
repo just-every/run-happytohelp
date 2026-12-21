@@ -5,16 +5,17 @@ const labels = {
  sending: 'Email send in progress',
  rate_limited: 'Email not sent · outbound notice rate limit reached; no automatic retry',
  consent_refused: 'Email not sent · requester unavailable or email notices disabled; no automatic retry',
- recipient_changed: 'Email stopped because the authorized recipients changed',
- failed: 'Email failed · provider rejected the send',
+ recipient_unverified: 'Email stopped',
+ recipient_changed: 'Email stopped',
+ failed: 'Email failed · check the delivery before following up',
  uncertain: 'Email outcome unknown · check your provider before resending',
  not_configured: 'Email not sent · configure an email provider',
  disabled: 'Email not sent · workspace email is disabled',
- no_recipient: 'Email not sent · visitor has not left an email',
+ no_recipient: 'Email not sent · no eligible recipient',
  sender_address: 'Email not sent · the visitor’s address matches the reply sender’s',
- not_recorded: 'Email not sent · no attempt recorded',
+ not_recorded: 'No email attempt recorded',
 };
 export default function MessageMailStatus({status,chatCustomer}) {
  if (!status && !chatCustomer) return null;
- return <small className="d-block text-muted mt-1" role="status">{chatCustomer && <>Shown in {chatCustomer}'s chat{status && <br/>}</>}{status && (status.state==='uncertain'&&status.reason?`Email outcome unknown · ${status.reason}`:labels[status.state] || 'Email status unknown')}</small>;
+ return <small className="d-block text-muted mt-1" role="status">{chatCustomer && <>Shown in {chatCustomer}'s chat{status && <br/>}</>}{status && (status.state==='uncertain'&&status.reason?`Email outcome unknown · ${status.reason}`:labels[status.state] || 'Email status unknown')}{status?.detail&&<> · {status.detail}</>}</small>;
 }

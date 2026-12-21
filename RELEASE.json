@@ -14,6 +14,10 @@
     {
       "id": "370_customer_turns.sql",
       "buyerSteps": "Pause writers, schedules, consumers and delivery. Drain in-flight work, record the serving Worker and bindings and back up D1, R2 and Durable Objects. Apply 370_customer_turns.sql after 369 before starting the new Worker. Keep the same stores, issuer bindings, grants, drafts, claims and notice holds. Check owner access and scoped reads. No backfill or mail configuration is needed."
+    },
+    {
+      "id": "371_notification_publications.sql",
+      "buyerSteps": "Pause writers, schedules, consumers and mail. Drain in-flight requests, reconcile unknown outcomes without replay and back up the Worker, bindings, D1, R2 and Durable Objects. Apply 371_notification_publications.sql after 370 before switching Workers. Keep original claims and holds. Review unbound jobs without sending. For retained-store undo follow docs/email.md and keep delivery paused until the audience checks are restored."
     }
   ]
 }

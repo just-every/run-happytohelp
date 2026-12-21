@@ -30,11 +30,18 @@ export function customerNoticeAddress(contact:NotificationContact,widgetContactI
  * same verified or operator-approved address policy as other automated mail. */
 export function messageNotificationRecipients(contacts:NotificationContact[],sender:NotificationContact|undefined,role:string,senderContactId?:string){
  const human=!!sender&&['owner','admin','operator'].includes(role)
- return notificationRecipients(human?contacts:contacts.filter(contact=>contact.notice_eligible===1),sender,senderContactId,
+ const selected=notificationRecipients(human?contacts:contacts.filter(contact=>contact.notice_eligible===1),sender,senderContactId,
   human?notificationAddress:contact=>customerNoticeAddress(contact,contact.widget_contact_id))
+ const byId=new Map(contacts.map(contact=>[contact.id,contact]))
+ return {...selected,recipients:selected.recipients.map(person=>{
+  const contact=byId.get(person.id)!,flags=metadata(contact)
+  const destination=mailbox(flags.provided_email)===person.email&&flags.provided_email_source==='operator'?'operator':
+   human&&mailbox(flags.provided_email)?flags.provided_email_source==='reply_to'?'reply_to':'preference':'canonical'
+  return {...person,destination}
+ })}
 }
 
-/** Sending and read-only status use the same safety and author exclusions. */
+/** Deduplicate by destination after applying safety and author exclusions. */
 export function notificationRecipients(contacts:NotificationContact[],sender:NotificationContact|undefined,senderContactId:string|undefined,address:(contact:NotificationContact)=>string|null){
  const senderEmails=new Set<string>()
  if(sender)for(const value of [sender.email,metadata(sender).provided_email]){const email=mailbox(value);if(email)senderEmails.add(email)}

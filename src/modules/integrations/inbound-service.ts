@@ -99,7 +99,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
  // never exist without the classification that suppresses its effects. A receipt
  // written before classification existed (no local_id) is classified on this claim.
  const classified=prior?.local_id!=null?null:input.evidence?classifyInboundEmail(input.evidence):{automatic:false,reasons:[]}
- const automatic=classified?classified.automatic:Boolean(prior.automatic),evidence=classified&&input.evidence?evidenceJson({...input.evidence,sender_verified:authenticated,...(consumedGrant?{grant:consumedGrant}:{})},classified):null
+ const automatic=classified?classified.automatic:Boolean(prior.automatic),evidence=classified&&input.evidence?evidenceJson({...input.evidence,mail_from:from,reply_candidate:authenticated?mailboxAddress(emailAddress(input.replyTo))??undefined:undefined,sender_verified:authenticated,...(consumedGrant?{grant:consumedGrant}:{})},classified):null
  const claimToken=id(),claimed=prior
   ?await env.DB.prepare("UPDATE inbound_emails SET state='processing',error=NULL,claim_token=?,automatic=CASE WHEN local_id IS NULL THEN ? ELSE automatic END,evidence_json=CASE WHEN local_id IS NULL THEN ? ELSE evidence_json END,local_id=coalesce(local_id,?) WHERE id=? AND (state='failed' OR state='processing' AND claim_token IS ? AND NOT EXISTS(SELECT 1 FROM messages WHERE project_id=? AND local_id IN (?,?)))").bind(claimToken,automatic?1:0,evidence,localId,recordId,prior.claim_token,project.project_id,localId,legacyLocalId).run()
   :await env.DB.prepare("INSERT OR IGNORE INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,error,created_at,claim_token,automatic,evidence_json,local_id) VALUES(?,?,NULL,?,'processing',NULL,?,?,?,?,?)").bind(recordId,project.project_id,intentHash,Date.now(),claimToken,automatic?1:0,evidence,localId).run()
@@ -174,14 +174,14 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   // The receiving mailbox claims an unassigned thread only with the admitted message, so refused
   // mail never makes a thread eligible for that mailbox's later fresh mail.
   const claimMailbox=project.mailbox_id?(messageId:string)=>[env.DB.prepare('UPDATE conversations SET mailbox_id=?1 WHERE project_id=?2 AND mailbox_id IS NULL AND id IN (?3,(SELECT conversation_id FROM messages WHERE id=?4)) AND EXISTS(SELECT 1 FROM messages WHERE id=?4)').bind(project.mailbox_id,project.project_id,conversation.id,messageId)]:undefined
+  const preference=await replyPreference(env,project.project_id,actor,{authenticated,automatic,workspace,recordId,claimToken,evidence:prior?.local_id?prior.evidence_json:evidence})
   const result=await admitMessage(env,{[customerTurn]:{origin:'email',receiptId:recordId,claimToken,sender:from,releasedAt:recovering?recovery?.releasedAt:undefined},
-   ...(claimMailbox?{[messageCommitStatements]:claimMailbox}:{}),projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender:from,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(possessed?{grant:await hashToken(target.replyToken!)}:{})}})
+   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...preference?.(id)??[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender:from,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(possessed?{grant:await hashToken(target.replyToken!)}:{})}})
   // Closed between routing and admission: a temporary failure, so the retry opens the new ticket.
   if(result.reason==='ticket_closed_followup_required')throw new HTTPException(503,{message:'The addressed ticket was closed; retry later'})
   if(!result.accepted)throw new Error(result.reason)
   await env.DB.prepare("UPDATE inbound_emails SET state='delivered',message_id=?,error=NULL WHERE id=?").bind(String(result.message!.id),recordId).run()
   await env.DB.batch(emailThreadingStatements(env,{projectId:project.project_id,conversationId:result.followupConversationId??conversation.id,keys:[{kind:'message_id',value:messageId,source:'native',sourceRef:String(result.message!.id)}],createdAt:Date.now()}))
-  await keepReplyTarget(env,project.project_id,actor,input.replyTo,{authenticated,automatic,workspace})
   return {id:messageId,state:'delivered',conversationId:result.followupConversationId??conversation.id,duplicate:false,automatic,message:result.message,actor}
  }catch(error){await env.DB.prepare("UPDATE inbound_emails SET state='failed',error=? WHERE id=? AND state='processing' AND claim_token=?").bind(String(error).slice(0,1000),recordId,claimToken).run();throw error}
 }
@@ -203,9 +203,14 @@ async function migrationReplyConversation(env:Env,projectId:string,contactId:str
 /** An authenticated contact's Reply-To becomes where operator replies are sent.
  * Its source never proves the reply target for automatic notices. It never changes who they are, and never the
  * preference of a widget-verified customer, which only they or an operator set. */
-async function keepReplyTarget(env:Env,projectId:string,actor:Actor,value:unknown,context:{authenticated:boolean;automatic:boolean;workspace:ReadonlySet<string>}){
- const replyTo=mailboxAddress(emailAddress(value))
+async function replyPreference(env:Env,projectId:string,actor:Actor,context:{authenticated:boolean;automatic:boolean;workspace:ReadonlySet<string>;recordId:string;claimToken:string;evidence:string|null}){
+ const replyTo=JSON.parse(context.evidence||'{}').reply_candidate
  if(!replyTo||actor.role!=='contact'||!context.authenticated||context.automatic||context.workspace.has(replyTo)||inboundTarget(replyTo)&&await env.DB.prepare('SELECT 1 FROM email_settings WHERE lower(inbound_address)=?').bind(inboundTarget(replyTo)!.mailbox).first())return
- await env.DB.prepare(`UPDATE contacts SET metadata_json=json_set(json_remove(coalesce(metadata_json,'{}'),'$.provided_email_set_by','$.provided_email_set_at'),'$.provided_email',?,'$.provided_email_source','reply_to') WHERE id=? AND project_id=? AND coalesce(is_verified,0)!=1 AND coalesce(json_extract(metadata_json,'$.is_erasing'),0)!=1 AND coalesce(json_extract(metadata_json,'$.is_erased'),0)!=1
-  AND NOT EXISTS(SELECT 1 FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.project_id=? AND lower(u.email)=?)`).bind(replyTo,actor.contactId,projectId,projectId,replyTo).run()
+ return (messageId:string)=>[env.DB.prepare(`UPDATE contacts SET metadata_json=json_set(json_remove(coalesce(metadata_json,'{}'),'$.provided_email_set_by','$.provided_email_set_at'),'$.provided_email',?,'$.provided_email_source','reply_to') WHERE id=? AND project_id=? AND coalesce(is_verified,0)!=1 AND coalesce(json_extract(metadata_json,'$.is_erasing'),0)!=1 AND coalesce(json_extract(metadata_json,'$.is_erased'),0)!=1
+  AND NOT EXISTS(SELECT 1 FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.project_id=? AND lower(u.email)=?)
+  AND EXISTS(SELECT 1 FROM messages m JOIN inbound_emails i ON i.project_id=m.project_id AND i.local_id=m.local_id
+   WHERE m.id=? AND m.actor_id=contacts.id AND i.id=? AND i.claim_token=?)`).bind(replyTo,actor.contactId,projectId,projectId,replyTo,messageId,context.recordId,context.claimToken),
+  // Only a preference actually accepted in this admission is threading evidence.
+  env.DB.prepare(`UPDATE inbound_emails SET evidence_json=json_set(json_remove(evidence_json,'$.reply_candidate'),'$.reply_target',?)
+   WHERE id=? AND project_id=? AND claim_token=? AND changes()=1`).bind(replyTo,context.recordId,projectId,context.claimToken)]
 }

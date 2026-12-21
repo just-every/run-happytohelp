@@ -46,7 +46,7 @@ export default function ConversationContactDetails({ conversation, onEdit, onEma
         </ConversationDetailField> }
         { email && <ConversationDetailField className="conversation-detail-field--primary" icon="mail" label="Email">
             <a href={ `mailto:${ email }` }>{ address(email) }</a>
-            <small className="d-block text-muted">Replies go to {address(contact.provided_email || email)}. Delivery status appears below each reply.{hasDifferentProvidedEmail && ' This supplied reply address does not change the signed identity.'}</small>
+            <small className="d-block text-muted">Current preference is {address(contact.provided_email || email)}. Check each reply for its email status.{hasDifferentProvidedEmail && ' This supplied reply address does not change the signed identity.'}</small>
             { hasDifferentProvidedEmail && <a href={ `mailto:${ contact.provided_email }` } className="conversation-detail-field__secondary-value">{ address(contact.provided_email) }</a> }
         </ConversationDetailField> }
         <ConversationDetailField

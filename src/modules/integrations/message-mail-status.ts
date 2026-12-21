@@ -54,24 +54,30 @@ function routeName(route:string){
   default:return 'the saved preference'
  }
 }
-function destinationDetail(value:string|null){
- if(!value)return ''
+type PrimaryCopy={route:string;current_requester:boolean;matches_preference?:boolean}
+function primaryCopy(value:string|null):PrimaryCopy|undefined{
+ if(!value)return
  const {route,sameRequester,current}=JSON.parse(value)
+ return {route,current_requester:!!sameRequester,...(sameRequester&&current!=null?{matches_preference:!!current}:{})}
+}
+function destinationDetail({route,current_requester, matches_preference}:PrimaryCopy){
  const source=routeName(route)
- const comparison=!sameRequester?'That recipient is not the current requester.':current===0?'The current preference differs.':current===1?'It matches the current preference.':''
+ const comparison=!current_requester?'That recipient is not the current requester.':matches_preference===false?'The current preference differs.':matches_preference===true?'It matches the current preference.':''
  return ('The primary copy used '+source+'. '+comparison).trim()
 }
 
 export function recordedMessageMail(value:string|null){
  if(!value)return null
  const {state,updatedAt,abandoned,delivery,destination,accepted,intent}=JSON.parse(value) as {intent:string|null;destination:string|null;accepted:number;state:string;updatedAt:number;abandoned:number|null;delivery?:{state:'delivered'|'bounced'|'partial';updatedAt:number;delivered:number;bounced:number;unconfirmed:number}|null}
+ const primary=primaryCopy(destination)
  let detail=''
  if(state==='recipient_unverified')detail=audienceUnknown+'. '+reviewAudience
  if(state==='recipient_changed'){
   const prior=accepted?'The provider accepted '+accepted+(accepted===1?' copy. ':' copies. '):''
-  const rule=intent?'The planned requester address was '+routeName(intent)+'. ':''
+  const rule=intent?'The requester rule selected '+routeName(intent)+'. ':''
   detail=prior+audienceChanged+'. '+rule+reviewAudience
  }
- if(state==='sent')detail=destinationDetail(destination)
- return {state,updatedAt,...(detail?{detail}:{}),...(delivery?{delivery}:{}),...(abandoned?{reason:abandonedNotificationReason}:{})}
+ if(state==='sent'&&primary)detail=destinationDetail(primary)
+ return {state,updatedAt,...(intent?{requester_rule:intent}:{}),...(accepted?{accepted_copies:accepted}:{}),...(primary?{primary}:{}),
+  ...(detail?{detail}:{}),...(delivery?{delivery}:{}),...(abandoned?{reason:abandonedNotificationReason}:{})}
 }

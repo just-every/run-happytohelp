@@ -25,6 +25,13 @@ Authorship, sponsor attribution, participant and company access keep their
 own rules. Reassignment cannot transfer authorization to email earlier work.
 Even moving the ticket back does not release that work.
 
+For example, a signed widget requester can read and reply before the change.
+After reassignment the replacement can read the prior public thread and reply.
+The former requester loses that requester access. This does not change who
+wrote a message or prove that anyone opened it. A claim already handed to a
+provider can finish for its original recipient. Later copies must still pass
+the audience check.
+
 Use the answer’s email status, the schedule reason or the notification outcome
 for the affected ticket. A recorded acceptance can identify how the primary
 copy was addressed and whether it matches the present preference, without
@@ -37,19 +44,24 @@ authorize another send.
 
 ### Upgrade and retained-store undo for migration 371
 
-Pause ingress, writers, consumers, schedules and outbound mail. Drain work
+Pause ingress, writers, agents, consumers, schedules and outbound mail. Drain work
 already in flight and inventory holds, open schedules and unresolved claims.
 Save the serving Worker and bindings and take a consistent backup of D1, R2
 and Durable Objects. Apply `371_notification_publications.sql` after 370 before
-starting the new Worker. Keep existing claims and holds. No older destination
+starting the new Worker and consumers. Keep grants, drafts, erasure records,
+existing claims and notice holds. Leave turn reporting off without independent
+permission. Check the native owner’s access and all three hold revisions. No older destination
 is backfilled. Review stopped legacy work individually. Check scoped reads,
 deduplication and outstanding dispositions before resuming. Portable restores
 retain delivery history but cannot authorize sending from old publications.
 
-For undo, pause and reconcile again. Keep 371 and the current stores. Restore
+For undo, pause and drain again. Reconcile outstanding attempts with existing
+receipts. Keep unknown outcomes unresolved. Use the [report retirement
+SQL](AGENT-DOOR.md#upgrade-and-retained-store-undo) and verify zero pending
+report retries. Retain 370, 371, the migration ledger and current stores. Restore
 the previous Worker and matching bindings for scoped reads, then verify
 history, holds and claims. The older Worker does not enforce these audience
-checks. Keep writers, delivery and job processing paused until a guarded
+checks. Keep writers, agents, delivery and job processing paused until a guarded
 Worker is restored. Never rewind the stores or replay jobs, approvals or
 provider requests to recover a missing response.
 

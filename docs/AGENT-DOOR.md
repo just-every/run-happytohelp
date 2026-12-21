@@ -115,6 +115,32 @@ status lookup failed. During the original reply, the managed relay can confirm
 a temporary pre-dispatch refusal and authorize one retry of the same email.
 Reading the status performs no provider work.
 
+Use a fresh read after a delay. Retrying the same command can return the
+original receipt. A sponsored reply uses the eligible canonical From address
+or an operator-approved address. A staff reply can instead use an authenticated
+Reply-To that belongs to this ticket. Another ticket may change the current
+preference without changing this ticket’s message revision.
+
+- `requester_rule` names the routing rule at publication. Values include
+  `canonical`, `operator`, `reply_to`, `preference` and `explicit`. The requester
+  might receive no email, for example after opting out.
+- `accepted_copies` counts provider-accepted submissions when any exist.
+  `primary.route` describes the first accepted delivery slot only when its
+  original recipient is known. That slot can belong to a participant.
+  `primary.current_requester` compares its recipient with the requester now.
+  Only for the same requester can `primary.matches_preference` compare the
+  recorded destination with the current preference. Missing evidence stays
+  unknown. None of these fields reveals the mailbox.
+- `recipient_changed` means authorization changed or could no longer be
+  verified. `recipient_unverified` means the original audience is unknown.
+  A partial fan-out may already have accepted copies. Check the requester,
+  participants, delivery receipts and approval scope before composing any
+  new answer. Never submit a reply to preview its destination.
+
+Reassignment can give the replacement requester access to earlier public
+messages and the ability to reply. Authorship stays with the original writer.
+See [who receives a delayed answer](email.md#who-receives-a-delayed-answer).
+
 For new replies sent through [Resend with delivery webhooks](email.md#resend-delivery-events),
 `email_status.delivery` appears after the first matching report. Its `state`
 is `delivered` when all notification attempts reached receiving mail servers,
@@ -315,6 +341,10 @@ read for changes. Never replay mail, customer requests, approvals or jobs to
 repair reporting.
 
 ### Upgrade and retained-store undo
+
+For 0.4.106, follow [migration 371 and retained-store undo](email.md#upgrade-and-retained-store-undo-for-migration-371).
+The steps below cover the earlier 0.4.104 to 0.4.105 transition and the SQL
+for retiring pending reports before an undo.
 
 Pause writers, schedules, consumers and delivery. Drain in-flight work.
 Record the serving build and bindings and back up D1, R2 and Durable Objects

@@ -69,11 +69,11 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN ?10 THEN 1
  WHEN EXISTS(${surveyWalkDueSql(now)}) THEN 1
  -- Pending email invitations also need cancellation checks before their send slot.
- WHEN EXISTS(SELECT 1 FROM csat_surveys WHERE state='pending' AND channel='email') THEN 1
- WHEN EXISTS(SELECT 1 FROM csat_surveys survey WHERE state IN ('pending','sending')
-  AND channel IN ('sms','whatsapp','instagram','messenger') AND (
+ WHEN EXISTS(SELECT 1 FROM csat_surveys survey WHERE state IN ('pending','sending') AND (
+  (channel='email' AND state='pending') OR
+  (channel IN ('sms','whatsapp','instagram','messenger') AND (
    EXISTS(SELECT 1 FROM support_channel_sends d WHERE d.message_id='csat:'||survey.id)
-   OR (?11 AND state='pending' AND due_at<=${now}))) THEN 1
+   OR (?11 AND state='pending' AND due_at<=${now}))))) THEN 1
  WHEN EXISTS(SELECT 1 FROM support_channel_sends WHERE state='sending' AND message_id LIKE 'csat:%') THEN 1
  WHEN EXISTS(${teammateNoticeDueSql('slack',now)}) THEN 1
  WHEN EXISTS(${teammateNoticeDueSql('teams',now)}) THEN 1

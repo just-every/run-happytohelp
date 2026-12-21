@@ -43,9 +43,9 @@ export async function sponsoredAudience(){
   await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})
   assert.deepEqual(first.sent(),[first.from])
   const replacement=(await native(management+'/contacts',{body:{email:'replacement@buyer.example.test'}})).data.id
-  for(const change of ['other-ticket','requester','submission','stop']){
+  for(const change of ['other-ticket','requester','claim','submission','stop']){
    const {args,id,sent,from}=await ticket(change)
-   await rpc('reply',args,change==='submission'?race(id,replacement):interrupt)
+   await rpc('reply',args,['claim','submission'].includes(change)?race(id,replacement,change):interrupt)
    const saved=await native('/api/conversations/'+id)
    assert.equal(saved.revision,2)
    assert.deepEqual(sent(),[])
@@ -64,7 +64,7 @@ export async function sponsoredAudience(){
    assert.equal(messages.length,2)
    const status=messages[1].email_status
    assert.equal(status.state,change==='other-ticket'?'sent':'recipient_changed')
-   if(change==='other-ticket')assert.match(status.detail,/canonical address.*current preference differs/)
+   if(change==='other-ticket')assert.deepEqual(status.primary,{route:'canonical',current_requester:true,matches_preference:false})
    assert.doesNotMatch(JSON.stringify(status),/@/)
    assert.ok(messages[1].prepared_by)
    await rpc('reply',args)

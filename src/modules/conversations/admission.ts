@@ -82,12 +82,13 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const replayArgs=[...(nativeReplay?[actor.id]:[]),...(replayGuard?.params||[]),...(authority?.args||[])]
  const checkMembership=!input.tokenAuthority&&!input.generationId&&actor.role!=='contact'
  const resolutionOrdinal=input.resolve&&!input.generationId?'(SELECT MAX(ordinal) FROM conversation_resolutions WHERE conversation_id=c.id)':'NULL'
- // These observations are independent. Keep denial/replay precedence below,
+ // Read membership with the ticket to leave room for the publication write
+ // on every incident of a bulk reply. Keep denial/replay precedence below,
  // and keep every live-authority and frontier predicate in the write itself.
+ const membership=checkMembership?'EXISTS(SELECT 1 FROM memberships WHERE project_id=c.project_id AND user_id=? AND role=?)':'1'
  const observations=await env.DB.batch<any>([
-  env.DB.prepare(`SELECT c.contact_id,c.resolved_at,c.assigned_to,c.group_id,c.status_id,c.status_category,c.ticket_version,c.subject,c.channel,${checkMembership?ticketScopeSql('?'):'1'} native_scope_allowed,${resolutionOrdinal} ordinal FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(checkMembership?[actor.id]:[]),conversationId,projectId),
+  env.DB.prepare(`SELECT c.contact_id,c.resolved_at,c.assigned_to,c.group_id,c.status_id,c.status_category,c.ticket_version,c.subject,c.channel,${checkMembership?ticketScopeSql('?'):'1'} native_scope_allowed,${membership} member_allowed,${resolutionOrdinal} ordinal FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(checkMembership?[actor.id,actor.id,actor.role]:[]),conversationId,projectId),
   env.DB.prepare(`SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id=? ${replayPredicate}`).bind(conversationId,projectId,localId,...replayArgs),
-  ...(checkMembership?[env.DB.prepare('SELECT 1 FROM memberships WHERE project_id=? AND user_id=? AND role=?').bind(projectId,actor.id,actor.role)]:[]),
   ...(input.generationId?[env.DB.prepare('SELECT ai_id FROM ai_generations WHERE id=? AND project_id=? AND conversation_id=?').bind(input.generationId,projectId,conversationId)]:[])
  ])
  const scope=observations[0].results[0]
@@ -98,7 +99,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
   if(input[scheduledAdmission])return {accepted:false,reason:'conversation_access_denied'}
   await requireTicketScope(env,actor.id,projectId,conversationId,email?'email':'dashboard')
  }
- if(checkMembership&&!observations[2].results[0])return {accepted:false,reason:'conversation_access_denied'}
+ if(checkMembership&&!scope.member_allowed)return {accepted:false,reason:'conversation_access_denied'}
  const generation=input.generationId?observations[2].results[0]:null
  if(input.generationId&&!generation)return {accepted:false,reason:'generation_not_found'}
  const writerId=generation?.ai_id||actor.id,existing=observations[1].results[0]

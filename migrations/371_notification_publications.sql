@@ -17,8 +17,13 @@ BEGIN
  ON CONFLICT(contact_id) DO UPDATE SET canonical=coalesce(excluded.canonical,canonical),
   preference=excluded.preference,approved=coalesce(excluded.approved,approved);
 END;
+-- A reused contact ID always starts a new generation, even if the original
+-- predates this migration. Undoing an import leaves no orphan revisions.
+CREATE TRIGGER notification_address_created AFTER INSERT ON contacts BEGIN
+ INSERT OR REPLACE INTO notification_address_versions VALUES(NEW.id,hex(randomblob(16)),hex(randomblob(16)),hex(randomblob(16)));
+END;
 CREATE TRIGGER notification_address_removed AFTER DELETE ON contacts BEGIN
- INSERT OR REPLACE INTO notification_address_versions VALUES(OLD.id,hex(randomblob(16)),hex(randomblob(16)),hex(randomblob(16)));
+ DELETE FROM notification_address_versions WHERE contact_id=OLD.id;
 END;
 
 CREATE TABLE notification_publications (

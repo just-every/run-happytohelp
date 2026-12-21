@@ -27,5 +27,5 @@ export async function desk(){
 }
 export const answer=(content,expectedRevision=1)=>({localId:randomUUID(),content,expectedRevision})
 export const interrupt={'x-test-fault':'db-interrupt','x-test-statement':'INSERT INTO conversation_outbox'}
-export const race=(id,other)=>({'x-test-statement':'UPDATE email_deliveries SET updated_at',
+export const race=(id,other,stage)=>({'x-test-statement':stage==='claim'?'INSERT INTO email_deliveries':'UPDATE email_deliveries SET updated_at',
  'x-test-before-statement':`UPDATE conversations SET contact_id='${other}',requester_id='${other}' WHERE id='${id}'`})

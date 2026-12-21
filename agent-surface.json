@@ -906,6 +906,31 @@
                   "detail": {
                     "type": "string"
                   },
+                  "requester_rule": {
+                    "type": "string"
+                  },
+                  "accepted_copies": {
+                    "type": "integer"
+                  },
+                  "primary": {
+                    "type": "object",
+                    "properties": {
+                      "route": {
+                        "type": "string"
+                      },
+                      "current_requester": {
+                        "type": "boolean"
+                      },
+                      "matches_preference": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "route",
+                      "current_requester"
+                    ],
+                    "additionalProperties": false
+                  },
                   "delivery": {
                     "type": "object",
                     "properties": {

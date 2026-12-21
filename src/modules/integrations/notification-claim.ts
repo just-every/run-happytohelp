@@ -15,10 +15,12 @@ function publicationGuard(input:EmailInput){
 // Even a refusal owns its delivery key. A missed INSERT must never be treated
 // as a sending claim. Scope each final check to this exact, still live slot.
 function publicationClaim(env:Env,input:EmailInput,intentHash:string,now:number,knowledge:{prefix:string;params:unknown[];sql:string}){
- return env.DB.prepare(`${knowledge.prefix}INSERT INTO email_deliveries SELECT ?,?,iif(allowed,?,''),iif(allowed,?,''),?,iif(allowed,'sending','failed'),NULL,
-   iif(allowed,NULL,?),?,? FROM (SELECT ${publicationGuard(input)} allowed)
-  WHERE ${knowledge.sql} RETURNING state`)
-  .bind(...knowledge.params,input.idempotencyKey,input.projectId!,input.to,input.subject,intentHash,audienceChanged,now,now)
+ return env.DB.prepare(`${knowledge.prefix}INSERT INTO email_deliveries
+  SELECT ?,?,iif(refusal IS NULL,?,''),iif(refusal IS NULL,?,''),?,iif(refusal IS NULL,'sending','failed'),NULL,refusal,?,?
+  FROM (SELECT CASE WHEN ${publicationGuard(input)}
+    THEN CASE WHEN ${knowledge.sql} THEN NULL ELSE 'Knowledge access changed; edit and resend' END
+    ELSE ? END refusal) RETURNING state`)
+  .bind(...knowledge.params,input.idempotencyKey,input.projectId!,input.to,input.subject,intentHash,now,now,audienceChanged)
 }
 
 export class PublicationStopped extends Error {}

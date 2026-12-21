@@ -2,7 +2,14 @@
 
 Your workspace includes editable **request received** and **solved** email notices. Open **Settings → Project → Notifications** to change their text, expected reply time and channel or brand scope. The received notice includes the ticket reference and expected reply time. Use the same [placeholders as saved replies](macros-and-teamwork.md); a missing value is shown as a template failure in the outcomes list instead of being sent literally.
 
-A new customer request receives at most one acknowledgement per ticket. Solving a ticket sends at most one solved notice, even if it is reopened and solved again. Notices go to the requester and to customer CC recipients whose address is proven: someone your team added as a recipient, a CC who has written to the ticket or to your support address themselves, or a signed-in widget customer. An address that only appears in an email's Cc line gets no notice until then. A visitor's own widget address can receive its notice; typing an address into a widget does not prove that address belongs to a customer CC.
+A new customer request receives at most one acknowledgement per ticket.
+The first customer message determines its audience, even when a queue or
+scheduled recovery processes it later. Message-triggered workflows use the
+same publication evidence. Reassigning the requester cannot redirect these
+notices. Check **Recent notification outcomes** for a stopped notice and any
+accepted copies before following up. See [who receives a delayed answer](email.md#who-receives-a-delayed-answer).
+
+Solving a ticket sends at most one solved notice, even if it is reopened and solved again. Notices go to the requester and to customer CC recipients whose address is proven: someone your team added as a recipient, a CC who has written to the ticket or to your support address themselves, or a signed-in widget customer. An address that only appears in an email's Cc line gets no notice until then. A visitor's own widget address can receive its notice; typing an address into a widget does not prove that address belongs to a customer CC.
 
 Automatic notices use the proven identity address, or a valid preferred mailbox explicitly changed by your team. Saving an unrelated profile field or resubmitting the same address preserves its source. A preference change records the member or scoped API credential and time; invalid mailboxes are refused. An unusable operator preference sends no notice rather than falling back to another address. A Reply-To header or a different address typed into the widget cannot redirect a notice. Existing preferences with no recorded source remain available for operator replies; change the preferred mailbox in the customer profile to use a new address for automatic notices. A widget ticket keeps its own widget identity address even after the customer replies by email. Mail returned through the reply address issued to that exact mailbox proves it on the resulting ticket, including a new ticket after Closed.
 

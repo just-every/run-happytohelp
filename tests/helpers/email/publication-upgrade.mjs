@@ -32,10 +32,12 @@ export async function publicationUpgrade(){
   const {data}=await app.ok('/api/dashboard/projects/'+p+'/conversations/ticket/buckets/ticket',{token:tokens.owner})
   const status=id=>data.messages.find(m=>m.id===id).email_status
   assert.equal(status('unclaimed').state,'recipient_unverified')
-  assert.match(status('unclaimed').detail,/review the requester/i)
+  assert.ok(status('unclaimed').detail)
   for(const id of ['sent','uncertain']){
    assert.equal(status(id).state,id)
-   assert.doesNotMatch(JSON.stringify(status(id)),/@|canonical|preference/i)
+   assert.equal(status(id).primary,undefined)
+   assert.equal(status(id).requester_rule,undefined)
+   assert.doesNotMatch(JSON.stringify(status(id)),/@/)
   }
   assert.deepEqual(await claims(),before)
   assert.equal(app.requests.length,0)

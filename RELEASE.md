@@ -1,13 +1,13 @@
-# HappyToHelp 0.4.105
+# HappyToHelp 0.4.106
 
-Operators can distinguish customer questions from API submissions and see when a message arrived, left review and entered the ticket. A manager can read the public file metadata on the exact waiting turn without opening an attachment. Uncertain history stays unknown.
+Staff replies, scheduled answers and inquiry acknowledgments keep the audience recorded when the work was committed. Reassigning a requester can transfer access to earlier messages. It cannot redirect their email. A conflicting Reply-To from another ticket stops a staff send. Sponsored answers still use the eligible canonical address or an operator’s approved choice.
 
-Reporting stays off on upgrade. Where measurement is already authorized and separately configured, a new opening or reply gets one stable event key. Native support works without a relay.
+Check the ticket for accepted copies, stopped mail or an unknown result before following up. A provider’s acceptance does not prove delivery. The status can compare the primary copy with today’s preference without showing a private address.
 
-### Upgrading from 0.4.104
+### Upgrading from 0.4.105
 
-Pause writers, schedules, consumers and delivery. Drain in-flight work, record the serving Worker and bindings and back up D1, R2 and Durable Objects. Apply 370_customer_turns.sql after 369 before starting the new Worker. Keep the same stores, issuer bindings, grants, drafts, claims and notice holds. Check owner access and scoped reads. No backfill or mail configuration is needed.
+Pause ingress, writers, agents, schedules, consumers and delivery. Drain active work, record the serving Worker and bindings and reconcile pending claims. Back up D1, R2 and Durable Objects together. Apply 371_notification_publications.sql after 370 before starting the new Worker and consumers. Keep grants, drafts, holds, erasure records and delivery history. Check owner access, scoped reads, pending schedules and notice controls before resuming. Leave reporting off without independent permission.
 
-### Returning to 0.4.104
+### Returning to 0.4.105
 
-Pause and drain again. Follow [retained-store undo](docs/AGENT-DOOR.md#upgrade-and-retained-store-undo) to reconcile attempts and retire all outstanding reports before switching. Verify zero pending retries. Keep migration 370, the ledger and current stores. Restore the 0.4.104 Worker and its bindings. Check owner access, holds, drafts and claims. Never replay jobs, submissions, approvals or provider requests.
+Pause and drain again. Reconcile attempts against existing receipts and preserve uncertainty on missing responses. Follow [retained-store undo](docs/email.md#upgrade-and-retained-store-undo-for-migration-371). Retain 370, 371, the migration ledger and current stores. Restore the recorded 0.4.105 Worker and bindings for isolated reads only. Keep writers, agents, job processing and mail paused until a guarded Worker is back. Never replay submissions, approvals, jobs or provider requests.

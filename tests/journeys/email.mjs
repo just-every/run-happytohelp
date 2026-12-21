@@ -1,4 +1,6 @@
-import './notification-publications.mjs'
+import {ticketPreferenceHistory,requesterChange,scheduledAudience,fanOut,journalAudience} from '../helpers/email/notification-publications.mjs'
+import {sponsoredAudience} from '../helpers/email/publication-sponsor.mjs'
+import {publicationUpgrade} from '../helpers/email/publication-upgrade.mjs'
 import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import test from 'node:test'
@@ -14,6 +16,12 @@ test('a customer email is admitted once, receives safe scoped replies and notifi
  await localMailJourney()
  await completeEmailJourney()
  await notificationOutcomesJourney()
+ await publicationUpgrade()
+ await ticketPreferenceHistory()
+ await requesterChange()
+ await scheduledAudience()
+ await fanOut()
+ await journalAudience()
  await completeMailOutcomes()
  await conversationActionsJourney()
 })
@@ -24,6 +32,7 @@ test('mail that Amazon SES stores in S3 is read from its two prefixes and admitt
 
 test('a Business\'s HappyToHelp on its conversation mailbox sends a customer an approved reply once, never while the return route is inactive or approval is missing, after missing it on the owner-only relay',async()=>{
  await businessMailboxJourney()
+ await sponsoredAudience()
 })
 
 test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP',async()=>{await mailboxHistoryJourney()})

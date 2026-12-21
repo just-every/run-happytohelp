@@ -32,7 +32,8 @@ const explicitRequester=`work.kind='message' AND EXISTS(
  SELECT 1 FROM messages msg JOIN email_message_options opts ON opts.project_id=msg.project_id
   AND opts.conversation_id=msg.conversation_id AND opts.local_id=msg.local_id AND opts.agent_id=msg.actor_id
  WHERE msg.id=work.work_id AND opts.to_address IS NOT NULL)`
-const ticketPreference=`NOT EXISTS(SELECT 1 FROM contacts person WHERE person.project_id=t.project_id
+// As in notificationContactsSql, look up only this ticket’s contact IDs.
+const ticketPreference=`NOT EXISTS(SELECT 1 FROM contacts person WHERE +person.project_id=t.project_id
  AND person.id IN (SELECT t.contact_id UNION ALL SELECT contact_id FROM conversation_participants WHERE conversation_id=t.id)
  AND json_extract(person.metadata_json,'$.provided_email_source')='reply_to'
  AND coalesce(json_extract(person.metadata_json,'$.portal_notification_emails'),1)<>0

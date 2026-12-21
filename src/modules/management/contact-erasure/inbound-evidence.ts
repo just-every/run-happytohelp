@@ -9,7 +9,7 @@ import {conversations,messages} from './scope'
  */
 const envelope = "lower(json_extract(evidence_json,'$.envelope_from'))"
 const header = "lower(json_extract(evidence_json,'$.header_from'))"
-const sentBy = (address: string) => `(${address}<>'' AND (${envelope}=${address} OR lower(json_extract(evidence_json,'$.reply_candidate'))=${address} OR lower(json_extract(evidence_json,'$.reply_target'))=${address} OR ${header}=${address} OR instr(${header},'<'||${address}||'>')>0))`
+const sentBy = (address: string) => `(${address}<>'' AND (${envelope}=${address} OR lower(json_extract(evidence_json,'$.mail_from'))=${address} OR lower(json_extract(evidence_json,'$.reply_candidate'))=${address} OR lower(json_extract(evidence_json,'$.reply_target'))=${address} OR ${header}=${address} OR instr(${header},'<'||${address}||'>')>0))`
 const claims = `project_id=?1 AND evidence_json IS NOT NULL AND (
  conversation_id IN (${conversations})
  OR message_id IN (SELECT id FROM messages WHERE ${messages})

@@ -1,17 +1,15 @@
-# HappyToHelp 0.4.109
+# HappyToHelp 0.4.110
 
-Support can now reach every stopped reply on a ticket, not only the newest 20. A `mail_stopped: requester_changed` row with more carries `stopped_replies_cursor`. Pass it with `mail_stopped` alone to `happytohelp.conversations.list` for that ticket's next older replies until the cursor is null, then read each with `stopped_message_id`, even outside the latest 1,000 turns.
+When you tap **Show conversations** on mobile, the list stays open even if an earlier ticket finishes loading or a reply finishes sending. You can select the next customer without reopening the list. Following a ticket link or using Back or Forward still opens the selected conversation.
 
-The walk keeps its order when replies share times, a newer stop lands or evidence is erased. A newer stop appears on a fresh list. Queue cursors, ordinary pages and exact reads are unchanged.
+### Upgrading from 0.4.109
 
-### Upgrading from 0.4.108
+Pause and drain writers, agents, schedules, consumers and delivery. Record the serving Worker and bindings and back up D1, R2 and Durable Objects together. Deploy 0.4.110 over the same stores and reload the inbox. Keep migration 373 and its ledger entry. No migration or backfill is needed.
 
-Pause and drain writers, agents, schedules, consumers and delivery. Record the serving Worker and bindings and back up D1, R2 and Durable Objects together. Keep the current stores, grants, drafts, holds and erasure records. Leave migration 373 applied. No migration or backfill is needed. Queue cursors from 0.4.108 keep working.
+On mobile, open a ticket and return to the list while it loads. Check that the list stays open and that selecting another ticket shows the right customer and draft before resuming.
 
-Refresh tool discovery with `tools/list`. Check scoped reads, Stop and the waiting queue before resuming. See [Find stopped replies](docs/AGENT-DOOR.md#find-replies-whose-email-stopped-after-a-requester-change). A stopped reply gives no permission to send, reopen or retry.
+### Returning to 0.4.109
 
-### Returning to 0.4.108
+Pause and drain again. Restore the recorded 0.4.109 Worker and bindings over the same stores, keep migration 373 and reload the inbox. Never replay jobs, approvals or provider requests.
 
-Pause and drain again. Restore the recorded 0.4.108 Worker and bindings over the same stores and refresh tool discovery. Keep 373 and its ledger entry. Never replay jobs, approvals or provider requests.
-
-0.4.108 silently ignores `stopped_replies_cursor` and returns the ordinary filtered first page. Its rows have no `stopped_replies_cursor`, so treat that result as a first page, not a continuation, and set held stopped reply cursors aside until 0.4.109 returns. Message IDs already found still read exactly with `stopped_message_id`. Queue cursors work on both. For 0.4.107 and earlier, see the 0.4.108 notes.
+In 0.4.109 a late ticket read can reopen the previous conversation over the mobile list. If that happens, tap **Show conversations** again and confirm the customer name before replying.

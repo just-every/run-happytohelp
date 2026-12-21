@@ -6,9 +6,9 @@ import {contactAvailableSql} from './contact-privacy'
 // retired, but its opaque ticket-local reference survives while its owner
 // is live. An unrelated deleted contact cannot supply evidence.
 // `match` selects origin rows o (and may check the live owner).
-const contactRef=(ticket:string,project:string,match:string)=>`(
+const contactRef=(ticket:string,project:string,match:string,index?:string)=>`(
  SELECT json_object('kind','contact','ref',o.ref)
- FROM ticket_contact_origins o
+ FROM ticket_contact_origins o${index?' INDEXED BY '+index:''}
  JOIN contacts original ON original.project_id=o.project_id AND original.id=o.contact_id
  LEFT JOIN mailbox_contact_aliases link ON link.project_id=o.project_id AND link.contact_id=o.contact_id
  JOIN contacts owner ON owner.project_id=o.project_id AND owner.id=coalesce(link.canonical_id,o.contact_id)
@@ -21,11 +21,13 @@ const contactRef=(ticket:string,project:string,match:string)=>`(
  AND NOT EXISTS(SELECT 1 FROM contact_erasures e WHERE e.project_id=o.project_id AND e.contact_id=original.id)
  ORDER BY o.message_id IS NULL DESC LIMIT 1)`
 
+// Use the unique opening row for this ticket. Searching the message index
+// for NULL walks every ticket opening in the workspace.
 // A source export's requester may already have changed before import.
 export const originalRequesterSql=`CASE WHEN ${contactAvailableSql()}
  AND NOT EXISTS(SELECT 1 FROM move_in_conversations i WHERE i.project_id=c.project_id AND i.conversation_id=c.id)
  AND NOT EXISTS(SELECT 1 FROM legacy_import_state i WHERE i.target_table='conversations' AND i.target_key=c.id)
- THEN ${contactRef('c.id','c.project_id','o.message_id IS NULL')} END`
+ THEN ${contactRef('c.id','c.project_id','o.message_id IS NULL','ticket_opening_requester')} END`
 
 // The same ticket-local reference for a recorded contact, for example the
 // requester a publication recorded. Nothing outside this ticket is linked.

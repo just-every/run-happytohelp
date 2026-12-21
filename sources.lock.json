@@ -5953,7 +5953,7 @@
       "executable": false
     },
     "src/modules/conversations/author-read.ts": {
-      "sha256": "6660ad4a7d5b832dc3b836c4c8289a2fa840d1ccdd60808693c4f36bf2c0ed2e",
+      "sha256": "2f1f953b9116275ff43032a489fe63dcdfea6877366d7428cbd9964f659659e5",
       "executable": false
     },
     "src/modules/conversations/citations.js": {

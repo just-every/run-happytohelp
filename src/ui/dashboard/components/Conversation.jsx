@@ -42,7 +42,6 @@ function mergeDraftFiles(current, additions) {
 function Conversation({ projectId, conversationId, conversation, buckets }) {
     const {
         currentAgent,
-        setIsMainVisible,
         setBuckets,
         setConversationData,
         sendAction,
@@ -233,7 +232,6 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
         fetchBucketList,
         setBuckets,
         setConversationData,
-        setIsMainVisible,
         lastConnected,
     });
     useEffect(() => {

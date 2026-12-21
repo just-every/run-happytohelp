@@ -1,3 +1,4 @@
+import {assertResumeAuthors} from './resume-authors.mjs';
 import assert from 'node:assert/strict';
 import {cp,rm,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -39,7 +40,7 @@ export async function assertCheckRetry({persist,deltaImport,previousTotal,expect
 /** A delta sweep stopped partway resumes with the same command and package: from the state before the sweep, one copy
  * imports it uninterrupted; another is stopped by a refused row in the second batch of its contacts chunk (a temporary
  * trigger), as the live stop was, and is then run again. Both end the same, nothing is journaled twice and a rerun changes nothing. */
-export async function assertResumedSweep({admin,run,status,env,output,objectDirectory,from,projectId,snapshotArgs,since}){
+export async function assertResumedSweep({admin,run,status,env,output,objectDirectory,from,projectId,snapshotArgs,since,authors}){
   // Legacy takes 105 more customers, so one contacts chunk of a larger package holds more than one 100-row batch.
   const customers=Array.from({length:105},(_,i)=>uuid('35',i+1));
   await admin.query('INSERT INTO contacts(id,project_id,name,identifier,created_at) VALUES ?',[customers.map((id,i)=>[id,projectId,`Resume customer ${i+1}`,'',`2026-01-01 00:${String(Math.floor(i/60)).padStart(2,'0')}:${String(i%60).padStart(2,'0')}`])]);
@@ -76,7 +77,12 @@ export async function assertResumedSweep({admin,run,status,env,output,objectDire
     assert.deepEqual(packageRuns(stoppedDb),packageRuns(wholeDb),'the same runs');assert.ok(packageRuns(stoppedDb).every(r=>r.state==='complete'),'every run of the package is complete');
     assert.deepEqual(read(stoppedDb,'SELECT source_table,source_id FROM legacy_import_rows WHERE run_id IN (SELECT id FROM legacy_import_runs WHERE json_extract(source_json,\'$.package\')=?) GROUP BY 1,2 HAVING COUNT(*)>1',uninterrupted.manifestSha256),[],'no source row is journaled twice');
     const journal=database=>read(database,'SELECT COUNT(*) n FROM legacy_import_rows')[0].n;
-    assert.deepEqual(business(stoppedDb),business(wholeDb),'the resumed sweep leaves the business rows of an uninterrupted one');
+    const origins=db=>read(db,'SELECT * FROM ticket_contact_origins');
+    assertResumeAuthors(origins(await findDatabase(join(from,'v3/d1'))),origins(wholeDb),origins(stoppedDb),authors);
+    const {ticket_contact_origins:wholeOrigins,...complete}=business(wholeDb);
+    const {ticket_contact_origins:resumedOrigins,...resumedRows}=business(stoppedDb);
+    assert.deepEqual(resumedOrigins.columns,wholeOrigins.columns);
+    assert.deepEqual(resumedRows,complete,'the resumed sweep leaves the business rows of an uninterrupted one');
     assert.deepEqual(await objectsOf(stopped),await objectsOf(whole));assert.equal(journal(stoppedDb),journal(wholeDb));
     assert.equal(read(stoppedDb,'SELECT COUNT(*) n FROM contacts WHERE id IN (SELECT value FROM json_each(?))',JSON.stringify(customers))[0].n,customers.length);
 

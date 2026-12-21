@@ -205,7 +205,7 @@ export async function assertDeltaSweep({admin,run,status,env,output,persist,obje
   // D1 answering "overloaded" is waited out; any other error fails the check at once.
   {const {check:_,at:__,...printed}=result;await assertCheckRetry({persist,deltaImport,previousTotal,expected:printed});}
   // The same sweep, stopped partway from the state before it, resumes with the same command to the same outcome.
-  const resumed=await assertResumedSweep({admin,run,status,env,output,objectDirectory,from:resumeFrom,projectId,snapshotArgs,since:watermark});
+  const resumed=await assertResumedSweep({admin,run,status,env,output,objectDirectory,from:resumeFrom,projectId,snapshotArgs,since:watermark,authors:{projectId,conversation,customer,reply,newContact,newConversation,newMessage}});
   // Legacy's customer goes back to how the retire will find it.
   await admin.query('UPDATE contacts SET identifier=?,updated_at=? WHERE id=?',[original.identifier,original.updated_at,customer]);
   // Then legacy is retired and the next sweep, since this delta's watermark, takes the retire's marker.

@@ -19449,7 +19449,7 @@
       "executable": false
     },
     "tests/legacy-export/delta.mjs": {
-      "sha256": "1374ad2c746ea7b9cdc662beebbe00d8029c6a4f46e731e1805e72947512f184",
+      "sha256": "a4e11480d37b751b61e174e59eeb0d67d0ea87d84232499a44ff70b8abf46f3d",
       "executable": false
     },
     "tests/legacy-export/extended-fixture.mjs": {
@@ -19496,8 +19496,12 @@
       "sha256": "bc3e9a1360d130b2e5b85c2123f36c9f4ff3a61e986a1f83b43aec254a84dca5",
       "executable": false
     },
+    "tests/legacy-export/resume-authors.mjs": {
+      "sha256": "946e2f4d8ca59c67efa53d78a1bf8bd3f45fb4a6993f22014bb97ee2a89dbfe6",
+      "executable": false
+    },
     "tests/legacy-export/resume.mjs": {
-      "sha256": "c1ca948d864d59dc9fea50365d2d08690c6f6ab7ed1fd8d50ad71f2338fac363",
+      "sha256": "b11997db7606de6f77094b325b12aa1255dce4b71935e17eabd0d0f853a5255f",
       "executable": false
     },
     "tests/legacy-export/retire.mjs": {

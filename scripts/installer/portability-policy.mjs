@@ -81,6 +81,9 @@ export const archivePolicy={
   'support_channel_attachment_grants','support_channel_link_codes',
   'crm_changes',
   'rer_mailbox_outbox',
+  // Installation-bound event keys, pending claims and ticket reservations
+  // must never turn a portable copy into a reporting source.
+  'customer_turns','customer_ticket_starts',
   'escalation_attachment_grants',
   'workflow_clock',
   'operator_notification_activity','operator_notifications',

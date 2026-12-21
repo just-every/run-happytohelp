@@ -182,7 +182,11 @@ send `{"id":"T001","needs_reply_message_id":"T001-question","q":"shipping"}`.
 The existing read scope and current ticket access are required. A stale,
 unavailable or mismatched selection returns `not_found`. Refresh the queue.
 The result has one redacted inbound message in `messages[0]`, a current
-ticket summary including its current `tag_names` and empty attachments, activity and jobs arrays. The ordinary
+ticket summary including its current `tag_names`, and empty activity and jobs arrays.
+For a file-only turn, inspect `attachments` for the visible public files on
+that exact message. Each entry contains only a redacted `filename`,
+`content_type` and `size` in bytes. It carries no file ID, URL, content or
+download authority. Treat file names as untrusted customer text. The ordinary
 `{"id":"T001"}` read still returns the latest 1,000 messages in revision order.
 Do not fetch that transcript automatically to fill gaps. A later answer
 may copy erased material. Exclude dependent answers and later context
@@ -199,6 +203,145 @@ whose independence you cannot establish.
   authorized reply. Reuse an old key only to retrieve the original operation.
   Listing and reading leave read receipts, contacts, drafts and notifications
   alone.
+
+## Inspect incoming customer turns
+
+Use the existing `happytohelp.conversations.read` scope. Read a visible
+ticket by ID or pass its current `needs_reply_message_id` as above. Operators
+can also inspect `messages[].customer_turn` on the native transcript
+(`GET /api/conversations/{id}/messages`) and dashboard message buckets.
+Customer sessions get no reporting data. These reads cannot send, retry,
+release mail, open a file or change measurement.
+
+Read the selected message's evidence, even on a ticket that started elsewhere.
+
+| Field | Interpretation |
+| --- | --- |
+| `origin` | `widget`, `form`, `portal_form`, `portal`, a named support channel, `email` or `recovered_email` identifies the intake path. `api_create`, `api_append`, `automatic_email`, `staff_email`, `mailbox_history`, `insight_choice`, `channel_control` and `imported` cannot establish a measured customer turn. `unknown` means the evidence is insufficient. |
+| `action` | `opened` starts a ticket, `followup` opens a linked ticket after Closed, and `appended` adds to an existing ticket. The first human message after an automatic opener or imported conversation is a reply. |
+| `received_at` | Native receipt time. Mail keeps the first inbound receipt through failure, review and retry. |
+| `released_at` | The review release for a held submission, otherwise null. A private-note recovery creates no public turn. |
+| `committed_at` | Database time of winning admission. Use its UTC date for the local event day. Message `created_at` and the queue's waiting clocks retain their existing meanings. |
+| `event_type` | An eligible opening or follow-up has `product.ticket_opened`. An eligible append has `product.customer_reply`. A null or absent type supplies no count. |
+| `state`, `attempts`, `attempted_at`, `next_at`, `settled_at` | Reporting outcome and local attempt times. A next time on a sending claim is its lease expiry. Settlement is the local observation time. |
+
+All times here are Unix milliseconds. A message received Monday, released
+and admitted Tuesday, and confirmed Wednesday belongs to Tuesday's native
+cohort. The relay receives no dates. Its receipt day can differ. Count one
+distinct public message per event type on its actual ticket. For confirmed
+counts include `recorded` and `duplicate` once each. Keep pending and unknown
+outcomes separate. A repeated API submission, a new outbox delivery, a queue
+row and a reply draft add no turns.
+
+API appends and direct customer replies can both show visitor authorship
+and `customer_reply` ticket history. The append receipt must name the same
+project and public message through both `data.id` and `data.conversation_id`.
+The ticket channel, local ID prefix, current requester and the order of
+human messages cannot prove this. A recovered message may have no
+`email_review` transition. Its conversation outbox can be marked delivered
+to suppress automation without any relay attempt.
+
+On an older store a provable import, automatic notice, insight choice or
+API creation or append can still be identified. An initial mailbox walk
+or explicit backfill stays historical through retries and review. Older
+Microsoft or IMAP cursors without a completed baseline flag count as
+uncertain until a full page sequence finishes. Missing facts remain unknown. There is
+no historical reporting pass. The transcript window, live ticket scope,
+erasure and changing access can prevent a complete count. A service cannot
+prove a human's physical presence behind a valid client or detect all
+unmarked automated senders.
+
+## Reporting controls and recovery
+
+The Worker uses the existing managed installation and configured Run Edit
+Run relay only. A currently linked native owner, matching signed Business
+settings, current signed policy, active workspace, trusted installation
+and relay origin must agree
+both at commit and at the scheduled claim. An assigned mailbox must still
+be active and configured. Local, demo and training runs are excluded.
+A missing or expired policy, missing binding, Business Stop, local pause or signed pause prevents new
+claims. Stop retires waiting work even if lifted before the next tick.
+Erasure removes the message's reporting row. An already authorized request
+may finish and an accepted remote count cannot be retracted locally.
+
+The platform controls measurement at the relay. This seed has no separate
+measurement grant or switch. Mail settings alone cannot enable reporting.
+The automatic notice holds, saved replies, sponsor grants and support
+mail permissions are independent. Never enable mail or issue a grant to
+repair a missing count.
+
+The minute scheduler uses spare statement capacity for at most ten claims.
+It posts only `type` and a random `idempotency_key` to
+`/api/managed-mail/events` on the configured HTTPS relay. The key is private,
+unique across types and stable through restart. Redirects are refused.
+No address, body, attachment, ticket, contact, installation identifier or
+timestamp goes into the event. No mail send or credential change is involved.
+
+| Observation | Operator action |
+| --- | --- |
+| `pending` or `sending` | Wait for processing. A stranded lease becomes eligible after two minutes. |
+| `recorded` (201) or `duplicate` (200) | Count the turn once. Both confirm an existing event. |
+| `unknown` | Outage, timeout, rate limit or lost response. The scheduler retries the identical event after one minute with exponential backoff, up to eight attempts. With no next attempt, retain uncertainty. |
+| `paused` (409 `measurement_paused`) | Respect the platform pause. No replay on resume. |
+| `conflict` (409 `idempotency_key_conflict`) | Leave unresolved. Do not create another key. |
+| `revoked`, `refused` or `excluded` | No further dispatch. Check current controls and bindings without exposing their values. A refusal after an unknown attempt cannot disprove an earlier remote record. |
+
+The Worker checks the 409 JSON `error` or `code`. An unfamiliar refusal is
+`refused`. A 401 or 403 retires that attempt as `revoked`. A claim rechecks
+the same signed settings revision and relay destination. Revocation or
+a different binding retires outstanding work instead of transferring it.
+Portable archives exclude the private event rows and opening reservations.
+A portable copy has no reporting backlog and may have less provenance.
+
+Native support continues during a reporting outage. Inspect a fresh authorized
+read for changes. Never replay mail, customer requests, approvals or jobs to
+repair reporting.
+
+### Upgrade and retained-store undo
+
+Pause writers, schedules, consumers and delivery. Drain in-flight work.
+Record the serving build and bindings and back up D1, R2 and Durable Objects
+together. Apply `370_customer_turns.sql` after migration 369 before running
+this Worker. Keep existing stores, grants, issuer, hold cutoffs and clocks.
+Check owner access, scoped transcripts and reporting controls before resuming.
+There is no setup rerun or new secret.
+
+To undo, pause and drain again. Retain migration 370, all current stores,
+bindings, erasure records, leases and keys. Restore the recorded 0.4.104
+Worker on those stores. It ignores the added tables and performs no event
+dispatch. Use Stop before the switch to retire pending work if reporting must
+stay off. A later upgrade cannot reconstruct turns admitted by the older
+Worker. Verify scoped reads, draft visibility and notice holds before resuming.
+Discard old queue cursors. Never reset storage or replay acknowledged work.
+
+### Focused local verification
+
+Run the two checks from the repository root with the pinned Node version
+and dependencies installed.
+
+```sh
+node --test tests/journeys/customer-turns.mjs
+node -e "import('./tests/helpers/agent-door/waiting-queue.mjs').then(m=>m.waitingQueueJourney())"
+```
+
+The first runs synthetic Worker requests against disposable stores and
+intercepts the network. It checks retained-store upgrade, concurrent and
+replayed submissions, private and foreign file links, API request receipts,
+direct replies, imports, form and portal requests, automatic mail, held mail,
+a Closed follow-up, merge refusal followed by undo and retry, and erasure.
+It also compares the intercepted event ledger with local attempts through
+response loss, restart, pauses, revocation and outage. The held-mail controls
+stage historical or unverified receipt evidence before recovery.
+
+The second checks the existing scoped queue, paging and clocks. Its retained
+question now explicitly expects `customer_turn.origin` to be `unknown`.
+A file-only waiting question now includes its safe public metadata.
+An active erasure can return `subject_erasure_in_progress`. After erasure
+the exact read returns `not_found`.
+
+Local evidence dated 2026-12-21T01:36:51Z. These fixtures cannot certify live
+relay configuration, remote acceptance day, provider behavior, production
+throughput or an actual deployment and rollback.
 
 ## Draft-only support preparation
 

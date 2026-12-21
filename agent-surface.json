@@ -759,7 +759,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, actor_id and actor_role, even outside the latest 1,000 turns. Returns a ticket summary and empty related arrays. Refresh list on not_found."
+            "description": "From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, actor_id and actor_role, even outside the latest 1,000 turns. Includes customer_turn provenance and reporting state, a ticket summary and only public file metadata for this turn. No file access, activity or jobs. Refresh list on not_found."
           },
           "q": {
             "type": "string",
@@ -782,13 +782,15 @@
             "type": "array",
             "items": {
               "type": "object"
-            }
+            },
+            "description": "Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake."
           },
           "attachments": {
             "type": "array",
             "items": {
               "type": "object"
-            }
+            },
+            "description": "Exact waiting reads return only filename, content_type and size for the selected public message."
           },
           "activity": {
             "type": "array",

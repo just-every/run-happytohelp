@@ -124,6 +124,12 @@ compatibility build to return the queue tools to 0.4.103.
 
 ## Installation email choice
 
+[Customer turn reporting](AGENT-DOOR.md#reporting-controls-and-recovery)
+uses the existing authorized relay separately from email. A mail receipt,
+hold release or outbox completion never confirms a product event. Inspect
+the public message's reporting state. Do not send a test email or request
+a new mailbox to check it.
+
 Choose **Email off**, **Your email provider** or **Run Edit Run managed email** in native setup. Platform installations use the existing **Settings → App settings** and owner Publish flow when the platform carries this mail-choice contract. Workspace **Settings → Email** manages mailboxes and senders; it does not store installation provider keys.
 
 | Choice | Selection bindings | Active provider bindings |

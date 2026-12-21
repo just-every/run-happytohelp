@@ -44,6 +44,9 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   await env.DB.batch([auditStatement(env.DB,{projectId,category:'integration',action:'mailbox.message_failed',outcome:'failed',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{providerMessageId:id,status:error.status}}),env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now())])
   failed++
  }
+ // Initial inbox walks and explicit backfills can contain old mail. Only
+ // a completed baseline can establish subsequent incremental delivery.
+ let incremental=false
  const admit=async(id:string,load:()=>Promise<Uint8Array>)=>{
   if(!cronRoom(env,180))throw new CronDeferred()
   if(await env.DB.prepare('SELECT 1 FROM mailbox_sync_receipts WHERE mailbox_id=? AND provider_message_id=?').bind(mailboxId,id).first())return
@@ -69,7 +72,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   await assertLive()
   const prior=await env.DB.prepare('SELECT attempts,reason FROM mailbox_message_attempts WHERE mailbox_id=? AND provider_message_id=?').bind(mailboxId,id).first<{attempts:number;reason:'message_unprocessable'}>()
   if(prior&&prior.attempts>=3){await hold(raw,prior.reason);return}
-  try{await receive({projectId,mailboxId,address:row.address,provider:row.provider,providerMessageId:id,raw})}catch(error){
+  try{await receive({projectId,mailboxId,address:row.address,provider:row.provider,providerMessageId:id,raw,incremental})}catch(error){
    if(error instanceof CronDeferred)throw error
    // This catch excludes connection/lease checks and provider requests: a changed
    // mailbox or rejected credential is never mistaken for a bad message.
@@ -81,10 +84,11 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   await env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now()).run();received++
  }
  try{
-  const cursor:Cursor|null=options.backfill?null:row.cursor_json?JSON.parse(row.cursor_json):null
+  const cursor:(Cursor&{baselineComplete?:boolean})|null=options.backfill?null:row.cursor_json?JSON.parse(row.cursor_json):null
+  incremental=cursor?.kind==='gmail-history'||cursor?.baselineComplete===true
   const page=await (row.provider==='gmail'?gmailPage:row.provider==='microsoft'?graphPage:imapPage)(env,row,cursor,admit)
   const results=await env.DB.batch([env.DB.prepare(`UPDATE mailbox_connections SET cursor_json=?,last_sync_at=?,error_code=NULL,updated_at=? WHERE id=? AND sync_lock=? AND status='connected' AND credential_version=?`)
-  .bind(JSON.stringify(page.cursor),Date.now(),Date.now(),mailboxId,lease,row.credential_version),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfilled':'mailbox.polled',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{received,failed,more:page.more}})])
+  .bind(JSON.stringify(incremental||!page.more?{...page.cursor,baselineComplete:true}:page.cursor),Date.now(),Date.now(),mailboxId,lease,row.credential_version),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfilled':'mailbox.polled',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{received,failed,more:page.more}})])
   const result=results[0]
   if(!result.meta.changes)throw new HTTPException(409,{message:'Mailbox connection changed during sync'})
   return {received,failed,cursor:page.cursor,more:page.more}

@@ -1,3 +1,4 @@
+import {customerTurn,startCustomerTicket} from '../conversations/customer-turn'
 import {recordConsent} from './consent'
 import {answerHelp,reserveChannelReply} from './help'
 import {Hono} from 'hono'
@@ -46,6 +47,7 @@ async function receive(env:Env,row:Connection,event:Inbound){
  await env.DB.batch([
   env.DB.prepare(`INSERT OR IGNORE INTO contacts(id,project_id,name,created_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM support_channel_connections WHERE id=? AND ${liveConnection}) AND NOT EXISTS(SELECT 1 FROM support_channel_fences WHERE connection_id=? AND identity_hash=?)`).bind(contactId,row.project_id,`${row.provider} customer`,now,row.id,row.id,identity),
   env.DB.prepare(`INSERT OR IGNORE INTO conversations(id,project_id,contact_id,channel,created_at,updated_at) SELECT ?,project_id,id,?,?,? FROM contacts WHERE id=? AND project_id=? AND coalesce(json_extract(metadata_json,'$.is_erasing'),0)!=1 AND coalesce(json_extract(metadata_json,'$.is_erased'),0)!=1 AND EXISTS(SELECT 1 FROM support_channel_connections WHERE id=? AND ${liveConnection})`).bind(conversationId,row.provider,now,now,contactId,row.project_id,row.id),
+  startCustomerTicket(env,conversationId),
   env.DB.prepare(`INSERT OR IGNORE INTO support_channel_threads(id,project_id,connection_id,contact_id,conversation_id,identity_hash,recipient,channel_id,thread_key,last_inbound_at,opted_out) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND c.contact_id=? AND EXISTS(SELECT 1 FROM support_channel_connections WHERE id=? AND ${liveConnection})) AND NOT EXISTS(SELECT 1 FROM support_channel_fences WHERE connection_id=? AND identity_hash=?)`).bind(threadId,row.project_id,row.id,contactId,conversationId,identity,event.sender,event.channel,event.thread,at,event.optOut?1:0,conversationId,row.project_id,contactId,row.id,row.id,identity),
  ])
  t=await env.DB.prepare('SELECT t.*,c.revision FROM support_channel_threads t JOIN conversations c ON c.id=t.conversation_id WHERE t.id=?').bind(threadId).first<any>()
@@ -57,7 +59,7 @@ async function receive(env:Env,row:Connection,event:Inbound){
  if(prior)return {duplicate:true,conversation_id:t.conversation_id}
  // Every provider is scoped to its installed identity and current connection at admission.
  const staged=await inboundMedia(env,row,{...t,contact_id:contactId},event.media)
- let result;try{result=await admitMessage(env,{projectId:row.project_id,conversationId:t.conversation_id,actor:{id:contactId,contactId:contactId,projectId:row.project_id,role:'contact'},[sharedChannelParticipant]:shared?true:undefined,localId,content:event.text,mediaIds:staged.map(f=>f.id),expectedRevision:t.revision,requireAvailableRequester:true,[messageAuthority]:{sql:`EXISTS(SELECT 1 FROM support_channel_connections WHERE id=? AND ${liveConnection}) AND NOT EXISTS(SELECT 1 FROM support_channel_fences WHERE connection_id=? AND identity_hash=?)`,args:[row.id,row.id,identity]}})}catch(error){await discardMedia(env,staged);throw error}
+ let result;try{result=await admitMessage(env,{[customerTurn]:{origin:event.optOut||event.optIn||event.help||event.templateConsent||event.action?'channel_control':row.provider,receivedAt:now},projectId:row.project_id,conversationId:t.conversation_id,actor:{id:contactId,contactId:contactId,projectId:row.project_id,role:'contact'},[sharedChannelParticipant]:shared?true:undefined,localId,content:event.text,mediaIds:staged.map(f=>f.id),expectedRevision:t.revision,requireAvailableRequester:true,[messageAuthority]:{sql:`EXISTS(SELECT 1 FROM support_channel_connections WHERE id=? AND ${liveConnection}) AND NOT EXISTS(SELECT 1 FROM support_channel_fences WHERE connection_id=? AND identity_hash=?)`,args:[row.id,row.id,identity]}})}catch(error){await discardMedia(env,staged);throw error}
  if(!result.accepted){await discardMedia(env,staged);}
  if(!result.accepted)throw new HTTPException(409,{message:'Channel message not admitted; redeliver after reconciling the conversation'})
  const target=String(result.message.conversation_id)

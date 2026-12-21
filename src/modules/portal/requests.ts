@@ -1,3 +1,4 @@
+import {customerTurn} from '../conversations/customer-turn'
 import {companyPortalReply,portalTicketScope} from './company-visibility'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
@@ -45,13 +46,14 @@ export async function portalRequestDetail(env:Env,identity:PortalIdentity,ticket
  return {ticket,messages:renderedMessages,survey:renderedSurvey}
 }
 export async function replyPortalRequest(env:Env,identity:PortalIdentity,ticketId:string,body:any,defer?:DeferEmailDelivery){
+ const receivedAt=Date.now()
  await portalRequest(env,identity,ticketId)
  if(reservedLocalId(body.localId))throw new HTTPException(400,{message:'Invalid local id'})
  if(typeof body.content==='string'&&!body.content.trim()&&!body.mediaIds?.length)throw new HTTPException(400,{message:'Enter a message or attach a file'})
  if(typeof body.localId!=='string'||!body.localId||body.localId.length>200||typeof body.content!=='string'||body.content.length>100000||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0)throw new HTTPException(400,{message:'Enter a message and reload the request before replying'})
  if(body.mediaIds!==undefined&&(!Array.isArray(body.mediaIds)||body.mediaIds.length>20||body.mediaIds.some((id:unknown)=>typeof id!=='string')))throw new HTTPException(400,{message:'Invalid attachments'})
  await enforceRateLimits(env,[['messagesPerConversationMinute',ticketId],['messagesPerContactHour',identity.actor.id]])
- const result=await admitMessage(env,{projectId:identity.actor.projectId,conversationId:ticketId,actor:identity.actor,sessionHash:identity.sessionHash,localId:body.localId,content:body.content,expectedRevision:body.expectedRevision,mediaIds:body.mediaIds||[],[companyPortalReply]:true,[messageAuthority]:(()=>{const session=portalSessionGuard(identity),scope=portalTicketScope(identity);return {sql:`${session.sql} AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ${scope.sql})`,args:[...session.args,ticketId,identity.actor.projectId,...scope.args]}})()})
+ const result=await admitMessage(env,{projectId:identity.actor.projectId,conversationId:ticketId,actor:identity.actor,sessionHash:identity.sessionHash,localId:body.localId,content:body.content,expectedRevision:body.expectedRevision,mediaIds:body.mediaIds||[],[customerTurn]:{origin:'portal',receivedAt},[companyPortalReply]:true,[messageAuthority]:(()=>{const session=portalSessionGuard(identity),scope=portalTicketScope(identity);return {sql:`${session.sql} AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ${scope.sql})`,args:[...session.args,ticketId,identity.actor.projectId,...scope.args]}})()})
  if(!result.accepted)throw new HTTPException(409,{message:'The request changed or is unavailable. Reload before replying.'})
  if(!result.duplicate){
   await auditStatement(env.DB,{projectId:identity.actor.projectId,category:'data',action:'portal.request.replied',actor:{type:'system'},source:'api',target:{type:'conversation',id:ticketId}}).run()

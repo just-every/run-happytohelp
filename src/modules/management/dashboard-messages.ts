@@ -1,3 +1,4 @@
+import {transcriptFilesSql} from '../conversations/public-files'
 import {channelStatuses} from '../support-channels/presentation'
 import {recordedMessageMail,recordedMessageMailSql} from '../integrations/message-mail-status'
 import type {Env} from '../../platform/env'
@@ -25,7 +26,7 @@ export async function messagesData(env:Env,rows:any[],channels?:ReadonlyMap<stri
    LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=a.project_id`).bind(JSON.stringify(rows.map(row=>[row.id,row.project_id]))),
   env.DB.prepare('SELECT u.id,u.name,s.avatar_url FROM json_each(?) held CROSS JOIN users u ON u.id=held.value LEFT JOIN user_settings s ON s.user_id=u.id').bind(actors(row=>row.actor_role!=='contact')),
   env.DB.prepare("SELECT c.id,c.name,c.email,json_extract(c.metadata_json,'$.is_erased') is_erased FROM json_each(?) held CROSS JOIN contacts c ON c.id=held.value").bind(actors(row=>row.actor_role==='contact')),
-  env.DB.prepare(`SELECT id,message_id,filename,content_type,size FROM media WHERE message_id IN (${selected})`).bind(ids),
+  env.DB.prepare(`${transcriptFilesSql} AND f.message_id IN (${selected})`).bind(ids),
   env.DB.prepare(`SELECT m.id message_id,json_extract(e.payload,'$.reader_id') reader_id,json_extract(e.payload,'$.reader_role') reader_role,e.created_at read_at FROM messages m JOIN context_tracked_events e ON e.project_id=m.project_id AND json_valid(e.payload) AND json_extract(e.payload,'$.message_id')=m.id WHERE m.id IN (${selected}) AND e.type='MESSAGE_READ' ORDER BY e.rowid`).bind(ids),
   ...(mailRows.length?[
    env.DB.prepare(`SELECT m.id,${recordedMessageMailSql} recorded_mail,s.is_enabled,u.email sender_email,EXISTS(SELECT 1 FROM legacy_import_state imported WHERE imported.target_table=\'messages\' AND imported.target_key=m.id) legacy_history FROM messages m LEFT JOIN email_settings s ON s.project_id=m.project_id LEFT JOIN users u ON u.id=m.actor_id WHERE m.id IN (${selected})`).bind(mailIds),

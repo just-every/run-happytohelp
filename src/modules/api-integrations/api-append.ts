@@ -1,3 +1,4 @@
+import {customerTurn} from '../conversations/customer-turn'
 import {contactKeys,requesterAdmission,assertAdmission} from './requester-admission'
 import {consumeUploads,finishUploads} from './upload-lifecycle'
 import {attachments} from './create-attachments'
@@ -46,7 +47,7 @@ export function appendApi(app:Hono<ApiEnv>){
   ]
   if(b.kind==='customer'){
    const actor={id:current.contact_id,contactId:current.contact_id,projectId:p,role:'contact' as const}
-   const result=await admitMessage(c.env,{actor,projectId:p,conversationId:id,localId:messageLocal,content,expectedRevision:current.revision,tokenAuthority:a,requireAvailableRequester:true,[messageAuthority]:commit,[messageCommit]:receipt})
+   const result=await admitMessage(c.env,{[customerTurn]:{origin:'api_append',receivedAt:now},actor,projectId:p,conversationId:id,localId:messageLocal,content,expectedRevision:current.revision,tokenAuthority:a,requireAvailableRequester:true,[messageAuthority]:commit,[messageCommit]:receipt})
    if(!result.accepted){await assertAdmission(c.env,admission);throw new ApiError(409,'conflict')}
   }else{
    await c.env.DB.batch([

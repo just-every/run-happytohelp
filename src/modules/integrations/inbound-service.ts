@@ -1,3 +1,4 @@
+import {customerTurn,startCustomerTicket} from '../conversations/customer-turn'
 import {inboundAttachmentsOverLimit} from './email-limits'
 import {trackingStatement} from '../outcomes/state'
 import {HTTPException} from 'hono/http-exception'
@@ -35,7 +36,7 @@ export interface IncomingEmail {messageId:string;to:string|readonly string[];fro
 // the claim token fences admission, so even a live slow attempt cannot admit twice.
 const STALE_CLAIM_MS=2*60*1000
 const alreadyProcessing=()=>new HTTPException(503,{message:'Inbound email is already processing; retry later'})
-export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recoveryId:string;actorId:string}){
+export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recoveryId:string;actorId:string;releasedAt:number}){
  // Routing candidates are deduplicated and bounded; only a message with no valid
  // recipient at all is refused.
  const to=routingAddresses(Array.isArray(input.to)?input.to:[input.to])
@@ -149,6 +150,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
     const key=id(),now=Date.now()
     await env.DB.batch([
      env.DB.prepare(`INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at,mailbox_id) SELECT ?4,?1,?2,?5,?5,?3 WHERE NOT EXISTS(SELECT 1 FROM conversations fresh WHERE ${freshMailThreadSql('fresh')})`).bind(project.project_id,contact.id,project.mailbox_id,key,now),
+     startCustomerTicket(env,key),
      env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=? AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=?)').bind(key,recordId,claimToken,key,project.project_id),
      trackingStatement(env,key,true),
     ])
@@ -172,7 +174,8 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   // The receiving mailbox claims an unassigned thread only with the admitted message, so refused
   // mail never makes a thread eligible for that mailbox's later fresh mail.
   const claimMailbox=project.mailbox_id?(messageId:string)=>[env.DB.prepare('UPDATE conversations SET mailbox_id=?1 WHERE project_id=?2 AND mailbox_id IS NULL AND id IN (?3,(SELECT conversation_id FROM messages WHERE id=?4)) AND EXISTS(SELECT 1 FROM messages WHERE id=?4)').bind(project.mailbox_id,project.project_id,conversation.id,messageId)]:undefined
-  const result=await admitMessage(env,{...(claimMailbox?{[messageCommitStatements]:claimMailbox}:{}),projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender:from,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(possessed?{grant:await hashToken(target.replyToken!)}:{})}})
+  const result=await admitMessage(env,{[customerTurn]:{origin:'email',receiptId:recordId,claimToken,sender:from,releasedAt:recovering?recovery?.releasedAt:undefined},
+   ...(claimMailbox?{[messageCommitStatements]:claimMailbox}:{}),projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender:from,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(possessed?{grant:await hashToken(target.replyToken!)}:{})}})
   // Closed between routing and admission: a temporary failure, so the retry opens the new ticket.
   if(result.reason==='ticket_closed_followup_required')throw new HTTPException(503,{message:'The addressed ticket was closed; retry later'})
   if(!result.accepted)throw new Error(result.reason)
@@ -191,6 +194,7 @@ async function migrationReplyConversation(env:Env,projectId:string,contactId:str
  const key=id(),now=Date.now()
  await env.DB.batch([
   env.DB.prepare('INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at) VALUES(?,?,?,?,?)').bind(key,projectId,contactId,now,now),
+  startCustomerTicket(env,key),
   env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=? AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=?)').bind(key,recordId,claimToken,key,projectId),
   trackingStatement(env,key,true),
  ])

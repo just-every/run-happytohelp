@@ -1,4 +1,5 @@
 import {waitingQueueJourney} from '../helpers/agent-door/waiting-queue.mjs'
+import './customer-turns.mjs'
 import './automatic-notices.mjs'
 import './agent-publication.mjs'
 import assert from 'node:assert/strict'

@@ -1,3 +1,5 @@
+import {turnSql,withTurn} from '../../modules/conversations/turn-read'
+import {publicFileSql} from '../../modules/conversations/public-files'
 import type {Env} from '../../platform/env'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
@@ -70,7 +72,10 @@ export async function waitingTurnRead(env:Env,ctx:ToolContext,id:string,messageI
  const actor=await actorFor(env,ctx)
  await selectedTarget(env,ctx,'conversations',id)
  const row=await env.DB.prepare(`SELECT ${issueSql},m.id message_id,m.content,m.revision message_revision,
-  m.actor_id,m.actor_role,m.created_at message_created_at,
+  m.actor_id,m.actor_role,m.created_at message_created_at,${turnSql} turn_json,
+  (SELECT json_group_array(json_object('filename',substr(f.filename,1,255),'content_type',substr(f.content_type,1,128),'size',f.size) ORDER BY f.id)
+   FROM media f WHERE f.project_id=m.project_id AND f.conversation_id=m.conversation_id AND f.message_id=m.id
+    AND f.uploaded_by=m.actor_id AND ${publicFileSql}) files,
   (SELECT json_group_array(t.name ORDER BY t.name) FROM conversation_tags ct
    JOIN workspace_tags t ON t.project_id=ct.project_id AND t.id=ct.tag_id
    WHERE ct.project_id=c.project_id AND ct.conversation_id=c.id) tag_names
@@ -78,7 +83,12 @@ export async function waitingTurnRead(env:Env,ctx:ToolContext,id:string,messageI
   WHERE ${visibleTicketSql} AND c.id=? AND m.id=? AND m.id=(${waitingTurnSql})`)
   .bind(actor.projectId,q,actor.id,id,messageId).first()
  if(!row)throw new ToolRefusal('not_found')
- const {message_id,content,message_revision,actor_id,actor_role,message_created_at,tag_names,...ticket}=row
- return redacted({ticket:{...ticket,tag_names:JSON.parse(String(tag_names))},messages:[{id:message_id,content,revision:message_revision,actor_id,actor_role,created_at:message_created_at}],
-  attachments:[],activity:[],jobs:[]})
+ const {message_id,content,message_revision,actor_id,actor_role,message_created_at,tag_names,turn_json,files,...ticket}=row
+ const attachments=JSON.parse(String(files)).map((file:{filename:string;content_type:string;size:number})=>({
+  filename:/[\\/:@\x00-\x1f]|(?:token|password|secret|api[_-]?key)=/i.test(file.filename)?'attachment':file.filename,
+  content_type:/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(file.content_type)?file.content_type:'application/octet-stream',
+  size:file.size,
+ }))
+ return redacted({ticket:{...ticket,tag_names:JSON.parse(String(tag_names))},messages:[withTurn({turn_json,id:message_id,content,revision:message_revision,actor_id,actor_role,created_at:message_created_at})],
+  attachments,activity:[],jobs:[]})
 }

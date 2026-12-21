@@ -6,11 +6,19 @@ schema, then integrates its own authorization and reply policy. All writers use
 conditional revision/frontier admission; retry identity includes immutable intent.
 Persistent outbox/replay separates message commits from socket delivery.
 
-Carry this directory, migrations0002/0004/0007 and its conversation tests as listed
+Carry this directory, its migrations and conversation tests as listed
 in module.json. HTTP routes additionally import the edition's platform auth and
 environment interfaces. Copying those routes without an equivalent integration is
 not a complete adoption. Widget and autonomous AI reply policy are separate sources;
 reviewed-send consumers keep their own mandatory approval rules.
+
+Native intake adapters mark a public message through the private customerTurn
+symbol. The same guarded batch stores its provenance, winning admission time
+and any eligible event in migration 370. Contact authorship alone supplies no
+measurement authority. This edition checks its existing signed installation
+and relay in integrations/turn-authority.ts at both admission and dispatch.
+See [operator evidence and controls](../../../docs/AGENT-DOOR.md#inspect-incoming-customer-turns)
+for inspection, retries and retained-store undo.
 
 Finalized AI messages carry server-resolved citations in `messages.citations_json`.
 The model selects only public references issued to its generation. Admission

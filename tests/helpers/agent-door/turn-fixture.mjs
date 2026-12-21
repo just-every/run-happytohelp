@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+
+export const opened='product.ticket_opened',reply='product.customer_reply'
+export const read='happytohelp.conversations.read',list='happytohelp.conversations.list'
+const issuer='https://platform.example.test',to='inbox@example.test'
+const version='2026-07-28'
+export async function installation(flow){
+ const wire=[],ledger=new Map(),answers=[],gateway=randomUUID(),credential=randomUUID()
+ const outbound=async(request,{url,body})=>{
+  const event=JSON.parse(body)
+  wire.push({event,valid:url===issuer+'/api/managed-mail/events'&&request.method==='POST'
+   &&request.headers.get('content-type')==='application/json'&&request.headers.get('authorization')==='Bearer '+credential})
+  const answer=answers.shift()
+  if(answer==='outage')return new Response(null,{status:503})
+  if(answer==='revoked')return new Response(null,{status:403})
+  if(answer==='paused'||answer==='conflict')return Response.json({error:answer==='paused'?'measurement_paused':'idempotency_key_conflict'},{status:409})
+  if(ledger.has(event.idempotency_key))return new Response(null,{status:200})
+  ledger.set(event.idempotency_key,event.type)
+  if(answer==='lost')throw new Error('Synthetic response lost after record')
+  return new Response(null,{status:201})
+ }
+ const f=await sponsorBindingFixture({outbound,issuer,withTicket:false})
+ const {app,owner,native,bearer}=f,p=owner.projectId
+ try{
+  await f.connect()
+  await f.adopt()
+  const config={MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'relay@example.test',MAIL_RELAY_URL:issuer+'/api/managed-mail/send',MAIL_API_KEY:credential,INBOUND_EMAIL_TOKEN:gateway}
+  await app.configure(config)
+  await app.presenceAwayOff(p)
+  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(p,to).run()
+  const mail=(body,status=201)=>app.call('/api/integrations/email/inbound',{token:gateway,body:{to,text:'Synthetic question',from:'customer@example.test',messageId:randomUUID(),...body},status}).then(r=>r.data)
+  const rpc=async(name,args)=>{
+   const result=await app.call('/mcp',{token:await bearer([list,read],{consent:randomUUID()}),
+    headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
+    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
+   return result.data.result?.structuredContent??result.data.result?._meta?.['com.runeditrun/error']?.code??result.data.error?.data?.code
+  }
+  const state=id=>app.first('SELECT * FROM customer_turns WHERE message_id=?',id)
+  const messages=id=>native('/api/conversations/'+id+'/messages').then(r=>r.messages)
+  const visitor=async()=>{
+   const {widget_key}=await native('/api/identity/projects/'+p)
+   const {token}=await app.ok('/api/identity/widget/session',{headers:{Origin:app.origin},body:{widgetKey:widget_key}})
+   const ticket=await app.ok('/api/conversations',{token,body:{projectId:p}})
+   return {token,id:ticket.id}
+  }
+  const submit=({id,token},body,status=200)=>app.call('/api/conversations/'+id+'/messages',{token,body,status}).then(r=>r.data)
+  await flow({...f,wire,ledger,answers,config,mail,rpc,state,messages,visitor,submit,p,desk:'/api/dashboard/projects/'+p+'/conversations/',manage:'/api/management/projects/'+p})
+ }finally{
+  await app.close()
+  assert.equal(wire.length,app.requests.length)
+  for(const {event,valid} of wire){
+   assert.ok(valid)
+   assert.deepEqual(Object.keys(event).sort(),['idempotency_key','type'])
+   assert.ok([opened,reply].includes(event.type))
+   assert.ok(/^[A-Za-z0-9_-]{1,96}$/.test(event.idempotency_key)&&!/[0-9]{13}/.test(event.idempotency_key))
+  }
+ }
+}

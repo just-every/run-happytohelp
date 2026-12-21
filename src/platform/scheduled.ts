@@ -1,3 +1,4 @@
+import {relayCustomerTurns} from '../modules/integrations/turn-relay'
 import {expireReplayCalls} from '../vendor/agent-base/modules/agent-door/index.ts'
 import {knowledgeWriteEnvironment} from '../modules/knowledge/write-boundary'
 import {purgeCampaignData} from '../modules/widget/campaigns/retention'
@@ -34,6 +35,8 @@ export async function runScheduledInvocation(env:Env,options:ScheduledOptions={}
  // Personal Slack notices spend only what the consumers above left unused.
  if(limit-budget.statements>=noticeCost){try{await drainTeammateSlack({...env,DB:budget.database},{now:options.now,room:()=>limit-budget.statements})}catch(error){errors.push(error)}}
  if(limit-budget.statements>=teamsNoticeCost){try{await drainTeammateTeams({...env,DB:budget.database},{now:options.now,room:()=>limit-budget.statements})}catch(error){errors.push(error)}}
+ // A reporting outage must never fail support work or consume a reserved allocation.
+ try{await relayCustomerTurns({...env,DB:budget.database},()=>limit-budget.statements>=2)}catch{console.error("Customer turn reporting unavailable")}
  if(errors.length)throw new AggregateError(errors,'Scheduled consumers failed')
  return budget.metrics
 }

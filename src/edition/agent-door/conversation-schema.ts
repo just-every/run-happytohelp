@@ -24,6 +24,6 @@ export const listOutput={
 }
 export const readInput={
  id:targetId,
- needs_reply_message_id:{...targetId,description:'From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, actor_id and actor_role, even outside the latest 1,000 turns. Returns a ticket summary and empty related arrays. Refresh list on not_found.'},
+ needs_reply_message_id:{...targetId,description:'From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, actor_id and actor_role, even outside the latest 1,000 turns. Includes customer_turn provenance and reporting state, a ticket summary and only public file metadata for this turn. No file access, activity or jobs. Refresh list on not_found.'},
  q:{...q,description:'Optional subject filter to recheck with needs_reply_message_id.'},
 }

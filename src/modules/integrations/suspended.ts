@@ -95,9 +95,9 @@ suspendedRoutes.post(`${base}/:id/recover`,async c=>{
  // identity checks. No review action grants future mail authority.
  const attachments=[]
  for(const file of input.attachments||[]){const object=await c.env.FILES.get(file.objectKey);if(!object)throw new HTTPException(409,{message:'Held attachment is unavailable'});attachments.push({filename:file.filename,contentType:file.contentType,content:await object.arrayBuffer()})}
- const released=await c.env.DB.prepare(`UPDATE inbound_emails SET state='failed' WHERE id=? AND project_id=? AND state='suspended' AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=inbound_emails.project_id AND ${ticketScopeSql('?')})`).bind(row.receipt_id,actor.projectId,conversationId,actor.id).run()
+ const releasedAt=Date.now(),released=await c.env.DB.prepare(`UPDATE inbound_emails SET state='failed' WHERE id=? AND project_id=? AND state='suspended' AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=inbound_emails.project_id AND ${ticketScopeSql('?')})`).bind(row.receipt_id,actor.projectId,conversationId,actor.id).run()
  if(!released.meta.changes)throw new HTTPException(409,{message:'Ticket or authority changed; reload before recovering mail'})
- const result=await receiveEmail(c.env,{...input,attachments,conversationId} as IncomingEmail,{recoveryId:key,actorId:actor.id})
+ const result=await receiveEmail(c.env,{...input,attachments,conversationId} as IncomingEmail,{recoveryId:key,actorId:actor.id,releasedAt})
  if(result.state!=='delivered')throw new HTTPException(409,{message:'Mail still requires review'})
  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM suspended_emails WHERE project_id=? AND id=?').bind(actor.projectId,key),auditStatement(c.env.DB,{projectId:actor.projectId,category:'integration',action:'email.suspended_recovered',actor:{type:'user',id:actor.id},source:requestSource(c),target:{type:'conversation',id:result.conversationId!},detail:{suspendedId:key}})])
  await deleteSuspendedObjects(c.env,row)

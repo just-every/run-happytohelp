@@ -36,6 +36,7 @@ const projectJobs=`SELECT 1 FROM (
 
 const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CASE
  WHEN EXISTS(${projectJobs}) THEN 1
+ WHEN EXISTS(SELECT 1 FROM customer_turns WHERE next_at<=${now}) THEN 1
  WHEN EXISTS(SELECT 1 FROM operator_notifications WHERE state='pending') THEN 1
  WHEN EXISTS(SELECT 1 FROM operator_notification_activity a JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
    WHERE a.batch_id IS NULL AND c.updated_at<=${now}-60000 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>${now}-60000)) THEN 1

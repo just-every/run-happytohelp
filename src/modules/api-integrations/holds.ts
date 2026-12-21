@@ -21,7 +21,7 @@ export async function releaseApiHold(env:Env,actor:Actor,sessionHash:string,row:
  await collision()
  try{const admitted=await admitMessage(env,{[atomicMessage]:true,projectId:p,conversationId:id,newRequesterId:plan.contactId,operatorId:actor.id,messages:[{content:input.content},{content:input.subject}],commit:contents=>[
   env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(${guard.sql}) AND EXISTS(${current.sql}) AND (${allowed.sql}) AND EXISTS(SELECT 1 FROM suspended_emails WHERE project_id=? AND id=? AND expires_at>?) THEN 1 ELSE 0 END`).bind(...guard.params,...current.params,...allowed.params,p,row.id,now),
-  ...ticketStatements(env,p,credential,plan,{...input,content:contents[0],subject:contents[1]},{id,messageId,now,localId:'api:release:'+row.id,actorId:actor.id,actorType:'user',history:{action:'released',hold_id:row.id,request_id:receipt.claim,idempotency_digest:receipt.key_digest}}),
+  ...ticketStatements(env,p,credential,plan,{...input,content:contents[0],subject:contents[1]},{id,messageId,now,localId:'api:release:'+row.id,actorId:actor.id,actorType:'user',receivedAt:receipt.created_at,history:{action:'released',hold_id:row.id,request_id:receipt.claim,idempotency_digest:receipt.key_digest}}),
   auditStatement(env.DB,{projectId:p,category:'integration',action:'api.suspended_recovered',actor:{type:'user',id:actor.id},source:'dashboard',target:{type:'conversation',id},detail:{hold_id:row.id,conversation_id:id,credential_id:credential.id}},now),
   env.DB.prepare('UPDATE api_requests SET conversation_id=?,held_id=NULL WHERE project_id=? AND held_id=?').bind(id,p,row.id),
   env.DB.prepare('DELETE FROM suspended_emails WHERE project_id=? AND id=?').bind(p,row.id),

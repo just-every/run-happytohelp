@@ -1,3 +1,4 @@
+import {turnSql,withTurn} from '../conversations/turn-read'
 import type {Env} from '../../platform/env'
 import {messagesData,iso,person} from './dashboard-data'
 import {trackedTranscripts} from './tracked-transcript'
@@ -13,7 +14,7 @@ export async function bucketsData(env:Env,conversation:any,bucketIds:string[]){
  const [data,tracked,ceilings]=await Promise.all([
   env.DB.batch<any>([
    env.DB.prepare('SELECT * FROM conversation_buckets WHERE conversation_id=? AND id IN (SELECT value FROM json_each(?))').bind(conversation.id,ids),
-   env.DB.prepare('SELECT * FROM messages WHERE project_id=? AND conversation_id=? AND coalesce(bucket_id,conversation_id) IN (SELECT value FROM json_each(?)) ORDER BY revision').bind(conversation.project_id,conversation.id,ids),
+   env.DB.prepare(`SELECT m.*,${turnSql} turn_json FROM messages m WHERE project_id=? AND conversation_id=? AND coalesce(bucket_id,conversation_id) IN (SELECT value FROM json_each(?)) ORDER BY revision`).bind(conversation.project_id,conversation.id,ids),
    ...(root?[
     env.DB.prepare(`SELECT n.*,coalesce((SELECT agent_name||' for '||sponsor_name FROM h2h_agent_operations op WHERE op.project_id=?2 AND json_extract(op.result_json,'$.note_id')=n.id),u.name) name FROM conversation_notes n JOIN users u ON u.id=n.user_id WHERE n.conversation_id=?1 UNION ALL SELECT id,conversation_id,user_id,content,created_at,name FROM api_notes WHERE conversation_id=?1 ORDER BY created_at`).bind(conversation.id,conversation.project_id)
    ]:[env.DB.prepare('SELECT * FROM conversation_notes WHERE 0')]),
@@ -23,7 +24,7 @@ export async function bucketsData(env:Env,conversation:any,bucketIds:string[]){
  const buckets=new Map(data[0].results.map(row=>[String(row.id),row])),byBucket=new Map<string,any[]>(),hydrated=new Map<string,any[]>()
  for(const row of data[1].results){const key=String(row.bucket_id||row.conversation_id);if(!byBucket.has(key))byBucket.set(key,[]);byBucket.get(key)!.push(row)}
  const noteMedia = await noteMediaData(env,conversation.project_id,[...(data[2]?.results || []),...(data[3]?.results || [])].map((row:any)=>String(row.id)));
- const allMessages=await attachInboundOrigins(env,String(conversation.project_id),await messagesData(env,data[1].results,new Map([[String(conversation.id),conversation.channel]])))
+ const allMessages=await attachInboundOrigins(env,String(conversation.project_id),await messagesData(env,data[1].results.map(withTurn),new Map([[String(conversation.id),conversation.channel]])))
  for(const message of allMessages){const key=String(message.bucket_id);if(!hydrated.has(key))hydrated.set(key,[]);hydrated.get(key)!.push(message)}
  return bucketIds.map(bucketId=>{
   const bucket=buckets.get(bucketId)

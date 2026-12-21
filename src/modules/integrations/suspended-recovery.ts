@@ -1,3 +1,4 @@
+import {startCustomerTicket} from '../conversations/customer-turn'
 import {requireDestinationScope,destinationScopeSql} from '../access/destination-scope'
 import type {Env,Actor} from '../../platform/env'
 import {HTTPException} from 'hono/http-exception'
@@ -15,6 +16,7 @@ export async function newRecoveryTicket(env:Env,actor:Actor,row:any,asNote:boole
   ...(contact?[]:[env.DB.prepare(`INSERT OR IGNORE INTO contacts(id,project_id,email,metadata_json,created_at) SELECT ?,?,?,'{"email_unproven":1}',? WHERE EXISTS(SELECT 1 FROM (SELECT ? project_id) prospective WHERE ${destinationScopeSql('?','prospective','NULL')})`).bind(contactId,actor.projectId,row.from_address,now,actor.projectId,actor.id)]),
   env.DB.prepare(`INSERT OR IGNORE INTO conversations(id,project_id,contact_id,created_at,updated_at,subject,channel,submitter_id,submitter_type,ticket_actor_id,ticket_actor_type,ticket_source)
    SELECT ?,ct.project_id,ct.id,?,?,?,'email',?,'agent',?,'user','email_review' FROM contacts ct WHERE ct.id=? AND ct.project_id=? AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1 AND ${destinationScopeSql('?','ct','NULL')} AND EXISTS(SELECT 1 FROM suspended_emails WHERE id=? AND project_id=ct.project_id)`).bind(conversationId,now,now,row.subject,actor.id,actor.id,contactId,actor.projectId,actor.id,row.id),
+  ...(asNote?[]:[startCustomerTicket(env,conversationId)]),
  ])
  return env.DB.prepare('SELECT * FROM conversations WHERE id=? AND project_id=?').bind(conversationId,actor.projectId).first<any>()
 }

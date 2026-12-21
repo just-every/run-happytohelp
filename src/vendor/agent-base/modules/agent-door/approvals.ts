@@ -87,7 +87,10 @@ export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedA
 export async function approvalDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)
-    const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals ORDER BY rowid DESC LIMIT 200').all<ApprovalRecord>()).results
+    // An ask can wait for weeks: newer requests never push one that still waits off the owner's page.
+    const rows = (await rt.options.db.prepare(`SELECT * FROM agent_door_approvals WHERE rowid IN (SELECT rowid FROM agent_door_approvals
+      ORDER BY (state='pending' AND json_extract(saved,'$.expires_at')>?) DESC,rowid DESC LIMIT 200) ORDER BY rowid DESC`)
+      .bind(new Date(rt.now()).toISOString()).all<ApprovalRecord>()).results
     const visible = await Promise.all(rows.map(async row => await canReadApproval(rt, person, JSON.parse(row.saved)) ? approvalView(rt, row) : null))
     return json({ approvals: visible.filter(row => row !== null) })
   }

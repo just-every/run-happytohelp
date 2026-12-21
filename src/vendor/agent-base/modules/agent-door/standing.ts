@@ -85,11 +85,12 @@ export async function standingOwner(rt: Runtime, principal: Principal) {
   return member?.role === 'owner' ? { ref: `person:${member.id}` as ApproverRef, owner: member.id } : { ref: 'role:owner' as ApproverRef, owner: '' }
 }
 
-/** His policy let the call run; the tool holds the first of the kind for his yes. */
+/** His policy let the call run; the tool holds the first of the kind for his yes. The hold waits for an owner who is
+ * away: the ask outlives the caller's bearer, so his yes rechecks the person, agent, consent, policy and exact words. */
 export function holdDecision(decision: Decision, approver: string): Decision {
   const ref = approver as ApproverRef
   const held = decision.classes.findIndex(item => item.do === 'autonomous')
-  return { ...decision, result: 'approval', approvers: [ref], wait: 'P1D', deciding: { class: decision.classes[held]!.class, rule: STANDING_RULE },
+  return { ...decision, result: 'approval', approvers: [ref], wait: 'P30D', deciding: { class: decision.classes[held]!.class, rule: STANDING_RULE },
     classes: decision.classes.map((item, index) => index === held ? { ...item, rule: STANDING_RULE, do: 'approval' } : item) }
 }
 

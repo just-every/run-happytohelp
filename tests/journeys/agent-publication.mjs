@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import test from 'node:test'
+import {firstAskWaitJourney} from '../helpers/agent-door/first-ask-wait.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 import {autonomousPolicy, policyEnvelope, seconds, signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -66,6 +67,8 @@ async function setup(t,effects=false){
  const active=async()=>(await list()).filter(row=>!row.revoked_at)
  return {f,app,owner,context,person,mcp,article,draft,ask,list,active,relay}
 }
+
+test('a first reply and a first article wait for an owner who is away, then go out once',firstAskWaitJourney)
 
 test('a changed draft cannot authorize another article or supersede another owner decision',async t=>{
  const {app,article,draft,ask,active}=await setup(t)

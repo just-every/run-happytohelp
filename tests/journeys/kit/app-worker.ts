@@ -9,6 +9,7 @@ import {isPublicSitePath} from '../../../src/modules/public-site/path'
 import {publicHelpHostResponse,publicSiteRoutes} from '../../../src/modules/public-site'
 import {guardOverload} from '../../../src/platform/d1-overload'
 import {knowledgeStatements} from './knowledge-statements'
+import {laterRequest} from './moved-clock'
 import type {Env} from '../../../src/platform/env'
 export {ConversationSocket} from '../../../src/modules/conversations/socket'
 
@@ -137,7 +138,10 @@ const worker={
  async email(message:ForwardableEmailMessage,env:Env,context:ExecutionContext){return handleEmail(message as any,bindings(env),context)},
 }
 
-export default {...worker,async fetch(request:Request,env:Env,context:ExecutionContext){
+// x-test-ahead: this many milliseconds later, for app.ahead in app.mjs.
+export default {...worker,fetch:(request:Request,env:Env,context:ExecutionContext)=>
+ laterRequest(env,Number(request.headers.get('x-test-ahead')??0),DB=>metered(request,{...env,DB},context))}
+async function metered(request:Request,env:Env,context:ExecutionContext){
  if(!request.headers.has('x-test-meter-d1'))return worker.fetch(request,env,context)
  const meter=scheduledMeter(env.DB),pending:Promise<unknown>[]=[],ctx={...context,waitUntil:(work:Promise<unknown>)=>{pending.push(work)}} as ExecutionContext
  const response=await worker.fetch(request,{...env,DB:meter.database('invocation')},ctx)
@@ -145,4 +149,4 @@ export default {...worker,async fetch(request:Request,env:Env,context:ExecutionC
  const result=new Response(response.body,response)
  result.headers.set('x-test-d1-statements',String(meter.counts.statements));result.headers.set('x-test-d1-calls',String(meter.counts.calls));result.headers.set('x-test-d1-refused',String(meter.counts.refused));result.headers.set('x-test-d1-writes',String(meter.counts.writes));result.headers.set('x-test-d1-rows-read',String(meter.counts.rowsRead))
  return result
-}}
+}

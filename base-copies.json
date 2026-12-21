@@ -5698,7 +5698,16 @@
       },
       "originFiles": [
         "modules/agent-door/approvals.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/approvals.ts": "eeb84bf2ef04a0afa1a5c4a26294d286d54aedd2"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/approvals.ts": {
+          "sha256": "660cb8a083b813e0ec5a811418b6c82fd0ff20ad4c456de325b102f61334739e",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/audit.ts",
@@ -6716,7 +6725,16 @@
       },
       "originFiles": [
         "modules/agent-door/standing.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/standing.ts": "eeb84bf2ef04a0afa1a5c4a26294d286d54aedd2"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/standing.ts": {
+          "sha256": "431e6e11ec8e771e03e9c0484e498466e80f94bc438203a3a88af014e889b08b",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/subscriptions.ts",

@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+
+const reply='happytohelp.conversations.reply',publish='happytohelp.articles.publish'
+const update='happytohelp.conversations.update'
+const resend='https://api.resend.com/emails'
+const day=24*60*60*1000
+const inbound='support-inbound@example.test'
+
+/** An owner who is away for weeks still decides the exact words he is shown, and they go out once. */
+export async function firstAskWaitJourney(t){
+ const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
+  outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
+ const {app,owner,native,context,email,password}=f
+ t.after(()=>app.close())
+ const clock=Date.now
+ let ahead=0
+ t.mock.method(Date,'now',()=>clock()+ahead)
+ // The signer, the Worker and its database all move to the same later day, and only forward.
+ const later=days=>{ahead=days*day;app.ahead=ahead}
+ const signIn=()=>app.ok('/api/identity/login',{body:{email,password}})
+ let session=owner.token
+ await f.connect()
+ await f.adopt()
+ await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
+ await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
+
+ // The preparing agent's grant ends within minutes, long before the owner answers. Each call here carries a new one.
+ const call=async(name,args)=>{
+  const version='2026-07-28',scopes=[reply,publish,update,'happytohelp.conversations.read','happytohelp.articles.read']
+  const response=await app.call('/mcp',{token:await f.boundBearer(scopes,context.consent),headers:{'Mcp-Method':'tools/call','Mcp-Name':name,'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
+   body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
+  assert.ok(response.data.result,JSON.stringify(response.data))
+  const {structuredContent,_meta}=response.data.result
+  return {content:structuredContent,code:_meta['com.runeditrun/error']?.code,approval:_meta['com.runeditrun/approval']?.id,receipt:_meta['com.runeditrun/receipt']}
+ }
+ const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+session}})
+ const ask=async(name,args)=>{
+  const {approval,code}=await call(name,args)
+  assert.ok(approval,code)
+  const path='/agents/api/approvals/'+approval,view=async()=>(await person(path)).data.approval
+  const {revision,summary_sha256,summary,expires_at}=await view()
+  const answer=async(action='approve')=>{const {data}=await person(path+'/'+action,{revision,summary_sha256});return data.approval??data}
+  return {id:approval,args,summary,expires:Date.parse(expires_at),view,answer,collect:()=>call(name,args)}
+ }
+ const settle=async()=>{await app.drainJobs();await app.scheduled()}
+ const mail=text=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body)).filter(item=>item.text?.includes(text))
+ const write=async(from,subject,messageId=`<${randomUUID()}@example.test>`,headers={})=>
+  (await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{from,to:inbound,messageId,subject,text:'Where is my order?',...headers}})).conversationId
+ const answerTo=async(name,content)=>{
+  const from=name+'@example.test',id=await write(from,'Order for '+name)
+  const {ticket}=(await call('happytohelp.conversations.read',{id})).content
+  return {from,...await ask(reply,{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})}
+ }
+ const guide=async slug=>{
+  const body={title:'Guide to '+slug,slug,content:`Open Orders to check ${slug}.`,status:'draft'}
+  const save=body=>app.ok(`/api/knowledge/${owner.projectId}/articles`,{token:session,body})
+  const {id}=await save(body),{article}=(await call('happytohelp.articles.read',{id})).content
+  return {id,body,edit:()=>save({...body,id,content:'Rewritten while the owner was away.'}),
+   page:()=>app.call(`/api/knowledge/public/${owner.projectId}/articles/${slug}`),
+   ...await ask(publish,{id,source_revision:article.source_revision,idempotency_key:randomUUID()})}
+ }
+ const takeBack=async()=>{
+  const {standing}=(await person('/agents/api/standing')).data
+  for(const row of standing.filter(row=>!row.revoked_at))await person('/agents/api/standing/'+row.id+'/take-back',{})
+ }
+
+ const refund=await answerTo('avery','Your refund of $40 is on its way.')
+ const [shipping,edited,stopped,declined]=[await guide('shipping'),await guide('edited'),await guide('stopped'),await guide('declined')]
+ assert.ok(shipping.expires>clock()+20*day&&refund.expires>clock()+20*day,'both kinds wait for an owner who is away')
+
+ later(6)
+ session=(await signIn()).token
+ await f.setPaused(true)
+ assert.equal((await stopped.answer()).code,'agents_paused','a yes while stopped publishes nothing')
+ await f.setPaused(false)
+ assert.equal((await declined.answer('reject')).state,'rejected')
+ await edited.edit()
+ await settle()
+ assert.deepEqual([mail(refund.args.content).length,(await shipping.page()).status],[0,404],'nothing goes out before the yes')
+
+ later(20)
+ session=(await signIn()).token
+ await f.renew()
+ await settle()
+ // Two hundred newer requests do not push a waiting one off the owner's page.
+ const busy=[...Array(201)].map(()=>app.db.prepare("INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,'rejected',saved FROM agent_door_approvals WHERE id=?").bind(randomUUID(),declined.id))
+ await app.db.batch(busy)
+ const page=(await person('/agents')).data
+ for(const waiting of [refund,shipping])assert.ok(page.includes(`data-approval-id="${waiting.id}"`),'still listed for the owner')
+ assert.equal((await stopped.collect()).code,'agents_paused')
+ assert.equal((await declined.collect()).code,'approval_rejected')
+ assert.equal((await edited.answer()).code,'revision_conflict')
+ for(const held of [edited,stopped,declined])assert.equal((await held.page()).status,404)
+
+ assert.ok(shipping.summary.items.includes(shipping.body.content))
+ assert.equal((await shipping.answer()).state,'executed')
+ assert.equal((await shipping.page()).data.content,shipping.body.content)
+ assert.ok(refund.summary.items.includes(refund.args.content))
+ assert.equal((await refund.answer()).state,'executed')
+ const once=async()=>{
+  await settle()
+  assert.deepEqual(mail(refund.args.content).map(item=>item.to),[[refund.from]])
+  assert.deepEqual(await app.sql('SELECT tool,count(*) n FROM h2h_agent_operations GROUP BY tool ORDER BY tool'),[{tool:publish,n:1},{tool:reply,n:1}])
+ }
+ await once()
+ for(const sent of [shipping,refund]){
+  assert.equal((await sent.answer()).state,'executed','a repeated yes changes nothing')
+  assert.equal((await sent.collect()).receipt.approval_id,sent.id,'the agent collects the same result')
+ }
+ await once()
+
+ // A changed recipient and a ticket the customer wrote on again refuse the old words.
+ await takeBack()
+ const moved=await answerTo('blake','Your parcel left today.')
+ const {contact_id}=await app.ok('/api/conversations/'+moved.args.id,{token:session})
+ later(33)
+ session=(await signIn()).token
+ await f.renew()
+ await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}`,{token:session,method:'PUT',body:{provided_email:'blake.new@example.test'}})
+ assert.equal((await moved.answer()).code,'approval_evidence_changed')
+ await takeBack()
+ const stale=await answerTo('casey','Your replacement ships on Monday.')
+ await app.db.prepare('UPDATE conversations SET revision=revision+1 WHERE id=?').bind(stale.args.id).run()
+ assert.equal((await stale.answer()).code,'revision_conflict')
+ await takeBack()
+
+ // The wait does end, and a shorter wait in the company's own policy ends sooner.
+ const expired=async ask=>{
+  assert.equal((await ask.answer()).code,'approval_expired')
+  assert.equal((await ask.collect()).code,'approval_expired')
+ }
+ const lapsed=[await answerTo('drew','Your invoice is attached.'),await guide('late')]
+ const over=Math.ceil((Math.max(...lapsed.map(ask=>ask.expires))-clock())/day)
+ later(over)
+ session=(await signIn()).token
+ await f.renew()
+ for(const ask of lapsed)await expired(ask)
+ const policy=autonomousPolicy()
+ policy.rules.push({id:'own-ask',class:'external',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'})
+ await f.advanceRevision(policy)
+ const short=await guide('own-wait')
+ later(over+1)
+ session=(await signIn()).token
+ await f.renew()
+ await expired(short)
+ for(const guide of [lapsed[1],short])assert.equal((await guide.page()).status,404)
+ await once()
+}

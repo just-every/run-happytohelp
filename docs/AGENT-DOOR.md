@@ -111,6 +111,25 @@ the draft requires a fresh call and approval. On success, the native records att
 the work to the agent, its sponsor and any approvers. Retrying the same
 arguments and key uses the saved outcome under current authority and policy.
 
+Even when policy lets a paired Business agent act alone, its first customer
+reply, first article and first ticket change that sends a customer notice each
+wait for the Business owner. The owner sees the exact words. A yes sends them
+once and lets the agent send that kind until the owner takes it back.
+
+- A first request waits 30 days on this installation’s `/agents` page, which
+  shows when it closes. It outlasts the agent’s bearer, so the owner can answer
+  after the agent’s session has ended. Requests opened before 0.4.111 keep the
+  time they were given.
+- The 30 days apply here, not in Business. A copy of the request in Business
+  closes sooner, when the agent’s grant or the current policy lease ends. The
+  owner can still answer on `/agents`.
+- The yes checks everything again. A changed draft, recipient or ticket, a new
+  policy revision or withdrawn access refuses the old words. Resume agents
+  before answering: a yes while agents are paused closes the request unsent.
+- When the company’s own policy asks for approval, that policy’s wait applies
+  instead. Under policy catalogue 2 the yes must also come before the agent’s
+  grant ends, within a day.
+
 Use `happytohelp.conversations.read` for the latest recorded status. The
 transcript includes `email_status` on messages with a recorded outcome,
 including replies sent before the update. In `email_status.state`,

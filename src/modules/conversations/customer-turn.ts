@@ -5,6 +5,11 @@ import {turnAuthority} from '../integrations/turn-authority'
 // Intake adapters own this signal. Neither JSON, authoring hints nor a
 // customer-shaped message can confer a human source.
 export const customerTurn=Symbol('customer intake')
+// Client privacy preferences can veto a count, never grant it.
+export function declineMeasurement(request:Request){
+ const h=request.headers
+ return h.get('DNT')==='1'||h.get('Sec-GPC')==='1'||[h.get('Purpose'),h.get('Sec-Purpose')].some(v=>v?.includes('prefetch'))
+}
 export type Intake = {
  origin:'email'
  receiptId:string
@@ -13,6 +18,7 @@ export type Intake = {
  releasedAt?:number
 } | {
  origin:'widget'|'portal'|'form'|'portal_form'|Provider|'channel_control'|'api_create'|'api_append'|'unknown'
+ declined?:boolean
  receivedAt:number
  releasedAt?:number
 }
@@ -42,7 +48,7 @@ export function recordCustomerTurn(env:Env,id:string,input:Intake,followup=false
    WHERE member.project_id=m.project_id AND lower(u.email)=?) THEN 'staff_email'
   WHEN r.automatic=0 AND json_extract(r.evidence_json,'$.sender_verified')=1 AND json_extract(r.evidence_json,'$.header_from') IS NOT NULL
   THEN CASE WHEN ? IS NULL THEN 'email' ELSE 'recovered_email' END ELSE 'unknown' END`:'?'
- const authority=turnAuthority(env)
+ const authority=!email&&input.declined?{sql:'NULL',params:[]}:turnAuthority(env)
  // Select only the freshly minted ID. A losing guard yields no row. Before
  // advancing revision, the opening reservation still belongs to this winner.
  return env.DB.prepare(`WITH admitted AS MATERIALIZED (

@@ -253,22 +253,34 @@ unmarked automated senders.
 
 ## Reporting controls and recovery
 
-The Worker uses the existing managed installation and configured Run Edit
-Run relay only. A currently linked native owner, matching signed Business
-settings, current signed policy, active workspace, trusted installation
-and relay origin must agree
-both at commit and at the scheduled claim. An assigned mailbox must still
-be active and configured. Local, demo and training runs are excluded.
-A missing or expired policy, missing binding, Business Stop, local pause or signed pause prevents new
-claims. Stop retires waiting work even if lifted before the next tick.
-Erasure removes the message's reporting row. An already authorized request
-may finish and an accepted remote count cannot be retracted locally.
+Reporting is off on upgrade. The native record works without it. Neither
+signed pairing, a policy, an agent grant, owner sign-in mail nor a conversation
+mailbox establishes permission to measure. The event endpoint accepts a
+Business tool sender. A mailbox credential is different. Never provision,
+replace or test a sender to obtain counts. It can also send mail and texts.
 
-The platform controls measurement at the relay. This seed has no separate
-measurement grant or switch. Mail settings alone cannot enable reporting.
-The automatic notice holds, saved replies, sponsor grants and support
-mail permissions are independent. Never enable mail or issue a grant to
-repair a missing count.
+Only a deployment already authorized to measure these customer turns with
+its own confirmed Business sender may report. There is no automatic proof
+of that assignment in setup. Leave reporting off when uncertain. A private
+deployment restriction, `H2H_TURN_REPORTING`, must match that assignment.
+No installer, hosted setting or agent operation supplies it. Its JSON has
+exactly eight fields. They are `allow` (true), `until` (expiry in Unix seconds),
+`issuer` (HTTPS relay origin), `origin` (app origin), `installation`, `business`,
+`project` (their exact IDs) and `sender_sha256` (lowercase hex digest of
+the existing sender key). The restriction conveys no permission to measure
+or contact anyone. Keep it and the credential out of archives and logs.
+
+At commit and again at claim the Worker checks this restriction, the
+managed installation, linked native owner, signed Business settings,
+current unpaused policy, active project and configured relay. The binding
+includes the Worker version. Local, demo and training runs are excluded.
+DNT, Global Privacy Control and prefetch signals veto web reporting.
+A missing binding, expired policy, detachment or Stop prevents dispatch.
+A local or adopted Stop retires waiting work even if lifted before the next
+tick. Erasure removes the message's reporting row. A claim already made
+may finish. The relay checks the live sender, Business Stop and owner data
+rights at receipt. A remote Stop that never reaches this installation or
+a request is unobservable here. Local erasure cannot retract remote counts.
 
 The minute scheduler uses spare statement capacity for at most ten claims.
 It posts only `type` and a random `idempotency_key` to
@@ -282,16 +294,21 @@ timestamp goes into the event. No mail send or credential change is involved.
 | `pending` or `sending` | Wait for processing. A stranded lease becomes eligible after two minutes. |
 | `recorded` (201) or `duplicate` (200) | Count the turn once. Both confirm an existing event. |
 | `unknown` | Outage, timeout, rate limit or lost response. The scheduler retries the identical event after one minute with exponential backoff, up to eight attempts. With no next attempt, retain uncertainty. |
-| `paused` (409 `measurement_paused`) | Respect the platform pause. No replay on resume. |
-| `conflict` (409 `idempotency_key_conflict`) | Leave unresolved. Do not create another key. |
+| `paused` (409 `business_paused`) | Respect the platform pause. No replay on resume. |
+| `conflict` (409 `app_event_key_conflict`) | Leave unresolved. Do not create another key. |
 | `revoked`, `refused` or `excluded` | No further dispatch. Check current controls and bindings without exposing their values. A refusal after an unknown attempt cannot disprove an earlier remote record. |
 
-The Worker checks the 409 JSON `error` or `code`. An unfamiliar refusal is
-`refused`. A 401 or 403 retires that attempt as `revoked`. A claim rechecks
+The Worker checks the 409 JSON `code`. An unfamiliar refusal is
+`refused`. A 401 or 403 retires the binding as `revoked`. Both that refusal and a remote pause also retire siblings in backoff and block new counts on that binding. A claim rechecks
 the same signed settings revision and relay destination. Revocation or
 a different binding retires outstanding work instead of transferring it.
 Portable archives exclude the private event rows and opening reservations.
 A portable copy has no reporting backlog and may have less provenance.
+
+If separately authorized, check `product.events` with the known tool label.
+It groups codes without the `product.` prefix by UTC receipt day over 28 days.
+No individual ticket or person is identified. These counts establish neither
+requester identity nor delivery, billing, unique people or permission to reply.
 
 Native support continues during a reporting outage. Inspect a fresh authorized
 read for changes. Never replay mail, customer requests, approvals or jobs to
@@ -306,13 +323,28 @@ this Worker. Keep existing stores, grants, issuer, hold cutoffs and clocks.
 Check owner access, scoped transcripts and reporting controls before resuming.
 There is no setup rerun or new secret.
 
-To undo, pause and drain again. Retain migration 370, all current stores,
-bindings, erasure records, leases and keys. Restore the recorded 0.4.104
-Worker on those stores. It ignores the added tables and performs no event
-dispatch. Use Stop before the switch to retire pending work if reporting must
-stay off. A later upgrade cannot reconstruct turns admitted by the older
-Worker. Verify scoped reads, draft visibility and notice holds before resuming.
-Discard old queue cursors. Never reset storage or replay acknowledged work.
+To undo, pause all writers, schedules, consumers and delivery again.
+Drain in-flight work. Reconcile attempts against available receipts and
+keep ambiguity on lost responses. Retire every outstanding attempt on the
+retained database before switching, including claims and delayed retries.
+
+```sql
+UPDATE customer_turns
+SET state='revoked', next_at=NULL,
+    settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
+WHERE next_at IS NOT NULL;
+SELECT count(*) FROM customer_turns WHERE next_at IS NOT NULL;
+```
+
+Require zero remaining. A revoked attempt might already have counted.
+Keep migration 370, its triggers and ledger, stores, erasure records, keys,
+drafts and all notice holds and cutoffs. Restore the recorded 0.4.104 Worker
+and its bindings on those stores. It performs no event dispatch. Discard
+queue cursors. Check owner access, scoped reads, draft visibility, claims
+and notice revisions before resuming. Repeat those checks on return to
+0.4.105. Leave reporting off without current independent permission.
+Never replay submissions, approvals, jobs, notifications or provider requests.
+Turns admitted by 0.4.104 remain historical.
 
 ### Focused local verification
 
@@ -327,10 +359,10 @@ node -e "import('./tests/helpers/agent-door/waiting-queue.mjs').then(m=>m.waitin
 The first runs synthetic Worker requests against disposable stores and
 intercepts the network. It checks retained-store upgrade, concurrent and
 replayed submissions, private and foreign file links, API request receipts,
-direct replies, imports, form and portal requests, automatic mail, held mail,
+direct replies, imports, both form routes, a reopen without a message, automatic mail, held mail,
 a Closed follow-up, merge refusal followed by undo and retry, and erasure.
 It also compares the intercepted event ledger with local attempts through
-response loss, restart, pauses, revocation and outage. The held-mail controls
+response loss, restart, pauses, key conflict, binding changes, missing permission and outage. The held-mail controls
 stage historical or unverified receipt evidence before recovery.
 
 The second checks the existing scoped queue, paging and clocks. Its retained
@@ -339,7 +371,7 @@ A file-only waiting question now includes its safe public metadata.
 An active erasure can return `subject_erasure_in_progress`. After erasure
 the exact read returns `not_found`.
 
-Local evidence dated 2026-12-21T01:36:51Z. These fixtures cannot certify live
+These fixtures cannot certify live
 relay configuration, remote acceptance day, provider behavior, production
 throughput or an actual deployment and rollback.
 

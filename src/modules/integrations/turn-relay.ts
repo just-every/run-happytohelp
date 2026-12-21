@@ -9,14 +9,16 @@ async function deliver(env:Env,url:URL,row:Claim){
   const response=await fetch(url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(3000),
    headers:{Authorization:`Bearer ${env.MAIL_API_KEY}`,'Content-Type':'application/json'},
    body:JSON.stringify({type:row.event_type,idempotency_key:row.event_key})})
-  if(response.status===201)return 'recorded'
-  if(response.status===200)return 'duplicate'
+  if(response.status===201||response.status===200){
+   const status=response.status===201?'recorded':'duplicate'
+   return (await mailJson(response))?.status===status?status:'unknown'
+  }
   if(response.status===401||response.status===403)return 'revoked'
   if(response.status===409){
    const reply=await mailJson(response).catch(()=>null)
-   const code=reply?.error??reply?.code
-   if(code==='measurement_paused')return 'paused'
-   if(code==='idempotency_key_conflict')return 'conflict'
+   const code=reply?.code
+   if(code==='business_paused')return 'paused'
+   if(code==='app_event_key_conflict')return 'conflict'
    return 'refused'
   }
   if(response.status===408||response.status===429||response.status>=500)return 'unknown'
@@ -28,6 +30,10 @@ async function deliver(env:Env,url:URL,row:Claim){
 // relay deduplicates an ambiguous attempt by the same immutable random key.
 export async function relayCustomerTurns(env:Env,room:()=>boolean){
  const authority=turnAuthority(env)
+ if(!authority.url){
+  if(room())await env.DB.prepare("UPDATE customer_turns SET state='revoked',next_at=NULL,settled_at=? WHERE next_at IS NOT NULL").bind(Date.now()).run()
+  return
+ }
  for(let i=0;i<10&&room();i++){
   const now=Date.now()
   const row=await env.DB.prepare(`WITH candidate AS MATERIALIZED (
@@ -43,12 +49,16 @@ export async function relayCustomerTurns(env:Env,room:()=>boolean){
    WHERE message_id=(SELECT message_id FROM candidate) RETURNING event_type,event_key,attempts,state`)
    .bind(...authority.params,now,now,now+120000,now).first<Claim>()
   if(!row)break
-  if(row.state!=='sending'||!authority.url)continue
+  if(row.state!=='sending')continue
   const result=await deliver(env,authority.url,row),at=Date.now()
+  if(result==='paused'||result==='revoked'){
+   await env.DB.prepare('INSERT OR IGNORE INTO customer_turn_blocks VALUES(?,?)').bind(authority.binding,result).run()
+   break
+  }
   const retry=result==='unknown'&&row.attempts<8
   await env.DB.prepare(`UPDATE customer_turns SET state=?,next_at=?,settled_at=?
     WHERE event_key=? AND attempts=? AND state='sending'`)
    .bind(result,retry?at+60000*2**(row.attempts-1):null,retry?null:at,row.event_key,row.attempts).run()
-  if(result==='unknown'||result==='paused'||result==='revoked')break
+  if(result==='unknown')break
  }
 }

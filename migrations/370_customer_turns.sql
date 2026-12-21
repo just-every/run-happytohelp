@@ -28,13 +28,15 @@ END;
 
 -- Even a short Stop between scheduled passes fences work waiting for
 -- dispatch. A resumed installation can measure only later admissions.
-CREATE TRIGGER customer_turn_business_stop AFTER UPDATE OF stopped ON bs_settings
-WHEN NEW.stopped=1 BEGIN
+CREATE TRIGGER customer_turn_business_stop AFTER UPDATE OF stopped,rev,owner_id ON bs_settings
+WHEN NEW.stopped=1 OR NEW.rev IS NOT OLD.rev OR NEW.owner_id IS NOT OLD.owner_id BEGIN
  UPDATE customer_turns SET state='revoked',next_at=NULL,settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
  WHERE next_at IS NOT NULL;
 END;
 CREATE TRIGGER customer_turn_policy_stop AFTER UPDATE OF local_paused,envelope ON agent_door_state
-WHEN NEW.local_paused=1 OR CASE WHEN json_valid(NEW.envelope) THEN json_extract(NEW.envelope,'$.paused')=1 ELSE 1 END BEGIN
+WHEN NEW.local_paused=1 OR CASE WHEN json_valid(NEW.envelope) THEN
+ json_extract(NEW.envelope,'$.paused') IS NOT 0 OR json_extract(NEW.envelope,'$.seq') IS NOT json_extract(OLD.envelope,'$.seq')
+ OR json_extract(OLD.envelope,'$.exp')<=unixepoch() OR json_extract(NEW.envelope,'$.exp')<=unixepoch() ELSE 1 END BEGIN
  UPDATE customer_turns SET state='revoked',next_at=NULL,settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
  WHERE next_at IS NOT NULL;
 END;
@@ -49,3 +51,23 @@ END;
 CREATE INDEX customer_turn_api_receipt ON api_appends(project_id,
  json_extract(response_json,'$.data.conversation_id'),json_extract(response_json,'$.data.id'))
  WHERE json_valid(response_json);
+
+-- A remote Stop or rejected credential also retires siblings, even those
+-- in backoff. A new deployment must independently establish permission.
+CREATE TABLE customer_turn_blocks(binding TEXT PRIMARY KEY, reason TEXT NOT NULL);
+CREATE TRIGGER customer_turn_relay_stop AFTER INSERT ON customer_turn_blocks BEGIN
+ UPDATE customer_turns SET state=NEW.reason,next_at=NULL,settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
+ WHERE next_at IS NOT NULL AND json_extract(authority,'$[2]')=NEW.binding;
+END;
+CREATE TRIGGER customer_turn_settings_removed AFTER DELETE ON bs_settings BEGIN
+ UPDATE customer_turns SET state='revoked',next_at=NULL,settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
+ WHERE next_at IS NOT NULL;
+END;
+CREATE TRIGGER customer_turn_rebind AFTER UPDATE OF owner_user_id,project_id ON h2h_business_project BEGIN
+ UPDATE customer_turns SET state='revoked',next_at=NULL,settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
+ WHERE next_at IS NOT NULL;
+END;
+CREATE TRIGGER customer_turn_unlink AFTER DELETE ON h2h_business_project BEGIN
+ UPDATE customer_turns SET state='revoked',next_at=NULL,settled_at=CAST(unixepoch('subsec')*1000 AS INTEGER)
+ WHERE next_at IS NOT NULL;
+END;

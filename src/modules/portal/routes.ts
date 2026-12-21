@@ -38,7 +38,7 @@ portalApi.get('/:projectId/tickets/:ticketId',async c=>c.json(await portalReques
 portalApi.post('/:projectId/tickets/:ticketId/reply',async c=>{
  const identity=await access(c),body=await portalBody(c),isForm=isPortalForm(c),ticketId=c.req.param('ticketId')
  if(isForm){body.expectedRevision=Number(body.expectedRevision);const files=body.attachment;if(files instanceof File&&files.size){const uploaded=await attachPortalFile(c.env,identity,ticketId,{data:await files.arrayBuffer(),filename:files.name,contentType:files.type||'application/octet-stream'});body.mediaIds=[uploaded.id]}}
- const result=await replyPortalRequest(c.env,identity,ticketId,body,delivery=>c.executionCtx.waitUntil(delivery))
+ const result=await replyPortalRequest(c.env,identity,ticketId,body,c.req.raw,delivery=>c.executionCtx.waitUntil(delivery))
  c.executionCtx.waitUntil(publishResolution(c.env,identity.actor.projectId,ticketId))
  return isForm?c.redirect(portalRequestPath(identity.actor.projectId,ticketId),303):c.json(result)
 })

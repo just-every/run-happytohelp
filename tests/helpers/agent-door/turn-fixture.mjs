@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 
 export const opened='product.ticket_opened',reply='product.customer_reply'
@@ -7,7 +7,7 @@ export const read='happytohelp.conversations.read',list='happytohelp.conversatio
 const issuer='https://platform.example.test',to='inbox@example.test'
 const version='2026-07-28'
 export async function installation(flow){
- const wire=[],ledger=new Map(),answers=[],gateway=randomUUID(),credential=randomUUID()
+ const wire=[],ledger=new Map(),answers=[],gateway=randomUUID(),credential=randomBytes(32).toString('base64url')
  const outbound=async(request,{url,body})=>{
   const event=JSON.parse(body)
   wire.push({event,valid:url===issuer+'/api/managed-mail/events'&&request.method==='POST'
@@ -15,18 +15,20 @@ export async function installation(flow){
   const answer=answers.shift()
   if(answer==='outage')return new Response(null,{status:503})
   if(answer==='revoked')return new Response(null,{status:403})
-  if(answer==='paused'||answer==='conflict')return Response.json({error:answer==='paused'?'measurement_paused':'idempotency_key_conflict'},{status:409})
-  if(ledger.has(event.idempotency_key))return new Response(null,{status:200})
+  if(answer==='paused'||answer==='conflict')return Response.json({error:'Relay refused the report',code:answer==='paused'?'business_paused':'app_event_key_conflict'},{status:409})
+  if(ledger.has(event.idempotency_key))return Response.json({status:'duplicate'})
   ledger.set(event.idempotency_key,event.type)
   if(answer==='lost')throw new Error('Synthetic response lost after record')
-  return new Response(null,{status:201})
+  return Response.json({status:'recorded'},{status:201})
  }
  const f=await sponsorBindingFixture({outbound,issuer,withTicket:false})
  const {app,owner,native,bearer}=f,p=owner.projectId
  try{
   await f.connect()
   await f.adopt()
-  const config={MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'relay@example.test',MAIL_RELAY_URL:issuer+'/api/managed-mail/send',MAIL_API_KEY:credential,INBOUND_EMAIL_TOKEN:gateway}
+  const restriction={allow:true,issuer,origin:app.origin,installation:f.context.signer.installationId,project:p,business:f.context.business,
+   until:Math.floor(Date.now()/1000)+3600,sender_sha256:createHash('sha256').update(credential).digest('hex')}
+  const config={RER_VERSION:{id:randomUUID()},H2H_TURN_REPORTING:JSON.stringify(restriction),MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'relay@example.test',MAIL_RELAY_URL:issuer+'/api/managed-mail/send',MAIL_API_KEY:credential,INBOUND_EMAIL_TOKEN:gateway}
   await app.configure(config)
   await app.presenceAwayOff(p)
   await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(p,to).run()

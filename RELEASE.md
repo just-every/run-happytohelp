@@ -1,13 +1,13 @@
-# HappyToHelp 0.4.104
+# HappyToHelp 0.4.105
 
-Sponsored managers can page through every visible matching ticket and read just the customer message awaiting a reply, even beyond the transcript window. The list distinguishes the latest question from the start of a continuous wait. If changes disrupt a scan, restart at the first page.
+Operators can distinguish customer questions from API submissions and see when a message arrived, left review and entered the ticket. A manager can read the public file metadata on the exact waiting turn without opening an attachment. Uncertain history stays unknown.
 
-A restricted saved reply stays in its draft slot until access returns or it is explicitly removed. Deferred teammate email skips an address that has changed. New project imports require a public display name. Native setup still accepts an omitted name.
+Reporting stays off on upgrade. Where measurement is already authorized and separately configured, a new opening or reply gets one stable event key. Native support works without a relay.
 
-### Upgrading from 0.4.103
+### Upgrading from 0.4.104
 
-Pause writers, consumers and delivery. Record the Worker and bindings and back up D1, R2 and Durable Objects. Keep the same stores, setup answers, issuer bindings, notice holds and cutoffs. No migration or new grant is needed. Check owner access before resuming.
+Pause writers, schedules, consumers and delivery. Drain in-flight work, record the serving Worker and bindings and back up D1, R2 and Durable Objects. Apply 370_customer_turns.sql after 369 before starting the new Worker. Keep the same stores, issuer bindings, grants, drafts, claims and notice holds. Check owner access and scoped reads. No backfill or mail configuration is needed.
 
-### Returning to 0.4.103
+### Returning to 0.4.104
 
-Use the [compatibility build](docs/email.md#upgrade-and-undo) with the current stores. Keep the updated native modules and draft reader to prevent draft loss and stale delivery. Discard cursors. Never replay jobs, approvals or provider requests.
+Pause and drain again. Follow [retained-store undo](docs/AGENT-DOOR.md#upgrade-and-retained-store-undo) to reconcile attempts and retire all outstanding reports before switching. Verify zero pending retries. Keep migration 370, the ledger and current stores. Restore the 0.4.104 Worker and its bindings. Check owner access, holds, drafts and claims. Never replay jobs, submissions, approvals or provider requests.

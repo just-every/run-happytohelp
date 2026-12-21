@@ -83,7 +83,7 @@ export const archivePolicy={
   'rer_mailbox_outbox',
   // Installation-bound event keys, pending claims and ticket reservations
   // must never turn a portable copy into a reporting source.
-  'customer_turns','customer_ticket_starts',
+  'customer_turns','customer_ticket_starts','customer_turn_blocks',
   'escalation_attachment_grants',
   'workflow_clock',
   'operator_notification_activity','operator_notifications',

@@ -214,8 +214,17 @@ export async function portalForm(fixture){
  await native('/api/conversations/'+ticket.id+'/messages',{body:{localId:'staff',expectedRevision:2,content:'Staff reply'}})
  const transcript=await messages(ticket.id)
  assert.deepEqual(transcript.map(m=>m.customer_turn?.origin),['form','portal',undefined])
+ const portalInput={...body,formId:'contact',localId:randomUUID()}
+ const portalCreate=()=>app.ok(path,{headers,body:portalInput})
+ const created=await portalCreate()
+ assert.equal((await portalCreate()).duplicate,true)
+ const another=created.ticket.id
+ assert.equal((await messages(another))[0].customer_turn.origin,'portal_form')
+ await app.db.prepare("UPDATE conversations SET resolved_at=?,status_id='solved',status_category='solved' WHERE id=?").bind(Date.now(),another).run()
+ assert.ok((await app.ok(path+'/'+another+'/reopen',{headers,body:{expectedRevision:1}})).reopened)
+ assert.equal((await messages(another)).length,1)
  await app.scheduled()
- assert.deepEqual(wire.map(w=>w.event.type),[opened,reply])
+ assert.deepEqual(wire.map(w=>w.event.type),[opened,reply,opened])
 }
 
 // A retained pre-upgrade store supplies only facts it can still prove.

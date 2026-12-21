@@ -1,4 +1,4 @@
-import {customerTurn} from '../conversations/customer-turn'
+import {customerTurn,declineMeasurement} from '../conversations/customer-turn'
 import {attributeKnowledgeTicket} from '../knowledge/ticket-attribution'
 import {withAccountChoices,validateAccountChoices,validateAccountPublication,validateAccountMembership} from './account-lookup'
 import {attributeReadTicket} from '../knowledge/read-attribution'
@@ -80,7 +80,7 @@ export async function submitRequest(env:Env,input:SubmitRequestInput){
  if(!receipt)await validateAccountChoices(env,form,contactId,submission.fields)
  if(!receipt)throw new HTTPException(409,{message:'Form or session changed. Reload before submitting.'})
  if(receipt.intent_hash!==intent)throw new HTTPException(409,{message:'This submission ID was already used for a different request'})
- const result=await admitMessage(env,{[customerTurn]:{origin:input.channel==='portal'?'portal_form':input.channel==='form'?'form':'unknown',receivedAt:receipt.created_at},projectId,conversationId:receipt.conversation_id,actor:identity.actor,sessionHash:identity.sessionHash,localId:submission.localId,content:submission.message,expectedRevision:0,[messageAuthority]:{sql:conditions.join(' AND '),args:params}})
+ const result=await admitMessage(env,{[customerTurn]:{origin:input.channel==='portal'?'portal_form':input.channel==='form'?'form':'unknown',receivedAt:receipt.created_at,declined:declineMeasurement(request)},projectId,conversationId:receipt.conversation_id,actor:identity.actor,sessionHash:identity.sessionHash,localId:submission.localId,content:submission.message,expectedRevision:0,[messageAuthority]:{sql:conditions.join(' AND '),args:params}})
  if(!result.accepted)await validateAccountChoices(env,form,contactId,submission.fields)
  if(!result.accepted)throw new HTTPException(409,{message:'Request changed or access expired. Reload before retrying.'})
  await env.DB.prepare(`INSERT OR IGNORE INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json) SELECT ?,?,?,'data','form.submitted','succeeded','system',?,'api','conversation',?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(`form:${receipt.conversation_id}`,projectId,now,identity.actor.id,receipt.conversation_id,JSON.stringify({formId,fieldCount:Object.keys(submission.fields).length}),result.message!.id).run()

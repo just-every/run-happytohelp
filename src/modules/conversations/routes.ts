@@ -1,6 +1,6 @@
 import {transcriptFilesSql} from './public-files'
 import {turnSql,withTurn} from './turn-read'
-import {customerTurn,startCustomerTicket} from './customer-turn'
+import {customerTurn,declineMeasurement,startCustomerTicket} from './customer-turn'
 import {widgetAddressAllowed} from '../widget/allowed-addresses'
 import {customerMailboxHistorySql} from '../move-in/mailbox-privacy'
 import {noRequesterId,realContactSql,requesterReadFields} from '../customers/no-requester'
@@ -79,7 +79,7 @@ routes.post('/:id/messages',async c=>{
  // Caller-chosen ids cannot pre-empt native commands or borrow their attribution.
  if(reservedLocalId(b?.localId))throw new HTTPException(400,{message:'Reserved local id prefix'})
  if(actor.role==='contact')await enforceRateLimits(c.env,[['messagesPerConversationMinute',conversation.id],['messagesPerContactHour',actor.contactId!]])
- const admitting=performance.now(),result=await sendConversationMessage(c.env,actor,conversation,{...b,sessionHash:c.get('sessionHash'),[customerTurn]:{origin:'widget',receivedAt}}),admitted=performance.now()
+ const admitting=performance.now(),result=await sendConversationMessage(c.env,actor,conversation,{...b,sessionHash:c.get('sessionHash'),[customerTurn]:{origin:'widget',receivedAt,declined:declineMeasurement(c.req.raw)}}),admitted=performance.now()
  // Ordinary chat uses its outbox row. Configured mail and workspace actions
  // whose recipients or timing depend on the current ticket still run inline.
  if(actor.role==='contact'&&onCommittedMessage&&!conversation.inline_effects&&!emailConfigured(c.env)){

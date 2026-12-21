@@ -5,8 +5,9 @@ import {memberAccess} from '../../modules/access/gate'
 import {currentGrant} from './local-credentials'
 import {actorFor,redacted} from './read'
 import {issueSql,replyEvidenceSql,visibleTicketSql,waitingTurnSql} from './waiting-turn'
+import {stopFilterSql,stopFrontierSql,stopPageSql,stoppedReplies,type MailStopFilter} from './stopped-mail'
 
-type ListArgs={q?:string;needs_reply?:boolean;cursor?:string;limit?:number}
+type ListArgs={q?:string;needs_reply?:boolean;mail_stopped?:MailStopFilter;cursor?:string;limit?:number}
 
 export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const actor=await actorFor(env,ctx)
@@ -18,14 +19,15 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  }
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access)throw new ToolRefusal('not_found')
- const {q='',needs_reply=false,limit=100,cursor}=args
+ const {q='',needs_reply=false,mail_stopped,limit=100,cursor}=args
  const scope=[ctx.origin,ctx.seed,ctx.grant?.business,ctx.grant?.installation,actor.projectId,actor.id,
   access.key,access.ticketScope,ctx.door,ctx.agent.id,ctx.clientId,ctx.grant?.subject,ctx.grant?.issuer,env.RER_INSTALLATION_ID,
-  [...ctx.scopes].sort(),targets,q,needs_reply,limit]
+  [...ctx.scopes].sort(),targets,q,needs_reply,limit,...(mail_stopped?[mail_stopped]:[])]
  const {offset,digest}=await position(env,scope,limit,cursor)
  const source=`FROM conversations c WHERE ${visibleTicketSql}
   AND (? IS NULL OR 'projects/'||c.project_id||'/conversations/'||c.id IN (SELECT value FROM json_each(?)))
   ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
+  ${mail_stopped?stopFilterSql:''}
   ORDER BY c.updated_at DESC,c.id`
  const params=[actor.projectId,q,actor.id,targets,targets]
  // One D1 snapshot for verification and the next page. Only this page
@@ -33,16 +35,16 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,turn.created_at waiting_since,turn.revision needs_reply_message_revision
   FROM (SELECT ${issueSql},c.project_id,c.updated_at,
    (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id) note_count,
-   ${waitingTurnSql} needs_reply_message_id ${source} LIMIT ? OFFSET ?) c
+   ${waitingTurnSql} needs_reply_message_id${mail_stopped?`,${stopFrontierSql},${stopPageSql}`:''} ${source} LIMIT ? OFFSET ?) c
   LEFT JOIN messages turn ON turn.id=c.needs_reply_message_id AND turn.conversation_id=c.id AND turn.project_id=?
   ORDER BY c.updated_at DESC,c.id`).bind(...params,limit+1,offset,actor.projectId)
- const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${waitingTurnSql} needs_reply_message_id
+ const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${waitingTurnSql} needs_reply_message_id${mail_stopped?','+stopFrontierSql:''}
   ${source} LIMIT ?`).bind(...params,offset)
- const [prior,current]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null}>([prefix,page])
+ const [prior,current]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string}>([prefix,page])
  if(cursor!==undefined&&(prior.results.length!==offset||digest!==await fingerprint(prior.results)))restart()
  const conversations=current.results.slice(0,limit)
  const next_cursor=current.results.length>limit?await continuation(env,scope,[...prior.results,...conversations]):null
- return redacted({conversations:conversations.map(({project_id,evidence,...row})=>({
-  ...row,...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,continuous_wait_since:null}),
+ return redacted({conversations:conversations.map(({project_id,evidence,stops,stopped_json,...row})=>({
+  ...row,...(stopped_json?stoppedReplies(stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,continuous_wait_since:null}),
  })),next_cursor})
 }

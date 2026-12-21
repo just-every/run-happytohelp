@@ -1,10 +1,14 @@
 import {targetId} from './input'
 
+export const mailStopFilters=['requester_changed'] as const
+export const stoppedReplyLimit=20
+
 const nullableId={type:['string','null']}
 const timestamp={type:'integer',description:'Unix milliseconds.'}
 const q={type:'string',maxLength:200,description:'Literal ticket subject substring, using SQLite lower-case matching.'}
 export const listInput={
  q,needs_reply:{type:'boolean',description:'Only New or Open tickets whose latest public turn is an unanswered customer message.'},
+ mail_stopped:{type:'string',enum:[...mailStopFilters],description:'requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about portal access, reading, other copies or whether the customer still needs an answer. Combine with needs_reply to require both.'},
  limit:{type:'integer',minimum:1,maximum:100,description:'Page size, default 100.'},
  cursor:{type:'string',minLength:1,maxLength:128,description:'Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor.'},
 }
@@ -19,6 +23,12 @@ export const listOutput={
   latest_inbound_at:{type:['integer','null'],description:'Latest customer turn in complete history, Unix milliseconds.'},
   continuous_wait_since:{type:['integer','null'],description:'First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown.'},
   waiting_since:{type:['integer','null'],description:'Creation time of that message in Unix milliseconds, null when no reply is due.'},
+ stopped_replies:{type:'array',maxItems:stoppedReplyLimit,description:'Only with mail_stopped. Newest affected replies first. Pass message_id as stopped_message_id with id to happytohelp.conversations.read for that exact reply.',items:{type:'object',properties:{
+  message_id:targetId,message_revision:{type:'integer'},created_at:timestamp,
+  stopped_at:{...timestamp,description:'First stopped email claim for this reply, Unix milliseconds.'},
+  requester_changed_at:{...timestamp,description:'First recorded requester change away from the requester at publication, between the reply and the stop, Unix milliseconds.'},
+ },required:['message_id','message_revision','created_at','stopped_at','requester_changed_at'],additionalProperties:false}},
+ stopped_reply_count:{type:'integer',description:'Only with mail_stopped. All affected replies on this ticket; read the transcript for any beyond stopped_replies.'},
  },required:['id','subject','revision','ticket_version','note_count','needs_reply_message_id','needs_reply_message_revision','waiting_since']}},
  next_cursor:{...nullableId,description:'Null at the end of this visible queue. Continue with cursor otherwise.'},
 }
@@ -26,4 +36,5 @@ export const readInput={
  id:targetId,
  needs_reply_message_id:{...targetId,description:'From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, author, actor_id and actor_role, even outside the latest 1,000 turns. Includes customer_turn provenance and reporting state, a ticket summary and only public file metadata for this turn. No file access, activity or jobs. Refresh list on not_found.'},
  q:{...q,description:'Optional subject filter to recheck with needs_reply_message_id.'},
+ stopped_message_id:{...targetId,description:'From stopped_replies in conversations.list with mail_stopped. Read only that published reply in messages[0], with content, revision, author, email_status and mail_stopped, even outside the latest 1,000 turns, plus a ticket summary with the current requester. No files, activity or jobs. not_found once it is erased, hidden or no longer qualifies.'},
 }

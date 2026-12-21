@@ -256,6 +256,50 @@ whose independence you cannot establish.
   Listing and reading leave read receipts, contacts, drafts and notifications
   alone.
 
+## Find replies whose email stopped after a requester change
+
+A reply can be published, then the ticket moves to another requester before
+its mail runs. The publication was for the earlier requester, so the email
+stops with `recipient_changed`. If nobody writes back, the ticket never
+reaches the waiting queue. To find these replies without knowing the ticket,
+call `happytohelp.conversations.list` with `{"mail_stopped":"requester_changed"}`.
+The existing list scope, cursor rules and visibility apply. Add `q`, `limit`
+and `cursor` as for the waiting queue. `needs_reply` keeps its meaning. With
+both filters, a ticket must match both. Rows of every status are included.
+
+Each row adds `stopped_replies`, newest first, at most 20, and
+`stopped_reply_count` for all of them. Each entry gives `message_id`,
+`message_revision`, `created_at`, `stopped_at` (the first stopped claim) and
+`requester_changed_at` (the first recorded change away from the requester at
+publication, between the reply and that stop). Times are Unix milliseconds.
+A stop that lands behind your cursor restarts the walk with
+`queue_restart_required`.
+
+Read one reply exactly with
+`{"id":"T001","stopped_message_id":"T001-reply"}` on
+`happytohelp.conversations.read`. `messages[0]` has that reply's content,
+revision, author, `email_status` as in the transcript and
+`mail_stopped` with the same two times, even outside the latest 1,000 turns.
+The ticket summary shows the current requester. There are no files, activity
+or jobs. A reply that is erased, hidden or no longer qualifies returns
+`not_found`.
+
+This is historical mail evidence only:
+
+- It never permits sending, reopening, retargeting or retrying. A new answer
+  goes through an ordinary reply with its own approval and audience.
+- It does not show that anybody lacked access, left the reply unread or got no
+  earlier mail, or that the customer still needs an answer. The new requester
+  may read the reply in the portal or widget, and other copies may have been
+  accepted earlier. Check `email_status` and the transcript.
+- Coverage: published staff and sponsored replies with a recorded publication,
+  a stopped claim, and a ticket history change away from that publication's
+  requester before the stop. Not listed: replies from before publications were
+  recorded, scheduled replies, stops for another reason (a Reply-To learned on
+  another ticket, participants, authorization or Stop), and any evidence a
+  requester's erasure removed. A missing row is not proof that mail went out.
+- No addresses or former requester identities are returned.
+
 ## Who asked and who replied
 
 On either signed `happytohelp.conversations.read` result, compare

@@ -1,6 +1,7 @@
 import {noticeClauses,noticeReport,noticeWrite,readNotices} from './notices'
 import {conversationList} from './conversation-list'
 import {waitingTurnRead} from './waiting-turn'
+import {stoppedReplyRead} from './stopped-mail'
 import {listInput,listOutput,readInput} from './conversation-schema'
 import {withSupportReadEffects} from './read-effects'
 import {catchupTools} from './catchup'
@@ -63,9 +64,13 @@ export function happyTools(env:Env):ToolDefinition[]{
  // Classification and execution reread the evidence against one event cutoff per call.
  const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
-  read('conversations.list','Find support tickets and the latest customer message awaiting a reply',['CONVERSATION-001','IDENTITY-001'],
+  read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
    schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a)),
   read('conversations.read','Read a support transcript or the exact waiting turn',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
+   if(a.stopped_message_id!==undefined){
+    if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw new ToolRefusal('invalid_arguments')
+    return stoppedReplyRead(env,c,a.id,a.stopped_message_id)
+   }
    if(a.needs_reply_message_id!==undefined)return waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q)
    if(a.q!==undefined)throw new ToolRefusal('invalid_arguments')
    return conversationRead(env,c,a.id)

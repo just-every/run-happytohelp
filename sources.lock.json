@@ -19277,7 +19277,7 @@
       "executable": false
     },
     "tests/journeys/agent-publication.mjs": {
-      "sha256": "1534d448274c2a159df3a2275695f5ba062f199e38422afc0d886499976e936f",
+      "sha256": "ec41e5d39eb7e60c4646a4328550a1e7d7f93a7af2160c56c9c02f5cd277209f",
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {

@@ -68,8 +68,6 @@ async function setup(t,effects=false){
  return {f,app,owner,context,person,mcp,article,draft,ask,list,active,relay}
 }
 
-test('a first reply and a first article wait for an owner who is away, then go out once',firstAskWaitJourney)
-
 test('a changed draft cannot authorize another article or supersede another owner decision',async t=>{
  const {app,article,draft,ask,active}=await setup(t)
  const stale=await draft('stale'),opened=await ask(stale)
@@ -101,7 +99,7 @@ test('a changed draft cannot authorize another article or supersede another owne
  assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,0)
 })
 
-test('an exact first publication stands once, with native and public readback',async t=>{
+test('an exact first publication stands once, with native and public readback, even weeks after the ask',async t=>{
  const {app,owner,person,article,mcp,draft,ask,active}=await setup(t)
  const first=await draft('first'),opened=await ask(first)
  const waiting=await draft('other'),second=await ask(waiting)
@@ -148,6 +146,7 @@ test('an exact first publication stands once, with native and public readback',a
  assert.deepEqual(await active(),[])
  assert.equal((await person('/agents/api/standing/'+grant.id)).data.standing.code,undefined)
  await ask(await draft('after-withdrawal'))
+ await firstAskWaitJourney(t)
 })
 
 test('signed daily rules require a seed and failed delivery leaves the prior policy in force',async t=>{

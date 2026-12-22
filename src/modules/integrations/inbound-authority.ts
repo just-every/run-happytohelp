@@ -28,12 +28,13 @@ export const provenAddressSql=(alias:string)=>`(${signedMailboxSql(alias)} OR co
  * replies, but does not claim the mailbox owner's mail until that mailbox has
  * itself written here. Otherwise two people's requests would share one history. */
 export const mailboxOwnerSql=(alias:string)=>`(${provenAddressSql(alias)} AND (json_extract(${alias}.metadata_json,'$.api_asserted_by') IS NULL OR ${mailboxProofSql(alias)}))`
-/** The ticket's requester is still only an address typed into another tool's form:
- * that mailbox has neither written here nor answered this ticket. An address an
- * operator chose is not that typed address. */
-export const typedRequesterSql=(ct:string,conversation:string)=>`(json_extract(${ct}.metadata_json,'$.api_asserted_by') IS NOT NULL
+/** The address was only typed into another tool's form, and nothing has proven its mailbox since. */
+export const typedAddressSql=(ct:string)=>`(json_extract(${ct}.metadata_json,'$.api_asserted_by') IS NOT NULL AND NOT ${mailboxProofSql(ct)})`
+/** The ticket's requester is still only that typed address: its mailbox has neither
+ * written here nor answered this ticket. An address an operator chose is not it. */
+export const typedRequesterSql=(ct:string,conversation:string)=>`(${typedAddressSql(ct)}
  AND coalesce(json_extract(${ct}.metadata_json,'$.provided_email_source'),'')<>'operator'
- AND NOT ${mailboxOwnerSql(ct)} AND NOT ${consumedReplyGrantSql(ct,conversation)})`
+ AND NOT ${consumedReplyGrantSql(ct,conversation)})`
 
 // A contact kept apart for mail whose From could not be authenticated (below).
 const UNVERIFIED_SENDER="coalesce(json_extract(metadata_json,'$.unverified_sender'),0)=1"
@@ -92,12 +93,14 @@ export async function preferredAddressActor(env:Env,projectId:string,conversatio
 
 /** Shared by selection, retry and guarded creation. Bind project, primary contact
  * and receiving mailbox as ?1 through ?3. Imported history needs a local message other
- * than automatic mail. As in inbound-origin, before receipt completion the local
+ * than automatic mail. A request typed into a form, here or in another tool, takes
+ * only its own answers: anybody can type an address. As in inbound-origin, before receipt completion the local
  * id and conversation identify the admitted message. */
 export const freshMailThreadSql=(alias:string)=>`${alias}.project_id=?1 AND ${alias}.contact_id=?2
  AND ${alias}.resolved_at IS NULL AND ${alias}.status_category<>'closed'
  AND (?3 IS NULL OR ${alias}.mailbox_id=?3) AND ${writableConversationSql(alias)}
  AND NOT EXISTS(SELECT 1 FROM request_form_submissions form WHERE form.conversation_id=${alias}.id AND form.project_id=${alias}.project_id)
+ AND ${alias}.channel<>'api' AND ${alias}.channel NOT LIKE 'api:%'
  AND (NOT EXISTS(SELECT 1 FROM move_in_conversations imported WHERE imported.project_id=${alias}.project_id AND imported.conversation_id=${alias}.id)
   OR EXISTS(SELECT 1 FROM messages written WHERE written.conversation_id=${alias}.id AND written.project_id=${alias}.project_id
    AND NOT EXISTS(SELECT 1 FROM move_in_message_sources moved WHERE moved.message_id=written.id)

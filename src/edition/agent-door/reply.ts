@@ -76,7 +76,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
      AND NOT EXISTS(SELECT 1 FROM conversation_note_media WHERE media_id=media.id) ORDER BY id`).bind(JSON.stringify(media),conversation.id,actor.projectId,actor.id),
     env.DB.prepare(replyReadersSql(followUp)).bind(...replyReadersParams(conversation.id,actor.projectId)),
     env.DB.prepare(`SELECT ct.id FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
-     WHERE c.id=? AND c.project_id=? AND ${typedRequesterSql('ct','c.id')}`).bind(conversation.id,actor.projectId),
+     WHERE c.id=? AND c.project_id=? AND ${typedRequesterSql('ct',followUp?"''":'c.id')}`).bind(conversation.id,actor.projectId),
    ])
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')

@@ -166,8 +166,9 @@ test('an import-off installation binds its attested owner for signed support rea
 
 test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
 
-test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', customerSendJourney)
-
-test('an agent answers a contact form handed over by another tool, and the customer answers back on the same ticket', formReplyJourney)
+test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async () => {
+  await customerSendJourney()
+  await formReplyJourney()
+})
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

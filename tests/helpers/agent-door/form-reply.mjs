@@ -3,7 +3,9 @@ import {randomUUID} from 'node:crypto'
 import {effectWorkflowFixture} from './effect-workflow-fixture.mjs'
 import {errorCode, resultOf} from './effect-workflow-assertions.mjs'
 import {replyTool} from './customer-send-effects.mjs'
+import {message} from '../email/app.mjs'
 
+const readTool = 'happytohelp.conversations.read'
 const inbox = 'intake@desk.example.test'
 
 // Another tool hands over its contact form through the workspace API. The
@@ -13,14 +15,21 @@ export async function formReplyJourney() {
   const f = await effectWorkflowFixture()
   const {app, native, owner, deliveries, nativePage} = f
   const management = '/api/management/projects/' + owner.projectId
-  let bearer = await f.scopedBearer([replyTool])
+  let bearer = await f.scopedBearer([replyTool, readTool, 'happytohelp.people.read'])
   const settle = async () => { await app.drainJobs(); await app.scheduled() }
   const sent = text => deliveries.filter(mail => mail.text?.includes(text))
   const args = async (id, content) => {
     const row = await f.readTicket(id)
     return {id, content, revision:row.revision, last_message_id:row.last_message_id, idempotency_key:randomUUID()}
   }
-  const reply = async (id, content) => f.mcp(replyTool, await args(id, content), bearer)
+  const reply = async (id, content, extra) => f.mcp(replyTool, {...await args(id, content), ...extra}, bearer)
+  const address = async id => {
+    const {verified, basis} = resultOf(await f.mcp(readTool, {id}, bearer)).structuredContent.ticket.requester_email
+    return [verified, basis]
+  }
+  const close = async id => native(`/api/dashboard/projects/${owner.projectId}/conversations/${id}/ticket`, {method:'PATCH',
+    body:{expected_version:(await f.readTicket(id)).ticket_version, status_id:'closed'}})
+  const followUps = id => app.sql('SELECT conversation_id id FROM ticket_followups WHERE original_id=?', id)
   const mail = (from, to, text) => app.ok('/api/integrations/email/inbound', {token:'synthetic-inbound',
     body:{from, to, text, subject:'Order question', messageId:randomUUID()}})
   // The away notice depends on the hour, so only what people wrote counts.
@@ -41,6 +50,7 @@ export async function formReplyJourney() {
     const ticket = await form('order', {email:from, name:'Form customer'})
     await f.settleEvents()
     assert.equal(deliveries.length, 0)
+    assert.deepEqual(await address(ticket.id), [false, 'typed'])
 
     const words = 'Your order ships on Monday.', first = await args(ticket.id, words)
     const held = resultOf(await f.mcp(replyTool, first, bearer))
@@ -76,7 +86,42 @@ export async function formReplyJourney() {
     assert.equal(sent(again).length, 1)
     assert.ok(sent(again)[0].subject.includes('Form request order'))
     // Two proven contacts now hold this mailbox. Its next form is still accepted.
-    await form('later', {email:from})
+    const later = await form('later', {email:from})
+    assert.notEqual((await mail(from, inbox, 'One more separate question.')).conversationId, later.id,
+      'anybody could have typed a known customer’s address')
+
+    // An unauthenticated answer proves its mailbox on that ticket alone, so the
+    // follow-up of the closed ticket starts unconfirmed again.
+    const closing = await form('closing', {email:'closing@requester.example.test'}), firstAnswer = 'The part is in stock.'
+    assert.equal(resultOf(await reply(closing.id, firstAnswer)).isError, false)
+    await settle()
+    const {reply_to} = sent(firstAnswer)[0], person = 'closing@requester.example.test'
+    await app.email(message({id:'closing-answer@requester.example.test', from:person, to:reply_to, text:'Good, thanks.', authenticated:false}),
+      {from:person, to:reply_to, direct:true})
+    assert.equal((await transcript(closing.id)).at(-1).content, 'Good, thanks.')
+    assert.deepEqual(await address(closing.id), [false, 'typed'])
+    await close(closing.id)
+    const {id:standing} = await app.first('SELECT id FROM agent_door_standing_approvals WHERE revoked_at IS NULL')
+    await nativePage('/agents/api/standing/' + standing + '/take-back', {})
+    const update = 'The part left our warehouse today.'
+    const asked = resultOf(await reply(closing.id, update, {follow_up:true}))
+    const askedPage = '/agents/api/approvals/' + asked._meta['com.runeditrun/approval'].id
+    const {data:{approval:second}} = await nativePage(askedPage)
+    const [kind, caution] = [view.summary.items[0], view.summary.items.find(item => /typed/i.test(item))]
+    assert.ok(caution)
+    assert.equal(second.summary.items[0], kind, 'the approval names a handed-over request')
+    assert.ok(second.summary.items.includes(caution), 'the address is unconfirmed on the new ticket')
+    assert.deepEqual(second.summary.recipients, [person])
+    assert.deepEqual(await followUps(closing.id), [])
+    const agreed = await nativePage(askedPage + '/approve', {revision:second.revision, summary_sha256:second.summary_sha256})
+    assert.equal(agreed.data.approval?.state, 'executed', JSON.stringify(agreed.data))
+    await settle()
+    const [followUp] = await followUps(closing.id), notices = sent(update)
+    assert.equal(notices.length, 1)
+    assert.deepEqual(notices[0].to, [person])
+    assert.ok(!JSON.stringify(notices[0]).includes('Form request'))
+    const separate = await mail(person, inbox, 'A new question from the real owner.')
+    assert.ok(![closing.id, followUp.id].includes(separate.conversationId))
 
     // The sending tool finds its ticket by its own reference and can hand on a link.
     const {data:rows} = await app.ok('/api/v1/conversations', {token})
@@ -87,9 +132,9 @@ export async function formReplyJourney() {
     assert.equal((await app.ok('/api/v1/conversations/' + ticket.id, {token})).data.url, ticket.url)
 
     // Each case that cannot reach the customer says which, and commits nothing.
-    const refused = async (id, code, reason) => {
+    const refused = async (id, code, reason, extra) => {
       const before = (await transcript(id)).length, mails = deliveries.length
-      const response = await reply(id, 'This cannot be sent.')
+      const response = await reply(id, 'This cannot be sent.', extra)
       await settle()
       const error = response.data.result?._meta?.['com.runeditrun/error']
       assert.equal(error?.code, code, JSON.stringify(response.data))
@@ -104,6 +149,9 @@ export async function formReplyJourney() {
     await app.db.prepare(`UPDATE contacts SET metadata_json=json_set(metadata_json,'$.portal_notification_emails',0)
       WHERE id=(SELECT contact_id FROM conversations WHERE id=?)`).bind(optedOut.id).run()
     await refused(optedOut.id, 'recipient_unavailable', 'opted_out')
+    await close(optedOut.id)
+    await refused(optedOut.id, 'recipient_unavailable', 'opted_out', {follow_up:true})
+    assert.deepEqual(await followUps(optedOut.id), [])
     const waiting = await form('waiting', {email:'waiting@requester.example.test'})
     await app.db.prepare("UPDATE conversations SET channel='sms' WHERE id=?").bind(waiting.id).run()
     await refused(waiting.id, 'reply_channel_unsupported', 'channel_replies_itself')

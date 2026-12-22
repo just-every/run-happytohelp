@@ -121,7 +121,8 @@ imports and installation retain their native credentials and authority.
   so, and the email carries only the approved reply, without the form’s subject,
   until that mailbox has written in or answered. The typed address does not
   claim other mail either: a new message from it opens its own ticket, and only
-  an answer to the reply address joins this one.
+  an answer to the reply address joins this one. That holds as well when the
+  address already belongs to a customer who has written before.
 
   A closed ticket stays closed. A reply to one returns
   `ticket_closed_followup_required` until you set `follow_up` to true. The reply
@@ -134,6 +135,8 @@ imports and installation retain their native credentials and authority.
   sponsor can see it. `follow_up` on any other ticket returns `ticket_not_closed`.
   A customer whose sender address was only ever proven by answering on the closed
   ticket gets `recipient_unavailable`, because that proof belongs to that ticket.
+  For a handed-over request the follow-up goes to the typed address, after the
+  checks above, and the approval says again that the address is unconfirmed.
 - `happytohelp.articles.publish` requires its exact Business scope, current
   publication permission and access to the selected article. Supply the
   draft’s `id` and `source_revision` and an `idempotency_key`. The draft
@@ -590,13 +593,14 @@ Without that scope the fields are absent.
 | --- | --- | --- |
 | true | `signed_in_session` | The customer signed in to the portal with this address, or your website signed them in to the widget |
 | true | `authenticated_mail` | They wrote from it in mail that passed sender authentication |
-| false | `typed` | Someone typed it in the widget |
+| false | `typed` | Someone typed it in the widget or into another tool’s form |
 | false | `unauthenticated_mail` | Mail named it as the sender without passing authentication |
 | false | `imported` | It came with imported records |
-| false | `recorded` | It was entered on the record, for example by a teammate or the API |
+| false | `recorded` | It was entered on the record, for example by a teammate |
 | false | `no_address` | No address is recorded |
 
-`detail` says the same in words. Treat an unverified address as a claim, and do
+`detail` says the same in words. For a request another tool handed over, it adds
+that a proven address does not prove who sent that request. Treat an unverified address as a claim, and do
 not disclose an order or account on it.
 Attribution grants no access, approval, delivery or retry permission.
 

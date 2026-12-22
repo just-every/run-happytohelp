@@ -321,9 +321,10 @@ not sure, set the mark.
     only for the ticket as that page showed it.
   - While a yes is being carried out the answer is 404, for up to a minute.
 
-  It reads `ended` when the ticket was closed or the recipients changed. After the
-  customer’s data was erased it is unavailable, so Today can keep its own copy until the
-  deadline unless the agent withdraws it there.
+  It reads `ended` when the ticket was closed, the recipients changed or a fact in
+  `tells` changed. On a ticket that another tool handed over, it is unavailable while
+  mail cannot go out. It is also unavailable after the customer’s data was erased, so
+  Today can keep its own copy until the deadline unless the agent withdraws it there.
 - An agent reads its own request with the tool `native_approval.read` and the
   held call’s `idempotency_key`. For a marked reply the answer has the same
   `business_request`. Only the access that made a request can read it:

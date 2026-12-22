@@ -25,6 +25,8 @@ export async function untoldAmong(env:Env,projectId:string,tells:unknown){
 }
 
 export interface ToldFact {key:string;version:number;customer:string;words:string}
+/** A fact's version only goes up, so a message written to tell an older one can never be sent. */
+export const FACT_CHANGED='A fact in tells has changed. Read it again and check your text'
 /** The facts a message says it tells. Each must stand as the agent read it and belong to somebody it goes to. */
 export async function factsToTell(env:Env,projectId:string,tells:unknown,people:readonly string[]):Promise<ToldFact[]>{
  if(tells===undefined)return []
@@ -35,7 +37,7 @@ export async function factsToTell(env:Env,projectId:string,tells:unknown,people:
  return refs.map(ref=>{
   const owner=ref&&owners.get(ref.key)
   if(!owner)throw new ToolRefusal('not_found',undefined,{reason:'A fact in tells is no longer here'})
-  if(owner.fact.version!==ref.version)throw new ToolRefusal('revision_conflict',undefined,{reason:'A fact in tells has changed. Read it again and check your text'})
+  if(owner.fact.version!==ref.version)throw new ToolRefusal('revision_conflict',undefined,{reason:FACT_CHANGED})
   const customer=owner.customer&&same.get(owner.customer)
   if(!customer)throw invalidArgument('tells','facts about somebody this message goes to. happytohelp.conversations.read shows them for a ticket')
   const {kind,text,amount,currency,source}=owner.fact

@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "6c9bfad7d541527047b7287fc39ce9f6fca6a4960dc4dfa270a0e17c48868724",
+      "sha256": "79fc4e4efbfc66074751e42152a9f823c05c9b4869dc65688d261ac401dd1cee",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -4801,7 +4801,7 @@
       "executable": false
     },
     "src/edition/agent-door/facts-told.ts": {
-      "sha256": "76697e769c75a135a91e1d9d0a6cde9c1fc60bd6b6fa4dabe026bb59ebba9dfd",
+      "sha256": "991cc2623c06b6896ac93700840710298f30c7a4d35b1e1d64297b2cf5e0249f",
       "executable": false
     },
     "src/edition/agent-door/facts.ts": {
@@ -4881,7 +4881,7 @@
       "executable": false
     },
     "src/edition/agent-door/marked-read.ts": {
-      "sha256": "38609529fccca78685684684c0a88c5c4c34cdb17540d46a4aa881af998e0bda",
+      "sha256": "ff2e35020a9b47d550e5c3c5f7b797756e4a3efd8058b5d3766236d0056658bb",
       "executable": false
     },
     "src/edition/agent-door/member-business-erasure.ts": {

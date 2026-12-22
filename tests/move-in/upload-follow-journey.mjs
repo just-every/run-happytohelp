@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
+import {execFile} from 'node:child_process'
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {promisify} from 'node:util'
 import {followInstallation} from './follow-installation.mjs'
+
+const run=promisify(execFile),split=new URL('../../scripts/split-zendesk-export.mjs',import.meta.url).pathname
 
 /** An agent with its own read access to Zendesk uploads changed tickets whole, and undo puts the ticket back. */
 export async function uploadFollowJourney(){
- const f=await followInstallation(),{desk,call}=f
+ const dir=await mkdtemp(join(tmpdir(),'synthetic-catch-up-')),f=await followInstallation(),{desk,call}=f
  try{
   const ann=desk.customer('Ann Synthetic'),bob=desk.customer('Bob Synthetic'),owner=desk.agent('Desk Owner')
   const old=desk.opens(ann,'Open for years','Is anybody there?',{at:'2021-05-01T09:00:00Z',status:'open'}),solved=desk.opens(bob,'Solved long ago','Thank you',{at:'2021-06-01T09:00:00Z',status:'solved'})
@@ -22,6 +29,15 @@ export async function uploadFollowJourney(){
   assert.deepEqual((await f.upload(alone)).plan.rejected.map(row=>row.kind),['ticket']);await upload([late]);assert.ok((await f.waiting())[late])
   const gone=desk.opens(cara,'Gone','Forget it'),older=desk.file([solved,late,gone]);desk.sets(late,'solved');desk.sets(solved,'solved');desk.deletes(gone)
   await upload([solved,late,gone]);assert.deepEqual(await f.waiting(),{});assert.equal((await f.upload(older)).job.state,'completed');assert.deepEqual(await f.waiting(),{})
+  // The split script's catch-up, when a waiting ticket was marked as spam there. The later export still holds an
+  // earlier copy of it, and the deleted record has no comments.
+  const spam=desk.opens(cara,'Spam','Buy now'),held=desk.file([spam]);await upload([spam]);assert.ok((await f.waiting())[spam])
+  desk.deletes(spam);const {ticket}=JSON.parse(desk.file([spam]).toString().trim().split('\n').at(-1)),{comments,...deleted}=ticket
+  await mkdir(join(dir,'friday'));await mkdir(join(dir,'monday'))
+  await writeFile(join(dir,'friday','export.ndjson'),held);await writeFile(join(dir,'monday','1.ndjson'),held);await writeFile(join(dir,'monday','2.ndjson'),JSON.stringify({ticket:deleted})+'\n')
+  await run(process.execPath,[split,'--previous',join(dir,'friday'),join(dir,'monday'),join(dir,'catch-up')])
+  for(const {file} of JSON.parse(await readFile(join(dir,'catch-up','report.json'),'utf8')).batches)assert.equal((await f.upload(await readFile(join(dir,'catch-up',file)))).job.state,'completed')
+  assert.deepEqual(await f.waiting(),{})
   assert.equal(f.left().length,0)
- }finally{await f.app.close()}
+ }finally{await f.app.close();await rm(dir,{recursive:true,force:true})}
 }

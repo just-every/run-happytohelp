@@ -21,20 +21,20 @@ const byId=(a,b)=>Number(a.id)-Number(b.id)||String(a.id).localeCompare(String(b
 
 /** What a ticket's status became, for a ticket the earlier export brought in. Zendesk gives a status no id, so
  * this makes the one the importer makes: the same status at the same moment is the same record. */
-const statusOf=({id,status,updated_at,requester_id,comments})=>{
+const statusOf=({id,status,updated_at,requester_id,comments=[]})=>{
  const asked=comments.filter(comment=>comment.public!==false&&String(comment.author_id)===String(requester_id)).map(comment=>String(comment.created_at)).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1)
  return {id:Number.parseInt(createHash('sha256').update(JSON.stringify([String(id),status,updated_at])).digest('hex').slice(0,13),16)+1,ticket_id:id,status,updated_at,...(asked?{customer_at:asked}:{})}
 }
 
 /** Every record in a folder, as exported: Admin Center NDJSON and API list pages. */
 export async function readExport(folder){
- const records=Object.fromEntries(Object.keys(plural).map(kind=>[kind,new Map()])),comments=new Map(),unsupported=new Map(),withoutComments=new Set(),lists=new Map(),conflicts=[]
+ const records=Object.fromEntries(Object.keys(plural).map(kind=>[kind,new Map()])),comments=new Map(),unsupported=new Map(),withoutComments=new Set(),deletions=new Map(),lists=new Map(),conflicts=[]
  const add=(kind,raw,file)=>{
   if(!object(raw)||raw.id==null)throw Error(`${file}: a ${kind} without an id`)
   const record=cleanRecord(raw),id=String(record.id)
   if(kind==='ticket'){
+   if(record.status==='deleted'){const prior=deletions.get(id);if(!prior||String(record.updated_at)>String(prior.updated_at))deletions.set(id,record);return}
    if(record.comments?.[0]?.error==='MaximumCommentsSizeExceeded'){withoutComments.add(id);return}
-   if(record.status==='deleted'){withoutComments.delete(id);(records.deleted??=new Set()).add(id);return}
   }
   const prior=records[kind].get(id)
   if(!prior)records[kind].set(id,record)
@@ -64,13 +64,19 @@ export async function readExport(folder){
   }
  }
  for(const [kind,list] of lists)if(list.unfinished!==list.pages-1)throw Error(`The ${plural[kind]} list is incomplete: ${list.pages} page(s), ${list.unfinished} of them say more follow. Fetch every page.`)
+ // A deletion outlasts every copy of the ticket that is not newer than it, wherever that copy stands in the export.
+ for(const [id,deletion] of deletions){
+  if(String(records.ticket.get(id)?.updated_at??'')>String(deletion.updated_at)){deletions.delete(id);continue}
+  records.ticket.delete(id);withoutComments.delete(id)
+ }
  for(const [id,held] of comments){
+  if(deletions.has(id))continue
   if(held.unfinished!==held.pages-1)throw Error(`The comments of ticket ${id} are incomplete. Fetch every page.`)
   const ticket=records.ticket.get(id);if(!ticket)throw Error(`Comments supplied for ticket ${id}, which the export does not hold.`)
   ticket.comments=[...new Map(held.rows.map(row=>[String(row.id),row])).values()].sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)))
  }
  for(const [id,ticket] of records.ticket)if(!Array.isArray(ticket.comments)||!ticket.comments.length)withoutComments.add(id);else withoutComments.delete(id)
- return {records,unsupported:Object.fromEntries(unsupported),withoutComments:[...withoutComments],deleted:[...records.deleted??[]],conflicts}
+ return {records,unsupported:Object.fromEntries(unsupported),withoutComments:[...withoutComments],deleted:[...deletions.keys()],deletions,conflicts}
 }
 
 /** Batches of complete tickets, each with the people, companies, groups and fields it
@@ -132,6 +138,8 @@ export function splitExport(current,previous,files=new Map()){
   if(Buffer.byteLength(own)>RECORD){tooLarge.push(id);continue}
   tickets.push([...fieldsOf(ticket),...people(ticket.comments,ticket.requester_id),...(ratings.get(id)??[]).map(row=>line('satisfaction_rating',row)),own])
  }
+ // A deleted ticket the earlier export held: whoever waited in it waits no longer.
+ for(const [id,deletion] of current.deletions)if(before?.ticket.has(id)&&deletion.updated_at)statuses.push([line('ticket_status',statusOf(deletion))])
  batch('tickets',tickets);batch('replies',replies);batch('statuses',statuses)
  for(const user of records.user.values())changed('user',user)
  for(const kind of [...settings,...help])for(const row of records[kind].values())changed(kind,row)

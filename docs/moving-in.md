@@ -418,7 +418,8 @@ edited here since then is listed under `differs`. That is an edit, not a loss.
 node scripts/split-zendesk-export.mjs --previous EXPORT_FOLDER LATER_EXPORT CATCH_UP
 ```
 
-New tickets, new replies and changed statuses come across. A status that somebody has
+New tickets, new replies and changed statuses come across, and a ticket the first export
+held that has since been deleted or marked as spam becomes Solved here. A status that somebody has
 changed here since is kept, and the ticket's `other_desk.status_note` shows the
 difference. Nothing else on a ticket already here is rewritten, so carry over the
 other fields of each `changed_since_previous` line yourself: find the ticket with

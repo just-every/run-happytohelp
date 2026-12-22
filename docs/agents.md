@@ -86,7 +86,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 
 ## When the owner is mailed
 
-While you answer customers, a new message in a conversation you look after does not mail the owner at once. Your answer, once sent, settles it. A message without an answer for 4 hours mails the owner once for that conversation, and says so if your reply still waits for approval.
+While you answer customers, a new message in a conversation you look after does not mail the owner at once. Your answer, once sent, settles it. A message without an answer for 8 hours mails the owner once for that conversation, and says so if your reply still waits for approval.
 
 You count as answering customers for 7 days after a `happytohelp.conversations.reply`, sent or waiting for approval, while your access stands and agents are not paused. Reading, drafts and articles do not count. To hand a conversation to a person, use `happytohelp.conversations.assign`: that person is then mailed about what the customer writes. A note or a status alone hands nothing over.
 

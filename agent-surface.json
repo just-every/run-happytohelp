@@ -1842,7 +1842,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300,
-            "description": "Only for a reply that needs the owner's own yes: it gives or promises a refund, credit, discount or price, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Leave it out for every other reply, and where the company's own rules already let you give this."
+            "description": "Only for a reply that needs the owner's own yes: it gives or promises a refund, credit, discount or price, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Leave it out for every other reply, and where the company's own rules already let you give this. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him."
           },
           "follow_up": {
             "type": "boolean",

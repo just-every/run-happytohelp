@@ -11,7 +11,7 @@ import {realContactSql} from '../../modules/customers/no-requester'
 import {selectedTarget} from './local-credentials'
 import {actorFor,redacted} from './read'
 import {humanTurn} from './requester'
-import {openInOtherDeskSql,waitsInOtherDeskSql} from '../../modules/move-in/other-desk'
+import {finishedHereOpenThereIdsSql,openInOtherDeskSql,waitsInOtherDeskSql} from '../../modules/move-in/other-desk'
 
 // A requester edit can leave a message whose author is no longer the
 // conversation contact. Check the two privacy fences independently.
@@ -20,6 +20,11 @@ const contactId=(column:'m.actor_id'|'c.requester_id')=>`SELECT ct.id FROM conta
  AND ${livePortalContact()}`
 
 const openHere="c.status_category IN ('new','open') AND c.resolved_at IS NULL"
+/** Every ticket somebody can be waiting on: unfinished here, or finished here and still open in the desk it
+ * came from. The queue starts from these two indexed sets and asks no other ticket for its turn. Takes the
+ * project twice. */
+export const waitingCandidatesSql=`SELECT id FROM conversations INDEXED BY ticket_status_queue WHERE project_id=? AND status_category IN ('new','open') AND resolved_at IS NULL
+ UNION ALL ${finishedHereOpenThereIdsSql}`
 // Select the latest public turn BEFORE checking its author. An answer, erased
 // turn or old imported message must never uncover an earlier question. A message
 // brought in counts only while the other desk is followed and still waits itself.

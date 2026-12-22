@@ -3,19 +3,28 @@
 import {sourceCategory} from './ticket-state'
 
 /** The other desk still waits for somebody to answer. Pending and on hold are its owner's own decision to wait. */
-const openThere=(desk:string)=>`${desk}.source_state IN ('new','open','active')`
+const openStates=`source_state IN ('new','open','active')`
+const openThere=(desk:string)=>`${desk}.${openStates}`
 
-/** When this workspace began to follow each product, as JSON from vendor to Unix milliseconds: the start of
- * the first import from it that still stands. It is read from the import journals, so it is known for a
- * workspace that moved long ago, holds for pulls and for files alike, and an undone first try does not count.
- * It depends on no ticket, so SQLite works it out once for a whole list. */
-const followedSince=`(SELECT json_group_object(vendor,since) FROM (SELECT vendor,min(at) since FROM (
-  SELECT r.vendor,coalesce((SELECT p.created_at FROM move_in_zendesk_pull_runs pr JOIN move_in_zendesk_pulls p ON p.id=pr.pull_id WHERE pr.run_id=r.id ORDER BY p.created_at LIMIT 1),r.created_at) at
-   FROM move_in_runs r WHERE r.project_id=(SELECT project_id FROM h2h_business_project WHERE singleton=1) AND r.state IN ('applying','completed','erased')
-  UNION ALL SELECT plan.namespace,CAST(round(unixepoch(approved.approved_at,'subsec')*1000) AS INTEGER)
-   FROM ik_door_plans plan JOIN ik_door_approvals approved ON approved.plan_id=plan.id JOIN ik_jobs job ON job.id=plan.job_id
-   WHERE job.destination=(SELECT project_id FROM h2h_business_project WHERE singleton=1) AND job.state IN ('applying','completed')
- ) GROUP BY vendor))`
+/** When this workspace began to follow the product named by `vendor`, in Unix milliseconds: the start of the
+ * first import from it that still stands. It is read from the import journals, so it is known for a workspace
+ * that moved long ago, holds for pulls and for files alike, and an undone first try does not count. Both
+ * journals are walked oldest first and left at the first that stands, so years of repeated imports cost no more. */
+const home='(SELECT project_id FROM h2h_business_project WHERE singleton=1)'
+const since=(vendor:string)=>`(SELECT min(at) FROM (SELECT (
+  SELECT coalesce((SELECT p.created_at FROM move_in_zendesk_pull_runs pr JOIN move_in_zendesk_pulls p ON p.id=pr.pull_id WHERE pr.run_id=r.id ORDER BY p.created_at LIMIT 1),r.created_at)
+   FROM move_in_runs r NOT INDEXED WHERE r.project_id=${home} AND r.vendor=${vendor} AND r.state IN ('applying','completed','erased') ORDER BY r.rowid LIMIT 1) at
+ UNION ALL SELECT (
+  SELECT CAST(round(unixepoch(approved.approved_at,'subsec')*1000) AS INTEGER)
+   FROM ik_door_approvals approved NOT INDEXED CROSS JOIN ik_door_plans plan ON plan.id=approved.plan_id CROSS JOIN ik_jobs job ON job.id=plan.job_id
+   WHERE plan.namespace=${vendor} AND job.destination=${home} AND job.state IN ('applying','completed') ORDER BY approved.rowid LIMIT 1)))`
+/** Zendesk is named, so SQLite asks once for a whole list; only another product is asked for ticket by ticket. */
+const followedSince=(vendor:string)=>`CASE ${vendor} WHEN 'zendesk' THEN ${since("'zendesk'")} ELSE ${since(vendor)} END`
+
+/** The tickets finished here that the other desk still has open, from the index that holds only tickets open
+ * there. Takes the project. */
+export const finishedHereOpenThereIdsSql=`SELECT desk.conversation_id FROM move_in_conversations desk INDEXED BY move_in_open_desk
+ CROSS JOIN conversations here ON here.id=desk.conversation_id WHERE desk.project_id=? AND ${openThere('desk')} AND here.resolved_at IS NOT NULL`
 
 /** `c` is a ticket that is finished here and still open there. */
 export const openInOtherDeskSql=`EXISTS(SELECT 1 FROM move_in_conversations desk WHERE desk.conversation_id=c.id AND desk.project_id=c.project_id AND ${openThere('desk')})`
@@ -23,7 +32,7 @@ export const openInOtherDeskSql=`EXISTS(SELECT 1 FROM move_in_conversations desk
 /** `m`, the latest public turn of ticket `c`, was written in the other desk after this workspace began to follow
  * it, the ticket is open there, and nobody here has finished it since. Tickets left open there for years are older. */
 export const waitsInOtherDeskSql=`EXISTS(SELECT 1 FROM move_in_conversations desk WHERE desk.conversation_id=c.id AND desk.project_id=c.project_id
-  AND ${openThere('desk')} AND m.created_at>(${followedSince}->>desk.vendor) AND (c.resolved_at IS NULL AND c.status_category IN ('new','open') OR m.created_at>c.resolved_at))`
+  AND ${openThere('desk')} AND m.created_at>${followedSince('desk.vendor')} AND (c.resolved_at IS NULL AND c.status_category IN ('new','open') OR m.created_at>c.resolved_at))`
 
 /** Ticket `c` in the desk it came from, and whether its latest public turn was written there. Null for a ticket that began here. */
 export const otherDeskSql=`(SELECT json_object('source',desk.vendor,'source_ticket_id',desk.source_id,'status',desk.source_state,'written_at',(

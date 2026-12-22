@@ -4,7 +4,7 @@ import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agen
 import {memberAccess} from '../../modules/access/gate'
 import {currentGrant} from './local-credentials'
 import {actorFor,redacted} from './read'
-import {automaticMailSql,issueSql,movedInTurnSql,replyEvidenceSql,visibleTicketSql,waitingTurnSql} from './waiting-turn'
+import {automaticMailSql,issueSql,movedInTurnSql,replyEvidenceSql,visibleTicketSql,waitingCandidatesSql,waitingTurnSql} from './waiting-turn'
 import {stopFilterSql,stopFrontierSql,stopPageSql,type MailStopFilter} from './stopped-mail'
 import {contactWritableSql} from '../../platform/contact-state'
 import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from './requester'
@@ -43,9 +43,9 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
  const moved=moved_in?`,${movedInTurnSql} moved_in_json`:''
- const source=`FROM conversations c${needs_reply?' INDEXED BY ticket_status_queue':''} WHERE ${visibleTicketSql}
+ const source=`FROM ${needs_reply?`(${waitingCandidatesSql}) waiting CROSS JOIN conversations c ON c.id=waiting.id`:'conversations c'} WHERE ${visibleTicketSql}
   AND (? IS NULL OR 'projects/'||c.project_id||'/conversations/'||c.id IN (SELECT value FROM json_each(?)))
-  ${needs_reply?"AND c.status_category IN ('new','open') AND c.resolved_at IS NULL AND needs_reply_message_id IS NOT NULL":''}
+  ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
   ${automatic_mail?`AND ${automaticMailSql} IS NOT NULL`:''}
   ${moved_in?'AND moved_in_json IS NOT NULL':''}
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}
@@ -53,7 +53,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
    ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}${source_ticket_id===undefined?'':' AND EXISTS(SELECT 1 FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.source_id=?)'}
   ORDER BY c.updated_at DESC,c.id`
  // The order of the placeholders above: visibility, then ticket, requester, email, problem and source ticket.
- const params=[actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')])]
+ const params=[...(needs_reply?[actor.projectId,actor.projectId]:[]),actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')])]
  // One D1 snapshot for verification and the next page. Only this page
  // hydrates ticket details. Look ahead through the same visibility filter.
  const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,${otherDeskSql} other_desk_json,turn.created_at waiting_since,turn.revision needs_reply_message_revision

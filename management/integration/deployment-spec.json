@@ -1452,6 +1452,12 @@
       "name": "375_started_conversation_erasure.sql",
       "sha256": "85b1f60e3dc46d215854ce4497c00987dbeb0b03083b4f6ed4bf21423848c8a4",
       "sql": "-- An erasure may start or commit after the people of a started conversation were prepared but before the approval naming them is saved.\n-- Each person's line ends with their contact id in brackets.\nCREATE TRIGGER IF NOT EXISTS h2h_agent_start_approval_erasure\nBEFORE INSERT ON agent_door_approvals\nWHEN json_extract(NEW.saved,'$.tool')='happytohelp.conversations.start' AND EXISTS(\n SELECT 1 FROM (\n  SELECT rtrim(substr(item.value,length(rtrim(item.value,replace(item.value,'(','')))+1),')') contact_id\n  FROM json_each(NEW.saved,'$.summary.items') item\n  WHERE item.value GLOB 'Email recipient: *)' OR item.value GLOB 'Left out. *)'\n ) named\n CROSS JOIN contacts ct ON ct.id=named.contact_id\n LEFT JOIN mailbox_contact_aliases alias ON alias.project_id=ct.project_id AND alias.contact_id=ct.id\n LEFT JOIN contacts canonical ON canonical.id=alias.canonical_id AND canonical.project_id=alias.project_id\n WHERE json_extract(ct.metadata_json,'$.is_erasing')=1 OR json_extract(canonical.metadata_json,'$.is_erasing')=1\n OR EXISTS(SELECT 1 FROM contact_erasures erased WHERE erased.project_id=ct.project_id AND erased.contact_id IN (ct.id,canonical.id))\n)\nBEGIN\n SELECT RAISE(ABORT,'subject_erased');\nEND;\n"
+    },
+    {
+      "binding": "DB",
+      "name": "376_waiting_in_other_desk.sql",
+      "sha256": "fabe2ae2991bb4f9492aca089579cb71c7e56115db60f1c80329caf50ebd7c77",
+      "sql": "-- Tickets still open in the desk they came from. The waiting queue asks these\n-- beside the unfinished tickets here, so a customer who wrote there on a ticket\n-- finished here is listed without reading every finished ticket.\nCREATE INDEX move_in_open_desk ON move_in_conversations(project_id,conversation_id) WHERE source_state IN ('new','open','active');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

@@ -6,7 +6,7 @@ import {readSwitchOn,readTurnAsItStood} from '../../modules/switch-on/read'
 import {views,type View} from '../../modules/switch-on/turns-sql'
 import {recordOutside,recordProposal,type Outside,type Proposal} from '../../modules/switch-on/write'
 import {targetId} from './input'
-import {actorFor,conversationRead,readClasses,redacted} from './read'
+import {actorFor,conversationRead,readable,readClasses,redacted} from './read'
 import {staffProject} from './support-reads'
 
 // The page an owner reads before turning support sending on. These tools use the read and draft scopes a support
@@ -25,13 +25,13 @@ function readTool(env:Env):ToolDefinition{
    if(Object.keys(args).length>1)throw new ToolRefusal('invalid_arguments')
    const turn=await readTurnAsItStood(env,actor.projectId,actor.id,String(args.message_id))
    if(!turn)throw new ToolRefusal('not_found')
-   return redacted({turn})
+   return readable(env,ctx,redacted({turn}))
   }
   // Classification and execution read the same window.
   const now=cutoffs.get(args)??ctx.now()
   cutoffs.set(args,now)
   const report=await readSwitchOn(env,actor.projectId,actor.id,args as {days?:number;view?:View;page?:number},now)
-  return redacted(report.view==='not_looked'?{...report,turns:report.turns.map(({actual:_actual,...turn})=>turn)}:report)
+  return readable(env,ctx,redacted(report.view==='not_looked'?{...report,turns:report.turns.map(({actual:_actual,...turn})=>turn)}:report))
  }
  return {
   name,scope:readScope,title:'Read the Before you switch on page',readOnly:true,untrusted:true,clauses,

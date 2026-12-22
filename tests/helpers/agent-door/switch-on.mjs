@@ -33,8 +33,12 @@ export async function switchOnJourney(){
    messageId=(await native(`/api/conversations/${ticket.id}/messages`)).messages.at(-1).id
    return {id:ticket.id,message_id:messageId,token,revision:expectedRevision}
   }
+  // The store keeps a quoted help article as a reference. The page and the tool both show its words.
+  const words='A synthetic parcel leaves our depot in the morning and arrives within two working days of that.',reply='Hello. '+words+' Reply here if it is late.'
+  await native(`/api/knowledge/${owner.projectId}/articles`,{body:{title:'Synthetic delivery',content:words,status:'published'}})
   const answered=await customer('Where is my parcel?')
-  await native(`/api/conversations/${answered.id}/messages`,{body:{localId:randomUUID(),content:'It left our depot this morning.',expectedRevision:answered.revision}})
+  await native(`/api/conversations/${answered.id}/messages`,{body:{localId:randomUUID(),content:reply,expectedRevision:answered.revision}})
+  assert.match((await app.first("SELECT content FROM messages WHERE conversation_id=? AND actor_role<>'contact'",answered.id)).content,/⟦k:/)
   const burst=await customer('Hello','Can I get a refund for order NS-20?'),quiet=await customer('Please cancel my plan.')
 
   const waiting=await call(page,{view:'not_looked'})
@@ -58,7 +62,8 @@ export async function switchOnJourney(){
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
   assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1})
   assert.deepEqual(report.needs,[{text:need,count:1}])
-  assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here','It left our depot this morning.','staff'])
+  assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here',reply,'staff'])
+  assert.equal((await call(page,{})).turns.find(row=>row.message_id===answered.message_id).actual.reply.text,reply)
   assert.equal(turn(answered).actual.reply.email.state,'not_configured','a reply saved while sending is off is never shown as emailed')
   assert.equal(turn(burst).actual.state,'unknown')
   assert.equal(turn(quiet).actual.outside.text,'Cancelled from our script.')

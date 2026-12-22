@@ -20084,6 +20084,26 @@
       "sha256": "f30d74fb8187fcadcc9f1ea4e151a269dbc4661fce9e0c8025d3389d52b11aec",
       "executable": false
     },
+    "tests/move-in/zendesk-shop/company.mjs": {
+      "sha256": "dc6d7c3de5c460b3420c6a540a4353b4205fdca8db21885dadcc481a6643d8af",
+      "executable": false
+    },
+    "tests/move-in/zendesk-shop/desk.mjs": {
+      "sha256": "6e9385fb66e2010db10b7a6d9ba5d708043d9eef6373ffe414cd02d044c53099",
+      "executable": false
+    },
+    "tests/move-in/zendesk-shop/mail-edge.mjs": {
+      "sha256": "c07eb2b7f6f3b30956ef1a512c67682e45d44701b454a2387f6c0b36129a769a",
+      "executable": false
+    },
+    "tests/move-in/zendesk-shop/move.mjs": {
+      "sha256": "473a8fba94b0251ea31264a6f22469797d9d81e977f5599d748937864b95145c",
+      "executable": false
+    },
+    "tests/move-in/zendesk-shop/week.mjs": {
+      "sha256": "fb142b90e40a00ce00c7a3f71190a8427815e066209e0776267a1aae6c69b8ac",
+      "executable": false
+    },
     "tests/move-in/zip.mjs": {
       "sha256": "e05f0b8feb1eaf2f99c3b7f514a3f40fb6c3984a8d3797ca5f4fb81d2109644f",
       "executable": false

@@ -14,6 +14,7 @@ import {resolvePublicProject} from './help-center'
 import {shell} from './shell'
 import {helpTemplate} from './help-template'
 import {escapeHtml as e} from './html'
+import {contactChatConfig} from './installation-contact'
 
 export const requestFormPages=new Hono<AppEnv>()
 const enc=encodeURIComponent
@@ -55,7 +56,7 @@ async function render(c:any){
  let html=shell(project,base,content+project.contactHtml,{search:false,noindex:true,title:`${form?.title||'Submit a request'} · ${project.name}`,locale:form?.locale||locale||'en',tools}).replace('</head>','<link rel="stylesheet" href="/site-assets/help_center/request-forms.css"></head>')
  if(!identity&&(local||!mailAvailable)){
   const widget=await c.env.DB.prepare('SELECT widget_key FROM projects WHERE id=?').bind(project.id).first() as {widget_key:string}|null
-  if(widget)html=html.replace('</body>',`<script data-h2h-request-chat src="/widget.js" data-api-origin="${e(new URL(c.req.url).origin)}" data-widget-key="${e(widget.widget_key)}" data-config="${e(JSON.stringify({requireEmail:true,settings:{collect:{require_email:true},collector:{enabled:false}}}))}" defer></script></body>`)
+  if(widget)html=html.replace('</body>',`<script data-h2h-request-chat src="/widget.js" data-api-origin="${e(new URL(c.req.url).origin)}" data-widget-key="${e(widget.widget_key)}" data-config="${e(JSON.stringify(await contactChatConfig(c.env,project.id)))}" defer></script></body>`)
  }
  return c.html(html)
 }

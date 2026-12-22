@@ -27,7 +27,7 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  const alone=await receive('alone','Please do not write to me again.')
  await settle()
  const heard=to(alone.from).length
- assert.ok(heard,'an ordinary request is confirmed by mail')
+ assert.equal(heard,0,'a message asking for no more mail gets no automatic receipt')
  assert.equal((await call(mark,{id:alone.contact,do_not_write:true,idempotency_key:randomUUID()})).code,'invalid_arguments')
  const other=await receive('bounced','Is my place confirmed?')
  assert.equal((await call(mark,{id:alone.contact,do_not_write:true,message_id:other.message,idempotency_key:randomUUID()})).code,'invalid_arguments')
@@ -103,6 +103,9 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  const limit=outboundNoticesPerProjectMinute=>app.configure({RATE_LIMITS:JSON.stringify({outboundNoticesPerProjectMinute})})
  const queued=async(people,content)=>{
   await limit(1)
+  // The limit counts fixed clock minutes. Mark the next one spent too, so a minute that turns here frees nothing.
+  const next=(Math.floor(Date.now()/60000)+1)*60000
+  await app.db.prepare("UPDATE abuse_counters SET window_start=?,used=1,expires_at=? WHERE key LIKE 'rate:outboundNoticesPerProjectMinute:%'").bind(next,next+60000).run()
   const args={people:people.map(pupil=>pupil.id),subject:'Friday class',content:`${content} ${run}`,idempotency_key:randomUUID()}
   assert.equal((await answer(await ask(start,args))).data.approval.state,'executed')
   const {operation:id}=done(await call(start,args));await settle()

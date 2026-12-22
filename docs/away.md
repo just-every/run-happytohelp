@@ -17,7 +17,8 @@ return.
   **Human response time** from **Settings → Widget** instead.
 - **An email field before they write**, with "We'll email our reply to this
   address." A visitor who already gave an email is told you will reply there.
-  Leaving an email is optional; the visitor can just write.
+  With **Require email** off, leaving one is optional: the visitor can just
+  write and reads your answer in the chat. New installs have it on.
 - **One away message** in the conversation, posted after their first message.
   It is posted once per conversation, however many messages they send.
 

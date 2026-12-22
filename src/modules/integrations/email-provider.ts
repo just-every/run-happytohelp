@@ -16,6 +16,8 @@ import {mailgunConfiguration} from './mailgun-configuration.mjs'
 /** What every refusal says when no email provider is set up: the installation sends nothing. */
 export const emailOffMessage='Outbound email is off for this installation, so nothing was sent. Turn it on by choosing an email provider and publishing the installation settings (docs/email).'
 export function emailMode(env:Env):'local'|'remote'|'unavailable'{return emailConfigured(env)?localMailOrigin(env)?'local':'remote':'unavailable'}
+/** What a visitor may be told about mail: none comes while the workspace's own mail switch is off. */
+export const workspaceMailMode=(env:Env,enabled:number|null)=>enabled===0?'unavailable':emailMode(env)
 function namedAddress(from:string){
  const named=from.match(/^(.*?)\s*<([^>]+)>$/)
  return named?{name:named[1].trim(),address:named[2]}:from

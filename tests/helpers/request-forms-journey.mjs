@@ -165,5 +165,26 @@ export async function requestFormsJourney(){
    assert.equal(limited.status,202)
   }
   assert.equal(limited.status,429,'email-link requests are rate limited')
+  await app.configure({RATE_LIMITS:JSON.stringify({conversationsPerIpHour:1000,conversationsPerContactHour:1000})})
+  // Words asking for no more mail get no automatic notice before anybody marks them: no receipt for a new
+  // request, and no solved notice for a ticket that already had one. A quoted footer is not their words.
+  const toRosa=()=>f.mail.filter(copy=>[].concat(copy.to).includes('rosa@example.com')).length
+  const submit=async(localId,message)=>(await app.ok(path,{...customer,body:{...valid,localId,message}})).ticket.id
+  const solve=ticketId=>app.ok(`/api/dashboard/projects/${p}/conversations/${ticketId}`,{...owner,method:'PUT',body:{resolved:true}})
+  let mailed=toRosa()
+  await solve(await submit('plain-request','My parcel never came.'));await app.scheduled()
+  assert.equal(toRosa(),mailed+2,'an ordinary request earns both')
+  mailed=toRosa()
+  const stopped=await submit('no-more-mail','Please stop emailing me. My parcel never came.')
+  await solve(stopped);await app.scheduled()
+  assert.equal(toRosa(),mailed,'no receipt and no solved notice')
+  const quoting=await submit('quoted-footer','My parcel never came.\n> To stop emailing me, unsubscribe me here.')
+  await app.scheduled()
+  assert.equal(toRosa(),mailed+1,'quoted words hold nothing back')
+  const turns=(await app.ok(`/api/portal/${p}/tickets/${quoting}`,customer))
+  await app.ok(`/api/portal/${p}/tickets/${quoting}/reply`,{...customer,body:{localId:'then-asks',content:'Found it. I want no more mail, thanks.',expectedRevision:(turns.data?.ticket??turns.ticket??turns).revision}})
+  mailed=toRosa()
+  await solve(quoting);await app.scheduled()
+  assert.equal(toRosa(),mailed,'no solved notice after they asked')
  }finally{await app.close()}
 }

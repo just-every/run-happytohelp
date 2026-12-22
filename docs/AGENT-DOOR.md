@@ -94,6 +94,14 @@ imports and installation retain their native credentials and authority.
 
 ## Send a reply or publish a draft
 
+What mails a customer who has an address: a receipt for the first message on a
+ticket, a copy of each public reply, and a notice when the ticket is solved or
+closed. **Settings → Email → Email customers and your team about conversations**
+stops those. Surveys, workflow notices and follow-ups that the workspace set up can
+mail too. A visitor with no address gets no mail and reads replies in the
+chat. A reply that waits for no more answer can stay answered; solving it is a
+separate act that can mail.
+
 - `happytohelp.conversations.reply` requires its exact Business scope and the
   sponsor’s current reply permission on the conversation. Supply `id`,
   `content`, `revision`, `last_message_id` and `idempotency_key`. Take the
@@ -163,8 +171,11 @@ wait for the Business owner. The owner sees the exact words. A yes sends them
 once and lets the agent send that kind until the owner takes it back.
 
 For the agent, the first `happytohelp.conversations.reply` returns a pending result
-with an approval link, and the customer has received nothing. Give the owner the
-link and carry on with other work. Do not send the reply again under a new key.
+with an approval link, and the customer has received nothing. Protocol versions
+before `2026-07-28` report the hold as `isError: true` with `approval_required`;
+it is not a failure. The link is `_meta["com.runeditrun/approval"].url`.
+HappyToHelp mails nobody that a request waits, so give the owner the
+link yourself and carry on with other work. Do not send the reply again under a new key.
 After a yes the reply is in the transcript, and later replies send without asking
 while policy allows it. After a no, nothing was sent. A customer who writes again
 before the answer changes the ticket, so the old words are refused: read it and

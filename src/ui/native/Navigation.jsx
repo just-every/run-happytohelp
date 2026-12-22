@@ -56,7 +56,7 @@ export default function Navigation({ settings }) {
     const workspaceName = settings.projectUnavailable ? 'Workspace unavailable' : settings.isGlobalInbox ? 'Global Inbox' : settings.project?.name;
     const brand = !settings.isGlobalInbox && (settings.project?.brand_image_url || settings.project?.avatar_url);
     // A row is current on its own path and on pages that render the same screen.
-    const sections = {articles:['articles','datasets','categories','training-runs'],contacts:['contacts','companies'],reports:['reports','insights']};
+    const sections = {articles:['articles','datasets','categories','training-runs'],contacts:['contacts','companies'],reports:['reports','insights','switch-on']};
     const primaryActive = path => (sections[path]||[path]).some(section=>pathIsWithin(here,`${base}/${section}`));
     const inboxActive = here.includes('conversations') || here==='/';
     // Inbox's group opens whenever the inbox becomes current; its chevron (or the phone's list title) holds a choice until the next one.

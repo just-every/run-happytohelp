@@ -75,6 +75,14 @@ The containment rate is contained tickets divided by **all participating tickets
 
 Satisfaction results distinguish the signed response link’s issuance surface (**email** or **portal**) from the invitation’s email transport. A link remains bound to the same customer and resolution cycle, and email/portal use the same invitation and single-use revision. Widget responses remain identified as widget feedback. Previously unrecorded response surfaces appear as **unknown**; existing signed links remain valid. The additive `244_csat_response_surface.sql` migration preserves existing feedback and adds this metadata without sending invitations.
 
+## Before you switch on
+
+**Reports → Before you switch on** shows recent customer messages in three columns: what the customer wrote, what your manager (your support agent) would have done, and what happened. Totals and what the manager needs from you are at the top. Nothing on the page is sent, and it works with sending off. Settings → Email links to it while sending is off.
+
+Several messages in a row from one customer count once. Automatic mail is left out. HappyToHelp shows its own replies and whether their email arrived. It cannot see answers sent another way, such as by your own scripts, so those read **We don't know** until you or your manager record them with **I answered elsewhere** or **Nobody answered**. What a person records is never replaced by the manager.
+
+Reading the page needs the reports permission, and marking what happened needs the reply permission. Each person sees only the tickets they can already open. Erasing any message in a ticket also removes everything recorded about that ticket here.
+
 ## Reports across separate brands
 
 The native API `GET /api/management/projects/:projectId/brands/reports` accepts

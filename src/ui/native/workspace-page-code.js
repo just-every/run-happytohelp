@@ -25,6 +25,7 @@ const pages = {
     TrainingRuns: lazyPageCode(() => import('./pages/TrainingRuns')),
     AccountPage: lazyPageCode(() => import('./pages/AccountPage')),
     InsightsPage: lazyPageCode(() => import('./pages/InsightsPage')),
+    SwitchOnPage: lazyPageCode(() => import('./pages/switch-on/SwitchOnPage')),
     SecurityPage: lazyPageCode(() => import('./pages/security/SecurityPage')),
     SecurityLog: lazyPageCode(() => import('./pages/security/SecurityLog')),
     WorkflowSettings: lazyPageCode(() => import('./pages/workflows/WorkflowSettings')),
@@ -83,5 +84,6 @@ export function preloadWorkspacePage(pathname, settings) {
     else if (section === 'users' && (!settings || recordId === 'profile' || recordId === settings.currentAgent?.id)) name = 'AccountPage';
     else if (section === 'admin' && (!settings || settings.isPlatformAdmin)) name = 'AdminPage';
     else if (section === 'insights') name = 'InsightsPage';
+    else if (section === 'switch-on') name = 'SwitchOnPage';
     return name ? pages[name].preload() : Promise.resolve();
 }

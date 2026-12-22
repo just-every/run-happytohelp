@@ -70,10 +70,12 @@ try {
     // A delegated application grant and code exist in the source; the documented backup must not carry them.
     await storage.inspect({sql: "INSERT INTO edition_grants(id,installation_id,client_id,project_id,principal_id,scopes,targets,expires_at,token_hash,created_at) VALUES('recovery-grant','installation','client',?,'owner','[]','[]',9999999999999,'private-grant-hash',1)", values: [journey.owner.projectId]});
     await storage.inspect({sql: "INSERT INTO edition_codes(code_hash,grant_id,challenge,redirect_uri,expires_at) VALUES('private-code-hash','recovery-grant','challenge','https://client.example/callback',9999999999999)"});
+    // What a manager would have done is the owner's record and travels with the backup.
+    await storage.inspect({sql: "INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,proposed_at) SELECT id,project_id,conversation_id,'reply','A proposed answer',1 FROM messages WHERE actor_role='contact' AND erased_at IS NULL LIMIT 1"});
     before = await snapshot(storage);
     const migrations = before.rows.d1_migrations.map(row => JSON.parse(row).name).sort();
     assert.deepEqual(migrations, artifact.deploymentSpec.migrations.map(m => m.name).sort(), 'Applied migration rows must match the emitted artifact');
-    assert.ok(before.rows.messages.length > 0 && before.rows.sessions.length > 0 && before.rows.media.length > 0, 'Recovery requires populated native records');
+    assert.ok(before.rows.messages.length > 0 && before.rows.sessions.length > 0 && before.rows.media.length > 0 && before.rows.switch_on_turns.length > 0, 'Recovery requires populated native records');
     assert.ok(before.objects.length >= 3);
     const project = before.rows.projects.map(row => JSON.parse(row)).find(row => row.id === journey.owner.projectId);
     assert.match(project.verification_secret, /^[a-f0-9]{64}$/, 'Project verification secret must survive full row comparison');

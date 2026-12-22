@@ -29,6 +29,7 @@ import {externalTools} from './external-tools'
 import {workflowNoticeKind} from './workflow-notice-kind'
 import {starterHelpTools} from './starter-help'
 import {settingsUpdateTools} from './settings-update'
+import {switchOnTools} from './switch-on'
 import {targetId as string} from './input'
 import {turnReporting} from '../../modules/integrations/turn-authority'
 import {teammates} from './teammates'
@@ -186,5 +187,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.link','Group tickets about one problem',['CONVERSATION-003'],schema({id:string,version:{type:'integer',minimum:0},problem_id:{type:['string','null'],minLength:1,maxLength:200,description:'The ticket own id to start tracking a problem on it, the tracking ticket id to link this ticket to that problem, or null to undo either. A linked ticket must be unlinked before it moves. Internal: customers are not told and no status changes. List the group with problem_id on happytohelp.conversations.list.'}}),'conversations.manage',async(a,ctx,actor,authority)=>setTicketProblem(env,ctx,actor,a,{...authority,source:'api'})),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

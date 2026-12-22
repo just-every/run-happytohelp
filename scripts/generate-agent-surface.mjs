@@ -33,7 +33,12 @@ try{
   {id:'specialist-write',tool:'happytohelp.drafts.write',client:'specialist',
    args:{wake_key:{$fixture:'specialist',pointer:'/wake_key'},content:{$fixture:'specialist',pointer:'/reply'}},
    eventWitness:{type:'draft.prepared',resourceScope:'happytohelp.operations.read'},
-   expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]}]
+   expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]},
+  ...[['read','happytohelp.switch_on.read',{}],['propose','happytohelp.switch_on.propose',{would:'hold',needs:'Say whether an address may change after payment.'}],
+   ['outside','happytohelp.switch_on.outside',{state:'not_answered'}]].map(([id,tool,args])=>({id:'switch-on-'+id,tool,
+   args:{...(id==='read'?{}:{id:{$fixture:'switchOn',pointer:'/conversation_id'}}),message_id:{$fixture:'switchOn',pointer:'/message_id'},...args},
+   ...(id==='read'?{}:{target:{kind:'conversation',id:{$fixture:'switchOn',pointer:'/conversation_id'}}}),
+   expect:[{class:'standard',facts:{measure:1}},...(id==='read'?[{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[])]}))]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
  journey.verification.fixtures={module:'tests/helpers/agent-door/draft-phase-fixtures.mjs'}
  journey.verification.journey='tests/helpers/agent-door/native-journey.mjs'

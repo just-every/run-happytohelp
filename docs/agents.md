@@ -59,6 +59,9 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.saved_replies.update` | `happytohelp.saved_replies.update` | Write | standard |
 | `happytohelp.settings.read` | `happytohelp.settings.read` | Read | standard, sensitive |
 | `happytohelp.settings.update` | `happytohelp.settings.update` | Write | standard |
+| `happytohelp.switch_on.outside` | `happytohelp.conversations.draft` | Write | standard |
+| `happytohelp.switch_on.propose` | `happytohelp.conversations.draft` | Write | standard |
+| `happytohelp.switch_on.read` | `happytohelp.conversations.read` | Read | standard, sensitive |
 | `happytohelp.teammates.list` | `happytohelp.teammates.list` | Read | standard |
 | `happytohelp.workflows.read` | `happytohelp.workflows.read` | Read | standard |
 | `happytohelp.events.list` | `events:read` | Read | standard |

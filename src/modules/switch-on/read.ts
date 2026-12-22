@@ -1,0 +1,71 @@
+import type {Env} from '../../platform/env'
+import {authorEvidence,authorSql} from '../conversations/author-read'
+import {agentMessageMailSql,recordedMessageMail} from '../integrations/message-mail-status'
+import {readableTurnSql,turnsSql,views,type View} from './turns-sql'
+
+export const pageSize=20
+const day=86400000
+type Totals=Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'here'|'outside'|'not_answered'|'unknown'|'reply_here'|'reply_outside'|'reply_unknown',number>
+interface Row {message_id:string;conversation_id:string;created_at:number;subject:string;channel:string;reply_id:string|null
+ would:string|null;reply:string;action:string;needs:string;proposed_at:number|null
+ outside:'answered'|'not_answered'|null;outside_text:string;outside_at:number|null;outside_by:string|null;customer:string}
+interface Reply {id:string;content:string;created_at:number;erased_at:number|null;actor_role:string;imported:number;author_json:string|null;mail:string|null}
+
+const count=(name:string,where:string)=>`count(*) FILTER(WHERE ${where}) ${name}`
+const known='would IS NOT NULL AND '
+const totalsSql=`count(*) turns,${[
+ count('looked_at','would IS NOT NULL'),...(['reply','act','hold','none'] as const).map(would=>count(`"${would}"`,`would='${would}'`)),
+ count('here',known+'reply_id IS NOT NULL'),count('outside',known+"reply_id IS NULL AND outside='answered'"),
+ count('not_answered',known+"reply_id IS NULL AND outside='not_answered'"),count('unknown',views.unknown),
+ count('reply_here',"would='reply' AND reply_id IS NOT NULL"),count('reply_outside',views.outside),
+ count('reply_unknown',"would='reply' AND reply_id IS NULL AND outside IS NULL"),
+].join(',')}`
+
+// The customer's whole turn: every message since the last one that was not theirs.
+const customerSql=`(SELECT group_concat(part.content,char(10)||char(10) ORDER BY part.revision) FROM messages part
+ WHERE part.conversation_id=turns.conversation_id AND part.actor_role='contact' AND part.erased_at IS NULL AND part.revision<=turns.revision
+ AND part.revision>coalesce((SELECT max(before.revision) FROM messages before WHERE before.conversation_id=turns.conversation_id
+  AND before.revision<turns.revision AND before.actor_role NOT IN ('contact','system')),0))`
+
+/** What the manager would have done with recent customer messages, beside this tool's own record of what happened. */
+export async function readSwitchOn(env:Env,projectId:string,userId:string,{days=14,view='looked',page=1}:{days?:number;view?:View;page?:number},now=Date.now()){
+ const bound=[projectId,userId,now-days*day]
+ const [totals,needs,rows]=await env.DB.batch([
+  env.DB.prepare(`WITH ${turnsSql} SELECT ${totalsSql} FROM turns`).bind(...bound),
+  env.DB.prepare(`WITH ${turnsSql} SELECT needs text,count(*) count FROM turns WHERE needs<>'' GROUP BY needs ORDER BY count(*) DESC,max(created_at) DESC LIMIT 20`).bind(...bound),
+  env.DB.prepare(`WITH ${turnsSql} SELECT turns.*,${customerSql} customer FROM turns WHERE ${views[view]} ORDER BY created_at DESC,message_id LIMIT ?4 OFFSET ?5`).bind(...bound,pageSize+1,(page-1)*pageSize),
+ ])
+ const shown=(rows.results as Row[]).slice(0,pageSize),replies=await readReplies(env,projectId,shown.flatMap(row=>row.reply_id??[]))
+ return {days,view,totals:totals.results[0] as Totals,needs:needs.results as {text:string;count:number}[],
+  turns:shown.map(row=>({message_id:row.message_id,conversation_id:row.conversation_id,subject:row.subject,channel:row.channel,created_at:row.created_at,customer:row.customer,
+   manager:row.would?{would:row.would,reply:row.reply,action:row.action,needs:row.needs,recorded_at:row.proposed_at}:null,
+   actual:actual(row,row.reply_id?replies.get(row.reply_id):undefined)})),
+  next_page:rows.results.length>pageSize?page+1:null}
+}
+
+function actual(row:Row,reply:Reply|undefined){
+ const outside=row.outside?{state:row.outside,text:row.outside_text,at:row.outside_at,recorded_by:row.outside_by}:null
+ return {state:reply?'answered_here':row.outside==='answered'?'answered_outside':row.outside??'unknown',outside,
+  reply:reply?{by:reply.actor_role==='ai'?'assistant':authorEvidence(reply.author_json).kind,text:reply.erased_at?null:reply.content,at:reply.created_at,imported:!!reply.imported,
+   email:recordedMessageMail(reply.mail)}:null}
+}
+
+async function readReplies(env:Env,projectId:string,ids:string[]){
+ if(!ids.length)return new Map<string,Reply>()
+ const {results}=await env.DB.prepare(`SELECT m.id,m.content,m.created_at,m.erased_at,m.actor_role,${authorSql} author_json,${agentMessageMailSql} mail,
+  EXISTS(SELECT 1 FROM move_in_message_sources src WHERE src.message_id=m.id) OR EXISTS(SELECT 1 FROM legacy_import_state src WHERE src.target_table='messages' AND src.target_key=m.id) imported
+  FROM messages m WHERE m.project_id=? AND m.id IN (SELECT value FROM json_each(?))`).bind(projectId,JSON.stringify(ids)).all<Reply>()
+ return new Map(results.map(reply=>[reply.id,reply]))
+}
+
+/** The conversation as it stood when the customer wrote, so a proposal need not see the answer that followed. */
+export async function readTurnAsItStood(env:Env,projectId:string,userId:string,messageId:string){
+ const turn=await env.DB.prepare(`SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel FROM conversations c JOIN messages m ON m.id=?3 WHERE ${readableTurnSql('?1','?2')}`)
+  .bind(projectId,userId,messageId).first<{message_id:string;conversation_id:string;revision:number;created_at:number;subject:string;channel:string}>()
+ if(!turn)return null
+ const {results}=await env.DB.prepare(`SELECT CASE actor_role WHEN 'contact' THEN 'customer' WHEN 'ai' THEN 'assistant' WHEN 'system' THEN 'system' ELSE 'staff' END "from",content,created_at,
+  (SELECT count(*) FROM media f WHERE f.message_id=messages.id) attachments
+  FROM messages WHERE conversation_id=? AND erased_at IS NULL AND revision<=? ORDER BY revision DESC LIMIT 50`).bind(turn.conversation_id,turn.revision).all()
+ const {revision:_revision,...head}=turn
+ return {...head,messages:results.reverse()}
+}

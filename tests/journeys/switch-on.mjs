@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import test from 'node:test'
+import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
+
+const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
+const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside'
+
+test('an owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue',{timeout:120_000},async()=>{
+ const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native}=f
+ const base=`/api/dashboard/projects/${owner.projectId}/switch-on`
+ const call=async(name,args,token)=>{
+  const response=await app.call('/mcp',{token:token??await f.bearer([read,draft]),headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
+   body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})
+  const result=response.data?.result
+  return result&&!result.isError?result.structuredContent:{refused:result?._meta?.['com.runeditrun/error']?.code??result?.structuredContent?.code??response.data?.error?.data?.code??response.status}
+ }
+ const record=(name,args,token)=>call(name,{...args,idempotency_key:randomUUID()},token)
+ // Everything stored, except the door's own bookkeeping and the table under test.
+ const stored=async()=>{
+  const names=await app.sql("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'agent_door_%' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE '%_search%' AND name<>'switch_on_turns'"),rows={}
+  while(names.length)await Promise.all(names.splice(0,10).map(async({name})=>{rows[name]=await app.sql(`SELECT * FROM "${name}"`)}))
+  assert.ok(rows.messages.length&&rows.conversations.length)
+  return rows
+ }
+ try{
+  await f.connect();await f.adopt()
+  const {widget_key}=await native('/api/identity/projects/'+owner.projectId)
+  const customer=async(...messages)=>{
+   const {token}=await app.ok('/api/identity/widget/session',{headers:{Origin:app.origin},body:{widgetKey:widget_key}})
+   const ticket=await app.ok('/api/conversations',{token,body:{projectId:owner.projectId}});let expectedRevision=0,messageId
+   for(const content of messages){const sent=await app.ok(`/api/conversations/${ticket.id}/messages`,{token,body:{localId:randomUUID(),content,expectedRevision}});expectedRevision=sent.revision??expectedRevision+1}
+   messageId=(await native(`/api/conversations/${ticket.id}/messages`)).messages.at(-1).id
+   return {id:ticket.id,message_id:messageId,token,revision:expectedRevision}
+  }
+  const answered=await customer('Where is my parcel?')
+  await native(`/api/conversations/${answered.id}/messages`,{body:{localId:randomUUID(),content:'It left our depot this morning.',expectedRevision:answered.revision}})
+  const burst=await customer('Hello','Can I get a refund for order NS-20?'),quiet=await customer('Please cancel my plan.')
+
+  const waiting=await call(page,{view:'not_looked'})
+  assert.deepEqual(waiting.turns.map(turn=>turn.message_id).sort(),[answered,burst,quiet].map(turn=>turn.message_id).sort())
+  assert.ok(waiting.turns.every(turn=>!('actual' in turn)))
+  assert.equal(waiting.turns.find(turn=>turn.message_id===burst.message_id).customer,'Hello\n\nCan I get a refund for order NS-20?')
+  const then=await call(page,{message_id:answered.message_id})
+  assert.deepEqual(then.turn.messages.map(message=>message.content),['Where is my parcel?'],'the answer that followed stays out')
+
+  const before=await stored(),sent=app.requests.length
+  const need='Say how much I may refund without asking.'
+  assert.ok((await record(propose,{id:answered.id,message_id:answered.message_id,would:'reply',reply:'It is on its way and arrives tomorrow.'})).recorded)
+  assert.ok((await record(propose,{id:burst.id,message_id:burst.message_id,would:'hold',reply:'Your refund is on its way.',needs:need})).recorded)
+  assert.ok((await record(propose,{id:quiet.id,message_id:quiet.message_id,would:'reply',reply:'Your plan is cancelled.'})).recorded)
+  assert.ok((await record(outside,{id:quiet.id,message_id:quiet.message_id,state:'answered',text:'Cancelled from our script.'})).recorded)
+  assert.deepEqual(await stored(),before,'recording changes no ticket, draft, queue, notification or message')
+  assert.equal(app.requests.length,sent)
+  const transcript=await app.ok(`/api/conversations/${burst.id}/messages`,{token:burst.token})
+  assert.ok(!JSON.stringify(transcript).includes('Your refund is on its way.'))
+
+  const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
+  assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0})
+  assert.deepEqual(report.needs,[{text:need,count:1}])
+  assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here','It left our depot this morning.','staff'])
+  assert.equal(turn(burst).actual.state,'unknown')
+  assert.equal(turn(quiet).actual.outside.text,'Cancelled from our script.')
+
+  // The owner's own mark stands over the manager's, and he can take it back.
+  const mark=state=>native(`${base}/${burst.message_id}/outside`,{method:'PUT',body:{state}})
+  await mark('not_answered')
+  assert.equal((await record(outside,{id:burst.id,message_id:burst.message_id,state:'answered'})).refused,'not_recorded')
+  assert.equal((await native(base)).totals.not_answered,1)
+  await mark(null)
+  assert.equal((await native(base)).totals.unknown,1)
+
+  // Customers, other workspaces, narrower grants and Pause stay out.
+  assert.equal((await app.request(base,{token:burst.token})).status,403)
+  const other=await app.seedWorkspace('elsewhere')
+  assert.equal((await app.request(base,{token:other.tokens.owner})).status,403)
+  assert.deepEqual((await app.ok(`/api/dashboard/projects/${other.projectId}/switch-on`,{token:other.tokens.owner})).turns,[])
+  assert.equal((await app.request(`/api/dashboard/projects/${other.projectId}/switch-on/${burst.message_id}/outside`,{token:other.tokens.owner,method:'PUT',body:{state:'answered'}})).status,404)
+  assert.equal((await record(propose,{id:quiet.id,message_id:burst.message_id,would:'none'})).refused,'not_recorded')
+  assert.equal((await record(propose,{id:burst.id,message_id:burst.message_id,would:'none'},await f.bearer([read]))).refused,'insufficient_scope')
+  await f.setPaused(true)
+  assert.ok((await record(propose,{id:burst.id,message_id:burst.message_id,would:'none'})).refused)
+  await f.setPaused(false)
+
+  // Erasing the customer removes what was recorded about them.
+  const {contact_id}=await app.first('SELECT contact_id FROM conversations WHERE id=?',burst.id)
+  await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
+  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id].sort())
+ }finally{await app.close()}
+})

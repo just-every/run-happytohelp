@@ -3,6 +3,7 @@ import {customerRoutes} from '../customers/index'
 import {csvCustomerRoutes} from '../import-kit/csv/routes'
 import {workflowRoutes} from '../workflows/routes'
 import {reports} from '../reports/routes'
+import {switchOn} from '../switch-on/routes'
 import {Hono} from 'hono'
 import type {AppEnv} from '../../platform/env'
 import {projectPolicy} from './policy'
@@ -40,7 +41,7 @@ routes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',activati
 export const dashboardRoutes=new Hono<AppEnv>()
 routes.route('/',triageRoutes).route('/',workflowRoutes).route('/',ticketRoutes).route('/',queueRoutes).route('/',macroRoutes).route('/',notificationRoutes).route('/',teammateSlackRoutes).route('/',teammateTeamsRoutes)
 dashboardRoutes.route('/',triageRoutes).route('/',workflowRoutes).route('/',ticketRoutes).route('/',queueRoutes).route('/',macroRoutes).route('/',notificationRoutes).route('/',collaborationRoutes).route('/',conversationActionRoutes)
-dashboardRoutes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',reports).route('/',demoInbox).route('/',dashboard).route('/',dashboardActions).route('/',dashboardMedia).route('/',resources).route('/',aiUsage).route('/',aiSpend).route('/',followers)
+dashboardRoutes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',reports).route('/',switchOn).route('/',demoInbox).route('/',dashboard).route('/',dashboardActions).route('/',dashboardMedia).route('/',resources).route('/',aiUsage).route('/',aiSpend).route('/',followers)
 export {publicWidget} from './widget-settings'
 
 export {widgetEvents} from './widget-events'

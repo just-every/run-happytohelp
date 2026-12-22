@@ -388,6 +388,29 @@ whose independence you cannot establish.
   Listing and reading leave read receipts, contacts, drafts and notifications
   alone.
 
+## Show the owner what you would have done
+
+Before an owner turns support sending on, record your side of recent customer
+messages for **Reports → Before you switch on**. The tools use the
+conversation read and draft scopes, and work with sending off.
+
+1. `happytohelp.switch_on.read` with `{"view":"not_looked"}` lists the
+   messages from the last 14 days that you have not recorded. `days` accepts
+   1 to 90. The list leaves out what happened next.
+2. `happytohelp.switch_on.read` with only a `message_id` returns that
+   conversation as it stood when the customer wrote.
+3. `happytohelp.switch_on.propose` records `would` as `reply`, `act`, `hold` or
+   `none`, with the exact `reply`, the `action` or reason, and what it `needs`
+   from the owner. Use the same words for the same need, because the page
+   groups them. Recording a message again replaces your earlier answer.
+4. `happytohelp.switch_on.outside` records an answer you know was sent another
+   way, or that nobody answered. If you do not know, record nothing: the page
+   says so.
+
+A proposal has no route to a customer. It creates no draft, message, job or
+notification, and leaves the ticket and its queue as they were. Current ticket
+access, Pause and Stop apply as they do to other tools.
+
 ## Find replies whose email stopped after a requester change
 
 A reply can be published, then the ticket moves to another requester before

@@ -5,9 +5,10 @@ import { PageHeaderTabs } from '../../PageHeader';
 const tabs = [
     ['reports', 'Reports'],
     ['insights', 'Insights'],
+    ['switch-on', 'Before you switch on'],
 ];
 
-/** Reports and Insights share the rail's one Reports row; these tabs move between them. */
+/** These pages share the rail's one Reports row; these tabs move between them. */
 export default function ReportsTabs({ projectId, activeSection }) {
     return <PageHeaderTabs>
         <nav aria-label="Reports sections">

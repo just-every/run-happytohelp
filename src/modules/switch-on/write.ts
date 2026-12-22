@@ -1,0 +1,40 @@
+import type {Env} from '../../platform/env'
+import type {SqlGuard} from '../../platform/integration-authority'
+import {readableTurnSql} from './turns-sql'
+
+export interface Proposal {would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
+export interface Outside {state:'answered'|'not_answered';text?:string;at?:number|null}
+interface Turn {projectId:string;userId:string;messageId:string;conversationId?:string}
+const allowed:SqlGuard={sql:'SELECT 1',params:[]}
+// The message, the member's ticket access and the caller's own authority are checked by the write itself.
+const target=(guard:SqlGuard)=>`FROM conversations c JOIN messages m ON m.id=? WHERE ${readableTurnSql('?','?')} AND (? IS NULL OR c.id=?) AND EXISTS(${guard.sql})`
+const bound=({projectId,userId,messageId,conversationId}:Turn,guard:SqlGuard)=>[messageId,projectId,userId,conversationId??null,conversationId??null,...guard.params]
+
+/** Keep what the manager would have done. A later record of the same message replaces it. */
+export async function recordProposal(env:Env,turn:Turn,{would,reply='',action='',needs=''}:Proposal,guard=allowed){
+ const saved=await env.DB.prepare(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,action,needs,proposed_at)
+  SELECT m.id,c.project_id,c.id,?,?,?,?,? ${target(guard)}
+  ON CONFLICT(message_id) DO UPDATE SET would=excluded.would,reply=excluded.reply,action=excluded.action,needs=excluded.needs,proposed_at=excluded.proposed_at`)
+  .bind(would,reply.trim(),action.trim(),needs.trim(),Date.now(),...bound(turn,guard)).run()
+ return saved.meta.changes>0
+}
+
+/** Keep what happened outside HappyToHelp. An agent never replaces what a person recorded. */
+export async function recordOutside(env:Env,turn:Turn,{state,text='',at=null}:Outside,by:'person'|'agent',guard=allowed){
+ const saved=await env.DB.prepare(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,outside,outside_text,outside_at,outside_by)
+  SELECT m.id,c.project_id,c.id,?,?,?,? ${target(guard)}
+  ON CONFLICT(message_id) DO UPDATE SET outside=excluded.outside,outside_text=excluded.outside_text,outside_at=excluded.outside_at,outside_by=excluded.outside_by
+  WHERE excluded.outside_by='person' OR switch_on_turns.outside_by IS NOT 'person'`)
+  .bind(state,text.trim(),at,by,...bound(turn,guard)).run()
+ return saved.meta.changes>0
+}
+
+/** Take back what was recorded about outside HappyToHelp; the manager's side stays. */
+export async function clearOutside(env:Env,{projectId,userId,messageId}:Turn){
+ const readable=`message_id=?1 AND EXISTS(SELECT 1 FROM conversations c JOIN messages m ON m.id=?1 WHERE ${readableTurnSql('?2','?3')})`
+ const [removed,cleared]=await env.DB.batch([
+  env.DB.prepare(`DELETE FROM switch_on_turns WHERE would IS NULL AND ${readable}`).bind(messageId,projectId,userId),
+  env.DB.prepare(`UPDATE switch_on_turns SET outside=NULL,outside_text='',outside_at=NULL,outside_by=NULL WHERE ${readable}`).bind(messageId,projectId,userId),
+ ])
+ return removed.meta.changes+cleared.meta.changes>0
+}

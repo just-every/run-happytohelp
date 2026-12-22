@@ -1,0 +1,31 @@
+import {Hono} from 'hono'
+import {HTTPException} from 'hono/http-exception'
+import type {AppEnv} from '../../platform/env'
+import {scope} from '../management/common'
+import {requireReportPermission} from '../reports/permission'
+import {readSwitchOn} from './read'
+import {views,type View} from './turns-sql'
+import {clearOutside,recordOutside} from './write'
+
+const whole=(value:string|undefined,fallback:number,max:number)=>{
+ const number=value===undefined?fallback:Number(value)
+ if(!Number.isInteger(number)||number<1||number>max)throw new HTTPException(400,{message:'Choose a whole number in range'})
+ return number
+}
+export const switchOn=new Hono<AppEnv>()
+switchOn.get('/projects/:projectId/switch-on',async c=>{
+ const actor=await scope(c)
+ await requireReportPermission(c,actor,'reports.view')
+ const view=c.req.query('view')??'looked'
+ if(!Object.hasOwn(views,view))throw new HTTPException(400,{message:'Unknown view'})
+ return c.json(await readSwitchOn(c.env,actor.projectId,actor.id,{days:whole(c.req.query('days'),14,90),view:view as View,page:whole(c.req.query('page'),1,10000)}))
+})
+/** A person says what happened outside HappyToHelp to one customer message, or takes that back with null. */
+switchOn.put('/projects/:projectId/switch-on/:messageId/outside',async c=>{
+ const actor=await scope(c)
+ await requireReportPermission(c,actor,'conversations.reply')
+ const {state}=await c.req.json<{state:unknown}>().catch(()=>({state:undefined})),turn={projectId:actor.projectId,userId:actor.id,messageId:c.req.param('messageId')}
+ if(state!==null&&state!=='answered'&&state!=='not_answered')throw new HTTPException(400,{message:'Say whether the customer was answered'})
+ if(!await(state===null?clearOutside(c.env,turn):recordOutside(c.env,turn,{state},'person')))throw new HTTPException(404,{message:'This message is unavailable. Your access or the ticket may have changed.'})
+ return c.json({recorded:state})
+})

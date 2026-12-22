@@ -6857,7 +6857,16 @@
       },
       "originFiles": [
         "modules/agent-door/transport.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/transport.ts": "ed9a3aab262bb8b073e37b5402bf7708310c2251"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/transport.ts": {
+          "sha256": "4d8ca9158946ab9b4515022a49e7f04f1eb1ef6d5455dda5add0b7600a476550",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/types.ts",

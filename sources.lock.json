@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "7b64de42aa73fac4c9a86255382f4e5f2dde24ab124905749d1ae1cdae80534e",
+      "sha256": "40142790f8654ffd06784dffc66898cdda833eccdef5cfc2aa78214645d653ea",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -4813,7 +4813,7 @@
       "executable": false
     },
     "src/edition/agent-door/held-mail.ts": {
-      "sha256": "2cf157c0003d6c383a24997f29a7a264d0cc9e79e30e187f3dca7cdd887e3fac",
+      "sha256": "fe637302d1b1c16fba5b67b90c13ba45008c1f12c96c42a3000eda5f36819aec",
       "executable": false
     },
     "src/edition/agent-door/hosted-approvals.ts": {
@@ -16241,7 +16241,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/transport.ts": {
-      "sha256": "7285b66327ad55e01f7827f9e25d3e137623f47a077f340dbbe1c0b468837ed2",
+      "sha256": "4d8ca9158946ab9b4515022a49e7f04f1eb1ef6d5455dda5add0b7600a476550",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/types.ts": {
@@ -18113,7 +18113,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/support-phase-fixtures.mjs": {
-      "sha256": "e08fdef485750602912e493977f6ba1f0db711b9eb9643e53c20d4823c8949a8",
+      "sha256": "2f6c3b712c3640ccc5de77d88df19176182b38254238a7317a9c39714c6e50b3",
       "executable": false
     },
     "tests/helpers/agent-door/support-surface-journey.json": {

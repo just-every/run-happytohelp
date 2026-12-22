@@ -68,7 +68,8 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
       ? tool.effectPolicy?.surfaces.some(id => state.effectAdoption?.surfaces.includes(id) && (!principal.grant?.receiver || principal.grant.receiver.effects.some(effect => effect.surface === id))) && grantMatchesPolicy(state,principal) && principal.grant?.installation === rt.options.trust?.installationId && principal.scopes.includes(tool.scope)
       : (!(rt.options.scopedToolDiscovery || principal.ownerSponsor) || principal.scopes.includes(tool.scope)) && tool.classes.every(cls => answered(state.document, cls))))
     const tools = [...visible.map(describeTool), ...(advertisesNativeApprovalRead(rt, request, state, principal, visible) ? [nativeApprovalReadTool] : [])]
-      .sort((a, b) => a.name.localeCompare(b.name))
+      // By code point, as the conformance run orders names: a locale sort puts ai_replies before ai.read.
+      .sort((a, b) => a.name < b.name ? -1 : 1)
     return rpcResult(rpc, { ...cache, tools })
   }
   if (rpc.method === 'resources/templates/list') {

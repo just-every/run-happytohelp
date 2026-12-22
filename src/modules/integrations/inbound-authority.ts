@@ -11,8 +11,9 @@ import {writableConversationSql} from '../conversation-actions/merge-read'
 export const inboundAuthority=Symbol('authenticated inbound email')
 /** `grant`: the hash of the reply address this sender holds for the addressed
  * conversation (issued to exactly this sender), when the mail arrived through it.
- * `authenticated`: the ingress verified the From address. */
-export interface InboundAuthority {sender:string;receiptId:string;claimToken:string;raw:string;cc:string[];authenticated:boolean;grant?:string;mailboxId?:string;mailboxAddress?:string}
+ * `authenticated`: the ingress verified the From address.
+ * `automatic`: a machine wrote it, so it changes nothing about who waits. */
+export interface InboundAuthority {sender:string;receiptId:string;claimToken:string;raw:string;cc:string[];authenticated:boolean;grant?:string;automatic?:boolean;mailboxId?:string;mailboxAddress?:string}
 const availableAs=(alias:string)=>`${contactWritableSql(alias)} AND coalesce(json_extract(${alias}.metadata_json,'$.is_blocked'),0)!=1 AND coalesce(json_extract(${alias}.metadata_json,'$.is_deleted'),0)!=1`,available=availableAs('contacts')
 
 /** A contact's address is proven, so mail from that address is theirs, when mail
@@ -117,6 +118,15 @@ export async function openEmailConversation(env:Env,projectId:string,contactId:s
   if(prior)return prior
  }
  return env.DB.prepare(query+' ORDER BY c.updated_at DESC,c.id LIMIT 1').bind(...args).first<any>()
+}
+
+/** The contact's latest ticket we answered: what an automatic answer that names no thread
+ * answers. Any status, because it never reopens one. */
+export async function answeredEmailConversation(env:Env,projectId:string,contactId:string,mailboxId?:string|null,retryId?:string|null){
+ return env.DB.prepare(`SELECT * FROM conversations c WHERE c.project_id=?1 AND c.contact_id=?2 AND (?3 IS NULL OR c.mailbox_id=?3) AND ${writableConversationSql('c')}
+  AND EXISTS(SELECT 1 FROM messages answer WHERE answer.conversation_id=c.id AND answer.project_id=c.project_id AND answer.actor_role NOT IN ('contact','system')
+   AND NOT EXISTS(SELECT 1 FROM move_in_message_sources moved WHERE moved.message_id=answer.id))
+  ORDER BY c.id IS ?4 DESC,c.updated_at DESC,c.id LIMIT 1`).bind(projectId,contactId,mailboxId??null,retryId??null).first<any>()
 }
 
 /** CC recipients the sender may add. Workspace addresses, members and contacts that

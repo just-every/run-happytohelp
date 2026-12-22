@@ -292,23 +292,42 @@ could start an endless loop of auto-replies.
 
 Mail that a machine generated is still added to the conversation and shown to your
 team like any other message, labelled **automatic** in the dashboard (hover over the
-label to see why). But it never gets an AI reply and never triggers a notification,
+label to see why). It never reopens a Solved ticket, starts a follow-up to a Closed
+one, counts as a customer turn or shows as waiting. And it never gets an AI reply and never triggers a notification,
 either when it first arrives or when the scheduler later replays pending work.
 
 ### What counts as automatic mail
 
 A message is automatic if any of these are true:
 
-- it has one of these headers marking it as automatic: `Auto-Submitted`,
-  `Precedence`, `X-Auto-Response-Suppress`, `List-Id`, `List-Unsubscribe`,
-  `X-Autoreply` or `X-Autorespond`;
-- the sender is `mailer-daemon` or `postmaster`, or a `no-reply` or `do-not-reply`
-  address;
+- it has one of these headers: `Auto-Submitted` (other than `no`), `X-Autoreply`,
+  `X-Autorespond` or `Precedence: auto_reply`;
+- it has `X-Auto-Response-Suppress` and no list or bulk mark;
+- the sender is `mailer-daemon`;
 - the return path is empty (a null sender);
-- the subject *starts* with an autoresponder prefix such as `Automatic reply:`,
-  `Out of Office:`, `Undeliverable:` or `Delivery Status Notification`.
+- it is a standard delivery report about mail sent from here.
 
-A customer who merely uses those words in a sentence is still treated as a customer.
+### Mail that may come from a person
+
+These marks do not say that nobody is waiting: `List-Id`, `List-Unsubscribe`,
+`Precedence: bulk`, `list` or `junk`, a `no-reply`, `do-not-reply` or `postmaster`
+sender, and a subject that *starts* with a prefix such as `Automatic reply:` or
+`Out of Office:`. The mail reopens its ticket, waits and counts like any customer's.
+To avoid a loop it still gets no AI reply and no automatic customer notice, and its
+CC and Reply-To addresses are not used.
+
+An absence notice without a mark is treated as a person's mail. An agent can mark it
+with `happytohelp.conversations.no_reply_needed`, and take that back.
+
+### Answers to mail we sent
+
+- An automatic answer that names no thread joins the contact's latest answered ticket
+  instead of opening a new one. A machine's own notice, such as an alert, still opens one.
+- A delivery report (RFC 3464) counts only when it returns our Message-ID or the reply
+  address issued to the recipient. Its message starts with **Not delivered to**, the
+  address and the mail server's reason. A final failure also marks that exact mail as
+  bounced. **Not delivered yet to** means the mail server is still trying. The returned
+  copy of our mail is not stored. Any other report stays in Suspended.
 
 ### Other rules for incoming mail
 

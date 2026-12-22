@@ -77,12 +77,12 @@ export async function sendgridInboundJourney(){
   }
   assert.equal((await env.DB.prepare('SELECT count(*) n FROM messages').first()).n, 3,'unproven null-sender mail is suspended without a ticket')
 
-  // List mail is classified from the raw header block: admitted and broadcast, but no AI reply is requested.
+  // List mail is recognised from the raw header block: it waits like a person's mail, but no AI reply is requested.
   const list = await post(rawForm({ messageId: 'sendgrid-list@example.com', envelope: { to: ['support@reply.support.example.com'], from: 'bounces@news.example.com' }, from: 'News <news@example.com>', subject: 'Weekly news', dkim:'{@example.com : pass}', headers: 'List-Id: Product news\r\n <news.example.com>\r\nList-Unsubscribe: <mailto:leave@news.example.com>\r\n' }))
   assert.equal(list.status, 201)
-  assert.equal((await list.json()).automatic, true)
+  assert.equal((await list.json()).automatic, false)
   const listClaim = await env.DB.prepare("SELECT * FROM inbound_emails WHERE id='<sendgrid-list@example.com>'").first()
-  assert.equal(listClaim.automatic, 1)
+  assert.equal(listClaim.automatic, 0)
   const listEvidence = JSON.parse(listClaim.evidence_json)
   assert.deepEqual(listEvidence.reasons, ['list-id', 'list-unsubscribe'])
   assert.equal(listEvidence.envelope_from, 'bounces@news.example.com')

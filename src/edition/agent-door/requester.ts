@@ -14,9 +14,13 @@ export const seesMessages=(who:Caller)=>who.scopes.includes('happytohelp.convers
 export const requesterSql=(ticket:string)=>`(SELECT json_object('id',ct.id,'name',ct.name,'email',ct.email) FROM conversations asked
  JOIN contacts ct ON ct.id=asked.requester_id AND ct.project_id=asked.project_id WHERE asked.id=${ticket} AND ${contactWritableSql('ct')})`
 
-/** The latest customer message. An erased one never uncovers an earlier one. */
+/** Automatic mail is nobody's turn, whether the mail said so or an agent did. */
+export const humanTurn=`NOT EXISTS(SELECT 1 FROM inbound_emails ie WHERE ie.project_id=c.project_id
+  AND ie.conversation_id=c.id AND ie.automatic=1 AND (ie.message_id=m.id OR ie.local_id=m.local_id))`
+
+/** The latest message a customer wrote, never automatic mail. An erased one never uncovers an earlier one. */
 export const latestCustomerSql=`(SELECT CASE WHEN m.erased_at IS NULL THEN json_object('id',m.id,'content',m.content) END FROM messages m
- WHERE m.project_id=c.project_id AND m.conversation_id=c.id AND m.actor_role='contact' ORDER BY m.revision DESC LIMIT 1)`
+ WHERE m.project_id=c.project_id AND m.conversation_id=c.id AND m.actor_role='contact' AND ${humanTurn} ORDER BY m.revision DESC LIMIT 1)`
 
 const excerptLength=200
 /** Turn quoted articles into the words this sponsor may read, then redact and check the

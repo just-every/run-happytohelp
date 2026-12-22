@@ -61,9 +61,10 @@ export async function mailgunInboundJourney(){
   const media=await env.DB.prepare('SELECT * FROM media').first()
   assert.equal(media.filename,'note.txt')
   assert.equal(new TextDecoder().decode(await (await (await m.app.files).get(media.object_key)).arrayBuffer()),'attachment bytes')
-  // List mail is admitted and classified automatic from message-headers alone.
+  // A list mark is read from message-headers alone. A person may write through a list, so the mail waits like any other.
   const list=await (await post({id:'mg-list@example.com',from:'News <news@example.com>',sender:'bounces@news.example.com',subject:'Weekly news',headers:[['List-Id','Product news <news.example.com>'],['DKIM-Signature','v=1; d=example.com; s=k1'],['X-Mailgun-Dkim-Check-Result','Pass']],spf:'Neutral'})).json()
-  assert.equal(list.automatic,true)
+  assert.equal(list.automatic,false)
+  assert.deepEqual(JSON.parse((await env.DB.prepare('SELECT evidence_json FROM inbound_emails WHERE id=?').bind('<mg-list@example.com>').first()).evidence_json).reasons,['list-id'])
   // Mail that fails the sender check is held in Suspended, with 200 so Mailgun stops retrying, and makes no ticket.
   const before=await counts()
   const held=await post({id:'mg-forged@example.com',from:'Boss <boss@victim.example>',sender:'bounce@attacker.example',spf:'Fail',text:'Pay this invoice'})

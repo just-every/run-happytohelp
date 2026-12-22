@@ -10,15 +10,13 @@ import {livePortalContact} from '../../modules/portal/identity'
 import {realContactSql} from '../../modules/customers/no-requester'
 import {selectedTarget} from './local-credentials'
 import {actorFor,redacted} from './read'
+import {humanTurn} from './requester'
 
 // A requester edit can leave a message whose author is no longer the
 // conversation contact. Check the two privacy fences independently.
 const contactId=(column:'m.actor_id'|'c.requester_id')=>`SELECT ct.id FROM contacts ct
  WHERE ct.id=${column} AND ct.project_id=c.project_id AND ${realContactSql('ct')}
  AND ${livePortalContact()}`
-
-const humanTurn=`NOT EXISTS(SELECT 1 FROM inbound_emails ie WHERE ie.project_id=c.project_id
-  AND ie.conversation_id=c.id AND ie.automatic=1 AND (ie.message_id=m.id OR ie.local_id=m.local_id))`
 
 // Select the latest public turn BEFORE checking its author. An answer, erased
 // turn or imported message must never uncover an earlier question.
@@ -58,6 +56,15 @@ SELECT json_object('reply_state',CASE WHEN staff>inbound THEN 'answered' ELSE 'u
  'latest_reply_at',(SELECT created_at FROM turns WHERE revision=staff),
  'continuous_wait_since',(SELECT created_at FROM turns WHERE kind='inbound' AND revision>staff ORDER BY revision LIMIT 1))
  FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()})`
+
+/** The latest public turn when a machine wrote it: an absence notice, a failed delivery. */
+export const automaticMailSql=`(SELECT CASE WHEN NOT (${humanTurn}) THEN json_object('message_id',m.id,'created_at',m.created_at,'kind',(
+  SELECT CASE WHEN EXISTS(SELECT 1 FROM json_each(ie.evidence_json,'$.reasons') WHERE value='delivery-failure') THEN 'delivery_failure'
+   WHEN EXISTS(SELECT 1 FROM json_each(ie.evidence_json,'$.reasons') WHERE value='delivery-delayed') THEN 'delivery_delayed'
+   WHEN EXISTS(SELECT 1 FROM json_each(ie.evidence_json,'$.reasons') WHERE value='agent-marked') THEN 'marked_by_agent' ELSE 'automatic_reply' END
+  FROM inbound_emails ie WHERE ie.project_id=c.project_id AND ie.conversation_id=c.id AND ie.automatic=1 AND (ie.message_id=m.id OR ie.local_id=m.local_id) LIMIT 1)) END
+ FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system' AND m.erased_at IS NULL
+ ORDER BY m.revision DESC,m.id DESC LIMIT 1)`
 
 export const visibleTicketSql=`c.project_id=? AND instr(lower(c.subject),lower(?))>0
  AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}

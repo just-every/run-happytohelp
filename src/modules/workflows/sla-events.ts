@@ -1,7 +1,8 @@
 import type {Env} from '../../platform/env'
 import type {SlaEvent} from './sla-clocks'
 
-export const customerSlaMessageSql=(conversation='c')=>`EXISTS(SELECT 1 FROM messages customer_message LEFT JOIN message_authorship customer_authorship ON customer_authorship.message_id=customer_message.id WHERE customer_message.project_id=${conversation}.project_id AND customer_message.conversation_id=${conversation}.id AND customer_message.actor_role='contact' AND COALESCE(customer_authorship.source_kind,'')<>'insight')`
+/** An answer a machine sent (admission.ts) starts, reopens and completes nothing. */
+export const customerSlaMessageSql=(conversation='c')=>`EXISTS(SELECT 1 FROM messages customer_message LEFT JOIN message_authorship customer_authorship ON customer_authorship.message_id=customer_message.id WHERE customer_message.project_id=${conversation}.project_id AND customer_message.conversation_id=${conversation}.id AND customer_message.actor_role='contact' AND COALESCE(customer_authorship.source_kind,'') NOT IN ('insight','automatic-email'))`
 
 export type SlaSources={journal:SlaEvent[];messages:any[];history:any[]}
 /** The SLA evidence of many tickets in three statements. Messages and history count
@@ -10,8 +11,8 @@ export async function slaEventSources(env:Env,tickets:{project_id:string;id:stri
  const keys=JSON.stringify(tickets.map(t=>[t.project_id,t.id])),inKeys=(alias:string)=>`(${alias}.project_id,${alias}.conversation_id) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?2))`
  const firstJournal=(alias:string,column:string)=>`${alias}.${column}<=COALESCE((SELECT min(first.at) FROM workflow_events first WHERE first.project_id=${alias}.project_id AND first.conversation_id=${alias}.conversation_id AND first.at<=?1),?1)`
  const [journal,messages,history]=await Promise.all([
-  env.DB.prepare(`SELECT e.conversation_id,e.id,e.at,e.kind,e.before_json,CASE WHEN a.source_kind='insight' OR json_extract(e.after_json,'$.actor_role')='system' THEN json_set(e.after_json,'$.is_note',1) ELSE e.after_json END after_json FROM workflow_events e LEFT JOIN message_authorship a ON a.message_id=json_extract(e.after_json,'$.message_id') WHERE ${inKeys('e')} AND e.at<=?1 ORDER BY e.at,e.id`).bind(now,keys).all<SlaEvent&{conversation_id:string}>(),
-  env.DB.prepare(`SELECT m.conversation_id,m.id,m.created_at,m.actor_role FROM messages m LEFT JOIN message_authorship a ON a.message_id=m.id WHERE ${inKeys('m')} AND ${firstJournal('m','created_at')} AND m.actor_role<>'system' AND COALESCE(a.source_kind,'')<>'insight' ORDER BY m.created_at,m.revision`).bind(now,keys).all<any>(),
+  env.DB.prepare(`SELECT e.conversation_id,e.id,e.at,e.kind,e.before_json,CASE WHEN a.source_kind IN ('insight','automatic-email') OR json_extract(e.after_json,'$.actor_role')='system' THEN json_set(e.after_json,'$.is_note',1) ELSE e.after_json END after_json FROM workflow_events e LEFT JOIN message_authorship a ON a.message_id=json_extract(e.after_json,'$.message_id') WHERE ${inKeys('e')} AND e.at<=?1 ORDER BY e.at,e.id`).bind(now,keys).all<SlaEvent&{conversation_id:string}>(),
+  env.DB.prepare(`SELECT m.conversation_id,m.id,m.created_at,m.actor_role FROM messages m LEFT JOIN message_authorship a ON a.message_id=m.id WHERE ${inKeys('m')} AND ${firstJournal('m','created_at')} AND m.actor_role<>'system' AND COALESCE(a.source_kind,'') NOT IN ('insight','automatic-email') ORDER BY m.created_at,m.revision`).bind(now,keys).all<any>(),
   env.DB.prepare(`SELECT h.conversation_id,h.id,h.at,h.changes_json FROM ticket_history h WHERE ${inKeys('h')} AND ${firstJournal('h','at')} ORDER BY h.at,h.id`).bind(now,keys).all<any>()
  ])
  const sources=new Map<string,SlaSources>(tickets.map(t=>[t.id,{journal:[],messages:[],history:[]}]))

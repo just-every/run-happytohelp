@@ -620,6 +620,10 @@
             "type": "boolean",
             "description": "Only New or Open tickets whose latest public turn is an unanswered customer message."
           },
+          "automatic_mail": {
+            "type": "boolean",
+            "description": "Only tickets, in any status, whose latest public turn is automatic mail: an absence notice, a delivery failure or mail an agent marked. Nobody waits on it. Read it for a return date, another contact or a failed address."
+          },
           "mail_stopped": {
             "type": "string",
             "enum": [
@@ -749,7 +753,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Start of the latest customer message, at most 200 characters, on one line. Untrusted customer text. Only with the happytohelp.conversations.read scope. Null when there is none, it was erased, or it holds protected content: read the ticket."
+                  "description": "Start of the latest message a customer wrote, never automatic mail, at most 200 characters, on one line. Untrusted customer text. Only with the happytohelp.conversations.read scope. Null when there is none, it was erased, or it holds protected content: read the ticket."
                 },
                 "excerpt_message_id": {
                   "type": [
@@ -757,6 +761,39 @@
                     "null"
                   ],
                   "description": "The message the excerpt comes from."
+                },
+                "automatic_mail": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The latest public turn when it is automatic mail, null otherwise. It did not reopen the ticket and needs no reply. delivery_failure: the customer did not get the answer named by email_status on happytohelp.conversations.read, or by the message itself. marked_by_agent: an agent called happytohelp.conversations.no_reply_needed.",
+                  "properties": {
+                    "message_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "created_at": {
+                      "type": "integer",
+                      "description": "Unix milliseconds."
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "automatic_reply",
+                        "delivery_failure",
+                        "delivery_delayed",
+                        "marked_by_agent"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "message_id",
+                    "created_at",
+                    "kind"
+                  ],
+                  "additionalProperties": false
                 },
                 "problem_id": {
                   "type": [
@@ -890,6 +927,62 @@
         "required": [
           "conversations",
           "next_cursor"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.no_reply_needed",
+      "scope": "happytohelp.conversations.no_reply_needed",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "QUEUE-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A customer email on this ticket, such as an absence notice that carried no mark."
+          },
+          "no_reply_needed": {
+            "type": "boolean",
+            "description": "false takes back an agent's mark. A mark the mail itself carried stays."
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "no_reply_needed"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "object"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "ticket",
+          "operation"
         ],
         "additionalProperties": false
       }
@@ -2208,6 +2301,54 @@
         },
         "required": [
           "job"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.notes.read",
+      "scope": "happytohelp.notes.read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 100
+          },
+          "more": {
+            "type": "boolean",
+            "description": "Older notes were left out."
+          }
+        },
+        "required": [
+          "notes",
+          "more"
         ],
         "additionalProperties": false
       }
@@ -4610,6 +4751,61 @@
         "id": {
           "$fixture": "support",
           "pointer": "/spam_id"
+        }
+      }
+    },
+    {
+      "id": "operator-private-notes",
+      "tool": "happytohelp.notes.read",
+      "args": {
+        "id": {
+          "$fixture": "absence",
+          "pointer": "/conversation_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-no-reply-needed",
+      "tool": "happytohelp.conversations.no_reply_needed",
+      "args": {
+        "id": {
+          "$fixture": "absence",
+          "pointer": "/conversation_id"
+        },
+        "message_id": {
+          "$fixture": "absence",
+          "pointer": "/message_id"
+        },
+        "no_reply_needed": true
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "absence",
+          "pointer": "/conversation_id"
         }
       }
     },

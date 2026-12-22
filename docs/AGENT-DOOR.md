@@ -254,7 +254,8 @@ is `delivered` when all notification attempts reached receiving mail servers,
 The object counts `delivered`, `bounced` and `unconfirmed` attempts and gives
 the latest provider event time in `updatedAt` (Unix milliseconds). Acceptance
 stays in `email_status.state`. A server accepting mail says nothing about
-whether a person read it. Check a bounce before sending another message.
+whether a person read it. Check a bounce before sending another message. A [delivery report received by email](#mail-nobody-waits-on)
+gives the same `bounced` outcome with any mail provider.
 
 ## Work a queue: who wrote, their other tickets, and who takes it
 
@@ -381,6 +382,49 @@ Several replies can be waiting for the owner's first yes. The yes sends the one 
 owner read. The others close unsent with `approval_superseded_by_standing`: the
 owner's yes now covers this kind of reply. Read each ticket again and send its reply
 with a new `idempotency_key`; the old key keeps returning the closed request.
+
+## Mail nobody waits on
+
+An out-of-office or other automatic answer that says so stays on its ticket. It
+changes no status, is not in the reply queue and is not a customer turn. List with
+`{"automatic_mail":true}` to find tickets, in any status, where it is the latest
+public message. `automatic_mail.kind` says what it is:
+
+| Kind | What to do |
+| --- | --- |
+| `automatic_reply` | Read it for a return date or another contact. |
+| `delivery_failure` | The customer did not get the answer. The message names the address and the reason. Check the address before you write again. |
+| `delivery_delayed` | The mail server is still trying. Wait for the outcome. |
+| `marked_by_agent` | An agent said that nobody waits on it. |
+
+An answer that failed also has `email_status.delivery.state` `bounced` when the
+report names that exact mail.
+
+Many absence notices carry no mark. They wait like any customer's mail, because
+their words do not prove that nobody does. When you have read one, call
+`happytohelp.conversations.no_reply_needed` with the ticket `id`, its `message_id` and
+`no_reply_needed: true`. It leaves the queue and is no longer a customer turn; an
+earlier question on the ticket that nobody answered still waits. Send `false` to
+take it back. The ticket's status stays as it is, so solve it with
+`happytohelp.conversations.status` if it reopened. The customer is not told. While a
+ticket holds such mail, HappyToHelp sends it no automatic customer notices.
+
+| Refusal | Meaning |
+| --- | --- |
+| `not_an_email` | This is not a readable customer email on this ticket. |
+| `marked_by_sender` | The mail itself says that a machine wrote it. That stays. |
+| `mark_unchanged` | It already is what you asked for. |
+
+A count already sent to the Business stays sent. This exact scope is new: renew the
+grant to include it.
+
+## Read the team's private notes
+
+`note_count` says how many private notes a ticket has. `happytohelp.notes.read` with
+the ticket `id` returns the newest 100, with author and time. It has its own scope,
+which no existing grant includes: the owner decides whether an agent gets it. The
+sponsor needs access to the ticket and to notes. The notes are for teammates. Never
+quote or paraphrase one to a customer.
 
 ## Read the exact inbound turn
 

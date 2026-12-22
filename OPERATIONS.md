@@ -886,16 +886,25 @@ and erased.
 
 ## How automatic email is handled
 
-Email that a machine generated is added to the conversation transcript but is
-never answered automatically. This covers:
+Email that says a machine wrote it is added to the conversation transcript but
+is never answered automatically. This covers:
 
-- out-of-office and other autoresponder replies;
-- bounces and delivery reports;
-- mailing-list mail;
-- senders such as `no-reply` or `mailer-daemon`;
-- subjects that start with an autoresponder prefix.
+- out-of-office and other autoresponder replies that carry a standard mark;
+- bounces and delivery reports.
 
-Such a message is labelled **automatic** in the dashboard. It requests no AI
+It does not reopen a Solved ticket, start a follow-up to a Closed one, count as a
+customer turn or show as waiting. A standard delivery report about mail sent
+from here joins that ticket as **Not delivered to** the address, with the mail
+server's reason, and marks that exact message as bounced. A report that does not
+return HappyToHelp's own mail stays in Suspended.
+
+Mailing-list and bulk mail, mail from a `no-reply` address and mail whose
+subject starts with an autoresponder prefix may come from a person. It reopens
+tickets and waits for a reply like any other mail, but gets no AI reply and no
+automatic customer notice. So does an absence notice without a mark; an agent
+can say that [nobody waits on it](docs/AGENT-DOOR.md#mail-nobody-waits-on).
+
+An automatic message is labelled **automatic** in the dashboard. It requests no AI
 reply and sends no operator or contact notification, both when it first arrives
 and when the scheduler replays pending work. The classification is recorded
 before the message is added and survives recovery and redelivery. Its reasons

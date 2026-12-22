@@ -19,6 +19,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.conversations.draft` | `happytohelp.conversations.draft` | Write | standard |
 | `happytohelp.conversations.link` | `happytohelp.conversations.link` | Write | standard |
 | `happytohelp.conversations.list` | `happytohelp.conversations.list` | Read | standard, sensitive |
+| `happytohelp.conversations.no_reply_needed` | `happytohelp.conversations.no_reply_needed` | Write | standard |
 | `happytohelp.conversations.note` | `happytohelp.conversations.note` | Write | standard |
 | `happytohelp.conversations.read` | `happytohelp.conversations.read` | Read | standard, sensitive |
 | `happytohelp.conversations.reply` | `happytohelp.conversations.reply` | Write | external, sensitive |
@@ -43,6 +44,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.import.upload` | `happytohelp.import` | Write | sensitive |
 | `happytohelp.integrations.read` | `happytohelp.integrations.read` | Read | standard |
 | `happytohelp.jobs.read` | `happytohelp.jobs.read` | Read | standard |
+| `happytohelp.notes.read` | `happytohelp.notes.read` | Read | standard, sensitive |
 | `happytohelp.notices.hold` | `happytohelp.notices.hold` | Write | standard |
 | `happytohelp.notices.read` | `happytohelp.notices.read` | Read | standard |
 | `happytohelp.notices.restore` | `happytohelp.notices.restore` | Write | standard |

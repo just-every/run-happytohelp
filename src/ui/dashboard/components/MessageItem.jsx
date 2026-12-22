@@ -22,13 +22,16 @@ function MessageItem({ message, conversation, showActor = true, grouped = false,
         : null;
     const agent = !isCustomer ? message.agent : null;
     const sender = isCustomer ? contact?.display_name : (message.local_agent?.name || agent?.name);
-    // Inbound mail classified automatic (out-of-office, bounce, list) earned no AI reply
-    // and no notification; say so rather than let the silence look like a dropped reply.
+    // Inbound mail classified automatic (out-of-office, bounce) earned no AI reply and no
+    // notification, and mail with a list, bulk or no-reply mark earned no AI reply; say so
+    // rather than let the silence look like a dropped reply.
     // An email whose From address no provider authenticated (no aligned DKIM or SPF)
     // is admitted but marked, so identity-sensitive requests get a second look.
     const origin = <>
         { message.origin?.automatic && <span className="transcript-message-origin transcript-event-time"
             title={ `Automatic email: no AI reply or notification was sent${ message.origin.reasons?.length ? ` (${ message.origin.reasons.join(', ') })` : '' }` }>automatic</span> }
+        { message.origin && !message.origin.automatic && message.origin.reasons?.length > 0 && <span className="transcript-message-origin transcript-event-time"
+            title={ `A machine's mail may carry this mark too, so no AI reply was sent (${ message.origin.reasons.join(', ') }). A person may be waiting.` }>no AI reply</span> }
         { message.actor_role === 'system' && <span className="transcript-message-origin transcript-event-time"
             title="Sent automatically because your team was away. It is not emailed and earns no AI reply.">automatic</span> }
         { message.origin?.verified === false && <span className="transcript-message-origin transcript-event-time"

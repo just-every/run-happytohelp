@@ -86,7 +86,7 @@ widget activity are stored only once the contact's consent is recorded in
 | AI generations | `ai_generations` (the instructions, the generated text, and in `options_json` the operator's draft and any instructions they gave the drafting assistant), `ai_attempt_events` (provider event logs) and `ai_round_usage` (token usage only) | AI replies, suggestions and draft assist. |
 | Delegated work | `local_jobs`, `local_events`, `local_attachments` | When an operator sends a conversation to a paired computer (see [Local agent](../local-agent/README.md)). |
 | Email delivery log | `email_deliveries` (recipient, subject and delivery state; no message body) | Notification and transcript emails. |
-| Inbound email evidence | `inbound_emails.evidence_json` (envelope sender, header From, subject and a fixed set of headers; the body itself becomes a message) | Each inbound email, so HappyToHelp can tell automatic mail from mail a person sent. |
+| Inbound email evidence | `inbound_emails.evidence_json` (envelope sender, header From, subject and a fixed set of headers; the body itself becomes a message) | Each inbound email, so HappyToHelp can tell automatic mail from mail a person sent. Also whether an agent marked the message as automatic. |
 
 ### Request counters and imports
 

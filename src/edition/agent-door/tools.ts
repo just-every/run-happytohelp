@@ -16,6 +16,8 @@ import {readConversationReport} from '../../modules/reports/read'
 import {addDays,reportRange} from '../../modules/reports/calendar'
 import {mutateTicket} from '../../modules/tickets/mutate'
 import {findTag,ticketTag} from '../../modules/tickets/tags'
+import {setNoReplyNeeded} from '../../modules/conversations/no-reply-needed'
+import {privateNotes} from '../../modules/collaboration/note-read'
 import {createNote} from '../../modules/collaboration/notes'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import {savedReplies,savedReply,projectSettings,customerChannels,ownDraft,staffProject} from './support-reads'
@@ -45,7 +47,7 @@ const readOutputs:Record<string,Record<string,unknown>>={
  'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{requester}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
- 'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},
+ 'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100},more:{type:'boolean',description:'Older notes were left out.'}},
  'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:{...record,description:'public_url is the link to give a customer; null while the article is a draft or limited to some readers.'}},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:{...record,description:'Tickets started from start up to, not including, end, in the workspace time zone. Durations are milliseconds. people counts requesters. topics has one row per ticket tag, at most 100, most tickets first; a ticket counts under each of its tags and topic null holds untagged tickets. open lists the oldest 100 of these tickets not Solved or Closed; use an earlier start for older ones. aiResolution counts only tickets no person was assigned to, and an agent reply assigns its sponsor.'}},'people.read':{people:{...array,maxItems:pageSize},next_cursor:nextCursor},'teammates.list':{teammates:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:{...record,description:'inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up.'},
   links:{...record,description:'Public help center and contact form. Null when the installation has no public address.'},
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
@@ -67,8 +69,8 @@ export function happyTools(env:Env):ToolDefinition[]{
   const run=async(args:any,ctx:ToolContext)=>readable(env,ctx,await native(args,ctx))
   const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
   return withSupportReadEffects(env,{
-  name:'happytohelp.'+name,title,description:title+'. '+hint+'Reads current native project authority and redacted records.',scope:'happytohelp.'+name,readOnly:true,inputSchema:input,outputSchema:{...output(readOutputs[name]),properties:{...readOutputs[name],...optionalOutputs[name]} as any},classes:['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?['standard','sensitive']:['standard'],clauses,untrusted:true,
-  async classify(args,ctx){const record=await run(args,ctx);prepared.set(args,{person:ctx.person.id,record});return ['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?readClasses(record):[{class:'standard',facts:{measure:1}}]},
+  name:'happytohelp.'+name,title,description:title+'. '+hint+'Reads current native project authority and redacted records.',scope:'happytohelp.'+name,readOnly:true,inputSchema:input,outputSchema:{...output(readOutputs[name]),properties:{...readOutputs[name],...optionalOutputs[name]} as any},classes:['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read','notes.read'].includes(name)?['standard','sensitive']:['standard'],clauses,untrusted:true,
+  async classify(args,ctx){const record=await run(args,ctx);prepared.set(args,{person:ctx.person.id,record});return ['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read','notes.read'].includes(name)?readClasses(record):[{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){
    if(name==='context.read'){const {ticket}=await conversationRead(env,ctx,String(args.id));return {kind:'conversation',id:ticket.id}}
    const field:Record<string,string>={'conversations.read':'ticket','articles.read':'article','jobs.read':'job','operations.read':'operation'}
@@ -100,6 +102,12 @@ export function happyTools(env:Env):ToolDefinition[]{
   ...(['automatic','workflow','survey'] as const).flatMap(family=>[noticeWrite(env,'hold',family),noticeWrite(env,'restore',family)]),
   read('settings.read','Read nonsecret native workspace Settings',['IDENTITY-001'],schema({project_id:{...string,description:'Optional. The linked workspace, as project_id on a ticket from happytohelp.conversations.read. Any other is not_found.'}},[]),(a,c)=>projectSettings(env,c,a.project_id)),
   read('drafts.read','Read your native reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),(a,c)=>ownDraft(env,c,a.id)),
+  read('notes.read','Read the team\'s private notes on a ticket',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),async(a,c)=>{
+   const actor=await actorFor(env,c,'conversations.notes')
+   await projectRead(c)
+   await conversationRead(env,c,a.id,{history:false})
+   return redacted(await privateNotes(env,actor.projectId,a.id,100))
+  },'Newest first. Written for teammates only: never quote or paraphrase one to a customer. '),
   read('context.read','Read permitted customer context',['CONTEXT-001','IDENTITY-001'],schema({id:string}),async(a,c)=>({context:await contextRead(env,c,a.id),...await requesterProof(env,c,a.id)})),
   read('articles.list','Find permitted knowledge articles by title',['KNOWLEDGE-001','ACCESS-001'],schema(articleListInput,[]),(a,ctx)=>articleList(env,ctx,a)),
   read('articles.read','Read selected knowledge',['KNOWLEDGE-001','ACCESS-001'],schema({id:string}),async(a,c)=>({article:await articleRead(env,c,a.id)})),
@@ -169,6 +177,8 @@ export function happyTools(env:Env):ToolDefinition[]{
     const assignee=args.user_id===null?null:await env.DB.prepare('SELECT u.name FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=?').bind(ticket.project_id,args.user_id).first<{name:string}>()
     if(args.user_id!==null&&!assignee)throw new ToolRefusal('not_found')
     items.push(assignee?'Assign to '+assignee.name:'Remove the current assignment')
+   }else if(name==='conversations.no_reply_needed'){
+    items.push(args.no_reply_needed?'Nobody waits on message '+String(args.message_id):'Message '+String(args.message_id)+' waits for a reply again')
    }else if(name==='conversations.link'){
     if(args.problem_id===null)items.push('Remove this ticket from its problem')
     else if(args.problem_id===ticket.id)items.push('Track a problem on this ticket')
@@ -198,6 +208,11 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.spam','Close a ticket as spam and block its sender',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0}}),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,status_id:await spamStatus(env,actor.projectId)},{...authority,source:'api',[blockRequester]:true})}),' Sends the sender nothing. Their later mail is held for review. A teammate undoes it with Unblock on the contact and by reopening the ticket.'),
   mutation('conversations.assign','Assign a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},user_id:{type:['string','null']}},['id','version','user_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,agent_id:a.user_id},{...authority,source:'api'})}),' Find user_id with happytohelp.teammates.list.'),
   mutation('conversations.link','Group tickets about one problem',['CONVERSATION-003'],schema({id:string,version:{type:'integer',minimum:0},problem_id:{type:['string','null'],minLength:1,maxLength:200,description:'The ticket own id to start tracking a problem on it, the tracking ticket id to link this ticket to that problem, or null to undo either. A linked ticket must be unlinked before it moves. Internal: customers are not told and no status changes. List the group with problem_id on happytohelp.conversations.list.'}}),'conversations.manage',async(a,ctx,actor,authority)=>setTicketProblem(env,ctx,actor,a,{...authority,source:'api'})),
+  mutation('conversations.no_reply_needed','Mark a customer email as automatic, so nobody waits on it, or take that back',['CONVERSATION-001','QUEUE-001'],schema({id:string,message_id:{...string,description:'A customer email on this ticket, such as an absence notice that carried no mark.'},no_reply_needed:{type:'boolean',description:'false takes back an agent\'s mark. A mark the mail itself carried stays.'}}),'conversations.manage',async(a,_ctx,actor,authority)=>{
+   const refused=await setNoReplyNeeded(env,actor,{id:a.id,messageId:a.message_id,noReplyNeeded:a.no_reply_needed},authority)
+   if(refused)throw new ToolRefusal(refused)
+   return {ticket:{id:a.id,message_id:a.message_id,no_reply_needed:a.no_reply_needed}}
+  },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
  return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))

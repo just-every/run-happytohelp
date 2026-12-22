@@ -19,15 +19,18 @@ export async function resendReplyJourney(){
   await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:randomUUID(),RESEND_WEBHOOK_SECRET:'whsec_'+key.toString('base64'),EMAIL_FROM:sender,INBOUND_EMAIL_TOKEN:gateway})
   await native(management+'/email-settings',{method:'PUT',body:{from_name:'Support',from_address:sender,inbound_address:inbox,is_enabled:true}})
   const prefix='happytohelp.conversations.',version='2026-07-28'
+  const send=async(name,args,scopes)=>{
+   const token=await bearer(scopes)
+   return (await await app.call('/mcp',{token,headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
+    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})).data
+  }
   const rpc=async(tool,args)=>{
-   const name=prefix+tool,token=await bearer(['read','list','reply','status'].map(t=>prefix+t))
-   const {data}=await app.call('/mcp',{token,headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
-    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
+   const data=await send(prefix+tool,args,['read','list','reply','status','no_reply_needed'].map(t=>prefix+t))
    assert.ok(data.result&&!data.result.isError,tool)
    return data.result.structuredContent??data.result
   }
   const route='/api/integrations/email/'
-  const receive=(message,to=inbox,ref)=>app.ok(route+'inbound',{token:gateway,body:{from,to,subject:'Shipping enquiry',text:message,messageId:'<'+message+'@buyer.example.test>',headers:ref?{'In-Reply-To':ref}:{}}})
+  const receive=(message,to=inbox,ref,marks={})=>app.ok(route+'inbound',{token:gateway,body:{from,to,subject:'Shipping enquiry',text:message,messageId:'<'+message.replaceAll(' ','.')+'@buyer.example.test>',headers:{...(ref?{'In-Reply-To':ref}:{}),...marks}}})
   const {conversationId:id}=await receive('question')
   await app.drainJobs()
   const read=()=>rpc('read',{id})
@@ -83,5 +86,66 @@ export async function resendReplyJourney(){
   assert.deepEqual(head.messages.map(m=>m.content),['question',content,'followup'])
   assert.deepEqual(head.messages[1].email_status,outcome)
   assert.equal(sends().length,1)
+
+  // Nobody waits on a machine: its answer stays readable on the solved ticket, which stays solved.
+  const thread=[sent.body.reply_to,sent.body.headers['Message-ID']]
+  const listed=async args=>(await rpc('list',args)).conversations.find(row=>row.id===id)
+  const solve=async()=>{await rpc('status',{id,version:(await read()).ticket.ticket_version,status_id:'solved',idempotency_key:randomUUID()});return wires.length}
+  const quiet=await solve()
+  await receive('Away until Monday',...thread,{'Auto-Submitted':'auto-replied'})
+  await app.drainJobs();await app.scheduled()
+  const marked=await read(),away=marked.messages.at(-1)
+  assert.deepEqual([marked.ticket.status_category,away.content,away.customer_turn.origin],['solved','Away until Monday','automatic_email'])
+  assert.deepEqual((await listed({automatic_mail:true})).automatic_mail,{message_id:away.id,created_at:away.created_at,kind:'automatic_reply'})
+  assert.equal((await listed({})).excerpt,'followup','the excerpt stays the customer\'s own last words')
+  assert.equal(wires.length,quiet,'nothing answers a machine')
+
+  // A person writing through a list waits. So does an absence notice without a mark, until an agent says otherwise.
+  await receive('Asked through our team list',...thread,{'List-Id':'<team.buyer.example.test>',Precedence:'list'})
+  const listMail=await waiting()
+  assert.equal(listMail.excerpt,'Asked through our team list')
+  await solve()
+  await receive('I am out of the office',...thread)
+  const unmarked=(await waiting()).needs_reply_message_id
+  const mark=(message_id,no_reply_needed)=>rpc('no_reply_needed',{id,message_id,no_reply_needed,idempotency_key:randomUUID()})
+  const origin=async()=>(await read()).messages.find(row=>row.id===unmarked).customer_turn.origin,counted=await origin()
+  await mark(unmarked,true)
+  assert.equal((await waiting()).needs_reply_message_id,listMail.needs_reply_message_id,'the question before it still waits')
+  assert.equal((await listed({automatic_mail:true})).automatic_mail.kind,'marked_by_agent')
+  assert.equal(await origin(),'automatic_email')
+  await mark(unmarked,false)
+  assert.equal((await waiting()).needs_reply_message_id,unmarked)
+  assert.equal(await origin(),counted)
+  const own=await send(prefix+'no_reply_needed',{id,message_id:away.id,no_reply_needed:false,idempotency_key:randomUUID()},[prefix+'read',prefix+'no_reply_needed'])
+  assert.equal(own.result._meta['com.runeditrun/error'].code,'marked_by_sender','the mail\'s own mark stays')
+
+  // A returned answer names its own mail: the ticket says the customer never got it.
+  const conversation='/api/conversations/'+id+'/messages',at=await native(conversation)
+  const lost=await native(conversation,{body:{localId:randomUUID(),content:'It ships today.',expectedRevision:at.revision,expectedLastMessageId:at.lastMessageId,resolve:true}})
+  await app.drainJobs();await app.scheduled();await app.drainJobs()
+  const mailed=wires.findLast(wire=>wire.body.text.includes('It ships today.')).body,before=wires.length
+  const report=original=>['From: Mail Delivery System <mailer-daemon@mx.buyer.example.test>','To: '+sender,'Message-ID: <'+randomUUID()+'@mx.buyer.example.test>','Subject: Undelivered Mail',
+   'MIME-Version: 1.0','Content-Type: multipart/report; report-type=delivery-status; boundary=b','','--b','Content-Type: text/plain','','The address was not found.',
+   '--b','Content-Type: message/delivery-status','','Reporting-MTA: dns; mx.buyer.example.test','','Final-Recipient: rfc822; '+from,'Action: failed','Status: 5.1.1','Diagnostic-Code: smtp; 550 No such user','',
+   '--b','Content-Type: text/rfc822-headers','','To: '+from,'Message-ID: '+original,'','--b--',''].join('\r\n')
+  const count=async()=>(await read()).messages.length,known=await count()
+  await app.email(report('<forged@desk.example.test>'),{from:'',to:inbox,direct:true})
+  assert.equal(await count(),known,'a report that returns none of our mail is held for review')
+  await app.email(report(mailed.headers['Message-ID']),{from:'',to:inbox,direct:true})
+  await app.drainJobs();await app.scheduled()
+  const failed=await read()
+  assert.equal(failed.ticket.status_category,'solved')
+  assert.match(failed.messages.at(-1).content,/^Not delivered to customer@buyer\.example\.test: 550 No such user/)
+  assert.equal(failed.messages.find(row=>row.id===lost.message.id).email_status.delivery.state,'bounced')
+  assert.equal((await listed({automatic_mail:true})).automatic_mail.kind,'delivery_failure')
+  assert.equal(wires.length,before)
+
+  // The team's private notes need a grant of their own.
+  await native('/api/dashboard/projects/'+owner.projectId+'/conversations/'+id+'/notes',{body:{content:'Call the other number first'}})
+  const notes='happytohelp.notes.read',refused=await send(notes,{id},[prefix+'read',prefix+'note'])
+  assert.equal(refused.error.data.code,'insufficient_scope')
+  const shown=(await send(notes,{id},[notes])).result.structuredContent
+  assert.deepEqual(shown.notes.map(note=>note.content),['Call the other number first'])
+  assert.doesNotMatch(JSON.stringify(await read()),/other number/)
  }finally{await app.close()}
 }

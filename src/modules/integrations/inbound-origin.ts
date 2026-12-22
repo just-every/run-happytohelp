@@ -34,6 +34,13 @@ export async function inboundOrigin(env:Env,projectId:string,message:TranscriptM
  return row?origin(row):null
 }
 
+/** Mail that earns nothing HappyToHelp writes on its own: marked automatic, or a person's
+ * mail with a mark a machine's mail may carry too (email-classification.ts). */
+export async function isUnansweredInboundEmail(env:Env,projectId:string,message:TranscriptMessage){
+ const found=await inboundOrigin(env,projectId,message)
+ return found!==null&&(found.automatic||found.reasons.length>0)
+}
+
 /** Message effects read this on first delivery and on every scheduled replay. */
 export async function isAutomaticInboundEmail(env:Env,projectId:string,message:TranscriptMessage){
  return (await inboundOrigin(env,projectId,message))?.automatic===true

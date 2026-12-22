@@ -125,15 +125,19 @@ async function quietMailOutcomes(m,{id,path,dashboard,reply,counts}){
   app.db.prepare('INSERT INTO conversation_ai VALUES(?,?)').bind(id,'ai-'+kind),
  ])
  const generationCount=async()=>(await app.first('SELECT count(*) n FROM ai_generations WHERE project_id=?',m.projectId)).n
- const beforeMachine=await counts(),aiBefore=await generationCount()
+ const status=async()=>(await app.first('SELECT status_category FROM conversations WHERE id=?',id)).status_category
  for(const [suffix,header] of [['bounce','Return-Path: <>\r\n'],['auto','Auto-Submitted: auto-replied\r\n'],['machine','Precedence: bulk\r\n']]){
+  await ok(dashboard,{resolved:true},'PUT');await app.drainJobs()
+  const beforeMachine=await counts(),aiBefore=await generationCount()
   const raw=customerMime(m,{id:kind+'-'+suffix,headers:`In-Reply-To: <${kind}-first@customer.example>\r\n${header}`})
   await m.deliver(raw);await app.drainJobs()
   const current=await counts();assert.equal(current.tickets,beforeMachine.tickets);assert.equal(current.sends,beforeMachine.sends);assert.equal(current.attempts,beforeMachine.attempts)
   assert.equal(await generationCount(),aiBefore,kind+' '+suffix+' creates no AI generation or draft')
+  // A machine's answer leaves the solved ticket alone. A bulk mark may sit on a person's mail, so that one waits.
+  assert.equal(await status(),suffix==='machine'?'open':'solved',kind+' '+suffix+' status')
   const duplicateBefore=await counts();await m.deliver(raw,{duplicate:true});await app.drainJobs();assert.deepEqual(await counts(),duplicateBefore)
  }
- const heldBefore=await counts()
+ const heldBefore=await counts(),aiBefore=await generationCount()
  for(const [suffix,options,reason] of [['spam',{headers:'X-Spam-Score: 8\r\n'},'spam'],['failed',{failed:true},'authentication_failed']]){
   await m.deliver(customerMime(m,{id:kind+'-'+suffix,...options}));await app.drainJobs()
   const suspended=(await ok(m.base+'/suspended')).data.find(row=>row.reason===reason)

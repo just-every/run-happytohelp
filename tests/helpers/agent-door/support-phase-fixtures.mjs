@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import adoptionFixtures from './phase-fixtures.mjs'
 import {importPhaseFixture} from './import-phase-fixtures.mjs'
 
@@ -26,6 +27,16 @@ export default async function(input){
  const article=articles.find(article=>article.id===draft.id)
  const external={ticket_id:externalTicket.id,revision:externalTicket.revision,last_message_id:externalTicket.last_message_id,
   article_id:article.id,source_revision:article.source_revision}
+ // An absence notice that carried no mark, for the agent to say that nobody waits on it.
+ const db=await input.database('DB'),at=Date.now()-600_000
+ const absence={conversation_id:randomUUID(),message_id:randomUUID()},mail=randomUUID()
+ await db.prepare(`INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at)
+  VALUES(?,?,?,?,'open','open','Synthetic absence notice','normal',1,?,?,?)`).bind(absence.conversation_id,project,contact.id,contact.id,absence.message_id,at,at).run()
+ await db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+  VALUES(?,?,?,?,?,'contact','I am away until Monday.',1,?)`).bind(absence.message_id,project,absence.conversation_id,'email:'+mail,contact.id,at).run()
+ await db.prepare(`INSERT INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,message_id,created_at,automatic,evidence_json,local_id)
+  VALUES(?,?,?,'synthetic','delivered',?,?,0,'{"reasons":[]}',?)`).bind(mail,project,absence.conversation_id,absence.message_id,at,'email:'+mail).run()
+ await db.prepare('INSERT INTO api_notes(id,conversation_id,user_id,name,content,created_at) VALUES(?,?,?,?,?,?)').bind(randomUUID(),absence.conversation_id,contact.id,'Synthetic teammate','Synthetic patient record 321-54-6789 is on file.',at).run()
  const retained=await adoptionFixtures(input)
- return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,support:{project_id:project,spam_id:spam.id,spam_version:spam.ticket_version,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
+ return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,absence,support:{project_id:project,spam_id:spam.id,spam_version:spam.ticket_version,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
 }

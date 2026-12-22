@@ -120,8 +120,8 @@ Claim tokens were added by an additive migration
 
 ## Automatic mail during recovery
 
-HappyToHelp labels machine-generated mail (out-of-office replies, bounces,
-mailing-list mail and similar) as **automatic** and never answers it
+HappyToHelp labels machine-generated mail (out-of-office replies, bounces
+and similar) as **automatic** and never answers it
 automatically; see
 [How automatic email is handled](../OPERATIONS.md#how-automatic-email-is-handled). Recovery
 keeps that label stable:

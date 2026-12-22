@@ -1,10 +1,12 @@
 import {emailAddress} from './inbound-routing'
 
 /**
- * Automatic-mail classification. HappyToHelp replies on its own, so an
- * out-of-office notice, a bounce or list mail that reaches a conversation must
- * never earn an AI reply, an operator notification or an outbound email: each
- * of those would answer a machine and could start a reply loop.
+ * Automatic-mail classification. A mark that says a machine answered (`automatic`)
+ * means nobody waits: the mail stays on its ticket without reopening it. Any other
+ * reason (a list or bulk mark, a no-reply sender, the words of a subject) may sit on
+ * a person's mail, so that mail waits and counts like any other. HappyToHelp still
+ * writes nothing on its own to mail with a reason: an AI reply or a notice could
+ * answer a machine and start a reply loop.
  *
  * Every ingress keeps a bounded copy of the evidence the message carried (the
  * envelope sender, the header From, the subject and a fixed set of headers).
@@ -19,6 +21,8 @@ export type EvidenceHeader=typeof EVIDENCE_HEADERS[number]
  * or aligned SPF); the envelope sender is delivery metadata, never identity. */
 export interface EmailEvidence {mail_from?:string;reply_candidate?:string;envelope_from:string;header_from:string|null;subject:string|null;headers:Partial<Record<EvidenceHeader,string>>;sender_verified?:boolean;mailbox_baseline?:boolean;grant?:{recipient:string;token_hash:string}}
 export interface EmailClassification {automatic:boolean;reasons:string[]}
+/** SQL for a receipt whose sender earns nothing HappyToHelp writes on its own. */
+export const unansweredMailSql=(receipt:string)=>`(${receipt}.automatic=1 OR json_valid(${receipt}.evidence_json) AND json_array_length(${receipt}.evidence_json,'$.reasons')>0)`
 export type HeaderEntry={key:unknown;value:unknown}
 
 const retained=new Set<string>(EVIDENCE_HEADERS)
@@ -65,9 +69,9 @@ function senderReasons(value:string|null,reasons:Set<string>){
 
 export function classifyInboundEmail(evidence:EmailEvidence):EmailClassification{
  const reasons=new Set<string>(),header=(name:EvidenceHeader)=>evidence.headers[name]?.trim().toLowerCase()
- const autoSubmitted=header('auto-submitted'),suppress=header('x-auto-response-suppress'),autoreply=header('x-autoreply')??header('x-autorespond')
+ const autoSubmitted=header('auto-submitted'),suppress=header('x-auto-response-suppress'),autoreply=header('x-autoreply')??header('x-autorespond'),precedence=header('precedence')??''
  if(autoSubmitted!==undefined&&autoSubmitted!=='no')reasons.add('auto-submitted')
- if(/(?:^|\s)(?:bulk|list|junk|auto_reply)(?:\s|$)/.test(header('precedence')??''))reasons.add('precedence')
+ if(/(?:^|\s)(?:bulk|list|junk|auto_reply)(?:\s|$)/.test(precedence))reasons.add('precedence')
  if(suppress!==undefined&&suppress!=='none')reasons.add('x-auto-response-suppress')
  if(header('list-id')!==undefined)reasons.add('list-id')
  if(header('list-unsubscribe')!==undefined)reasons.add('list-unsubscribe')
@@ -77,7 +81,17 @@ export function classifyInboundEmail(evidence:EmailEvidence):EmailClassification
  if(evidence.subject!==null&&AUTOMATIC_SUBJECT.test(evidence.subject))reasons.add('subject')
  // A null return path (`MAIL FROM:<>`) is how delivery reports and RFC 3834 auto-replies arrive.
  if(evidence.envelope_from===''||evidence.envelope_from==='<>'||header('return-path')==='<>')reasons.add('null-sender')
- return {automatic:reasons.size>0,reasons:[...reasons]}
+ // Lists and bulk senders add X-Auto-Response-Suppress to people's mail too.
+ const list=reasons.has('list-id')||reasons.has('list-unsubscribe')||/(?:^|\s)(?:bulk|list|junk)(?:\s|$)/.test(precedence)
+ const automatic=reasons.has('auto-submitted')||reasons.has('x-autoreply')||reasons.has('null-sender')||/(?:^|\s)auto_reply(?:\s|$)/.test(precedence)
+  ||reasons.has('x-auto-response-suppress')&&!list||[evidence.envelope_from,evidence.header_from].some(value=>/(?:^|<)\s*mailer-daemon@/i.test(value??''))
+ return {automatic,reasons:[...reasons]}
+}
+/** Whether marked mail answers something, as an absence notice does, rather than being
+ * a machine's own notice (a report, an alert) that names no earlier mail. */
+export function automaticAnswer(evidence:EmailEvidence){
+ const headers=evidence.headers
+ return /^\s*auto-replied/i.test(headers['auto-submitted']??'')||/auto_reply/i.test(headers.precedence??'')||(headers['x-autoreply']??headers['x-autorespond'])!==undefined||Boolean(headers['in-reply-to']||headers.references)
 }
 
 export const MAX_EVIDENCE_JSON=4000

@@ -17,7 +17,7 @@ const anchors:Record<string,string>={
  on_hold_at:`CASE WHEN c.status_category='on_hold' THEN ${statusChanged} END`,
  solved_at:"CASE WHEN c.status_category='solved' THEN c.resolved_at END",
  assigned_at:"(SELECT max(h.at) FROM ticket_history h WHERE h.conversation_id=c.id AND json_extract(h.changes_json,'$.assigned_to.to')=c.assigned_to)",
- last_customer_reply_at:"(SELECT max(m.created_at) FROM messages m WHERE m.conversation_id=c.id AND m.actor_role='contact')",
+ last_customer_reply_at:"(SELECT max(m.created_at) FROM messages m WHERE m.conversation_id=c.id AND m.actor_role='contact' AND NOT EXISTS(SELECT 1 FROM message_authorship a WHERE a.message_id=m.id AND a.source_kind='automatic-email'))",
  last_operator_reply_at:"(SELECT max(m.created_at) FROM messages m WHERE m.conversation_id=c.id AND m.actor_role NOT IN ('contact','system'))",
 }
 /** Rules are served least recently first, one per workspace before any workspace's

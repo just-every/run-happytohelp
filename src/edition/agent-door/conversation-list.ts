@@ -40,9 +40,9 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
  const moved=moved_in?`,${movedInTurnSql} moved_in_json`:''
- const source=`FROM conversations c WHERE ${visibleTicketSql}
+ const source=`FROM conversations c${needs_reply?' INDEXED BY ticket_status_queue':''} WHERE ${visibleTicketSql}
   AND (? IS NULL OR 'projects/'||c.project_id||'/conversations/'||c.id IN (SELECT value FROM json_each(?)))
-  ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
+  ${needs_reply?"AND c.status_category IN ('new','open') AND c.resolved_at IS NULL AND needs_reply_message_id IS NOT NULL":''}
   ${automatic_mail?`AND ${automaticMailSql} IS NOT NULL`:''}
   ${moved_in?'AND moved_in_json IS NOT NULL':''}
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}

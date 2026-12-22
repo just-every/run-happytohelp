@@ -37,6 +37,12 @@ test('while a business still answers in Zendesk its agent sees who waits there t
   const held=await f.ticket(solved);assert.equal((await call('conversations.status',{id:held.id,status_id:'pending',version:held.ticket_version})).refused,undefined)
   desk.sets(solved,'solved');await pulled();const kept=await f.ticket(solved);assert.deepEqual([kept.status,kept.other_desk.status],['pending','solved']);assert.match(kept.other_desk.status_note,/changed here/)
   desk.writes(solved,bob,'Hello?');await pulled();assert.equal((await waiting())[solved],'Hello?')
+  // More news than one batch holds: the replies are imported first and the statuses after them, and the held ticket still opens.
+  const long=desk.opens(dan,'Long thread','One');await pulled()
+  const holding=await f.ticket(solved);assert.equal((await call('conversations.status',{id:holding.id,status_id:'pending',version:holding.ticket_version})).refused,undefined)
+  desk.writes(solved,bob,'Are you there?');for(let i=0;i<200;i++)desk.writes(long,dan,'Again '+i)
+  await pulled();assert.deepEqual([(await f.ticket(solved)).status,(await waiting())[solved]],['open','Are you there?'])
+  desk.sets(long,'solved');await pulled()
   // Finished for good here, and the customer writes there: still somebody who waits.
   const done=await f.ticket(old);assert.equal((await call('conversations.status',{id:done.id,status_id:'closed',version:done.ticket_version})).refused,undefined)
   assert.equal((await waiting())[old],undefined);desk.writes(old,ann,'It still leaks');await pulled();assert.equal((await waiting())[old],'It still leaks')

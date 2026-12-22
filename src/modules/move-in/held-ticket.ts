@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import type {SourceRecord} from '../import-kit/src/types'
 import {nativeId,sourceRecord} from './readers/common'
 import {recordKey,type SourceClaim} from './types'
-import {TICKET_STATUS,ticketStatusRecord} from './ticket-status'
+import {TICKET_STATUS,customerAt,ticketStatusRecord} from './ticket-status'
 
 /** A Zendesk ticket that changed after an earlier import brought it in keeps its conversation. Its news are the
  * comments that conversation does not carry yet, oldest first, each a reply of its own, and its status. */
@@ -15,7 +15,7 @@ export async function ticketNews(db:D1Database,project:string,tickets:{id:string
  const states=await heldStates(db,project,tickets.map(({id})=>id))
  return new Map(tickets.map(({id,ticket}):[string,TicketNews]=>[id,{
   replies:comments.get(id)!.filter(comment=>!present.has(target(id,comment))).sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||Number(a.id)-Number(b.id)).map(comment=>({...comment,ticket_id:ticket.id})),
-  status:ticketStatusRecord(ticket.id,ticket.status,ticket.updated_at),source_state:states.get(id)??null}]))
+  status:ticketStatusRecord(ticket.id,ticket.status,ticket.updated_at,customerAt(ticket)),source_state:states.get(id)??null}]))
 }
 /** The last known Zendesk status of each of these tickets that an import holds here. */
 export async function heldStates(db:D1Database,project:string,ids:string[]){
@@ -48,7 +48,7 @@ export async function readHeldTickets(env:Env,project:string,records:SourceRecor
  }
  for(const record of last.values()){
   const comment=record.payload as any
-  if(roles.get(String(comment.author_id))==='end-user')result.push(from(record,TICKET_STATUS,ticketStatusRecord(comment.ticket_id,'open',comment.created_at)))
+  if(roles.get(String(comment.author_id))==='end-user')result.push(from(record,TICKET_STATUS,ticketStatusRecord(comment.ticket_id,'open',comment.created_at,comment.created_at)))
  }
  return result
 }

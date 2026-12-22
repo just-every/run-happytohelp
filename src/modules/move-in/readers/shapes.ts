@@ -53,7 +53,7 @@ export const recordShapes:Record<string,Shape>={
  // comment ID and attached to that ticket's conversation through ticket_id.
  'zendesk/ticket_comment':record({...comment.fields,ticket_id:id,html_body:nullable(string),audit_id:nullable(id)},['id','author_id','ticket_id','public','created_at']),
  // What the status of a ticket an earlier import holds became. The importer derives it: Zendesk gives a status no ID.
- 'zendesk/ticket_status':record({id,ticket_id:id,status:oneOf('new','open','pending','hold','solved','closed','deleted','unavailable'),updated_at:{type:'iso'}},['id','ticket_id','status','updated_at']),
+ 'zendesk/ticket_status':record({id,ticket_id:id,status:oneOf('new','open','pending','hold','solved','closed','deleted','unavailable'),updated_at:{type:'iso'},customer_at:{type:'iso'}},['id','ticket_id','status','updated_at']),
  'zendesk/macro':record({...common('iso'),active:boolean,title:string,restriction:nullable(opaque),actions:array({type:'action'})}),
  'zendesk/category':record({...common('iso'),name:string,description:nullable(string),position:integer,locale:string,source_locale:string}),
  'zendesk/section':record({...common('iso'),name:string,description:nullable(string),position:integer,locale:string,source_locale:string,category_id:id,parent_section_id:nullable(id),user_segment_id:nullable(id)}),

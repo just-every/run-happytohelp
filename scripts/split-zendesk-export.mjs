@@ -21,7 +21,10 @@ const byId=(a,b)=>Number(a.id)-Number(b.id)||String(a.id).localeCompare(String(b
 
 /** What a ticket's status became, for a ticket the earlier export brought in. Zendesk gives a status no id, so
  * this makes the one the importer makes: the same status at the same moment is the same record. */
-const statusOf=({id,status,updated_at})=>({id:Number.parseInt(createHash('sha256').update(JSON.stringify([String(id),status,updated_at])).digest('hex').slice(0,13),16)+1,ticket_id:id,status,updated_at})
+const statusOf=({id,status,updated_at,requester_id,comments})=>{
+ const asked=comments.filter(comment=>comment.public!==false&&String(comment.author_id)===String(requester_id)).map(comment=>String(comment.created_at)).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1)
+ return {id:Number.parseInt(createHash('sha256').update(JSON.stringify([String(id),status,updated_at])).digest('hex').slice(0,13),16)+1,ticket_id:id,status,updated_at,...(asked?{customer_at:asked}:{})}
+}
 
 /** Every record in a folder, as exported: Admin Center NDJSON and API list pages. */
 export async function readExport(folder){

@@ -9,19 +9,24 @@ import {sourceCategory} from './ticket-state'
 /** What a ticket's own status became in Zendesk, for a ticket an earlier import holds. It owns no
  * table row: the import journal keeps what was there before, so undo can put it back. */
 export const TICKET_STATUS='ticket_status'
-/** Zendesk gives a status no ID. The same status at the same moment is the same record, however often it is read. */
-export function ticketStatusRecord(ticketId:number|string,status:string,updatedAt:string){
- return {id:Number.parseInt(sha256(JSON.stringify([String(ticketId),status,updatedAt])).slice(0,13),16)+1,ticket_id:ticketId,status,updated_at:updatedAt}
+/** Zendesk gives a status no ID. The same status at the same moment is the same record, however often it is read.
+ * customerAt is when its customer last wrote, so that a file or batch without that message still says so. */
+export function ticketStatusRecord(ticketId:number|string,status:string,updatedAt:string,customerAt?:string){
+ return {id:Number.parseInt(sha256(JSON.stringify([String(ticketId),status,updatedAt])).slice(0,13),16)+1,ticket_id:ticketId,status,updated_at:updatedAt,...(customerAt?{customer_at:customerAt}:{})}
 }
+/** The requester's latest public message on a whole ticket. */
+export const customerAt=(ticket:{requester_id?:unknown;comments?:any[]})=>(ticket.comments??[]).filter(comment=>comment?.public!==false&&String(comment?.author_id)===String(ticket.requester_id))
+ .map(comment=>String(comment.created_at)).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1)
 
 interface Held {status_id:string;status_category:string;resolved_at:number|null;updated_at:number;source_state:string}
-interface Status {conversation:string;status:string;at:number;before?:Held;after?:Held}
-interface Row {conversation:string;status_id:string;status_category:string;resolved_at:number|null;updated_at:number;source_state:string;newest:number|null;origin:string|null}
+interface Status {conversation:string;status:string;at:number;asked?:number;before?:Held;after?:Held}
+interface Row {conversation:string;status_id:string;status_category:string;resolved_at:number|null;updated_at:number;source_state:string;newest:number|null;decided:number|null;origin:string|null}
 
 /** Settle each status against the ticket as it stands. Where nobody has changed the ticket's status here since
  * the last import, it follows Zendesk. Where somebody has, theirs stays and only the recorded Zendesk status
- * moves, unless the customer has written again and Zendesk opened the ticket for it, as mail here would. A
- * ticket closed here is final. A status older than what is already here, or for a ticket that is not, does nothing. */
+ * moves, unless the customer has written again and Zendesk opened the ticket for it, as mail here would: the
+ * message is in this file, or the status says it is newer than the status somebody chose here, because one pull
+ * brings messages and statuses in separate batches. A ticket closed here is final. A status older than what is already here, or for a ticket that is not, does nothing. */
 export async function settleStatuses(env:Env,run:Run,records:SourceBundle['records'],prepared:PreparedMapping,claims:Map<string,string>){
  const wanted=records.filter(record=>record.kind===TICKET_STATUS&&!prepared.rejections.has(recordKey(record))).flatMap(record=>{
   const effect=prepared.effects.get(recordKey(record))?.[0];return effect?[{key:recordKey(record),id:effect.targetId,record,source:(effect.value as unknown as NativeValue).source as unknown as Status}]:[]})
@@ -32,6 +37,7 @@ export async function settleStatuses(env:Env,run:Run,records:SourceBundle['recor
   return message?.actor_role==='contact'?[String(message.conversation_id)]:[]}))
  const rows=new Map((await env.DB.prepare(`SELECT json_extract(w.value,'$.key') key,c.id conversation,c.status_id,c.status_category,c.resolved_at,c.updated_at,desk.source_state,
   (SELECT max(m.created_at) FROM messages m WHERE m.project_id=?1 AND m.conversation_id=c.id AND EXISTS(SELECT 1 FROM move_in_message_sources s WHERE s.message_id=m.id)) newest,
+  (SELECT max(h.at) FROM ticket_history h WHERE h.project_id=?1 AND h.conversation_id=c.id AND h.actor_type<>'system' AND json_extract(h.changes_json,'$.status_category.from') IS NOT json_extract(h.changes_json,'$.status_category.to')) decided,
   (SELECT source_json FROM move_in_origins o WHERE o.project_id=?1 AND o.target_kind='status' AND o.target_id=json_extract(w.value,'$.id')) origin
   FROM json_each(?2) w CROSS JOIN conversations c ON c.id=json_extract(w.value,'$.conversation') AND c.project_id=?1 CROSS JOIN move_in_conversations desk ON desk.conversation_id=c.id AND desk.project_id=?1`)
   .bind(run.project_id,JSON.stringify(wanted.map(({key,id,source})=>({key,id,conversation:source.conversation})))).all<Row&{key:string}>()).results.map(row=>[row.key,row]))
@@ -44,7 +50,7 @@ export async function settleStatuses(env:Env,run:Run,records:SourceBundle['recor
   if(row.newest!==null&&source.at<row.newest){nothing('status_older_than_ticket');continue}
   const {status_id,status_category,resolved_at,updated_at,source_state}=row,before={status_id,status_category,resolved_at,updated_at,source_state}
   const there=sourceCategory(run.vendor,source.status),untouched=sourceCategory(run.vendor,source_state)===status_category
-  const reopened=wrote.has(source.conversation)&&(there==='new'||there==='open')
+  const reopened=(wrote.has(source.conversation)||row.decided!==null&&source.asked!==undefined&&source.asked>row.decided)&&(there==='new'||there==='open')
   const moves=there!==undefined&&there!==status_category&&status_category!=='closed'&&(untouched||reopened)
   Object.assign((effect.value as unknown as NativeValue).source,{before,...(moves?{after:{status_id:there,status_category:there,resolved_at:there==='solved'||there==='closed'?source.at:null,updated_at:Math.max(updated_at,source.at),source_state:source.status}}:{})})
  }

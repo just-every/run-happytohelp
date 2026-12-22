@@ -39,8 +39,6 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN EXISTS(${projectJobs}) THEN 1
  WHEN EXISTS(SELECT 1 FROM customer_turns WHERE next_at<=${now}) THEN 1
  WHEN EXISTS(SELECT 1 FROM operator_notifications WHERE state='pending') THEN 1
- WHEN EXISTS(SELECT 1 FROM operator_notification_activity a JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
-   WHERE a.batch_id IS NULL AND c.updated_at<=${now}-60000 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>${now}-60000) AND ${activityReadySql(now)}) THEN 1
  WHEN EXISTS(SELECT 1 FROM notification_inbox WHERE state='sending' OR state='pending' OR (?8 AND state='awaiting_provider')) THEN 1
  WHEN EXISTS(${reportDueSql(now)}) THEN 1
  WHEN EXISTS(SELECT 1 FROM (
@@ -79,14 +77,22 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN EXISTS(${teammateNoticeDueSql('slack',now)}) THEN 1
  WHEN EXISTS(${teammateNoticeDueSql('teams',now)}) THEN 1
  ${maintenance}
- ELSE 0 END) AS work, EXISTS(SELECT 1 FROM abuse_counters WHERE ${expiredCounterSql(now)}) AS counters`
+ ELSE 0 END) AS work, EXISTS(SELECT 1 FROM abuse_counters WHERE ${expiredCounterSql(now)}) AS counters,
+ EXISTS(SELECT 1 FROM operator_notification_activity WHERE batch_id IS NULL) AS unbatched`
 const queries=maintenanceDueSql(now).map(minuteWork)
+
+// Whether unread mail may go yet is its own statement: inside the discovery query it would pass
+// D1's limit of 100 tables. It runs only when nothing else is due and a message is not yet grouped.
+const unreadDueSql=`SELECT 1 FROM operator_notification_activity a JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
+ WHERE a.batch_id IS NULL AND c.updated_at<=?1-60000 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>?1-60000) AND ${activityReadySql('?1')} LIMIT 1`
 
 export async function scheduledWork(env:Env,at:number,workflowAt:number,minute:number){
  // With external SES enabled, only listing the bucket can tell us if it has new objects.
  const ses=Boolean(legacyMailS3Config(env))
- return (await env.DB.prepare(queries[minute%queries.length]!).bind(
+ const due=(await env.DB.prepare(queries[minute%queries.length]!).bind(
   ...workflowDueBindings(workflowAt),at,new Date(at-240000).toISOString(),
   Number(emailConfigured(env)),Number(rerMail(env)),Number(ses),Number(surveySigningConfigured(env)),
- ).first<{work:0|1|'all'|'time';counters:number}>())!
+ ).first<{work:0|1|'all'|'time';counters:number;unbatched:number}>())!
+ if(!due.work&&due.unbatched&&await env.DB.prepare(unreadDueSql).bind(at).first())due.work=1
+ return due
 }

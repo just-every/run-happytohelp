@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "b3d267e364d99c2327d4497d7a2af5701543162f2b1c1aa39bc15f67040f981c",
+      "sha256": "9cb3876b6b85e18bdb1ce51d95021c5b13ddae49bd37bbc55964301b0afa7ac1",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "d5312cee4c21895b8beff55dcc484fa06fad7d7f1aa557dc1debe1f309bd3d75",
+      "sha256": "119cdf74f1aaa9221cc7a727004dc5a7fa2a331b5f650c0280d6f33d48cb1810",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -3081,7 +3081,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "189ab3bfbb74ccbde94449d1124e874a2d6d4a3b8a3fe03190278599a654da3c",
+      "sha256": "28b025a66357e818c7f79606dddcbb93fa23db395b9ac9d1402510359c98a9c2",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3169,11 +3169,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fe046489c44be385bc2bf0571ae1d0061d392d085e6ee7cc7009a67478dc8af4",
+      "sha256": "029ddc4babe4a529dc244df4ea5ff93c51778c7ff736a39deca79afe01c2d6a3",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "64de6615c7cfa9f893cf533f68f340daf24f60672c3a1ae3b70740005798e553",
+      "sha256": "323ad7565c674ddde497299341369f906fe40c632b3d747ba847a0d23884e5bc",
       "executable": false
     },
     "rer-project.json": {
@@ -4541,7 +4541,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "cedaaf0fab829dcaa4c4cf5ec6582af9e665ee306abddf88c37ff0dfbb4134e0",
+      "sha256": "1aa9888efd13b955de1fc5e7302252bc223e2ded59e8bb853073912db0eb33c3",
       "executable": false
     },
     "size-check.json": {
@@ -4729,7 +4729,7 @@
       "executable": false
     },
     "src/edition/agent-door/conversation-list.ts": {
-      "sha256": "d3712857421cb5cf1d8f8bfa9cd09a7417fa92c9aa6d2a72d57c7dfee6e5c60a",
+      "sha256": "0afa79b5eafeb8b55e75c4f7d01785b55dc1b255009220ae9de9603d4e2a4660",
       "executable": false
     },
     "src/edition/agent-door/conversation-schema.ts": {

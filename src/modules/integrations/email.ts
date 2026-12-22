@@ -22,6 +22,7 @@ import {mailboxForDelivery} from './mailboxes/store'
 import {legacyWorkflowFetch,legacyWorkflowNotice} from './legacy-workflow-mail'
 import {claimDelegatedDelivery,delegatedNoticeMail,type DelegatedNoticeMail} from './delegated-notice-mail'
 import {businessReplyMail,type BusinessReplyMail} from './business-reply-mail'
+import {hasNoticeRoom} from './notice-room'
 
 /** `headers` are extra message headers (loop suppression on notifications); like every
  * other field they are part of the delivery identity. */
@@ -119,7 +120,7 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
      await updateDelivery(env,input.idempotencyKey,'failed','Requester unavailable or email notices disabled')
      return {id:null,state:'failed'}
     }
-    try{await enforceRateLimit(env,'outboundNoticesPerProjectMinute',input.projectId)}
+    try{if(!hasNoticeRoom(env,first[1]))await enforceRateLimit(env,'outboundNoticesPerProjectMinute',input.projectId)}
     catch(error){
      if(!(error instanceof RateLimitExceeded))throw error
      await updateDelivery(env,input.idempotencyKey,'failed','Outbound notice rate limit reached; this notice was not sent. No automatic retry.')

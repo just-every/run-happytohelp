@@ -13,14 +13,14 @@ type NativeRun=(args:Record<string,unknown>,ctx:ToolContext,bind:BindNative)=>Re
 const refused=():never=>{throw new ToolRefusal('effect_evidence_unavailable')}
 
 /**
- * The /2 adapter for a customer reply or a public article. Each call is one
+ * The /2 adapter for a customer reply, a started conversation or a public article. Each call is one
  * business-tool plan whose delivery is classed customer-send. The commit that
  * makes the message or the page carries the receiver fence, the owner's live
  * grant and either that owner's approval of this exact plan or his standing
  * approval of the kind.
  */
 export function customerEffects(env:Env,name:string,scope:string,access:(ctx:ToolContext)=>Promise<Actor>,
- delivery:(actor:Actor,args:Record<string,unknown>)=>CustomerDelivery|undefined,run:NativeRun):EffectPolicy{
+ delivery:(actor:Actor,args:Record<string,unknown>)=>CustomerDelivery|undefined,run:NativeRun,subject:(args:Record<string,unknown>)=>string|null):EffectPolicy{
  const surface=customerSurface(name)
  if(!surface)throw new Error('No customer surface for '+name)
  return {
@@ -38,7 +38,7 @@ export function customerEffects(env:Env,name:string,scope:string,access:(ctx:Too
     evidence:planned.evidence}
   },
   async execute(args,ctx,fence){
-   const grant=await captureGrant(env,ctx,name,String(args.id))
+   const grant=await captureGrant(env,ctx,name,subject(args)??'')
    const live=await grantGuard(env,grant,fence.fingerprint,fence.standing)
    return run(args,ctx,authority=>{
     authority[nativeAgentAuthority].assertions=[{sql:fence.sql,params:fence.values},{sql:`EXISTS(${live.sql})`,params:live.params}]

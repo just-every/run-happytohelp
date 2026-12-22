@@ -1,5 +1,6 @@
 import {scheduleAudienceSql,reviewAudience,audienceChanged} from '../integrations/notification-publication'
 import {ticketScopeSql} from '../access/ticket-scope'
+import {doNotWriteAtSql} from '../customers/do-not-write'
 import type {Actor,Env} from '../../platform/env'
 import {syncSlaTickets} from './sla'
 import {memberAccess} from '../access/gate'
@@ -14,6 +15,10 @@ import {liveScheduleTicketSql,wakeDueSnoozes} from './schedules-snoozes'
 import {openRerMailHold,rerMailHoldOpen,rerMailHeld} from '../integrations/rer-mail-hold'
 import {scheduledMailHeld,scheduledMailFailed,scheduledMailUncertain,scheduledMailOutcome} from './schedule-mail'
 const liveScheduleSql=`EXISTS(SELECT 1 FROM workflow_schedules ws JOIN memberships wm ON wm.project_id=ws.project_id AND wm.user_id=ws.sender_id WHERE ws.id=? AND ws.conversation_id=c.id AND ws.state='sending' AND ws.expected_revision=c.revision AND ws.expected_last_message_id IS c.last_message_id AND ws.expected_assignee IS c.assigned_to AND ws.expected_group_id IS c.group_id AND ${ticketScopeSql('wm.user_id','c','c.group_id',false)} AND wm.role=ws.sender_role AND (SELECT role_key FROM member_roles WHERE project_id=wm.project_id AND user_id=wm.user_id) IS ws.sender_role_key AND (SELECT pr.updated_at FROM member_roles mr JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=wm.project_id AND mr.user_id=wm.user_id) IS ws.sender_role_updated_at AND EXISTS(SELECT 1 FROM memberships owner WHERE owner.project_id=ws.project_id AND owner.user_id=ws.owner_id))`
+// A reply scheduled after the mark is a deliberate answer. One scheduled before it is not sent.
+const askedSince='The requester has since asked not to be written to'
+const askedSinceSql=`EXISTS(SELECT 1 FROM conversations asked JOIN contacts ct ON ct.id=asked.contact_id AND ct.project_id=asked.project_id
+ WHERE asked.id=ws.conversation_id AND asked.project_id=ws.project_id AND ${doNotWriteAtSql('ct')}>ws.created_at)`
 async function settle(env:Env,id:string,state:string,reason:string|null,now:number,messageId?:string,pendingVersion?:number){await env.DB.prepare(`UPDATE workflow_schedules SET state=?,reason=?,message_id=coalesce(?,message_id),updated_at=?,version=version+1 WHERE id=? AND ${pendingVersion===undefined?"state IN ('pending','sending')":"state='pending' AND version=?"}`).bind(state,reason,messageId??null,now,id,...(pendingVersion===undefined?[]:[pendingVersion])).run()}
 /** The sending claim precedes message admission and mail. A lost process never
  * repeats the attempt; a committed message or provider record can be reconciled. */
@@ -30,6 +35,7 @@ async function sendScheduledReply(env:Env,row:any,now:number,refresh:Set<string>
   const checkAudience=()=>env.DB.prepare(`SELECT 1 FROM workflow_schedules ws WHERE ws.id=? AND ${scheduleAudienceSql}`).bind(row.id).first()
   const refusal=audienceChanged+'. '+reviewAudience
   if(!await checkAudience()){await settle(env,row.id,'cancelled',refusal,now,undefined,row.version);return}
+  if(await env.DB.prepare(`SELECT 1 FROM workflow_schedules ws WHERE ws.id=? AND ${askedSinceSql}`).bind(row.id).first()){await settle(env,row.id,'cancelled',askedSince,now,undefined,row.version);return}
   // Set this before awaiting the claim: even a failed response can conceal a
   // committed sending claim, which must never be admitted again automatically.
   attempted=true
@@ -40,7 +46,7 @@ async function sendScheduledReply(env:Env,row:any,now:number,refresh:Set<string>
   // already deep ticket/knowledge predicate. Cancellation removes the live
   // sending authority required by the immediately following message INSERT.
   const cancelDrift=env.DB.prepare(`UPDATE workflow_schedules AS ws SET state='cancelled',reason=?,updated_at=?,version=version+1
-   WHERE ws.id=? AND ws.state='sending' AND NOT ${scheduleAudienceSql}`).bind(refusal,now,row.id)
+   WHERE ws.id=? AND ws.state='sending' AND (NOT ${scheduleAudienceSql} OR ${askedSinceSql})`).bind(refusal,now,row.id)
   const result=await admitMessage(env,{projectId:row.project_id,conversationId:row.conversation_id,actor,localId:`schedule:${row.id}`,content:row.body,expectedRevision:row.expected_revision,expectedLastMessageId:row.expected_last_message_id,[scheduledAdmission]:{cancelDrift,sql:liveScheduleSql,params:[row.id]}})
   if(!result.accepted){await settle(env,row.id,'cancelled',result.reason??'Message admission refused',now);return}
   messageId=String(result.message!.id)

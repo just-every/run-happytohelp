@@ -1,3 +1,4 @@
+import {messageToolsSql} from '../../platform/agent-message-tools'
 import {realContactSql} from '../customers/no-requester'
 import {livePortalContact} from '../portal/identity'
 import {contactAvailableSql} from './contact-privacy'
@@ -34,7 +35,7 @@ export const originalRequesterSql=`CASE WHEN ${contactAvailableSql()}
 export const ticketContactRefSql=(ticket:string,project:string,contact:string)=>contactRef(ticket,project,`o.contact_id=${contact}`)
 
 export const sponsoredOperationSql=`op.id=a.source_id AND op.project_id=a.project_id
- AND op.target_type='conversation' AND op.target_id=m.conversation_id AND op.tool='happytohelp.conversations.reply'
+ AND op.target_type='conversation' AND op.target_id=m.conversation_id AND op.tool IN ${messageToolsSql}
  AND json_extract(op.result_json,'$.message_id')=m.id`
 
 // m is a public message selected under existing ticket authority. The

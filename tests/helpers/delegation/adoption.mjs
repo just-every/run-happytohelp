@@ -11,7 +11,7 @@ export const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0
 async function draftRuntime(){
  const app=await startApp({captureQueue:true}),db=app.db,bucket=await app.files
  const request=async(path,body,token,headers={},method=body===undefined?'GET':'POST')=>{const response=await app.request(path,{body,token,headers,method});return {status:response.status,body:await response.json()}}
- const fixture=async({count=1,verified=true,mode='resolve',legacyOnly=false,followUpMode,replyMode,reportStatus=200}={})=>{
+ const fixture=async({count=1,verified=true,mode='resolve',legacyOnly=false,followUpMode,replyMode,doNotWrite,reportStatus=200}={})=>{
   const projectId=randomUUID(),userId=randomUUID(),conversationId=randomUUID(),contactId=randomUUID(),token=randomUUID()
   await db.batch([
    db.prepare('INSERT INTO projects(id,name,widget_key,allowed_origin,created_at) VALUES(?,?,?,?,1)').bind(projectId,'Draft test',randomUUID(),'http://localhost'),
@@ -21,6 +21,7 @@ async function draftRuntime(){
    db.prepare('INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at) VALUES(?,?,?,1,1)').bind(conversationId,projectId,contactId),
    db.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(sha(token),userId,projectId,'owner',Date.now()+3600000),db.prepare("INSERT INTO session_factors VALUES(?,?,'password',?)").bind(sha(token),userId,Date.now()),
   ])
+  if(doNotWrite)await db.prepare("UPDATE contacts SET metadata_json=json_set(coalesce(metadata_json,'{}'),'$.do_not_write',json('{\"at\":1}')) WHERE id=?").bind(contactId).run()
   const post=async(path,body,auth=token)=>{const response=await request(path,body,auth);assert.equal(response.status,200,JSON.stringify(response.body));return response.body.data}
   const pairing=await post(`/api/projects/${projectId}/local-agents/pairings`,{}),paired=await post('/api/local-agents/pair',{code:pairing.code,name:'Native draft fixture',provider:'codex',capabilities:[]})
   const base=`/api/projects/${projectId}/conversations/${conversationId}/delegations`
@@ -175,6 +176,10 @@ export async function adoptionJourney(){
   const l=await fixture({mode:'resolve_reply',legacyOnly:true})
   assert.equal((await one("SELECT status FROM local_receipts WHERE job_id=? AND proposal_id='legacy'",l.jobId)).status,'sent')
   const delivered=await l.media();assert.equal(delivered.length,1);assert.equal(delivered[0].uploaded_by,l.userId);assert.equal((await l.messages()).length,1);assert.deepEqual(await bytes(delivered[0].object_key),png)
+
+  // A person who asked not to be written to gets no automatic answer: it is held for the operator.
+  const alone=await fixture({mode:'resolve_reply',legacyOnly:true,doNotWrite:true})
+  assert.deepEqual(await alone.messages(),[]);assert.equal((await one('SELECT delivery_state FROM local_jobs WHERE id=?',alone.jobId)).delivery_state,'held_for_operator')
 
   // In draft (and off) the verified Resolve & reply is held for its operator: nothing reaches the customer, also not
   // after a switch back to auto and the scheduled recovery; the operator adopts it and an ordinary Send admits it once.

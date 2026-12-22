@@ -1,5 +1,6 @@
 import {HTTPException} from 'hono/http-exception'
 import {auditStatement} from '../audit/record'
+import {doNotWriteSql} from '../customers/do-not-write'
 import type {Env} from '../../platform/env'
 import {cronRoom} from '../../platform/cron-budget'
 import {decryptToken} from '../integrations/secrets'
@@ -13,7 +14,7 @@ import {surveyCopy} from './survey-html'
 /** Scheduled discovery names the resolutions it walked; a targeted call names its conversation. */
 type Filter={projectId?:string;conversationId?:string;resolutionIds?:string[]}
 const native=`EXISTS(SELECT 1 FROM support_channel_threads st JOIN support_channel_connections sc ON sc.id=st.connection_id AND sc.project_id=st.project_id WHERE st.conversation_id=c.id AND st.project_id=c.project_id AND st.contact_id=ct.id AND sc.provider=c.channel)
- AND c.channel IN ('sms','whatsapp','instagram','messenger')
+ AND c.channel IN ('sms','whatsapp','instagram','messenger') AND NOT ${doNotWriteSql('ct')}
  AND NOT EXISTS(SELECT 1 FROM move_in_conversations m WHERE m.conversation_id=c.id)
  AND NOT EXISTS(SELECT 1 FROM reporting_legacy_conversations l WHERE l.conversation_id=c.id)
  AND NOT EXISTS(SELECT 1 FROM legacy_import_rows l WHERE l.target_table='conversations' AND l.target_key=c.id)

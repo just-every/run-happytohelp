@@ -40,6 +40,7 @@ try{
    ...(id==='read'?{}:{target:{kind:'conversation',id:{$fixture:'switchOn',pointer:'/conversation_id'}}}),
    expect:[{class:'standard',facts:{measure:1}},...(id==='read'?[{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[])]}))]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
+ for(const [name,file] of [['EMAIL_API_KEY','mail-key'],['EMAIL_FROM','mail-from']])journey.verification.owner.bindings[name]={module:`tests/helpers/agent-door/${file}-binding.mjs`}
  journey.verification.fixtures={module:'tests/helpers/agent-door/draft-phase-fixtures.mjs'}
  journey.verification.journey='tests/helpers/agent-door/native-journey.mjs'
  // Staff grants cannot exceed the sponsor's native invitation permissions.

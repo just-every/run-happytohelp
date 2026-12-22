@@ -4,6 +4,7 @@ import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../
 import {ToolRefusal,type ToolContext,type ToolDefinition,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor,protectedText} from './read'
 import {replyAction} from './reply'
+import {startAction} from './start'
 import {publicationAction} from './publication'
 import type {Permission} from '../../modules/access/catalogue'
 import {targetId} from './input'
@@ -20,12 +21,18 @@ export interface ExternalAction<State> {
  input:Record<string,JsonSchema>
  required:string[]
  output:Record<string,JsonSchema>
+ /** The existing record a call names, null when it names none. `args.id` unless given. */
+ subject?(args:Record<string,unknown>):string|null
+ /** The records a call changed. Its subject unless given. */
+ changed?(result:Record<string,unknown>):string[]
+ /** A first-ask kind the owner's yes never stands for, when every call needs its own yes. */
+ once?:string
  target(actor:Actor,id:string):Promise<unknown>
  prepare(actor:Actor,args:Record<string,unknown>):Promise<{
   state:State
   counterparty:'known'|'public'
   measure:number
-  summary:{target:{id:string;name:string};items:string[];recipients?:string[]}
+  summary:{target?:{id:string;name:string};items:string[];recipients?:string[]}
   content:readonly string[]
   hasAttachments?:boolean
  }>
@@ -40,6 +47,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   if(!ctx.consent||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
   return actorFor(env,ctx,action.permission)
  }
+ const subject=action.subject??(args=>String(args.id))
  const prepared=new WeakMap<Record<string,unknown>,Awaited<ReturnType<typeof action.prepare>>>()
  const definition:ToolDefinition={
   name,scope:name,title:action.title,description:action.description,readOnly:false,
@@ -47,12 +55,14 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output),'operation'],additionalProperties:false},
   classes:['external','sensitive'],clauses:action.clauses,
   async target(args,ctx){
-   await action.target(await access(ctx),String(args.id))
-   return {kind:action.kind,id:String(args.id)}
+   const actor=await access(ctx),id=subject(args)
+   if(id===null)return null
+   await action.target(actor,id)
+   return {kind:action.kind,id}
   },
   async classify(args,ctx,completed){
-   const actor=await access(ctx)
-   if(completed){await action.target(actor,String(args.id));return [...completed]}
+   const actor=await access(ctx),id=subject(args)
+   if(completed){if(id!==null)await action.target(actor,id);return [...completed]}
    const snapshot=await action.prepare(actor,args)
    prepared.set(args,snapshot)
    const sensitive=snapshot.hasAttachments||snapshot.content.some(protectedText)
@@ -68,11 +78,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   },
   run:(args,ctx)=>run(args,ctx),
   // The first reply or article waits for the owner's yes even where his policy lets it run; his yes stands for the kind.
-  standing:externalKind(customerSurface(name)!),
+  standing:externalKind(action.once??customerSurface(name)!),
   effectPolicy:customerEffects(env,name,name,access,(actor,args)=>{
    const snapshot=prepared.get(args)
    return snapshot&&action.delivery(actor,snapshot.state)
-  },run),
+  },run,subject),
  }
  return definition
  async function run(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:NativeAgentAuthority)=>void){
@@ -89,11 +99,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    throw error
   }
   const operation=authority[nativeAgentAuthority].operationId
-  const uri=`happytohelp://projects/${actor.projectId}/${action.kind}s/${args.id}`
-  ctx.emit(action.kind+'.changed',uri,{operation})
-  return {result:{...result,operation},resources:[{uri,name:action.kind==='conversation'?'Support ticket':'Help article'},
+  const resources=(action.changed?.(result)??[subject(args)]).map(id=>({uri:`happytohelp://projects/${actor.projectId}/${action.kind}s/${id}`,name:action.kind==='conversation'?'Support ticket':'Help article'}))
+  for(const {uri} of resources)ctx.emit(action.kind+'.changed',uri,{operation})
+  return {result:{...result,operation},resources:[...resources,
    {uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
  }
 }
 
-export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,publicationAction(env))]}
+export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,startAction(env)),tool(env,publicationAction(env))]}

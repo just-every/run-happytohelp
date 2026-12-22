@@ -10,7 +10,7 @@ export const noticeInputsSql=`SELECT json_object(
  'status_category',t.status_category,'requester_name',t.requester_name,
  'contacts',json((SELECT json_group_array(json_object('id',id,'project_id',project_id,
   'email',email,'metadata_json',metadata_json,'is_verified',is_verified,'external_id',external_id,
-  'notice_grant_proven',notice_grant_proven,'notice_eligible',notice_eligible))
+  'notice_grant_proven',notice_grant_proven,'notice_eligible',notice_eligible,'do_not_write',do_not_write))
   FROM (${notificationContactsSql} WHERE c.id=t.id AND c.project_id=t.project_id ORDER BY ct.id=c.contact_id DESC,ct.id))),
  'fields',json((SELECT json_group_array(json_object('id',id,'value_json',value_json)) FROM
   (SELECT f.id,v.value_json FROM ticket_fields f JOIN ticket_field_values v ON v.field_id=f.id AND v.project_id=f.project_id

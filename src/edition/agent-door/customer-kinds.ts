@@ -10,6 +10,13 @@ export const CUSTOMER_KINDS:Readonly<Record<string,string>>={
  [WORKFLOW_NOTICE]:'Your yes makes this change and lets the workflow mail the customer, and lets your manager’s changes trigger customer notices from now on without asking you. You can take it back at any time.',
 }
 
+/** A kind his yes never stands for. It is not the surface a send runs under, so no standing approval can answer it. */
+export const START_ONCE='happytohelp.conversations.start.once'
+const ONCE:Readonly<Record<string,string>>={
+ [START_ONCE]:'Your yes sends this text to the people listed here, once. Your manager asks you again for every other message it starts.',
+}
+export const standsOnce=(kind:string)=>Object.hasOwn(ONCE,kind)
+
 /** A reply or an article reaches a customer whenever the tool classes the call external. */
-export const externalKind=(kind:string)=>({words:{[kind]:CUSTOMER_KINDS[kind]!},
+export const externalKind=(kind:string)=>({words:{[kind]:(CUSTOMER_KINDS[kind]??ONCE[kind])!},
  kind:(_args:Record<string,unknown>,_ctx:unknown,classes:readonly ClassAndFacts[])=>classes.some(item=>item.class==='external')?kind:null})

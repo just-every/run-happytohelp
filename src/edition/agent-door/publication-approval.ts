@@ -9,12 +9,14 @@ import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 import {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
 import {appendEvents} from '../../vendor/agent-base/modules/agent-door/events'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
-import {ARTICLE} from './customer-kinds'
+import {START_TOOL} from '../../platform/agent-message-tools'
+import {ARTICLE,standsOnce} from './customer-kinds'
 import {markPublication} from './publication-standing'
 
 interface Row {id:string;state:string;version:number;approvals:string;result:string|null;saved:string}
 
-// Base grants standing in the mark batch. Keep that path for other kinds.
+// Base grants standing in the mark batch. Keep that path for other kinds. A
+// kind the owner is asked about every time takes this path and grants none.
 // For an article first ask the mark ONLY claims execution. Use Base's live
 // principal, policy, summary, plan and tool checks in executeApproval.
 export async function approvePublication(options:AgentDoorOptions,request:Request,id:string){
@@ -27,7 +29,8 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  const row=await read()
  if(!row)return error('not_found',404)
  const saved:SavedApproval=JSON.parse(row.saved)
- if(saved.standing?.surface!==ARTICLE)return null
+ const once=!!saved.standing&&standsOnce(saved.standing.surface)
+ if(!saved.standing||!once&&saved.standing.surface!==ARTICLE)return null
  const rt:Runtime={options,tools:registry(options),now:options.now??Date.now}
  if(!await canReadApproval(rt,person,saved))return error('forbidden',403)
  if('tombstone' in saved)return error('subject_erased',409)
@@ -45,7 +48,7 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  const member=await people.businessMember?.(person)
  if(member?.role!=='owner'||(ref!=='role:owner'&&ref!=='person:'+member.id))return error('forbidden',403)
  const bound=saved.evidence.effect
- if(saved.tool!=='happytohelp.articles.publish'||saved.approvers.length!==1||saved.standing.owner&&saved.standing.owner!==member.id||
+ if(saved.tool!==(once?START_TOOL:'happytohelp.articles.publish')||saved.approvers.length!==1||saved.standing.owner&&saved.standing.owner!==member.id||
     bound&&(bound.ownerResponse||bound.owner!==member.id||bound.nativeOwner!==person.id||bound.surface!==ARTICLE))
   return error('approval_evidence_changed',409)
  let guard
@@ -59,7 +62,8 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
   WHERE id=? AND version=? AND state='pending' AND approvals='[]' AND result IS NULL AND saved=?
    AND julianday(json_extract(saved,'$.expires_at'))>julianday('now')${guard?' AND '+guard.sql:''}`)
   .bind(stored.value,id,row.version,row.saved,...guard?.values??[])
- const standing=await standingYes(rt,saved,person)
+ // A kind asked every time writes no standing approval: this yes runs this call and nothing after it.
+ const standing=once?null:await standingYes(rt,saved,person)
  const execution=await markPublication(db,mark,standing,person.id,row)
  if(!execution)return error('approval_conflict',409)
  const final=await executeApproval({...rt,options:{...options,db:execution}},id,saved,marks)

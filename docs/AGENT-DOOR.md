@@ -270,6 +270,73 @@ stays in `email_status.state`. A server accepting mail says nothing about
 whether a person read it. Check a bounce before sending another message. A [delivery report received by email](#mail-nobody-waits-on)
 gives the same `bounced` outcome with any mail provider.
 
+## Write first to people the company already deals with
+
+`happytohelp.conversations.start` sends a first message by email. It is service
+mail about something that concerns the person: a changed appointment, a class that
+moved, an order. It is not a newsletter tool.
+
+Give `people` (1 to 20 contact ids or email addresses already in the workspace),
+`subject`, `content` and an `idempotency_key`. Each person gets a conversation of
+their own and never sees another person's address. To answer a ticket, open or
+closed, use `happytohelp.conversations.reply`. For a closed ticket, set its
+`follow_up`.
+
+The scope is the exact tool name, and the sponsor needs the same permission as for
+a reply. An existing grant does not include it. Renew the grant to add it.
+
+The owner is asked for every call, also when policy lets the agent act alone. The
+owner sees the text, each person who gets it and each person left out with the
+reason. The yes covers exactly that, once. It is not a standing yes, and a standing
+yes for replies does not cover it.
+
+**One exception:** if the company's policy has a limit or a review of its own for
+`external` work, that rule decides instead. Under a limit, a call inside it sends
+to these people without asking anyone. A company that wants to see every first
+message sets a review for `external`, or does not give this grant.
+
+A signed `/2` policy must list the surface
+`happytohelp.conversations.start.customer`. Without it, the call is refused.
+
+The result lists `started` and `skipped`. A person is skipped when they asked not
+to be written to, mail to their address bounced, their email is off, they are
+blocked or being erased, no proven address is recorded, two entries share one
+address, or no single contact matches. An address that somebody only typed into
+another tool's form is not proven. Correct the entry and call again for that person
+only. `not_sent` means nothing was sent to them. `unconfirmed` means it is not
+known: read the operation before writing again. Repeating a call with the same key
+returns the first result and sends nothing more.
+
+Messages leave at the workspace's existing pace, 10 first messages a minute unless
+the installation sets `RATE_LIMITS.outboundNoticesPerProjectMinute`. The rest wait
+their turn. `happytohelp.operations.read` returns `people` with each person's
+email status. Pausing agents refuses new calls. It also ends each message whose
+turn comes while agents are paused. That message is not sent later when agents
+resume, and its status shows it. The same holds for a person who asks not to be
+written to or is erased while their message waits.
+
+## Leave a person alone who asks for it
+
+`happytohelp.people.do_not_write` marks a person who asked not to be written to.
+Give the contact `id`, `do_not_write: true` and `message_id`, the message of theirs
+that says so. Read the message and decide. The mark is never set from words alone,
+and nothing in HappyToHelp sets it by itself. `do_not_write: false` without a
+message takes it back. A teammate does the same from the contact or ticket page.
+
+The mark covers every ticket and every contact with the person's address.
+
+- Held back: confirmations, solved and closed notices, surveys, workflow and
+  problem notices, automatic AI answers by email, replies scheduled before the
+  mark, and first messages.
+- Still sent: a direct reply by a teammate or an agent, automatic answers outside
+  email such as in a chat they open, and account mail such as sign-in links.
+
+An email a marked person writes waits for the team. The mark does not stop
+`happytohelp.conversations.reply`, also under a standing yes, so an agent replies
+only to answer something they wrote. The tool's result says that the mark is there,
+and so does the approval when the owner is asked.
+`happytohelp.conversations.read` and `happytohelp.people.read` show `do_not_write`.
+
 ## Work a queue: who wrote, their other tickets, and who takes it
 
 `happytohelp.conversations.list` gives enough to sort a queue without opening

@@ -1,4 +1,5 @@
 import {ticketScopeSql} from '../access/ticket-scope'
+import {doNotWriteSql} from '../customers/do-not-write'
 import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {availableTicketSql,ticketAuthority,type TicketAuthority} from './model'
@@ -14,7 +15,7 @@ export const problemAvailableSql=(alias='c')=>`${availableTicketSql(alias)} AND 
 // Read email enablement with the requester on each check. This leaves room
 // for the Resend receipt writes in a multi-incident recovery.
 export const problemRequesterSql=(alias='c')=>`(SELECT json_object('id',id,'name',name,'email',email,'metadata_json',metadata_json,
- 'email_enabled',(SELECT is_enabled FROM email_settings WHERE project_id=${alias}.project_id))
+ 'do_not_write',${doNotWriteSql('contacts')},'email_enabled',(SELECT is_enabled FROM email_settings WHERE project_id=${alias}.project_id))
  FROM contacts WHERE project_id=${alias}.project_id AND id=${alias}.contact_id)`
 export async function problemTicket(env:Env,actor:Actor,id:string,authority:TicketAuthority){
  const current=await ticketAuthority(env,actor,authority,'conversations.manage',id)

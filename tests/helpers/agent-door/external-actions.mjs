@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {startedConversationsJourney} from './started-conversations.mjs'
 import {accessToken,autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const reply='happytohelp.conversations.reply',publish='happytohelp.articles.publish'
@@ -20,17 +21,16 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
   assert.deepEqual(view.approvers,['person:'+context.person.sub])
   return {path,view}
  }
- const answer=({path,view})=>person(path+'/approve',{revision:view.revision,summary_sha256:view.summary_sha256},'h2h_session='+owner.token)
+ const answer=({path,view},verb='approve')=>person(path+'/'+verb,{revision:view.revision,summary_sha256:view.summary_sha256},'h2h_session='+owner.token)
  const mail=()=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body))
  const bindings={EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:sender,INBOUND_EMAIL_TOKEN:'synthetic-inbound'}
  await app.configure(bindings)
  const priorSettings=await app.first('SELECT * FROM email_settings WHERE project_id=?',project)
  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support',?,?,1,1)").bind(project,sender,inbound).run()
+ const receive=({messageId=`<${randomUUID()}@example.test>`,...mail})=>app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{to:inbound,messageId,...mail}})
  const ticket=async(suffix)=>{
   const from=`fixture-${suffix}@example.test`,messageId=`<fixture-${suffix}@example.test>`
-  const received=await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
-   body:{from,to:inbound,messageId,subject:'Order question '+suffix,text:'Could you check my order?'}})
-  const id=received.conversationId
+  const {conversationId:id}=await receive({from,messageId,subject:'Order question '+suffix,text:'Could you check my order?'})
   const row=(await call('happytohelp.conversations.read',{id})).result.ticket
   return {args:{id,revision:row.revision,last_message_id:row.last_message_id,idempotency_key:randomUUID()},from,messageId}
  }
@@ -192,6 +192,8 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  // His next yes stands replies again for the rest of this journey.
  const fifth=await ticket('stands-once-more')
  assert.equal((await answer(await ask(reply,{...fifth.args,content:'Thank you for your patience.'}))).data.approval.state,'executed')
+
+ await startedConversationsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle,standing,inbound:receive,bindings})
 
  const held=await ticket('held'),heldArgs={...held.args,content:'Your order ships tomorrow.'}
  const stale=await ticket('recipient-change'),staleArgs={...stale.args,content:'This reply needs refreshed recipients.'}

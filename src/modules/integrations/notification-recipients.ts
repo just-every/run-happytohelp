@@ -2,7 +2,7 @@ import {isNoRequester} from '../customers/no-requester'
 import {hashToken} from '../../platform/auth'
 import {mailboxAddress} from '../../platform/mailbox'
 export const agentRecipientsChanged='Customer email recipients changed after the agent reply was authorized'
-export type NotificationContact={id:string;project_id?:string;email:string|null;metadata_json?:string;is_verified?:number;external_id?:string|null;notice_grant_proven?:number;notice_eligible?:number;widget_contact_id?:string}
+export type NotificationContact={id:string;project_id?:string;email:string|null;metadata_json?:string;is_verified?:number;external_id?:string|null;notice_grant_proven?:number;notice_eligible?:number;do_not_write?:number;widget_contact_id?:string}
 const mailbox=(value:unknown)=>typeof value==='string'&&value.length<=254&&/^[^\s@<>(),:;"\\]+@[^\s@<>(),:;"\\]+\.[^\s@<>(),:;"\\]+$/.test(value.trim())?value.trim().toLowerCase():null
 const metadata=(contact:NotificationContact)=>JSON.parse(contact.metadata_json||'{}')
 
@@ -31,7 +31,7 @@ export function customerNoticeAddress(contact:NotificationContact,widgetContactI
 export function messageNotificationRecipients(contacts:NotificationContact[],sender:NotificationContact|undefined,role:string,senderContactId?:string){
  const human=!!sender&&['owner','admin','operator'].includes(role)
  const selected=notificationRecipients(human?contacts:contacts.filter(contact=>contact.notice_eligible===1),sender,senderContactId,
-  human?notificationAddress:contact=>customerNoticeAddress(contact,contact.widget_contact_id))
+  human?notificationAddress:contact=>customerNoticeAddress(contact,contact.widget_contact_id),human||role==='business-agent')
  const byId=new Map(contacts.map(contact=>[contact.id,contact]))
  return {...selected,recipients:selected.recipients.map(person=>{
   const contact=byId.get(person.id)!,flags=metadata(contact)
@@ -41,21 +41,24 @@ export function messageNotificationRecipients(contacts:NotificationContact[],sen
  })}
 }
 
-/** Deduplicate by destination after applying safety and author exclusions. */
-export function notificationRecipients(contacts:NotificationContact[],sender:NotificationContact|undefined,senderContactId:string|undefined,address:(contact:NotificationContact)=>string|null){
+/** Deduplicate by destination after applying safety and author exclusions. Automatic mail leaves
+ * alone a person who asked not to be written to; only a direct answer by a teammate or an agent
+ * still reaches them. */
+export function notificationRecipients(contacts:NotificationContact[],sender:NotificationContact|undefined,senderContactId:string|undefined,address:(contact:NotificationContact)=>string|null,direct=false){
  const senderEmails=new Set<string>()
  if(sender)for(const value of [sender.email,metadata(sender).provided_email]){const email=mailbox(value);if(email)senderEmails.add(email)}
  const excluded=new Set(senderEmails)
  const recipients:{id:string;email:string}[]=[]
- let senderAddress=false
+ let senderAddress=false,leftAlone=false
  for(const contact of contacts){
   const flags=metadata(contact)
   if(isNoRequester(contact)||contact.id===senderContactId||flags.is_erasing||flags.is_erased||flags.is_deleted||flags.is_blocked||flags.portal_notification_emails===0)continue
   const email=address(contact)
+  if(email&&contact.do_not_write&&!direct){leftAlone=true;continue}
   if(email&&senderEmails.has(email))senderAddress=true
   if(email&&!excluded.has(email)){recipients.push({id:contact.id,email});excluded.add(email)}
  }
- return {recipients,state:recipients.length?'not_recorded':senderAddress?'sender_address':'no_recipient'}
+ return {recipients,state:recipients.length?'not_recorded':leftAlone?'do_not_write':senderAddress?'sender_address':'no_recipient'}
 }
 
 /** A request another tool handed over through the workspace API. Email is its only way back to the customer. */

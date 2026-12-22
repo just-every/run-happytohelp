@@ -21,7 +21,11 @@ export function reconcileMailboxStatements(env:Env,projectId:string,emailLinkHas
  // Only the canonical portal identity can have form receipts/preferences. Keep
  // their IDs and intent hashes intact; duplicate sources have no portal binding.
  statements.push(update('sessions','actor_id',"AND role='contact'"),update('sessions','contact_id'),update('portal_session_proofs','contact_id'))
- statements.push(db.prepare(`UPDATE contacts SET email=NULL,external_id=NULL,metadata_json=json_set(metadata_json,'$.is_deleted',1,'$.is_blocked',1,'$.mailbox_canonical',(SELECT canonical_id FROM mailbox_contact_aliases WHERE project_id=?1 AND contact_id=contacts.id)) WHERE project_id=?1 AND id IN (${aliases})`).bind(projectId,emailLinkHash))
+ // A person who asked not to be written to stays marked. The retired contact gives its mark up,
+ // so one that is later taken back does not return at the next sign-in.
+ const mark=`(SELECT json_extract(source.metadata_json,'$.do_not_write') FROM contacts source WHERE source.id IN (${aliases}) AND json_extract(source.metadata_json,'$.do_not_write') IS NOT NULL ORDER BY source.created_at,source.id LIMIT 1)`
+ statements.push(db.prepare(`UPDATE contacts SET metadata_json=json_set(metadata_json,'$.do_not_write',json(${mark})) WHERE project_id=?1 AND id IN (SELECT canonical_id FROM mailbox_contact_aliases WHERE contact_id IN (${aliases})) AND json_extract(metadata_json,'$.do_not_write') IS NULL AND ${mark} IS NOT NULL`).bind(projectId,emailLinkHash))
+ statements.push(db.prepare(`UPDATE contacts SET email=NULL,external_id=NULL,metadata_json=json_set(json_remove(metadata_json,'$.do_not_write'),'$.is_deleted',1,'$.is_blocked',1,'$.mailbox_canonical',(SELECT canonical_id FROM mailbox_contact_aliases WHERE project_id=?1 AND contact_id=contacts.id)) WHERE project_id=?1 AND id IN (${aliases})`).bind(projectId,emailLinkHash))
  statements.push(db.prepare(`UPDATE contacts SET external_id=CASE WHEN EXISTS(SELECT 1 FROM contacts held WHERE held.project_id=contacts.project_id AND held.external_id=lower(trim(contacts.email)) AND held.id<>contacts.id) THEN external_id ELSE lower(trim(email)) END,is_verified=1,metadata_json=json_remove(metadata_json,'$.mailbox_widget_verified') WHERE project_id=?1 AND id IN (SELECT canonical_id FROM mailbox_contact_aliases WHERE project_id=?1 AND contact_id IN (${aliases})) AND json_extract(metadata_json,'$.mailbox_widget_verified')=1`).bind(projectId,emailLinkHash))
  return statements
 }

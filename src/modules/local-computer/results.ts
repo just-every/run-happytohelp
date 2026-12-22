@@ -2,13 +2,16 @@ import {protectLocalModelResult,discloseLocalModelFields} from '../knowledge/loc
 import {inCron,cronRoom} from '../../platform/cron-budget';
 import {type App,type Integration,HELD_FOR_OPERATOR,jobAccessSql,id,now,present,requireValue,text} from './contracts';
 import {customerAiSql} from '../ai-support/reply-mode';
+import {doNotWriteSql} from '../customers/do-not-write';
 import {ownedJob} from './jobs';
 import {approveFollowUp} from './follow-up';
 import {admitFailureResult} from './provider-errors';
 import {validateResult} from './result-validation';
 export {validateResult} from './result-validation';
-// An automatic delivery of job ? may start: AI replies are automatic in project ? and the job is not held.
-const automaticSql=`${customerAiSql('?')} AND NOT EXISTS(SELECT 1 FROM local_jobs held WHERE held.id=? AND held.delivery_state='${HELD_FOR_OPERATOR}')`
+// An automatic delivery of job ? may start: AI replies are automatic in project ?, the job is not held and its
+// requester did not ask not to be written to.
+const automaticSql=`${customerAiSql('?')} AND NOT EXISTS(SELECT 1 FROM local_jobs held LEFT JOIN conversations c ON c.id=held.conversation_id AND c.project_id=held.project_id
+ LEFT JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id WHERE held.id=? AND (held.delivery_state='${HELD_FOR_OPERATOR}' OR ${doNotWriteSql('ct')}))`
 /** Sends one reply as the delegating operator. An automatic delivery (the legacy `resolve_reply` draft, sent without a
  * person) starts only while the workspace's AI replies are automatic and its job is not held for the operator: its
  * receipt is created, and its admission commits, only under `automaticSql` inside those statements, so a runner that read

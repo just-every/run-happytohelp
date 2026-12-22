@@ -86,7 +86,8 @@ and email channels. The actor receives no self notice. Templates see the same
 public template context as default customer notices, so role-private fields are
 never implicitly disclosed by a workflow.
 
-The result is suppressed, no_recipient, not_configured, template_error, claimed,
+The result is suppressed, no_recipient, do_not_write (the only recipients asked
+not to be written to), not_configured, template_error, claimed,
 complete, failed or uncertain, with deliveries where available. A claimed send
 never retries itself, including an uncertain one. `not_configured` has made no
 provider attempt, so the caller can hold its decision rather than pretending the

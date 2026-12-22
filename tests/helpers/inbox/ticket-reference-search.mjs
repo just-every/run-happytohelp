@@ -2,13 +2,16 @@ import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {evidence} from '../../journeys/kit/browser.mjs'
+import {ticketReference} from '../../../src/modules/tickets/reference.ts'
 
 export async function ticketReferenceSearch(){
  const app=await startApp(),shot=await evidence('ticket-reference-search')
  try{
   const w=await app.seedWorkspace('synthetic-happytohelp-reference'),other=await app.seedWorkspace('synthetic-happytohelp-reference-other')
   const group=(await app.ok(`/api/dashboard/projects/${w.projectId}/ticket-groups`,{token:w.tokens.owner,body:{name:'Private queue',members:[w.users.owner]}})).data
-  const visible=['ca164bf0-0000-4000-8000-000000000001','ca164bf0-0000-4000-8000-000000000002'],hidden='ca164bf0-0000-4000-8000-000000000003',foreign='ca164bf0-0000-4000-8000-000000000004',decoy='aca164bf-0000-4000-8000-000000000005'
+  // A follow-up carries a word before its digits and answers to the same short reference.
+  assert.equal(ticketReference('followup-'+'ca164bf0'.repeat(8)),'#CA164BF0')
+  const visible=['followup-'+'ca164bf0'.repeat(8),'ca164bf0-0000-4000-8000-000000000002'],readable=[...visible].sort(),hidden='ca164bf0-0000-4000-8000-000000000003',foreign='ca164bf0-0000-4000-8000-000000000004',decoy='aca164bf-0000-4000-8000-000000000005'
   // Deliberate UUID collision fixtures; creation and message admission otherwise
   // use the same public doors as normal inbox work. No production ID is renamed.
   for(const [id,workspace,groupId] of [...visible.map(id=>[id,w,null]),[hidden,w,group.id],[foreign,other,null],[decoy,w,null]]){
@@ -24,7 +27,7 @@ export async function ticketReferenceSearch(){
   for(const door of ['/api/dashboard/conversations',`/api/dashboard/projects/${w.projectId}/conversations`]){
    for(const reference of ['#CA164BF0','ca164bf0','#cA164bF0','CA164BF0']){
     const found=await app.ok(door+'?'+new URLSearchParams({search:reference}),{token:w.tokens.operator})
-    const expected=reference.startsWith('#')?visible:[decoy,...visible].sort()
+    const expected=reference.startsWith('#')?readable:[decoy,...visible].sort()
     assert.deepEqual(found.data.map(row=>row.id).sort(),expected,'show readable prefix matches and, for bare hex, text matches')
     assert.equal(found.meta.pagination.total,expected.length,'totals disclose only readable matches')
     if(!reference.startsWith('#'))assert.ok(found.data.find(row=>row.id===decoy).matched_message.content.includes('CA164BF0'))
@@ -32,7 +35,7 @@ export async function ticketReferenceSearch(){
    }
   }
   const owner=await app.ok('/api/dashboard/conversations?search=%23ca164bf0',{token:w.tokens.owner})
-  assert.deepEqual(owner.data.map(row=>row.id).sort(),[...visible,hidden],'the owner can read the otherwise hidden match')
+  assert.deepEqual(owner.data.map(row=>row.id).sort(),[...visible,hidden].sort(),'the owner can read the otherwise hidden match')
   assert.equal((await app.call(`/api/dashboard/projects/${w.projectId}/conversations/${hidden}`,{token:w.tokens.operator})).status,404)
   const dashboard=`/api/dashboard/projects/${w.projectId}`
   const snooze=(dependency_id,method='POST',path='')=>app.call(dashboard+'/workflow-schedules'+path,{

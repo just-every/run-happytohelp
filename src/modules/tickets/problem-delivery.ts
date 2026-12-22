@@ -1,5 +1,6 @@
 import type {Actor,Env} from '../../platform/env'
 import {memberAccess} from '../access/gate'
+import {doNotWriteSql} from '../customers/do-not-write'
 import {sendEmail,resendHeldEmails,emailConfigured,emailOffMessage,type EmailInput} from '../integrations/email'
 import {rerMailHeld,openRerMailHolds} from '../integrations/rer-mail-hold'
 import {renderConversationEmail} from '../integrations/email-content'
@@ -7,11 +8,12 @@ import {recipientReplyAddress} from '../integrations/email-reply-address'
 import {loopSuppressionHeaders} from '../integrations/notification-delivery'
 import {notificationAddress} from '../integrations/notification-recipients'
 import {problemAvailableSql,problemRequesterSql} from './problem-model'
-export async function problemDestination(env:Env,projectId:string,ticket:any,requester?:{id:string;name:string|null;email:string|null;metadata_json:string;email_enabled:number|null}){
- const contact=requester??await env.DB.prepare('SELECT id,name,email,metadata_json,(SELECT is_enabled FROM email_settings WHERE project_id=contacts.project_id) email_enabled FROM contacts WHERE project_id=? AND id=?').bind(projectId,ticket.contact_id).first<any>()
+export async function problemDestination(env:Env,projectId:string,ticket:any,requester?:{id:string;name:string|null;email:string|null;metadata_json:string;do_not_write:number;email_enabled:number|null}){
+ const contact=requester??await env.DB.prepare(`SELECT id,name,email,metadata_json,${doNotWriteSql('contacts')} do_not_write,(SELECT is_enabled FROM email_settings WHERE project_id=contacts.project_id) email_enabled FROM contacts WHERE project_id=? AND id=?`).bind(projectId,ticket.contact_id).first<any>()
  if(!contact)return {reason:'Requester is unavailable'}
  const metadata=JSON.parse(contact.metadata_json||'{}')
  if(metadata.is_erased||metadata.is_erasing||metadata.is_deleted||metadata.is_blocked)return {reason:'Requester is unavailable'}
+ if(contact.do_not_write)return {reason:'Requester asked not to be written to'}
  if(ticket.channel==='widget')return {channel:'widget',contact_id:contact.id,contact_name:contact.name,contact_email:contact.email,metadata_json:contact.metadata_json,recipient:null,mailbox_id:ticket.mailbox_id??null}
  if(ticket.channel!=='email')return {reason:`No native ${ticket.channel} reply transport is available. No reply was sent.`}
  if(metadata.portal_notification_emails===0)return {reason:'Requester has opted out of email notifications'}

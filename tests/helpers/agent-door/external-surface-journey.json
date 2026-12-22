@@ -1,6 +1,29 @@
 {
   "journey": [
     {
+      "id": "leave-person-alone",
+      "tool": "happytohelp.people.do_not_write",
+      "args": {
+        "id": {
+          "$fixture": "switchOn",
+          "pointer": "/contact_id"
+        },
+        "do_not_write": true,
+        "message_id": {
+          "$fixture": "switchOn",
+          "pointer": "/message_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "send-customer-reply",
       "tool": "happytohelp.conversations.reply",
       "args": {
@@ -41,6 +64,36 @@
           "pointer": "/ticket_id"
         }
       }
+    },
+    {
+      "id": "start-conversation",
+      "tool": "happytohelp.conversations.start",
+      "args": {
+        "people": [
+          {
+            "$fixture": "external",
+            "pointer": "/person_id"
+          }
+        ],
+        "subject": "Synthetic class change",
+        "content": "Synthetic record 321-54-6789 moves to Thursday."
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
     },
     {
       "id": "publish-help-article",

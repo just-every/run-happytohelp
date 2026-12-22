@@ -3,6 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {ticketAuthority} from '../tickets/model'
+import {doNotWriteRefusal,doNotWriteSql} from '../customers/do-not-write'
 import {noticeCommand,outboundNoticeInputs} from './outbound-ticket-input'
 
 /** Preview has no writes or mail effects. Its receipt is bound to this session,
@@ -12,10 +13,11 @@ export async function previewOutboundNotices(env:Env,actor:Actor,sessionHash:str
  const inputs=outboundNoticeInputs(body)
  await requireDestinationScope(env,actor,null)
  for(const input of inputs){
-  const rows=(await env.DB.prepare('SELECT metadata_json FROM contacts WHERE project_id=? AND lower(email)=? LIMIT 2').bind(actor.projectId,input.requesterEmail).all<{metadata_json:string}>()).results
+  const rows=(await env.DB.prepare(`SELECT metadata_json,${doNotWriteSql('contacts')} do_not_write FROM contacts WHERE project_id=? AND lower(email)=? LIMIT 2`).bind(actor.projectId,input.requesterEmail).all<{metadata_json:string;do_not_write:number}>()).results
   if(rows.length>1)throw new HTTPException(409,{message:'A requester email matches several contacts; resolve their identity before previewing'})
   const flags=JSON.parse(rows[0]?.metadata_json??'{}')
   if(['is_erasing','is_erased','is_deleted','is_blocked'].some(key=>flags[key])||flags.portal_notification_emails===0)throw new HTTPException(409,{message:`Service notice refused for ${input.requesterEmail}: requester unavailable or email notices disabled`})
+  if(rows[0]?.do_not_write)throw new HTTPException(409,{message:`Service notice refused for ${input.requesterEmail}: ${doNotWriteRefusal}`})
  }
  const fingerprint=await hashToken(JSON.stringify(inputs)),confirmation=await hashToken(JSON.stringify([sessionHash,actor.projectId,actor.id,fingerprint]))
  return {inputs,fingerprint,confirmation,recipients:inputs.map(input=>input.requesterEmail!)}

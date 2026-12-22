@@ -1,0 +1,59 @@
+import type {Actor,Env} from '../../platform/env'
+import {realContactSql} from '../../modules/customers/no-requester'
+import {doNotWriteSql} from '../../modules/customers/do-not-write'
+import {knownBadAddresses} from '../../modules/integrations/bad-addresses'
+import {emailAddress} from '../../modules/integrations/inbound-routing'
+import {typedAddressSql} from '../../modules/integrations/inbound-authority'
+import {messageNotificationRecipients,type NotificationContact} from '../../modules/integrations/notification-recipients'
+
+const reasons={
+ not_found:'No person in this workspace has this id or email address. This tool writes only to people the company already deals with.',
+ several_people:'Several people here use this address. Give the contact id instead.',
+ same_address:'Another person on this list has the same address, so it gets one message.',
+ do_not_write:'This person asked not to be written to.',
+ unavailable:'This person is blocked or being erased.',
+ email_off:'This person turned email notices off.',
+ no_address:'No proven email address is recorded for this person.',
+ own_address:'This is the address of the person you act for.',
+ bad_address:'Mail to this address bounced. Correct the address first.',
+ not_sent:'Nothing was sent to this person. Their record, your access or your permission changed. Check before you ask again.',
+ unconfirmed:'It is not confirmed whether this person’s message was created. Look for their conversation before you write again.',
+}
+export type SkipReason=keyof typeof reasons
+/** `person` is the entry exactly as the caller gave it. */
+export interface Skipped {person:string;id?:string;reason:SkipReason;detail:string}
+export interface Recipient {person:string;id:string;name:string;email:string}
+export const skippedSchema={type:'array',items:{type:'object',properties:{person:{type:'string'},id:{type:'string'},reason:{enum:Object.keys(reasons)},detail:{type:'string'}},required:['person','reason','detail'],additionalProperties:false}}
+export const skip=(person:string,reason:SkipReason,id?:string):Skipped=>({person,...(id?{id}:{}),reason,detail:reasons[reason]})
+
+type Row=NotificationContact&{asked:string;name:string|null;typed:number}
+
+/** Who on this list can be written to now, and why each other entry is left out. An address somebody
+ * only typed into another tool's form may be a stranger's, so a first message never goes there. */
+export async function startAudience(env:Env,actor:Actor,entries:readonly string[]){
+ const asked=JSON.stringify([...new Set(entries.map(entry=>entry.trim()))])
+ const columns=`person.value asked,ct.id,ct.project_id,ct.name,ct.email,ct.metadata_json,ct.is_verified,ct.external_id,1 notice_eligible,${doNotWriteSql('ct')} do_not_write,${typedAddressSql('ct')} typed`
+ const live=`${realContactSql('ct')} AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_deleted'),0)!=1`
+ const [byId,byEmail,sender]=await env.DB.batch<Row>([
+  env.DB.prepare(`SELECT ${columns} FROM json_each(?) person CROSS JOIN contacts ct ON ct.id=person.value AND ct.project_id=? WHERE ${live}`).bind(asked,actor.projectId),
+  env.DB.prepare(`SELECT ${columns} FROM json_each(?) person CROSS JOIN contacts ct ON ct.project_id=? AND lower(ct.email)=lower(person.value) WHERE instr(person.value,'@')>0 AND ${live}`).bind(asked,actor.projectId),
+  env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
+ ])
+ const recipients:Recipient[]=[],skipped:Skipped[]=[]
+ const ids=new Set<string>(),addresses=new Set<string>()
+ for(const entry of entries){
+  const own=byId.results.find(row=>row.asked===entry.trim())
+  const matches=own?[own]:byEmail.results.filter(row=>row.asked===entry.trim())
+  if(matches.length!==1){skipped.push(skip(entry,matches.length?'several_people':'not_found'));continue}
+  const [contact]=matches,flags=JSON.parse(contact.metadata_json||'{}')
+  const {recipients:[recipient],state}=messageNotificationRecipients([contact],sender.results[0],'business-agent')
+  const reason:SkipReason|undefined=flags.is_blocked||flags.is_erasing?'unavailable':contact.do_not_write?'do_not_write':flags.portal_notification_emails===0?'email_off'
+   :state==='sender_address'?'own_address':!recipient||!emailAddress(contact.email)||contact.typed&&flags.provided_email_source!=='operator'?'no_address':ids.has(contact.id)||addresses.has(recipient.email)?'same_address':undefined
+  if(reason){skipped.push(skip(entry,reason,contact.id));continue}
+  ids.add(contact.id);addresses.add(recipient.email)
+  recipients.push({person:entry,id:contact.id,name:contact.name?.trim()||'Customer',email:recipient.email})
+ }
+ const bad=await knownBadAddresses(env,actor.projectId,recipients)
+ return {recipients:recipients.filter(person=>!bad.has(person.id)),
+  skipped:[...skipped,...recipients.filter(person=>bad.has(person.id)).map(person=>skip(person.person,'bad_address',person.id))]}
+}

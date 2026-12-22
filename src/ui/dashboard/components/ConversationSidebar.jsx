@@ -1,4 +1,5 @@
 import { isNoRequester } from '../../../modules/customers/no-requester';
+import { heldBack, stillSent } from '../../../modules/customers/do-not-write-words';
 import FeedbackPanel from '../../../modules/feedback/ui/FeedbackPanel';
 import ExecutionTrace from './conversation/ExecutionTrace';
 import ProductionTrace from './conversation/ProductionTrace';
@@ -129,6 +130,29 @@ function TicketPanel({ conversation, record = null, workflows = null, isShown, r
             .catch(error => console.log(error));
     };
 
+    // The mark rests on what this person wrote, so the teammate confirms it against their latest message here.
+    const handleDoNotWrite = async mark => {
+        const path = `/projects/${ conversation.project_id }/contacts/${ conversation.contact_id }/do-not-write`;
+        try {
+            let result;
+            if (mark) {
+                const buckets = await Api.get(`/projects/${ conversation.project_id }/conversations/${ conversation.id }/buckets`, { newest_with_messages: 1 });
+                const latest = buckets.data.flatMap(bucket => bucket.messages || [])
+                    .filter(message => message.actor_role === 'contact' && message.actor_id === conversation.contact_id && !message.erased_at)
+                    .sort((left, right) => right.revision - left.revision)[0];
+                if (!latest) return window.alert('This person has not written in this conversation. Open the one where they asked not to be written to.');
+                if (!window.confirm(`Mark this person as not to be written to?\n\n${ heldBack }\n\n${ stillSent }\n\nTheir latest message:\n${ latest.content.slice(0, 300) }`)) return;
+                result = await Api.update(path, { message_id: latest.id });
+            } else {
+                if (!window.confirm('Allow automatic mail and first messages to this person again?')) return;
+                result = await Api.remove(path);
+            }
+            updateConversation(conversation.id, { contact: result.data });
+        } catch (error) {
+            window.alert(error.message);
+        }
+    };
+
     const handlePluginSetHeight = event => {
         pluginsRef.current.forEach(iframe => {
             if (!iframe) return;
@@ -166,6 +190,7 @@ function TicketPanel({ conversation, record = null, workflows = null, isShown, r
                     onEdit={ () => setIsContactModalVisible(true) }
                     onEmailTranscript={ () => setIsEmailConversationTranscriptModalVisible(true) }
                     onToggleBlock={ handleBlock }
+                    onToggleDoNotWrite={ handleDoNotWrite }
                 />
                 { !isNoRequester(conversation.contact) && <>
                 <PossiblySameCustomer projectId={ conversation.project_id } contact={ { ...conversation.contact, id: conversation.contact_id } } active={ open.has('customer') } />

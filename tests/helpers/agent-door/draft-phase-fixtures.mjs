@@ -22,7 +22,7 @@ export default async function(input){
   .bind(specialist.clientId.slice('edition:'.length),ticket).first()
  if(!wake)throw new Error('The specialist grant received no wake for its waiting request')
  // A finished conversation, for what a manager would have done before sending was on.
- const past={conversation_id:randomUUID(),message_id:randomUUID()}
+ const past={contact_id:contact,conversation_id:randomUUID(),message_id:randomUUID()}
  await db.prepare(`INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at)
   VALUES(?,?,?,?,'solved','solved','Synthetic past request','normal',1,?,?,?)`).bind(past.conversation_id,project,contact,contact,past.message_id,at,at).run()
  await db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)

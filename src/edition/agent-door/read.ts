@@ -1,4 +1,7 @@
 import {transcriptFilesSql} from '../../modules/conversations/public-files'
+import {doNotWriteView,readDoNotWrite} from '../../modules/customers/do-not-write'
+import {START_TOOL} from '../../platform/agent-message-tools'
+import {startedPeople} from './start-read'
 import {ticketHistory} from './ticket-history'
 import {requesterSql,seesPeople} from './requester'
 import {livePortalContact} from '../../modules/portal/identity'
@@ -67,6 +70,7 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
  await ticketHistory(env,ticket)
  if(!history){const {history:changes,...rest}=ticket;ticket={...rest,history_count:changes.length}}
  if(seesPeople(who))ticket.requester=JSON.parse((await env.DB.prepare(`SELECT ${requesterSql('?')} requester`).bind(ticket.id).first<{requester:string|null}>())?.requester??'null')
+ ticket.do_not_write=doNotWriteView(await readDoNotWrite(env,actor.projectId,ticket.contact_id))
  const messages=await env.DB.prepare(`SELECT m.id,m.content,
   CASE WHEN m.erased_at IS NULL AND instr(m.actor_id,'@')=0 AND (m.actor_role<>'contact' OR EXISTS(
    SELECT 1 FROM contacts ct WHERE ct.project_id=m.project_id AND ct.id=m.actor_id AND ${realContactSql('ct')} AND ${livePortalContact()}))
@@ -114,7 +118,7 @@ export async function jobRead(env:Env,who:Who,id:string){
 }
 export async function operationRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who)
- const row=await env.DB.prepare('SELECT id,tool,target_type,target_id,agent_name,sponsor_name,approvers_json,at FROM h2h_agent_operations WHERE project_id=? AND id=?').bind(actor.projectId,id).first<any>()
+ const row=await env.DB.prepare('SELECT id,tool,target_type,target_id,agent_name,sponsor_name,approvers_json,at,result_json FROM h2h_agent_operations WHERE project_id=? AND id=?').bind(actor.projectId,id).first<any>()
  if(!row)throw new ToolRefusal('not_found')
  if(row.target_type==='conversation'||row.target_type==='article')await selectedTarget(env,who,row.target_type==='article'?'articles':'conversations',row.target_id)
  // The sponsor's live access to the target applies too: its ticket scope, or its knowledge role and selection.
@@ -125,5 +129,6 @@ export async function operationRead(env:Env,who:Who,id:string){
  if(row.target_type==='settings'&&!(await memberAccess(env.DB,actor.projectId,actor.id))?.permissions.has('settings.manage'))throw new ToolRefusal('not_found')
  if(row.target_type==='saved_reply')await readMacro(env,actor,row.target_id).catch(()=>{throw new ToolRefusal('not_found')})
  if(row.target_type!=='conversation'&&row.target_type!=='article'&&who.clientId?.startsWith('edition:'))throw new ToolRefusal('not_found')
- return {...row,approvers:JSON.parse(row.approvers_json),label:`${row.agent_name} for ${row.sponsor_name}`}
+ const {result_json,...rest}=row,messageId=row.tool===START_TOOL?JSON.parse(result_json).message_id:undefined
+ return {...rest,...(messageId?{people:await startedPeople(env,actor,messageId)}:{}),approvers:JSON.parse(row.approvers_json),label:`${row.agent_name} for ${row.sponsor_name}`}
 }

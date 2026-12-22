@@ -53,8 +53,8 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
   return {state:'recipient_changed'}
  }
  if(!proof.results.length)return stop()
- const {recipients}=notificationRecipients(contacts.results,undefined,undefined,contact=>customerNoticeAddress(contact,ticket.channel==='widget'?ticket.contact_id:undefined))
- if(!recipients.length)return {state:'no_recipient'}
+ const {recipients,state:audience}=notificationRecipients(contacts.results,undefined,undefined,contact=>customerNoticeAddress(contact,ticket.channel==='widget'?ticket.contact_id:undefined))
+ if(!recipients.length)return {state:audience}
  const context=await notificationTemplateContext(env,ticket,{expectedReplyTime:event.expectedReplyTime??trigger.expected_reply_time,actorId:event.actorId,customer:true})
  let inputs:EmailInput[]
  try{

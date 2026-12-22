@@ -1,3 +1,4 @@
+import {doNotWriteSql} from '../customers/do-not-write'
 import {provenAddressSql} from './inbound-authority'
 import {noticeParticipantSql} from './participant-proof'
 import {consumedReplyGrantSql} from './notice-address-proof'
@@ -19,7 +20,7 @@ export const notificationContactsSql=contactsSql()
 export const followupContactsSql=contactsSql("''")
 function contactsSql(grantTicket='c.id'){return `SELECT ct.*,c.id conversation_id,c.project_id notification_project_id,
  CASE WHEN c.channel='widget' THEN c.contact_id END widget_contact_id,
- ${consumedReplyGrantSql('ct',grantTicket)} notice_grant_proven,
+ ${consumedReplyGrantSql('ct',grantTicket)} notice_grant_proven,${doNotWriteSql('ct')} do_not_write,
  (ct.id=c.contact_id OR (coalesce(json_extract(ct.metadata_json,'$.unverified_sender'),0)!=1
  AND EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=c.id AND cp.contact_id=ct.id AND ${noticeParticipantProofSql('ct','cp',grantTicket)}))) notice_eligible
  FROM conversations c CROSS JOIN contacts ct ON ct.id IN (SELECT c.contact_id UNION ALL SELECT cp.contact_id FROM conversation_participants cp WHERE cp.conversation_id=c.id)

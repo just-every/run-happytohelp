@@ -5,7 +5,8 @@ import {errorCode, resultOf} from './effect-workflow-assertions.mjs'
 
 export const replyTool = 'happytohelp.conversations.reply'
 export const publishTool = 'happytohelp.articles.publish'
-const scopes = [replyTool, publishTool, 'happytohelp.conversations.read', 'happytohelp.articles.read']
+const startTool = 'happytohelp.conversations.start'
+const scopes = [replyTool, startTool, publishTool, 'happytohelp.conversations.read', 'happytohelp.articles.read']
 
 // Under ChargeDesk's reviewed /2 policy a reply or a publication is one
 // customer-send plan. It waits for the owner's answer, and only his yes sends it.
@@ -54,7 +55,7 @@ export async function customerSendJourney() {
   const receipt = {}
   try {
     const adopted = f.adoption.door.effects.surfaces
-    for (const surface of [replyTool + '.customer', publishTool + '.public']) assert.ok(adopted.includes(surface), surface)
+    for (const surface of [replyTool + '.customer', startTool + '.customer',publishTool + '.public']) assert.ok(adopted.includes(surface), surface)
     const [first, second, stopped] = [await f.emailTicket('first-reply'), await f.emailTicket('second-reply'), await f.emailTicket('stopped-reply')]
     await f.settleEvents()
     assert.equal(deliveries.length, 0)
@@ -103,6 +104,20 @@ export async function customerSendJourney() {
     assert.equal((await answer(pageAsk)).data.approval?.state, 'executed')
     assert.equal((await publicPage(page.slug)).status, 200)
     assert.ok(await standing(publishTool + '.public'))
+
+    // Writing first asks every time: his yes covers these words and people, and stands for nothing after them.
+    const person = (await f.native('/api/conversations/' + first.id)).contact_id
+    for (const [index, words] of ['Your class moved to Friday.', 'Bring a coat on Friday.'].entries()) {
+      const args = {people:[person], subject:'Your class', content:words, idempotency_key:randomUUID()}
+      const startAsk = await ask(startTool, args, words, [first.from])
+      assert.equal(startAsk.measure, 1)
+      await settle()
+      assert.equal(sent(words).length, 0)
+      assert.equal((await answer(startAsk, index ? 'reject' : 'approve')).data.approval?.state, index ? 'rejected' : 'executed')
+      if (!index) assert.equal(resultOf(await call(startTool, args)).structuredContent.started[0].id, person)
+      await settle()
+      assert.deepEqual(sent(words).map(send => send.to), index ? [] : [[first.from]])
+    }
 
     // Stop holds every send while his standing yes stays for when he resumes.
     const pausedWords = 'We will write again after the pause.'
@@ -173,7 +188,7 @@ export async function customerSendJourney() {
     const revokedReply = await call(replyTool, await replyArgs(stopped, stoppedWords))
     await settle()
     assert.equal(sent(stoppedWords).length, 0)
-    assert.equal(deliveries.length, 2, 'the approved reply and the standing reply are the only customer emails')
+    assert.equal(deliveries.length, 3, 'the approved reply, the standing reply and the approved first message are the only customer emails')
     f.checkNetwork()
 
     Object.assign(receipt, {reviewedDigest:reviewed.document_sha256, firstAsk:{measure:firstAsk.measure, recipients:[first.from]},

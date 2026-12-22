@@ -13,6 +13,7 @@ import {admin} from './admin'
 import {projects} from './projects'
 import {workspaceArtwork} from './workspace-artwork'
 import {resources} from './resources'
+import {contactDoNotWrite} from './contact-do-not-write'
 import {contactErasure} from './contact-erasure'
 import {widgetSettings} from './widget-settings'
 import {integrations} from '../integrations/routes'
@@ -37,11 +38,11 @@ import {conversationActionRoutes} from '../conversation-actions/routes'
 import {c2Diagnostics} from '../acceptance-diagnostics/c2/routes'
 export const routes=new Hono<AppEnv>()
 routes.route('/',c2Diagnostics)
-routes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',activation).route('/',workspaceArtwork).route('/',projects).route('/',resources).route('/',contactErasure).route('/',widgetSettings).route('/',integrations).route('/',admin).route('/',invitations).route('/',githubOAuth).route('/',projectPolicy).route('/',auditRoutes).route('/',roles).route('/',twoFactorPolicy)
+routes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',activation).route('/',workspaceArtwork).route('/',projects).route('/',resources).route('/',contactDoNotWrite).route('/',contactErasure).route('/',widgetSettings).route('/',integrations).route('/',admin).route('/',invitations).route('/',githubOAuth).route('/',projectPolicy).route('/',auditRoutes).route('/',roles).route('/',twoFactorPolicy)
 export const dashboardRoutes=new Hono<AppEnv>()
 routes.route('/',triageRoutes).route('/',workflowRoutes).route('/',ticketRoutes).route('/',queueRoutes).route('/',macroRoutes).route('/',notificationRoutes).route('/',teammateSlackRoutes).route('/',teammateTeamsRoutes)
 dashboardRoutes.route('/',triageRoutes).route('/',workflowRoutes).route('/',ticketRoutes).route('/',queueRoutes).route('/',macroRoutes).route('/',notificationRoutes).route('/',collaborationRoutes).route('/',conversationActionRoutes)
-dashboardRoutes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',reports).route('/',switchOn).route('/',demoInbox).route('/',dashboard).route('/',dashboardActions).route('/',dashboardMedia).route('/',resources).route('/',aiUsage).route('/',aiSpend).route('/',followers)
+dashboardRoutes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',reports).route('/',switchOn).route('/',demoInbox).route('/',dashboard).route('/',dashboardActions).route('/',dashboardMedia).route('/',resources).route('/',contactDoNotWrite).route('/',aiUsage).route('/',aiSpend).route('/',followers)
 export {publicWidget} from './widget-settings'
 
 export {widgetEvents} from './widget-events'

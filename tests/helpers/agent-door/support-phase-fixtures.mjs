@@ -27,7 +27,8 @@ export default async function(input){
  const starter=await native(`/api/knowledge/${project}/articles`,{title:`Synthetic starter ${externalTicket.id}`,content:'Synthetic starter help.',status:'draft'})
  const articles=await native(`/api/knowledge/${project}/articles`)
  const article=articles.find(article=>article.id===draft.id)
- const external={ticket_id:externalTicket.id,revision:externalTicket.revision,last_message_id:externalTicket.last_message_id,
+ const person=(await native(P+'/contacts',{name:'Synthetic class member',email:`synthetic-${externalTicket.id}@example.test`})).data
+ const external={person_id:person.id,ticket_id:externalTicket.id,revision:externalTicket.revision,last_message_id:externalTicket.last_message_id,
   article_id:article.id,source_revision:article.source_revision}
  // An absence notice that carried no mark, for the agent to say that nobody waits on it.
  const db=await input.database('DB'),at=Date.now()-600_000

@@ -2,7 +2,7 @@ import {ticketScopeSql,denyTicketScope} from '../access/ticket-scope'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
 import {object,invalid} from '../tickets/model'
-import {ticketReferenceRange} from '../tickets/reference'
+import {ticketReferenceMatch} from '../tickets/reference'
 import {hasMessages} from '../management/inbox-visible'
 export function scheduleDefinition(input:unknown,now:number,existing?:any){
  const b={...existing,...object(input)},kind=b.kind
@@ -26,9 +26,9 @@ export async function scheduleReferences(env:Env,projectId:string,ticketId:strin
  if(!await env.DB.prepare('SELECT 1 FROM memberships WHERE project_id=? AND user_id=?').bind(projectId,value.owner_id).first())invalid('The responsible teammate must belong to this workspace')
  const reference=value.dependency_id
  if(!reference)return null
- const range=ticketReferenceRange(reference)
- const match=range?`c.id>=? AND c.id<? AND ${hasMessages}`:'c.id=?'
- const {results}=await env.DB.prepare(`SELECT c.id FROM conversations c WHERE c.project_id=? AND ${match} AND ${ticketScopeSql('?')} LIMIT 2`).bind(projectId,...(range??[reference]),userId).all<{id:string}>()
+ const short=ticketReferenceMatch(reference,'c.id')
+ const match=short?`${short.sql} AND ${hasMessages}`:'c.id=?'
+ const {results}=await env.DB.prepare(`SELECT c.id FROM conversations c WHERE c.project_id=? AND ${match} AND ${ticketScopeSql('?')} LIMIT 2`).bind(projectId,...(short?.params??[reference]),userId).all<{id:string}>()
  if(!results.length)return denyTicketScope(env,userId,projectId,reference,'dashboard','That ticket is unavailable. Check its number and workspace.')
  if(results.length>1)invalid('More than one ticket has that number. Use the full ticket ID from the ticket’s address.')
  if(results[0].id===ticketId)invalid('Choose another ticket in this workspace as the dependency')

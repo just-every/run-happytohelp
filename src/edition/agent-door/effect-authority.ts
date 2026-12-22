@@ -20,6 +20,7 @@ const draft='happytohelp.conversations.draft'
 // A customer reply or public article is one customer-send surface per tool.
 const customerSurfaces:Record<string,string>={
  'happytohelp.conversations.reply':'happytohelp.conversations.reply.customer',
+ 'happytohelp.conversations.start':'happytohelp.conversations.start.customer',
  'happytohelp.articles.publish':'happytohelp.articles.publish.public',
 }
 export const customerSurface=(tool:string)=>Object.hasOwn(customerSurfaces,tool)?customerSurfaces[tool]:undefined

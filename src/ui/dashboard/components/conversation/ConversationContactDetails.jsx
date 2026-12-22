@@ -12,7 +12,7 @@ import { tooltip } from '../../../../modules/tooltip/tooltip';
 
 const contactPath = (conversation, contact) => `/projects/${ conversation.project_id }/contacts/${ contact.id }`;
 
-export default function ConversationContactDetails({ conversation, onEdit, onEmailTranscript, onToggleBlock }) {
+export default function ConversationContactDetails({ conversation, onEdit, onEmailTranscript, onToggleBlock, onToggleDoNotWrite }) {
     const { contact } = conversation;
     const name = contact.name || contact.provided_name;
     const email = contact.email || contact.provided_email;
@@ -66,6 +66,7 @@ export default function ConversationContactDetails({ conversation, onEdit, onEma
             { actionsOpen && <ul className="dropdown-menu show" role="menu">
                 { contact.is_blocked && <li role="none"><button type="button" role="menuitem" className="dropdown-item" onClick={ () => handleAction(() => onToggleBlock(false)) }>Unblock contact</button></li> }
                 { !contact.is_blocked && <li role="none"><button type="button" role="menuitem" className="dropdown-item" onClick={ () => handleAction(() => onToggleBlock(true)) }>Block contact</button></li> }
+                <li role="none"><button type="button" role="menuitem" className="dropdown-item" onClick={ () => handleAction(() => onToggleDoNotWrite(!contact.do_not_write)) }>{ contact.do_not_write ? 'Allow writing again' : 'Do not write to this person' }</button></li>
                 <li role="none"><button type="button" role="menuitem" className="dropdown-item" onClick={ () => handleAction(onEmailTranscript) }>Email conversation</button></li>
             </ul> }
         </div>
@@ -79,6 +80,7 @@ export default function ConversationContactDetails({ conversation, onEdit, onEma
                 value={ contact.is_online ? <span className="conversation-detail-field__online">Online</span> : <TimeAgo date={ contact.last_seen_at || new Date() } /> }
             />
             { contact.blocked_at && <ConversationDetailField className="conversation-detail-field--compact" icon="ban" label="Blocked" value={ <TimeAgo date={ contact.blocked_at } /> } /> }
+            { contact.do_not_write && <ConversationDetailField className="conversation-detail-field--compact" icon="ban" label="Asked not to be written to" value={ <TimeAgo date={ contact.do_not_write.at } /> } /> }
         </div>
     </ConversationDetailSection><HubSpotContext projectId={conversation.project_id} contact={contact} conversationId={conversation.id}/></>;
 }
@@ -88,4 +90,5 @@ ConversationContactDetails.propTypes = {
     onEdit: PropTypes.func.isRequired,
     onEmailTranscript: PropTypes.func.isRequired,
     onToggleBlock: PropTypes.func.isRequired,
+    onToggleDoNotWrite: PropTypes.func.isRequired,
 };

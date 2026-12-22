@@ -3,6 +3,7 @@ import {cronRoom,CronDeferred} from './platform/cron-budget'
 import {notificationContactsSql} from './modules/integrations/notification-contacts'
 import {applyMessageEffects} from './message-effects'
 import {openRerMailHold} from './modules/integrations/rer-mail-hold'
+import {reserveNoticeRoom} from './modules/integrations/notice-room'
 import {publishResolution} from './modules/outcomes/state'
 import {errorReason} from './platform/error-reason'
 const RETRY_MS=60*60*1000
@@ -12,7 +13,7 @@ const liveProject="EXISTS(SELECT 1 FROM projects p WHERE p.id=o.project_id) AND 
 // all collected participant addresses; arbitrary inbound Cc headers cannot.
 const audience=`(SELECT count(*) FROM (${notificationContactsSql} WHERE c.id=t.id AND c.project_id=t.project_id) recipient WHERE notice_eligible=1 OR (m.actor_role IN ('owner','admin','operator') AND EXISTS(SELECT 1 FROM users WHERE id=m.actor_id))) effect_contacts,
  (SELECT count(*) FROM conversation_followers WHERE conversation_id=t.id)+(SELECT count(*) FROM ticket_group_members WHERE project_id=t.project_id AND group_id=t.group_id)+CASE WHEN t.assigned_to IS NOT NULL THEN 1 ELSE 0 END effect_teammates`
-type Message=Record<string,unknown>&{outbox_id:number;id:string;conversation_id:string;effect_contacts:number;effect_teammates:number;queue_only?:number}
+type Message=Record<string,unknown>&{outbox_id:number;id:string;conversation_id:string;effect_contacts:number;effect_teammates:number;queue_only?:number;agent_started?:number}
 type Page={project_id:string;conversation_id:string;last_id:number}
 function job(projectId:string,message:Message):Job{return {type:'outbox.recover',id:message.id,projectId,conversationId:message.conversation_id,outboxId:message.outbox_id}}
 async function effects(env:Env,projectId:string,message:Message,visitorChat=false){
@@ -68,9 +69,13 @@ export async function recoverOutboxPage(env:Env,row:Page){
 /** Queue invocations reconcile one exact persisted message, never a reconstructed
  * send. The outbox remains pending until effects and both broadcasts complete. */
 export async function recoverOutbox(env:Env,projectId:string,conversationId:string,outboxId:number,messageId:string,visitorChat=false){
- const message=await env.DB.prepare(`SELECT o.id outbox_id,m.*,0 effect_contacts,0 effect_teammates FROM conversation_outbox o JOIN messages m ON m.id=o.message_id WHERE o.project_id=? AND o.conversation_id=? AND o.id=? AND o.message_id=? AND o.delivered_at IS NULL AND ${liveProject}`).bind(projectId,conversationId,outboxId,messageId).first<Message>()
+ const message=await env.DB.prepare(`SELECT o.id outbox_id,m.*,0 effect_contacts,0 effect_teammates,
+  EXISTS(SELECT 1 FROM operator_ticket_commands command JOIN message_authorship a ON a.message_id=m.id AND a.source_kind='business-agent'
+   WHERE command.conversation_id=o.conversation_id AND command.project_id=o.project_id AND command.local_id=m.local_id) agent_started FROM conversation_outbox o JOIN messages m ON m.id=o.message_id WHERE o.project_id=? AND o.conversation_id=? AND o.id=? AND o.message_id=? AND o.delivered_at IS NULL AND ${liveProject}`).bind(projectId,conversationId,outboxId,messageId).first<Message>()
  if(!message)return
- await effects(env,projectId,message,visitorChat)
+ const room=message.agent_started?await reserveNoticeRoom(env,projectId,messageId):env
+ if(!room)return
+ await effects(room,projectId,message,visitorChat)
  if(visitorChat)await publishResolution(env,projectId,conversationId)
  if(!await complete(env,projectId,conversationId,[message]))throw new Error('Message broadcast pending')
 }

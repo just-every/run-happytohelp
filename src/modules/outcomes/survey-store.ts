@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {provenAddressSql} from '../integrations/inbound-authority'
+import {doNotWriteSql} from '../customers/do-not-write'
 export type SurveyScale='thumbs'|'five'
 export type SurveyLocale='en'|'es'|'fr'
 export interface SurveySettings {enabled:boolean;widgetEnabled:boolean;scale:SurveyScale;delayMinutes:number;expiresDays:number;locale:SurveyLocale}
@@ -36,6 +37,7 @@ export const surveyRecipientSql=`c.channel NOT IN ('sms','whatsapp','instagram',
  AND lower(trim(CASE WHEN instr(json_extract(ie.evidence_json,'$.header_from'),'<')>0
  THEN substr(json_extract(ie.evidence_json,'$.header_from'),instr(json_extract(ie.evidence_json,'$.header_from'),'<')+1,instr(json_extract(ie.evidence_json,'$.header_from'),'>')-instr(json_extract(ie.evidence_json,'$.header_from'),'<')-1)
  ELSE json_extract(ie.evidence_json,'$.header_from') END))=lower(trim(ct.email))))
+ AND NOT ${doNotWriteSql('ct')}
  AND NOT EXISTS(SELECT 1 FROM csat_optouts o WHERE o.project_id=r.project_id AND o.contact_id=r.contact_id)`
 export const surveyJoins=`FROM csat_surveys s JOIN conversation_resolutions r ON r.id=s.resolution_id AND r.project_id=s.project_id JOIN conversations c ON c.id=r.conversation_id AND c.project_id=r.project_id JOIN contacts ct ON ct.id=r.contact_id AND ct.project_id=r.project_id`
 export const activeSurveySql=`${liveCycleSql} AND s.revoked_at IS NULL AND s.expires_at>? AND NOT EXISTS(SELECT 1 FROM csat_optouts o WHERE o.project_id=s.project_id AND o.contact_id=s.contact_id)

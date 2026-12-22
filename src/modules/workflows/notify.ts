@@ -84,6 +84,7 @@ export async function notifyWorkflow(env:Env,input:WorkflowNotification):Promise
    :state==='recipient_changed'?{state:'cancelled',detail:'Notification audience changed or could not be verified. Review the requester and prior deliveries before following up.'}
    :state==='not_configured'?{state:'not_delivered',detail:'Not sent: outbound email is off for this installation'}
    :state==='no_recipient'?{state:'not_delivered',detail:customer?'Not sent: no proven eligible customer address':'Not sent: no current permitted member is eligible for this notice'}
+   :state==='do_not_write'?{state:'not_delivered',detail:'Not sent: this person asked not to be written to'}
    :state==='disabled'?{state:'not_delivered',detail:'Not sent: ticket email is disabled'}
    :state==='cancelled'&&hold&&await env.DB.prepare(`SELECT 1 WHERE ${hold.sql}`).bind(...hold.params).first()?heldNotice
    :state==='cancelled'||state==='not_new_request'||state==='suppressed'?{state:'cancelled',detail:'Ticket, recipient or workflow changed before the delivery claim'}

@@ -12,6 +12,7 @@ import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
+import {markedNote} from './do-not-write'
 import {targetId} from './input'
 import {channelRefusal,requireMailedRequester} from './reply-refusals'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
@@ -30,6 +31,7 @@ interface Conversation {
 
 interface ReplyPreparation {
  conversation:Conversation
+ marked:boolean
  recipientDigest:string
  recipientIds:string[]
  subjectDigest:string
@@ -47,12 +49,12 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
 
  return {
   name:'conversations.reply',title:'Send a customer reply',
-  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. For a closed ticket, follow_up opens its one linked follow-up ticket and replies there.',
+  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote. The result says that the mark is there, and so does the approval when the owner is asked.',
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
   input:{id:targetId,content:{type:'string',maxLength:100000},revision:{type:'integer',minimum:0},
    last_message_id:{type:['string','null'],maxLength:200},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...followUpInput},
   required:['id','content','revision','last_message_id'],
-  output:{message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
+  output:{message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},do_not_write:{type:'string',description:'Present when a recipient asked not to be written to.'},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
    requester_rule:{type:'string'},accepted_copies:{type:'integer'},primary:{
     type:'object',properties:{route:{type:'string'},current_requester:{type:'boolean'},matches_preference:{type:'boolean'}},
     required:['route','current_requester'],additionalProperties:false,
@@ -94,13 +96,14 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     ...readers.map(({channel,label,id})=>`${channel==='widget'?'Widget chat':'Customer portal'}: ${label} (${id})`),
     ...mailOnly.map(({id})=>`Email recipient: ${names.get(id)} (${id})`),
    ]
+   const marked=contacts.results.some(contact=>contact.do_not_write&&recipientIds.includes(contact.id))
    return {
-    state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,readers,followUp,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    state:{conversation,marked,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,readers,followUp,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
      items:[fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
-      ...followUp?['Opens a new follow-up ticket. The closed ticket stays closed.']:[],...audience,
+      ...followUp?['Opens a new follow-up ticket. The closed ticket stays closed.']:[],...audience,...(marked?[markedNote]:[]),
       ...(typed.results.length?['The requester’s address was typed into that tool and has not been confirmed. It may belong to somebody else.']:[]),
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
@@ -111,7 +114,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:conversation.revision,
     lastMessage:conversation.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
   },
-  async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,readers,followUp,subjectDigest}){
+  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    const audience=replyReadersGuard(readers,followUp)
    const result=await sendConversationMessage(env,actor,conversation,{
@@ -136,7 +139,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    }
    try{await broadcastConversationMessage(env,actor.projectId,conversation_id)}catch{effects='pending'}
    const email_status=await committedReplyMailStatus(env,actor.projectId,id)
-   return {message:{id,conversation_id,revision,effects,email_status}}
+   return {message:{id,conversation_id,revision,effects,...(marked?{do_not_write:markedNote}:{}),email_status}}
   },
  }
 }

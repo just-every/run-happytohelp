@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
+import {messageToolsSql} from '../../platform/agent-message-tools'
 
 const erasedContacts=`SELECT ?2 AS id UNION SELECT contact_id FROM mailbox_contact_aliases WHERE project_id=?1 AND canonical_id=?2`
-const replyTool="'happytohelp.conversations.reply'"
 const receiptRecipients=`json_each(result_json,'$.notification_recipient_ids')`
 // Email recipients precede any additional readers in the receipt. Slot zero
 // owns the primary delivery key. The other delivery keys carry their contact ID.
@@ -10,7 +10,7 @@ const historicalMail=`SELECT d.id,d.recipient,op.target_id AS conversation_id
  JOIN email_deliveries d ON d.project_id=op.project_id AND d.id=
   'message:'||json_extract(op.result_json,'$.message_id')||':notification'||
   CASE WHEN recipient.key=0 THEN '' ELSE ':contact:'||recipient.value END
- WHERE op.project_id=?1 AND op.tool=${replyTool} AND recipient.value IN (${erasedContacts})`
+ WHERE op.project_id=?1 AND op.tool IN ${messageToolsSql} AND recipient.value IN (${erasedContacts})`
 
 export async function replyErasureContactRefs(db:Env['DB'],projectId:string,contactId:string){
  const {results}=await db.prepare(erasedContacts).bind(projectId,contactId).all<{id:string}>()
@@ -35,7 +35,7 @@ export function replyErasureStatements(db:Env['DB'],projectId:string,contactId:s
     THEN json_remove(${withoutFingerprints},'$.notification_recipient_ids')
    ELSE json_set(${withoutFingerprints},'$.notification_recipient_ids',
     json((SELECT json_group_array(id) FROM (${remaining})))) END
-   WHERE project_id=?1 AND tool=${replyTool} AND (
+   WHERE project_id=?1 AND tool IN ${messageToolsSql} AND (
     (${ownTicket} AND json_type(result_json,'$.notification_recipient_ids') IS NOT NULL)
     OR (json_extract(result_json,'$.notification_recipient_digest') IS NOT NULL
       AND json_type(result_json,'$.notification_recipient_ids') IS NULL)

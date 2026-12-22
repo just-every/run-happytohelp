@@ -1124,6 +1124,35 @@
                     ]
                   }
                 }
+              },
+              "do_not_write": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Set when this person asked not to be written to: the message that says so and when it was marked. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate or an agent, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise.",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "conversation_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "at": {
+                    "type": "integer",
+                    "description": "Unix milliseconds."
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "conversation_id",
+                  "at"
+                ],
+                "additionalProperties": false
               }
             }
           },
@@ -1248,6 +1277,10 @@
                   "processed",
                   "pending"
                 ]
+              },
+              "do_not_write": {
+                "type": "string",
+                "description": "Present when a recipient asked not to be written to."
               },
               "email_status": {
                 "type": "object",
@@ -1453,6 +1486,145 @@
         },
         "required": [
           "ticket",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.start",
+      "scope": "happytohelp.conversations.start",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "MAIL-001",
+        "NOTIFY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 320
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "description": "Contact ids from happytohelp.people.read, or the email addresses of people already here."
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000,
+            "description": "The same text for everyone. Do not name one recipient to another."
+          }
+        },
+        "required": [
+          "people",
+          "subject",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "started": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "conversation_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "message_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "person",
+                "id",
+                "conversation_id",
+                "message_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "not_found",
+                    "several_people",
+                    "same_address",
+                    "do_not_write",
+                    "unavailable",
+                    "email_off",
+                    "no_address",
+                    "own_address",
+                    "bad_address",
+                    "not_sent",
+                    "unconfirmed"
+                  ]
+                },
+                "detail": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "person",
+                "reason",
+                "detail"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "delivery": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "started",
+          "skipped",
+          "delivery",
           "operation"
         ],
         "additionalProperties": false
@@ -2902,6 +3074,97 @@
       }
     },
     {
+      "name": "happytohelp.people.do_not_write",
+      "scope": "happytohelp.people.do_not_write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IDENTITY-001",
+        "NOTIFY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "do_not_write": {
+            "type": "boolean"
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "A message this person wrote. Required to set the mark."
+          }
+        },
+        "required": [
+          "id",
+          "do_not_write"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "do_not_write": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Set when this person asked not to be written to: the message that says so and when it was marked. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate or an agent, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise.",
+            "properties": {
+              "message_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "conversation_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "at": {
+                "type": "integer",
+                "description": "Unix milliseconds."
+              }
+            },
+            "required": [
+              "message_id",
+              "conversation_id",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "effect": {
+            "type": "string",
+            "description": "What is held back and what is still sent."
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "do_not_write",
+          "effect",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.people.read",
       "scope": "happytohelp.people.read",
       "readOnly": true,
@@ -2931,7 +3194,38 @@
           "people": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "do_not_write": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Set when this person asked not to be written to: the message that says so and when it was marked. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate or an agent, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise.",
+                  "properties": {
+                    "message_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "conversation_id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "at": {
+                      "type": "integer",
+                      "description": "Unix milliseconds."
+                    }
+                  },
+                  "required": [
+                    "message_id",
+                    "conversation_id",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
             },
             "maxItems": 100
           },
@@ -4810,6 +5104,29 @@
       }
     },
     {
+      "id": "leave-person-alone",
+      "tool": "happytohelp.people.do_not_write",
+      "args": {
+        "id": {
+          "$fixture": "switchOn",
+          "pointer": "/contact_id"
+        },
+        "do_not_write": true,
+        "message_id": {
+          "$fixture": "switchOn",
+          "pointer": "/message_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "send-customer-reply",
       "tool": "happytohelp.conversations.reply",
       "args": {
@@ -4850,6 +5167,36 @@
           "pointer": "/ticket_id"
         }
       }
+    },
+    {
+      "id": "start-conversation",
+      "tool": "happytohelp.conversations.start",
+      "args": {
+        "people": [
+          {
+            "$fixture": "external",
+            "pointer": "/person_id"
+          }
+        ],
+        "subject": "Synthetic class change",
+        "content": "Synthetic record 321-54-6789 moves to Thursday."
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "known"
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
     },
     {
       "id": "publish-help-article",
@@ -5345,6 +5692,12 @@
         "RER_INSTALLATION_ID": "installationId",
         "RER_IMPORT_DOOR": {
           "module": "tests/helpers/agent-door/import-door-binding.mjs"
+        },
+        "EMAIL_API_KEY": {
+          "module": "tests/helpers/agent-door/mail-key-binding.mjs"
+        },
+        "EMAIL_FROM": {
+          "module": "tests/helpers/agent-door/mail-from-binding.mjs"
         }
       },
       "initializer": "tests/helpers/agent-door/initialize-owner.mjs"

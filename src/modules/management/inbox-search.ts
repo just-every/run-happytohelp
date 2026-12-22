@@ -1,6 +1,6 @@
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
-import {ticketReferenceRange} from '../tickets/reference'
+import {ticketReferenceMatch} from '../tickets/reference'
 export const INBOX_SEARCH_MAX_LENGTH=200
 export const INBOX_SEARCH_TOO_LONG=`That search is too long. Search for a message phrase, customer name or email using at most ${INBOX_SEARCH_MAX_LENGTH} characters.`
 /** Bound input before it reaches either the identity or full-text search. */
@@ -36,8 +36,8 @@ export async function attachMatchedMessages(env:Env,term:string,rows:{id:string;
 export function inboxSearchCondition(term:string){
  // A leading # selects ticket references. Bare hex also goes through ordinary search.
  // Access stays in the outer conversation query for both inbox doors.
- const nativeParams=ticketReferenceRange(term)
- const native='SELECT id FROM conversations WHERE id>=? AND id<?'
+ const reference=ticketReferenceMatch(term,'id'),nativeParams=reference?.params
+ const native=`SELECT id FROM conversations WHERE ${reference?.sql}`
  if(nativeParams&&term.startsWith('#'))return {sql:`c.id IN (${native})`,params:nativeParams,indexed:true}
  const needle=term.replace(/[A-Z]/g,letter=>letter.toLowerCase())
  const sourceId=term.startsWith('#')?term.slice(1):term

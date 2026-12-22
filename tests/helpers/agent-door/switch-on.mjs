@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import test from 'node:test'
-import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
+import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 
 const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
 const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside'
 
-test('an owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue',{timeout:120_000},async()=>{
+// An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
+export async function switchOnJourney(){
  const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native}=f
  const base=`/api/dashboard/projects/${owner.projectId}/switch-on`
  const call=async(name,args,token)=>{
@@ -100,4 +100,4 @@ test('an owner reads what the manager would have done beside what happened, and 
   await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
   assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id].sort())
  }finally{await app.close()}
-})
+}

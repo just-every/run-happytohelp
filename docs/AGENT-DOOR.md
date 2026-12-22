@@ -210,6 +210,10 @@ reply afresh.
 
   A read without the header closes sooner, when the agent’s grant or the current
   policy lease ends. The owner can still answer on `/agents`.
+- An agent reads its own request with the tool `native_approval.read` and the
+  held call’s `idempotency_key`. Only the access that made a request can read it:
+  any other access, a later one of the same agent included, gets 404
+  `native_approval_unavailable`.
 - A Business that keeps the request through a new policy also sends
   `Rer-Native-Approval-Policy-Change: v1`. Every answer to such a read carries the
   same header, also a 404 or 503. `policy` stays the one the request was opened

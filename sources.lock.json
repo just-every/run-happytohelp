@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "f851a4f3b07836a37787189b438396391be4dc5beec3189640a666280a3d4853",
+      "sha256": "90bbade77f12a6f35cd3d1d884e81e50604f7d718b3924c796e2ac11d936bda6",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -3245,7 +3245,7 @@
       "executable": false
     },
     "scripts/ci/verify-plan.mjs": {
-      "sha256": "756b771f124f46b5b2fede7cad1519ee161106a68bc455a3b7cd34c8114cecf6",
+      "sha256": "f0a4ebb3da4535b4bd05f943fbca0dbf23e99eb155cb2ff90744e7c966493422",
       "executable": false
     },
     "scripts/contract-docs.mjs": {

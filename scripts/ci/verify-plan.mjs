@@ -38,7 +38,20 @@ export async function planVerification({ env = process.env, fetch = globalThis.f
  const result = full('No qualifying push evidence');
  const finish = decision => ({ ...decision, tier, matrix: { include: (decision.skip || ['light', 'candidate'].includes(decision.coverage) ? []
   : decision.coverage === 'slow' ? plan.slow : tier !== 'push' ? [...plan.push, ...plan.slow] : plan.push).map(({ name, browser }) => ({ name, browser })) } });
- if (release) return finish(full('Public main push qualifies the release'));
+ if (release) {
+  // The commit's complete branch run already proves everything but the installer and upgrade journeys,
+  // so main adds those, as a release tag does. Without that exact proof main runs everything.
+  try {
+   const api = githubEvidence(env, fetch), current = await api.run(env.GITHUB_RUN_ID);
+   if (current.head_sha === env.GITHUB_SHA && current.name === env.GITHUB_WORKFLOW && current.event === 'push'
+    && current.head_branch === 'main' && api.sameRepository(current, current)
+    && await api.proven(current, env.GITHUB_SHA, run => pushCandidate(run) && run.head_branch !== 'main', [...pushProof, 'size-check'])
+    && await api.pushesClear(current, env.GITHUB_SHA)) {
+    return { ...finish({ coverage: 'slow', skip: false, readers: [], reason: 'Public main push of a commit with full push proof' }), tier: 'all' };
+   }
+  } catch { /* Unavailable evidence selects the complete release proof. */ }
+  return finish(full('Public main push qualifies the release'));
+ }
  // SD stages a release candidate privately on sd/hth-<version>-<purpose>-release-<n>.
  // Its build and contract checks precede public landing. Only the public push can qualify a cut.
  if (push && env.PRIVATE_REPOSITORY === 'true' && /^refs\/heads\/sd\/hth-[^/]+-release-\d+$/.test(env.GITHUB_REF)) {

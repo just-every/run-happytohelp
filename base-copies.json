@@ -285,7 +285,7 @@
       },
       "acknowledged": {
         "scripts/ci/verify-plan.mjs": {
-          "sha256": "756b771f124f46b5b2fede7cad1519ee161106a68bc455a3b7cd34c8114cecf6",
+          "sha256": "f0a4ebb3da4535b4bd05f943fbca0dbf23e99eb155cb2ff90744e7c966493422",
           "mode": "100644"
         }
       }

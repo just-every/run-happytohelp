@@ -1,7 +1,7 @@
 import React from 'react';
 import {Field,Section} from './forms';
 import PluginHelp from './PluginHelp';
-import {agentAnswerRule} from '../../../modules/integrations/agent-answers';
+import {agentAnswerRule} from '../../../modules/integrations/agent-answer-rule';
 export default function ManagementEditor({section,draft,change,emailConfigured,fieldErrors={},customRoles=[]}) {
  const field=(name,label,type,options,required=false)=><Field key={name} {...{name,label,type,options,required}} error={fieldErrors[name]} value={draft[name]} onChange={change}/>;
  if(section==='plugins')return <div className="management-plugin-form">{!draft.id&&<PluginHelp adding/>}{field('name','Name',undefined,undefined,true)}{field('url','URL','url',undefined,true)}</div>;

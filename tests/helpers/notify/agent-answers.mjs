@@ -48,8 +48,8 @@ export async function agentAnswersJourney(t){
  const yes=async approval=>{
   await f.renew();renewed=Date.now()
   const {token}=await app.ok('/api/identity/login',{body:{email,password}}),headers={Origin:app.origin,Cookie:'h2h_session='+token},path='/agents/api/approvals/'+approval
-  const {revision,summary_sha256}=(await app.call(path,{headers})).data.approval
-  assert.equal((await app.call(path+'/approve',{headers,body:{revision,summary_sha256}})).data.approval?.state,'executed')
+  const {revision,summary_sha256,yes}=(await app.call(path,{headers})).data.approval
+  assert.equal((await app.call(path+'/approve',{headers,body:{revision,summary_sha256,yes}})).data.approval?.state,'executed')
  }
 
  // An agent that only reads and takes notes answers nobody: the owner hears after a minute, as without one.

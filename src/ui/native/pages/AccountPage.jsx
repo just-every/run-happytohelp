@@ -6,7 +6,7 @@ import {TimezoneField,SettingsTabs} from './ProjectControls';
 import AvatarUpload from './AvatarUpload';
 import { confirmStepUp, nativeRequest } from '../transport';
 import { Field, Section, Feedback } from './forms';
-import { agentAnswerRule } from '../../../modules/integrations/agent-answers';
+import { agentAnswerRule } from '../../../modules/integrations/agent-answer-rule';
 import TwoFactorSettings from './security/TwoFactorSettings';
 import PersonalNotificationSettings from './notifications/PersonalNotificationSettings';
 import NotificationInbox from './notifications/NotificationInbox';

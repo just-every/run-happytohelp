@@ -1,10 +1,8 @@
+import {agentAnswerHours} from './agent-answer-rule'
 import {mailNotSentSql} from './message-mail-status'
 
 /** Unread mail while an agent answers customers. A teammate hears at once about what is theirs,
- * and about a conversation the agent looks after only when a customer has waited this long.
- * Eight hours leave room for an agent that looks in a few times a day and for the owner's own yes. */
-export const agentAnswerHours=8
-export const agentAnswerRule=`While an AI agent answers customers, this email comes only when a message has waited ${agentAnswerHours} hours without an answer.`
+ * and about a conversation the agent looks after only when a customer has waited (agent-answer-rule.ts). */
 
 const reply="'happytohelp.conversations.reply'"
 const week=7*24*3600000

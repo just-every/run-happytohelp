@@ -170,6 +170,11 @@ reply, first article and first ticket change that sends a customer notice each
 wait for the Business owner. The owner sees the exact words. A yes sends them
 once and lets the agent send that kind until the owner takes it back.
 
+A rule in the company's policy that names customer sends (the `external` class) and
+lets them go is the owner's yes already, for every kind of send, and nothing asks
+first. Only a rule for all classes (`*`), or no rule, keeps the first ask. A limit,
+review or approval rule, a block, Stop and a reply marked `ask_owner` decide as before.
+
 For the agent, the first `happytohelp.conversations.reply` returns a pending result
 with an approval link, and the customer has received nothing. Protocol versions
 before `2026-07-28` report the hold as `isError: true` with `approval_required`;

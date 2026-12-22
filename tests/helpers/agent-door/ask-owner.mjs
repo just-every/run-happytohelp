@@ -98,14 +98,23 @@ export async function askOwnerJourney(t){
  assert.equal((await view(later.approval)).yes,'standing')
  assert.equal(await decide(later.approval,'reject'),'rejected')
 
- // A policy that decides replies itself, by a limit or a review, cannot let a marked one pass.
- for(const rule of [{do:'autonomous',max_per_day:20,seed:'happytohelp'},{do:'review'}]){
-  const policy=autonomousPolicy()
-  policy.rules.push({id:'own-rule',class:'external',...rule})
-  await f.advanceRevision(policy)
-  const id=await write('gus-'+rule.do),free=await call(reply,await args(id,`Your parcel is packed (${rule.do}).`))
+ // His own rule that names customer sends and lets them go is his yes: a first ask already waiting still sends on his
+ // yes, for those words only.
+ const own=rule=>{const policy=autonomousPolicy();policy.rules.push({id:'own-rule',class:'external',...rule});return f.advanceRevision(policy)}
+ const hal=await write('hal'),pending=await call(reply,await args(hal,'Your parcel is due on Tuesday.'))
+ assert.ok(pending.approval,'the open policy alone still asks')
+ await own({do:'autonomous'})
+ assert.equal((await view(pending.approval)).yes,'once')
+ assert.equal(await decide(pending.approval),'executed')
+ assert.equal(await mailed('due on Tuesday'),1)
+ assert.equal(await permission(),'allowed')
+
+ // A policy that decides replies itself, by name, limit or review, cannot let a marked one pass.
+ for(const [index,rule] of [{do:'autonomous'},{do:'autonomous',max_per_day:20,seed:'happytohelp'},{do:'review'}].entries()){
+  await own(rule)
+  const id=await write('gus-'+index),free=await call(reply,await args(id,`Your parcel is packed (${index}).`))
   assert.ok(free.content?.message.id,JSON.stringify(free))
-  const words=`We refund 38 pounds today (${rule.do}).`,asked=await call(reply,await args(id,words,reason))
+  const words=`We refund 38 pounds today (${index}).`,asked=await call(reply,await args(id,words,reason))
   assert.ok(asked.approval,JSON.stringify(asked))
   assert.equal(await mailed(words),0)
   assert.equal(await decide(asked.approval),'executed')

@@ -15,8 +15,9 @@ import { businessRunning } from './business-state.ts'
  * The tool's own hold on a customer-reaching kind. When the owner's policy would let his manager's call run, the
  * first call of a kind the tool declares in `standing` waits for his yes on the exact words. His yes sends it and
  * writes one standing row in the same batch as his approval mark; later calls of the kind send while the row is
- * active; his take-back revokes it. A cap, review, approval rule, block or company hold in his policy is stricter,
- * so it keeps deciding and the hold stays out of its way. The row lives in the tool's database, so a tool update
+ * active; his take-back revokes it. A policy rule that names customer sends and lets them go is his yes already. A cap,
+ * review, approval rule, block or company hold in his policy is stricter, so it keeps deciding and the hold stays out
+ * of its way. The row lives in the tool's database, so a tool update
  * leaves it standing.
  */
 export interface StandingKind { surface: string; owner: string; rule: string; classes: ClassId[]; fingerprint: string }
@@ -37,11 +38,21 @@ export const standingCall = (rt: Runtime, principal: Principal): StandingCall =>
 const reaches = (rule: Rule, call: StandingCall) => (['seed', 'specialist', 'agent'] as const)
   .every(key => rule[key] === undefined || call[key] === undefined || rule[key] === call[key])
 
-/** The one eligibility predicate, used at the call, the first send and the signed read: his policy lets the call run,
+/** The owner already answered for customer sends: a rule that names their class, and not only `*`, lets this call run. A
+ * rule for one seed, specialist or agent answers for that one alone. */
+const answersSends = (document: PolicyDocument, call: StandingCall) => document.rules.some(rule => rule.class === SENDS && rule.do === 'autonomous' &&
+  (['seed', 'specialist', 'agent'] as const).every(key => rule[key] === undefined || rule[key] === call[key]))
+
+/** The one eligibility predicate, used at the call, the first send and the signed read: only a `*` rule lets the call run,
  * no cap, counterparty or direction sits on a `*` or customer-send rule that reaches this call, and no company hold.
  * Business's Today asks under the same rule (firstSendStands) but weighs every such rule, so the tool asks whenever
  * Today would, and also where only another seed's cap stands. */
 export function standingApplies(tool: ToolDefinition | undefined, surface: string | null, document: PolicyDocument | null,
+  decision: Pick<Decision, 'result' | 'classes'>, call: StandingCall, company?: CompanyPolicyDecision | null): boolean {
+  return mayStand(tool, surface, document, decision, call, company) && !answersSends(document!, call)
+}
+/** Whether nothing stricter than a plain yes of this kind is in force: what a request already waiting needs to go on. */
+function mayStand(tool: ToolDefinition | undefined, surface: string | null, document: PolicyDocument | null,
   decision: Pick<Decision, 'result' | 'classes'>, call: StandingCall, company?: CompanyPolicyDecision | null): boolean {
   if (!surface || !tool?.standing || !Object.hasOwn(tool.standing.words, surface) || !document || company && company.decision !== 'allow') return false
   if (decision.result !== 'autonomous') return false
@@ -80,8 +91,10 @@ export async function yesUnder(rt: Runtime, saved: Pick<SavedApproval, 'standing
   if (refs.length && tool?.standing?.standsOnly) return over('approval_evidence_changed')
   // His own ask each time is weighed by the same limits as a call his policy lets run.
   const open = { ...decision, result: 'autonomous' as const }
-  if (refs.length > 1 || refs[0] === 'sponsor' || !standingApplies(tool, saved.standing.surface, document, open, standingCall(rt, saved.principal), company)) return over('policy_limited')
-  return { standing: !refs.length }
+  const call = standingCall(rt, saved.principal)
+  if (refs.length > 1 || refs[0] === 'sponsor' || !mayStand(tool, saved.standing.surface, document, open, call, company)) return over('policy_limited')
+  // Where a rule names customer sends and lets them go, it answers every later one: this yes covers these words only.
+  return { standing: !refs.length && !answersSends(document, call) }
 }
 
 /**

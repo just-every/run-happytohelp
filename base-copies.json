@@ -6812,7 +6812,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/standing.ts": {
-          "sha256": "a3e8855c4b83bbc17e371ae01a2e96be2f7197d20161047d66deddadbcdb0fea",
+          "sha256": "0f586391de53631290cbdae1e4f73670a5c05c7ea1925eb9a3cea3d43dbe08ea",
           "mode": "100644"
         }
       }

@@ -14,16 +14,20 @@ export async function ticketStatusEdits({page,fixture,origin}){
   await page.getByText('Status saved.',{exact:true}).waitFor({state:'attached'})
   assert.equal((await get()).status_id,value)
  }
+ // One intercept for the whole journey. Removing an intercept while a held save resolves (as `times:1`
+ // does) can lose the save queued behind it: the browser never sends that request.
+ let hold=null
+ await page.route(origin+path,async route=>{
+  if(!hold||route.request().method()!=='PATCH')return route.continue()
+  const held=hold;hold=null;await held(route)
+ })
  await priority.selectOption('normal');await page.getByText('Priority saved.',{exact:true}).waitFor({state:'attached'})
  const beforeTag=await get(),writes=[]
  let releaseOwn,ownArrived
  const heldOwn=new Promise(resolve=>{releaseOwn=resolve}),arrivedOwn=new Promise(resolve=>{ownArrived=resolve})
  // The first save has committed but its acknowledgement has not reached this tab.
  // Priority and Tags are still ordinary subsequent user edits, with no teammate.
- await page.route(origin+path,async route=>{
-  if(route.request().method()!=='PATCH')return route.continue()
-  const response=await fetchRoute(route);ownArrived();await heldOwn;await route.fulfill(response.fulfillment)
- },{times:1})
+ hold=async route=>{const response=await fetchRoute(route);ownArrived();await heldOwn;await route.fulfill(response.fulfillment)}
  const observe=response=>{if(response.url().endsWith(path)&&response.request().method()==='PATCH')writes.push(response)}
  page.on('response',observe)
  try{
@@ -67,7 +71,7 @@ export async function ticketStatusEdits({page,fixture,origin}){
  // A stale refusal must preserve that entire intervening ticket, with no retry.
  let arrived,release
  const intercepted=new Promise(resolve=>{arrived=resolve}),resume=new Promise(resolve=>{release=resolve})
- await page.route(origin+path,async route=>{arrived();await resume;await route.continue()},{times:1})
+ hold=async route=>{arrived();await resume;await route.continue()}
  await status.selectOption('pending');await intercepted
  const current=await get()
  let intervening

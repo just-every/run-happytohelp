@@ -18741,7 +18741,7 @@
       "executable": false
     },
     "tests/helpers/inbox/ticket-status-edits.mjs": {
-      "sha256": "a16d5b06f3035f26b93145d7d412e44d6f509c86e1da9b2f26f247c311af555a",
+      "sha256": "33fd19b320dc7f07d10079dfe2cb8100a9bee2a9a7208e07f5a3422bcfc65b15",
       "executable": false
     },
     "tests/helpers/inbox/tickets-browser.mjs": {

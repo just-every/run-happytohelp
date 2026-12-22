@@ -21,11 +21,14 @@ import {prepareHelpScout,helpScoutTags} from './helpscout-mapping'
 import {prepareFreshdesk,freshdeskTags} from './freshdesk-mapping'
 import {closedAt} from './closed-state'
 import {auditShape,shapeReason,systemAuthor} from './shapes'
+import {TICKET_STATUS} from '../ticket-status'
 import {STAFF_REQUESTER,staffRequesters,staffRequesterContact,staffRole} from './staff-requesters'
 import {htmlToMarkdown} from '../../knowledge/importers'
 import { nativeId, object, sourceId, sourceRecord, tagKey, text, time } from './common'
 export interface NativeValue { tables:Record<string,Record<string,any>[]>; source:Record<string,any> }
 const email=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
+/** A ticket's own statuses, and two only an import gives one: gone from Zendesk, or no longer readable there. */
+const STATUSES=['new','open','pending','hold','solved','closed','deleted','unavailable']
 const array=(value:unknown):any[]=>Array.isArray(value)?value:[]
 const tags=(record:SourceRecord):string[]=>record.namespace==='helpscout'?helpScoutTags(record):record.namespace==='freshdesk'||record.namespace==='mailbox'?freshdeskTags(record):record.namespace==='zendesk'?array((record.payload as any)?.tags).filter(v=>typeof v==='string'&&v.trim()):array((record.payload as any)?.tags?.tags ?? (record.payload as any)?.tags?.data).filter(v=>object(v)&&typeof v.name==='string'&&v.name.trim()).map(v=>v.name)
 /** Records the mapping derives from the export: tag names, and for Zendesk each staff requester's inert contact. */
@@ -43,7 +46,7 @@ export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:R
  }
  return {...source,records:sorted}
 }
-const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','mailbox'].includes(kind)?0.75:['schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:4
+const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','mailbox'].includes(kind)?0.75:['schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:kind===TICKET_STATUS?5:4
 export async function prepareMapping(input:MappingInput):Promise<PreparedMapping> {
  const result=await (input.vendor==='mailbox'?prepareMailbox(input):input.vendor==='helpscout'?prepareHelpScout(input):input.vendor==='freshdesk'?prepareFreshdesk(input):prepareStandard(input))
  mapCompanies(input,result);return result
@@ -155,6 +158,10 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
      tables.move_in_message_sources=[{message_id:target,project_id:projectId,author_json:JSON.stringify(person),source_id:record.sourceId,source_time:JSON.stringify(p.created_at),time_provenance:'source'}]
     }else tables.move_in_notes=[{id:target,project_id:projectId,conversation_id:conversation,author_json:JSON.stringify(person),content:body,created_at:when,source_time:JSON.stringify(p.created_at)}]
     if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')
+   }else if(vendor==='zendesk'&&record.kind===TICKET_STATUS){
+    // What a held ticket's status became there. Preparation settles it against the ticket as it stands.
+    kind='status';target=id('status',record.sourceId)
+    if(!STATUSES.includes(p.status))throw new Error('conversation_state_unsupported')
    }else if(record.kind==='macro'){
     kind='macro';target=id(kind,record.sourceId);let body:string,title:string,created:number,updated:number
     if(vendor==='zendesk'){
@@ -215,7 +222,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,vendor,record,tables.conversations[0].created_at)
    const packed=(record as MoveInSourceRecord).packingLocations
    const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions,ratingFor!(p,omissions),packed):undefined
-   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&record.kind!=='ticket'&&Array.isArray(packed)?{packedProvenance:packed}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
+   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='status'?{conversation:id('conversation',sourceId(p.ticket_id,vendor)),status:p.status,at:time(p.updated_at,'iso')}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&record.kind!=='ticket'&&Array.isArray(packed)?{packedProvenance:packed}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
    if(nativeStatementCount(kind,value)>LIMITS.nativeStatements)throw new Error('native_record_statement_limit');result.effects.set(key,[{targetKind:kind,targetId:target,value:completeNativeValue(kind,value) as any}]);if(omissions.length)result.omissions.set(key,omissions)
    if(staffEvidenceKeys)(result.staffEvidence??=new Map()).set(key,staffEvidenceKeys)
   }catch(error){result.rejections.set(key,error instanceof Error?error.message:'record_mapping_failed');result.effects.set(key,[]);if(omissions.length)result.omissions.set(key,omissions)}

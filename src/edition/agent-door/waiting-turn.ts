@@ -11,6 +11,7 @@ import {realContactSql} from '../../modules/customers/no-requester'
 import {selectedTarget} from './local-credentials'
 import {actorFor,redacted} from './read'
 import {humanTurn} from './requester'
+import {openInOtherDeskSql,waitsInOtherDeskSql} from '../../modules/move-in/other-desk'
 
 // A requester edit can leave a message whose author is no longer the
 // conversation contact. Check the two privacy fences independently.
@@ -18,13 +19,15 @@ const contactId=(column:'m.actor_id'|'c.requester_id')=>`SELECT ct.id FROM conta
  WHERE ct.id=${column} AND ct.project_id=c.project_id AND ${realContactSql('ct')}
  AND ${livePortalContact()}`
 
+const openHere="c.status_category IN ('new','open') AND c.resolved_at IS NULL"
 // Select the latest public turn BEFORE checking its author. An answer, erased
-// turn or imported message must never uncover an earlier question.
-export const waitingTurnSql=`CASE WHEN c.status_category IN ('new','open') AND c.resolved_at IS NULL
+// turn or old imported message must never uncover an earlier question. A message
+// brought in counts only while the other desk is followed and still waits itself.
+export const waitingTurnSql=`CASE WHEN (${openHere} OR ${openInOtherDeskSql})
  AND ${writableConversationSql()} THEN (
  SELECT CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL
   AND EXISTS(${contactId('m.actor_id')})
-  AND NOT EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id)
+  AND CASE WHEN EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id) THEN ${waitsInOtherDeskSql} ELSE ${openHere} END
   AND m.revision<=c.revision
   AND (SELECT count(*) FROM messages tail WHERE tail.project_id=c.project_id AND tail.conversation_id=c.id
    AND tail.revision>m.revision)=c.revision-m.revision
@@ -35,9 +38,9 @@ export const waitingTurnSql=`CASE WHEN c.status_category IN ('new','open') AND c
  AND ${humanTurn}
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
 
-// Work brought in from another product. An imported turn is never evidence of a
-// wait or an answer here, so it stays out of the queue above. This says only that
-// the ticket is unfinished, nobody has written on it here, and who wrote last there.
+// All unfinished work brought in from another product, the years before the workspace
+// began to follow it included. This says only that the ticket is unfinished, nobody
+// has written on it here, and who wrote last there.
 export const movedInTurnSql=`CASE WHEN c.status_category NOT IN ('solved','closed') AND c.resolved_at IS NULL
  AND ${writableConversationSql()} THEN (
  SELECT CASE WHEN m.erased_at IS NULL AND EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id)

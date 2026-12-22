@@ -3,7 +3,7 @@ import {auditShape} from '../readers/shapes'
 import {Deferred,type PullContext} from './context'
 import {afterCursor,list,sourceGet} from './requests'
 import {sanitize,stableUser} from './sanitize'
-import {bytesOf,refuse,stage,stageRecord,zendeskId} from './staging'
+import {bytesOf,heldStatuses,refuse,stage,stageRecord,zendeskId} from './staging'
 const REQUESTS=10,TICKETS=10
 /** The people and field definitions a ticket's import needs in its own batch. */
 export function ticketRefs(ticket:any){
@@ -35,14 +35,18 @@ export async function readComments(ctx:PullContext){
     if(!cursor){outcome='complete';break}
    }
   }catch(error){if(error instanceof Deferred)ctx.statements.push(partial(ctx,id,ticket,cursor));throw error}
-  if(outcome==='gone')ctx.statements.push(stage(ctx,'ticket',id,'deleted',null))
-  else if(outcome==='oversized')refuse(ctx,'ticket',id,'ticket_size_limit')
+  if(outcome==='gone')ctx.statements.push(stage(ctx,'ticket',id,'deleted',(await heldStatuses(ctx,[ticket],'deleted')).get(id)??null))
+  else if(outcome==='oversized')await unreadable(ctx,id,ticket,'ticket_size_limit')
   else if(outcome==='complete'){
-   if(auditShape('zendesk','ticket',ticket,RECORD_LIMITS.shapeNodes).exhausted!==undefined)refuse(ctx,'ticket',id,'source_identity_node_limit')
+   if(auditShape('zendesk','ticket',ticket,RECORD_LIMITS.shapeNodes).exhausted!==undefined)await unreadable(ctx,id,ticket,'source_identity_node_limit')
    else ctx.statements.push(stage(ctx,'ticket',id,'ready',ticket,ticketRefs(ticket)))
   }else ctx.statements.push(partial(ctx,id,ticket,cursor))
  }
  ctx.more=true
+}
+async function unreadable(ctx:PullContext,id:string,ticket:any,reason:string){
+ refuse(ctx,'ticket',id,reason)
+ const status=(await heldStatuses(ctx,[ticket],'unavailable')).get(id);if(status)ctx.statements.push(stage(ctx,'ticket',id,'missing',status))
 }
 const partial=(ctx:PullContext,id:string,ticket:unknown,cursor:string|null)=>ctx.env.DB.prepare("UPDATE move_in_zendesk_staged SET record_json=?,comments_cursor=? WHERE pull_id=? AND kind='ticket' AND source_id=? AND state='comments'").bind(JSON.stringify(ticket),cursor,ctx.pull.id,id)
 /** People a ticket references but the export did not bring (a repeat pull reads

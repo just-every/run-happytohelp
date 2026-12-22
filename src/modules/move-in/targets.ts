@@ -5,6 +5,7 @@ import {completeImportedTicket} from './ticket-state'
 import {emailKey} from './contact-keys'
 import {removeUnusedImportedArticle} from '../knowledge/import-undo'
 import {newStaffGuard} from './staff-target'
+import {statusRemove,statusWrite} from './ticket-status'
 interface Table {name:string;key:string;columns:string[];order:string;generated?:string[];nativeOnly?:boolean;direct?:boolean}
 const table=(name:string,key:string,columns:string,order=key,generated?:string[]):Table=>({name,key,columns:columns.split(','),order,generated})
 // A table read by its own key alone, whatever its name means for other kinds.
@@ -37,6 +38,8 @@ const entities:Record<string,Table[]>={
   direct(table('media','message_id','id,project_id,conversation_id,uploaded_by,object_key,filename,content_type,size,message_id,created_at','id'),true),
   {...table('move_in_note_media','note_id','note_id,media_id','media_id'),nativeOnly:true}
  ],
+ // A ticket's status in the desk it came from. It owns no row: its origin keeps what the ticket was before.
+ status:[],
  conversation:[
   table('conversations','id','id,project_id,contact_id,revision,last_message_id,assigned_to,resolved_at,created_at,updated_at,mailbox_id,subject,status_id,status_category,channel,group_id,priority,submitter_id,submitter_type'),
   table('move_in_conversations','conversation_id','conversation_id,project_id,vendor,source_id,subject,source_state,source_channel'),
@@ -107,7 +110,7 @@ export function nativeStatementCount(kind:string,value:NativeValue){
   const ticket=value.tables.conversations[0]
   return rows+3+Number(!!ticket.group_id)+Number(value.source.ticket_fields===1&&!!ticket.assigned_to)
  }
- return rows+1+(kind==='reply'?4:['article','contact','staff'].includes(kind)?1:0)
+ return rows+1+(kind==='reply'||kind==='status'?4:['article','contact','staff'].includes(kind)?1:0)
 }
 export function completeNativeValue(kind:string,value:NativeValue):NativeValue {
  if(kind==='conversation')completeImportedTicket(value)
@@ -156,7 +159,7 @@ async function readSelected(db:D1Database,destination:string,keys:readonly {kind
   const part=queries.slice(i,i+READ_MANY_STATEMENTS)
   const statements=part.map(({kind,ids})=>{
    const defs=definitions(kind),ref:Ref={project:'?1',id:'wanted.value'}
-   return db.prepare(`SELECT wanted.value AS id,${defs.map((t,n)=>`${select(t,ref)} AS t${n}`).join(',')},(SELECT source_json FROM move_in_origins WHERE project_id=?1 AND target_kind=?3 AND target_id=wanted.value) AS source,(SELECT revision FROM move_in_origins WHERE project_id=?1 AND target_kind=?3 AND target_id=wanted.value) AS revision FROM json_each(?2) wanted`).bind(destination,JSON.stringify(ids),kind)
+   return db.prepare(`SELECT wanted.value AS id,${defs.map((t,n)=>`${select(t,ref)} AS t${n},`).join('')}(SELECT source_json FROM move_in_origins WHERE project_id=?1 AND target_kind=?3 AND target_id=wanted.value) AS source,(SELECT revision FROM move_in_origins WHERE project_id=?1 AND target_kind=?3 AND target_id=wanted.value) AS revision FROM json_each(?2) wanted`).bind(destination,JSON.stringify(ids),kind)
   })
   // A lone statement needs no batch (a batch also carries the publication guards).
   const results=(statements.length===1?[await statements[0].all()]:await db.batch(statements)) as {results:any[]}[]
@@ -166,7 +169,7 @@ async function readSelected(db:D1Database,destination:string,keys:readonly {kind
 }
 export function nativeTargetsFor(actor:string|null):D1TargetAdapter{return {
  async read(db,destination,kind,id){
-  const defs=definitions(kind),row:any=await db.prepare(`SELECT ${defs.map((t,i)=>`${select(t)} AS t${i}`).join(',')},(SELECT source_json FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?) AS source,(SELECT revision FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?) AS revision`).bind(...defs.flatMap(t=>params(t,destination,id)),destination,kind,id,destination,kind,id).first()
+  const defs=definitions(kind),row:any=await db.prepare(`SELECT ${defs.map((t,i)=>`${select(t)} AS t${i},`).join('')}(SELECT source_json FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?) AS source,(SELECT revision FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?) AS revision`).bind(...defs.flatMap(t=>params(t,destination,id)),destination,kind,id,destination,kind,id).first()
   return decodeRead(destination,kind,id,row)
  },
  readMany:readSelected,
@@ -174,6 +177,7 @@ export function nativeTargetsFor(actor:string|null):D1TargetAdapter{return {
  matchesMany:matchesOwnedSet,
  write(row){const value=row.value as unknown as NativeValue,statements:D1Sql[]=[]
   if(row.targetKind==='reply')return replyWrite(row.destination,row.targetId,value,row.revision)
+  if(row.targetKind==='status')return statusWrite(row)
   if(row.targetKind==='staff')statements.push(newStaffGuard(row.destination,value,actor))
   if(row.targetKind==='conversation')statements.push({sql:'INSERT INTO move_in_native_fences(project_id,conversation_id) VALUES(?,?)',params:[row.destination,row.targetId]})
   if(row.targetKind==='conversation'&&value.tables.conversations[0].group_id)statements.push({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(SELECT 1 FROM ticket_groups WHERE project_id=? AND id=?) THEN 1 ELSE 0 END',params:[row.destination,value.tables.conversations[0].group_id]})
@@ -187,7 +191,7 @@ export function nativeTargetsFor(actor:string|null):D1TargetAdapter{return {
   if(row.targetKind==='conversation')statements.push({sql:'DELETE FROM move_in_native_fences WHERE project_id=? AND conversation_id=?',params:[row.destination,row.targetId]})
   statements.push({sql:'INSERT INTO move_in_origins(project_id,target_kind,target_id,vendor,source_id,source_json,revision) VALUES(?,?,?,?,?,?,?)',params:[row.destination,row.targetKind,row.targetId,value.source.vendor,value.source.id,JSON.stringify(value.source),row.revision]});return statements
  },
- remove(destination,kind,id){if(kind==='reply')return replyRemove(destination,id);const statements=[...definitions(kind)].filter(t=>!t.nativeOnly).reverse().map(t=>({sql:`DELETE FROM ${t.name} WHERE ${where(t)}`,params:params(t,destination,id)})).concat([{sql:'DELETE FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?',params:[destination,kind,id]}]);if(kind==='calendar')statements.unshift({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM sla_policies WHERE project_id=? AND calendar_id=?) THEN 1 ELSE 0 END',params:[destination,id]});if(kind==='conversation'){statements.unshift({sql:"DELETE FROM context_tracked_events WHERE project_id=? AND type='MESSAGE_READ' AND json_valid(payload) AND json_extract(payload,'$.conversation_id')=?",params:[destination,id]});statements.unshift({sql:'DELETE FROM conversation_reads WHERE conversation_id=? AND conversation_id IN (SELECT id FROM conversations WHERE project_id=?)',params:[id,destination]});statements.unshift({sql:'INSERT INTO move_in_native_fences(project_id,conversation_id) VALUES(?,?)',params:[destination,id]});statements.push({sql:'DELETE FROM move_in_native_fences WHERE project_id=? AND conversation_id=?',params:[destination,id]})}if(kind==='article')statements.push(...removeUnusedImportedArticle(destination,id));return statements},
+ remove(destination,kind,id){if(kind==='reply')return replyRemove(destination,id);if(kind==='status')return statusRemove(destination,id);const statements=[...definitions(kind)].filter(t=>!t.nativeOnly).reverse().map(t=>({sql:`DELETE FROM ${t.name} WHERE ${where(t)}`,params:params(t,destination,id)})).concat([{sql:'DELETE FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?',params:[destination,kind,id]}]);if(kind==='calendar')statements.unshift({sql:'INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN NOT EXISTS(SELECT 1 FROM sla_policies WHERE project_id=? AND calendar_id=?) THEN 1 ELSE 0 END',params:[destination,id]});if(kind==='conversation'){statements.unshift({sql:"DELETE FROM context_tracked_events WHERE project_id=? AND type='MESSAGE_READ' AND json_valid(payload) AND json_extract(payload,'$.conversation_id')=?",params:[destination,id]});statements.unshift({sql:'DELETE FROM conversation_reads WHERE conversation_id=? AND conversation_id IN (SELECT id FROM conversations WHERE project_id=?)',params:[id,destination]});statements.unshift({sql:'INSERT INTO move_in_native_fences(project_id,conversation_id) VALUES(?,?)',params:[destination,id]});statements.push({sql:'DELETE FROM move_in_native_fences WHERE project_id=? AND conversation_id=?',params:[destination,id]})}if(kind==='article')statements.push(...removeUnusedImportedArticle(destination,id));return statements},
  async list(db,destination){
   const origins=(await db.prepare('SELECT * FROM move_in_origins WHERE project_id=? ORDER BY target_kind,target_id').bind(destination).all<any>()).results
   return snapshotsForOrigins(db,destination,origins)

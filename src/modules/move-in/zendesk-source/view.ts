@@ -25,6 +25,7 @@ export async function pullView(env:Env,pull:PullRow,viewer:{yours:boolean;canSto
   totals:{
    tickets:{seen:source.tickets,deleted:source.deleted,imported:sum(s=>s.ticketsNew,i=>batches[i].state==='completed'),refused:refusedOf('ticket'),alreadyImported:held.tickets.unchanged},
    replies:{seen:source.replies??0,imported:sum(s=>s.replies??0,i=>batches[i].state==='completed'),refused:refusedOf('ticket_comment')},
+   statuses:{seen:source.statuses??0,imported:sum(s=>s.statuses??0,i=>batches[i].state==='completed')},
    // Changed in Zendesk since an earlier import: kept as imported, never refused.
    keptAsImported:{tickets:held.tickets.changed,users:held.users.changed,organizations:held.organizations.changed},
    users:source.users,organizations:source.organizations,ticketFields:source.ticketFields,

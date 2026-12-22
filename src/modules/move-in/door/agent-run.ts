@@ -139,7 +139,7 @@ async function arrived(request:DoorRequest,snapshot:DoorSnapshot){
 
 /** "Unchanged" also covers a record an earlier file refused: the kit remembers the
  * refusal, so the same bytes never bring it in. Name those rather than count them as here. */
-const CARRIED=new Set(['ticket','ticket_comment','conversation','user','customer','organization','macro','view','trigger','automation','article'])
+const CARRIED=new Set(['ticket','ticket_comment','ticket_status','conversation','user','customer','organization','macro','view','trigger','automation','article'])
 const refusedEarlier=(snapshot:DoorSnapshot)=>{
  const unchanged=new Set(snapshot.differences.unchanged)
  const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))

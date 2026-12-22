@@ -194,7 +194,7 @@ test('an owner connects Zendesk with PKCE, pulls the whole account, approves onc
   const sourceIds=async()=>(await rows(h,'SELECT source_id,COUNT(*) n FROM move_in_conversations GROUP BY source_id ORDER BY CAST(source_id AS INTEGER)')).map(r=>[r.source_id,r.n])
   const replies=await messagesOf('101'),privateNotes=await notesOf('101'),first101=await conversationOf('101')
   const [person3]=await rows(h,"SELECT target_id id FROM move_in_origins WHERE target_kind='contact' AND source_id='3'")
-  const keptRecords={tickets:1,users:1,organizations:1}
+  const keptRecords={tickets:0,users:1,organizations:1}
   const catchupReads=zendesk.state.requests.length
   zendesk.state.repeat=true
   const again=(await h.call(`${api}/zendesk/pulls`,post({}))).data
@@ -203,7 +203,8 @@ test('an owner connects Zendesk with PKCE, pulls the whole account, approves onc
   assert.equal(repeat.state,'ready',JSON.stringify({error:repeat.error}))
   await assertPullAssignmentReview(h,repeat,{106:false,107:true})
   assert.ok(zendesk.state.requests.slice(catchupReads).some(row=>row.path==='/api/v2/users/show_many.json'&&new URLSearchParams(row.search).get('ids').split(',').includes('20')),'catch-up fetches the unchanged assignee absent from incremental users')
-  assert.deepEqual(repeat.totals.tickets,{seen:4,deleted:0,imported:0,refused:0,alreadyImported:1},'101 gained only a reply; 102 is kept as imported')
+  assert.deepEqual(repeat.totals.tickets,{seen:4,deleted:0,imported:0,refused:0,alreadyImported:2},'101 gained only a reply and 102 only a status')
+  assert.equal(repeat.totals.statuses.seen,2,'both bring their status across')
   assert.deepEqual(repeat.totals.replies,{seen:2,imported:0,refused:0})
   assert.deepEqual(repeat.totals.keptAsImported,keptRecords,'changed in Zendesk, kept as imported')
   assert.deepEqual(repeat.refusals.filter(r=>r.kind!=='ticket_field'),[],'nothing new is refused')
@@ -231,7 +232,7 @@ test('an owner connects Zendesk with PKCE, pulls the whole account, approves onc
   assert.deepEqual([caughtUp.revision,caughtUp.last_message_id],[first101.revision+1,reply.id],'the conversation shows the reply as its latest message')
   assert.equal((await conversationOf('107')).contact_id,person3.id,'107 links to person 3’s existing contact')
   assert.equal((await rows(h,'SELECT name FROM contacts WHERE id=?',person3.id))[0].name,'synthetic-hh person 3','the renamed person is kept as imported')
-  assert.equal((await conversationOf('102')).source_state,'closed','the changed ticket is kept as imported')
+  const settled102=await conversationOf('102');assert.deepEqual([settled102.source_state,(await rows(h,'SELECT status_category FROM conversations WHERE id=?',settled102.id))[0].status_category],['solved','closed'],'102 takes its new Zendesk status; closed here is final')
   assert.deepEqual(await staffValues(),preservedStaff,'repeat retains every internal value exactly once')
   assert.equal((await rows(h,'SELECT COUNT(*) n FROM contacts'))[0].n,4,'returning people are not duplicated')
 
@@ -248,7 +249,7 @@ test('an owner connects Zendesk with PKCE, pulls the whole account, approves onc
   budget=await drain(h)
   let back=await pullOf(h,third.id)
   assert.equal(back.state,'ready',JSON.stringify({error:back.error}))
-  assert.deepEqual(back.totals.tickets,{seen:7,deleted:1,imported:0,refused:0,alreadyImported:3},'after an undo the whole account is read again')
+  assert.deepEqual(back.totals.tickets,{seen:7,deleted:1,imported:0,refused:0,alreadyImported:4},'after an undo the whole account is read again')
   assert.deepEqual(back.totals.replies,{seen:2,imported:0,refused:0})
   assert.deepEqual(back.totals.keptAsImported,keptRecords)
   await h.call(`${api}/zendesk/pulls/${third.id}/approve`,post({fingerprint:back.fingerprint}))
@@ -408,7 +409,7 @@ test('a refused record never holds back a valid one and a stopped batch is never
   assert.deepEqual(await sourceIds(h),[['101',1],['102',1],['104',1],['105',1],['106',1],['107',1],['108',1],['109',1],['111',1]],'106, 107, 108 and 111 import; 110 stays out')
   assert.equal((await rows(h,"SELECT COUNT(*) n FROM messages m JOIN move_in_conversations s ON s.conversation_id=m.conversation_id WHERE s.source_id='101'"))[0].n,replies+1,'the new public reply on 101 imports')
   assert.deepEqual(repeat.refusals.filter(r=>r.kind!=='ticket_field'),[],'nothing new is refused')
-  assert.deepEqual(repeat.totals.tickets,{seen:6,deleted:0,imported:4,refused:0,alreadyImported:1})
+  assert.deepEqual(repeat.totals.tickets,{seen:6,deleted:0,imported:4,refused:0,alreadyImported:2})
   assert.deepEqual(await contactOf('6'),{name:'synthetic-hh person 6',email:null,external_id:'import:zendesk:6',is_verified:0},'a malformed email is never kept as an address')
   // Agent 2's own ticket has an inert contact for agent 2: no email, unverified, no access; the staff comments stay theirs.
   const staffRaised=await rows(h,"SELECT c.contact_id,c.assigned_to FROM conversations c JOIN move_in_conversations s ON s.conversation_id=c.id WHERE s.source_id='111'")
@@ -418,7 +419,7 @@ test('a refused record never holds back a valid one and a stopped batch is never
   assert.equal((await rows(h,'SELECT COUNT(*) n FROM sessions WHERE contact_id=?',staffRaised[0].contact_id))[0].n,0,'the inert contact has no access')
   assert.deepEqual((await rows(h,"SELECT DISTINCT m.actor_role FROM messages m JOIN move_in_conversations s ON s.conversation_id=m.conversation_id WHERE s.source_id='111'")).map(m=>m.actor_role),['operator'])
   assert.deepEqual(repeat.totals.replies,{seen:2,imported:2,refused:0})
-  assert.deepEqual(repeat.totals.keptAsImported,{tickets:1,users:1,organizations:1})
+  assert.deepEqual(repeat.totals.keptAsImported,{tickets:0,users:1,organizations:1})
   assert.equal(accounted(repeat.totals.tickets,repeat.totals.keptAsImported),repeat.totals.tickets.seen,'every ticket seen is accounted for')
   assert.ok(repeat.batches.every(b=>b.state==='completed'||b.nothingToImport),'no batch is left behind')
  }finally{await h.close()}

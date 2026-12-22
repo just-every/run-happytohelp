@@ -49,7 +49,7 @@ export default function MoveInZendesk({projectId,onOpenRun}){
 }
 
 function PullStatus({pull,busy,onStep,onOpenRun}){
- const {tickets,articles,replies,keptAsImported:kept}=pull.totals,covered=pull.batches.filter(b=>b.covered),refusedInCovered=covered.some(b=>b.summary?.refused>0);
+ const {tickets,articles,replies,statuses,keptAsImported:kept}=pull.totals,covered=pull.batches.filter(b=>b.covered),refusedInCovered=covered.some(b=>b.summary?.refused>0);
  const needsResume=pull.state==='ready'&&pull.approvedAt===null&&(pull.needsReplan||pull.batches.some(b=>b.error));
  const heading=pull.state==='ready'?'Ready for your approval':pull.state==='applied'?'Pull imported':pull.state==='abandoned'?'Pull stopped':phases[pull.phase]||'Working';
  return <section className="mt-3" aria-label="Zendesk pull">
@@ -61,6 +61,7 @@ function PullStatus({pull,busy,onStep,onOpenRun}){
   <ul>
    <li>Tickets: {tickets.seen} seen, {tickets.deleted} deleted in Zendesk (not imported){tickets.alreadyImported?`, ${tickets.alreadyImported} already imported`:''}, {tickets.imported} imported, {tickets.refused} refused</li>
    {replies.seen>0&&<li>New replies on imported tickets: {replies.imported} imported, {replies.refused} refused</li>}
+   {statuses.seen>0&&<li>Status changes on imported tickets: {statuses.imported} of {statuses.seen} brought across</li>}
    {kept.tickets+kept.users+kept.organizations>0&&<li>Changed in Zendesk, kept as imported: {count(kept.tickets,'ticket')}, {count(kept.users,'person','people')}, {count(kept.organizations,'organization')}</li>}
    <li>People: {pull.totals.users} · Organizations: {pull.totals.organizations}</li>
    <li>Articles: {articles.published} to publish, {articles.draft} drafts, {articles.heldBack} held back for restricted audiences{articles.unavailable?' (no Help Center)':''}</li>

@@ -6,6 +6,7 @@ import {AdmissionError} from '../readers/admission-error'
 import {archiveChunk} from '../readers/archive'
 import {parseFile,indexFile} from '../readers/records'
 import {prepareBundle} from '../preparation'
+import {readHeldTickets} from '../held-ticket'
 import {uploadIdentities,erasedUpload} from '../identities'
 import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type SourceClaim,type Vendor} from '../types'
 
@@ -64,7 +65,8 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements),grantor,await held())
+   const earlier=await held(),records=vendor==='zendesk'?await readHeldTickets(env,projectId,[...unique.values()],conflicts,earlier):[...unique.values()]
+   const result=await prepareBundle(env,run,{...bundle,records},conflicts,statements=>env.DB.batch(statements),grantor,earlier)
    result.source.records.push(...duplicates)
    prepared=result.prepared;onPrepared(upload.sha256)
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')

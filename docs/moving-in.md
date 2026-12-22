@@ -418,18 +418,20 @@ edited here since then is listed under `differs`. That is an edit, not a loss.
 node scripts/split-zendesk-export.mjs --previous EXPORT_FOLDER LATER_EXPORT CATCH_UP
 ```
 
-New tickets and new replies come across. A ticket already here is never rewritten, so
-carry over each `changed_since_previous` line yourself: find the ticket with
+New tickets, new replies and changed statuses come across. A status that somebody has
+changed here since is kept, and the ticket's `other_desk.status_note` shows the
+difference. Nothing else on a ticket already here is rewritten, so carry over the
+other fields of each `changed_since_previous` line yourself: find the ticket with
 `happytohelp.conversations.list` and `{"source_ticket_id":"5008"}`, then use
-`happytohelp.conversations.status`, `.update` or `.assign`. `.update` also adds and
-removes tags. Changed names and due dates are for a person to enter. Do this before answering anybody: a ticket may
-have been solved in Zendesk over the weekend.
+`happytohelp.conversations.update` or `.assign`. `.update` also adds and
+removes tags. Changed names and due dates are for a person to enter. Do this before
+answering anybody.
 
 **6. Find who is waiting.** `{"moved_in":true}` on `happytohelp.conversations.list`
 returns every unfinished ticket brought in that nobody has written on here.
 `moved_in.last_turn` says whether the customer or the company wrote last there. The
-`needs_reply` queue leaves these out, because an imported message is not this
-workspace's own evidence of a wait. Work through `last_turn` `customer`, oldest `at` first. A
+`needs_reply` queue leaves out what was written before the first import, so years of
+old open tickets do not flood it. Work through `last_turn` `customer`, oldest `at` first. A
 ticket leaves the list when somebody answers it here, so nobody is answered twice.
 `note_count` includes imported private notes. A refund or a promise is often written
 only there, so read them with `happytohelp.notes.read` before paying or promising
@@ -522,7 +524,7 @@ This uses Zendesk OAuth with a **Public** client, so no client secret exists any
    - **Redirect URLs:** `<your HappyToHelp origin>/api/move-in/zendesk/callback`, for example `https://support.example.com/api/move-in/zendesk/callback`. The Move in page shows yours, ready to copy.
    - **Allowed scopes:** **read** and **hc:read** only.
 2. In HappyToHelp, open **Settings → Move in existing support history**, keep **Zendesk** selected, and enter your Zendesk subdomain (`acme` for `acme.zendesk.com`) and the client's **Identifier**. Choose **Connect**. Zendesk asks a Zendesk admin to allow read access, then returns you to Move in. The full export needs an admin's connection.
-3. Choose **Pull everything**. The pull runs in the background; you can leave the page. It shows what it is reading, then per kind: tickets seen, deleted in Zendesk, already imported, imported and refused; replies on imported tickets; records changed in Zendesk and kept as imported; people; organizations; and articles to publish, drafts and held back. Refused records are listed by Zendesk id with the reason.
+3. Choose **Pull everything**. The pull runs in the background; you can leave the page. It shows what it is reading, then per kind: tickets seen, deleted in Zendesk, already imported, imported and refused; replies and status changes on imported tickets; records changed in Zendesk and kept as imported; people; organizations; and articles to publish, drafts and held back. Refused records are listed by Zendesk id with the reason.
 4. When every batch is reviewed, choose **Approve and import**. That one approval covers the whole pull and binds each batch's reviewed plan. Every batch with something to import then imports by itself, one after another. A refused record never holds back the others: it stays out, listed by Zendesk id with its reason, and the rest of its batch imports. A batch whose every record was refused or is already imported has nothing to import.
 5. The pull says **Pull imported** only when every record it saw is imported, already imported, kept as imported or refused with a reason. If a batch stops on the way, for example on a brief database failure or after your session ended, the pull stops too and names it. **Resume pull** continues it from its last checkpoint; a pull you stop instead is read again by the next one, which brings the stopped batch's records in as a new batch. Resume also picks up a batch that has made no progress for longer than one pull step takes, and, before approval, reviews again any batch reviewed by an earlier version of the importer, from the records it already holds, without reading Zendesk again. The pull is then ready for approval again with what this version imports.
 
@@ -554,12 +556,51 @@ Limits and pace:
 - The sign-in is renewed shortly before it expires (access lasts up to 48 hours, renewal up to 90 days). If Zendesk refuses the renewal, Move in shows **Reconnect Zendesk** and does not retry by itself.
 - Pulling again later (**Pull new and changed history**) starts where the last applied pull stopped, so it reads only tickets, people and organizations that are new or changed in Zendesk. New tickets import as new conversations. Each Zendesk id still maps to one conversation, and records already imported and unchanged are left as they are.
 - New replies on a ticket that is already imported come across: each Zendesk comment the conversation does not yet have imports as a reply of its own, keyed by its Zendesk comment id, at the end of that conversation (public comments as messages, private comments as private notes). The conversation itself is not rewritten.
-- A ticket, person or organization that changed in Zendesk after it was imported (a new status, subject, assignee or tags; a new name or email) is kept as imported. The pull counts it under **changed in Zendesk, kept as imported** and never refuses it for that. New tickets and replies from a changed person link to that person's existing contact, and a changed organization stays the company it was. Only a record that is new and cannot be imported is refused. A changed ticket field definition or article is still refused by id (`source_changed_conflict`); the rest of its batch imports.
-- Undoing a pulled batch takes out what it imported, replies included. The next pull then reads the whole account again from the start: everything the undo took out imports again, and everything still held is recognised and left as it is.
+- A ticket, person or organization that changed in Zendesk after it was imported (a new subject, assignee or tags; a new name or email) is kept as imported. The pull counts it under **changed in Zendesk, kept as imported** and never refuses it for that. A ticket's status is the exception, see the next point. New tickets and replies from a changed person link to that person's existing contact, and a changed organization stays the company it was. Only a record that is new and cannot be imported is refused. A changed ticket field definition or article is still refused by id (`source_changed_conflict`); the rest of its batch imports.
+- A ticket's new status comes across: solved, closed, pending, on hold or open again. Deleted and spam tickets become Solved here, and a merged one becomes Closed, as Zendesk closes it. This happens only while nobody has changed the status here since. Where somebody has, their status stays, and the agent's ticket list shows both. A customer who writes again in Zendesk opens the ticket here, whatever was chosen before. **Closed** here is final: the status stays, but such a ticket still shows as waiting. The pull shows **Status changes on imported tickets** with how many came across. No solved notice or survey is sent for them. A ticket Zendesk no longer lets the pull read, for example one moved to a private group, keeps its status here and shows `unavailable` in the agent's list.
+- Undoing a pulled batch takes out what it imported, replies and status changes included. The next pull then reads the whole account again from the start: everything the undo took out imports again, and everything still held is recognised and left as it is.
 - Any owner or admin of the workspace can pull. One pull runs at a time for the workspace, and every owner and admin sees it on the Move in page. The member who started it approves it and resumes it after a stop. A workspace owner can also stop another member's pull before it is approved, or take over one that stopped (or whose member can no longer act) with **Take over pull**: it then reads Zendesk again under the owner's name, and what the other member's batches already hold stays as their imports. An approved pull keeps importing under the member who approved it; if it stops, or that member can no longer act (removed from the workspace, say), a workspace owner can **Stop this pull**: what it imported stays, and the next pull imports the rest. The next pull by any owner or admin starts where the last applied pull stopped, whoever ran it.
 - One workspace holds one Zendesk account. Once it holds Zendesk history, connecting a different subdomain is refused; use another workspace for another account.
 - **Disconnect** removes the stored sign-in and asks Zendesk to revoke it, reporting Zendesk's answer. If Zendesk does not revoke it, remove the OAuth client in Admin Center.
 - Hosted pulls need the Workers Paid plan's D1 budget, as every import does.
+
+### Work beside a Zendesk that is still in use
+
+While the business still answers its customers in Zendesk, its agent can see today's
+waiting customers here and prepare answers.
+
+**Who is waiting.** After each pull, `happytohelp.conversations.list` with
+`{"needs_reply":true}` also returns tickets whose customer wrote last in Zendesk,
+while Zendesk has them as New or Open. Each such row has `other_desk`:
+
+| Field | Meaning |
+| --- | --- |
+| `source`, `source_ticket_id` | the other product and the ticket's number there |
+| `status` | its status there at the last import |
+| `written_at` | when the latest public message was written there, in Unix milliseconds; null when it was written here |
+| `status_note` | only when the status here was changed here and is another one |
+| `note` | what to check before answering |
+
+Only messages written after the workspace began to follow Zendesk count. That moment
+is the start of the first import from Zendesk that still stands: when the owner
+started the first pull, or approved the first uploaded file. The import's own record
+holds it, so nobody has to set it, it is right for a workspace that moved long ago,
+and an import that was undone does not count. Older unfinished tickets stay under
+`{"moved_in":true}`.
+
+**What clears it.** At the next pull, a public answer in Zendesk clears it. So does
+solved, closed, deleted, merged or marked as spam there. A private note does not, and
+`note_count` shows that one is there. A customer who writes again is waiting again,
+also on a ticket that was imported as solved.
+
+**Nobody hears twice.** An answer sent from HappyToHelp reaches the customer by email
+and does not show in Zendesk. `happytohelp.conversations.read` says so in
+`ticket.other_desk`. Let one desk answer. While that is Zendesk, prepare the answer
+here as a draft and let the person who answers use it there. A reply or draft that was
+written before the owner's answer arrived is refused with `revision_conflict`.
+
+**Nothing is sent.** Following sends no receipt, solved notice, survey, AI answer or
+unread mail, in any AI replies setting.
 
 ### Upload Zendesk files
 

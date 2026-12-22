@@ -11,7 +11,7 @@ import type {NativeValue} from './readers/normalise'
 
 type Conflict={kind:string;name:string;reason:'changed'|'missing'|'referenced'}
 type Scan={after:string;total:number;records:Conflict[]}
-const labels:Record<string,string>={contact:'Contact',company:'Company',conversation:'Conversation',reply:'Reply',tag:'Tag',macro:'Saved reply',article:'Article',category:'Category',field:'Ticket field',form:'Request form',group:'Group',sla_policy:'SLA policy',calendar:'Business calendar',view:'Saved view',rule:'Workflow rule'}
+const labels:Record<string,string>={contact:'Contact',company:'Company',conversation:'Conversation',reply:'Reply',status:'Ticket status',tag:'Tag',macro:'Saved reply',article:'Article',category:'Category',field:'Ticket field',form:'Request form',group:'Group',sla_policy:'SLA policy',calendar:'Business calendar',view:'Saved view',rule:'Workflow rule'}
 const tables:Record<string,string>={contact:'contacts',company:'companies',conversation:'conversations',tag:'workspace_tags',macro:'macros',article:'knowledge_articles',category:'knowledge_categories',field:'ticket_fields',form:'request_forms',group:'ticket_groups',sla_policy:'sla_policies',calendar:'workflow_calendars',view:'ticket_views',rule:'workflow_rules'}
 
 /** Diagnostics never authorize or perform reversal. After strict undo stops,

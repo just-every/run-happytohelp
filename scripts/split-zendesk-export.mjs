@@ -19,6 +19,10 @@ const same=(a,b)=>canonical(a)===canonical(b),object=value=>value!==null&&typeof
 const more=value=>value.meta?.has_more??(value.next_page!=null||value.links?.next!=null)
 const byId=(a,b)=>Number(a.id)-Number(b.id)||String(a.id).localeCompare(String(b.id))
 
+/** What a ticket's status became, for a ticket the earlier export brought in. Zendesk gives a status no id, so
+ * this makes the one the importer makes: the same status at the same moment is the same record. */
+const statusOf=({id,status,updated_at})=>({id:Number.parseInt(createHash('sha256').update(JSON.stringify([String(id),status,updated_at])).digest('hex').slice(0,13),16)+1,ticket_id:id,status,updated_at})
+
 /** Every record in a folder, as exported: Admin Center NDJSON and API list pages. */
 export async function readExport(folder){
  const records=Object.fromEntries(Object.keys(plural).map(kind=>[kind,new Map()])),comments=new Map(),unsupported=new Map(),withoutComments=new Set(),lists=new Map(),conflicts=[]
@@ -94,7 +98,7 @@ export function splitExport(current,previous,files=new Map()){
  const configuration=settings.flatMap(kind=>[...records[kind].values()].filter(row=>isNew(kind,row)).sort(byId).map(row=>[line(kind,row)]))
  batch('settings',configuration)
  batch('help',help.flatMap(kind=>[...records[kind].values()]).some(row=>row)?[help.flatMap(kind=>[...records[kind].values()].filter(row=>help.some(k=>[...records[k].values()].some(r=>isNew(k,r)))).sort(byId).map(row=>line(kind,row)))].filter(rows=>rows.length):[])
- const withheld=new Set(current.withoutComments),ratings=Map.groupBy(records.satisfaction_rating.values(),row=>String(row.ticket_id)),used=new Set(),tickets=[],replies=[]
+ const withheld=new Set(current.withoutComments),ratings=Map.groupBy(records.satisfaction_rating.values(),row=>String(row.ticket_id)),used=new Set(),tickets=[],replies=[],statuses=[]
  const fieldsOf=ticket=>(ticket.custom_fields??[]).filter(field=>field.value!=null&&field.value!==''&&lookup('ticket_field',field.id)).map(field=>line('ticket_field',lookup('ticket_field',field.id)))
  const attach=ticket=>{
   const bindings=[]
@@ -111,6 +115,8 @@ export function splitExport(current,previous,files=new Map()){
   if(old&&!previous.withoutComments.includes(id)){
    const held=new Map(old.comments.map(comment=>[String(comment.id),comment]))
    changed('ticket',ticket)
+   const wrote=ticket.comments.some(comment=>comment.public!==false&&!held.has(String(comment.id)))
+   if((wrote||old.status!==ticket.status)&&ticket.updated_at)statuses.push([line('ticket_status',statusOf(ticket))])
    for(const comment of ticket.comments){
     const prior=held.get(String(comment.id))
     if(prior){if(!same(prior.body,comment.body)||prior.public!==comment.public)changes.push({kind:'comment',id:String(comment.id),ticket:id,field:prior.public!==comment.public?'public':'body'});continue}
@@ -123,7 +129,7 @@ export function splitExport(current,previous,files=new Map()){
   if(Buffer.byteLength(own)>RECORD){tooLarge.push(id);continue}
   tickets.push([...fieldsOf(ticket),...people(ticket.comments,ticket.requester_id),...(ratings.get(id)??[]).map(row=>line('satisfaction_rating',row)),own])
  }
- batch('tickets',tickets);batch('replies',replies)
+ batch('tickets',tickets);batch('replies',replies);batch('statuses',statuses)
  for(const user of records.user.values())changed('user',user)
  for(const kind of [...settings,...help])for(const row of records[kind].values())changed(kind,row)
  batch('people',[...records.user.values()].filter(user=>!staff.has(String(user.id))&&!used.has(String(user.id))&&isNew('user',user)).sort(byId).map(user=>person(user.id)))

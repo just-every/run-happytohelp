@@ -1,6 +1,6 @@
 import {canonicalJson,sha256} from '../../import-kit/src/d1/index'
 import {sourceIdentity} from '../../import-kit/src/provenance/identity'
-import {nativeId} from '../readers/common'
+import {ticketNews} from '../held-ticket'
 import type {PullContext} from './context'
 import type {StagedKind} from './staging'
 /** Before anything is packed, each staged record is settled against what earlier
@@ -12,12 +12,16 @@ import type {StagedKind} from './staging'
  * - a ticket that gained replies: each new comment is staged as a reply of its own
  *   (kind `ticket_comment`, keyed by the comment ID), attached to the conversation
  *   the earlier import holds;
+ * - a ticket whose status moved, or may move because somebody wrote: its row keeps that
+ *   status alone, to be packed after every reply;
  * - any other changed record (a field definition or article) is refused by id with
  *   the engine's own reason, `source_changed_conflict`;
  * - a ticket or reply whose requester or author the pull refused is refused by id
  *   with the reason the engine gives it.
  * Companies settle before people, people before tickets, and tickets before replies. */
 const ORDER:StagedKind[]=['organization','user','ticket_field','ticket','ticket_comment','article']
+// A move of status alone is brought across, so it is no change left behind.
+const STATUSES=['new','open','pending','hold','solved','closed']
 const KEPT=new Set<StagedKind>(['organization','user','ticket'])
 const ROWS=1000,TICKET_ROWS=200,HASH_BYTES=4*1024*1024
 // A claim with no native effects: historical staff, or a held-back article.
@@ -60,28 +64,31 @@ export async function settled(ctx:PullContext):Promise<boolean>{
   if(KEPT.has(kind)){held.push(row.source_id);count('changed');continue}
   refused.set(row.source_id,'source_changed_conflict')
  }
- if(changedTickets.length)await stageReplies(ctx,changedTickets,tally)
+ const statuses=changedTickets.length?await stageNews(ctx,changedTickets,tally):[]
  if(refused.size){const entries=JSON.stringify([...refused].map(([id,reason])=>({id,reason})));ctx.statements.push(
   db.prepare("DELETE FROM move_in_zendesk_staged WHERE pull_id=? AND kind=? AND source_id IN (SELECT json_extract(value,'$.id') FROM json_each(?))").bind(ctx.pull.id,kind,entries),
   db.prepare("INSERT OR REPLACE INTO move_in_zendesk_refusals(pull_id,kind,source_id,reason) SELECT ?,?,json_extract(value,'$.id'),json_extract(value,'$.reason') FROM json_each(?)").bind(ctx.pull.id,kind,entries))}
  if(held.length)ctx.statements.push(db.prepare(`UPDATE move_in_zendesk_staged SET state='packed'${['ticket','ticket_comment','article'].includes(kind)?',record_json=NULL':''} WHERE pull_id=? AND kind=? AND source_id IN (SELECT value FROM json_each(?))`).bind(ctx.pull.id,kind,list(held)))
+ if(statuses.length)ctx.statements.push(db.prepare("UPDATE move_in_zendesk_staged SET state='missing',record_json=(SELECT json_extract(value,'$.record') FROM json_each(?3) WHERE json_extract(value,'$.id')=source_id) WHERE pull_id=?1 AND kind=?2 AND source_id IN (SELECT json_extract(value,'$.id') FROM json_each(?3))").bind(ctx.pull.id,kind,JSON.stringify(statuses)))
  ctx.cursor.settle={kind:at.kind,after:Number(slice[slice.length-1].source_id)}
  return false
 }
-/** A ticket an earlier import holds keeps its conversation as imported. Its own
- * fields count as changed when they differ from the packed version; each comment
- * its conversation does not yet carry is staged as a reply of its own. */
-async function stageReplies(ctx:PullContext,tickets:{id:string;ticket:any}[],tally:ReturnType<typeof emptyHeld>){
+/** A ticket an earlier import holds keeps its conversation. Its own fields, its status aside,
+ * count as changed when they differ from the packed version. Each comment its conversation
+ * does not yet carry is staged as a reply of its own. Returns each status that moved, or
+ * that may move because somebody wrote. */
+async function stageNews(ctx:PullContext,tickets:{id:string;ticket:any}[],tally:ReturnType<typeof emptyHeld>){
  const db=ctx.env.DB,project=ctx.pull.project_id
  const stored=new Map((await db.prepare('SELECT source_id,fields_hash FROM move_in_zendesk_ticket_fields WHERE project_id=? AND source_id IN (SELECT value FROM json_each(?))').bind(project,list(tickets.map(t=>t.id))).all<{source_id:string;fields_hash:string}>()).results.map(r=>[r.source_id,r.fields_hash]))
- const candidates=tickets.flatMap(({id,ticket})=>(Array.isArray(ticket.comments)?ticket.comments:[]).map((comment:any)=>({ticket:id,comment,target:nativeId(project,'zendesk','message',`${id}:${comment?.id}`)})))
- const present=new Set<string>()
- for(let start=0;start<candidates.length;start+=5000){const ids=list(candidates.slice(start,start+5000).map(c=>c.target));for(const row of (await db.prepare('SELECT n.id FROM json_each(?2) wanted CROSS JOIN messages n ON n.id=wanted.value AND n.project_id=?1 UNION SELECT n.id FROM json_each(?2) wanted CROSS JOIN move_in_notes n ON n.id=wanted.value AND n.project_id=?1').bind(project,ids).all<{id:string}>()).results)present.add(row.id)}
+ const news=await ticketNews(db,project,tickets),statuses:{id:string;record:unknown}[]=[]
  for(const {id,ticket} of tickets){
-  if(stored.get(id)===ticketFieldsHash(ticket))tally.tickets.unchanged++;else tally.tickets.changed++
-  const replies=candidates.filter(c=>c.ticket===id&&!present.has(c.target)).map(({comment})=>{const record={...comment,ticket_id:ticket.id};return {id:String(comment.id),record,refs:{users:[String(comment.author_id)],fields:[]}}})
-  if(replies.length)ctx.statements.push(db.prepare("INSERT INTO move_in_zendesk_staged(pull_id,kind,source_id,state,record_json,refs_json) SELECT ?1,'ticket_comment',json_extract(value,'$.id'),'ready',json_extract(value,'$.record'),json_extract(value,'$.refs') FROM json_each(?2) WHERE true ON CONFLICT(pull_id,kind,source_id) DO NOTHING").bind(ctx.pull.id,JSON.stringify(replies)))
+  if(STATUSES.some(status=>stored.get(id)===ticketFieldsHash({...ticket,status})))tally.tickets.unchanged++;else tally.tickets.changed++
+  const {replies,status,source_state}=news.get(id)!
+  if(source_state!==null&&(source_state!==status.status||replies.some(reply=>reply.public)))statuses.push({id,record:status})
+  const staged=replies.map(record=>({id:String(record.id),record,refs:{users:[String(record.author_id)],fields:[]}}))
+  if(staged.length)ctx.statements.push(db.prepare("INSERT INTO move_in_zendesk_staged(pull_id,kind,source_id,state,record_json,refs_json) SELECT ?1,'ticket_comment',json_extract(value,'$.id'),'ready',json_extract(value,'$.record'),json_extract(value,'$.refs') FROM json_each(?2) WHERE true ON CONFLICT(pull_id,kind,source_id) DO NOTHING").bind(ctx.pull.id,JSON.stringify(staged)))
  }
+ return statuses
 }
 /** Refusals the pull already holds for what these records depend on. */
 async function dependencyRefusals(ctx:PullContext,kind:StagedKind,rows:Row[]):Promise<(row:Row)=>string|null>{

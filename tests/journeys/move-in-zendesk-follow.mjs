@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {followInstallation} from '../move-in/follow-installation.mjs'
+
+const quietBindings={EMAIL_PROVIDER:'sendgrid',EMAIL_API_KEY:'synthetic-mail-key',EMAIL_FROM:'help@support.example.test',OPENAI_API_KEY:'synthetic-model-key'}
+
+test('while a business still answers in Zendesk its agent sees who waits there today, never somebody answered, finished or years old, and nothing is sent',{timeout:300_000},async()=>{
+ const f=await followInstallation({bindings:quietBindings}),{desk,app,call}=f
+ try{
+  const ann=desk.customer('Ann Synthetic'),bob=desk.customer('Bob Synthetic'),cat=desk.customer('Cat Synthetic'),dan=desk.customer('Dan Synthetic'),owner=desk.agent('Desk Owner')
+  const old=desk.opens(ann,'Open for years','Is anybody there?',{at:'2021-05-01T09:00:00Z',status:'open'}),solved=desk.opens(bob,'Solved long ago','It works, thank you',{at:'2021-06-01T09:00:00Z',status:'solved'})
+  await f.connect();assert.equal((await f.ownerPull()).state,'applied')
+  const waiting=async()=>Object.fromEntries(Object.entries(await f.waiting()).map(([id,row])=>[id,row.excerpt])),pulled=async()=>{const pull=await f.ownerPull();assert.deepEqual([pull.state,pull.error],['applied',null]);return pull}
+  assert.deepEqual(await waiting(),{},'tickets left open for years do not flood the list')
+  assert.deepEqual((await call('conversations.list',{moved_in:true})).conversations.map(row=>row.moved_in.source_ticket_id),[String(old)])
+
+  // Today: a new ticket, a new message on an old one, and one on a ticket brought in solved. The AI may answer customers by itself.
+  const mode=value=>app.db.prepare("INSERT INTO project_settings(project_id,settings_json,updated_at) VALUES(?1,json_object('ai_reply_mode',?2,'is_ai_enabled',json('true')),?3) ON CONFLICT(project_id) DO UPDATE SET settings_json=json_set(settings_json,'$.ai_reply_mode',?2)").bind(f.owner.projectId,value,Date.now()).run()
+  const fresh=desk.opens(cat,'Parcel 77','Where is my parcel?');desk.writes(old,ann,'Still waiting');desk.writes(solved,bob,'It broke again')
+  await mode('auto');const first=await pulled();assert.deepEqual([first.totals.statuses.imported,first.totals.keptAsImported.tickets],[2,0])
+  assert.deepEqual(await waiting(),{[fresh]:'Where is my parcel?',[old]:'Still waiting',[solved]:'It broke again'})
+  const row=(await f.waiting())[fresh];assert.deepEqual([row.other_desk.source,row.other_desk.status,row.other_desk.written_at],['zendesk','new',Date.parse(desk.tickets.get(fresh).comments[0].created_at)])
+  assert.match((await call('conversations.read',{id:row.id})).ticket.other_desk.note,/does not show in Zendesk/)
+
+  // The agent's words were written before the owner answered there, so they are not sent after it.
+  desk.writes(fresh,owner,'It arrives tomorrow');desk.writes(old,owner,'Called her, no answer',{open:false});await mode('draft');await pulled()
+  assert.deepEqual(Object.keys(await waiting()).sort(),[old,solved].map(String),'an answer clears it, a private note does not')
+  assert.equal((await call('conversations.reply',{id:row.id,content:'It is on its way',revision:row.revision,last_message_id:row.last_message_id})).refused.code,'revision_conflict')
+
+  // Finished there without a word: solved, deleted, merged. Written again after a solve: waiting again.
+  const spam=desk.opens(dan,'Prize','You won'),twice=desk.opens(ann,'Same again','Asking twice');await pulled();assert.deepEqual(Object.keys(await waiting()).sort(),[old,solved,spam,twice].map(String))
+  desk.sets(old,'solved');desk.deletes(spam);desk.merges(twice,old,owner);await mode('off');await pulled()
+  assert.deepEqual(Object.keys(await waiting()),[String(solved)]);assert.deepEqual([(await f.ticket(old)).status,(await f.ticket(spam)).other_desk.status,(await f.ticket(twice)).status],['solved','deleted','closed'])
+  desk.writes(old,ann,'One more thing');await pulled();assert.deepEqual(Object.keys(await waiting()).sort(),[old,solved].map(String))
+
+  // A status somebody gave the ticket here stays, and the row shows the difference. The customer writing again opens it.
+  const held=await f.ticket(solved);assert.equal((await call('conversations.status',{id:held.id,status_id:'pending',version:held.ticket_version})).refused,undefined)
+  desk.sets(solved,'solved');await pulled();const kept=await f.ticket(solved);assert.deepEqual([kept.status,kept.other_desk.status],['pending','solved']);assert.match(kept.other_desk.status_note,/changed here/)
+  desk.writes(solved,bob,'Hello?');await pulled();assert.equal((await waiting())[solved],'Hello?')
+  // Finished for good here, and the customer writes there: still somebody who waits.
+  const done=await f.ticket(old);assert.equal((await call('conversations.status',{id:done.id,status_id:'closed',version:done.ticket_version})).refused,undefined)
+  assert.equal((await waiting())[old],undefined);desk.writes(old,ann,'It still leaks');await pulled();assert.equal((await waiting())[old],'It still leaks')
+
+  // A day of the scheduler, with mail and a model configured, finds nothing to say to anybody.
+  for(const after of [0,120_000,3_600_000,86_400_000]){await app.scheduled(undefined,{after});await f.settle()}
+  assert.deepEqual(f.left().map(({url})=>url),[],'nothing left for a customer, the owner or a model')
+ }finally{await app.close()}
+})

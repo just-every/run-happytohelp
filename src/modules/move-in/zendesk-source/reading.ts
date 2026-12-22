@@ -2,7 +2,7 @@ import {ZendeskError} from '../zendesk-connection/errors'
 import type {PullContext} from './context'
 import {afterCursor,list,sourceGet} from './requests'
 import {stableUser} from './sanitize'
-import {refuse,stage,stageRecord,zendeskId} from './staging'
+import {heldStatuses,refuse,stage,stageRecord,zendeskId} from './staging'
 import {sanitize} from './sanitize'
 const PAGES=5
 const after=(cursor:string|null|undefined)=>cursor?`&page[after]=${encodeURIComponent(cursor)}`:''
@@ -45,7 +45,8 @@ export async function readUsers(ctx:PullContext){
  ctx.more=true
 }
 /** Every ticket, archived ones included (Listing Tickets omits them). Deleted
- * tickets are recorded as source tombstones: never imported, never a refusal. */
+ * tickets are recorded as source tombstones: never imported, never a refusal. One that an
+ * earlier import holds takes that status, as does one whose group hides it now. */
 export async function readTickets(ctx:PullContext){
  const page=await cursorExport(ctx,'tickets','/api/v2/incremental/tickets/cursor.json?per_page=100&support_type_scope=all&include=groups&')
  // The incremental page can side-load the groups of its tickets. An omitted
@@ -55,11 +56,13 @@ export async function readTickets(ctx:PullContext){
   const id=zendeskId(group.id)
   groups.set(id,group.is_public===true&&groups.get(id)!==false)
  }
+ const deleted=await heldStatuses(ctx,page.rows.filter(raw=>raw?.status==='deleted'),'deleted')
+ const hidden=await heldStatuses(ctx,page.rows.filter(raw=>raw?.status!=='deleted'&&raw?.group_id!=null&&!groups.get(zendeskId(raw.group_id))),'unavailable')
  for(const raw of page.rows){
   const id=zendeskId(raw?.id)
-  if(raw.status==='deleted'){ctx.statements.push(stage(ctx,'ticket',id,'deleted',null));continue}
+  if(raw.status==='deleted'){ctx.statements.push(stage(ctx,'ticket',id,'deleted',deleted.get(id)??null));continue}
   const groupId=raw.group_id==null?null:zendeskId(raw.group_id)
-  if(groupId&&!groups.get(groupId)){refuse(ctx,'ticket',id,'ticket_group_access_unavailable');continue}
+  if(groupId&&!groups.get(groupId)){refuse(ctx,'ticket',id,'ticket_group_access_unavailable');const status=hidden.get(id);if(status)ctx.statements.push(stage(ctx,'ticket',id,'missing',status));continue}
   const {comments:_comments,_pull_public_group_id:_ignored,...ticket}=sanitize(raw,ctx.counts as {redacted:number}) as Record<string,unknown>
   if(groupId)ticket._pull_public_group_id=groupId
   ctx.statements.push(stage(ctx,'ticket',id,'comments',{...ticket,comments:[]}))

@@ -13,6 +13,7 @@ import {prepareMapping,withDerivedRecords} from './readers/normalise'
 import {STAFF_REQUESTER} from './readers/staff-requesters'
 import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
+import {settleStatuses} from './ticket-status'
 import {settleStaffReview} from './staff-review'
 import {legacyPackingMatches} from './legacy-packing'
 import {recordKey,type Run,type SourceClaim} from './types'
@@ -23,6 +24,8 @@ const rejectedClaim=sha256(canonicalJson([]))
 // A Zendesk pull keeps what an earlier import holds: a person, company or ticket that
 // changed in Zendesk since is left as imported, and new tickets and replies link to it.
 const keepsChanged=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','organization','ticket',STAFF_REQUESTER].includes(kind)
+// So is one that is the same there and was edited here: its tickets and replies still belong to it.
+const carriesOn=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
 // The record that holds a ticket's requester: the person, or for staff their inert contact.
 const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,`${STAFF_REQUESTER}/${id}`]:[`contact/${id}`]
 // A usable address only: a person with none, or a malformed one, shares nobody's address.
@@ -76,6 +79,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing,held),kept=new Set<string>()
  const legacy=await legacyPackingMatches(env,run,source.records,sourceClaims)
  await settleReplies(env,run,source.records,prepared,claimById)
+ await settleStatuses(env,run,source.records,prepared,claimById)
  function compareNative(records:SourceBundle['records']){
   for(const record of records){const key=recordKey(record),claim=claimById.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId));if(record.kind==='tag-name'&&claim){const tagId=existing.find(t=>t.normalized_name===record.sourceId)?.id,tag=tagId?nativeById.get(`tag/${tagId}`):undefined;if(tag)prepared.effects.set(key,[{targetKind:'tag',targetId:tag.targetId,value:tag.value}])}const emptyClaim=sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===rejectedClaim,mapped=(prepared.effects.get(key)??[]).length>0
    if(emptyClaim&&record.kind!=='tag-name'&&mapped&&!prepared.rejections.has(key)){prepared.rejections.set(key,'earlier_rejection_holds_source_id');continue}
@@ -113,9 +117,9 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
      if(prior&&JSON.parse(contact.metadata_json).help_section_follows&&canonicalJson(JSON.parse(prior.metadata_json))===canonicalJson(JSON.parse(contact.metadata_json)))contact.metadata_json=prior.metadata_json
     }
     const differs=!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value))
-    // The same person, group or field from an earlier file, edited here since: the
-    // edit stays, and a later file's tickets and replies still belong to them.
-    if(differs&&existing&&held?.get(key)?.source_hash===record.payloadHash){prepared.known.add(key);kept.add(key)}
+    // The same person, group or field from an earlier file or pull, edited here since: the
+    // edit stays, and the later tickets and replies still belong to them.
+    if(differs&&existing&&(held?.get(key)?.source_hash===record.payloadHash||claim===record.payloadHash&&carriesOn(run,record.kind))){prepared.known.add(key);kept.add(key)}
     else if(differs)prepared.rejections.set(key,'native_target_conflict')
    }
   }

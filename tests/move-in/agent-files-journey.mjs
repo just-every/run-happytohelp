@@ -11,7 +11,7 @@ import {accessToken,autonomousPolicy,policyEnvelope,seconds,signJws} from '../..
 const run=promisify(execFile),at='2026-12-01T09:00:00Z',split=new URL('../../scripts/split-zendesk-export.mjs',import.meta.url).pathname
 const lines=rows=>rows.map(row=>JSON.stringify(row)).join('\n')+'\n'
 const person=(id,name)=>({user:{id,name,email:`customer-${id}@example.test`,role:'end-user',created_at:at,updated_at:at}})
-const ticket=(id,status,comments,requester=10)=>({ticket:{id,requester_id:requester,submitter_id:requester,subject:`Synthetic order ${id}`,status,created_at:at,updated_at:at,via:{channel:'email'},
+const ticket=(id,status,comments,requester=10)=>({ticket:{id,requester_id:requester,submitter_id:requester,subject:`Synthetic order ${id}`,status,created_at:at,updated_at:`2026-12-0${comments.length}T09:00:00Z`,via:{channel:'email'},
  comments:comments.map(([author_id,body,open=true],index)=>({id:id*100+index,author_id,body,public:open,created_at:`2026-12-0${index+1}T09:00:00Z`}))}})
 
 /** A company's own agent moves an account that needs more than one file. Every file
@@ -71,7 +71,7 @@ export async function agentFilesJourney(){
   const bad=await review(Buffer.from(lines([person(12,'Third'),{ticket:{...ticket(9,'open',[[12,'Hello']]).ticket,comments:[{id:900,author_id:12,body:'Hello',public:true,created_at:at,attachments:[{id:5,file_name:'a.txt',content_url:'https://files.example.test/a.txt?token=synthetic',size:1}]}]}}])))
   assert.equal(bad.refused.code,'source_raw_reader_failed');assert.equal(bad.refused.details?.line??bad.refused.line,2,JSON.stringify(bad.refused));assert.ok(!JSON.stringify(bad).includes('synthetic'))
 
-  // Imported questions prove no wait here, so they stay out of needs_reply and are listed as moved in.
+  // Questions from before the move stay out of needs_reply and are listed as moved in.
   assert.deepEqual((await call('conversations.list',{needs_reply:true})).conversations,[])
   const waiting=async()=>Object.fromEntries((await call('conversations.list',{moved_in:true})).conversations.map(row=>[row.moved_in.source_ticket_id,row]))
   const open=await waiting()
@@ -85,7 +85,7 @@ export async function agentFilesJourney(){
   await run(process.execPath,[split,'--previous',friday,monday,join(dir,'second')])
   const second=JSON.parse(await readFile(join(dir,'second','report.json'),'utf8'));assert.deepEqual(second.changed_since_previous,[{kind:'ticket',id:'1',field:'status',from:'open',to:'solved'}])
   const later=await move(join(dir,'second')),now=await waiting()
-  assert.deepEqual(Object.keys(now).sort(),['1','3','4']);assert.equal(now[1].requester.name,'Renamed Here');assert.equal(now[1].excerpt,'It came, thank you.')
+  assert.deepEqual(Object.keys(now).sort(),['3','4'],'solved there after a last thank you, so finished here too');const [done]=(await call('conversations.list',{source_ticket_id:'1'})).conversations;assert.deepEqual([done.status,done.other_desk.status,done.requester.name,done.excerpt],['solved','solved','Renamed Here','It came, thank you.'])
   for(const plan of later.toReversed())assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone')
   const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
   assert.equal(app.requests.length,0,'a move sends nothing')

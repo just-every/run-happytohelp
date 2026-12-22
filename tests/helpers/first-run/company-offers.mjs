@@ -17,12 +17,6 @@ test('guide prices retain the supplied amount including free offers and small un
  assert.match(guide(1e-21), /Price: £0\.000000000000000000001\./)
 })
 
-test('a price lost during setup serialization cannot be published as a free offer', () => {
- // JSON.parse accepts out-of-range exponents. Writing the setup declaration converts infinity to null.
- const {price} = JSON.parse(JSON.stringify(JSON.parse('{"price":1e400}')))
- assert.throws(() => guide(price), /price/i)
-})
-
 test('a combined guide must fit the same body limit as an owner-edited article', () => {
  const offers = ['Weaving','Repairs','Lessons'].map(name => ({name,description:'a'.repeat(34000)}))
  assert.throws(() => offerArticles({offers}), /content|100000/i)

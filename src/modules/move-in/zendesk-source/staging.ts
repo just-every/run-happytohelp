@@ -2,8 +2,11 @@ import {RECORD_LIMITS} from '../types'
 import {sourceId} from '../readers/common'
 import {ZendeskError} from '../zendesk-connection/errors'
 import type {PullContext} from './context'
+import {ticketStatusRecord} from '../ticket-status'
+import {heldStates} from '../held-ticket'
 import {sanitize} from './sanitize'
 export type StagedKind='ticket'|'ticket_comment'|'user'|'organization'|'ticket_field'|'article'
+/** A ticket's row is `missing` once nothing of it is left to import but its status. */
 export type StagedState='comments'|'ready'|'packed'|'deleted'|'missing'
 export const bytesOf=(text:string)=>new TextEncoder().encode(text).length
 export function zendeskId(value:unknown){try{return sourceId(value,'zendesk')}catch{throw new ZendeskError('zendesk_response_invalid')}}
@@ -13,6 +16,17 @@ export function stage(ctx:PullContext,kind:StagedKind,id:string,state:StagedStat
 /** A record the pull cannot carry is refused by name and never packed. */
 export function refuse(ctx:PullContext,kind:StagedKind,id:string,reason:string){
  ctx.statements.push(ctx.env.DB.prepare('DELETE FROM move_in_zendesk_staged WHERE pull_id=? AND kind=? AND source_id=?').bind(ctx.pull.id,kind,id),ctx.env.DB.prepare('INSERT OR REPLACE INTO move_in_zendesk_refusals(pull_id,kind,source_id,reason) VALUES(?,?,?,?)').bind(ctx.pull.id,kind,id,reason))
+}
+/** What became of tickets whose comments cannot be read, for those an earlier import holds here
+ * and does not already know it of. A ticket's row carries it until it is packed. */
+export async function heldStatuses(ctx:PullContext,tickets:{id:unknown;updated_at?:unknown}[],status:'deleted'|'unavailable'){
+ const found=new Map<string,ReturnType<typeof ticketStatusRecord>>();if(!tickets.length)return found
+ const states=await heldStates(ctx.env.DB,ctx.pull.project_id,tickets.map(ticket=>String(ticket.id)))
+ for(const ticket of tickets){
+  const id=String(ticket.id),state=states.get(id)
+  if(state!==undefined&&state!==status)found.set(id,ticketStatusRecord(ticket.id as number,status,typeof ticket.updated_at==='string'?ticket.updated_at:new Date(ctx.pull.created_at).toISOString()))
+ }
+ return found
 }
 /** Clean and stage one ready record of a kind the reader takes whole. */
 export function stageRecord(ctx:PullContext,kind:StagedKind,raw:unknown,shape:(record:any)=>any=record=>record){

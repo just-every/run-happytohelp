@@ -620,6 +620,12 @@ Call `happytohelp.conversations.list` with `{"needs_reply":true}`. Add
 it to false includes answered tickets too. The first page keeps the existing
 order, most recently updated first, then ascending ticket ID for ties.
 
+A business may still answer in another product, such as Zendesk. A customer who wrote
+there after this workspace began to follow it is in this list too, once a pull or an
+upload brings the message in. Such a row has `other_desk` with the ticket's number
+there, its status and the time of the message. An answer from here does not show there.
+See [Work beside a Zendesk that is still in use](moving-in.md#work-beside-a-zendesk-that-is-still-in-use).
+
 1. Keep each page's `conversations`. If `next_cursor` is null, the visible
    matches are exhausted for that read, even when the page is full.
 2. Otherwise pass its value as `cursor` with the same filters and limit on the
@@ -835,8 +841,9 @@ whose independence you cannot establish.
 
 ## Take over tickets brought in from another product
 
-An imported message proves no wait here, so `needs_reply` never lists it and
-`reply_state` stays `unknown`. After a move, list with `{"moved_in":true}` too. It
+An imported message proves no wait here, so `reply_state` stays `unknown`, and
+`needs_reply` lists it only when it was written after the workspace began to follow the
+other product. After a move, list with `{"moved_in":true}` too. It
 returns the unfinished tickets that were brought in and that nobody has written on
 here since, in New, Open, Pending or On-hold. Each row has `moved_in`: `last_turn`
 is `customer` or `staff`, `at` is the time of that imported message in Unix

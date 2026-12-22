@@ -43,6 +43,7 @@ import {blockRequester,spamStatus} from '../../modules/tickets/spam'
 import {requesterProof,withRequesterProof} from './requester-proof'
 import {doNotWriteTool,doNotWriteSchema} from './do-not-write'
 import {factTools} from './facts'
+import {withOtherDesk} from './other-desk'
 import {withCustomerFacts} from './facts-told'
 import {ticketFactsSchema} from './facts-shape'
 import {optOutTools} from './opt-outs'
@@ -97,7 +98,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
    schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. '),
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
-   const seen=async<T extends {ticket:object}>(read:T)=>withCustomerFacts(env,c,a.id,await withRequesterProof(env,c,a.id,read))
+   const seen=async<T extends {ticket:object}>(read:T)=>withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read)))
    if(a.stopped_message_id!==undefined){
     if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw invalidArgument('stopped_message_id','give it with id alone, without needs_reply_message_id or q')
      return seen(await stoppedReplyRead(env,c,a.id,a.stopped_message_id))

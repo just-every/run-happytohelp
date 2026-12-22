@@ -4509,7 +4509,7 @@
       "executable": false
     },
     "scripts/split-zendesk-export.mjs": {
-      "sha256": "ae2b559ec00f3a52b6db7d3d096b580216f055d2e6e23228db1f13241a7325a8",
+      "sha256": "80002d753493f4647b987fa858225e76d46778ec02f6bde3fcaa9ffede9ad8fd",
       "executable": false
     },
     "scripts/usage/measure.mjs": {
@@ -9949,7 +9949,7 @@
       "executable": false
     },
     "src/modules/move-in/held-ticket.ts": {
-      "sha256": "e739f82c7c244d0704e16f380d8b98c78cdf91922054e7b28bb1a2d2cdf344ca",
+      "sha256": "d502cb6569af2cc1419f32dc1db70c1a3fb4e9cd51fc4cf21cadb682378cc8f1",
       "executable": false
     },
     "src/modules/move-in/identities.ts": {
@@ -10073,7 +10073,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/normalise.ts": {
-      "sha256": "3b22bd0252af5bfa56a2014c22b1c30a17e0e810ef7cfa1e0a0542e173cf9a9a",
+      "sha256": "b40ac4cc2a81c0c0866a41fe90e943d903877e417ed2bb3953f61c745899aa29",
       "executable": false
     },
     "src/modules/move-in/readers/records.ts": {
@@ -10081,7 +10081,7 @@
       "executable": false
     },
     "src/modules/move-in/readers/shapes.ts": {
-      "sha256": "f7603f9cc27856a28eaffb71f243b088616c9e60121a9d72b97560c7b7202d11",
+      "sha256": "15b7fee3e4da45d79edc2a1ead3524bb52ef4d8ef9111e9104eaf7848e5f92df",
       "executable": false
     },
     "src/modules/move-in/readers/staff-requesters.ts": {
@@ -10185,7 +10185,7 @@
       "executable": false
     },
     "src/modules/move-in/ticket-status.ts": {
-      "sha256": "3c4f7641a3044ad295f613cf0f67f1bd396229678c66810bb7f8a1cea926ac27",
+      "sha256": "7f8a2911236fca6f2becb366d279e08af24450a2cfd81957077e87c2c9961086",
       "executable": false
     },
     "src/modules/move-in/types.ts": {
@@ -19805,7 +19805,7 @@
       "executable": false
     },
     "tests/journeys/move-in-zendesk-follow.mjs": {
-      "sha256": "20d33611e03cd57160ade3b78b288d47d90559abeac22810c00a52f15d6d6946",
+      "sha256": "b6fe436f16de5c993f037a10eca24148f6527c4e1af4744df58fcefcfe7ac2f4",
       "executable": false
     },
     "tests/journeys/move-in-zendesk-pull.mjs": {

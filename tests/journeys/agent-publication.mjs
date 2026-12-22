@@ -191,7 +191,7 @@ test('signed daily rules require a seed and failed delivery leaves the prior pol
  const blocked=await draft('blocked')
  assert.equal(error(await blocked.call()),'policy_blocked')
  assert.equal((await blocked.page()).status,404)
- assert.equal((await unrelated.answer()).data.approval.code,'approval_evidence_changed')
+ assert.equal((await unrelated.answer()).data.approval.code,'policy_blocked')
 })
 
 test('an interrupted owner decision cannot confer standing, replay, or erase an outstanding ask',async t=>{

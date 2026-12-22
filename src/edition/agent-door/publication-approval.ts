@@ -1,6 +1,6 @@
 import type {AgentDoorOptions,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {approvalView,canReadApproval,type ApprovalMark,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
-import {admitYes,executeApproval} from '../../vendor/agent-base/modules/agent-door/approval-execution'
+import {admitYes,executeApproval,policyGuard,unmarked} from '../../vendor/agent-base/modules/agent-door/approval-execution'
 import {grantDecisionFence} from '../../vendor/agent-base/modules/agent-door/effect-admission'
 import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {matchingRefs} from '../../vendor/agent-base/modules/agent-door/people'
@@ -52,8 +52,8 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
     bound&&(bound.ownerResponse||bound.owner!==member.id||bound.nativeOwner!==person.id||bound.surface!==ARTICLE))
   return error('approval_evidence_changed',409)
  // Nothing is marked while the Business policy has run out: the request waits for the same yes again.
- return admitYes(rt,async lease=>{
-  let guard
+ return admitYes(rt,async(lease,state)=>{
+  let guard=policyGuard(rt,state)
   if(bound){
    try{guard=await grantDecisionFence(rt,await policyState(rt),saved.principal,bound,person.id,Date.parse(saved.expires_at))}
    catch{return error('approval_evidence_changed',409)}
@@ -67,7 +67,7 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
   // A kind asked every time writes no standing approval: this yes runs this call and nothing after it.
   const standing=once?null:await standingYes(rt,saved,person)
   const execution=await markPublication(db,mark,standing,person.id,row)
-  if(!execution)return error('approval_conflict',409)
+  if(!execution)return unmarked(rt,state)
   const final=await executeApproval({...rt,options:{...options,db:execution}},id,saved,marks,lease)
   await appendEvents(rt,[{type:'approval.decided',uri:`${options.origin}/agents/approvals/${id}`,
    actor:{kind:'person',person:{id:person.id,name:person.name}},

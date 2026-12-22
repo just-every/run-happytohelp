@@ -13,6 +13,7 @@ import {approvalPeople} from './installer-approval'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import {installationTrust} from './trust'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
+import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
 import {isAgentPath,ownerSponsorPath} from './path'
 import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
@@ -77,7 +78,10 @@ async function handleDoor(env:Env,origin:string,request:Request){
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
- return answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
+ const response=await answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
+ // Every answer says it, a refusal or an overload too, so Business can tell this version from one that cannot.
+ if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(POLICY_CHANGE_HEADER)==='v1')response?.headers.set(POLICY_CHANGE_HEADER,'v1')
+ return response
 }
 async function agentResponse(request:Request,env:Env,path:string){
  const origin=typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin

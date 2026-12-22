@@ -1,7 +1,8 @@
 import type {Env} from '../../platform/env'
 import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
 import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
-import {approvalView,canReadApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {approvalNow,canReadApproval,type approvalView} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {json} from '../../vendor/agent-base/modules/agent-door/errors'
 import {agentPage} from '../../vendor/agent-base/modules/agent-door/pages'
 import {emailMode} from '../../modules/integrations/email-provider'
@@ -27,8 +28,8 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
  const rows=(await env.DB.prepare(`SELECT * FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.expires_at')>?
   AND json_extract(saved,'$.tombstone') IS NULL AND COALESCE(json_extract(saved,'$.principal.clientId'),'') NOT LIKE 'installer-grant:%'
   ORDER BY rowid DESC LIMIT 200`).bind(new Date(rt.now()).toISOString()).all<Parameters<typeof approvalView>[1]>()).results
- const readable=await Promise.all(rows.map(row=>canReadApproval(rt,person,JSON.parse(row.saved))))
- return {hosted,installer,open:installer.filter(item=>item.state==='pending'),held:rows.filter((_,index)=>readable[index]).map(row=>approvalView(rt,row))}
+ const state=await policyState(rt),readable=await Promise.all(rows.map(row=>canReadApproval(rt,person,JSON.parse(row.saved))))
+ return {hosted,installer,open:installer.filter(item=>item.state==='pending'),held:await Promise.all(rows.filter((_,index)=>readable[index]).map(row=>approvalNow(rt,row,state)))}
 }
 
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */

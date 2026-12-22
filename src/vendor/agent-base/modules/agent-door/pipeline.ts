@@ -14,7 +14,7 @@ import { canonical } from './policy/document.ts'
 import { durationSeconds } from './policy/document.ts'
 import { validateSchema } from './json-schema.ts'
 import { ToolRefusal } from './errors.ts'
-import { openApproval, approvalReplay } from './approvals.ts'
+import { openApproval, approvalReplay, waitingOver } from './approvals.ts'
 import { activeStanding, callKind, effectStanding, firstSendFingerprint, holdDecision, standingApplies, standingCall, standingGuard, standingOwner, STANDING_RULE, type StandingKind, type StandingRow } from './standing.ts'
 import { openReview } from './reviews.ts'
 import { appendEvents } from './events.ts'
@@ -254,6 +254,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     // call run; his yes stands for the kind. A /2 document decides customer sends itself.
     const surface = completed || !state.business || effect ? null : await callKind(rt, tool, args, ctx, classes)
     let standing: StandingRow | null = null, kind: StandingKind | undefined
+    const policy = decision
     if (surface && standingApplies(tool, surface, document, decision, standingCall(rt, principal), company)) {
       standing = await activeStanding(rt, surface, state.business!, rt.options.trust!.installationId)
       if (!standing) {
@@ -268,9 +269,16 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     principal = await nativeProof(rt, tool, args, principal, proofReference)
     if (previous && cached) {
-      // A newly required review or approval cannot be satisfied by an older receipt.
-      if (decision.result === 'approval' && (cached.decision?.disposition !== 'approval' || cached.decision.revision !== state.revision || canonical(cached.decision.company_policy ?? null) !== canonical(company ?? null))) return refuse('approval_required')
-      if (decision.result === 'review' && cached.decision?.disposition !== 'review') return refuse('review_required')
+      // A person was asked about this exact call. The request answers for itself under any later policy: still waiting while
+      // his yes would count, over with the reason, or the recorded answer.
+      const asked = !effect && !!cached.approval && !(tool.readOnly && cached.outcome === 'done')
+      if (asked && cached.outcome === 'pending' && cached.decision?.revision !== state.revision) {
+        const over = await waitingOver(rt, cached.approval!.id, tool, document, policy, company)
+        if (over) return refuse(over)
+      }
+      // Otherwise a newly required review or approval cannot be satisfied by an older receipt.
+      if (!asked && decision.result === 'approval' && (cached.decision?.disposition !== 'approval' || cached.decision.revision !== state.revision || canonical(cached.decision.company_policy ?? null) !== canonical(company ?? null))) return refuse('approval_required')
+      if (!asked && decision.result === 'review' && cached.decision?.disposition !== 'review') return refuse('review_required')
       if (recovered && !await recovered.publish(principal, claimKey!)) return refuse('call_in_progress')
       if (recoverable && completed) await recoverAudit(rt, cached.execution_id ?? previous.decision_id, cached, true)
       else await recoverAudit(rt, previous.decision_id, JSON.parse(previous.outcome!))

@@ -5,6 +5,9 @@ import type { EffectGuard } from './effect-types.ts'
 import type { ClassAndFacts, CompanyPolicyDecision, Person, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import type { SavedApproval } from './approvals.ts'
 import { digest } from './execution.ts'
+import { decidePolicy } from './audit.ts'
+import { matchesRef } from './people.ts'
+import { CATALOGUE } from './policy/catalogue.ts'
 import { policyState } from './policy-store.ts'
 import { businessRunning } from './business-state.ts'
 
@@ -43,6 +46,42 @@ export function standingApplies(tool: ToolDefinition | undefined, surface: strin
   if (!surface || !tool?.standing || !Object.hasOwn(tool.standing.words, surface) || !document || company && company.decision !== 'allow') return false
   if (decision.result !== 'autonomous') return false
   return !document.rules.some(rule => (rule.class === '*' || rule.class === SENDS) && reaches(rule, call) && limits.some(field => rule[field] !== undefined))
+}
+
+/** Whether an approver named by the policy in force is who the request already asks: the same ref, or one person under both. */
+export async function sameApprover(rt: Runtime, asked: string[], sponsor: string, ref: string): Promise<boolean> {
+  if (asked.includes(ref)) return true
+  const { people } = rt.options
+  const who = (name: string) => name.startsWith('person:') ? people.sponsor({ sub: name.slice(7) }) : name === 'sponsor' ? people.person(sponsor) : null
+  for (const item of asked) {
+    // Only the owner's role has one holder, so it also stands for the person the policy names.
+    const person = await who(item) ?? (item === 'role:owner' ? await who(ref) : null)
+    if (person && await matchesRef(rt, person, sponsor, item) && await matchesRef(rt, person, sponsor, ref)) return true
+  }
+  return false
+}
+
+/**
+ * What a yes to a /1 request already waiting does under the policy in force. A new policy number alone ends nothing: the
+ * yes counts while that policy lets the call run or asks nobody but the people who give it. `over` says why it does not.
+ * A first ask is stricter, as when it was opened: it ends with a limit, a company hold or any approver beside the owner,
+ * and his yes keeps the kind `standing` only where the policy would let the next call run by itself.
+ */
+export async function yesUnder(rt: Runtime, saved: Pick<SavedApproval, 'standing' | 'principal'>, tool: ToolDefinition | undefined, document: PolicyDocument | null,
+  decision: Decision, asksThem: (ref: string) => Promise<boolean>, company?: CompanyPolicyDecision | null): Promise<{ standing: boolean; over?: string }> {
+  const over = (code: string) => ({ standing: false, over: code })
+  if (document?.catalogue !== CATALOGUE) return over('policy_changed')
+  if (decision.result === 'blocked') return over('policy_blocked')
+  if (decision.result === 'unset') return over('policy_unset')
+  if (decision.result === 'review') return over('review_required')
+  const refs = decision.result === 'approval' ? decision.approvers ?? [] : []
+  for (const ref of refs) if (!await asksThem(ref)) return over('approver_changed')
+  if (!saved.standing) return { standing: false }
+  if (refs.length && tool?.standing?.standsOnly) return over('approval_evidence_changed')
+  // His own ask each time is weighed by the same limits as a call his policy lets run.
+  const open = { ...decision, result: 'autonomous' as const }
+  if (refs.length > 1 || refs[0] === 'sponsor' || !standingApplies(tool, saved.standing.surface, document, open, standingCall(rt, saved.principal), company)) return over('policy_limited')
+  return { standing: !refs.length }
 }
 
 /**
@@ -113,7 +152,7 @@ export function standingGuard(row: StandingRow): EffectGuard & { standing: strin
     values: [row.business, row.installation, row.surface, row.id, row.owner, row.native_owner], standing: row.id }
 }
 
-/** His yes writes the row only from the Business owner, under the policy the first ask was decided under, and never
+/** His yes writes the row only from the Business owner, only where the policy in force would let the next call run, and never
  * while his Business or this installation is stopped: that yes cannot send, so it cannot stand either. */
 export async function standingYes(rt: Runtime, saved: SavedApproval, person: Person) {
   const kind = saved.standing, trust = rt.options.trust
@@ -130,9 +169,14 @@ export async function standingYes(rt: Runtime, saved: SavedApproval, person: Per
     if (!again || again.surface !== kind.surface || again.owner !== bound.owner || again.rule !== kind.rule) return null
     return { kind: { ...again, fingerprint: kind.fingerprint }, business: bound.grant.business, installation: bound.grant.installation }
   }
-  if (!state.business || saved.revision !== state.revision) return null
+  if (!state.business) return null
   const member = await rt.options.people.businessMember?.(person)
   if (member?.role !== 'owner' || kind.owner && member.id !== kind.owner) return null
+  const { principal } = saved
+  const decision = decidePolicy(rt, { document: state.document, revision: state.revision, call: {
+    specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: saved.classes }, usageToday: () => 0 })
+  if (!(await yesUnder(rt, saved, rt.tools.find(tool => tool.name === saved.tool), state.document, decision,
+    ref => matchesRef(rt, person, principal.person.id, ref), saved.evidence.company_policy)).standing) return null
   return { kind: { ...kind, owner: member.id }, business: state.business, installation: trust.installationId }
 }
 

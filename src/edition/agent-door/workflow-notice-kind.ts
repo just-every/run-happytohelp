@@ -23,6 +23,8 @@ export function workflowNoticeKind(env:Env,permission:'conversations.manage'):No
   words:{[WORKFLOW_NOTICE]:CUSTOMER_KINDS[WORKFLOW_NOTICE]},
   // Business's Today does not carry workflow notices: the owner sees and takes this one back on HappyToHelp's own page.
   relay:false,
+  // The notice engine sends only while the kind stands: his yes to one change alone would leave its notice unsent.
+  standsOnly:true,
   async kind(args,ctx){
    const notices=await plan(env,ctx,permission,args)
    planned.set(args,notices)

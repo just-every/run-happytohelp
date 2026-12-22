@@ -201,17 +201,45 @@ reply afresh.
     end of the agent’s grant, and Stop followed by Resume.
   - `executing`, `executed`, `rejected` or `refused` is the recorded answer.
   - `ended` means the request can no longer be carried out as shown: the draft,
-    ticket, recipient, words or policy revision changed. A request that an earlier
-    version closed because another yes covered its kind also reads `ended`.
+    ticket, recipient or words changed, or the policy in force rules it out. A
+    request that an earlier version closed because another yes covered its kind
+    also reads `ended`.
   - 404 or 503 `native_approval_unavailable` covers what may recover, such as
     Stop, a lapsed policy lease or withdrawn access. It is also the answer once
     the 30 days are over.
 
   A read without the header closes sooner, when the agent’s grant or the current
   policy lease ends. The owner can still answer on `/agents`.
-- The yes checks everything again. A changed draft, recipient or ticket, a new
-  policy revision or withdrawn access refuses the old words. Resume agents
-  before answering: a yes while agents are paused closes the request unsent.
+- A Business that keeps the request through a new policy also sends
+  `Rer-Native-Approval-Policy-Change: v1`. Every answer to such a read carries the
+  same header, also a 404 or 503. `policy` stays the one the request was opened
+  under, `decided_under` names the policy in force that this answer was judged by,
+  and `standing` says for a pending request whether a yes also allows the kind. A
+  request past its deadline reads `ended`. Without this header the answer is as
+  before: a new policy revision reads `ended`, and a passed deadline 404.
+- The yes checks everything again. A changed draft, recipient or ticket, or
+  withdrawn access refuses the old words. Resume agents before answering: a yes
+  while agents are paused closes the request unsent.
+- A new policy from the Business does not end a request by itself. The policy in
+  force when the owner answers decides, however many came in between:
+
+  | The policy in force | What a yes does |
+  | --- | --- |
+  | lets the agent act alone | Carries out the exact words once and allows the kind, as before. |
+  | asks this owner, and nobody else, each time | Carries out the exact words once. The kind is not allowed, and the agent asks again next time. |
+  | blocks it, wants a review, asks anybody else, or limits what the agent sends by number or recipient | Nothing goes out. The request closes, and its page says why. |
+
+  Until the owner answers, the page and the agent's repeated call show the same: a
+  request that a yes can still carry out is waiting. A ticket change that sends a
+  customer notice also closes when the new policy asks each time, because notices
+  go out only while the owner allows that kind.
+- A request the company's own policy asked for, also a held draft, follows the same
+  rule: a yes counts while the policy in force allows the act or asks only people
+  who gave it.
+- A request keeps the deadline it opened with. A new policy with a longer or shorter
+  wait applies to requests opened after it. The owner was shown that time and
+  Business keeps its copy until then, so a new policy neither closes a request early
+  nor keeps old words open longer.
 - A yes is used only when it can be carried out now. When the current policy from
   the Business has run out, or too many decisions are being made at once, the page
   says so, nothing is sent or allowed, and the request keeps waiting for the same yes
@@ -662,6 +690,7 @@ Call again with the same `idempotency_key` to see where one stands:
 | The reply, with a receipt | It was sent. Do nothing. |
 | `approval_rejected` | The owner said no to this. Do not send it. |
 | `revision_conflict` | The ticket has moved on, so these words can no longer be sent. Read it again. |
+| `policy_blocked`, `review_required`, `approver_changed` or `policy_limited` | The policy changed while this waited, and a yes would no longer send it. Do not send it. Call again with a new key only if the task still needs it: the policy in force decides what happens. |
 
 A customer never gets both. A waiting reply is bound to the ticket as it was read, so
 after a newer reply a late yes to the old one is refused with `revision_conflict` and
@@ -1560,7 +1589,7 @@ draft preparation. Nothing is sent.
 When the adopted policy holds a write for approval, the call returns `input_required`
 with the approval ID and saves nothing. The sponsor sees the exact words. When the
 sponsor approves, HappyToHelp runs the write at that moment under the current grant
-and policy. It saves the words only if the conversation is still waiting under the
+and policy, also when that policy is newer than the request. It saves the words only if the conversation is still waiting under the
 same wake. A held write's words stay approvable until the policy's wait expires or
 the sponsor rejects them. A caller cannot withdraw them.
 

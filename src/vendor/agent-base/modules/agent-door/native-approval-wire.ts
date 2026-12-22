@@ -10,6 +10,8 @@ export const NATIVE_APPROVAL_READ_PATH = '/api/rer/native-approval-read'
 export const NATIVE_APPROVAL_READ_TOOL = 'native_approval.read'
 /** Business asks for a first ask on its owner's own authority. Unsigned: it grants nothing and only picks the answer's form. */
 const OWNER_AUTHORITY_HEADER = 'Rer-Native-Approval-Owner-Authority'
+/** Business can carry a first ask past the policy it was opened under. Unsigned as well; every answer to it says that this door can too. */
+export const POLICY_CHANGE_HEADER = 'Rer-Native-Approval-Policy-Change'
 const pullType = 'rer-native-approval-read+jwt'
 const pullClaims = ['v', 'iss', 'aud', 'sub', 'business', 'manager', 'owner', 'approval', 'decision', 'jti', 'iat', 'exp']
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
@@ -50,7 +52,7 @@ export async function relayNativeApproval(rt: Runtime, request: Request): Promis
     !Number.isFinite(now) || iat > now || now >= exp || exp - iat > 60) return error('native_approval_read_unauthenticated', 401)
   try {
     const projection = await readNativeApproval(rt, { business, manager, owner, approval, decision,
-      ownerAuthority: request.headers.get(OWNER_AUTHORITY_HEADER) === 'v1' })
+      ownerAuthority: request.headers.get(OWNER_AUTHORITY_HEADER) === 'v1', policyChange: request.headers.get(POLICY_CHANGE_HEADER) === 'v1' })
     return projection && rt.now() / 1000 < exp ? json({ ...projection, jti }) : error('native_approval_unavailable', 404)
   } catch (cause) {
     return error('native_approval_unavailable', cause instanceof ToolRefusal ? 404 : 503)

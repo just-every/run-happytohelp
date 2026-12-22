@@ -31,7 +31,7 @@ const confirmed=`EXISTS (
  AND json_array_length(a.approvals)=1 AND json_extract(a.approvals,'$[0].person')=s.native_owner
  AND json_extract(a.approvals,'$[0].ref') IN ('role:owner','person:'||s.owner))
  AND (json_extract(a.result,'$.decision.id')=json_extract(a.saved,'$.decision_id')
- AND json_extract(a.result,'$.decision.revision')=json_extract(a.saved,'$.revision')
+ AND json_type(a.result,'$.decision.revision')='integer'
  AND json_extract(a.result,'$.receipt.id') IS NOT NULL
  AND json_extract(a.result,'$.outcome')='done'
  AND json_extract(a.result,'$.receipt.approval_id')=a.id
@@ -85,7 +85,7 @@ function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
    WHERE julianday(json_extract(a.saved,'$.expires_at'))>julianday('now')
     AND json_extract(d.envelope,'$.business')=s.business AND json_extract(d.envelope,'$.sub')=s.installation
     AND json_extract(d.envelope,'$.seq')=? AND json_extract(d.envelope,'$.paused')=0
-    AND json_extract(d.envelope,'$.revision')=json_extract(a.saved,'$.revision')
+    AND json_extract(d.envelope,'$.revision')=json_extract(a.result,'$.decision.revision')
     AND json_extract(d.envelope,'$.exp')>unixepoch()
     AND EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.id=json_extract(a.result,'$.result.operation')
      AND op.project_id=link.project_id AND json_extract(op.result_json,'$.decision_id')=json_extract(a.saved,'$.decision_id'))

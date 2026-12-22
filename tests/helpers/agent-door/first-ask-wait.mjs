@@ -51,7 +51,8 @@ export async function firstAskWaitJourney(t){
    return app.call('/api/rer/native-approval-read',{body:{pull},headers})
   }
   const lasting=()=>read({'Rer-Native-Approval-Owner-Authority':'v1'})
-  return {id:approval,args,summary,read,lasting,expires:Date.parse(expires_at),view,answer,collect:()=>call(name,args)}
+  const following=()=>read({'Rer-Native-Approval-Owner-Authority':'v1','Rer-Native-Approval-Policy-Change':'v1'})
+  return {id:approval,args,summary,read,lasting,following,expires:Date.parse(expires_at),view,answer,collect:()=>call(name,args)}
  }
  const stands=async(ask,state)=>{const {status,data}=await ask.lasting();assert.deepEqual([status,data.state],[200,state],JSON.stringify(data));return data}
  const unavailable=async(...reads)=>{for(const read of reads){const {status,data}=await read();assert.deepEqual([status,data],[404,{code:'native_approval_unavailable'}])}}
@@ -193,12 +194,24 @@ export async function firstAskWaitJourney(t){
  session=(await signIn()).token
  await f.renew()
  for(const ask of lapsed){await unavailable(ask.lasting);await expired(ask)}
- const revised=await guide('revised')
- await stands(revised,'pending')
+ for(const ask of lapsed){const {status,data}=await ask.following();assert.deepEqual([status,data.state],[200,'ended'])}
+ // A newer policy decides what a waiting request's yes does. It neither ends the request nor moves its deadline.
+ const revised=await guide('revised'),carried=await answerTo('finley','Your order leaves tomorrow.')
+ const before=await stands(revised,'pending')
  const policy=autonomousPolicy()
  policy.rules.push({id:'own-ask',class:'external',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'})
  await f.advanceRevision(policy)
  await stands(revised,'ended')
+ const follows=async(ask,state,standing)=>{
+  const {status,data,headers}=await ask.following()
+  assert.deepEqual([status,data.state,data.standing,headers.get('Rer-Native-Approval-Policy-Change')],[200,state,standing,'v1'],JSON.stringify(data))
+  assert.deepEqual([data.policy,Date.parse(data.approval_expires_at)],[before.policy,ask.expires])
+  assert.ok(data.decided_under.revision>data.policy.revision)
+ }
+ for(const ask of [revised,carried]){
+  await follows(ask,'pending',false)
+  assert.equal((await ask.collect()).approval,ask.id,'the agent finds it still waiting')
+ }
  const short=await guide('own-wait')
  later(over+1)
  session=(await signIn()).token
@@ -206,4 +219,14 @@ export async function firstAskWaitJourney(t){
  await expired(short)
  for(const guide of [lapsed[1],short])assert.equal((await guide.page()).status,404)
  await once()
+ const blocked=structuredClone(policy)
+ blocked.rules[blocked.rules.length-1]={id:'none',class:'external',do:'blocked'}
+ await f.advanceRevision(blocked)
+ await follows(revised,'ended',false)
+ await f.advanceRevision(policy)
+ for(const ask of [revised,carried])for(let times=0;times<2;times++)assert.equal((await ask.answer()).state,'executed')
+ await settle()
+ assert.deepEqual([(await revised.page()).data.content,mail(carried.args.content).length],[revised.body.content,1])
+ const {standing}=(await person('/agents/api/standing')).data
+ assert.ok(standing.every(row=>row.revoked_at),'a policy that asks him each time gets no lasting yes')
 }

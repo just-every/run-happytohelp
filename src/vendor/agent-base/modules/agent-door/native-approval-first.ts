@@ -5,8 +5,9 @@ import { currentNativeRecord, nativeProjection, type NativeLookup, type NativeRe
 import { CATALOGUE } from './policy/catalogue.ts'
 import { ToolRefusal } from './errors.ts'
 import { canonical, document_sha256 } from './policy/document.ts'
-import { policyState } from './policy-store.ts'
-import { callKind, firstSendFingerprint, holdDecision, standingApplies, standingCall } from './standing.ts'
+import { matchesRef } from './people.ts'
+import { policyRefusal, policyState } from './policy-store.ts'
+import { callKind, firstSendFingerprint, holdDecision, standingApplies, standingCall, yesUnder } from './standing.ts'
 import { nativeTarget } from './target.ts'
 import type { Runtime } from './types.ts'
 
@@ -15,10 +16,12 @@ const FINAL = ['revision_conflict', 'ticket_closed_followup_required']
 
 /** A first ask the tool held under the /1 policy: Business reads it, and his yes to it stands for the kind.
  * Read on the owner's authority it lasts as long as the ask itself: his yes never used the preparing agent's bearer, so
- * the grant's end and a later sequence of the same policy do not end it, and an ask that is over says so. */
+ * the grant's end and a later sequence of the same policy do not end it, and an ask that is over says so. A Business that
+ * follows a policy change gets it judged by the policy in force, which the answer names. */
 export async function readFirstAsk(rt: Runtime, record: NativeRecord, lookup: NativeLookup) {
   const { saved, grant } = record, first = saved.standing
   const owned = 'ownerAuthority' in lookup && lookup.ownerAuthority === true
+  const follows = owned && lookup.policyChange === true
   const tool = rt.tools.find(item => item.name === saved.tool && item.exposure !== 'invoke')
   const state = await policyState(rt), current = await livePrincipal(rt, saved.principal)
   if (!first || !tool?.standing || saved.evidence.effect || grant.catalogue !== CATALOGUE || !current ||
@@ -26,9 +29,12 @@ export async function readFirstAsk(rt: Runtime, record: NativeRecord, lookup: Na
       saved.revision !== grant.revision || state.seq === null || (owned ? state.seq < grant.seq : state.seq !== grant.seq) ||
       (tool.scope && !current.scopes.includes(tool.scope)) || saved.principal.scopes.some(scope => !current.scopes.includes(scope)) ||
       await digest({ summary: saved.summary, effect: first.fingerprint }) !== saved.summary_sha256) return null
-  const samePolicy = !state.effectAdoption && state.revision === grant.revision && await document_sha256(state.document) === grant.policyDigest
+  const digestNow = await document_sha256(state.document)
+  const samePolicy = !state.effectAdoption && state.revision === grant.revision && digestNow === grant.policyDigest
   if (!owned && !samePolicy) return null
   const lease = state.expires, seq = state.seq
+  const decidedUnder = follows ? { catalogue: state.document.catalogue, revision: state.revision!, sequence: seq, digest: digestNow } : undefined
+  let standing = true
   const owner = await rt.options.people.sponsor({ sub: grant.subject })
   if (!owner?.active || owner.id !== current.person.id || owner.email.trim().toLowerCase() !== grant.email) return null
   const member = await rt.options.people.businessMember?.(owner)
@@ -36,14 +42,15 @@ export async function readFirstAsk(rt: Runtime, record: NativeRecord, lookup: Na
   const report = async (ended = false) => {
     if (!await currentNativeRecord(rt, record, lease, { sql: '1', values: [] }, seq)) return null
     const now = rt.now(), actBy = Math.min(Date.parse(saved.expires_at), lease, owned ? Infinity : grant.expires * 1000)
-    if (!Number.isFinite(actBy) || now >= actBy) return null
-    return nativeProjection(record, { nativeOwner: owner.id, effect: first.fingerprint, now, lease, actBy, ownerResponse: owned, manager: 'principal' in lookup, ended })
+    // Past its deadline only a Business that follows policy changes is told that the ask ended.
+    if (!Number.isFinite(actBy) || now >= (ended && follows ? lease : actBy)) return null
+    return nativeProjection(record, { nativeOwner: owner.id, effect: first.fingerprint, now, lease, actBy, ownerResponse: owned, manager: 'principal' in lookup, ended, standing: standing && !(follows && ended), decidedUnder })
   }
   // Only what cannot recover is over. Anything else stays unavailable, so Business keeps the ask.
   const over = () => owned ? report(true) : null
-  if (owned && record.state === 'expired') return over()
+  if (owned && record.state === 'expired' || follows && record.state === 'pending' && rt.now() >= Date.parse(saved.expires_at)) return over()
   if (record.state === 'pending') try {
-    if (!samePolicy) return await over()
+    if (!samePolicy && !follows || follows && policyRefusal(rt, state, tool.classes)?.code === 'policy_unset') return await over()
     // The ask is still what his policy and the tool's hold would open now, on the same exact action and words.
     const ctx = context(rt, current, saved.door, [])
     const authority = typeof tool.authority === 'function' ? await tool.authority(saved.args, ctx) : null
@@ -57,9 +64,13 @@ export async function readFirstAsk(rt: Runtime, record: NativeRecord, lookup: Na
       specialist: current.agent.specialist ?? null, agent: current.agent.id, classes }, usageToday: usageToday(await usage(rt, state.document, current)) })
     const company = await companyDecision(rt, saved.tool, saved.args, classes, target, policy, ctx)
     const fresh = restrictDecision(policy, company)
-    if (!standingApplies(tool, first.surface, state.document, fresh, standingCall(rt, current), company)) return null
+    if (follows) {
+      const yes = await yesUnder(rt, saved, tool, state.document, fresh, ref => matchesRef(rt, owner, current.person.id, ref), company)
+      if (yes.over) return await over()
+      standing = yes.standing
+    } else if (!standingApplies(tool, first.surface, state.document, fresh, standingCall(rt, current), company)) return null
     const display = { ...await summary(tool, saved.args, ctx, target), ...(company ? { company_policy: company } : {}) }
-    if (canonical(holdDecision(fresh, saved.approvers[0]!).classes) !== canonical(saved.evidence.rules) || canonical(display) !== canonical(saved.summary)) return await over()
+    if (!follows && canonical(holdDecision(fresh, saved.approvers[0]!).classes) !== canonical(saved.evidence.rules) || canonical(display) !== canonical(saved.summary)) return await over()
   } catch (cause) {
     if (cause instanceof ToolRefusal && FINAL.includes(cause.code)) return over()
     throw cause

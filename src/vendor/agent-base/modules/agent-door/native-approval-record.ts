@@ -4,7 +4,7 @@ import { canonical } from './policy/document.ts'
 
 export type NativeLookup =
   | {manager: string; principal: Principal; key: string}
-  | {manager: string; business: string; owner: string; approval: string; decision: string; ownerAuthority?: boolean}
+  | {manager: string; business: string; owner: string; approval: string; decision: string; ownerAuthority?: boolean; policyChange?: boolean}
 
 interface RecordRow {
   id: string; version: number; state: string; saved: string
@@ -69,7 +69,8 @@ export async function currentNativeRecord(rt: Runtime, record: NonNullable<Await
 }
 
 export function nativeProjection(record: NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>, observation: {
-  nativeOwner: string; effect: string; now: number; lease: number; actBy: number; ownerResponse: boolean; manager: boolean; ended?: boolean
+  nativeOwner: string; effect: string; now: number; lease: number; actBy: number; ownerResponse: boolean; manager: boolean; ended?: boolean; standing?: boolean
+  decidedUnder?: {catalogue: string; revision: number; sequence: number; digest: string}
 }) {
   const {id, saved, grant, named, rule, state} = record
   const {nativeOwner, effect, now, lease, actBy, ownerResponse} = observation
@@ -85,6 +86,7 @@ export function nativeProjection(record: NonNullable<Awaited<ReturnType<typeof n
     approval_expires_at:saved.expires_at, act_by:iso(actBy),
     ...(ownerResponse ? {owner_authority:'native_owner'} : {}),
     // A first ask of a kind: the signed read attests it; the manager's own read carries the words Platform quotes.
-    ...(saved.standing ? observation.manager ? {summary:saved.summary} : {standing:true} : {}),
+    ...(saved.standing ? observation.manager ? {summary:saved.summary} : {standing:observation.standing ?? true} : {}),
+    ...(observation.decidedUnder ? {decided_under:observation.decidedUnder} : {}),
   }
 }

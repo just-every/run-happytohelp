@@ -10,7 +10,11 @@ export function draftAdmission(member:SqlGuard,grant:SqlGuard&{grantId:string},o
    AND json_extract(a.evidence,'$.effect.policyDigest')=json_extract(s.envelope,'$.effect_adoption.document_sha256')
    AND json_extract(a.evidence,'$.effect.grant.policyDigest')=json_extract(s.envelope,'$.effect_adoption.predecessor.document_sha256')
    AND json_extract(a.evidence,'$.document')=json_extract(s.envelope,'$.effect_adoption.predecessor.document')`
- const admitted=`SELECT 1 FROM agent_door_state s LEFT JOIN agent_door_audit a ON a.id=?
+ // An approved call keeps its operation and adds the audit of the policy it was decided under again: the latest is this run's.
+ const decision=`SELECT run.id FROM agent_door_audit asked JOIN agent_door_audit run ON run.agent=asked.agent
+  WHERE asked.id=? AND json_extract(run.row,'$.operation_id')=asked.id AND json_extract(run.row,'$.outcome')<>'replayed'
+  ORDER BY run.sequence DESC LIMIT 1`
+ const admitted=`SELECT 1 FROM agent_door_state s LEFT JOIN agent_door_audit a ON a.id=(${decision})
   WHERE s.id=1 AND (${mode==='observe'?'a.id IS NULL OR ':''}(
    json_extract(a.row,'$.revision')=coalesce(json_extract(s.envelope,'$.revision'),s.local_revision)
    AND (json_extract(a.evidence,'$.document')=coalesce(json_extract(s.envelope,'$.document'),json(s.local_document))

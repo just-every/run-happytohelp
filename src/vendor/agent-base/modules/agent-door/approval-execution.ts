@@ -4,11 +4,12 @@ import { prepareEffects, usesEffects } from './effect-admission.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS } from './erasure.ts'
 import type { SavedApproval, ApprovalMark } from './approvals.ts'
-import type { Runtime } from './types.ts'
+import type { EffectGuard } from './effect-types.ts'
+import type { Person, PolicyState, Runtime } from './types.ts'
 import { audit, newAudit, recordDecision, outcomeRow, usage, usageToday } from './audit.ts'
 import { classify, context, livePrincipal, runTool, sameFacts, digest, selfEscalation, summary, revoked, type Effect } from './execution.ts'
 import { appendEvents } from './events.ts'
-import { matchingRefs, preparedBy } from './people.ts'
+import { matchesRef, matchingRefs, preparedBy } from './people.ts'
 import { acquireDecision, releaseDecision, startExecution } from './counting.ts'
 import { decidePolicy } from './audit.ts'
 import { companyDecision, restrictDecision } from './company-policy.ts'
@@ -18,28 +19,36 @@ import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { savedPrincipal } from './principal.ts'
-import { callKind, firstSendFingerprint, holdDecision, standingApplies, standingCall } from './standing.ts'
+import { callKind, firstSendFingerprint, holdDecision, yesUnder } from './standing.ts'
 
 /** A marked yes is used up, so what may be missing for a moment is checked before the mark: the decision lease and a
- * Business policy that outlives the decision. Without them nothing is marked and the request still waits for his yes.
- * Yeses given together take turns, and wait longer than a lease that a lost request left behind (30 seconds). A Stop or a changed policy, person or record is decided under the lease as before. */
-export async function admitYes(rt: Runtime, decide: (lease: string) => Promise<Response>): Promise<Response> {
+ * Business policy that is there and outlives the decision. Without them nothing is marked and the request still waits for his yes.
+ * Yeses given together take turns, and wait longer than a lease that a lost request left behind (30 seconds). A Stop or a changed policy, person or record is decided under the lease. */
+export async function admitYes(rt: Runtime, decide: (lease: string, state: PolicyState) => Promise<Response>): Promise<Response> {
   const lease = crypto.randomUUID()
   let turn = false
   for (let wait = 0; wait < 7 && !turn; wait++) turn = !!await acquireDecision(rt, lease)
   if (!turn) return error('decision_busy', 409)
   try {
-    const soon = { ...rt, now: () => rt.now() + 10_000 }
-    if (policyRefusal(soon, await policyState(rt), [])?.code === 'policy_unavailable') return error('policy_unavailable', 409)
-    return await decide(lease)
+    const soon = { ...rt, now: () => rt.now() + 10_000 }, state = await policyState(rt), missing = policyRefusal(soon, state, [])?.code
+    if (missing === 'policy_unavailable' || missing === 'policy_unset' && rt.options.trust && !state.effectAdoption) return error('policy_unavailable', 409)
+    return await decide(lease, state)
   } finally {
     // The execution has usually returned the lease. One that cannot be returned here ends by itself.
     await releaseDecision(rt, lease).catch(() => undefined)
   }
 }
 
+/** Marks his yes only under the policy it was admitted with. One that arrives in between leaves the request waiting. */
+export function policyGuard(rt: Runtime, state: PolicyState): EffectGuard | undefined {
+  return rt.options.trust && state.seq !== null && !state.effectAdoption
+    ? { sql: "EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.seq')=?)", values: [state.seq] } : undefined
+}
+export const unmarked = async (rt: Runtime, state: PolicyState) =>
+  error((await policyState(rt)).seq === state.seq ? 'approval_conflict' : 'decision_busy', 409)
+
 /** This person request executes once and has an audit separate from the held call. It runs under the caller's lease. */
-export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse?:NativeOwnerResponse) {
+export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse?:NativeOwnerResponse): Promise<{ state: string; code?: string }> {
   const tool = savedTool(rt, saved.tool, saved.args, saved.principal)
   const recoverable = !!tool && !tool.readOnly && !!tool.committedResult
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
@@ -51,7 +60,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
   else row.resource = saved.summary.nativeTarget ?? null
   let result = { ...saved.result }, locked = true, effects: Effect[] = [], evidence = saved.evidence
   const by = [...new Set(approvals.map(mark => mark.person))]
-  const approvers: Array<{ id: string; name: string }> = []
+  const approvers: Array<{ id: string; name: string }> = [], people: Person[] = []
   try {
     let principal = await livePrincipal(rt, savedPrincipal({ ...saved.principal, operationId: saved.principal.operationId ?? saved.decision_id, idempotencyKey: saved.key }, saved.door)), state = await policyState(rt)
     const scopes = principal?.scopes ?? []
@@ -61,11 +70,12 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
     else if (!principal || !tool) result = { ...result, outcome: 'refused', code: 'sponsor_unavailable' }
     else if (saved.principal.scopes.some(scope => !scopes.includes(scope)) || tool.scope && !principal.scopes.includes(tool.scope)) result = { ...result, outcome: 'refused', code: 'insufficient_scope' }
     else if (refusal) result = { ...result, outcome: 'refused', ...refusal }
-    else if (state.revision !== saved.revision) result = { ...result, outcome: 'refused', code: 'approval_evidence_changed' }
+    else if (saved.evidence.effect && state.revision !== saved.revision) result = { ...result, outcome: 'refused', code: 'approval_evidence_changed' }
     else {
       for (const mark of approvals) {
         const person = await rt.options.people.person(mark.person)
         if (!person?.active || !(await matchingRefs(rt, person, principal.person.id, [mark.ref])).length) throw new Error('approval_evidence_changed')
+        people.push(person)
         if (!approvers.some(item => item.id === person.id)) approvers.push({ id: person.id, name: person.name })
       }
       let ctx = context(rt, principal, saved.door, [], approvers)
@@ -126,22 +136,35 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         const company = fresh.result === 'blocked' || fresh.result === 'unset' ? undefined : await companyDecision(rt, saved.tool, saved.args, classes, target, fresh, ctx)
         fresh = restrictDecision(fresh, company)
         // The kind is planned as at the call, so the tool's summary is the one he approved. A first ask the tool held must
-        // still be the same kind, let run by his policy, on the same exact action.
+        // still be the same kind on the same exact action.
         const surface = state.business && !saved.evidence.effect ? await callKind(rt, tool, saved.args, ctx, classes) : null
         // A /2 first ask is his policy's own ask; the tool's hold is the /1 one.
         const first = saved.evidence.effect ? undefined : saved.standing
         if (first) {
-          if (surface !== first.surface || !standingApplies(tool, first.surface, document, fresh, standingCall(rt, principal), company) ||
+          if (surface !== first.surface ||
             await firstSendFingerprint(saved.tool, saved.args, classes, first.surface) !== first.fingerprint) throw new Error('approval_evidence_changed')
-          fresh = holdDecision(fresh, saved.approvers[0]!)
+        }
+        // He saw the act, not the policy number: the policy in force decides whether his yes still carries it out.
+        if (!saved.evidence.effect) {
+          const { over, standing } = await yesUnder(rt, saved, tool, document, fresh,
+            async ref => (await Promise.all(people.map(person => matchesRef(rt, person, saved.principal.person.id, ref)))).some(Boolean), company)
+          if (over) throw new ToolRefusal(over)
+          if (standing) fresh = holdDecision(fresh, saved.approvers[0]!)
         }
         evidence = { seed:rt.options.policySeed ?? rt.options.seed, ...(saved.evidence.effect ? {effect:saved.evidence.effect} : {}), document, usage: sums, classes, result: fresh.result, rules: fresh.classes, ...(company ? { company_policy: company } : {}) }
         result.decision = { ...(company ? { company_policy: company } : {}), id: saved.decision_id, disposition: fresh.result, revision: state.revision, classes: fresh.classes.map(item => ({ ...item, facts: classes.find(value => value.class === item.class)!.facts })) }
         recordDecision(row, result.decision)
         const display = { ...await summary(tool, saved.args, ctx, target), ...(company ? {company_policy:company} : {}) }
-        if (!sameFacts(saved.classes, classes) || await digest(saved.evidence.effect ? {summary:display,effect:saved.evidence.effect.fingerprint} : first ? {summary:display,effect:first.fingerprint} : display) !== saved.summary_sha256 || canonical(fresh.classes) !== canonical(saved.evidence.rules) || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) || fresh.result !== 'approval') throw new Error('approval_evidence_changed')
+        if (!sameFacts(saved.classes, classes) || await digest(saved.evidence.effect ? {summary:display,effect:saved.evidence.effect.fingerprint} : first ? {summary:display,effect:first.fingerprint} : display) !== saved.summary_sha256 || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) ||
+          saved.evidence.effect && (canonical(fresh.classes) !== canonical(saved.evidence.rules) || fresh.result !== 'approval')) throw new Error('approval_evidence_changed')
         row.approval = { id, by }
-        if (!await startExecution(rt, row, principal, classes, state, evidence, undefined, fence)) throw new Error(principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent) ? 'consent_revoked' : 'decision_busy')
+        const started = await startExecution(rt, row, principal, classes, state, evidence, undefined, fence)
+        if (!started && !saved.evidence.effect && (await policyState(rt)).revision !== state.revision) {
+          // Another policy arrived while this one decided, and nothing has started: decide again under the same lease.
+          locked = false
+          return await executeApproval(rt, id, saved, approvals, lease, ownerResponse)
+        }
+        if (!started) throw new Error(principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent) ? 'consent_revoked' : 'decision_busy')
         await releaseDecision(rt, row.id); locked = false
         const run = await runTool(rt, tool, saved.args, principal, result, saved.door, approvers, row.id, saved.evidence.effect, undefined, ownerResponse)
         result = run.result; effects = run.effects

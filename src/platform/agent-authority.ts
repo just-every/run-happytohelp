@@ -35,11 +35,11 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
  if(envelope?.exp&&envelope.exp*1000<=Date.now())throw new ToolRefusal('policy_unavailable')
  if(envelope?.revoked?.agents?.includes(ctx.agent.id)||ctx.consent&&envelope?.revoked?.consents?.includes(ctx.consent))throw new ToolRefusal('consent_revoked')
  if(policy==='signed-business'||sponsor){
-  // The door writes this audit by operation ID before it releases admission.
-  // Held calls keep that ID and recheck the same approved policy at execution.
+  // The door writes this audit under the operation ID before it releases admission. A held call keeps that ID, and its
+  // approved run adds the audit of the policy it was decided under again. The latest one that is no replay is this run's.
   const decision=await env.DB.prepare(`SELECT json_extract(row,'$.revision') revision,json_extract(evidence,'$.document') document
-   FROM agent_door_audit WHERE id=? AND agent=? AND json_extract(row,'$.tool')=?
-   AND json_extract(row,'$.sponsor.id')=? AND json_extract(row,'$.consent')=?`).bind(ctx.operationId,ctx.agent.id,tool,actor.id,ctx.consent).first<{revision:number;document:string|null}>()
+   FROM agent_door_audit WHERE agent=? AND json_extract(row,'$.operation_id')=? AND json_extract(row,'$.outcome')<>'replayed' AND json_extract(row,'$.tool')=?
+   AND json_extract(row,'$.sponsor.id')=? AND json_extract(row,'$.consent')=? ORDER BY sequence DESC LIMIT 1`).bind(ctx.agent.id,ctx.operationId,tool,actor.id,ctx.consent).first<{revision:number;document:string|null}>()
   const predecessor=ctx.grant?.catalogue==='rer-agent-classes/1'&&envelope?.catalogue==='rer-agent-classes/2'
    ?envelope.effect_adoption?.predecessor:undefined
   const document=predecessor?.document??envelope?.document

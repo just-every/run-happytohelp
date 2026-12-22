@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {createHmac,randomBytes,randomUUID} from 'node:crypto'
+import {createHash,createHmac,randomBytes,randomUUID} from 'node:crypto'
 import {accessToken,autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const start='happytohelp.conversations.start',mark='happytohelp.people.do_not_write',reply='happytohelp.conversations.reply'
@@ -103,9 +103,11 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  const limit=outboundNoticesPerProjectMinute=>app.configure({RATE_LIMITS:JSON.stringify({outboundNoticesPerProjectMinute})})
  const queued=async(people,content)=>{
   await limit(1)
-  // The limit counts fixed clock minutes. Mark the next one spent too, so a minute that turns here frees nothing.
+  // The limit counts fixed clock minutes. Mark the next one spent, so a minute that turns here frees nothing. Write the
+  // row itself: the scheduled pass removes an ended minute's row, and with none left the first message would go.
   const next=(Math.floor(Date.now()/60000)+1)*60000
-  await app.db.prepare("UPDATE abuse_counters SET window_start=?,used=1,expires_at=? WHERE key LIKE 'rate:outboundNoticesPerProjectMinute:%'").bind(next,next+60000).run()
+  await app.db.prepare("INSERT INTO abuse_counters(key,window_start,used,expires_at) VALUES(?,?,1,?) ON CONFLICT(key) DO UPDATE SET window_start=excluded.window_start,used=1,expires_at=excluded.expires_at")
+   .bind('rate:outboundNoticesPerProjectMinute:'+createHash('sha256').update(project).digest('hex'),next,next+60000).run()
   const args={people:people.map(pupil=>pupil.id),subject:'Friday class',content:`${content} ${run}`,idempotency_key:randomUUID()}
   assert.equal((await answer(await ask(start,args))).data.approval.state,'executed')
   const {operation:id}=done(await call(start,args));await settle()

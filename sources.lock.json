@@ -18105,7 +18105,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/started-conversations.mjs": {
-      "sha256": "1af5553dea26607be473030fa3f755c9fc13c45d2278e7de2b9a114430d19a34",
+      "sha256": "0960a03cf495b8ea4d054a2b5b25e9309634608e3c8317394904e4738ff95db4",
       "executable": false
     },
     "tests/helpers/agent-door/starter-help.mjs": {

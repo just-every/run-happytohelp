@@ -44,8 +44,9 @@ const heldColumns="s.id,s.from_address,json_extract(s.input_json,'$.fromName') f
 /** Held here and not of somebody whose erasure is under way. Binds project and time. */
 const visibleHeld=`s.project_id=? AND s.expires_at>? AND NOT EXISTS(SELECT 1 FROM contacts leaving WHERE leaving.project_id=s.project_id AND lower(leaving.email)=lower(s.from_address) AND json_extract(leaving.metadata_json,'$.is_erasing')=1)`
 /** A ticket made from mail with no proven sender holds that mail as a private note, so no queue of waiting customers shows
- * it. These are the ones nobody has answered or solved. Its id says where it came from. Binds project and person. */
-const unansweredReleases=`FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
+ * it. These are the ones nobody has answered or solved. Its id says where it came from, and the search walks those ids
+ * only: by status it would walk every open ticket on each look. Binds project and person. */
+const unansweredReleases=`FROM conversations c INDEXED BY sqlite_autoindex_conversations_1 JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
  WHERE c.id>='recovered-' AND c.id<'recovered.' AND c.project_id=? AND c.status_category IN ('new','open') AND c.last_message_id IS NULL
   AND EXISTS(SELECT 1 FROM conversation_notes n WHERE n.conversation_id=c.id) AND ${contactWritableSql('ct')} AND ${ticketScopeSql('?')}`
 

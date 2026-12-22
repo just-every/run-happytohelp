@@ -31,7 +31,7 @@ An approved local agent can use its granted tool scopes immediately. The default
 | `POST /agents/api/agents/:id/revoke` | Owner revocation of a recorded agent. |
 | `GET` / `PUT /agents/api/policy` | Standalone owner policy read and complete-document confirmation; PUT body `{"document":{...}}`. Paired policy is managed by Business. |
 | `POST /agents/api/pause` | Owner local Pause; body `{"paused":true}` or `false`. |
-| `GET /agents/api/approvals[/:id]`, `POST /agents/api/approvals/:id/approve` or `/reject` | Pending reads and named-person decisions; POST body includes the exact saved `revision` and `summary_sha256`. |
+| `GET /agents/api/approvals[/:id]`, `POST /agents/api/approvals/:id/approve` or `/reject` | Pending reads and named-person decisions; POST body includes the exact saved `revision` and `summary_sha256`, and an approval of a first ask also the `yes` the read showed. |
 | `GET /agents/api/reviews`, `POST /agents/api/reviews/:id/reviewed`, `/flag` or `/undo` | Review list, person marks and native reversal where supported. |
 
 Person API mutations require the application Origin and native person session;

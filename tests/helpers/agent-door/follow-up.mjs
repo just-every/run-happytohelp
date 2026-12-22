@@ -34,7 +34,7 @@ export async function followUpChecks({app,native,owner,context,rpc,call,adopt,ch
   assert.ok(approval.summary.items.includes(content))
   assert.ok(approval.summary.items.some(item=>/follow-up/i.test(item)))
   assert.deepEqual(approval.summary.recipients,[from])
-  assert.equal((await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})).approval.state,'executed')
+  assert.equal((await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes}})).approval.state,'executed')
   const sent=(await call(reply,args)).result.message,opened=await followups(id)
   assert.deepEqual(opened,[{conversation_id:sent.conversation_id}])
   assert.notEqual(sent.conversation_id,id)

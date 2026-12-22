@@ -380,8 +380,8 @@ export async function noticeAuthorityJourney(){
   assert.equal((await d.state()).held,false)
   const approval='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
   const person=(path,body)=>app.ok(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
-  const {approval:{revision,summary_sha256}}=await person(approval)
-  await person(approval+'/approve',{revision,summary_sha256})
+  const {approval:{revision,summary_sha256,yes}}=await person(approval)
+  await person(approval+'/approve',{revision,summary_sha256,yes})
   assert.equal((await d.state()).held,true)
   const current=await d.state()
   await d.change('restore',current.revision)

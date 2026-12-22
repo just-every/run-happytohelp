@@ -173,6 +173,8 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   const marks = approval.approvals as Array<{ ref: string; name?: string; person: string; at: string }>
   const waiting = eligible.some(ref => !marks.some(mark => mark.ref === ref))
   const evidence = `<input type="hidden" name="revision" value="${pretty(approval.revision)}"><input type="hidden" name="summary_sha256" value="${escape(approval.summary_sha256)}">`
+  // What the page says a yes does goes back with it, so a policy that changed meanwhile cannot make it do more.
+  const effect = 'yes' in approval ? `<input type="hidden" name="yes" value="${escape(approval.yes)}">` : ''
   const name = actionName(rt, approval.tool, uriOf(approval.summary))
   const rules = (approval.rules ?? []).map(rule => {
     const facts = approval.classes.find(entry => entry.class === rule.class)
@@ -184,7 +186,7 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   if (marks.length) content += `<p class="meta">Approved by ${marks.map(mark => `${escape(mark.name ?? 'a person')}, ${time(mark.at)}`).join('; ')}</p>`
   content += actionSummary(approval.summary)
   if (approval.standing?.words && approval.state === 'pending') content += `<p data-approval-standing>${escape(approval.standing.words)}</p>`
-  if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
+  if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
   content += `<details><summary>Details</summary><dl class="fields"><div><dt>Policy</dt><dd>${rules.length ? escape(rules.join('; ')) : 'No rule was recorded.'}</dd></div><div><dt>Who decides</dt><dd>${escape(await approverNames(rt, approval.approvers))}</dd></div><div><dt>Policy version</dt><dd>${escape(approval.revision ?? 'Not set')}</dd></div><div class="id"><dt>Action</dt><dd>${escape(approval.tool)}</dd></div></dl></details></section>`
   return shell(rt, name, content + zone)
 }

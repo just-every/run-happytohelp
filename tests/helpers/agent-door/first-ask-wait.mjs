@@ -36,13 +36,16 @@ export async function firstAskWaitJourney(t){
   const {structuredContent,_meta}=response.data.result
   return {content:structuredContent,code:_meta['com.runeditrun/error']?.code,approval:_meta['com.runeditrun/approval']?.id,stands:_meta['com.runeditrun/approval']?.standing_approval,receipt:_meta['com.runeditrun/receipt']}
  }
- const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+session}})
+ const person=(path,body,headers)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+session,...headers}})
  const ask=async(name,args)=>{
   const {approval,code}=await call(name,args)
   assert.ok(approval,code)
   const path='/agents/api/approvals/'+approval,view=async()=>(await person(path)).data.approval
-  const {revision,summary_sha256,summary,expires_at,decision_id}=await view()
-  const answer=async(action='approve')=>{const {data}=await person(path+'/'+action,{revision,summary_sha256});return data.approval??data}
+  // His answer carries what the page he has open says a yes does. `open` is that page read again.
+  let page
+  const open=async()=>page=await view()
+  const {summary,expires_at,decision_id}=await open()
+  const answer=async(action='approve',headers)=>{const {revision,summary_sha256,yes}=page,{data}=await person(path+'/'+action,{revision,summary_sha256,yes},headers);return data.code?data:data.approval}
   // Business reads the ask with its own signed pull: as it always has, or on the owner's authority.
   const read=async(headers={})=>{
    const {issuer,installationId,kid,privateKey}=context.signer,iat=seconds()
@@ -52,7 +55,7 @@ export async function firstAskWaitJourney(t){
   }
   const lasting=()=>read({'Rer-Native-Approval-Owner-Authority':'v1'})
   const following=()=>read({'Rer-Native-Approval-Owner-Authority':'v1','Rer-Native-Approval-Policy-Change':'v1'})
-  return {id:approval,args,summary,read,lasting,following,expires:Date.parse(expires_at),view,answer,collect:()=>call(name,args)}
+  return {id:approval,args,summary,read,lasting,following,expires:Date.parse(expires_at),view,open,answer,collect:()=>call(name,args)}
  }
  const stands=async(ask,state)=>{const {status,data}=await ask.lasting();assert.deepEqual([status,data.state],[200,state],JSON.stringify(data));return data}
  const unavailable=async(...reads)=>{for(const read of reads){const {status,data}=await read();assert.deepEqual([status,data],[404,{code:'native_approval_unavailable'}])}}
@@ -197,7 +200,7 @@ export async function firstAskWaitJourney(t){
  for(const ask of lapsed){const {status,data}=await ask.following();assert.deepEqual([status,data.state],[200,'ended'])}
  // A newer policy decides what a waiting request's yes does. It neither ends the request nor moves its deadline.
  const revised=await guide('revised'),carried=await answerTo('finley','Your order leaves tomorrow.')
- const before=await stands(revised,'pending')
+ const single=await answerTo('gray','Your repair is done.'),before=await stands(revised,'pending')
  const policy=autonomousPolicy()
  policy.rules.push({id:'own-ask',class:'external',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'})
  await f.advanceRevision(policy)
@@ -224,9 +227,31 @@ export async function firstAskWaitJourney(t){
  await f.advanceRevision(blocked)
  await follows(revised,'ended',false)
  await f.advanceRevision(policy)
- for(const ask of [revised,carried])for(let times=0;times<2;times++)assert.equal((await ask.answer()).state,'executed')
+ // The page he has open says the kind would be allowed. It is not any more, so he reads it again before a yes counts.
+ const unused=async(ask,headers)=>{
+  assert.equal((await ask.answer('approve',headers)).code,'approval_effect_changed')
+  await settle()
+  assert.deepEqual([(await ask.view()).state,(await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)],['pending',[]])
+  return (await ask.open()).yes
+ }
+ for(const ask of [revised,carried]){
+  assert.equal(await unused(ask),'once')
+  for(let times=0;times<2;times++)assert.equal((await ask.answer()).state,'executed')
+ }
  await settle()
  assert.deepEqual([(await revised.page()).data.content,mail(carried.args.content).length],[revised.body.content,1])
  const {standing}=(await person('/agents/api/standing')).data
  assert.ok(standing.every(row=>row.revoked_at),'a policy that asks him each time gets no lasting yes')
+ // Shown as one answer only: a policy that allows the kind meanwhile cannot make it a lasting one.
+ await single.open()
+ await f.advanceRevision(autonomousPolicy())
+ assert.equal(await unused(single),'standing')
+ // The same when the policy lands after his yes was recorded and before anything went out.
+ const lands=`UPDATE agent_door_state SET envelope=json_set(envelope,'$.seq',json_extract(envelope,'$.seq')+1,'$.revision',json_extract(envelope,'$.revision')+1,'$.document',json('${JSON.stringify(policy)}'))`
+ assert.equal(await unused(single,{'x-test-statement':'INSERT INTO agent_door_usage','x-test-before-statement':lands}),'once')
+ assert.equal(mail(single.args.content).length,0)
+ for(let times=0;times<2;times++)assert.equal((await single.answer()).state,'executed')
+ await settle()
+ assert.equal(mail(single.args.content).length,1)
+ assert.ok((await person('/agents/api/standing')).data.standing.every(row=>row.revoked_at))
 }

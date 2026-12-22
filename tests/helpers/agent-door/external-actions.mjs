@@ -23,7 +23,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
   assert.deepEqual(view.approvers,['person:'+context.person.sub])
   return {path,view}
  }
- const answer=({path,view},verb='approve')=>person(path+'/'+verb,{revision:view.revision,summary_sha256:view.summary_sha256},'h2h_session='+owner.token)
+ const answer=({path,view},verb='approve')=>person(path+'/'+verb,{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes},'h2h_session='+owner.token)
  const mail=()=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body))
  const bindings={EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:sender,INBOUND_EMAIL_TOKEN:'synthetic-inbound'}
  await app.configure(bindings)
@@ -222,7 +222,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  const heldBefore=(await native(`/api/conversations/${held.args.id}/messages`)).messages
  assert.equal(heldBefore.length,1)
  assert.equal((await publicArticle(heldArticle.slug)).status,404)
- const approve=({path,view})=>person(path+'/approve',{revision:view.revision,summary_sha256:view.summary_sha256})
+ const approve=({path,view})=>person(path+'/approve',{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes})
  const contact=(await native(`/api/conversations/${stale.args.id}`)).contact_id
  await native(`/api/management/projects/${project}/contacts/${contact}`,{method:'PUT',body:{provided_email:'different-destination@example.test'}})
  const refused=await approve(staleReply)

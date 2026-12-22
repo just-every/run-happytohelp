@@ -145,7 +145,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  const held=await rpc('tools/call',{name:newNames[4],arguments:retainedArgs}),approval=held.data.result._meta['com.runeditrun/approval']
  assert.ok(approval.id);assert.equal((await native(C(retained.ticket.id)+'/macro-draft')).data,null)
  const view=(await person('/agents/api/approvals/'+approval.id)).data.approval
- assert.equal((await person('/agents/api/approvals/'+approval.id+'/approve',{revision:view.revision,summary_sha256:view.summary_sha256})).data.approval.state,'executed')
+ assert.equal((await person('/agents/api/approvals/'+approval.id+'/approve',{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes})).data.approval.state,'executed')
  assert.equal((await native(C(retained.ticket.id)+'/macro-draft')).data.content,retainedArgs.content)
  await adopt()
  assert.deepEqual(await app.takeJobs(),[]);assert.equal(app.requests.length,networkAt)
@@ -191,7 +191,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  const teammateHeld=await rpc('tools/call',{name:newNames[4],arguments:args(retained.ticket,retainedArgs.content,ownVersion)})
  const teammateApproval=teammateHeld.data.result._meta['com.runeditrun/approval'].id,memberCookie='h2h_session='+member.token
  const teammateView=(await person('/agents/api/approvals/'+teammateApproval,undefined,memberCookie)).data.approval
- assert.equal((await person('/agents/api/approvals/'+teammateApproval+'/approve',{revision:teammateView.revision,summary_sha256:teammateView.summary_sha256},memberCookie)).data.approval.state,'executed')
+ assert.equal((await person('/agents/api/approvals/'+teammateApproval+'/approve',{revision:teammateView.revision,summary_sha256:teammateView.summary_sha256,yes:teammateView.yes},memberCookie)).data.approval.state,'executed')
  await adopt()
  const attribution=await app.first("SELECT id,agent_name,sponsor_name FROM h2h_agent_operations WHERE tool=? AND sponsor_id=? ORDER BY at DESC LIMIT 1",newNames[4],owner.userId)
  const machineCount=(await app.first('SELECT count(*) n FROM h2h_agent_operations')).n

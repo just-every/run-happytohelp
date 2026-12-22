@@ -65,7 +65,7 @@ export async function legacyApprovalUpgradeJourney(){
   await migrate()
   assert.deepEqual(await app.sql('SELECT * FROM agent_door_approvals ORDER BY id'),upgraded,'the migration is idempotent')
   assert.deepEqual(await app.sql('SELECT * FROM agent_door_audit ORDER BY sequence'),audit)
-  const approve=held=>person('/agents/api/approvals/'+held.id+'/approve',{body:{revision:held.view.revision,summary_sha256:held.view.summary_sha256},headers:{Origin:origin}})
+  const approve=held=>person('/agents/api/approvals/'+held.id+'/approve',{body:{revision:held.view.revision,summary_sha256:held.view.summary_sha256,yes:held.view.yes},headers:{Origin:origin}})
   const allowed=await approve(running)
   assert.equal(allowed.approval.state,'executed',JSON.stringify(allowed))
   const fresh=await hold()

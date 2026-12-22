@@ -18,5 +18,5 @@ const ONCE:Readonly<Record<string,string>>={
 export const standsOnce=(kind:string)=>Object.hasOwn(ONCE,kind)
 
 /** A reply or an article reaches a customer whenever the tool classes the call external. */
-export const externalKind=(kind:string)=>({words:{[kind]:(CUSTOMER_KINDS[kind]??ONCE[kind])!},
+export const externalKind=(kind:string)=>({words:{[kind]:(CUSTOMER_KINDS[kind]??ONCE[kind])!},...(standsOnce(kind)?{once:true as const}:{}),
  kind:(_args:Record<string,unknown>,_ctx:unknown,classes:readonly ClassAndFacts[])=>classes.some(item=>item.class==='external')?kind:null})

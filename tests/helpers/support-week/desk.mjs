@@ -41,7 +41,7 @@ async function approve(id){
  session=(await app.ok('/api/identity/login',{body:{email:f.email,password:f.password}})).token
  const headers={Origin:app.origin,Cookie:'h2h_session='+session},path='/agents/api/approvals/'+id
  const {approval}=(await app.call(path,{headers})).data
- const answer=(await app.call(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})).data.approval
+ const answer=(await app.call(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes}})).data.approval
  note('owner','said yes to '+approval.tool,{words:approval.summary.items,state:answer.state})
 }
 

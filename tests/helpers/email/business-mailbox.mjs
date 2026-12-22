@@ -50,7 +50,7 @@ export async function businessMailboxJourney(){
   assert.equal(firstHeld.resultType,'input_required',JSON.stringify(firstHeld))
   const ownerPage={Origin:origin,Cookie:'h2h_session='+owner.token},firstAsk='/agents/api/approvals/'+firstHeld._meta['com.runeditrun/approval'].id
   const view=(await app.call(firstAsk,{headers:ownerPage})).data.approval
-  const yes=await app.call(firstAsk+'/approve',{body:{revision:view.revision,summary_sha256:view.summary_sha256},headers:ownerPage})
+  const yes=await app.call(firstAsk+'/approve',{body:{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes},headers:ownerPage})
   assert.equal(yes.data.approval?.state,'executed',JSON.stringify(yes.data))
   await app.drainJobs();await app.scheduled();await app.drainJobs()
   assert.equal((await last()).email_status.state,'not_configured','the original reply is missed on the owner-only relay')
@@ -100,7 +100,7 @@ export async function businessMailboxJourney(){
   const {approval}=await app.ok(approvalPath,{headers})
 
   // Approved: exactly one reply leaves through the mailbox, and its receipt is recorded.
-  const approved=await app.ok(approvalPath+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})
+  const approved=await app.ok(approvalPath+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes}})
   assert.equal(approved.approval.state,'executed')
   await app.drainJobs();await app.scheduled();await app.drainJobs()
   assert.equal(toCustomer().length,1,'one approved reply reaches the mailbox')

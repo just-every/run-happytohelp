@@ -29,8 +29,8 @@ export async function firstDaysJourney(t){
  }
  const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
  const decide=async(id,verb='approve')=>{
-  const path='/agents/api/approvals/'+id,{revision,summary_sha256}=(await person(path)).data.approval
-  return (await person(path+'/'+verb,{revision,summary_sha256})).data.approval.state
+  const path='/agents/api/approvals/'+id,{revision,summary_sha256,yes}=(await person(path)).data.approval
+  return (await person(path+'/'+verb,{revision,summary_sha256,yes})).data.approval.state
  }
  const settle=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}}
  const pass=async time=>{ahead+=time;app.ahead=ahead;await f.renew();await settle()}

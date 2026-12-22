@@ -32,7 +32,7 @@ async function reply(row,content,status_id){
  if(sent.refusal?.code==='approval_required'){
   const {approvals}=await owner('/agents/api/approvals'),[ask]=approvals,view=(await owner('/agents/api/approvals/'+ask.id)).approval
   count.owner.push('approve the first reply');log('OWNER approves the first reply')
-  await owner(`/agents/api/approvals/${ask.id}/approve`,'POST',{revision:view.revision,summary_sha256:view.summary_sha256})
+  await owner(`/agents/api/approvals/${ask.id}/approve`,'POST',{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes})
  }else if(sent.refusal)return sent
  // Asking again under the same key must not send a second one.
  if(!answered.size)await call('conversations.reply',args,key)

@@ -233,6 +233,22 @@ reply afresh.
   request that a yes can still carry out is waiting. A ticket change that sends a
   customer notice also closes when the new policy asks each time, because notices
   go out only while the owner allows that kind.
+- A yes to a first request counts only for what its page said it would do. The read
+  says it in `yes`: `once` for these words alone, `standing` for these words and the
+  kind from then on, or `none` when the policy in force rules it out. The page posts it
+  back, and a caller of the JSON door sends the same `yes` with `revision` and
+  `summary_sha256`.
+  - If the policy changed and the yes would now do something else, in either
+    direction, the answer is 409 `approval_effect_changed` with the present
+    `approval`. Nothing is used up, sent or allowed. The page shows itself again with
+    the new effect, and the owner answers that. This also holds for a policy that
+    arrives after the yes is recorded and before the act begins.
+  - A yes that names no effect, as from a page opened before this version, gets 409
+    `approval_summary_mismatch` and is not used either. Reload the page, or read the
+    request again.
+  - A policy that rules the act out closes the request, as in the table.
+  - `yes` is optional where only `once` is possible: a first message to people, and
+    any request the company's own policy asked for. A no never needs it.
 - A request the company's own policy asked for, also a held draft, follows the same
   rule: a yes counts while the policy in force allows the act or asks only people
   who gave it.

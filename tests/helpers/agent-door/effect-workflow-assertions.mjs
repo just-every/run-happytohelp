@@ -34,7 +34,7 @@ export function workflowAssertions(f) {
     assert.ok(JSON.stringify(view.summary).includes(noticeBody), 'the owner sees the proposed notice')
     assert.equal((await f.readTicket(ticket.id)).priority, 'normal')
     assert.deepEqual(await f.runs(ticket.id), [])
-    return {path, body:{revision:view.revision, summary_sha256:view.summary_sha256}}
+    return {path, body:{revision:view.revision, summary_sha256:view.summary_sha256, yes:view.yes}}
   }
   const answer = (review, cookie, verb = 'approve') => nativePage(review.path + '/' + verb, review.body, cookie)
   const approve = async ticket => {

@@ -19,7 +19,7 @@ import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
 import { nativeTarget } from './target.ts'
 import { savedPrincipal } from './principal.ts'
-import { callKind, firstSendFingerprint, holdDecision, yesUnder } from './standing.ts'
+import { callKind, firstSendFingerprint, holdDecision, unmarkStatements, yesEffect, yesUnder, type YesEffect } from './standing.ts'
 
 /** A marked yes is used up, so what may be missing for a moment is checked before the mark: the decision lease and a
  * Business policy that is there and outlives the decision. Without them nothing is marked and the request still waits for his yes.
@@ -44,11 +44,14 @@ export function policyGuard(rt: Runtime, state: PolicyState): EffectGuard | unde
   return rt.options.trust && state.seq !== null && !state.effectAdoption
     ? { sql: "EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.seq')=?)", values: [state.seq] } : undefined
 }
-export const unmarked = async (rt: Runtime, state: PolicyState) =>
-  error((await policyState(rt)).seq === state.seq ? 'approval_conflict' : 'decision_busy', 409)
+
+/** A yes as it was marked: what the page showed it would do, under which policy, and the row to go back to. */
+export interface ShownYes { yes: YesEffect; seq: number | null; version: number; approvals: string }
+/** The answer to a yes that would now do something else than its page said. */
+export const EFFECT_CHANGED = 'approval_effect_changed'
 
 /** This person request executes once and has an audit separate from the held call. It runs under the caller's lease. */
-export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse?:NativeOwnerResponse): Promise<{ state: string; code?: string }> {
+export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse?:NativeOwnerResponse, shown?: ShownYes): Promise<{ state: string; code?: string }> {
   const tool = savedTool(rt, saved.tool, saved.args, saved.principal)
   const recoverable = !!tool && !tool.readOnly && !!tool.committedResult
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
@@ -58,7 +61,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
   row.idempotency_key = saved.key
   if (saved.tool === 'resources/read') row.resource = String(saved.args.uri)
   else row.resource = saved.summary.nativeTarget ?? null
-  let result = { ...saved.result }, locked = true, effects: Effect[] = [], evidence = saved.evidence
+  let result = { ...saved.result }, locked = true, effects: Effect[] = [], evidence = saved.evidence, ungrant = false
   const by = [...new Set(approvals.map(mark => mark.person))]
   const approvers: Array<{ id: string; name: string }> = [], people: Person[] = []
   try {
@@ -146,6 +149,15 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         }
         // He saw the act, not the policy number: the policy in force decides whether his yes still carries it out.
         if (!saved.evidence.effect) {
+          // A policy that came after the mark may give the yes another effect than he was shown: then it was not this yes.
+          if (first && shown && state.seq !== shown.seq) {
+            const { yes } = await yesEffect(rt, saved, state, people[0])
+            if (yes !== 'none' && yes !== shown.yes) {
+              await rt.options.db.batch(unmarkStatements(rt, { id, version: shown.version, approvals: shown.approvals }))
+              return { state: 'pending', code: EFFECT_CHANGED }
+            }
+            ungrant = yes === 'none'
+          }
           const { over, standing } = await yesUnder(rt, saved, tool, document, fresh,
             async ref => (await Promise.all(people.map(person => matchesRef(rt, person, saved.principal.person.id, ref)))).some(Boolean), company)
           if (over) throw new ToolRefusal(over)
@@ -162,7 +174,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         if (!started && !saved.evidence.effect && (await policyState(rt)).revision !== state.revision) {
           // Another policy arrived while this one decided, and nothing has started: decide again under the same lease.
           locked = false
-          return await executeApproval(rt, id, saved, approvals, lease, ownerResponse)
+          return await executeApproval(rt, id, saved, approvals, lease, ownerResponse, shown)
         }
         if (!started) throw new Error(principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent) ? 'consent_revoked' : 'decision_busy')
         await releaseDecision(rt, row.id); locked = false
@@ -183,6 +195,8 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
   const [written] = await rt.options.db.batch([
     rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,result=${stored.sql} WHERE id=? AND json_extract(saved,'$.tombstone') IS NULL${recoverable ? " AND state<>'executed'" : ''}`).bind(state, stored.value, id),
     ...(saved.key === null ? [] : [rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?${recoverable ? " AND changes()=1 AND state<>'done'" : ''}`).bind(result.outcome, stored.value, rt.now() + REPLAY_WINDOW_MS, saved.principal.agent.id, saved.claimKey ?? saved.key)]),
+    // The policy ruled the act out before it began, so this yes leaves nothing standing, as when it is given under that policy.
+    ...(ungrant ? [rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=?').bind(id)] : []),
   ])
   if (row.outcome === 'running') row.outcome = result.outcome
   outcomeRow(row, result); row.approval = { id, by }

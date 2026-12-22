@@ -74,7 +74,7 @@ export async function heldReplyErasure({app,native,owner,rpc,call,adopt,check,ar
   assert.equal(mail().length,before,'closing erased approvals never sends mail')
   const {approval:control}=await app.ok(unchangedHold.path,{headers})
   assert.equal(control.state,'pending','the unchanged, recipient-bound control survives upgrade')
-  const approved=await app.ok(unchangedHold.path+'/approve',{headers,body:{revision:control.revision,summary_sha256:control.summary_sha256}})
+  const approved=await app.ok(unchangedHold.path+'/approve',{headers,body:{revision:control.revision,summary_sha256:control.summary_sha256,yes:control.yes}})
   assert.equal(approved.approval.state,'executed','the unchanged control still approves under the original policy')
   assert.deepEqual(mail().slice(before).flatMap(delivery=>delivery.to).sort(),[unchanged.from,controlAddress].sort())
  })

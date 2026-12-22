@@ -29,7 +29,7 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
   AND json_extract(saved,'$.tombstone') IS NULL AND COALESCE(json_extract(saved,'$.principal.clientId'),'') NOT LIKE 'installer-grant:%'
   ORDER BY rowid DESC LIMIT 200`).bind(new Date(rt.now()).toISOString()).all<Parameters<typeof approvalView>[1]>()).results
  const state=await policyState(rt),readable=await Promise.all(rows.map(row=>canReadApproval(rt,person,JSON.parse(row.saved))))
- return {hosted,installer,open:installer.filter(item=>item.state==='pending'),held:await Promise.all(rows.filter((_,index)=>readable[index]).map(row=>approvalNow(rt,row,state)))}
+ return {hosted,installer,open:installer.filter(item=>item.state==='pending'),held:await Promise.all(rows.filter((_,index)=>readable[index]).map(row=>approvalNow(rt,row,state,person)))}
 }
 
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */

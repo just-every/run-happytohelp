@@ -2,7 +2,7 @@ import type { Decision, PolicyCall } from './policy/decide.ts'
 import { scopeFields, type ApproverRef, type PolicyDocument, type Rule } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
 import type { EffectGuard } from './effect-types.ts'
-import type { ClassAndFacts, CompanyPolicyDecision, Person, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
+import type { ClassAndFacts, CompanyPolicyDecision, Person, PolicyState, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import type { SavedApproval } from './approvals.ts'
 import { digest } from './execution.ts'
 import { decidePolicy } from './audit.ts'
@@ -152,13 +152,37 @@ export function standingGuard(row: StandingRow): EffectGuard & { standing: strin
     values: [row.business, row.installation, row.surface, row.id, row.owner, row.native_owner], standing: row.id }
 }
 
-/** His yes writes the row only from the Business owner, only where the policy in force would let the next call run, and never
- * while his Business or this installation is stopped: that yes cannot send, so it cannot stand either. */
-export async function standingYes(rt: Runtime, saved: SavedApproval, person: Person) {
-  const kind = saved.standing, trust = rt.options.trust
-  if (!kind || !trust) return null
-  const state = await policyState(rt)
+/** The one place that says what a yes to a waiting request does under a policy. The page shows it and posts it, the yes is
+ * marked only while it is still so, and an act decided again under a later policy asks here once more.
+ * `once`: these words alone. `standing`: these words, and the kind from then on. `none`: that policy no longer lets a yes
+ * carry them out. Without a `person` the answer is the policy's alone, for somebody who only reads the request. */
+export type YesEffect = 'once' | 'standing' | 'none'
+export async function yesEffect(rt: Runtime, saved: SavedApproval, state: PolicyState, person?: Person): Promise<{ yes: YesEffect; over?: string }> {
+  // A request that is no first ask of a kind can only ever cover itself; the act decides whether it still may.
+  if (!saved.standing) return { yes: 'once' }
+  const kept = rt.tools.find(tool => tool.name === saved.tool)?.standing?.once ? 'once' : 'standing'
+  // A new policy ends a /2 request, and without a policy no yes is taken: neither can change what the request says.
+  if (saved.evidence.effect || !state.document) return { yes: kept }
+  const { standing, over } = await waitingYes(rt, saved, state, ref => sameApprover(rt, saved.approvers, saved.principal.person.id, ref))
+  if (over) return { yes: 'none', over }
+  return { yes: standing && (!person || await standingKind(rt, saved, person, state)) ? kept : 'once' }
+}
+const waitingYes = (rt: Runtime, saved: SavedApproval, state: PolicyState, asksThem: (ref: string) => Promise<boolean>) => {
+  const { principal } = saved
+  const decision = decidePolicy(rt, { document: state.document, revision: state.revision, call: {
+    specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: saved.classes }, usageToday: () => 0 })
+  return yesUnder(rt, saved, rt.tools.find(tool => tool.name === saved.tool), state.document, decision, asksThem, saved.evidence.company_policy)
+}
+
+/** His yes writes the row only from the Business owner, only where the policy it is given under would let the next call run, and
+ * never while his Business or this installation is stopped: that yes cannot send, so it cannot stand either. */
+export async function standingYes(rt: Runtime, saved: SavedApproval, person: Person, state: PolicyState) {
   if (state.paused || state.localPaused || !await businessRunning(rt.options.people)) return null
+  return standingKind(rt, saved, person, state)
+}
+async function standingKind(rt: Runtime, saved: SavedApproval, person: Person, state: PolicyState) {
+  const kind = saved.standing, trust = rt.options.trust
+  if (!kind || !trust || rt.tools.find(tool => tool.name === saved.tool)?.standing?.once) return null
   const bound = saved.evidence.effect
   if (bound) {
     const decision = saved.result.decision
@@ -172,11 +196,7 @@ export async function standingYes(rt: Runtime, saved: SavedApproval, person: Per
   if (!state.business) return null
   const member = await rt.options.people.businessMember?.(person)
   if (member?.role !== 'owner' || kind.owner && member.id !== kind.owner) return null
-  const { principal } = saved
-  const decision = decidePolicy(rt, { document: state.document, revision: state.revision, call: {
-    specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: saved.classes }, usageToday: () => 0 })
-  if (!(await yesUnder(rt, saved, rt.tools.find(tool => tool.name === saved.tool), state.document, decision,
-    ref => matchesRef(rt, person, principal.person.id, ref), saved.evidence.company_policy)).standing) return null
+  if (!(await waitingYes(rt, saved, state, ref => matchesRef(rt, person, saved.principal.person.id, ref))).standing) return null
   return { kind: { ...kind, owner: member.id }, business: state.business, installation: trust.installationId }
 }
 
@@ -195,6 +215,16 @@ export function grantStatements(rt: Runtime, approval: { id: string; version: nu
         AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE granted_by_approval=?)`)
       .bind(crypto.randomUUID(), business, installation, kind.owner, nativeOwner, kind.surface, kind.rule, JSON.stringify(kind.classes),
         new Date(rt.now()).toISOString(), approval.id, approval.id, approval.version, business, installation, kind.surface, approval.id),
+  ]
+}
+
+/** Takes a marked yes back before anything was done with it: the request waits as it did, and a row that yes wrote goes with
+ * it. The caller still holds the decision lease, so no other call can have started under that row. */
+export function unmarkStatements(rt: Runtime, approval: { id: string; version: number; approvals: string }) {
+  return [
+    rt.options.db.prepare("UPDATE agent_door_approvals SET state='pending',approvals=?,version=version+1 WHERE id=? AND version=? AND state='executing' AND result IS NULL")
+      .bind(approval.approvals, approval.id, approval.version),
+    rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE changes()=1 AND granted_by_approval=?').bind(approval.id),
   ]
 }
 

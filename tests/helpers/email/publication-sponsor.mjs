@@ -40,7 +40,7 @@ export async function sponsoredAudience(){
   const {approval}=await app.ok(path,{headers})
   assert.deepEqual(approval.summary.recipients,[first.from])
   assert.deepEqual(first.sent(),[])
-  await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})
+  await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes}})
   assert.deepEqual(first.sent(),[first.from])
   const replacement=(await native(management+'/contacts',{body:{email:'replacement@buyer.example.test'}})).data.id
   for(const change of ['other-ticket','requester','claim','submission','stop']){

@@ -106,7 +106,7 @@ export async function specialistApprovalPrivacyJourney() {
     const path = `/agents/api/approvals/${approvalId}`
     const {approval:pending} = (await person(path)).data
     assert.deepEqual([pending.state, pending.tool, pending.rules.find(rule => rule.class === 'sensitive').do], ['pending', context, 'approval'])
-    const approved = await person(`${path}/approve`, {body:{revision:pending.revision, summary_sha256:pending.summary_sha256}})
+    const approved = await person(`${path}/approve`, {body:{revision:pending.revision, summary_sha256:pending.summary_sha256, yes:pending.yes}})
     assert.equal(approved.status, 200, JSON.stringify(approved.data))
     assert.equal(approved.data.approval.state, 'executed', approved.data.approval.code)
 

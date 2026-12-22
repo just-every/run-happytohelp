@@ -27,7 +27,7 @@ export async function approvedSpecialistWrite({app, project, ticket, native, per
     assert.deepEqual([pending.state, pending.tool, pending.prepared_by.agent.id, pending.prepared_by.for.id],
       ['pending', write, grant.agent.id, grant.sponsor.id])
     assert.ok(pending.summary.items.includes(content), 'the sponsor sees the exact words awaiting approval')
-    const body = {revision:pending.revision, summary_sha256:pending.summary_sha256}
+    const body = {revision:pending.revision, summary_sha256:pending.summary_sha256, yes:pending.yes}
     const selfApproval = await app.call(`${path}/approve`, {token:grant.token, headers:{Origin:app.origin}, body})
     assert.equal(selfApproval.status, 403, 'the agent cannot approve its own draft')
     assert.equal((await person(path)).data.approval.state, 'pending')

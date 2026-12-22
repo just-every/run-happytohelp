@@ -263,7 +263,8 @@ retain native validation, access checks, transaction boundaries and audit.
 Mutating tools require a server-computed `summary(args,ctx)` describing target,
 recipients, amount, payee, role or item names. Read summaries retain declared
 arguments or the resource URI. Approval views expose `summary` and
-`summary_sha256`; approval and rejection send both that hash and `revision`.
+`summary_sha256`; approval and rejection send both that hash and `revision`. An
+approval of a first ask also sends the `yes` the view showed.
 Approved native actions receive `ctx.approvers`, while the agent remains the
 preparer. Native reversal receives `UndoContext`: the reviewer is `person`,
 `agent` is null, and `actor.kind` is person.

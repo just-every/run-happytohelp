@@ -64,8 +64,8 @@ export async function managerJourney(){
   const pending=resultOf(await call(status,await args(approved)))
   const path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
   const person=(route,body)=>app.ok(route,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
-  const {approval:{revision,summary_sha256}}=await person(path)
-  await person(path+'/approve',{revision,summary_sha256})
+  const {approval:{revision,summary_sha256,yes}}=await person(path)
+  await person(path+'/approve',{revision,summary_sha256,yes})
   assert.equal((await native(desk+'/conversations/'+approved+'/ticket')).data.status_category,'solved')
   assert.equal(attempts.length,2)
   await f.advanceRevision(autonomousPolicy())

@@ -159,7 +159,7 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  // An answer lost after the message was saved is found again, not sent again.
  const lost={people:[pupils[3].id,pupils[4].id],subject:'Bring a towel',content:'Please bring a towel. '+run,idempotency_key:randomUUID()}
  const {path:losing,view}=await ask(start,lost)
- assert.equal((await app.call(losing+'/approve',{body:{revision:view.revision,summary_sha256:view.summary_sha256},headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token,
+ assert.equal((await app.call(losing+'/approve',{body:{revision:view.revision,summary_sha256:view.summary_sha256,yes:view.yes},headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token,
   'x-test-fault':'db-once','x-test-statement':'^SELECT id FROM conversation_outbox WHERE project_id'}})).data.approval.state,'executed')
  const found=done(await call(start,lost))
  assert.deepEqual([found.started.map(person=>person.id),found.skipped],[lost.people,[]])

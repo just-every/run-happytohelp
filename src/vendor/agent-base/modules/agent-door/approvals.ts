@@ -12,8 +12,8 @@ import type { ClassAndFacts, CallResult, CompanyPolicyDecision, Person, PolicySt
 import { appendEvents } from './events.ts'
 import { error, json } from './errors.ts'
 import { matchingRefs, preparedBy, businessRole } from './people.ts'
-import { admitYes, executeApproval, policyGuard, unmarked } from './approval-execution.ts'
-import { activeStanding, grantStatements, sameApprover, standingYes, yesUnder, type StandingKind } from './standing.ts'
+import { admitYes, EFFECT_CHANGED, executeApproval, policyGuard, type ShownYes } from './approval-execution.ts'
+import { activeStanding, grantStatements, sameApprover, standingYes, yesEffect, yesUnder, type StandingKind } from './standing.ts'
 
 export interface SavedApproval {
   decision_id: string; revision: number | null; tool: string; args: Record<string, unknown>; digest: string; key: string | null; claimKey?: string | null
@@ -22,7 +22,7 @@ export interface SavedApproval {
   /** This is the first ask of a kind: his yes also lets the manager send the kind until he takes it back. */
   standing?: StandingKind
 }
-interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
+export interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
 export interface ApprovalMark { ref: string; person: string; name: string; at: string; owner_response_until?: number }
 export async function openApproval(rt: Runtime, saved: SavedApproval, guarded?: {row: AuditRow; fence:import('./effect-types.ts').EffectGuard}) {
   const erased = await rt.options.db.prepare("SELECT json_extract(row,'$.tombstone') AS tombstone FROM agent_door_audit WHERE id=?").bind(saved.decision_id).first<{ tombstone: string | null }>()
@@ -95,18 +95,37 @@ export async function waitingOver(rt: Runtime, id: string, tool: ToolDefinition,
   const saved: SavedApproval | null = row && JSON.parse(row.saved)
   return saved && (await yesUnder(rt, saved, tool, document, decision, ref => sameApprover(rt, saved.approvers, saved.principal.person.id, ref), company)).over
 }
-/** The request as his yes would now treat it. After a newer policy the words of a first ask say what that policy makes of a yes. */
-export async function approvalNow(rt: Runtime, row: ApprovalRecord, state: PolicyState) {
+/** The request as his yes would now treat it. `yes` names what it would do and goes back with his answer; the words of a first
+ * ask say the same. */
+export async function approvalNow(rt: Runtime, row: ApprovalRecord, state: PolicyState, reader: Person) {
   const view = approvalView(rt, row), saved: SavedApproval = JSON.parse(row.saved)
-  if (!('standing' in view) || view.state !== 'pending' || saved.evidence.effect || !state.document || state.revision === saved.revision) return view
-  const { principal } = saved, decision = decidePolicy(rt, { document: state.document, revision: state.revision, call: {
-    specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: saved.classes }, usageToday: () => 0 })
-  const { standing, over } = await yesUnder(rt, saved, rt.tools.find(tool => tool.name === saved.tool), state.document, decision,
-    ref => sameApprover(rt, saved.approvers, principal.person.id, ref), saved.evidence.company_policy)
-  if (standing) return view
-  return { ...view, standing: { surface: saved.standing!.surface, words: over
+  if (view.state !== 'pending' || (saved as SavedApproval & { tombstone?: object }).tombstone) return view
+  const decides = (await matchingRefs(rt, reader, saved.principal.person.id, saved.approvers)).length > 0
+  const { yes, over } = await yesEffect(rt, saved, state, decides ? reader : undefined)
+  if (!('standing' in view) || yes === 'standing' || !over && onlyOnce(rt, saved)) return { ...view, yes }
+  return { ...view, yes, standing: { surface: saved.standing!.surface, words: over
     ? `The company policy has changed since this was asked. As it is now, a yes would not carry this out: ${reason(over)}.`
     : 'Your yes covers only this one. The company policy now asks you each time.' } }
+}
+/** A request whose yes can never cover more than itself, so there is nothing to mistake. */
+const onlyOnce = (rt: Runtime, saved: SavedApproval) => !saved.standing || rt.tools.find(tool => tool.name === saved.tool)?.standing?.once === true
+
+/** His yes to a first ask counts only for the effect his page showed him. `shown` is what his answer names; a caller or an open
+ * page of an older version names none, and is sent back to read it, so nobody gains a lasting approval he was not shown.
+ * A policy that rules the act out closes the request and says why, whatever the page said. The answer is the refusal, with
+ * nothing used up, or the yes to mark, for an act that a later policy makes the door decide again. */
+export async function admitEffect(rt: Runtime, row: ApprovalRecord, saved: SavedApproval, person: Person, state: PolicyState, shown: unknown): Promise<Response | ShownYes> {
+  const { yes } = await yesEffect(rt, saved, state, person)
+  if (yes === shown || yes === 'none' || shown === undefined && onlyOnce(rt, saved)) return { yes, seq: state.seq, version: row.version + 1, approvals: row.approvals }
+  return error(shown === undefined ? 'approval_summary_mismatch' : EFFECT_CHANGED, 409, { approval: await approvalNow(rt, row, state, person) })
+}
+/** Why a yes was not marked, or was taken back: nothing is used up. A new policy that changes its effect shows him the request again. */
+export async function unusedYes(rt: Runtime, id: string, person: Person, state: PolicyState, shown: unknown): Promise<Response> {
+  const now = await policyState(rt)
+  if (now.seq === state.seq) return error('approval_conflict', 409)
+  const row = await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
+  const admitted = row?.state === 'pending' ? await admitEffect(rt, row, JSON.parse(row.saved), person, now, shown) : null
+  return admitted instanceof Response ? admitted : error('decision_busy', 409)
 }
 const standingWords = (rt: Runtime, saved: SavedApproval) => rt.tools.find(tool => tool.name === saved.tool)?.standing?.words[saved.standing!.surface] ?? null
 export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedApproval) => (saved as any).tombstone ? !!businessRole(rt.options.people, person) : person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
@@ -118,7 +137,7 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
       ORDER BY (state='pending' AND json_extract(saved,'$.expires_at')>?) DESC,rowid DESC LIMIT 200) ORDER BY rowid DESC`)
       .bind(new Date(rt.now()).toISOString()).all<ApprovalRecord>()).results
     const state = await policyState(rt)
-    const visible = await Promise.all(rows.map(async row => await canReadApproval(rt, person, JSON.parse(row.saved)) ? approvalNow(rt, row, state) : null))
+    const visible = await Promise.all(rows.map(async row => await canReadApproval(rt, person, JSON.parse(row.saved)) ? approvalNow(rt, row, state, person) : null))
     return json({ approvals: visible.filter(row => row !== null) })
   }
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
@@ -126,9 +145,9 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const saved: SavedApproval = JSON.parse(row.saved)
   if (!await canReadApproval(rt, person, saved)) return error('forbidden', 403)
   if ((saved as any).tombstone && request.method !== 'GET') return error('subject_erased', 409)
-  if (request.method === 'GET' && !action) return json({ approval: await approvalNow(rt, row, await policyState(rt)) })
+  if (request.method === 'GET' && !action) return json({ approval: await approvalNow(rt, row, await policyState(rt), person) })
   if (request.method !== 'POST' || !['approve', 'reject'].includes(action ?? '')) return error('method_not_allowed', 405)
-  let body: { revision?: unknown; summary_sha256?: unknown }
+  let body: { revision?: unknown; summary_sha256?: unknown; yes?: unknown }
   try { body = await request.json() } catch { return error('invalid_arguments') }
   if (body.summary_sha256 !== saved.summary_sha256) return error('approval_summary_mismatch', 409)
   if (body.revision !== saved.revision) return error('revision_conflict', 409, { current_revision: saved.revision })
@@ -139,11 +158,11 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const refs = await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)
   if (!refs.length) return error('forbidden', 403)
   if (row.state !== 'pending') return json({ approval: approvalView(rt, row) })
-  const answer = (lease?: string, state?: PolicyState) => answerApproval(rt, person, row, saved, refs, lease, state)
+  const answer = (lease?: string, state?: PolicyState) => answerApproval(rt, person, row, saved, refs, body.yes, lease, state)
   return action === 'approve' ? admitYes(rt, answer) : answer()
 }
 /** His answer to one waiting request. A yes holds the decision lease; a no needs none. */
-async function answerApproval(rt: Runtime, person: Person, row: ApprovalRecord, saved: SavedApproval, refs: string[], lease?: string, state?: PolicyState): Promise<Response> {
+async function answerApproval(rt: Runtime, person: Person, row: ApprovalRecord, saved: SavedApproval, refs: string[], shown: unknown, lease?: string, state?: PolicyState): Promise<Response> {
   const id = row.id, approvals: ApprovalMark[] = JSON.parse(row.approvals)
   let guard: import('./effect-types.ts').EffectGuard | undefined
   let ownerResponse: NativeOwnerResponse | undefined
@@ -164,17 +183,20 @@ async function answerApproval(rt: Runtime, person: Person, row: ApprovalRecord, 
   if (state && !guard) guard = policyGuard(rt, state)
   const unsatisfied = refs.filter(ref => !approvals.some(mark => mark.ref === ref))
   if (!unsatisfied.length) return json({ approval: approvalView(rt, row) })
+  const marked = state && await admitEffect(rt, row, saved, person, state, shown)
+  if (marked instanceof Response) return marked
   if (lease) approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString(), ...(ownerResponse ? {owner_response_until:ownerResponse.actBy} : {}) })))
   const complete = !!lease && saved.approvers.every(ref => approvals.some(mark => mark.ref === ref))
   const nextState = !lease ? 'rejected' : complete ? 'executing' : 'pending'
   const stored = await retire(rt.options.db, approvals)
   const mark = rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1 WHERE id=? AND version=? AND state=?${guard ? ' AND '+guard.sql : ''}`)
     .bind(nextState, stored.value, id, row.version, 'pending', ...guard?.values ?? [])
-  const standing = complete && !ownerResponse ? await standingYes(rt, saved, person) : null
+  const standing = complete && state && !ownerResponse ? await standingYes(rt, saved, person, state) : null
   const [changed] = standing ? await rt.options.db.batch([mark, ...grantStatements(rt, { id, version: row.version + 1 }, standing.kind,
     standing.business, standing.installation, person.id)]) : [await mark.run()]
-  if (!changed!.meta.changes) return state ? unmarked(rt, state) : error('approval_conflict', 409)
-  const final = complete ? await executeApproval(rt, id, saved, approvals, lease, ownerResponse) : { state: nextState, code: undefined }
+  if (!changed!.meta.changes) return state ? unusedYes(rt, id, person, state, shown) : error('approval_conflict', 409)
+  const final = complete ? await executeApproval(rt, id, saved, approvals, lease, ownerResponse, marked) : { state: nextState, code: undefined }
+  if (final.code === EFFECT_CHANGED) return unusedYes(rt, id, person, state!, shown)
   await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
   const current = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!
   return json({ approval: approvalView(rt, current) })

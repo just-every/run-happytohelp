@@ -84,7 +84,7 @@ function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
    JOIN memberships m ON m.project_id=link.project_id AND m.user_id=s.native_owner AND m.role='owner'
    WHERE julianday(json_extract(a.saved,'$.expires_at'))>julianday('now')
     AND json_extract(d.envelope,'$.business')=s.business AND json_extract(d.envelope,'$.sub')=s.installation
-    AND json_extract(d.envelope,'$.seq')=? AND json_extract(d.envelope,'$.paused')=0
+    AND json_extract(d.envelope,'$.seq')>=? AND json_extract(d.envelope,'$.paused')=0
     AND json_extract(d.envelope,'$.revision')=json_extract(a.result,'$.decision.revision')
     AND json_extract(d.envelope,'$.exp')>unixepoch()
     AND EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.id=json_extract(a.result,'$.result.operation')

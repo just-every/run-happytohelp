@@ -51,12 +51,12 @@ async function setup(t,effects=false){
   assert.equal(pending.resultType,'input_required',JSON.stringify(pending))
   const id=approval(pending),path='/agents/api/approvals/'+id
   const view=async()=>(await person(path)).data.approval
-  const {revision,summary_sha256,summary,approvers,standing}=await view()
+  const {revision,summary_sha256,summary,approvers,standing,yes}=await view()
   assert.deepEqual(approvers,['person:'+context.person.sub])
   assert.ok(summary.items.includes(guide.body.content))
   assert.equal((await guide.page()).status,404)
-  const answer=(action='approve',headers)=>person(path+'/'+action,{revision,summary_sha256},headers)
-  return {id,path,view,answer,standing,summary}
+  const answer=(action='approve',headers)=>person(path+'/'+action,{revision,summary_sha256,yes},headers)
+  return {id,path,view,answer,standing,summary,revision,summary_sha256}
  }
  const relay=async()=>{
   const {issuer,installationId,kid,privateKey}=context.signer,iat=seconds()
@@ -114,7 +114,10 @@ test('an exact first publication stands once, with native and public readback, e
  assert.equal((await opened.answer('approve',{Origin:'https://wrong.example'})).status,401)
  assert.equal((await opened.answer('approve',{Cookie:''})).status,401)
  await unprovenOwnerJourney({app,owner,person,opened,waiting:2})
+ const {revision,summary_sha256}=opened,unnamed=await person(opened.path+'/approve',{revision,summary_sha256})
+ assert.deepEqual([unnamed.status,unnamed.data.code,(await opened.view()).state],[409,'approval_summary_mismatch','pending'],'a yes that names no effect is not used')
  const page=await person('/agents/approvals/'+opened.id)
+ assert.ok(page.data.includes('name="yes" value="standing"'))
  assert.ok(page.data.includes(opened.standing.words))
  assert.ok(page.data.includes(first.body.content))
  assert.deepEqual(await active(),[])

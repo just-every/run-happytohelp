@@ -54,8 +54,8 @@ export async function doorCustody({app,owner,project,native,person,context,call,
  const erin=views[held.erin.approval],kai=views[held.kai.approval]
  assert.equal(erin.state,'refused');assert.equal(erin.code,'subject_erased');assert.equal(kai.state,'pending')
  assert.doesNotMatch(JSON.stringify([erin,await app.sql('SELECT * FROM agent_door_approvals')]),/erin@|4417 promised to erin/)
- assert.equal((await person(`/agents/api/approvals/${erin.id}/approve`,{revision:erin.revision,summary_sha256:erin.summary_sha256},ownerCookie)).status,409,'erased work cannot be approved')
- assert.equal((await person(`/agents/api/approvals/${kai.id}/approve`,{revision:kai.revision,summary_sha256:kai.summary_sha256},ownerCookie)).data.approval.state,'executed')
+ assert.equal((await person(`/agents/api/approvals/${erin.id}/approve`,{revision:erin.revision,summary_sha256:erin.summary_sha256,yes:erin.yes},ownerCookie)).status,409,'erased work cannot be approved')
+ assert.equal((await person(`/agents/api/approvals/${kai.id}/approve`,{revision:kai.revision,summary_sha256:kai.summary_sha256,yes:kai.yes},ownerCookie)).data.approval.state,'executed')
  for(const [name,count] of [['erin',0],['kai',1]])assert.equal((await app.first('SELECT count(*) n FROM conversation_notes WHERE conversation_id=?',held[name].conversation.id)).n,count)
  assert.equal((await call('happytohelp.conversations.note',held.erin.args)).outcome,'refused')
  // An agent's assignment of a Slack Connect ticket posts nothing to the customer thread

@@ -222,7 +222,7 @@ export async function nativeDraftPrepareJourney() {
       // A newer policy that only lengthens the wait leaves the waiting request, and the yes to it, as they were.
       await policy({...definition, rules:[{id:'hold-longer', class:'*', do:'approval', approver:['sponsor'], wait:'P2D'}]})
       const edited = await saveTeammateDraft(heldTicket)
-      const approved = await person(`${secondPath}/approve`, {body:{revision:ready.revision, summary_sha256:ready.summary_sha256}})
+      const approved = await person(`${secondPath}/approve`, {body:{revision:ready.revision, summary_sha256:ready.summary_sha256, yes:ready.yes}})
       assert.equal(approved.approval.state, 'executed')
       verifyRedacted(approved.approval.summary)
       assert.deepEqual(successful(await prepare(ownerGrant, crossedKey)), result(0), 'a teammate draft wins before the held request executes')

@@ -42,7 +42,7 @@ export async function resendReplyJourney(){
   const path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
   const headers={Origin:app.origin,Cookie:'h2h_session='+owner.token}
   const {approval}=await app.ok(path,{headers})
-  await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}})
+  await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes}})
   await app.drainJobs()
   const {message}=await rpc('reply',args)
   const sends=()=>wires.filter(row=>row.body.text.includes(content))

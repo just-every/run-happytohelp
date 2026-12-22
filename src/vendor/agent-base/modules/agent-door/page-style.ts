@@ -38,6 +38,7 @@ const messages = {
   revision_conflict: 'The policy changed. Reload and review the request again.',
   approval_evidence_changed: 'The facts or policy changed. Ask the agent to prepare a new request.',
   approval_summary_mismatch: 'The request changed. Reload and review it again.',
+  approval_effect_changed: 'The company policy changed while this page was open, and your yes would now do something else. Your answer was not used. Read what a yes does now, then answer again.',
   approval_conflict: 'This request was just answered. Reload to see what happened.',
   approval_expired: 'This request has expired. Ask the agent to prepare a new request.',
   policy_unavailable: 'The current policy from Business has not arrived yet. Your answer was not used and the request still waits. Try again in a minute.',
@@ -49,6 +50,12 @@ const messages = {
   undo_evidence_changed: 'The saved note changed or was removed. It cannot be undone from this review.',
   review_closed: 'This review is already closed.'
 };
+// A page shown again after an answer that was not used says so once.
+if (history.state && messages[history.state.unused]) {
+  status.textContent = messages[history.state.unused];
+  history.replaceState(null, '');
+  status.focus();
+}
 function fieldError(control, error, message) {
   if (!control || !error) return;
   error.textContent = message;
@@ -87,6 +94,7 @@ document.addEventListener('submit', async event => {
     let body = {};
     if (form.elements.namedItem('revision')) body.revision = JSON.parse(form.elements.namedItem('revision').value);
     if (form.elements.namedItem('summary_sha256')) body.summary_sha256 = form.elements.namedItem('summary_sha256').value;
+    if (form.elements.namedItem('yes')) body.yes = form.elements.namedItem('yes').value;
     if (form.elements.namedItem('paused')) body.paused = form.elements.namedItem('paused').value === 'true';
     if (form.hasAttribute('data-create-policy')) {
       const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P1D'} : {})}));
@@ -99,6 +107,7 @@ document.addEventListener('submit', async event => {
     const response = await fetch(form.action, {method: form.dataset.method || 'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify(body)});
     let result;
     try { result = await response.json(); } catch { throw new Error('The server returned an unreadable response. Reload before trying again.'); }
+    if (result.code === 'approval_effect_changed') { history.replaceState({unused: result.code}, ''); location.reload(); return; }
     if (!response.ok) {
       let message = messages[result.code] || ('Could not save (' + (result.code || response.status) + ').');
       if (result.path) message += ' Check ' + result.path + '.';

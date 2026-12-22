@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
-import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const reply='happytohelp.conversations.reply',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'

@@ -6,7 +6,6 @@ import {switchOnJourney} from '../helpers/agent-door/switch-on.mjs'
 import './customer-turns.mjs'
 import './automatic-notices.mjs'
 import './agent-publication.mjs'
-import './ask-owner.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import test from 'node:test'
@@ -172,8 +171,8 @@ test('signed Business effects on native workflow dispatch', effectWorkflowJourne
 test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async t => {
   await customerSendJourney()
   await formReplyJourney()
-  await firstDaysJourney(t)
   await askOwnerJourney(t)
+  await firstDaysJourney(t)
 })
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

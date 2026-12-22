@@ -194,6 +194,9 @@ Give the reason in one short sentence of up to 300 characters, for example
 `"ask_owner":"Refunds 34 pounds. The return window ended last week."` The owner reads
 it above the exact words; the customer never sees it.
 
+This is also how you ask the owner: write the reply that would give it, set this, and he
+says yes or no. A private note does not ask him.
+
 - A marked reply always waits for the owner, also while a yes to replies is in force and
   under a policy that lets replies run, limits them or reviews them. If the policy asks
   somebody else, both must say yes. A policy that blocks replies still blocks it.
@@ -219,7 +222,10 @@ not sure, set the mark.
   after the agent’s session has ended. Requests opened before 0.4.111 keep the
   time they were given.
 - Only a sign-in that proves the owner can answer: a link mailed to his address,
-  his password, a second factor or account recovery. In a session opened by the
+  his password, a second factor or account recovery, and also the one-time link from
+  `node scripts/hosted-signin.mjs`. That script needs the Cloudflare credentials that
+  deployed the installation, so whoever holds them can answer as the owner: keep them
+  from the agent that asks. In a session opened by the
   first claim, `rer signin` or **Open HappyToHelp** in Business he sees each request
   and one button that mails the link, which returns to that request. Whoever holds
   the deployment can open such a session, so it never decides.

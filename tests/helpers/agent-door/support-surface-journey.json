@@ -451,6 +451,62 @@
       ]
     },
     {
+      "id": "held-mail-list",
+      "tool": "happytohelp.held_mail.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "held-mail-read",
+      "tool": "happytohelp.held_mail.read",
+      "args": {
+        "id": {
+          "$fixture": "held",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "held-mail-release",
+      "tool": "happytohelp.held_mail.release",
+      "args": {
+        "id": {
+          "$fixture": "held",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "operator-teammates",
       "tool": "happytohelp.teammates.list",
       "args": {

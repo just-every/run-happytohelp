@@ -25,6 +25,10 @@ const readerWorkspace=`?1 IN (SELECT e.project_id FROM email_settings e WHERE lo
 // records it (legacy-mail-s3/list.ts); until then it is this workspace's when this workspace receives on the mailbox.
 const legacyReceipt=`(l.project_id=?1 OR l.project_id IS NULL AND ${readerWorkspace}) AND (lower(l.sender_address) IN (${addresses}) OR l.conversation_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2))`
 const readerMailbox=(env:Env)=>legacyMailS3Config(env)?.mailbox??null
+/** The held messages this erasure removes. Their ids are how other copies name them. */
+export async function erasedHeldMail(env:Env,projectId:string,contactId:string,emails:readonly string[]){
+ return (await env.DB.prepare(`SELECT s.id FROM suspended_emails s WHERE ${held}`).bind(projectId,contactId,JSON.stringify(emails)).all<{id:string}>()).results.map(row=>row.id)
+}
 /** Enter suspended objects into the existing resumable erasure delete stage;
  * every object is removed before its identifying D1 row can disappear. */
 export function emailErasureObjectStatements(env:Env,projectId:string,contactId:string,emails:readonly string[]){

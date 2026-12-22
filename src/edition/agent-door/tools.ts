@@ -48,6 +48,7 @@ import {withCustomerFacts} from './facts-told'
 import {ticketFactsSchema} from './facts-shape'
 import {optOutTools} from './opt-outs'
 import {aiReplyTools} from './ai-replies'
+import {heldMailSchema,heldMailTools} from './held-mail'
 import {doNotWriteMarkSql,doNotWriteView} from '../../modules/customers/do-not-write'
 const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
@@ -64,8 +65,8 @@ const readOutputs:Record<string,Record<string,unknown>>={
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-// Returned only when they apply: mail_arrival with an empty unfiltered queue, the requester to a grant that may read customer identities.
-const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
+// Returned only when they apply: mail_arrival with an empty unfiltered queue, held_mail on a first page while mail waits in Suspended,the requester to a grant that may read customer identities.
+const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema,held_mail:heldMailSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
 const tagNames={type:'array',items:{type:'string',minLength:1,maxLength:80},maxItems:20,uniqueItems:true}
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
 /** One day when `end` is omitted. The native range refusal is an answer, not a failure. */
@@ -232,5 +233,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

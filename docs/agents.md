@@ -38,6 +38,9 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.facts.list` | `happytohelp.facts.list` | Read | standard, sensitive |
 | `happytohelp.facts.record` | `happytohelp.facts.record` | Write | standard |
 | `happytohelp.facts.update` | `happytohelp.facts.update` | Write | standard |
+| `happytohelp.held_mail.list` | `happytohelp.held_mail.list` | Read | standard, sensitive |
+| `happytohelp.held_mail.read` | `happytohelp.held_mail.read` | Read | standard, sensitive |
+| `happytohelp.held_mail.release` | `happytohelp.held_mail.release` | Write | standard |
 | `happytohelp.import.apply` | `happytohelp.import` | Write | access |
 | `happytohelp.import.discard` | `happytohelp.import` | Write | destructive |
 | `happytohelp.import.legacy.approve` | `happytohelp.import` | Write | standard |

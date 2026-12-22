@@ -26,7 +26,7 @@ const none={address:null,verified:false,basis:'no_address',detail:'No email addr
 
 // mailboxProofSql is the only rule that verifies. The arms below it name which evidence it accepted, or why it did not.
 const basisSql=`CASE WHEN ${mailboxProofSql('ct')} THEN CASE WHEN ${portalMailboxSql('ct')} THEN 'portal' WHEN ${signedMailboxSql('ct')} THEN 'widget' ELSE 'mail' END
- WHEN json_extract(ct.metadata_json,'$.unverified_sender')=1 OR json_extract(ct.metadata_json,'$.unusable_from')=1 THEN 'unauthenticated_mail'
+ WHEN json_extract(ct.metadata_json,'$.unverified_sender')=1 OR json_extract(ct.metadata_json,'$.unusable_from')=1 OR ct.id=c.id AND c.ticket_source='email_review' THEN 'unauthenticated_mail'
  WHEN json_extract(ct.metadata_json,'$.email_unproven')=1 THEN 'typed'
  WHEN ${typedAddressSql('ct')} THEN CASE WHEN ${consumedReplyGrantSql('ct','c.id')} THEN 'form_answered' ELSE 'form' END
  WHEN EXISTS(SELECT 1 FROM move_in_origins origin WHERE origin.project_id=ct.project_id AND origin.target_kind='contact' AND origin.target_id=ct.id)

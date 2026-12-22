@@ -1357,6 +1357,41 @@
               "who"
             ],
             "additionalProperties": false
+          },
+          "held_mail": {
+            "type": "object",
+            "properties": {
+              "held": {
+                "type": "integer"
+              },
+              "oldest_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "next_expires_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "released_unanswered": {
+                "type": "integer"
+              },
+              "meaning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "held",
+              "oldest_at",
+              "next_expires_at",
+              "released_unanswered",
+              "meaning"
+            ],
+            "additionalProperties": false,
+            "description": "Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either."
           }
         },
         "required": [
@@ -2959,6 +2994,412 @@
           "fact_id",
           "told",
           "customer_id",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.held_mail.list",
+      "scope": "happytohelp.held_mail.list",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "MAIL-002",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 217,
+            "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "held": {
+            "type": "integer"
+          },
+          "oldest_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "next_expires_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "released_unanswered": {
+            "type": "integer"
+          },
+          "mail": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "claimed_from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The address the message claims, never a proven one. Null without the happytohelp.people.read scope."
+                },
+                "claimed_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "received_at": {
+                  "type": "integer"
+                },
+                "expires_at": {
+                  "type": "integer",
+                  "description": "It is deleted then, unread, unless it is released first."
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                },
+                "sender_proven": {
+                  "type": "boolean"
+                },
+                "sender": {
+                  "type": "string"
+                },
+                "came_by": {
+                  "enum": [
+                    "email",
+                    "form"
+                  ]
+                },
+                "attachment_count": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "claimed_from",
+                "claimed_name",
+                "subject",
+                "received_at",
+                "expires_at",
+                "reason",
+                "why",
+                "sender_proven",
+                "sender",
+                "came_by",
+                "attachment_count"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when nothing more is available. Otherwise pass as cursor for the next page."
+          },
+          "released": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "released_at": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "subject",
+                "released_at"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100,
+            "description": "Tickets, oldest first. Read one with happytohelp.conversations.read, and its message with happytohelp.notes.read."
+          }
+        },
+        "required": [
+          "held",
+          "oldest_at",
+          "next_expires_at",
+          "released_unanswered",
+          "mail",
+          "next_cursor",
+          "released"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.held_mail.read",
+      "scope": "happytohelp.held_mail.read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "MAIL-002",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "claimed_from": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The address the message claims, never a proven one. Null without the happytohelp.people.read scope."
+              },
+              "claimed_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subject": {
+                "type": "string"
+              },
+              "received_at": {
+                "type": "integer"
+              },
+              "expires_at": {
+                "type": "integer",
+                "description": "It is deleted then, unread, unless it is released first."
+              },
+              "reason": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              },
+              "sender_proven": {
+                "type": "boolean"
+              },
+              "sender": {
+                "type": "string"
+              },
+              "came_by": {
+                "enum": [
+                  "email",
+                  "form"
+                ]
+              },
+              "attachment_count": {
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              },
+              "attachments": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "filename": {
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "filename",
+                    "content_type",
+                    "size"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "suggested_ticket_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The ticket the message points at. That proves nothing about who sent it."
+              },
+              "release": {
+                "type": "object",
+                "properties": {
+                  "becomes": {
+                    "enum": [
+                      "customer_message",
+                      "private_note"
+                    ]
+                  },
+                  "ticket_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The ticket it would join. Null when it gets a new one."
+                  },
+                  "meaning": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "becomes",
+                  "ticket_id",
+                  "meaning"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "claimed_from",
+              "claimed_name",
+              "subject",
+              "received_at",
+              "expires_at",
+              "reason",
+              "why",
+              "sender_proven",
+              "sender",
+              "came_by",
+              "attachment_count",
+              "text",
+              "attachments",
+              "suggested_ticket_id",
+              "release"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.held_mail.release",
+      "scope": "happytohelp.held_mail.release",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MAIL-002",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The id of a held message in happytohelp.held_mail.list."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "became": {
+            "enum": [
+              "customer_message",
+              "private_note"
+            ]
+          },
+          "shows_in_needs_reply": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "ticket_id",
+          "became",
+          "shows_in_needs_reply",
+          "next",
           "operation"
         ],
         "additionalProperties": false
@@ -6570,6 +7011,62 @@
           "facts": {
             "measure": 1,
             "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
+      "id": "held-mail-list",
+      "tool": "happytohelp.held_mail.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "held-mail-read",
+      "tool": "happytohelp.held_mail.read",
+      "args": {
+        "id": {
+          "$fixture": "held",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "held-mail-release",
+      "tool": "happytohelp.held_mail.release",
+      "args": {
+        "id": {
+          "$fixture": "held",
+          "pointer": "/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

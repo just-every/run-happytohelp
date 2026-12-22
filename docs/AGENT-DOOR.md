@@ -1607,8 +1607,10 @@ What a release makes is decided by the message, never by the caller:
 An unproven sender never speaks as a customer, so `needs_reply` cannot show that
 ticket. Walk `released` in `happytohelp.held_mail.list` as well: it holds these
 tickets until somebody answers or solves them. Read the message with
-`happytohelp.notes.read`. A reply on the ticket goes to the claimed address, so
-write nothing in it that only the real customer may know.
+`happytohelp.notes.read`. A teammate can reply to the claimed address at once. An
+agent's reply is refused with `recipient_unavailable` until a teammate has checked
+the address and set it as the notification email on the contact, so leave a draft or
+a note and ask for that. Neither should write what only the real customer may know.
 
 A release writes to nobody and AI does not answer it. A second release is refused
 with `already_released` and names the ticket. `still_held` means that nothing was

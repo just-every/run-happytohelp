@@ -7,7 +7,7 @@ import {openaiStream} from '../openai-stream.mjs'
 import {door} from '../notify/automatic.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const held='happytohelp.held_mail.',list='happytohelp.conversations.list',open='happytohelp.conversations.read'
+const held='happytohelp.held_mail.',list='happytohelp.conversations.list',open='happytohelp.conversations.read',reply='happytohelp.conversations.reply'
 
 /** An agent notices mail that waits in Suspended, reads it and turns it into tickets. The mail arrives through the
  * Worker's email entry; only the mail provider and the model are faked. */
@@ -29,7 +29,7 @@ export async function heldMailJourney(){
   await app.configure({OPENAI_API_KEY:'synthetic-held-mail',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic',EMAIL_FROM:'staff@desk.example.test'})
   await native(desk+'/email-settings',{method:'PUT',body:{from_name:'Desk',from_address:'staff@desk.example.test',inbound_address:inbox,is_enabled:true}})
   await f.connect();await f.adopt()
-  const grants=[...['list','read','release'].map(name=>held+name),list,open,'happytohelp.notes.read','happytohelp.people.read']
+  const grants=[...['list','read','release'].map(name=>held+name),list,open,reply,'happytohelp.notes.read','happytohelp.people.read']
   const {call,done}=await door(f,grants),queue=()=>done(list,{needs_reply:true}),args=id=>({id,idempotency_key:randomUUID()})
 
   await post('dana@shop.example.test','Parcel 12')
@@ -54,12 +54,15 @@ export async function heldMailJourney(){
   // The owner is asked, and the question says that nothing proves the sender.
   const free=autonomousPolicy()
   await f.advanceRevision({...free,rules:[{id:'ask',class:'standard',do:'approval',approver:['sponsor'],wait:'PT1H'},...free.rules.filter(rule=>rule.class!=='standard')]})
-  const release=args(waiting.id),pending=resultOf(await call(held+'release',release)),path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
   const person=(route,body)=>app.ok(route,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
-  const {approval}=await person(path),asked=approval.summary.items.join('\n')
+  // The test plays the owner here and answers yes to what the agent asked.
+  const yes=async pending=>{
+   const path='/agents/api/approvals/'+resultOf(pending)._meta['com.runeditrun/approval'].id,{approval}=await person(path)
+   await person(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes})
+   return approval.summary.items.join('\n')
+  }
+  const mailed=sent.length,asked=await yes(await call(held+'release',args(waiting.id)))
   for(const words of [/claims to be from dana@shop\.example\.test/,/sender is not proven/,/new ticket of its own/])assert.match(asked,words)
-  const mailed=sent.length
-  await person(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes})
   await f.advanceRevision(free)
   await app.scheduled();await app.drainJobs()
 
@@ -94,12 +97,24 @@ export async function heldMailJourney(){
   assert.equal((await app.sql("SELECT id FROM audit_events WHERE action='email.suspended_recovered'")).length,1)
   assert.deepEqual([prompts.length,sent.length],[prompted,out],'neither AI nor a notice answers it')
 
-  // A reply on the unproven ticket still reaches the claimed address, and takes the ticket off the list.
-  const {data}=await native(`/api/dashboard/projects/${project}/conversations/${ticket}/ticket`)
-  await native(`/api/conversations/${ticket}/messages`,{body:{localId:randomUUID(),content:'We will send a new one.',expectedRevision:data.revision,expectedLastMessageId:data.last_message_id}})
-  await app.scheduled()
+  // The agent answers the claimed address only once a teammate has confirmed it. That takes the ticket off the list.
+  const answer=async()=>call(reply,{id:ticket,content:'We will send a new one.',revision:made.ticket.revision,last_message_id:made.ticket.last_message_id,idempotency_key:randomUUID()})
+  assert.equal(errorCode(await answer()),'recipient_unavailable','no reply is kept that would reach nobody')
+  await native(`${desk}/contacts/${made.ticket.requester.id}`,{method:'PUT',body:{provided_email:'dana@shop.example.test'}})
+  await yes(await answer());await app.scheduled()
   assert.deepEqual(sent.slice(out).flatMap(({to})=>recipients({to})),['dana@shop.example.test'])
   assert.equal((await queue()).held_mail,undefined)
+
+  // A request a connected form handed over waits in the same place, and is released as its own kind of ticket.
+  await native(desk+'/settings',{method:'PUT',body:{api_abuse_terms:['raffle']}})
+  const machine=await native(desk+'/connections/tokens',{body:{name:'Contact form',source_product:'website',scopes:['conversations:create']}})
+  const request=await app.call('/api/v1/conversations',{token:machine.token,headers:{'Idempotency-Key':randomUUID()},body:{requester:{email:'kim@lane.example.test'},subject:'Raffle prize',body:'Did I win the raffle?'}})
+  assert.equal(request.status,202)
+  const [formed]=(await done(held+'list')).mail
+  assert.deepEqual([formed.came_by,formed.reason,formed.sender_proven],['form','content_abuse',false])
+  const asForm=await done(held+'release',args(formed.id))
+  assert.ok((await queue()).conversations.some(row=>row.id===asForm.ticket_id&&row.subject==='Raffle prize'))
+  assert.equal(errorCode(await call(held+'release',args(formed.id))),'already_released')
 
   // A teammate at the Suspended page and the agent release one message together: one ticket, one note.
   await post('eve@road.example.test','Both at once',forward)
@@ -109,6 +124,12 @@ export async function heldMailJourney(){
   assert.deepEqual(released.map(row=>row.subject),['Both at once'])
   assert.equal((await done('happytohelp.notes.read',{id:released[0].id})).notes.length,1)
   assert.equal((await app.sql("SELECT id FROM audit_events WHERE action='email.suspended_recovered_note' AND target_id=?",released[0].id)).length,1)
+
+  // A teammate may answer the claimed address without that.
+  const {data}=await native(`/api/dashboard/projects/${project}/conversations/${released[0].id}/ticket`)
+  await native(`/api/conversations/${released[0].id}/messages`,{body:{localId:randomUUID(),content:'Thank you.',expectedRevision:data.revision,expectedLastMessageId:data.last_message_id}})
+  await app.scheduled()
+  assert.deepEqual(recipients({to:sent.at(-1).to}),['eve@road.example.test'])
 
   // Erasing the person takes the held message and what the door kept of it.
   await post('dana@shop.example.test','Second forward',forward)

@@ -37,6 +37,7 @@ const why:Record<string,string>={
 }
 const unproven='The sender is not proven. Anybody can write this address, so do not treat it as this customer: show no account details and look nobody up by it.'
 const proven='The mail passed its sender check, but it was held for the reason given.'
+const confirm='An agent can reply on it once a teammate has checked the address and set it as the notification email on the contact. A teammate can reply at once.'
 const typed='The address was typed into a connected form. Nothing proves it is theirs.'
 type Held={id:string;from_address:string;from_name:string|null;subject:string;reason:string;auth_json:string;form:number;files:number;created_at:number;expires_at:number}
 const heldColumns="s.id,s.from_address,json_extract(s.input_json,'$.fromName') from_name,s.subject,s.reason,s.auth_json,json_type(s.input_json,'$.api_request') IS NOT NULL form,coalesce(json_array_length(s.input_json,'$.attachments'),0) files,s.created_at,s.expires_at"
@@ -95,7 +96,7 @@ const effects=(row:any,plan:{becomes:string;ticket:string|null})=>{
    :plan.ticket?'The message joins the ticket it answers, as its customer’s own.':'A new ticket holds the message as the customer’s own.',
   form?typed:ok?proven:unproven,
   plan.becomes==='private_note'?`needs_reply does not show this ticket, because no proven customer wrote on it. ${listName} shows it under released until somebody answers or solves it.`:'needs_reply shows the ticket while the customer waits.',
-  'Nobody is written to and AI does not answer it. A reply on the ticket goes to the claimed address.',
+  'The release writes to nobody, and AI does not answer it.',...(plan.becomes==='private_note'?[confirm]:[]),
  ]
 }
 
@@ -152,7 +153,7 @@ function releaseTool(env:Env):ToolDefinition{
   return {actor,row,plan:await outcome(env,actor,row)}
  }
  const answer=(id:string,ticket:string,receipt:{note_id?:string},operation:string)=>({id,ticket_id:ticket,became:receipt.note_id?'private_note':'customer_message',shows_in_needs_reply:!receipt.note_id,
-  next:receipt.note_id?'The sender is not proven. Read the message with happytohelp.notes.read, and answer or solve the ticket. needs_reply does not show it.':'Answer it like any waiting ticket. requester_email on the ticket says whether the address is proven.',operation})
+  next:receipt.note_id?`The sender is not proven. Read the message with happytohelp.notes.read. ${confirm} needs_reply does not show this ticket.`:'Answer it like any waiting ticket. requester_email on the ticket says whether the address is proven.',operation})
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:{sql:string;values:(string|number|null)[]})=>{
   const {actor,row,plan}=await load(args,ctx),authority=await writeAuthority(env,actor,ctx,releaseName,'conversations.manage',fence)
   try{await releaseHeldMail(env,actor,row,{asNote:plan.becomes==='private_note',conversationId:plan.ticket??''},{...authority,source:'rer'})}

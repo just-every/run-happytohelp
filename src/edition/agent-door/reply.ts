@@ -99,7 +99,8 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    // After the repeat check: a reply already sent is answered as that, whatever happened to its facts since.
    const told=await factsToTell(env,actor.projectId,args.tells,[conversation.contact_id])
    const fromTool=apiRequestChannel(conversation.channel)
-   if(fromTool)await requireMailedRequester(env,actor.projectId,conversation,contacts.results,recipients)
+   // Released mail with no proven sender keeps the ticket's own id as its requester. Nobody reads it but by email.
+   if(fromTool||!recipients.length&&conversation.contact_id===conversation.id)await requireMailedRequester(env,actor.projectId,conversation,contacts.results,recipients)
    const readers=readerRows.results
    // Match the positional mail delivery keys before adding other readers.
    const recipientIds=[...new Set([...recipients,...readers].map(recipient=>recipient.id))]

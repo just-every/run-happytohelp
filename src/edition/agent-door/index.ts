@@ -3,7 +3,8 @@ import {publicationHistory,publicationReads} from './publication-standing'
 import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
-import {draftExecutionReceipt} from './draft-execution-receipt'
+import {askOwnerPolicy} from './ask-owner'
+import {draftExecutionReceipt}from './draft-execution-receipt'
 import {plainAnswer} from './plain-answers'
 import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
@@ -65,6 +66,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
   const publication=await approvePublication(options,request,approvalId)
   if(publication)return publication
  }
+ if(approvalId||path==='/mcp'&&request.method==='POST')options.companyPolicy=await askOwnerPolicy(options,request,approvalId)
  const history=path==='/agents/api/standing'||path.startsWith('/agents/api/standing/')
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)

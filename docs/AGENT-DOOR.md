@@ -181,6 +181,39 @@ while policy allows it. After a no, nothing was sent. A customer who writes agai
 before the answer changes the ticket, so the old words are refused: read it and
 reply afresh.
 
+### Replies that need the owner's own yes
+
+The owner's yes to an ordinary reply is not a yes to give something away. Set
+`ask_owner` on a `happytohelp.conversations.reply` that:
+
+- gives or promises a refund, credit, discount or price, or
+- goes outside what the company has already promised, such as a longer guarantee, a
+  date nobody confirmed or an exception to its terms.
+
+Give the reason in one short sentence of up to 300 characters, for example
+`"ask_owner":"Refunds 34 pounds. The return window ended last week."` The owner reads
+it above the exact words; the customer never sees it.
+
+- A marked reply always waits for the owner, also while a yes to replies is in force and
+  under a policy that lets replies run, limits them or reviews them. If the policy asks
+  somebody else, both must say yes. A policy that blocks replies still blocks it.
+- A yes sends that reply only. It allows nothing after it: an ordinary first reply still
+  asks, and a yes to replies that was already in force stays as it was.
+- The request waits up to 30 days, or for the policy's own shorter wait. The same
+  `idempotency_key` returns its state, then its result. The same key with the mark added,
+  changed or left out is refused with `idempotency_conflict`.
+- The request waits on this installation's `/agents` page. Business cannot show it yet, so
+  give the owner the approval link.
+
+Leave the mark out for every other reply: information, status, an answer from published
+terms, or telling a customer about a refund that was already agreed. If the company's own
+rules let you give something, for example refunds up to 20 pounds, a reply inside those
+rules needs no mark.
+
+HappyToHelp does not read the words to decide this. An unmarked reply that promises money
+goes out like any other while replies are allowed, and the owner's page says so. If you are
+not sure, set the mark.
+
 - A first request waits 30 days on this installation’s `/agents` page, which
   shows when it closes. It outlasts the agent’s bearer, so the owner can answer
   after the agent’s session has ended. Requests opened before 0.4.111 keep the

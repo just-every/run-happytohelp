@@ -13,6 +13,7 @@ test('sponsorship requires a live manager, respects approval and ends with withd
 import {managerJourney} from '../helpers/notify/manager.mjs'
 import {workflowJourney} from '../helpers/notify/workflow.mjs'
 import {surveyJourney} from '../helpers/notify/survey.mjs'
+import {agentAnswersJourney} from '../helpers/notify/agent-answers.mjs'
 test('a manager controls independent notice families across approved and autonomous solves, timers and partial failure',managerJourney)
-test('a held customer action advances past pending work while routing and staff mail continue',workflowJourney)
+test('a held customer action advances past pending work while routing and staff mail continue, once for a message an agent leaves unanswered',async t=>{await workflowJourney(t);await agentAnswersJourney(t)})
 test('survey email holds survive delayed discovery and allow a new eligible cycle',surveyJourney)

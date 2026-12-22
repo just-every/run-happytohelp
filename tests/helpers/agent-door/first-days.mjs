@@ -13,10 +13,8 @@ const minute=60000,hour=60*minute
 export async function firstDaysJourney(t){
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
   outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
- const {app,owner,context}=f,clock=Date.now
+ const {app,owner,context}=f
  t.after(()=>app.close())
- let ahead=0
- t.mock.method(Date,'now',()=>clock()+ahead)
  await f.connect();await f.adopt()
  const rpc=async(method,params={},name)=>{
   const version='2026-07-28',token=await f.boundBearer([list,read,reply,integrations,operations],context.consent)
@@ -33,9 +31,7 @@ export async function firstDaysJourney(t){
   return (await person(path+'/'+verb,{revision,summary_sha256,yes})).data.approval.state
  }
  const settle=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}}
- const pass=async time=>{ahead+=time;app.ahead=ahead;await f.renew();await settle()}
  const mail=()=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body))
- const unread=text=>mail().filter(item=>/^Unread customer messages/.test(item.subject)&&item.text.includes(text)).length
  const write=async(from,subject,text)=>{
   const {conversationId}=await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{from,to:inbound,messageId:`<${randomUUID()}@example.test>`,subject,text}})
   await settle()
@@ -99,30 +95,12 @@ export async function firstDaysJourney(t){
  assert.deepEqual(automatic.flatMap(item=>item.to).sort(),['ann@example.test','kim@supplier.example.test'])
  assert.ok(automatic.every(item=>!/business day|expect to reply/.test(item.text)))
 
- // The owner hears about a customer who really waits, once, and not about one the agent answered.
- const bob=await write('bob@example.test','Address','Bob needs a new address.')
- await write('cat@example.test','Mug','Cat waits for an answer.')
- await pass(20*minute)
- assert.ok((await answer(bob,'Your address is changed.')).content.message.id)
- await pass(2*hour);await pass(2*hour)
- assert.deepEqual([unread('Bob needs'),unread('Cat waits')],[0,1])
-
- // A reply held for approval keeps the customer's message back until the owner says no.
+ // A reply held for approval: the owner says no, and nothing was sent. (When the owner is mailed about a customer
+ // who waits is the journey in helpers/notify/agent-answers.)
  for(const row of (await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at))await person('/agents/api/standing/'+row.id+'/take-back',{})
  const dan=await write('dan@example.test','Perth','Dan asks about Perth.'),waiting=await answer(dan,'Yes, we ship to Perth.')
  assert.ok(waiting.approval)
- await pass(3*hour)
- assert.equal(unread('Dan asks'),0)
  assert.equal(await decide(waiting.approval,'reject'),'rejected')
- await pass(2*minute)
- assert.equal(unread('Dan asks'),1)
- // Nothing else tells the owner that a reply waits, so an undecided one keeps the mail back for a day at most.
- const eve=await write('eve@example.test','Oslo','Eve asks about Oslo.')
- assert.ok((await answer(eve,'Yes, we ship to Oslo.')).approval)
- await pass(23*hour)
- assert.equal(unread('Eve asks'),0)
- await pass(2*hour);await pass(2*minute)
- assert.equal(unread('Eve asks'),1)
 
  // Where the company's own policy asks each time, the words say so.
  const policy=autonomousPolicy()

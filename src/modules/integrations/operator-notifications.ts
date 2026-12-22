@@ -11,7 +11,8 @@ import {contactAvailableSql} from '../conversations/contact-privacy'
 import {emailConfigured,type EmailInput} from './email'
 import {recipientReplyAddress} from './email-reply-address'
 import {renderConversationDigest} from './email-content'
-import {batchOperatorActivity,settledActivitySql} from './operator-activity'
+import {batchOperatorActivity} from './operator-activity'
+import {answeredSql,settledSql,waitingAnswerSql,withAgentSql} from './agent-answers'
 import {deliverNotification,loopSuppressionHeaders,recordedNotification} from './notification-delivery'
 import {customerAiSql} from '../ai-support/reply-mode'
 import {serviceSuffix} from '../identity/installation-name'
@@ -35,18 +36,20 @@ type Notification=OperatorNotification
 export const operatorNotificationCost={assignment:23,unread:20}
 export const operatorPendingSql="SELECT o.*,(SELECT id FROM notification_trigger_claims WHERE id='operator-recovery:'||o.id) recovery_id FROM operator_notifications o"
 export const operatorAdmission=(row:OperatorNotification)=>operatorNotificationCost[row.kind]+(row.recovery_id?1:0)
-type Recipient={email:string;assigned_to:string|null;assignment_preference:number;unassigned_preference:number;read_revision:number;inbound_address:string|null;is_enabled:number|null}
+type Recipient={email:string;assigned_to:string|null;assignment_preference:number;unassigned_preference:number;read_revision:number;inbound_address:string|null;is_enabled:number|null;waiting_answer:string|null}
 async function recipient(env:Env,row:Notification){
  return env.DB.prepare(`SELECT u.email,c.assigned_to,coalesce(s.is_notifiable_on_conversation_assignment,1) assignment_preference,
- coalesce(p.is_notified_on_unassigned_activity,0) unassigned_preference,coalesce(r.revision,0) read_revision,e.inbound_address,e.is_enabled
+ coalesce(p.is_notified_on_unassigned_activity,0) unassigned_preference,coalesce(r.revision,0) read_revision,e.inbound_address,e.is_enabled,
+ ${waitingAnswerSql('u.id')} waiting_answer
  FROM conversations c JOIN users u ON u.id=? JOIN memberships m ON m.user_id=u.id AND m.project_id=c.project_id
  LEFT JOIN user_settings s ON s.user_id=u.id LEFT JOIN user_project_preferences p ON p.project_id=m.project_id AND p.user_id=u.id
  LEFT JOIN conversation_reads r ON r.conversation_id=c.id AND r.user_id=u.id LEFT JOIN email_settings e ON e.project_id=c.project_id
  WHERE c.id=? AND c.project_id=? AND ${contactAvailableSql()} AND ${ticketScopeSql('m.user_id')} AND (?='assignment' OR c.resolved_at IS NULL)
  AND NOT EXISTS(SELECT 1 FROM notification_preferences np WHERE np.project_id=c.project_id AND np.user_id=u.id AND np.kind='customer_updated' AND np.email=0)
  AND (c.assigned_to=u.id OR (?='unread' AND c.assigned_to IS NULL AND p.is_notified_on_unassigned_activity=1
- AND NOT (EXISTS(SELECT 1 FROM conversation_ai ai WHERE ai.conversation_id=c.id AND ai.ai_id IS NOT NULL) AND ${customerAiSql('c.project_id')})))`)
- .bind(row.user_id,row.conversation_id,row.project_id,row.kind,row.kind).first<Recipient>()
+ AND NOT (EXISTS(SELECT 1 FROM conversation_ai ai WHERE ai.conversation_id=c.id AND ai.ai_id IS NOT NULL) AND ${customerAiSql('c.project_id')})))
+ AND (?='assignment' OR NOT ${withAgentSql} OR EXISTS(SELECT 1 FROM operator_notification_activity a WHERE a.batch_id=? AND a.conversation_id=c.id AND NOT ${answeredSql('a')}))`)
+ .bind(row.user_id,row.conversation_id,row.project_id,row.kind,row.kind,row.kind,row.batch_id).first<Recipient>()
 }
 async function sendNotification(env:Env,row:Notification){
  if(row.kind==='assignment'){
@@ -60,7 +63,8 @@ async function sendNotification(env:Env,row:Notification){
  let rich:Pick<EmailInput,'html'|'attachments'>={}
  if(row.kind==='unread'){
   const unread=await env.DB.prepare(`SELECT m.id,m.actor_id,m.actor_role,m.content,m.revision FROM operator_notification_activity a JOIN messages m ON m.id=a.message_id AND m.project_id=a.project_id AND m.conversation_id=a.conversation_id
-   WHERE a.batch_id=? AND a.conversation_id=? AND a.project_id=? AND m.revision>? AND NOT ${settledActivitySql('a')} ORDER BY m.revision LIMIT 100`)
+   JOIN conversations c ON c.id=a.conversation_id
+   WHERE a.batch_id=? AND a.conversation_id=? AND a.project_id=? AND m.revision>? AND NOT ${settledSql('a')} AND NOT (${withAgentSql} AND ${answeredSql('a')}) ORDER BY m.revision LIMIT 100`)
    .bind(row.batch_id,row.conversation_id,row.project_id,user.read_revision).all<{id:string;actor_id:string;actor_role:string;content:string;revision:number}>()
   if(!unread.results.length)return
   const context=await env.DB.prepare('SELECT actor_role,content FROM messages WHERE conversation_id=? AND project_id=? AND revision<? ORDER BY revision DESC LIMIT 3')
@@ -76,8 +80,16 @@ async function sendNotification(env:Env,row:Notification){
   if(rich.html)rich.html+=`<p>Open conversation: <a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`
  }
  const replyTo=await recipientReplyAddress(env,user.inbound_address,row.project_id,row.conversation_id,user.email)
- if(!await recipient(env,row))return
- await deliverNotification(env,{projectId:row.project_id,to:user.email,subject:`Unread customer messages${await serviceSuffix(env)}`,text,...rich,replyTo,headers:loopSuppressionHeaders({}),idempotencyKey:row.id})
+ const current=await recipient(env,row)
+ if(!current)return
+ const answer=current.waiting_answer?JSON.parse(current.waiting_answer) as {id:string;mine:number|null}:null
+ if(answer){
+  const url=answer.mine&&typeof env.APP_ORIGIN==='string'?new URL(`/agents/approvals/${encodeURIComponent(answer.id)}`,env.APP_ORIGIN).href:null
+  const words=`An AI agent has written an answer. It waits for ${answer.mine?'your':'the owner’s'} approval, and the customer has not received it.`
+  text=`${words}${url?`\n\nRead it and decide: ${url}`:''}\n\n${text}`
+  if(rich.html)rich.html=`<p>${words}</p>${url?`<p>Read it and decide: <a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`:''}${rich.html}`
+ }
+ await deliverNotification(env,{projectId:row.project_id,to:user.email,subject:`${answer?'An answer waits for approval':'Unread customer messages'}${await serviceSuffix(env)}`,text,...rich,replyTo,headers:loopSuppressionHeaders({}),idempotencyKey:row.id})
 }
 export async function deliverOperatorNotification(env:Env,row:OperatorNotification){
  try{

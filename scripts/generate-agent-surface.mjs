@@ -64,6 +64,9 @@ try{
   'Connect through the shared MCP endpoint at `/mcp`. Grant the scopes for the tools the agent needs. Business policy decides which calls run, stay pending for a person, or are refused.',
   'Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR.md) for the reply and publication workflow and [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) for the full input and output schemas.',
   tools.join('\n'),
+  '## When the owner is mailed',
+  'While you answer customers, a new message in a conversation you look after does not mail the owner at once. Your answer, once sent, settles it. A message without an answer for 8 hours mails the owner once for that conversation, and says so if your reply still waits for approval.',
+  'You count as answering customers for 7 days after a `happytohelp.conversations.reply`, sent or waiting for approval, while your access stands and agents are not paused. Reading, drafts and articles do not count. To hand a conversation to a person, use `happytohelp.conversations.assign`: that person is then mailed about what the customer writes. A note or a status alone hands nothing over.',
   '## Signed Zendesk history',
   'The nine `happytohelp.import.catchup.*` tools require an enrolled catalogue 2 receiver and a signed `zendesk-catchup/1` order. The `receiverSurfaces` section of [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) lists each tool’s schema, scope, and tested effects.',
  ].join('\n\n')+'\n'

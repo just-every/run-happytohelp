@@ -7,6 +7,7 @@ import {reportDueSql} from '../modules/reports/schedule-due'
 import {readyIntentSql} from '../modules/api-integrations/scheduling'
 import {legacyMailS3Config} from '../modules/integrations/legacy-mail-s3/config'
 import {teammateNoticeDueSql} from '../modules/integrations/teammate-notice-work'
+import {activityReadySql} from '../modules/integrations/agent-answers'
 import {emailConfigured} from '../modules/integrations/email-config'
 import {surveySigningConfigured} from '../modules/outcomes/survey-links'
 import {rerMail} from '../modules/integrations/rer-mail-contract'
@@ -39,7 +40,7 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN EXISTS(SELECT 1 FROM customer_turns WHERE next_at<=${now}) THEN 1
  WHEN EXISTS(SELECT 1 FROM operator_notifications WHERE state='pending') THEN 1
  WHEN EXISTS(SELECT 1 FROM operator_notification_activity a JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
-   WHERE a.batch_id IS NULL AND c.updated_at<=${now}-60000 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>${now}-60000)) THEN 1
+   WHERE a.batch_id IS NULL AND c.updated_at<=${now}-60000 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>${now}-60000) AND ${activityReadySql(now)}) THEN 1
  WHEN EXISTS(SELECT 1 FROM notification_inbox WHERE state='sending' OR state='pending' OR (?8 AND state='awaiting_provider')) THEN 1
  WHEN EXISTS(${reportDueSql(now)}) THEN 1
  WHEN EXISTS(SELECT 1 FROM (

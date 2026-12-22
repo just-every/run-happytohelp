@@ -482,29 +482,41 @@ unmarked automated senders.
 
 ## Reporting controls and recovery
 
-Reporting is off on upgrade. The native record works without it. Neither
-signed pairing, a policy, an agent grant, owner sign-in mail nor a conversation
-mailbox establishes permission to measure. The event endpoint accepts a
-Business tool sender. A mailbox credential is different. Never provision,
-replace or test a sender to obtain counts. It can also send mail and texts.
+A company that runs HappyToHelp from its Business has nothing to set. Two
+short facts go to that Business, and only to it: a ticket was opened, and a
+customer replied. Reporting is on when all of these hold:
 
-Only a deployment already authorized to measure these customer turns with
-its own confirmed Business sender may report. There is no automatic proof
-of that assignment in setup. Leave reporting off when uncertain. A private
-deployment restriction, `H2H_TURN_REPORTING`, must match that assignment.
-No installer, hosted setting or agent operation supplies it. Its JSON has
-exactly eight fields. They are `allow` (true), `until` (expiry in Unix seconds),
-`issuer` (HTTPS relay origin), `origin` (app origin), `installation`, `business`,
-`project` (their exact IDs) and `sender_sha256` (lowercase hex digest of
-the existing sender key). The restriction conveys no permission to measure
-or contact anyone. Keep it and the credential out of archives and logs.
+- The installation is connected to the Business, and the Business's signed
+  settings and policy are current and not stopped, paused or detached.
+- One workspace is linked to the Business and its owner is the same person.
+  Turns in other workspaces are never reported.
+- The Worker holds the mail settings and key from the Business's
+  `mail.sender`, which a deploy from a connected computer asks for itself.
 
-At commit and again at claim the Worker checks this restriction, the
-managed installation, linked native owner, signed Business settings,
-current unpaused policy, active project and configured relay. The binding
-includes the Worker version. Local, demo and training runs are excluded.
+No single one of these turns reporting on. An agent grant or bearer has no part
+in it. An installation that already meets all three starts reporting when it
+upgrades. There is no historical pass.
+
+`happytohelp.integrations.read` returns `business_reporting`: `state` is `on` or
+`off`, `reason` is a short code, and `explanation` says why in plain words.
+
+Two setups differ:
+
+- **Customer mailbox (`mail.mailbox`).** Reporting is off with the reason
+  `mailbox_key`. The Business refuses counts sent with that key today. Do not
+  replace the key: customer mail needs it.
+- **Hosted by Run Edit Run.** The same facts go to the installation's own event
+  address, `/api/installations/<installation>/events`. Read them with
+  `product.events` and that `installation_id`. `read_handover` does not list them.
+
+The mail key decides which Business a report belongs to. Never provision,
+replace or test a key to obtain counts, because it can also send mail and texts.
+
+At commit and again at claim the Worker checks the linked native owner, signed
+Business settings, current unpaused policy, active project and configured relay.
+Local, demo, synthetic, training, imported and erased records are excluded.
 DNT, Global Privacy Control and prefetch signals veto web reporting.
-A missing binding, expired policy, detachment or Stop prevents dispatch.
+A missing setting, expired policy, detachment or Stop prevents dispatch.
 A local or adopted Stop retires waiting work even if lifted before the next
 tick. Erasure removes the message's reporting row. A claim already made
 may finish. The relay checks the live sender, Business Stop and owner data
@@ -513,29 +525,33 @@ a request is unobservable here. Local erasure cannot retract remote counts.
 
 The minute scheduler uses spare statement capacity for at most ten claims.
 It posts only `type` and a random `idempotency_key` to
-`/api/managed-mail/events` on the configured HTTPS relay. The key is private,
+`/api/managed-mail/events` on the Business's HTTPS address. The key is private,
 unique across types and stable through restart. Redirects are refused.
-No address, body, attachment, ticket, contact, installation identifier or
-timestamp goes into the event. No mail send or credential change is involved.
+No address, body, attachment, ticket, contact or timestamp goes into the event. No mail send or credential change is involved.
 
 | Observation | Operator action |
 | --- | --- |
 | `pending` or `sending` | Wait for processing. A stranded lease becomes eligible after two minutes. |
 | `recorded` (201) or `duplicate` (200) | Count the turn once. Both confirm an existing event. |
 | `unknown` | Outage, timeout, rate limit or lost response. The scheduler retries the identical event after one minute with exponential backoff, up to eight attempts. With no next attempt, retain uncertainty. |
-| `paused` (409 `business_paused`) | Respect the platform pause. No replay on resume. |
+| `paused` (409 `business_paused`) | Respect the platform pause. No replay. New turns count again after Resume. |
 | `conflict` (409 `app_event_key_conflict`) | Leave unresolved. Do not create another key. |
 | `revoked`, `refused` or `excluded` | No further dispatch. Check current controls and bindings without exposing their values. A refusal after an unknown attempt cannot disprove an earlier remote record. |
 
 The Worker checks the 409 JSON `code`. An unfamiliar refusal is
-`refused`. A 401 or 403 retires the binding as `revoked`. Both that refusal and a remote pause also retire siblings in backoff and block new counts on that binding. A claim rechecks
-the same signed settings revision and relay destination. Revocation or
-a different binding retires outstanding work instead of transferring it.
+`refused`. A 401 or 403 retires the report as `revoked`. Both that refusal and
+a remote pause also retire siblings in backoff. New counts wait until the
+Business signs a new state, as Resume does, or the Worker gets another key.
+A claim rechecks the same signed settings revision, policy, destination and key.
+A change to any of them retires outstanding work instead of transferring it.
+An ordinary deploy with the same key keeps it.
 Portable archives exclude the private event rows and opening reservations.
 A portable copy has no reporting backlog and may have less provenance.
 
-If separately authorized, check `product.events` with the known tool label.
-It groups codes without the `product.` prefix by UTC receipt day over 28 days.
+In the Business, `read_handover` shows the latest receipt of each type, not a
+total. `product.events` counts each type by UTC receipt day over 28 days, without
+the `product.` prefix. In this app `happytohelp.reports.read` gives tickets opened
+over a chosen period. It has no count of customer replies.
 No individual ticket or person is identified. These counts establish neither
 requester identity nor delivery, billing, unique people or permission to reply.
 
@@ -575,7 +591,7 @@ drafts and all notice holds and cutoffs. Restore the recorded 0.4.104 Worker
 and its bindings on those stores. It performs no event dispatch. Discard
 queue cursors. Check owner access, scoped reads, draft visibility, claims
 and notice revisions before resuming. Repeat those checks on return to
-0.4.105. Leave reporting off without current independent permission.
+0.4.105.
 Never replay submissions, approvals, jobs, notifications or provider requests.
 Turns admitted by 0.4.104 remain historical.
 

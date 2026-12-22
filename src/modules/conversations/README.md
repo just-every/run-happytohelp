@@ -15,8 +15,9 @@ reviewed-send consumers keep their own mandatory approval rules.
 Native intake adapters mark a public message through the private customerTurn
 symbol. The same guarded batch stores its provenance, winning admission time
 and any eligible event in migration 370. Contact authorship alone supplies no
-measurement authority. This edition checks its existing signed installation
-and relay in integrations/turn-authority.ts at both admission and dispatch.
+measurement authority. This edition checks its signed Business connection,
+linked workspace and mail key in integrations/turn-authority.ts at both
+admission and dispatch.
 See [operator evidence and controls](../../../docs/AGENT-DOOR.md#inspect-incoming-customer-turns)
 for inspection, retries and retained-store undo.
 

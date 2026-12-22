@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
-import {createHash,randomBytes,randomUUID} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {randomBytes,randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 
 export const opened='product.ticket_opened',reply='product.customer_reply'
-export const read='happytohelp.conversations.read',list='happytohelp.conversations.list'
+export const read='happytohelp.conversations.read',list='happytohelp.conversations.list',integrations='happytohelp.integrations.read'
 const issuer='https://platform.example.test',to='inbox@example.test'
 const version='2026-07-28'
 export async function installation(flow,migrate=true){
  const wire=[],ledger=new Map(),answers=[],gateway=randomUUID(),credential=randomBytes(32).toString('base64url')
  const outbound=async(request,{url,body})=>{
   const event=JSON.parse(body)
-  wire.push({event,valid:url===issuer+'/api/managed-mail/events'&&request.method==='POST'
+  wire.push({event,url,valid:url.startsWith(issuer+'/')&&request.method==='POST'
    &&request.headers.get('content-type')==='application/json'&&request.headers.get('authorization')==='Bearer '+credential})
   const answer=answers.shift()
   if(answer==='outage')return new Response(null,{status:503})
@@ -26,14 +27,15 @@ export async function installation(flow,migrate=true){
  try{
   await f.connect()
   await f.adopt()
-  const restriction={allow:true,issuer,origin:app.origin,installation:f.context.signer.installationId,project:p,business:f.context.business,
-   until:Math.floor(Date.now()/1000)+3600,sender_sha256:createHash('sha256').update(credential).digest('hex')}
-  const config={RER_VERSION:{id:randomUUID()},H2H_TURN_REPORTING:JSON.stringify(restriction),MAIL_PROVIDER:'rer',MAIL_RECIPIENTS:'owner',MAIL_FROM:'relay@example.test',MAIL_RELAY_URL:issuer+'/api/managed-mail/send',MAIL_API_KEY:credential,INBOUND_EMAIL_TOKEN:gateway}
+  // What a deploy from the Business's computer binds: the shipped defaults, then mail.sender's settings and key.
+  // Only a deployment hosted by Run Edit Run carries RER_INSTALLATION_ID.
+  const {vars}=JSON.parse(readFileSync(new URL('../../../deploy.json',import.meta.url),'utf8'))
+  const config={...vars,RER_INSTALLATION_ID:undefined,MAIL_PROVIDER:'rer',MAIL_FROM:'relay@example.test',MAIL_RELAY_URL:issuer+'/api/managed-mail/send',MAIL_API_KEY:credential,INBOUND_EMAIL_TOKEN:gateway}
   await app.configure(config)
   await app.presenceAwayOff(p)
   await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(p,to).run()
   const mail=(body,status=201)=>app.call('/api/integrations/email/inbound',{token:gateway,body:{to,text:'Synthetic question',from:'customer@example.test',messageId:randomUUID(),...body},status}).then(r=>r.data)
-  const callTool=async(name,args,consent=randomUUID())=>app.call('/mcp',{token:await bearer([list,read],{consent}),
+  const callTool=async(name,args,consent=randomUUID())=>app.call('/mcp',{token:await bearer([list,read,integrations],{consent}),
     headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':version},
     body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
   const rpc=async(name,args)=>{

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {opened,reply} from './turn-fixture.mjs'
+import {opened,reply,integrations} from './turn-fixture.mjs'
 
 // outage and lost response retry only the original event, across Worker restart
 export async function retryDelivery(fixture){
@@ -31,11 +31,10 @@ export async function retryDelivery(fixture){
  assert.equal(wire.length,4)
 }
 
-// paused, conflict and revoked receipts are distinct and never replayed
+// paused, conflict and revoked receipts are distinct and never replayed, and Resume counts only new turns
 export async function relayRefusals(fixture){
- const {app,answers,mail,wire,state}=fixture
+ const {app,answers,mail,wire,state,rpc,setPaused}=fixture
  for(const outcome of ['conflict','paused','revoked']){
-  await app.configure({RER_VERSION:{id:randomUUID()}})
   answers.push(outcome)
   const {message}=await mail({})
   const sibling=outcome==='conflict'?null:await mail({})
@@ -46,6 +45,10 @@ export async function relayRefusals(fixture){
   if(sibling){
    assert.equal((await state(sibling.message.id)).next_at,null)
    assert.equal((await state((await mail({})).message.id)).state,'excluded')
+   assert.equal((await rpc(integrations,{})).business_reporting.reason,'refused_by_business')
+   await app.configure({})
+   assert.equal((await state((await mail({})).message.id)).state,'excluded')
+   await setPaused(false)
   }
  }
  await app.configure({})
@@ -54,35 +57,39 @@ export async function relayRefusals(fixture){
  assert.equal(new Set(wire.map(w=>w.event.idempotency_key)).size,3)
 }
 
-// measurement checks both admission and dispatch, including Stop, demo, revoked configuration and unpaired projects
+// the ordinary Business deployment reports. Admission and dispatch both recheck Stop, demo, mail settings and unpaired projects
 export async function controls(fixture){
- const {app,mail,state,config,wire,p,setPaused,detach,visitor,submit}=fixture
+ const {app,mail,state,config,wire,p,setPaused,detach,visitor,submit,rpc,context}=fixture
  const excluded=async()=>{
   const {message}=await mail({})
   const row=await state(message.id)
   assert.equal(row.state,'excluded')
   assert.equal(row.event_key,null)
  }
- const pin=JSON.parse(config.H2H_TURN_REPORTING)
- for(const change of [{H2H_TURN_REPORTING:undefined},{H2H_TURN_REPORTING:'{}'},
-  ...[{allow:false},{until:1},{business:randomUUID()},{installation:randomUUID()},{project:randomUUID()}].map(values=>({H2H_TURN_REPORTING:JSON.stringify({...pin,...values})})),
-  {RER_MAILBOX_ID:randomUUID(),MAIL_RELAY_URL:pin.issuer+'/api/managed-mail/happytohelp/v1/send'}]){
+ const reporting=async()=>(await rpc(integrations,{})).business_reporting
+ assert.equal((await reporting()).state,'on')
+ // Hosted by Run Edit Run, the same key speaks for the installation, so its own address takes the count.
+ await app.configure({RER_INSTALLATION_ID:context.signer.installationId})
+ await mail({})
+ await app.scheduled()
+ assert.equal(new URL(wire.pop().url).pathname,'/api/installations/'+context.signer.installationId+'/events')
+ app.requests.pop()
+ for(const [change,reason] of [[{RER_MAILBOX_ID:randomUUID(),MAIL_RELAY_URL:config.MAIL_RELAY_URL.replace('/send','/happytohelp/v1/send')},'mailbox_key'],
+  [{MAIL_PROVIDER:'direct'},'no_business_mail'],[{RER_BUSINESS_TRUST:undefined},'business_not_connected']]){
+  const before=app.bindings
   await app.configure({...config,...change})
   await excluded()
+  if(reason!=='business_not_connected')assert.equal((await reporting()).reason,reason)
+  await app.configure(before)
  }
- await app.configure({...config,RER_MAILBOX_ID:undefined})
+ await app.configure(config)
  const local=await visitor()
  const input={localId:randomUUID(),expectedRevision:0,content:'Private question'}
  const refused=await app.ok('/api/conversations/'+local.id+'/messages',{headers:{'Sec-GPC':'1'},token:local.token,body:input})
  assert.equal((await submit(local,input)).duplicate,true)
  assert.equal((await state(refused.message.id)).state,'excluded')
- const rebound=await mail({})
- await app.configure({RER_VERSION:{id:randomUUID()}})
- await app.scheduled()
- assert.equal((await state(rebound.message.id)).state,'revoked')
  const rotated=await mail({})
  await app.configure({MAIL_API_KEY:'a'.repeat(43)})
- await excluded()
  await app.scheduled()
  assert.equal((await state(rotated.message.id)).state,'revoked')
  await app.configure(config)

@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import {mailJson} from './rer-mail-contract'
 import {turnAuthority} from './turn-authority'
 
-interface Claim {event_type:string;event_key:string;attempts:number;state:string}
+interface Claim {event_type:string;event_key:string;attempts:number;state:string;binding:string}
 
 async function deliver(env:Env,url:URL,row:Claim){
  try{
@@ -46,13 +46,13 @@ export async function relayCustomerTurns(env:Env,room:()=>boolean){
     attempted_at=CASE WHEN (SELECT authorized FROM candidate) THEN ? ELSE attempted_at END,
     next_at=CASE WHEN (SELECT authorized FROM candidate) THEN ? END,
     settled_at=CASE WHEN NOT coalesce((SELECT authorized FROM candidate),0) THEN ? END
-   WHERE message_id=(SELECT message_id FROM candidate) RETURNING event_type,event_key,attempts,state`)
+   WHERE message_id=(SELECT message_id FROM candidate) RETURNING event_type,event_key,attempts,state,json_extract(authority,'$[2]') binding`)
    .bind(...authority.params,now,now,now+120000,now).first<Claim>()
   if(!row)break
   if(row.state!=='sending')continue
   const result=await deliver(env,authority.url,row),at=Date.now()
   if(result==='paused'||result==='revoked'){
-   await env.DB.prepare('INSERT OR IGNORE INTO customer_turn_blocks VALUES(?,?)').bind(authority.binding,result).run()
+   await env.DB.prepare('INSERT OR IGNORE INTO customer_turn_blocks VALUES(?,?)').bind(row.binding,result).run()
    break
   }
   const retry=result==='unknown'&&row.attempts<8

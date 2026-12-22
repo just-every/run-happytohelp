@@ -1905,10 +1905,15 @@
         "properties": {
           "email": {
             "type": "object"
+          },
+          "business_reporting": {
+            "type": "object",
+            "description": "Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation."
           }
         },
         "required": [
-          "email"
+          "email",
+          "business_reporting"
         ],
         "additionalProperties": false
       }

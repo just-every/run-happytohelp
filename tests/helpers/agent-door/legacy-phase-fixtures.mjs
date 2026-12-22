@@ -16,7 +16,8 @@ export async function legacyPhaseFixture({request,origin,cookie,database},projec
   const p=await packageFixture(join(directory,'package'),sourceProjectId),base=`${origin}/api/move-in/projects/${project}/legacy-import/${p.manifestSha256}`
   const put=async(path,body,type,headers={})=>{
    const response=await request(base+path,{method:'PUT',headers:{Origin:origin,Cookie:cookie,'Content-Type':type,...headers},body})
-   if(!response.ok)throw new Error('Legacy package staging refused')
+   // A file the import leaves out, such as AI usage history, is refused by name and the owner's upload goes on.
+   if(!response.ok&&(await response.json().catch(()=>null))?.code!=='excluded_file')throw new Error('Legacy package staging refused')
   }
   await put('/manifest',p.bytes,'application/json',{'X-Manifest-SHA256':p.manifestSha256})
   for(const part of [...p.manifest.chunks,...p.manifest.context,...p.manifest.objects])await put('/files/'+part.file,await readFile(join(p.root,part.file)),'application/octet-stream')

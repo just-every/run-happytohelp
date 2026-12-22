@@ -3991,39 +3991,6 @@
       }
     },
     {
-      "id": "link",
-      "tool": "happytohelp.conversations.link",
-      "args": {
-        "id": {
-          "$from": "tickets",
-          "pointer": "/conversations/0/id"
-        },
-        "version": {
-          "$from": "status",
-          "pointer": "/ticket/ticket_version"
-        },
-        "problem_id": {
-          "$from": "tickets",
-          "pointer": "/conversations/0/id"
-        }
-      },
-      "expect": [
-        {
-          "class": "standard",
-          "facts": {
-            "measure": 1
-          }
-        }
-      ],
-      "target": {
-        "kind": "conversation",
-        "id": {
-          "$from": "tickets",
-          "pointer": "/conversations/0/id"
-        }
-      }
-    },
-    {
       "id": "operation",
       "tool": "happytohelp.operations.read",
       "args": {
@@ -4751,6 +4718,39 @@
         "id": {
           "$fixture": "support",
           "pointer": "/spam_id"
+        }
+      }
+    },
+    {
+      "id": "operator-link",
+      "tool": "happytohelp.conversations.link",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/problem_id"
+        },
+        "version": {
+          "$fixture": "support",
+          "pointer": "/problem_version"
+        },
+        "problem_id": {
+          "$fixture": "support",
+          "pointer": "/problem_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "support",
+          "pointer": "/problem_id"
         }
       }
     },

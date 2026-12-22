@@ -16,6 +16,8 @@ export default async function(input){
  const ticket=await native('/api/conversations',{projectId:project,contactId:contact.id})
  const pitch=(await native(P+'/contacts',{name:'Synthetic sales pitch'})).data
  const spam=await native('/api/conversations',{projectId:project,contactId:pitch.id})
+ // A tracked problem stays tracked, so each phase groups a ticket of its own.
+ const problem=await native('/api/conversations',{projectId:project,contactId:contact.id})
  const reply=(await native(P+'/macros',{title:'Synthetic operator preparation',content:'Synthetic patient record 321-54-6789 response.'})).data
  await native(P+'/settings',{unavailable_message:'Synthetic patient record 321-54-6789 office notice.'},'PUT')
  const externalTicket=await native('/api/conversations',{projectId:project,contactId:contact.id})
@@ -38,5 +40,5 @@ export default async function(input){
   VALUES(?,?,?,'synthetic','delivered',?,?,0,'{"reasons":[]}',?)`).bind(mail,project,absence.conversation_id,absence.message_id,at,'email:'+mail).run()
  await db.prepare('INSERT INTO api_notes(id,conversation_id,user_id,name,content,created_at) VALUES(?,?,?,?,?,?)').bind(randomUUID(),absence.conversation_id,contact.id,'Synthetic teammate','Synthetic patient record 321-54-6789 is on file.',at).run()
  const retained=await adoptionFixtures(input)
- return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,absence,support:{project_id:project,spam_id:spam.id,spam_version:spam.ticket_version,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
+ return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,absence,support:{project_id:project,spam_id:spam.id,spam_version:spam.ticket_version,problem_id:problem.id,problem_version:problem.ticket_version,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
 }

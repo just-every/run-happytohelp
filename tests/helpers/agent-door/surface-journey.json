@@ -239,39 +239,6 @@
       }
     },
     {
-      "id": "link",
-      "tool": "happytohelp.conversations.link",
-      "args": {
-        "id": {
-          "$from": "tickets",
-          "pointer": "/conversations/0/id"
-        },
-        "version": {
-          "$from": "status",
-          "pointer": "/ticket/ticket_version"
-        },
-        "problem_id": {
-          "$from": "tickets",
-          "pointer": "/conversations/0/id"
-        }
-      },
-      "expect": [
-        {
-          "class": "standard",
-          "facts": {
-            "measure": 1
-          }
-        }
-      ],
-      "target": {
-        "kind": "conversation",
-        "id": {
-          "$from": "tickets",
-          "pointer": "/conversations/0/id"
-        }
-      }
-    },
-    {
       "id": "operation",
       "tool": "happytohelp.operations.read",
       "args": {

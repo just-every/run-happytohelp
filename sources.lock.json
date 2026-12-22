@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "f03c33793642be87882117b09ca5dacbddf9a7f94a1f3ad446c6d1ae19797f4b",
+      "sha256": "e1c7c7e1ee1e69bbc6bf61cc269133cfc406785e9f9fe8f011b949104799fdd5",
       "executable": false
     },
     "AGENTS.md": {
@@ -17733,7 +17733,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/legacy-phase-fixtures.mjs": {
-      "sha256": "56c093a5400c37ef4c632abc021b1731950e003efa63026b53f51ad9124ca459",
+      "sha256": "024a95e1940e49a880898d6cfcc62655194ac85db0f809faa9a03cd20e346156",
       "executable": false
     },
     "tests/helpers/agent-door/legacy-upgrade.mjs": {
@@ -17813,11 +17813,11 @@
       "executable": false
     },
     "tests/helpers/agent-door/support-phase-fixtures.mjs": {
-      "sha256": "618e0da5f6fdab274d98832b49b38c0c7d122bfac5023fb4ec86bcfceffda7d5",
+      "sha256": "f3e39b55a38c6e165c56768b31b2e34c27f777f5addcb11f7972f09c56f4567d",
       "executable": false
     },
     "tests/helpers/agent-door/support-surface-journey.json": {
-      "sha256": "badf4dc3383433c9c43de54bde182f8441c82488ab9b0c6ca656147dea779edf",
+      "sha256": "d736fccd8b7cc5dbb0fa21d81a0ffe1c8f4044bfb5d1dcb22126198a13d8c877",
       "executable": false
     },
     "tests/helpers/agent-door/support-tools.mjs": {
@@ -17825,7 +17825,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/surface-journey.json": {
-      "sha256": "5a9981fe562f877dfd47f89bec9f0beb26fd83e7915f299d8fd5fa17e077b90c",
+      "sha256": "195c56c63f8d1944e5c790ea15f879d37a8cfc377ca399852d5dee8f06327383",
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {

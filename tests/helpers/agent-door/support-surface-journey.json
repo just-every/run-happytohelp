@@ -418,6 +418,39 @@
       }
     },
     {
+      "id": "operator-link",
+      "tool": "happytohelp.conversations.link",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/problem_id"
+        },
+        "version": {
+          "$fixture": "support",
+          "pointer": "/problem_version"
+        },
+        "problem_id": {
+          "$fixture": "support",
+          "pointer": "/problem_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "support",
+          "pointer": "/problem_id"
+        }
+      }
+    },
+    {
       "id": "operator-private-notes",
       "tool": "happytohelp.notes.read",
       "args": {

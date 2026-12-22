@@ -184,7 +184,8 @@ link yourself and carry on with other work. Do not send the reply again under a 
 After a yes the reply is in the transcript, and later replies send without asking
 while policy allows it. After a no, nothing was sent. A customer who writes again
 before the answer changes the ticket, so the old words are refused: read it and
-reply afresh.
+reply afresh. A reply marked with `ask_owner` keeps waiting instead, as the next
+section says.
 
 ### Replies that need the owner's own yes
 
@@ -212,6 +213,33 @@ says yes or no. A private note does not ask him.
   changed or left out is refused with `idempotency_conflict`.
 - The request waits on this installation's `/agents` page. Business cannot show it yet, so
   give the owner the approval link.
+- The request stays open while the ticket goes on. A new message from the customer does not
+  cancel it, and neither does an ordinary reply that says you have asked.
+
+**Where his answer stands.** Read the ticket with `happytohelp.conversations.read`.
+`ticket.asked_owner` lists the last five marked replies, newest first, each with the
+reason, the words, his `answer` and what to do `next`:
+
+| `answer` | What to do |
+| --- | --- |
+| `waiting` | Nothing. Do not ask again. You may tell the customer that you have asked. |
+| `yes_sent` | It was sent by itself. If `next` says that the customer wrote in between, check that their message is answered too. |
+| `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
+| `no` | Do not send it and do not ask the same again. Answer the customer without it. |
+| `no_answer` | The request ended without an answer. Ask again if it still matters. |
+
+The same call says the same: `approval_rejected` for a no and `owner_said_yes` for a yes
+that sent nothing, both with `next`. The same words on the same ticket under a new key ask
+nobody again. While the first request waits, they are refused with `already_asked`.
+`happytohelp.native_approval.read` does not find marked replies.
+
+**What the owner sees.** Above Approve, his page shows what has been said on the ticket
+since the reply was written. His yes sends the exact words once, onto the ticket as he was
+shown it. If something new arrives before he answers, his yes is not used and the page
+shows him the new message. Over `/agents/api/approvals/{id}`, `ticket_since` holds the same
+messages with a `seen` value. Send `seen` back with the yes. A yes to an older state is
+refused with 409 `approval_effect_changed`. A yes that could send nothing is shown to him
+as kept.
 
 Leave the mark out for every other reply: information, status, an answer from published
 terms, or telling a customer about a refund that was already agreed. If the company's own
@@ -768,7 +796,9 @@ Call again with the same `idempotency_key` to see where one stands:
 
 A customer never gets both. A waiting reply is bound to the ticket as it was read, so
 after a newer reply a late yes to the old one is refused with `revision_conflict` and
-sends nothing. An article is bound to its draft and a ticket change to its version.
+sends nothing. A reply marked with `ask_owner` is the exception: the owner is shown the
+newer messages and may still say yes to it. An article is bound to its draft and a
+ticket change to its version.
 
 While the owner allows a kind, no new requests of that kind open. Those already waiting
 stay on `/agents` until they are answered or their 30 days are over, and then close

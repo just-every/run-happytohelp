@@ -4,6 +4,7 @@ import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../
 import {ToolRefusal,type ToolContext,type ToolDefinition,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor,protectedText} from './read'
 import {replyAction} from './reply'
+import type {TicketState} from './owner-answers'
 import {startAction} from './start'
 import {publicationAction} from './publication'
 import type {Permission} from '../../modules/access/catalogue'
@@ -28,7 +29,7 @@ export interface ExternalAction<State> {
  /** A first-ask kind the owner's yes never stands for, when every call needs its own yes. */
  once?:string
  target(actor:Actor,id:string):Promise<unknown>
- prepare(actor:Actor,args:Record<string,unknown>):Promise<{
+ prepare(actor:Actor,args:Record<string,unknown>,ctx:ToolContext,waits?:boolean):Promise<{
   state:State
   counterparty:'known'|'public'
   measure:number
@@ -66,7 +67,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)
    if(completed){if(id!==null)await action.target(actor,id);return [...completed]}
-   const snapshot=await action.prepare(actor,args)
+   const snapshot=await action.prepare(actor,args,ctx)
    prepared.set(args,snapshot)
    const sensitive=snapshot.hasAttachments||snapshot.content.some(protectedText)
     ? [{class:'sensitive' as const,facts:{measure:1,kind:'protected-content'}}]
@@ -110,3 +111,5 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
 }
 
 export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,startAction(env)),tool(env,publicationAction(env))]}
+/** The reply tool while the owner's yes to a marked reply is carried out, on the ticket as he was shown it. */
+export const replyToShown=(env:Env,shown:TicketState)=>tool(env,replyAction(env,shown))

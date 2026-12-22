@@ -109,6 +109,13 @@ export async function customerSendJourney() {
     assert.equal(markedAsk.body.yes, 'once')
     await settle()
     assert.equal(sent(markedWords).length, 0)
+    // The customer writes again before he answers: the request stays the same, and his yes counts for the ticket he is shown.
+    await app.ok('/api/integrations/email/inbound', {token:'synthetic-inbound', body:{from:second.from, to:'intake@desk.example.test',
+      messageId:'<' + randomUUID() + '@requester.example.test>', subject:'Re: Synthetic request', text:'Any news?', conversationId:second.id}})
+    assert.equal(resultOf(await call(replyTool, markedArgs))._meta['com.runeditrun/approval']?.id, markedAsk.id)
+    const moved = await answer(markedAsk)
+    assert.deepEqual([moved.status, moved.data.approval.ticket_since.messages.map(message => message.text)], [409, ['Any news?']])
+    markedAsk.body.seen = moved.data.approval.ticket_since.seen
     assert.equal((await answer(markedAsk)).data.approval?.state, 'executed')
     assert.equal(resultOf(await call(replyTool, markedArgs))._meta['com.runeditrun/receipt'].approval_id, markedAsk.id)
     await settle()

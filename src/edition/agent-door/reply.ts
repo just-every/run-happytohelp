@@ -13,6 +13,7 @@ import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
 import {askOwnerInput,askOwnerItems,markToAsk,requireOwnerYes} from './ask-owner'
+import {askedBefore,stillWaits,type TicketState} from './owner-answers'
 import {markedNote} from './do-not-write'
 import {tellStatements} from '../../modules/customers/facts/write'
 import {tellsInput} from './facts-shape'
@@ -36,6 +37,8 @@ interface Conversation {
 }
 
 interface ReplyPreparation {
+ /** The ticket as the reply was written to it. It stays the plan while the owner is asked, also when the ticket moves on. */
+ planned:TicketState
  conversation:Conversation
  marked:boolean
  recipientDigest:string
@@ -46,13 +49,17 @@ interface ReplyPreparation {
  told:ToldFact[]
 }
 
-export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
+/** `shown` is set only while the owner's yes to a marked reply is carried out: the ticket as his page showed it. The reply is
+ * then held against that state, and not against the one it was written to. */
+export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPreparation>{
  async function target(actor:Actor,id:string){
   const conversation=await env.DB.prepare(`SELECT c.id,c.contact_id,c.mailbox_id,c.channel,c.subject,c.revision,c.last_message_id,c.status_category
    FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}`).bind(id,actor.projectId,actor.id).first<Conversation>()
   if(!conversation)throw new ToolRefusal('not_found')
   return conversation
  }
+ const written=(args:Record<string,unknown>):TicketState=>({revision:Number(args.revision),last_message_id:args.last_message_id as string|null})
+ const moved=(conversation:Conversation,at:TicketState)=>conversation.revision!==at.revision||conversation.last_message_id!==at.last_message_id
 
  return {
   name:'conversations.reply',title:'Send a customer reply',
@@ -70,13 +77,14 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    required:['state','updatedAt','delivered','bounced','unconfirmed'],additionalProperties:false,
   },requester_copy:requesterCopySchema},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
   target,
-  async prepare(actor,args){
-   const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]
+  async prepare(actor,args,ctx,waits=false){
+   if(!shown&&!waits&&await askedBefore(env,args,ctx))return stillWaits(()=>this.prepare(actor,args,ctx,true))
+   const at=shown??written(args),conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]
    // Provider threads can have a shared audience which ticket contacts do not describe.
    if(!businessReplyChannel(conversation.channel))throw channelRefusal(conversation.channel)
    if(!content.trim()&&!media.length)throw invalidArgument('content','words for the customer. Blank text is accepted only with media_ids, the attachments you uploaded to this ticket')
    const sent=media.length?null:await repeatedReply(env,actor,conversation.id,content)
-   if(!sent&&(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id))throw new ToolRefusal('revision_conflict')
+   if(!sent&&!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
    const followUp=await opensFollowUp(env,actor,conversation,args.follow_up)
    const [contacts,sender,attachments,readerRows,typed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
     env.DB.prepare(`${followUp?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
@@ -94,7 +102,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    // Only the same words to the same people are a repeat. A changed requester makes them a new reply.
    if(sent){
     if(sent.recipientDigest===recipientDigest)throw await replyAlreadySent(env,actor,sent,args.tells)
-    if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
+    if(!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
    }
    // After the repeat check: a reply already sent is answered as that, whatever happened to its facts since.
    const told=await factsToTell(env,actor.projectId,args.tells,[conversation.contact_id])
@@ -116,7 +124,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    const asked=contacts.results.filter(contact=>contact.do_not_write&&recipientIds.includes(contact.id)).map(contact=>contact.id),marked=asked.length>0
    if(marked)await requireAsked(env,actor.projectId,conversation.id,[...new Set(asked)])
    return {
-    state:{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    state:{conversation,planned:written(args),marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
@@ -127,19 +135,19 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },
-  delivery(actor,{conversation,recipientDigest,recipientIds,readers,subjectDigest}){
+  delivery(actor,{conversation,planned,recipientDigest,recipientIds,readers,subjectDigest}){
    // The arguments (text and attachments) are already in the plan; this binds who reads it.
    return {audience:'ticket-customers',recipients:recipientIds.length,evidence:{project:actor.projectId,ticket:conversation.id,
-    channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:conversation.revision,
-    lastMessage:conversation.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
+    channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:planned.revision,
+    lastMessage:planned.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
   },
   async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    requireOwnerYes(args,ctx)
-   const audience=replyReadersGuard(readers,followUp)
+   const audience=replyReadersGuard(readers,followUp),at=shown??written(args)
    const result=await sendConversationMessage(env,actor,conversation,{
-    localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:Number(args.revision),
-    expectedLastMessageId:args.last_message_id as string|null,mediaIds:args.media_ids as string[]|undefined,
+    localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:at.revision,
+    expectedLastMessageId:at.last_message_id,mediaIds:args.media_ids as string[]|undefined,
     requireAvailableRequester:true,...followUpAdmission(followUp),
     [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND coalesce(requester_id,contact_id)=contact_id AND mailbox_id IS ? AND channel=? AND subject IS ?) AND ${audience.sql}`,
      args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,

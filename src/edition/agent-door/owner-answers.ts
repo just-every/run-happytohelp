@@ -1,0 +1,177 @@
+import type {Env} from '../../platform/env'
+import {ticketUrl} from '../../modules/api-integrations/ticket-link'
+import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
+import type {ApprovalMark,ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import type {CallResult} from '../../vendor/agent-base/modules/agent-door/types'
+import {asksOwner} from './ask-owner'
+import {redacted} from './read'
+
+/** Where a ticket stands: what a reply was written to, or what the owner was shown. */
+export interface TicketState {revision:number;last_message_id:string|null}
+interface Marked extends ApprovalRecord {asked_at:string|null}
+type Answer='waiting'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'
+
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer: happytohelp.native_approval.read does not find a marked reply.'}
+const latest=5
+
+/** The marked replies of one ticket, newest first. An erased one names nobody and is left out. */
+async function markedReplies(env:Env,ticketId:string){
+ return (await env.DB.prepare(`SELECT ask.*,(SELECT at FROM agent_door_audit WHERE id=json_extract(ask.saved,'$.decision_id')) asked_at FROM agent_door_approvals ask
+  WHERE json_extract(ask.saved,'$.tool')=? AND json_extract(ask.saved,'$.args.id')=? AND json_type(ask.saved,'$.args.ask_owner') IS NOT NULL
+  AND json_extract(ask.saved,'$.tombstone') IS NULL ORDER BY ask.rowid DESC`).bind(REPLY_TOOL,ticketId).all<Marked>()).results
+  .map(row=>({row,saved:JSON.parse(row.saved) as SavedApproval,marks:JSON.parse(row.approvals) as ApprovalMark[],result:row.result?JSON.parse(row.result) as CallResult:null}))
+}
+type Asked=Awaited<ReturnType<typeof markedReplies>>[number]
+
+function answerOf({row,saved}:Asked,now:number):Answer{
+ if(row.state==='executed')return 'yes_sent'
+ if(row.state==='refused')return 'yes_not_sent'
+ if(row.state==='rejected')return 'no'
+ return row.state==='expired'||row.state==='pending'&&now>=Date.parse(saved.expires_at)?'no_answer':'waiting'
+}
+
+const alone='His yes covers nothing else.'
+const stopped:Readonly<Record<string,string>>={
+ ticket_closed_followup_required:'the ticket was closed in the meantime',
+ revision_conflict:'something new arrived on the ticket at that moment',
+ approval_evidence_changed:'who receives the reply, or something else he was shown, had changed',
+ recipient_unavailable:'this customer cannot be written to now',
+ reply_already_sent:'the customer already had these words',
+ agents_paused:'agents were paused',
+ consent_revoked:'the manager’s access was withdrawn',
+ sponsor_unavailable:'the manager’s access was withdrawn',
+ insufficient_scope:'the manager’s access was withdrawn',
+}
+/** Why a reply he said yes to was not sent. */
+const whyNotSent=({result}:Asked)=>String(result?.fields?.detail??stopped[result?.code??'']??'the send was stopped').replace(/\.$/,'')
+
+const next:Readonly<Record<Answer,(asked:Asked)=>string>>={
+ waiting:()=>'He has not answered yet. Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later.',
+ yes_sent:()=>'He said yes and the reply was sent. Nothing more is needed for it. '+alone,
+ yes_not_sent:asked=>{
+  const {code,fields}=asked.result??{},said=`He said yes, but these words were not sent: ${whyNotSent(asked)}. `
+  if(code==='reply_already_sent')return said+'Nothing more is needed.'
+  // A refusal that names its own way on, such as a person who asked not to be written to.
+  if(typeof fields?.next==='string')return `${said}${fields.next} Do not ask him the same again.`
+  return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
+ },
+ no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. Set ask_owner again only for something different.',
+ no_answer:()=>'The request ended without his answer and nothing was sent. Ask again if it still matters.',
+}
+
+/** What the owner was asked about this ticket and what he said, inside the ticket. Connected applications do not get it. */
+export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:ToolContext,ticketId:string,read:T){
+ if(ctx.clientId?.startsWith('edition:'))return read
+ const asked=(await markedReplies(env,ticketId)).slice(0,latest)
+ if(!asked.length)return read
+ const entries=await Promise.all(asked.map(async item=>{
+  const answer=answerOf(item,ctx.now()),{args}=item.saved
+  return {asked_at:item.row.asked_at,reason:args.ask_owner,words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),
+   next:next[answer](item)+(answer==='yes_sent'&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
+ }))
+ return {...read,ticket:{...read.ticket,asked_owner:redacted(entries)}}
+}
+/** Whether a customer wrote between the request and the reply it sent, and nobody has written since. */
+async function wroteBefore(env:Env,{saved,result}:Asked){
+ const sent=(result?.result as {message?:{id:string}}|undefined)?.message
+ return !!sent&&!!await env.DB.prepare(`SELECT 1 FROM messages sent JOIN conversations c ON c.id=sent.conversation_id AND c.last_message_id=sent.id
+  JOIN messages m ON m.conversation_id=c.id AND m.actor_role='contact' AND m.revision>? AND m.revision<sent.revision WHERE sent.id=? AND c.id=? LIMIT 1`)
+  .bind(saved.args.revision,sent.id,saved.args.id).first()
+}
+
+/** A marked call made again is answered from what the owner was already asked, before the ticket is compared: his answer does
+ * not depend on what the customer wrote since. True when this very call still waits for him. */
+export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Pick<ToolContext,'agent'|'idempotencyKey'|'now'>){
+ if(!asksOwner(REPLY_TOOL,args))return false
+ const all=await markedReplies(env,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])
+ const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
+ const answer=found&&answerOf(found,ctx.now())
+ if(!answer||answer==='yes_sent'||answer==='no_answer'&&!own)return false
+ if(answer==='waiting'&&own)return true
+ throw answered(found,answer)
+}
+const codes:Readonly<Record<Exclude<Answer,'yes_sent'>,string>>={waiting:'already_asked',no:'approval_rejected',yes_not_sent:'owner_said_yes',no_answer:'approval_expired'}
+function answered(asked:Asked,answer:Exclude<Answer,'yes_sent'>){
+ return new ToolRefusal(codes[answer],undefined,{answer,reason:answer==='waiting'?'The owner was already asked about these words on this ticket.':'The owner was asked about this reply before.',next:next[answer](asked)})
+}
+/** The repeat of a call that still waits says so, whatever has happened to the ticket in the meantime. */
+export async function stillWaits<T>(plan:()=>Promise<T>){
+ try{return await plan()}catch(error){
+  if(error instanceof ToolRefusal)throw new ToolRefusal(codes.waiting,undefined,{answer:'waiting',reason:'The owner was already asked about this reply.',next:next.waiting(undefined as never)})
+  throw error
+ }
+}
+
+const said=(state:TicketState)=>`${state.revision}.${state.last_message_id??''}`
+const shownMessages=30,shownLength=4000
+/** What has been said on the ticket since the reply was written, for the person who answers. `seen` names exactly this state. */
+async function ticketSince(env:Env,request:Request,args:SavedApproval['args']){
+ const ticket=await env.DB.prepare('SELECT id,project_id,revision,last_message_id,status_category FROM conversations WHERE id=?').bind(args.id).first<TicketState&{id:string;project_id:string;status_category:string}>()
+ if(!ticket)return null
+ const rows=(await env.DB.prepare(`SELECT m.content,m.created_at,m.erased_at,CASE WHEN m.actor_role='contact' THEN 'Customer' WHEN EXISTS(SELECT 1 FROM message_authorship a
+   WHERE a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent') THEN 'Your manager' WHEN m.actor_role IN ('ai','system') THEN 'Automatic reply' ELSE 'Your team' END who,
+  (SELECT group_concat(filename,', ') FROM media WHERE message_id=m.id) files
+  FROM messages m WHERE m.project_id=? AND m.conversation_id=? AND m.revision>? AND m.revision<=? ORDER BY m.revision DESC LIMIT ?`)
+  .bind(ticket.project_id,ticket.id,args.revision,ticket.revision,shownMessages+1).all<{content:string|null;created_at:number;erased_at:number|null;who:string;files:string|null}>()).results
+ const messages=rows.slice(0,shownMessages).reverse().map(row=>{
+  const text=row.erased_at?'(erased)':row.content??''
+  return {from:row.who,at:new Date(row.created_at).toISOString(),text:text.length>shownLength?text.slice(0,shownLength)+'… (the rest is on the ticket)':text,...(row.files&&!row.erased_at?{files:row.files}:{})}
+ })
+ return {ticket,messages,more:rows.length>shownMessages,closed:ticket.status_category==='closed'&&!args.follow_up,
+  moved:ticket.revision!==args.revision||ticket.last_message_id!==args.last_message_id,seen:said(ticket),url:ticketUrl(env,request.url,ticket.project_id,ticket.id)}
+}
+async function markedApproval(env:Env,id:string){
+ const row=await env.DB.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<Marked>()
+ if(!row)return null
+ const saved=JSON.parse(row.saved) as SavedApproval&{tombstone?:object}
+ return !saved.tombstone&&asksOwner(saved.tool,saved.args)?{row,saved,marks:JSON.parse(row.approvals) as ApprovalMark[],result:row.result?JSON.parse(row.result) as CallResult:null}:null
+}
+
+/** His yes counts for the ticket as his page showed it. The state he saw comes back with it, and the reply is then sent only
+ * onto that state. Where the ticket has moved on, nothing is used up and he is shown the request again. */
+export async function yesToShown(env:Env,options:AgentDoorOptions,request:Request,id:string):Promise<Response|TicketState|undefined>{
+ const asked=await markedApproval(env,id)
+ if(asked?.row.state!=='pending')return
+ const since=await ticketSince(env,request,asked.saved.args)
+ if(!since)return
+ const body=await (request.clone() as Request).json().catch(()=>null) as {seen?:unknown}|null
+ const url=new URL(request.url),seen=url.searchParams.get('seen')??body?.seen
+ if(seen===since.seen||seen===undefined&&!since.moved)return {revision:since.ticket.revision,last_message_id:since.ticket.last_message_id}
+ const headers=new Headers(request.headers)
+ for(const name of ['content-length','content-type'])headers.delete(name)
+ // The shared door decides who may read the request. Whoever may not gets its own answer to the yes.
+ const current=await createAgentDoor(options).handle(new Request(url.origin+url.pathname.replace(/\/approve$/,''),{headers}))
+ if(!current?.ok)return
+ const {approval}=await (await withTicketSince(env,request,id,current)).json() as {approval:object}
+ return Response.json({code:'approval_effect_changed',reason:'Something new is on the ticket. Your answer was not used. Read ticket_since, then answer with its seen value.',approval},{status:409,headers:{'cache-control':'no-store'}})
+}
+
+const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
+const escape=(value:string)=>value.replace(/[&<>"']/g,c=>entities[c]!)
+const lines=(value:string)=>escape(value).replace(/\r?\n/g,'<br>')
+const exactly='Approve sends the reply above exactly as it is written. Decline it if it no longer fits.'
+const closedNow='The ticket has been closed since. Approve cannot send these words there. Your yes is kept, and your manager is told, so that it can write a reply that fits.'
+/** Adds to a marked request, as page or JSON, what the ticket says since, and after a yes that sent nothing, that it is kept. */
+export async function withTicketSince(env:Env,request:Request,id:string,response:Response){
+ const asked=response.ok?await markedApproval(env,id):null
+ if(!asked)return response
+ const html=response.headers.get('content-type')?.startsWith('text/html'),answer=answerOf(asked,Date.now())
+ const kept=answer==='yes_not_sent'?`Your yes is kept. These words were not sent: ${whyNotSent(asked)}. The ticket tells your manager that you said yes, so it does not ask you this again.`:null
+ const since=answer==='waiting'?await ticketSince(env,request,asked.saved.args):null
+ if(!kept&&!since)return response
+ if(!html){
+  const body=await response.json() as {approval?:object}
+  if(body.approval)Object.assign(body.approval,kept?{yes_kept:kept}:{ticket_since:{seen:since!.seen,messages:since!.messages,more:since!.more,url:since!.url,...(since!.moved||since!.closed?{note:since!.closed?closedNow:exactly}:{})}})
+  return Response.json(body,response)
+ }
+ const page=await response.text(),actions='<div class="actions">',action=`/agents/api/approvals/${encodeURIComponent(id)}/approve`
+ const section=since&&(since.moved||since.closed)?`<div data-ticket-since="${since.messages.length}">${since.messages.length?`<h2>Said on the ticket since this was written</h2>
+  <ul class="items">${since.messages.map(message=>`<li><strong>${message.from}</strong> · <time datetime="${message.at}">${message.at}</time><br>${lines(message.text)}${message.files?`<br>Attached: ${escape(message.files)}`:''}</li>`).join('')}</ul>`:'<p>The ticket has changed since this was written. Nothing new was said.</p>'}
+  <p><a href="${escape(since.url)}">${since.more?'Open the ticket for the earlier messages':'Open the ticket'}</a></p><p data-ticket-note>${since.closed?closedNow:exactly}</p></div>`:''
+ return new Response(kept?page.replace('<details><summary>Details',()=>`<p data-yes-kept>${escape(kept)}</p><details><summary>Details`)
+  :page.replace(actions,()=>section+actions).replace(`action="${action}"`,()=>`action="${action}?seen=${encodeURIComponent(since!.seen)}"`)
+   // The shared page knows one reason to show a request again. Here the ticket is the other.
+   .replace('The company policy changed while this page was open, and your yes would now do something else.','The ticket or the company policy changed while this page was open.'),response)
+}

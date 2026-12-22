@@ -12,7 +12,7 @@ interface Result {resultType?:string;instructions?:string;isError?:boolean;conte
  inputRequests?:{approval?:{params?:{message?:string}}};_meta?:Fields}
 
 const errorKey='com.runeditrun/error',approvalKey='com.runeditrun/approval',wordsKey='com.happytohelp/approval'
-const start='Start with happytohelp.integrations.read: mail_arrival says whether customer mail reaches HappyToHelp and what is missing, and replies says whether a reply needs a yes and what one yes covers. Then happytohelp.conversations.list with needs_reply shows who waits. A held reply is sent by itself once it is approved.'
+const start='Start with happytohelp.integrations.read: mail_arrival says whether customer mail reaches HappyToHelp and what is missing, and replies says whether a reply needs a yes and what one yes covers. Then happytohelp.conversations.list with needs_reply shows who waits. A held reply is sent by itself once it is approved. What you asked the owner with ask_owner, and his yes or no, stands on the ticket: ticket.asked_owner in happytohelp.conversations.read.'
 /** Refusals the shared door gives without words, and what to do about each. */
 const reasons:Readonly<Record<string,Fields>>={
  idempotency_key_required:{reason:'idempotency_key: required, a new text of 1 to 200 characters for each new action. Repeat the same one only to repeat the same call.',example:'0b6f3c1e-6d0f-4c53-9a51-6c7e0a1d2f34'},

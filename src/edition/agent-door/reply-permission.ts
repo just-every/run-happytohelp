@@ -34,7 +34,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string){
  const kind=saved.standing?.surface,first=kind===undefined?undefined:standingWords[kind]
  const after='Nothing more is needed from you for this call: it runs by itself when the answer is yes. Do not send it again or another way. The same idempotency_key returns its result.'
  if(asksOwner(saved.tool,saved.args))return {covers:'This yes sends this one reply, which you marked with ask_owner.',
-  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,after_approval:after}
+  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next.'}
  if(first)return {...first,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.')}
  const decision=saved.result.decision,rules=[...new Set((decision?.classes??[]).flatMap(item=>item.do==='approval'&&item.rule?[item.rule]:[]))]
  const {rt}=runtime(env,origin)

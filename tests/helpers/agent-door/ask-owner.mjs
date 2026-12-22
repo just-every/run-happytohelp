@@ -6,8 +6,7 @@ import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-doo
 const reply='happytohelp.conversations.reply',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
-/** A reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else. */
-export async function askOwnerJourney(t){
+async function shop(t){
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
   outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f
@@ -29,7 +28,6 @@ export async function askOwnerJourney(t){
   const {revision,summary_sha256,yes}=await view(id)
   return (await person(`/agents/api/approvals/${id}/${verb}`,{revision,summary_sha256,yes})).data.approval.state
  }
- const standing=async()=>(await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
  const settle=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}}
  const mailed=async text=>{await settle();return app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body)).filter(item=>item.text?.includes(text)).length}
  const write=async name=>(await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
@@ -38,6 +36,13 @@ export async function askOwnerJourney(t){
   const {ticket}=(await call(read,{id})).content
   return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID(),...(ask_owner&&{ask_owner})}
  }
+ return {f,app,owner,call,person,view,decide,mailed,write,args}
+}
+
+/** A reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else. */
+export async function askOwnerJourney(t){
+ const {f,call,person,view,decide,mailed,write,args}=await shop(t)
+ const standing=async()=>(await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
  const permission=async()=>(await call(integrations)).content.replies.state
 
  // Before any yes: the mark asks for these words alone, and an ordinary first reply still asks afterwards.
@@ -120,5 +125,86 @@ export async function askOwnerJourney(t){
   assert.equal(await decide(asked.approval),'executed')
   assert.equal(await mailed(words),1)
   assert.deepEqual(await standing(),[])
+ }
+}
+
+/** The owner's answer to a marked reply is kept while the ticket goes on. */
+export async function keptAnswerJourney(t){
+ const {app,owner,call,person,view,decide,mailed,write,args}=await shop(t),reason='Refunds 12 pounds after the return window.'
+ const again=(id,name,text)=>app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+  body:{from:name+'@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Re: Order',text,conversationId:id}})
+ const open=async name=>{
+  const id=await write(name),marked=await args(id,`We refund 12 pounds to ${name}.`,reason),{approval}=await call(reply,marked)
+  assert.ok(approval)
+  return {id,marked,approval}
+ }
+ const yes=(id,{revision,summary_sha256,yes,ticket_since},headers={})=>app.call(`/agents/api/approvals/${id}/approve${ticket_since?'?seen='+encodeURIComponent(ticket_since.seen):''}`,
+  {body:{revision,summary_sha256,yes},headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token,...headers}})
+ const asked=async id=>(await call(read,{id})).content.ticket.asked_owner
+ const requests=async id=>(await app.first("SELECT count(*) n FROM agent_door_approvals WHERE json_extract(saved,'$.args.id')=?",id)).n
+ const fresh=value=>({...value,idempotency_key:randomUUID()})
+ const lasting=await call(reply,await args(await write('zoe'),'Your parcel left today.'))
+ assert.equal(await decide(lasting.approval),'executed')
+
+ // He is shown what was said since, a yes to an older state is not used, and two yeses send once.
+ const ann=await open('ann'),before=await view(ann.approval)
+ assert.ok((await call(reply,await args(ann.id,'I have asked.'))).content.message.id)
+ await again(ann.id,'ann','Any news <b>today</b>?')
+ assert.equal((await call(reply,ann.marked)).approval,ann.approval,'the same call still waits')
+ for(const other of [fresh(ann.marked),await args(ann.id,ann.marked.content,reason)])assert.equal((await call(reply,other)).error.code,'already_asked')
+ const page=(await person('/agents/approvals/'+ann.approval)).data
+ for(const text of ['I have asked.','Any news &lt;b&gt;today&lt;/b&gt;?','/approve?seen=','The ticket or the company policy changed'])assert.ok(page.includes(text),text)
+ for(const old of [before,{...before,ticket_since:undefined}]){
+  const refused=await yes(ann.approval,old)
+  assert.deepEqual([refused.status,refused.data.code,refused.data.approval.state],[409,'approval_effect_changed','pending'])
+  assert.deepEqual(refused.data.approval.ticket_since.messages.map(message=>[message.from,message.text]),[['Your manager','I have asked.'],['Customer','Any news <b>today</b>?']])
+ }
+ assert.equal(await mailed(ann.marked.content),0)
+ const now=await view(ann.approval)
+ await Promise.all([yes(ann.approval,now),yes(ann.approval,now)])
+ assert.equal((await view(ann.approval)).state,'executed')
+ assert.equal(await mailed(ann.marked.content),1)
+ const done=await call(reply,ann.marked)
+ assert.equal((await call(reply,fresh(ann.marked))).content.message.id,done.content.message.id)
+ assert.equal(await mailed(ann.marked.content),1)
+ const [sent]=await asked(ann.id)
+ assert.deepEqual([sent.answer,sent.words,sent.reason],['yes_sent',ann.marked.content,reason])
+ assert.match(sent.next,/customer wrote after you asked/)
+
+ // His no is found on the ticket and by the same call, also after the customer wrote again.
+ const bob=await open('bob')
+ assert.equal(await decide(bob.approval,'reject'),'rejected')
+ await again(bob.id,'bob','Any news?')
+ for(const other of [bob.marked,fresh(bob.marked),await args(bob.id,bob.marked.content,'For another reason.')]){
+  const {error}=await call(reply,other)
+  assert.deepEqual([error.code,error.answer],['approval_rejected','no'])
+  assert.match(error.next,/do not ask the same again/)
+ }
+ assert.equal((await asked(bob.id))[0].answer,'no')
+ assert.equal(await requests(bob.id),1)
+
+ // A yes that can no longer send the words is kept: the manager reads it and asks nothing twice.
+ const people=async(id,change)=>app.db.prepare(`UPDATE contacts SET ${change} WHERE id=(SELECT contact_id FROM conversations WHERE id=?)`).bind(id).run()
+ const stops={
+  closed:async id=>{await app.db.prepare("UPDATE conversations SET status_category='closed' WHERE id=?").bind(id).run()},
+  reader:id=>people(id,"email='other@example.test'"),
+  unwanted:id=>people(id,`metadata_json=json_set(metadata_json,'$.do_not_write',json('{"message_id":"m","conversation_id":"c","at":${Date.now()+60000},"by":{"type":"user","id":"u"}}'))`),
+  meanwhile:async()=>{},
+ }
+ for(const [name,stop] of Object.entries(stops)){
+  const item=await open(name)
+  await stop(item.id)
+  const race=name==='meanwhile'?{'x-test-statement':'INSERT INTO messages','x-test-before-statement':`UPDATE conversations SET revision=revision+1 WHERE id='${item.id}'`}:{}
+  const {data}=await yes(item.approval,await view(item.approval),race)
+  assert.equal(data.approval.state,'refused',name)
+  assert.match(data.approval.yes_kept,/^Your yes is kept/)
+  assert.ok((await person('/agents/approvals/'+item.approval)).data.includes('data-yes-kept'))
+  assert.equal(await mailed(item.marked.content),0,name)
+  const [kept]=await asked(item.id)
+  assert.equal(kept.answer,'yes_not_sent')
+  assert.match(kept.next,/He said yes.*[Dd]o not ask him the same again/)
+  assert.equal((await call(reply,item.marked)).error.code,'owner_said_yes')
+  assert.equal((await call(reply,fresh(item.marked))).error.code,'owner_said_yes')
+  assert.equal(await requests(item.id),1)
  }
 }

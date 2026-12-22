@@ -4,6 +4,8 @@ import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {askOwnerPolicy} from './ask-owner'
+import {withTicketSince,yesToShown} from './owner-answers'
+import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
 import {plainAnswer} from './plain-answers'
 import {rememberCaller} from './draft-sources'
@@ -68,6 +70,14 @@ async function handleDoor(env:Env,origin:string,request:Request){
   if(publication)return publication
  }
  if(approvalId||path==='/mcp'&&request.method==='POST')options.companyPolicy=await askOwnerPolicy(options,request,approvalId)
+ if(approvalId){
+  const shown=await yesToShown(env,options,request,approvalId)
+  if(shown instanceof Response)return shown
+  if(shown){
+   const reply=replyToShown(env,shown)
+   options.tools=options.tools.map(tool=>tool.name===reply.name?reply:tool)
+  }
+ }
  const history=path==='/agents/api/standing'||path.startsWith('/agents/api/standing/')
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
@@ -76,6 +86,8 @@ async function handleDoor(env:Env,origin:string,request:Request){
  const response=await createAgentDoor(options).handle(request)
  if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
+ const answered=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
+ if(answered&&response)return withTicketSince(env,request,answered,response)
  return history&&response?.ok?publicationHistory(env.DB,response):response
 }
 export async function handleAgentRequest(request:Request,env:Env){

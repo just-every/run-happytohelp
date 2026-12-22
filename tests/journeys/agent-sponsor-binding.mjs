@@ -1,4 +1,4 @@
-import {askOwnerJourney} from '../helpers/agent-door/ask-owner.mjs'
+import {askOwnerJourney,keptAnswerJourney} from '../helpers/agent-door/ask-owner.mjs'
 import {waitingQueueJourney} from '../helpers/agent-door/waiting-queue.mjs'
 import {stoppedMailJourney} from '../helpers/agent-door/stopped-mail.mjs'
 import {stoppedPagesJourney} from '../helpers/agent-door/stopped-pages.mjs'
@@ -172,6 +172,7 @@ test('a signed Business reply or publication waits for the owner\'s first yes to
   await customerSendJourney()
   await formReplyJourney()
   await askOwnerJourney(t)
+  await keptAnswerJourney(t)
   await firstDaysJourney(t)
 })
 

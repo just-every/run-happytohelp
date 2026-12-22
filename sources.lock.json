@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "9cb3876b6b85e18bdb1ce51d95021c5b13ddae49bd37bbc55964301b0afa7ac1",
+      "sha256": "a51aed3d2bb03fd4e318f718d30b0573499ebe2d85547e15456b44895deb8f61",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1801,7 +1801,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "3cbe854a6df7fe66658a8121fade9d5ae737d62cf84fc95c56497d08025575ee",
+      "sha256": "303eb532c069a67a2c3708454ef9bee0f8bcaa7e163972d58094f99761a8d6af",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -1897,7 +1897,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "37152e32f3f33086098f046b2e84797c22a2d159322040e97e24cd3701aa08c6",
+      "sha256": "321350c0e60a4fc94b3c24d72b9118b23fec59137b456cbc85b753f8e444393a",
       "executable": false
     },
     "LICENSE": {
@@ -3085,7 +3085,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "28b025a66357e818c7f79606dddcbb93fa23db395b9ac9d1402510359c98a9c2",
+      "sha256": "dffe920b433a2bee11dc091beb856297f9530ac92feae60e82d3abb1c40417b6",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3173,11 +3173,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "029ddc4babe4a529dc244df4ea5ff93c51778c7ff736a39deca79afe01c2d6a3",
+      "sha256": "22b23d9aae2ff4aaeb938af96dcfc2ec2f949a6e802a0f0f9f1f05a502a317ad",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "323ad7565c674ddde497299341369f906fe40c632b3d747ba847a0d23884e5bc",
+      "sha256": "3a7ae73f47c8acab67e5ba128dfcb565ac117cafe2ff67e96d0bd7e69af1ce45",
       "executable": false
     },
     "rer-project.json": {
@@ -4545,7 +4545,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "1aa9888efd13b955de1fc5e7302252bc223e2ded59e8bb853073912db0eb33c3",
+      "sha256": "698c8f70ac971e3beb73ea2557ddd7e335018cb7498b77ae293d19734cb791f3",
       "executable": false
     },
     "size-check.json": {
@@ -6533,7 +6533,7 @@
       "executable": false
     },
     "src/modules/draft-sources/details.ts": {
-      "sha256": "45cadac9bcf174c404ef05be294f9ba4a95620e2c44399cc74bf53db94995c62",
+      "sha256": "eaf62cf8deb73bc67ab2286453a2e139a7158dd30acd3339dc998e3f1eb6e61a",
       "executable": false
     },
     "src/modules/draft-sources/read.ts": {

@@ -751,7 +751,8 @@ customer replied. Reporting is on when all of these hold:
 - One workspace is linked to the Business and its owner is the same person.
   Turns in other workspaces are never reported.
 - The Worker holds the mail settings and key from the Business's
-  `mail.sender`, which a deploy from a connected computer asks for itself.
+  `mail.sender`, which a deploy from a connected computer asks for itself, or from
+  its `mail.mailbox`.
 
 No single one of these turns reporting on. An agent grant or bearer has no part
 in it. An installation that already meets all three starts reporting when it
@@ -762,12 +763,14 @@ upgrades. There is no historical pass.
 
 Two setups differ:
 
-- **Customer mailbox (`mail.mailbox`).** Reporting is off with the reason
-  `mailbox_key`. The Business refuses counts sent with that key today. Do not
-  replace the key: customer mail needs it.
+- **Customer mailbox (`mail.mailbox`).** The customer mail key carries the counts
+  too. A Stop in the Business ends that key: a report sent then is refused with 401
+  and retired as `revoked`, and later turns are not counted. After Resume, call
+  `mail.mailbox` again and deploy the key it gives. Counting then starts again by
+  itself, and nothing is sent twice.
 - **Hosted by Run Edit Run.** The same facts go to the installation's own event
-  address, `/api/installations/<installation>/events`. Read them with
-  `product.events` and that `installation_id`. `read_handover` does not list them.
+  address, `/api/installations/<installation>/events`. `read_handover` and
+  `product.events` list them like any other tool's.
 
 The mail key decides which Business a report belongs to. Never provision,
 replace or test a key to obtain counts, because it can also send mail and texts.

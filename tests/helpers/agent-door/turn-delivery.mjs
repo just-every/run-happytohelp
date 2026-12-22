@@ -74,7 +74,15 @@ export async function controls(fixture){
  await app.scheduled()
  assert.equal(new URL(wire.pop().url).pathname,'/api/installations/'+context.signer.installationId+'/events')
  app.requests.pop()
- for(const [change,reason] of [[{RER_MAILBOX_ID:randomUUID(),MAIL_RELAY_URL:config.MAIL_RELAY_URL.replace('/send','/happytohelp/v1/send')},'mailbox_key'],
+ // The customer mailbox's key speaks for the Business that issued it, like the key from mail.sender.
+ await app.configure({...config,RER_MAILBOX_ID:randomUUID(),MAIL_RELAY_URL:config.MAIL_RELAY_URL.replace('/send','/happytohelp/v1/send')})
+ assert.equal((await reporting()).state,'on')
+ await mail({})
+ await app.scheduled()
+ assert.equal(new URL(wire.pop().url).pathname,'/api/managed-mail/events')
+ app.requests.pop()
+ await app.configure(config)
+ for(const [change,reason] of [
   [{MAIL_PROVIDER:'direct'},'no_business_mail'],[{RER_BUSINESS_TRUST:undefined},'business_not_connected']]){
   const before=app.bindings
   await app.configure({...config,...change})

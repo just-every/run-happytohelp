@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "19efc705b4e874ab3d38b063624a8558e5e78a225f11b9315533242293572b0f",
+      "sha256": "c87eeda03b80778b06c0e80ffccc2ffa572f3be2973e6eadcd5041a0eda061ac",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -8249,7 +8249,7 @@
       "executable": false
     },
     "src/modules/integrations/turn-authority.ts": {
-      "sha256": "c8e9b68545e87a1b4fd4118d7cfcd8712fd80724b09d14da2ab342a285847065",
+      "sha256": "04c425835e28faa63d442c5dd6d19057ed1bfdc6b23d4159e1759b4b967b4f90",
       "executable": false
     },
     "src/modules/integrations/turn-relay.ts": {
@@ -17845,7 +17845,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/turn-delivery.mjs": {
-      "sha256": "673aa374625608988601f59fca2f172a577f0866c2b98a9568c3bf76b48522ae",
+      "sha256": "f4af645cf931c357c46a6eb47f4299d029a234a63726e359682f579eddddcd63",
       "executable": false
     },
     "tests/helpers/agent-door/turn-fixture.mjs": {

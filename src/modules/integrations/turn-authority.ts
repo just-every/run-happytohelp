@@ -12,16 +12,15 @@ import {mailService,rerSelected} from './rer-mail-contract'
 const offWords={
  test_installation:'This is a local, demo or test installation. It never reports counts.',
  business_not_connected:'This installation is not connected to a Business.',
- no_business_mail:'The Business’s mail sender is not set here. Deploy with the settings and key from mail.sender. Another mail provider cannot report counts.',
- mailbox_key:'This installation uses the customer mailbox key from mail.mailbox. The Business does not accept counts with that key yet. Do not replace the key: customer mail needs it.',
+ no_business_mail:'The Business’s mail sender is not set here. Deploy with the settings and key from mail.sender or mail.mailbox. Another mail provider cannot report counts.',
  business_not_running:'The Business is stopped, paused or disconnected here, or its signed settings and policy are missing or out of date.',
  workspace_not_linked:'The Business is not linked to a workspace owned by the same person here.',
  owner_two_factor:'The workspace requires two-factor sign-in and its owner has not set it up.',
  workspace_excluded:'The linked workspace is a demo, test or training workspace, or it is suspended or deleted.',
- refused_by_business:'The Business refused the last report: it was stopped, or this mail key was replaced or revoked. Counting resumes after Resume or a deploy with the current key.',
+ refused_by_business:'The Business refused the last report: it was stopped, or this mail key was replaced or revoked. Counting resumes after Resume or a deploy with the current key. A Stop ends a mail.mailbox key, so after Resume call mail.mailbox again and deploy the key it gives.',
 }
 type Off=keyof typeof offWords
-interface Door {url:URL;hosted:boolean;trust:Trust;binding:string}
+interface Door {url:URL;trust:Trust;binding:string}
 
 /** The one address for this installation's counts. The mail key decides which Business a report belongs to, so the
  * address follows the kind of key: a hosted installation's own, or the sender the Business issued for this tool. */
@@ -33,12 +32,10 @@ function reportingDoor(env:Env):Door|{off:Off}{
   const business=businessTrust(String(env.RER_BUSINESS_TRUST))
   if(business.issuer!==trust.issuer||business.audience!==origin||business.subject!==trust.installationId)return {off:'business_not_connected'}
   if(!rerSelected(env)||env.MAIL_PROVIDER!=='rer'||!/^[A-Za-z0-9_-]{40,100}$/.test(env.MAIL_API_KEY??''))return {off:'no_business_mail'}
-  const relay=mailService(env.MAIL_RELAY_URL).href,mailbox=relay===trust.issuer+'/api/managed-mail/happytohelp/v1/send'
-  if(!mailbox&&relay!==trust.issuer+'/api/managed-mail/send')return {off:'no_business_mail'}
-  const hosted=isManagedInstallation(env)
-  if(mailbox&&!hosted)return {off:'mailbox_key'}
-  const url=new URL(hosted?`/api/installations/${encodeURIComponent(trust.installationId)}/events`:'/api/managed-mail/events',trust.issuer)
-  return {url,hosted,trust,binding:createHash('sha256').update(JSON.stringify([url.href,env.MAIL_API_KEY])).digest('hex')}
+  const relay=mailService(env.MAIL_RELAY_URL).href
+  if(!['send','happytohelp/v1/send'].some(path=>relay===trust.issuer+'/api/managed-mail/'+path))return {off:'no_business_mail'}
+  const url=new URL(isManagedInstallation(env)?`/api/installations/${encodeURIComponent(trust.installationId)}/events`:'/api/managed-mail/events',trust.issuer)
+  return {url,trust,binding:createHash('sha256').update(JSON.stringify([url.href,env.MAIL_API_KEY])).digest('hex')}
  }catch{return {off:'business_not_connected'} }
 }
 
@@ -96,10 +93,8 @@ export async function turnReporting(env:Env){
  const off=(reason:Off)=>({state:'off',reason,explanation:offWords[reason]})
  const door=reportingDoor(env)
  if('off' in door)return off(door.off)
- const {hosted}=door,{sql,params}=standingSql(env,door)
+ const {sql,params}=standingSql(env,door)
  const standing=await env.DB.prepare(sql).bind(...params).first<{off:Off|null}>()
  if(standing?.off)return off(standing.off)
- return {state:'on',reason:null,explanation:'New tickets and customer replies are counted in the Business within a few minutes. '+
-  (hosted?'Read them with product.events and this app’s installation_id. read_handover does not show them for an app hosted by Run Edit Run.':
-   'read_handover shows the latest of each. product.events gives daily counts.')}
+ return {state:'on',reason:null,explanation:'New tickets and customer replies are counted in the Business within a few minutes. read_handover shows the latest of each. product.events gives daily counts.'}
 }

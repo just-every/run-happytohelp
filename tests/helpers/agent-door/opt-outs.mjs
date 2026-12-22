@@ -66,6 +66,11 @@ export async function optOutsJourney({app,native,call,rpc,context,owner,ask,answ
  assert.equal(done(await call(bring,{wishes:[{...wish('ben','everything','w-7'),asked_at:new Date().toISOString()}],idempotency_key:randomUUID()})).wishes[0].outcome,'held','a new wish does')
  assert.equal((await next()).changes.length,1)
 
+ // What they wrote is still answered. After that, a wish brought from elsewhere keeps the agent from writing again.
+ const say=async content=>{const {ticket}=done(await call(read,{id:ben.id}));return call('happytohelp.conversations.reply',{id:ben.id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})}
+ assert.match(done(await say('Yes, your class is on. '+run)).message.do_not_write,/asked not to be written to/)
+ assert.equal((await say('And one more thing. '+run)).code,'recipient_unavailable')
+
  // The write needs its own grant.
  const unscoped=await rpc('tools/call',{name:bring,arguments:list},await accessToken(context,{scope:mark}))
  assert.equal(unscoped.data.error.data.code,'insufficient_scope')

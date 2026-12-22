@@ -68,6 +68,10 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  assert.deepEqual(await untold(),[])
  const [again]=await say(payment('p1',{text:'Payment received, 19.00 paid back',as_of:ago(0)}))
  assert.deepEqual((await untold()).map(fact=>fact.fact_id),[again.fact_id])
+ // The same words again send nothing and mark nothing, and the answer says that the news is still untold.
+ assert.match(done(await write(reply,tell((await untold())[0]))).message.already_sent,/still marked as not told/)
+ assert.equal(carrying(words).length,1)
+ assert.deepEqual((await untold()).map(fact=>fact.fact_id),[again.fact_id])
  done(await write(update,{fact_id:again.fact_id,told:true}))
  assert.deepEqual(await untold(),[])
 
@@ -92,6 +96,8 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  assert.equal((await say(payment('p4',{customer:'nobody'})))[0].outcome,'customer_unavailable')
 
  // Writing first tells each person their own fact, after the owner's yes, and a no leaves it untold.
+ // Enough room in this minute, whatever the journeys before this one sent: these two leave at once.
+ await app.configure({RATE_LIMITS:JSON.stringify({outboundNoticesPerProjectMinute:1000})})
  const parcel=(who,reference)=>({kind:'shipment',text:'Parcel sent, tracking '+reference,happened_at:ago(0),source,reference,customer:who.contact})
  const parcels=await say(parcel(ana,'t1'),parcel(later,'t2')),letter='Your parcel is on its way. '+run
  const args=()=>({people:[ana.contact,later.contact],subject:'Your parcel',content:letter,tells:parcels.map(fact=>fact.fact_id),idempotency_key:randomUUID()})
@@ -104,6 +110,8 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  assert.deepEqual(await waiting(),[])
  await settle()
  assert.equal(carrying(letter).length,2)
+
+ await app.configure({RATE_LIMITS:undefined})
 
  // Stop holds for facts, as for everything an agent writes.
  await adopt(autonomousPolicy(),{paused:true})

@@ -116,6 +116,13 @@ export async function firstDaysJourney(t){
  assert.equal(await decide(waiting.approval,'reject'),'rejected')
  await pass(2*minute)
  assert.equal(unread('Dan asks'),1)
+ // Nothing else tells the owner that a reply waits, so an undecided one keeps the mail back for a day at most.
+ const eve=await write('eve@example.test','Oslo','Eve asks about Oslo.')
+ assert.ok((await answer(eve,'Yes, we ship to Oslo.')).approval)
+ await pass(23*hour)
+ assert.equal(unread('Eve asks'),0)
+ await pass(2*hour);await pass(2*minute)
+ assert.equal(unread('Eve asks'),1)
 
  // Where the company's own policy asks each time, the words say so.
  const policy=autonomousPolicy()

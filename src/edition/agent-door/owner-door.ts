@@ -1,0 +1,62 @@
+import type {Env} from '../../platform/env'
+import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
+import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
+import {approvalView,canReadApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {json} from '../../vendor/agent-base/modules/agent-door/errors'
+import {agentPage} from '../../vendor/agent-base/modules/agent-door/pages'
+import {emailMode} from '../../modules/integrations/email-provider'
+import {signinMailMode} from '../../modules/identity/magic-link'
+import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
+import {hostedApprovals} from './hosted-approvals'
+import {hostedGrantInventory} from './hosted-management-grants'
+import {ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,whyNot,type WayIn} from './hosted-management-page'
+import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people'
+
+const requestPath=/^\/agents\/(?:api\/)?approvals\/([^/]+)$/
+
+async function wayIn(env:Env,person:Person):Promise<WayIn>{
+ if(await signinMailReaches(env,person.email))return {kind:'mail',email:person.email}
+ return {kind:emailMode(env)==='local'?'local':'off'}
+}
+
+/** What waits for the owner. `held` needs a sign-in that proves him; `open` came from an agent he installed himself,
+ * whose requests his claimed session may answer (see sessionOwnerAdmission). */
+async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
+ const hosted=rt.options.installer&&rt.options.trust?await hostedManagementSession(env,request):null
+ const installer=hosted?await hostedApprovals(env,hosted.person.id,hosted.projectId,rt.options):[]
+ const rows=(await env.DB.prepare(`SELECT * FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.expires_at')>?
+  AND json_extract(saved,'$.tombstone') IS NULL AND COALESCE(json_extract(saved,'$.principal.clientId'),'') NOT LIKE 'installer-grant:%'
+  ORDER BY rowid DESC LIMIT 200`).bind(new Date(rt.now()).toISOString()).all<Parameters<typeof approvalView>[1]>()).results
+ const readable=await Promise.all(rows.map(row=>canReadApproval(rt,person,JSON.parse(row.saved))))
+ return {hosted,installer,open:installer.filter(item=>item.state==='pending'),held:rows.filter((_,index)=>readable[index]).map(row=>approvalView(rt,row))}
+}
+
+/** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
+export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']>=>async(rt,request,person)=>{
+ if(person)return agentPage(rt,request,person)
+ const path=new URL(request.url).pathname,owner=await unprovenOwner(env,request)
+ if(!owner){
+  if((await nativeSessionState(env,request)).owes)return signedOutPage({kind:'owes'},path)
+  return signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote'},path)
+ }
+ const way=await wayIn(env,owner.person),{hosted,held,open}=await waitingFor(env,rt,request,owner.person)
+ if(path==='/agents')return ownerAgentsPage(rt,way,held,open,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[])
+ const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
+ return item?ownerRequestPage(rt,way,item):ownerElsewherePage(way,held.length+open.length)
+}
+
+/** The JSON door's 401 for that owner names the sign-in that opens it, and a read shows what waits. Nobody else gets more. */
+export async function sayWhatWaits(env:Env,options:AgentDoorOptions,request:Request,refused:Response){
+ const owner=await unprovenOwner(env,request)
+ if(!owner)return refused
+ const rt:Runtime={options:options as Runtime['options'],tools:options.tools,now:options.now??Date.now}
+ const way=await wayIn(env,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
+ const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'one_time_link',
+  message:`${held.length?waits(held.length)+'. ':''}${whyNot(way,'answer')}`,url:options.origin+(requestPath.test(path)?path.replace('/api/','/'):'/agents')}
+ if(request.method==='GET'){
+  if(path==='/agents/api/approvals')return json({approvals:[...held,...installer],sign_in})
+  const approval=held.find(item=>item.id===requestPath.exec(path)?.[1])
+  if(approval)return json({approval,sign_in})
+ }
+ return json({code:'unauthenticated',sign_in},401)
+}

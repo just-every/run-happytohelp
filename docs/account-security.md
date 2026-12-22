@@ -146,6 +146,16 @@ former teammate; the entry itself stays.
 
 An installation deployed with outbound email off cannot email a sign-in link or a password reset. Whoever deployed it can issue a one-time link for an existing owner or admin with `node scripts/hosted-signin.mjs`, using the Cloudflare credentials that deployed it. The link works once, within 15 minutes, goes through the same sign-in page as an emailed link and appears in the member's security log the same way. A member with a second factor still proves it.
 
+## Answering your agent’s requests
+
+Open the request’s address or `/agents`. If you are signed out, choose **Email me a
+sign-in link** or **Use your password**. Either way you come back to the request. If you
+are signed in but the page says that this sign-in does not prove that it is you, choose
+**Email me a sign-in link** there. The link goes to the address on your account, works
+once and lasts 15 minutes. Holding automatic customer mail does not hold it. Where no
+mail can leave, the page says so and points to the one-time link above. A link from
+`rer signin` opens your inbox, but does not prove that it is you.
+
 ## Owner recovery
 
 The **original installation owner** uses `/owner-recovery`. Another workspace's

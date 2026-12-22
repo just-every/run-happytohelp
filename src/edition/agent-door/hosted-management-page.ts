@@ -1,11 +1,17 @@
 import {pageScript,pageStyle} from '../../vendor/agent-base/modules/agent-door/page-style'
 import {actionName} from '../../vendor/agent-base/modules/agent-door/page-words'
-import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
-import type {hostedApprovals} from './hosted-approvals'
+import type {approvalView} from '../../vendor/agent-base/modules/agent-door/approvals'
+import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import type {hostedGrantInventory} from './hosted-management-grants'
 
 type Grants=Awaited<ReturnType<typeof hostedGrantInventory>>['grants']
-type Approvals=Awaited<ReturnType<typeof hostedApprovals>>
+type Approval=ReturnType<typeof approvalView>
+/** The one way in from here: a link by mail, the second step still owed, or how to get in where no mail leaves. */
+export type WayIn=
+ |{kind:'mail';email:string}
+ |{kind:'off'|'local'}
+export type Visitor={kind:'signed-out';mail:boolean}|{kind:'owes'}
+
 const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>entities[c]!)
 const labels={
@@ -14,6 +20,54 @@ const labels={
  policy_revoked:'Revoked by policy',suspended:'Suspended by installation policy',
 }
 const time=(value:string)=>`<time datetime="${escape(value)}">${escape(value)}</time>`
+const button=(href:string,label:string,secondary=false)=>`<a class="${secondary?'':'button'}" href="${escape(href)}">${escape(label)}</a>`
+
+/** Mails the link to the address on the account and brings the page up to date once it was used in this browser. */
+const linkScript=`
+for (const button of document.querySelectorAll('[data-email-link]')) button.addEventListener('click', async () => {
+  button.disabled = true;
+  status.textContent = 'Sending…';
+  let text = 'The sign-in link could not be sent. Try again in a few minutes.';
+  try {
+    const response = await fetch('/api/identity/step-up/email', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({returnTo: location.pathname})});
+    if (response.ok) {
+      text = 'Link sent to ' + button.dataset.emailLink + '. Open it and press Sign in. You come back to this page. The link works once, for 15 minutes.';
+      button.textContent = 'Send another link';
+      addEventListener('focus', async () => { if ((await fetch('/agents/api/state')).ok) location.reload(); });
+    } else if (response.status === 401) text = 'You are signed out. Reload this page and sign in.';
+    else if (response.status === 429) text = 'Too many sign-in links were requested. Try again in an hour.';
+    else text = (await response.json()).error || text;
+  } catch {}
+  status.textContent = text;
+  status.focus();
+  button.disabled = false;
+});
+`
+
+function shell(title:string,content:string){
+ const nonce=crypto.randomUUID().replaceAll('-','')
+ return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${escape(title)} · HappyToHelp</title><style nonce="${nonce}">${pageStyle}</style><link rel="stylesheet" href="/rer-theme.css"></head>
+  <body><a class="skip" href="#main">Skip to content</a><header><a href="/conversations">HappyToHelp</a><nav aria-label="Main"><a href="/agents">Agents</a></nav></header>
+  <main id="main"><div id="action-status" class="status" role="status" aria-live="polite" tabindex="-1"></div>${content}<noscript>Turn on JavaScript to sign in and answer.</noscript></main>
+  <script nonce="${nonce}">${pageScript}${linkScript}</script></body></html>`,{headers:{
+   'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-robots-tag':'noindex',
+   'content-security-policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+  }})
+}
+
+/** Why this session cannot do it, and one button that gets the owner in and back to this address. */
+export function whyNot(way:WayIn,action:string){
+ const why=`You cannot ${action} yet, because this sign-in does not prove that it is you.`
+ if(way.kind==='mail')return `${why} We email a sign-in link to ${way.email}. It brings you back here.`
+ if(way.kind==='local')return `${why} This local copy sends no email. Open the address that rer dev printed: it signs you in as the owner. Then come back to this page.`
+ return `${why} HappyToHelp cannot email you a sign-in link, because outbound email is off here. Ask whoever runs this installation for a one-time sign-in link, open it in this browser and come back to this page.`
+}
+function wayIn(way:WayIn,action:string){
+ const press=way.kind==='mail'?`<button type="button" data-email-link="${escape(way.email)}">Email me a sign-in link</button>`:
+  way.kind==='local'?button('/login?returnTo=%2Fagents','Open sign-in'):button('/docs/account-security#signing-in-when-the-installation-sends-no-email','How to get a sign-in link')
+ return `<p data-way-in="${way.kind}">${escape(whyNot(way,action))}</p><div class="actions">${press}</div>`
+}
 
 function grantRows(grants:Grants){
  const shown=new Set<string>()
@@ -27,25 +81,47 @@ function grantRows(grants:Grants){
  }).join('')
 }
 
-export function hostedAgentsPage(grants:Grants,approvals:Approvals,options:AgentDoorOptions){
- const nonce=crypto.randomUUID().replaceAll('-','')
- const pending=approvals.filter(approval=>approval.state==='pending')
- const runtime={options,tools:options.tools,now:options.now??Date.now}
- const waiting=pending.length?`<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item=>{
-  const summary=item.summary,uri='uri' in summary?summary.uri:undefined
-  const items=typeof uri==='string'?[uri]:'items' in summary&&Array.isArray(summary.items)?summary.items:[]
-  const details=items.filter((item):item is string=>typeof item==='string').map(text=>`<li>${escape(text)}</li>`).join('')
-  return `<li><a class="row-title" href="/agents/approvals/${encodeURIComponent(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(runtime,item.tool,uri))}</a>
-   <p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p>${details?`<ul data-approval-summary>${details}</ul>`:''}</li>`
- }).join('')}</ul></section>`:''
- const inventory=grants.length?`<ul class="stack">${grantRows(grants)}</ul>`:'<p class="muted">No installer grants for this workspace.</p>'
- return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Agents · HappyToHelp</title><style nonce="${nonce}">${pageStyle}</style><link rel="stylesheet" href="/rer-theme.css"></head>
-  <body><a class="skip" href="#main">Skip to content</a><header><a href="/app">HappyToHelp</a><nav aria-label="Main"><a href="/agents" aria-current="page">Agents</a></nav></header>
-  <main id="main"><div id="action-status" class="status" role="status" aria-live="polite" tabindex="-1"></div><h1>Agents</h1>${waiting}
-  <section aria-labelledby="grants-title"><h2 id="grants-title">Agent grants</h2>${inventory}</section><p class="meta" data-time-zone>Times are UTC.</p></main>
-  <script nonce="${nonce}">${pageScript}</script></body></html>`,{headers:{
-   'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-robots-tag':'noindex',
-   'content-security-policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
-  }})
+const uriOf=(item:Approval)=>'uri' in item.summary&&typeof item.summary.uri==='string'?item.summary.uri:undefined
+/** What the request is about, by name: "Refund times", or the address or id where it has no name. */
+function subject(item:Approval){
+ const summary=item.summary
+ if('uri' in summary)return uriOf(item)??''
+ if('target' in summary&&summary.target)return summary.target.name??summary.target.email??''
+ return ''
+}
+const details=(item:Approval)=>'items' in item.summary&&Array.isArray(item.summary.items)?item.summary.items.filter((text):text is string=>typeof text==='string'):[]
+const row=(rt:Runtime,item:Approval)=>`<li><a class="row-title" href="/agents/approvals/${encodeURIComponent(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt,item.tool,uriOf(item)))}</a>
+ ${subject(item)?`<p data-approval-subject>${escape(subject(item))}</p>`:''}<p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p></li>`
+export const waits=(count:number)=>count===1?'1 request waits for your answer':`${count} requests wait for your answer`
+
+/** /agents for an owner whose session does not decide: `held` needs the way in, `open` he can answer here. */
+export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],open:Approval[],grants:Grants){
+ const waiting=`<section aria-labelledby="approvals-title"><h2 id="approvals-title" data-waiting="${held.length}">${held.length?waits(held.length):open.length?'Everything else':'Nothing waits for your answer'}</h2>
+  ${wayIn(way,held.length?'answer':'change standing approvals or agent settings')}</section>
+  ${held.length?`<section aria-labelledby="approvals-title"><ul class="stack">${held.map(item=>row(rt,item)).join('')}</ul></section>`:''}`
+ const here=open.length?`<section aria-labelledby="open-title"><h2 id="open-title">Waiting for approval</h2><ul class="stack">${open.map(item=>row(rt,item)).join('')}</ul></section>`:''
+ const inventory=grants.length?`<section aria-labelledby="grants-title"><h2 id="grants-title">Agent grants</h2><ul class="stack">${grantRows(grants)}</ul></section>`:''
+ return shell('Agents',`<h1>Agents</h1>${held.length?waiting+here:here+waiting}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
+}
+
+/** One request on its own address, readable and without a yes or no. */
+export function ownerRequestPage(rt:Runtime,way:WayIn,item:Approval){
+ const name=actionName(rt,item.tool,uriOf(item)),items=details(item)
+ return shell(name,`<h1>${escape(name)}</h1><p class="lead">${escape(item.prepared_by.label)}</p>
+  <section aria-label="Sign in to answer"><p class="state" data-approval-state="pending"><strong>Waiting for your answer</strong> · expires ${time(item.expires_at)}</p>${wayIn(way,'answer')}</section>
+  <section aria-labelledby="request-title"><h2 id="request-title">What your agent asks</h2><div data-approval-summary>${subject(item)?`<p class="target">${escape(subject(item))}</p>`:''}
+  ${items.length?`<ul class="items">${items.map(text=>`<li>${escape(text)}</li>`).join('')}</ul>`:''}</div></section>
+  <p class="meta" data-time-zone>Times are UTC.</p><a href="/agents">Open Agents</a>`)
+}
+
+/** Any other address under /agents for that owner: a closed or unknown request, or a standing approval. */
+export const ownerElsewherePage=(way:WayIn,count:number)=>shell('Agents',`<h1>Agents</h1><section aria-label="Sign in">${wayIn(way,'open this page')}</section>
+ ${count?`<p><a href="/agents">${waits(count)}</a></p>`:''}`)
+
+/** Everybody else. It says nothing about what waits, or whether the address exists. */
+export function signedOutPage(visitor:Visitor,path:string){
+ const back='?returnTo='+encodeURIComponent(path),what=path.startsWith('/agents/approvals/')?'to see this request and answer it':'to see agent work'
+ if(visitor.kind==='owes')return shell('Agents',`<h1>Agents</h1><p>Finish signing in ${what}.</p>${button('/two-factor'+back,'Finish signing in')}`)
+ return shell('Agents',`<h1>Agents</h1><p>Sign in ${what}.</p><div class="actions">${visitor.mail?
+  button('/login/magic'+back,'Email me a sign-in link')+button('/login'+back,'Use your password',true):button('/login'+back,'Sign in')}</div>`)
 }

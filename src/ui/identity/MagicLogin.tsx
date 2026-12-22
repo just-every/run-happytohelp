@@ -38,6 +38,7 @@ export default function MagicLogin() {
    }
   } catch (failure: any) { setError(failure.message); setBusy(false); }
  };
+ const back=returnTo?'?returnTo='+encodeURIComponent(returnTo):'';
  return <IdentityFrame>
   <h1>{token ? 'Sign in to your workspace' : local ? 'Email sign-in' : available ? 'Email me a sign-in link' : 'Email sign-in'}</h1>
   <p className="id-lede">{token ? 'Press Sign in to use your one-time link. Links expire after 15 minutes.' : local ? 'You can’t receive sign-in emails here. Sign in with your password.' : available ? 'Enter the email address you use for your workspace.' : !options&&!failed ? 'Checking whether email sign-in is available…' : failed ? 'Email sign-in availability could not be checked. You can still use your password.' : 'Outbound email is off for this installation, so sign-in links are not sent. Use your password, or ask whoever runs this installation for a one-time sign-in link.'}</p>
@@ -47,6 +48,6 @@ export default function MagicLogin() {
    {!token && <Field key={hint} id="email" label="Email" type="email" autoComplete="email" defaultValue={hint} />}
    <SubmitButton busy={busy} ready={ready} busyLabel={token ? 'Signing in…' : 'Requesting link…'}>{token ? 'Sign in' : 'Email me a sign-in link'}</SubmitButton>
   </form>}
-  <div className="id-links"><a href="/login">Use your password</a>{token&&available && <a href="/login/magic">Request a new link</a>}</div>
+  <div className="id-links"><a href={'/login'+back}>Use your password</a>{token&&available && <a href={'/login/magic'+back}>Request a new link</a>}</div>
  </IdentityFrame>;
 }

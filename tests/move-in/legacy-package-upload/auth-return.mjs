@@ -12,11 +12,12 @@ export async function legacyMoveInAuthReturn(browser,{width=1440,inspect=async()
  let passed=false
  try{
   // Keep the existing relative-URL/origin/control-character refusals around the new entry.
-  for(const target of ['https://outside.example/app/move-in','//outside.example/app/move-in','/\\outside.example/app/move-in','/%5coutside.example/app/move-in','/app/move-in%0a','/app/move-in?x=%00','/app/move-in?x=%ZZ','/app/move-in/other','/app/other']){
+  for(const target of ['https://outside.example/app/move-in','//outside.example/app/move-in','/\\outside.example/app/move-in','/%5coutside.example/app/move-in','/app/move-in%0a','/app/move-in?x=%00','/app/move-in?x=%ZZ','/app/move-in/other','/app/other','/agents/api/approvals','/agents/approvals/one/two','//outside.example/agents']){
    assert.equal(loginDestination(target,runtime.origin),'/conversations')
    assert.equal(loginDestination(target,runtime.origin,true),'/projects/create')
   }
   assert.equal(loginDestination(continuation,runtime.origin),continuation)
+  for(const target of ['/agents','/agents/approvals/request-1','/agents/standing/yes-1'])assert.equal(loginDestination(target,runtime.origin),target)
   assert.equal(loginDestination(continuation,runtime.origin,true),continuation)
   const assertContinuation=actual=>{
    const target=new URL(actual,runtime.origin),expected=new URL(continuation,runtime.origin)

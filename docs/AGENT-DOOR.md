@@ -174,6 +174,14 @@ reply afresh.
   shows when it closes. It outlasts the agent’s bearer, so the owner can answer
   after the agent’s session has ended. Requests opened before 0.4.111 keep the
   time they were given.
+- Only a sign-in that proves the owner can answer: a link mailed to his address,
+  his password, a second factor or account recovery. In a session opened by the
+  first claim, `rer signin` or **Open HappyToHelp** in Business he sees each request
+  and one button that mails the link, which returns to that request. Whoever holds
+  the deployment can open such a session, so it never decides.
+  `GET /agents/api/approvals` then lists what waits with a `sign_in` object, whose
+  code is `owner_sign_in_required`. Other reads and answers keep their 401 and carry
+  the same object. Nobody else is told that anything waits.
 - Business can keep its copy of the request for the same 30 days. It reads the
   request with a signed pull to `/api/rer/native-approval-read` and the header
   `Rer-Native-Approval-Owner-Authority: v1`. The header is unsigned and grants

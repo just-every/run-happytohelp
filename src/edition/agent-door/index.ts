@@ -19,6 +19,7 @@ import {START_TOOL} from '../../platform/agent-message-tools'
 import {happyPeople,nativePerson} from './people.ts'
 import {happySettings} from './settings.ts'
 import {handleHostedManagement} from './hosted-management'
+import {presentAgents,sayWhatWaits} from './owner-door'
 import {happyTools,notTools} from './tools.ts'
 import {happyResources} from './resources.ts'
 import {localCredential,currentGrantScopes} from './local-credentials.ts'
@@ -28,7 +29,7 @@ import {ownerClaimStatus,sponsorNativeOwner} from './owner-claim-status'
 export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):AgentDoorOptions{
  const people=happyPeople(env)
  if(installerIdentity)people.person=id=>installerPerson(env,id)
- return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
+ return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
   requireLocalPolicy:true,receiverQualification:receiverDeployment(env),
   nativeApprovalRead:['happytohelp.conversations.update','happytohelp.conversations.reply','happytohelp.conversations.start','happytohelp.articles.publish'],
   effectAuthority:(business,installation)=>effectOwner(env,business,installation),
@@ -69,6 +70,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
   options.db=publicationReads(options.db)
  }
  const response=await createAgentDoor(options).handle(request)
+ if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  return history&&response?.ok?publicationHistory(env.DB,response):response
 }
 export async function handleAgentRequest(request:Request,env:Env){

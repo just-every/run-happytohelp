@@ -7,6 +7,7 @@ import { hashToken } from '../../platform/auth'
 import { serverSecret } from '../../platform/db'
 import { emailConfigured, sendEmail } from '../integrations/email'
 import {emailMode,emailOffMessage} from '../integrations/email-provider'
+import { rerMail } from '../integrations/rer-mail-contract'
 import { sessionCookie } from './session'
 import { ownerMailboxProofStatements, ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
 import { installationName } from './installation-name'
@@ -17,6 +18,7 @@ import { clientAddress } from '../../platform/rate-limits'
 
 export const magicLink = new Hono<AppEnv>()
 const lifetime = 15 * 60 * 1000
+const tooMany = 'Too many sign-in requests. Please try again in an hour.'
 const invalid = () => new HTTPException(400, { message: 'This sign-in link is invalid, expired or already used. Request a new link.' })
 
 /** Email links trust the installation origin, never the incoming Host or a return URL. */
@@ -28,13 +30,35 @@ export function linkOrigin(env: Env) {
   return url.origin
  } catch { return null }
 }
+/** How a sign-in mail leaves here. A managed installation without an active mailbox refuses every message, so none is offered. */
+export async function signinMailMode(env: Env): Promise<ReturnType<typeof emailMode>> {
+ if (!linkOrigin(env)) return 'unavailable'
+ if (ownerSigninAddress(env)) return 'remote'
+ const mode = emailMode(env)
+ return mode === 'remote' && rerMail(env) && !await env.DB.prepare("SELECT 1 FROM rer_mailboxes WHERE state='active' LIMIT 1").first() ? 'unavailable' : mode
+}
 function sameOrigin(request: Request) {
  if (request.headers.get('Origin') && request.headers.get('Origin') !== new URL(request.url).origin) throw new HTTPException(403, { message: 'Cross-origin sign-in denied' })
 }
 export async function magicLinkLimit(db: D1Database, identity: string, maximum: number) {
  const now = Date.now(), key = await hashToken(`magic:${identity}`)
  const row = await db.prepare(`INSERT INTO login_attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET failures=CASE WHEN window_start<=? THEN 1 ELSE failures+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING failures`).bind(key, now, now - 3600000, now - 3600000).first<{ failures: number }>()
- if (!row || row.failures > maximum) throw new HTTPException(429, { message: 'Too many sign-in requests. Please try again in an hour.', res: new Response(null, { status: 429, headers: { 'Retry-After': '3600' } }) })
+ if (!row || row.failures > maximum) throw new HTTPException(429, { message: tooMany, res: Response.json({ error: tooMany }, { status: 429, headers: { 'Retry-After': '3600' } }) })
+}
+/** Submits one sign-in link, through the owner-only sender where that is all the installation may send.
+ * Never replay an ambiguous submission. A refused send spends the link and is thrown; an uncertain one (timeout, 5xx,
+ * or a relay 2xx other than its 202 acceptance) may still arrive, so its link stays valid until used or expired. */
+export async function mailSigninLink(env: Env, hash: string, { to, projectId, subject, text }: { to: string; projectId?: string; subject: string; text: string }) {
+ const idempotencyKey = `magic-signin:${hash}`
+ try {
+  if (ownerSigninAddress(env)) await sendOwnerSignin(env, { to: to.trim().toLowerCase(), subject, text, idempotencyKey })
+  else await sendEmail(env, { to, subject, text, projectId, idempotencyKey })
+ } catch (error) {
+  const uncertain = error instanceof Error && error.message === 'relay_uncertain' || (await env.DB.prepare('SELECT state FROM email_deliveries WHERE id=?').bind(idempotencyKey).first<{ state: string }>())?.state === 'uncertain'
+  if (uncertain) return
+  await env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(), hash).run()
+  throw error
+ }
 }
 magicLink.post('/magic-link', async c => {
  sameOrigin(c.req.raw)
@@ -60,16 +84,9 @@ magicLink.post('/magic-link', async c => {
   const url = new URL('/login/magic', origin)
   url.searchParams.set('returnTo',loginDestination(body.returnTo,origin))
   url.hash = new URLSearchParams({ token }).toString()
-  try {
-   const message = { subject: `Sign in to ${await installationName(c.env)}`, text: `Open this link, then press Sign in within 15 minutes: ${url.href}\nIf you did not request this link, ignore this email.`, idempotencyKey: `magic-signin:${hash}` }
-   if (owner) await sendOwnerSignin(c.env, { ...message, to: member.email.trim().toLowerCase() })
-   else await sendEmail(c.env, { ...message, to: member.email, projectId: member.project_id || undefined })
-  } catch (error) {
-   // Never replay an ambiguous submission. A refused send spends the link; an uncertain one (timeout, 5xx, or a
-   // relay 2xx other than its 202 acceptance) may still arrive, so its link stays valid until used or expired.
-   const uncertain = error instanceof Error && error.message === 'relay_uncertain' || (await c.env.DB.prepare('SELECT state FROM email_deliveries WHERE id=?').bind(`magic-signin:${hash}`).first<{ state: string }>())?.state === 'uncertain'
-   if (!uncertain) await c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(), hash).run()
-  }
+  await mailSigninLink(c.env, hash, {
+   to: member.email, projectId: member.project_id || undefined, subject: `Sign in to ${await installationName(c.env)}`, text: `Open this link, then press Sign in within 15 minutes: ${url.href}\nIf you did not request this link, ignore this email.`,
+  }).catch(() => {})
  })())
  return c.json({ accepted: true, message: 'If this address has an account here, check your inbox for a sign-in link. You can also use your password.' }, 202)
 })

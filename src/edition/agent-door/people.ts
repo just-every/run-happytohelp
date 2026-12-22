@@ -1,4 +1,5 @@
 import {Hono} from 'hono'
+import {HTTPException} from 'hono/http-exception'
 import type {Actor,AppEnv,Env} from '../../platform/env'
 import {requireActor} from '../../platform/auth'
 import {memberAccess} from '../../modules/access/gate'
@@ -40,15 +41,21 @@ export function nativeProjectPerson(env:Env,id:string,allowBusinessOwner=true,sp
 export async function nativePerson(env:Env,id:string,allowBusinessOwner=true,sponsor?:ToolContext['ownerSponsorGuard']){
  return (await nativeProjectPerson(env,id,allowBusinessOwner,sponsor))?.person??null
 }
-/** Native cookies stay native cookies. Business JWT email is never passed here. */
-export async function nativeSession(env:Env,request:Request):Promise<Actor|null>{
- if(request.headers.has('Authorization'))return null
- let actor:Actor|null=null
+/** Native cookies stay native cookies. Business JWT email is never passed here.
+ * `owes` is the second step this browser has not finished, if that is all that is missing. */
+export async function nativeSessionState(env:Env,request:Request):Promise<{actor:Actor|null;owes:'verify'|'enrol'|null}>{
+ const state:{actor:Actor|null;owes:'verify'|'enrol'|null}={actor:null,owes:null}
+ if(request.headers.has('Authorization'))return state
  const router=new Hono<AppEnv>()
- router.all('*',async c=>{try{actor=await requireActor(c);return new Response(null,{status:204})}catch{return new Response(null,{status:401})}})
+ router.all('*',async c=>{
+  try{const actor=await requireActor(c);if(actor.role!=='contact')state.actor=actor}
+  catch(error){if(error instanceof HTTPException&&error.res)state.owes=(await error.res.clone().json().catch(()=>null) as {twoFactor?:'verify'|'enrol'}|null)?.twoFactor??null}
+  return new Response(null,{status:204})
+ })
  await router.fetch(request,env)
- return actor&&((actor as Actor).role!=='contact')?actor:null
+ return state
 }
+export const nativeSession=async(env:Env,request:Request)=>(await nativeSessionState(env,request)).actor
 
 function hostedOwnerAdmission(env:Env,request:Request){
  if(env.RER_DEMO==='1'||!claimedInstallation(env)||
@@ -77,6 +84,15 @@ export async function hostedManagementSession(env:Env,request:Request){
  if(actor?.role!=='owner')return null
  if(await projectPerson(env,actor.id,nativeCredential,[]))return null
  const linked=await projectPerson(env,actor.id,owner.sql,owner.params)
+ return linked?.projectId===actor.projectId&&linked.person.role==='owner'?linked:null
+}
+
+/** The linked owner in a session that shows control of the installation and not that it is the owner: the claim or
+ * `rer signin`. Whoever holds the deployment can open one, an agent included, so it reads what waits and never decides. */
+export async function unprovenOwner(env:Env,request:Request){
+ const actor=await nativeSession(env,request)
+ if(actor?.role!=='owner')return null
+ const linked=await projectPerson(env,actor.id,`m.role='owner' AND b.owner_user_id=u.id AND NOT (${nativeCredential})`,[])
  return linked?.projectId===actor.projectId&&linked.person.role==='owner'?linked:null
 }
 

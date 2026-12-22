@@ -25,7 +25,7 @@ export async function emailStepUpJourney(){
   const blocked=await call(exportPath);assert.equal(blocked.status,403);assert.equal(blocked.data.code,'step_up_required');assert.deepEqual(blocked.data.methods,['email_link']);assert.equal(blocked.data.accountId,w.users.owner)
   assert.equal((await call('/api/management/profile')).data.data.has_password,0)
   assert.equal((await call('/api/identity/password',{password})).status,403)
-  const request=await call('/api/identity/step-up/email',{email:'attacker@example.test',returnTo:`/projects/${w.projectId}/reports`});assert.equal(request.status,202);assert.deepEqual(request.data,{accepted:true})
+  const request=await call('/api/identity/step-up/email',{email:'attacker@example.test',returnTo:'/agents/approvals/request-1'});assert.equal(request.status,202);assert.deepEqual(request.data,{accepted:true})
   assert.deepEqual(mail[0].to,['owner-mailbox@example.test'],'the recipient comes from the account, never the request')
   assert.equal((await call(exportPath)).status,403,'requesting a link supplies no proof')
   assert.equal((await call('/api/identity/password',{password})).status,403,'a held session still cannot install its own password')
@@ -33,7 +33,8 @@ export async function emailStepUpJourney(){
   assert.equal((await app.first('SELECT count(*) n FROM credentials WHERE user_id=?',w.users.owner)).n,0)
   const url=new URL(mail[0].text.match(/https:\/\/\S+/)[0]),token=new URLSearchParams(url.hash.slice(1)).get('token')
   const stored=await app.first('SELECT * FROM magic_signins WHERE token_hash=?',sha(token));assert.equal(stored.user_id,w.users.owner);assert.equal(stored.email,'owner-mailbox@example.test');assert.ok(stored.expires_at>Date.now())
-  const consume=await call('/api/identity/magic-link/consume',{token});assert.equal(consume.status,200)
+  const returnTo=url.searchParams.get('returnTo');assert.equal(returnTo,'/agents/approvals/request-1','the link leads back to the agent request')
+  const consume=await call('/api/identity/magic-link/consume',{token,returnTo});assert.equal(consume.status,200);assert.equal(consume.data.destination,returnTo)
   const fresh=consume.headers.get('set-cookie').match(/h2h_session=([^;]+)/)[1]
   assert.equal((await call(exportPath,undefined,fresh)).status,200)
   assert.equal((await call(exportPath)).status,403,'mailbox proof refreshes only the fresh sign-in session')
@@ -44,7 +45,7 @@ export async function emailStepUpJourney(){
    assert.equal((await call('/api/identity/magic-link/consume',{token:value})).status,400,key)
   }
   const burst=await Promise.all(Array.from({length:12},()=>call('/api/identity/step-up/email',{})))
-  const accepted=burst.filter(r=>r.status===202).length,refused=burst.filter(r=>r.status===429).length
+  const accepted=burst.filter(r=>r.status===202).length,refused=burst.filter(r=>r.status===429&&r.data.error).length
   assert.ok(accepted>0&&refused>0);assert.equal(accepted+refused,burst.length)
   assert.equal(mail.length,1+accepted)
   assert.equal((await app.first("SELECT count(*) n FROM audit_events WHERE action='step_up.email_link_requested'")).n,1+accepted)

@@ -120,6 +120,8 @@ app.route('/api/delegation/v1',delegation)
 app.route('/api/delegation',nativeDelegation)
 app.route('/delegation',consent)
 // The Business harness uses /signin for a tool's ordinary sign-in link.
+// The agent pages' own header leads to /app.
+app.get('/app',c=>c.redirect('/conversations',302))
 app.get('/signin',c=>c.redirect('/login'+new URL(c.req.url).search,302))
 app.all('/auth/owner-signin',handleOwnerSignin)
 app.all('/auth/confirm',handleMemberSignin)

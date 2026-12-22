@@ -110,6 +110,11 @@ async function ownerOnlyMail(provider){
   const reset=await identity('/forgot-password',{email:owner})
   assert.equal(reset.status,503);assert.match(reset.data.error,/Outbound email is off for this installation/)
   assert.equal(sent.length,1)
+  // An owner already signed in without proof of their mailbox asks from inside; the same sender carries that link.
+  await app.sql('DELETE FROM login_attempts') // the hour's five links to this address were used above
+  const inside=await app.call('/api/identity/step-up/email',{token:workspace.tokens.owner,body:{returnTo:'/agents'}})
+  assert.equal(inside.status,202);assert.equal(sent.length,2)
+  assert.equal((await identity('/magic-link/consume',{token:linkToken(sent[1])})).status,200)
  }finally{await app.close()}
 }
 

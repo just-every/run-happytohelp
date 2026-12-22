@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import test from 'node:test'
 import {firstAskWaitJourney} from '../helpers/agent-door/first-ask-wait.mjs'
+import {unprovenOwnerJourney} from '../helpers/agent-door/owner-door.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 import {autonomousPolicy, policyEnvelope, seconds, signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -55,7 +56,7 @@ async function setup(t,effects=false){
   assert.ok(summary.items.includes(guide.body.content))
   assert.equal((await guide.page()).status,404)
   const answer=(action='approve',headers)=>person(path+'/'+action,{revision,summary_sha256},headers)
-  return {id,path,view,answer,standing}
+  return {id,path,view,answer,standing,summary}
  }
  const relay=async()=>{
   const {issuer,installationId,kid,privateKey}=context.signer,iat=seconds()
@@ -112,6 +113,7 @@ test('an exact first publication stands once, with native and public readback, e
  assert.equal((await person(opened.path+'/approve',{revision:1,summary_sha256:'wrong'})).status,409)
  assert.equal((await opened.answer('approve',{Origin:'https://wrong.example'})).status,401)
  assert.equal((await opened.answer('approve',{Cookie:''})).status,401)
+ await unprovenOwnerJourney({app,owner,person,opened,waiting:2})
  const page=await person('/agents/approvals/'+opened.id)
  assert.ok(page.data.includes(opened.standing.words))
  assert.ok(page.data.includes(first.body.content))

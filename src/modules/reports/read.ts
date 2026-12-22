@@ -4,6 +4,7 @@ import type {Env} from '../../platform/env'
 import {addDays,calendarBoundary,type ReportRange} from './calendar'
 import {conversationEvents} from './conversation-events'
 import {calendarDaySQL} from './read-calendar'
+import {reportTickets} from './tickets'
 export interface DailyReportRow{date:string;conversations:number;resolved:number;ai:number;rated:number;positive:number}
 export interface ReportRow{id:string;created_at:number;resolved_at:number|null;latest_resolved_at:number|null;first_reply_at:number|null;first_visitor_at:number|null;first_resolved_at:number|null;outcome:string|null;value:number|null;comment:string|null;rating_updated_at:number|null;resolution_id:string|null}
 /** All evidence is looked up from the date-indexed, message-bearing cohort. */
@@ -42,8 +43,8 @@ export async function ordinaryReportGuard(env:Env,projectId:string,userId:string
 }
 /** The operator and agent JSON reports share the same ticket selection. */
 export async function readConversationReport(env:Env,projectId:string,range:ReportRange,userId:string,now=Date.now()){
- const [report,events]=await Promise.all([readReport(env,projectId,range,userId),conversationEvents(env,projectId,range,userId,now)])
- return {...report,conversationEvents:events}
+ const [report,tickets,events]=await Promise.all([readReport(env,projectId,range,userId),reportTickets(env,projectId,range,userId),conversationEvents(env,projectId,range,userId,now)])
+ return {...report,...tickets,conversationEvents:events}
 }
 
 export async function readReport(env:Env,projectId:string,range:ReportRange,userId:string|null=null){

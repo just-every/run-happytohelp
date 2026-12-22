@@ -136,6 +136,18 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
   conditions:{all:[{field:'priority',op:'eq',value:'urgent'}]},actions:[{type:'notify',kind:'customer_update',message:noticeText}]}})
  await native(rules+'/'+rule.id+'/publish',{body:{}})
  const notices=()=>carrying(noticeText)
+ // A tag can set off a customer notice as well, so adding one asks too; his no leaves neither the tag nor a mail.
+ const tagText='We have filed your request.',{rule:tagRule}=await native(rules,{body:{kind:'event',name:'Tell the customer about a tag',event_kind:'changed',
+  conditions:{all:[{field:'tags',op:'exists'}]},actions:[{type:'notify',kind:'customer_update',message:tagText}]}})
+ await native(rules+'/'+tagRule.id+'/publish',{body:{}})
+ const tagged=await ticket('notice-tag'),{ticket_version}=(await call('happytohelp.conversations.read',{id:tagged.args.id})).result.ticket
+ const tagAsk=await ask('happytohelp.conversations.update',{id:tagged.args.id,version:ticket_version,add_tags:['Stock question'],idempotency_key:randomUUID()})
+ for(const words of ['Add tag: Stock question',tagText])assert.ok(tagAsk.view.summary.items.some(item=>item.includes(words)),JSON.stringify(tagAsk.view.summary))
+ assert.equal((await ownerPage(tagAsk.path+'/reject',{revision:tagAsk.view.revision,summary_sha256:tagAsk.view.summary_sha256})).data.approval.state,'rejected')
+ await settle()
+ assert.equal(carrying(tagText).length,0)
+ assert.deepEqual((await call('happytohelp.conversations.read',{id:tagged.args.id})).result.ticket.tags,[])
+ await native(rules+'/'+tagRule.id+'/pause',{body:{}})
  const urgent=async label=>{const t=await ticket(label);const row=(await call('happytohelp.conversations.read',{id:t.args.id})).result.ticket
   return {from:t.from,args:{id:t.args.id,version:row.ticket_version,priority:'urgent',idempotency_key:randomUUID()}}}
  const firstNotice=await urgent('notice-first')

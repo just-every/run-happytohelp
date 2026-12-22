@@ -1454,6 +1454,28 @@
               "high",
               "urgent"
             ]
+          },
+          "add_tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20,
+            "uniqueItems": true,
+            "description": "Tag names, such as the topic of the ticket. An existing name matches without regard to case; a new one is created. reports.read counts tickets by tag."
+          },
+          "remove_tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 20,
+            "uniqueItems": true,
+            "description": "Names of existing workspace tags."
           }
         },
         "required": [
@@ -2821,7 +2843,8 @@
         "type": "object",
         "properties": {
           "report": {
-            "type": "object"
+            "type": "object",
+            "description": "Tickets started from start up to, not including, end, in the workspace time zone. Durations are milliseconds. people counts requesters. topics has one row per ticket tag, at most 100, most tickets first; a ticket counts under each of its tags and topic null holds untagged tickets. open lists the oldest 100 of these tickets not Solved or Closed; use an earlier start for older ones. aiResolution counts only tickets no person was assigned to, and an agent reply assigns its sponsor."
           }
         },
         "required": [

@@ -4,10 +4,11 @@ import {evaluateConditions} from '../../modules/workflows/conditions'
 import {checkedRule,publishedRules,ruleTicket} from '../../modules/workflows/rule-model'
 import {customerNoticeKind} from '../../modules/workflows/notify-template'
 import {renderWorkflowNotice} from '../../modules/workflows/notify-plan'
+import {findTag} from '../../modules/tickets/tags'
 import {actorFor} from './read'
 import {CUSTOMER_KINDS,WORKFLOW_NOTICE} from './customer-kinds'
 
-type Change={subject?:unknown;priority?:unknown;status_id?:unknown;user_id?:unknown}
+type Change={subject?:unknown;priority?:unknown;add_tags?:unknown;remove_tags?:unknown;status_id?:unknown;user_id?:unknown}
 type Notice={rule:string;kind:string;words:string[]}
 
 /**
@@ -38,6 +39,10 @@ async function plan(env:Env,ctx:ToolContext,permission:'conversations.manage',ar
  const after={...ticket}
  if(typeof args.subject==='string')after.subject=args.subject
  if(typeof args.priority==='string')after.priority=args.priority
+ // A new name has no id yet, but it already makes a rule for any tag match.
+ const tags=async(names:unknown):Promise<string[]>=>Array.isArray(names)?Promise.all(names.map(async name=>(await findTag(env,actor.projectId,String(name)))?.id??'new:'+name)):[]
+ const [added,removed]=await Promise.all([tags(args.add_tags),tags(args.remove_tags)])
+ after.tags=[...new Set([...ticket.tags,...added])].filter(id=>!removed.includes(id))
  if(args.user_id!==undefined)after.assigned_to=args.user_id
  if(typeof args.status_id==='string'){
   const status=await env.DB.prepare('SELECT id,category FROM ticket_statuses WHERE project_id=? AND id=? AND active=1').bind(actor.projectId,args.status_id).first<{id:string;category:string}>()

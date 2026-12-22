@@ -31,7 +31,7 @@ no more than that far ahead of its own; the issuer mints a new one after that wi
 The current tools read tickets, customer context, knowledge, connector job
 status, native operations, reports, customer identities, routing rules,
 assistant configuration and email readiness. They can also save a persistent reply draft, update a ticket's
-subject or priority, assign a current teammate, add an internal note, send a
+subject, priority or tags, assign a current teammate, add an internal note, send a
 customer reply and publish a help-center draft. A manager can also prepare
 starter help for people to review: an unpublished help article and a saved reply,
 and edit either afterwards.
@@ -48,7 +48,17 @@ agent cannot read. Access that changes during a call refuses it with
 belongs to other arguments: start again without one. Transcript reads return
 the first 1,000 messages and up to 200 attributed operations; they do not promise
 a complete export of a longer history. Use the native export door for that job.
-`happytohelp.reports.read` takes calendar days in the workspace timezone. `end` is the
+Record what a ticket is about with `happytohelp.conversations.update` and
+`add_tags`, by name. A name the workspace already has matches without regard to case, and
+a new one is created, as on the dashboard. `remove_tags` takes one off. A published
+workflow that acts on a tag still runs, and a customer notice it would send waits for the
+owner's first yes like any other. Under policy catalogue 2 this tool still accepts only
+`priority`, so tags and subjects need catalogue 1 there.
+
+`happytohelp.reports.read` answers who wrote, what about and what is still open for one
+range in one call: `people`, `topics` (tickets, people and open tickets per tag) and
+`open`. See [Reports](reports.md#people-topics-and-open-tickets).
+The report takes calendar days in the workspace timezone. `end` is the
 first day left out; omit it for the one day in `start`. A range that is empty,
 reversed, too long or not a date returns `invalid_arguments` with a `reason`.
 Reports include the native calendar aggregates and customer feedback. Protected

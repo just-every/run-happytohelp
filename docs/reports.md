@@ -28,6 +28,16 @@ Each conversation contributes once. Reopened conversations leave both rate denom
 
 Conversations CSV contains the ID, creation timestamp, first-response duration, known first-resolution timestamp and duration, current open/resolved status, latest recorded outcome, rating and comment. An open conversation can retain an earlier cycle's history in the CSV, while remaining excluded from current resolution/rating rates. Summary CSV uses exactly the page's cohort, counts and percentile conventions and includes only its aggregate metrics and daily series. It contains no individual conversation records or comments, and its query count is independent of cohort size. Timestamps in CSV are UTC and durations are seconds. String cells with leading formula characters `=`, `+`, `-` or `@` (including after whitespace), or a leading tab or carriage return, receive a leading apostrophe and all cells are quoted.
 
+## People, topics and open tickets
+
+`happytohelp.reports.read` and the operator JSON report add three figures for the same cohort and ticket selection as the volume:
+
+- `people` counts distinct requesters. A person with three tickets counts once.
+- `topics` has one row per ticket tag with its `conversations`, `people` and `open` tickets, most tickets first, at most 100 rows. A ticket counts once under each of its tags, so rows can add up to more than the volume. The row with `topic` null holds the tickets without a tag.
+- `open` has the `count` of tickets that are not Solved or Closed and the oldest 100 of them with `id`, `subject`, `status`, `priority` and `created_at`. It covers tickets started in the range; choose an earlier start to include older ones. Tickets of an erased contact are left out.
+
+Durations in the JSON report (`median`, `p90`) are milliseconds; `created_at` is milliseconds since 1970 in UTC.
+
 ## Conversation events
 
 Call `happytohelp.reports.read` with `{"start":"2026-03-08","end":"2026-03-09"}` (or only `{"start":"2026-03-08"}` for that one day) and read `report.conversationEvents`. The operator equivalent is `GET /api/dashboard/projects/:projectId/reports?period=custom&start=2026-03-08&end=2026-03-09` under `conversationEvents`. Both require current report access and apply the caller’s ticket selection. A refused request returns no figures.

@@ -93,7 +93,18 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
   for(const [id,contact,group] of rows)await addWaiting(p,id+'-queue',contact,group)
   const foreignContact=(await app.ok('/api/management/projects/'+foreign.projectId+'/contacts',{token:foreign.tokens.owner,body:{name:'Synthetic other requester'}})).data
   await addWaiting(foreign.projectId,'foreign-queue',foreignContact.id,null)
+  // The report names topics, people and open tickets within the same ticket selection.
+  for(const [id] of rows.slice(0,2)){
+   const labelled=await call('happytohelp.conversations.update',{id:id+'-queue',version:(await call('happytohelp.conversations.read',{id:id+'-queue'})).result.ticket.ticket_version,add_tags:['Bank feed'],idempotency_key:id+'-label'})
+   assert.equal(labelled.outcome,'done',JSON.stringify(labelled))
+  }
   await scope(selected)
+  const waitingDay={start:'1970-01-01',end:'1970-01-02'},week=async()=>(await tool('reports.read',waitingDay)).result.report
+  const [scoped,all]=[await week(),(await call('happytohelp.reports.read',waitingDay)).result.report]
+  assert.deepEqual([scoped.volume,scoped.people,scoped.open.count,scoped.open.tickets.map(({id})=>id)],[2,2,2,[rows[0][0]+'-queue',rows[2][0]+'-queue']])
+  assert.deepEqual(scoped.topics,[{topic:'Bank feed',conversations:1,people:1,open:1},{topic:null,conversations:1,people:1,open:1}])
+  // One person wrote both tagged tickets.
+  assert.deepEqual([all.volume,all.people,all.topics[0]],[3,2,{topic:'Bank feed',conversations:2,people:1,open:2}])
   const list='conversations.list',read='conversations.read',exact=id=>({id,needs_reply_message_id:id+'-in'})
   const first=(await tool(list,filter)).result
   assert.deepEqual(first.conversations.map(c=>c.id),[rows[0][0]+'-queue'])

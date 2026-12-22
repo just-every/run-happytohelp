@@ -130,6 +130,15 @@ export async function agentDoorJourney(){
   const assigned=await call('happytohelp.conversations.assign',{id:conversation.id,version:updated.result.ticket.ticket_version,user_id:owner.userId,idempotency_key:randomUUID()})
   assert.equal(assigned.outcome,'done',JSON.stringify(assigned))
   assert.equal((await native(`/api/dashboard/projects/${project}/conversations/${conversation.id}/ticket`)).data.assigned_to,owner.userId)
+  // An agent records what a ticket is about.
+  const tag=(version,change)=>call('happytohelp.conversations.update',{id:conversation.id,version,...change,idempotency_key:randomUUID()})
+  const labelled=await tag(assigned.result.ticket.ticket_version,{add_tags:['Late parcel','Delivery']})
+  assert.deepEqual(labelled.result.ticket.tags.map(({name})=>name),['Delivery','Late parcel'],JSON.stringify(labelled))
+  assert.equal((await tag(ticket.ticket_version,{add_tags:['Never kept']})).code,'revision_conflict')
+  assert.equal((await tag(labelled.result.ticket.ticket_version,{remove_tags:['Never kept']})).code,'invalid_arguments')
+  const relabelled=await tag(labelled.result.ticket.ticket_version,{add_tags:['delivery'],remove_tags:['LATE PARCEL']})
+  assert.deepEqual(relabelled.result.ticket.tags.map(({name})=>name),['Delivery'])
+  assert.deepEqual((await native(`/api/dashboard/projects/${project}/tags`)).data.map(({name})=>name),['Delivery','Late parcel'])
   const pairing=(await native(`/api/projects/${project}/local-agents/pairings`,{body:{}})).data
   const device=(await native('/api/local-agents/pair',{body:{code:pairing.code,provider:'codex',name:'Unconnected investigation device',capabilities:[]}})).data
   const job=(await native(`/api/projects/${project}/conversations/${conversation.id}/delegations`,{body:{request_id:randomUUID(),device_id:device.device.id,mode:'investigate',instructions:'Investigate only; no repair or customer reply authority.'}})).data

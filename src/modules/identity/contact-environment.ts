@@ -25,5 +25,5 @@ export function contactEnvironment(request: Request, supplied: unknown) {
 export const retainedContactMetadata = [
  'provided_name', 'provided_email', 'provided_email_source', 'provided_email_set_by', 'provided_email_set_at', 'email_unproven', 'phone',
  'timezone', 'language', 'ip_address', 'country_code', 'user_agent', 'last_seen_at', 'widget_opened',
- 'do_not_write', 'is_blocked', 'blocked_at', 'is_deleted', 'deleted_at', 'is_erasing', 'is_erased', 'erased_at',
+ 'do_not_write', 'opt_outs', 'is_blocked', 'blocked_at', 'is_deleted', 'deleted_at', 'is_erasing', 'is_erased', 'erased_at',
 ]

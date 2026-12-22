@@ -2,6 +2,8 @@ import type {Env} from '../../platform/env'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {replyMailProblem,type ReplyMailProblem} from '../../modules/integrations/reply-readiness'
 import {notificationAddress,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {readDoNotWrite} from '../../modules/customers/do-not-write'
+import {humanTurn} from './requester'
 
 const draft='Save the answer with happytohelp.conversations.draft so a teammate can send it.'
 const refusal=(code:string,reason:string,detail:string,next:string)=>new ToolRefusal(code,detail,{reason,detail,next})
@@ -32,4 +34,18 @@ export async function requireMailedRequester(env:Env,projectId:string,conversati
  }
  const problem=await replyMailProblem(env,projectId,conversation,mailed.email)
  if(problem)throw refusal('reply_mail_unavailable',problem,...mailProblems[problem])
+}
+
+/** A person who asked not to be written to is answered, never written to anew. So an agent replies only on a ticket
+ * where they wait for an answer, or where they have written since they asked. A teammate decides for themselves. */
+export async function requireAsked(env:Env,projectId:string,conversationId:string,marked:readonly string[]){
+ const marks=(await Promise.all(marked.map(id=>readDoNotWrite(env,projectId,id)))).filter(mark=>!!mark)
+ // The day they told another tool, or the message here that says so. The earliest is the most lenient.
+ const asked=await Promise.all(marks.map(async mark=>mark.asked_at??(await env.DB.prepare('SELECT created_at FROM messages WHERE id=? AND project_id=?').bind(mark.message_id??'',projectId).first<{created_at:number}>())?.created_at??mark.at))
+ const theirs=await env.DB.prepare(`SELECT 1 FROM conversations c JOIN messages m ON m.conversation_id=c.id AND m.project_id=c.project_id
+  WHERE c.id=? AND c.project_id=? AND m.actor_role='contact' AND m.erased_at IS NULL AND ${humanTurn}
+  AND (m.created_at>=? OR m.revision>coalesce((SELECT max(sent.revision) FROM messages sent WHERE sent.conversation_id=c.id AND sent.project_id=c.project_id
+   AND sent.actor_role NOT IN ('contact','ai','system')),-1)) LIMIT 1`).bind(conversationId,projectId,Math.min(...asked)).first()
+ if(!theirs)throw refusal('recipient_unavailable','asked_not_to_be_written_to','This person asked not to be written to, and on this ticket they have written nothing since and wait for no answer.',
+  'Do not write to them. Answer when they write again. If the owner still wants them told, leave a note for the team with happytohelp.conversations.note.')
 }

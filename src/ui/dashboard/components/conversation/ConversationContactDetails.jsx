@@ -80,7 +80,7 @@ export default function ConversationContactDetails({ conversation, onEdit, onEma
                 value={ contact.is_online ? <span className="conversation-detail-field__online">Online</span> : <TimeAgo date={ contact.last_seen_at || new Date() } /> }
             />
             { contact.blocked_at && <ConversationDetailField className="conversation-detail-field--compact" icon="ban" label="Blocked" value={ <TimeAgo date={ contact.blocked_at } /> } /> }
-            { contact.do_not_write && <ConversationDetailField className="conversation-detail-field--compact" icon="ban" label="Asked not to be written to" value={ <TimeAgo date={ contact.do_not_write.at } /> } /> }
+            { contact.do_not_write && <ConversationDetailField className="conversation-detail-field--compact" icon="ban" label="Asked not to be written to" value={ <><TimeAgo date={ contact.do_not_write.at } />{ contact.do_not_write.tool && ` in ${ contact.do_not_write.tool }` }</> } /> }
         </div>
     </ConversationDetailSection><HubSpotContext projectId={conversation.project_id} contact={contact} conversationId={conversation.id}/></>;
 }

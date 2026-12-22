@@ -5,15 +5,23 @@ import {contactWritable} from '../../platform/contact-state'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {changeDoNotWrite,doNotWriteView,readDoNotWrite} from '../../modules/customers/do-not-write'
 import {heldBack,stillSent} from '../../modules/customers/do-not-write-words'
+import {otherTools} from '../../modules/customers/opt-outs/other-tools'
 import {actorFor} from './read'
 import {targetId} from './input'
+import {invalidArgument} from './refusals'
 
 const name='happytohelp.people.do_not_write'
 /** Shown to the owner and returned to the agent when a direct reply goes to a marked person. */
 export const markedNote='This person asked not to be written to. A direct reply still reaches them. Send one only to answer something they wrote.'
 const effect=(marked:boolean)=>marked?`${heldBack} ${stillSent}`:'No mark is set. Automatic mail and first messages can reach this person.'
-export const doNotWriteSchema={type:['object','null'],description:`Set when this person asked not to be written to: the message that says so and when it was marked. ${heldBack} ${stillSent} Null otherwise.`,
- properties:{message_id:targetId,conversation_id:targetId,at:{type:'integer',description:'Unix milliseconds.'}},required:['message_id','conversation_id','at'],additionalProperties:false}
+export const doNotWriteSchema={type:['object','null'],description:`Set when this person asked not to be written to: when it was marked, and the message that says so or, when they told another tool, source. ${heldBack} ${stillSent} Null otherwise: nobody set the mark, also when a message reads like such a wish.`,
+ properties:{message_id:targetId,conversation_id:targetId,at:{type:'integer',description:'Unix milliseconds.'},
+  source:{type:'object',description:'The tool they told, its own reference and the day they asked.',properties:{tool:{type:'string'},reference:{type:'string'},asked_at:{type:'string',format:'date-time'}},required:['tool','reference','asked_at'],additionalProperties:false}},required:['at'],additionalProperties:false}
+/** After a take-back: who still knows the wish. */
+const elsewhere=async(env:Env,projectId:string,contactId:string,marked:boolean)=>{
+ const tools=marked?[]:await otherTools(env,projectId,contactId)
+ return tools.length?{still_known_to:tools}:{}
+}
 
 async function subject(env:Env,ctx:ToolContext,args:Record<string,unknown>){
  if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
@@ -36,24 +44,24 @@ export function doNotWriteTool(env:Env):ToolDefinition{
     by:{type:'agent',id:actor.id},source:'api',guard,after:changed=>[agentOperation(env,authority,'contact',contact.id,changed)]})
    const operation=guard.operationId,uri=`happytohelp://projects/${actor.projectId}/operations/${operation}`
    ctx.emit('contact.changed',uri,{operation,id:contact.id})
-   return {result:{id:contact.id,do_not_write:doNotWriteView(mark),effect:effect(!!mark),operation},resources:[{uri,name:'Native operation'}]}
+   return {result:{id:contact.id,do_not_write:doNotWriteView(mark),effect:effect(!!mark),...await elsewhere(env,actor.projectId,contact.id,!!mark),operation},resources:[{uri,name:'Native operation'}]}
   }catch(error){
    if(!(error instanceof HTTPException))throw error
-   if(error.status===400)throw new ToolRefusal('invalid_arguments',undefined,{reason:error.message})
+   if(error.status===400)throw invalidArgument('message_id',error.message)
    throw new ToolRefusal(error.status===404?'not_found':'revision_conflict')
   }
  }
  return {name,scope:name,title:'Mark a person who asked not to be written to, or take the mark back',
-  description:`Set do_not_write true with message_id, the message in which this person asks not to be written to. Read that message and decide. Never set it from a word match or a guess. It covers every ticket and every contact with their address. ${heldBack} ${stillSent} Reply only to answer something they wrote. Set do_not_write false to take the mark back. id is the contact id from happytohelp.people.read or a ticket's requester_id.`,
+  description:`Set do_not_write true with message_id, the message in which this person asks not to be written to. Read that message and decide. Never set it from a word match or a guess. It covers every ticket and every contact with their address. ${heldBack} ${stillSent} Reply only to answer something they wrote. Set do_not_write false to take the mark back here; other tools keep what they know. A wish told to another tool comes in with happytohelp.opt_outs.bring instead. id is the contact id from happytohelp.people.read or a ticket's requester_id.`,
   readOnly:false,classes:['standard'],clauses:['IDENTITY-001','NOTIFY-001'],
   inputSchema:{type:'object',properties:{id:targetId,do_not_write:{type:'boolean'},message_id:{...targetId,description:'A message this person wrote. Required to set the mark.'}},required:['id','do_not_write'],additionalProperties:false},
-  outputSchema:{type:'object',properties:{id:targetId,do_not_write:doNotWriteSchema as any,effect:{type:'string',description:'What is held back and what is still sent.'},operation:targetId},required:['id','do_not_write','effect','operation'],additionalProperties:false},
+  outputSchema:{type:'object',properties:{id:targetId,do_not_write:doNotWriteSchema as any,effect:{type:'string',description:'What is held back and what is still sent.'},still_known_to:{type:'array',items:{type:'string'},description:'Other tools this person told the same. Taking the mark back here changed nothing there.'},operation:targetId},required:['id','do_not_write','effect','operation'],additionalProperties:false},
   async classify(args,ctx){await subject(env,ctx,args);return [{class:'standard',facts:{measure:1}}]},
   async summary(args,ctx){
-   const {contact}=await subject(env,ctx,args)
+   const {actor,contact}=await subject(env,ctx,args),tools=args.do_not_write?[]:await otherTools(env,actor.projectId,contact.id)
    return {target:{id:contact.id,name:contact.name?.trim()||'Customer'},items:args.do_not_write
     ?['Mark this person as not to be written to',heldBack,stillSent,`The message it rests on: ${args.message_id}`]
-    :['Take back the mark. Automatic mail and first messages can reach this person again']}
+    :['Take back the mark. Automatic mail and first messages can reach this person again',...(tools.length?[`They also asked this in: ${tools.join(', ')}. Nothing changes there`]:[])]}
   },
   run:execute,
   async committedResult(args,ctx){
@@ -62,7 +70,7 @@ export function doNotWriteTool(env:Env):ToolDefinition{
     .bind(ctx.operationId,actor.projectId,name,ctx.agent.id,actor.id,contact.id).first()
    if(!done)return null
    const mark=await readDoNotWrite(env,actor.projectId,contact.id)
-   return {id:contact.id,do_not_write:doNotWriteView(mark),effect:effect(!!mark),operation:ctx.operationId}
+   return {id:contact.id,do_not_write:doNotWriteView(mark),effect:effect(!!mark),...await elsewhere(env,actor.projectId,contact.id,!!mark),operation:ctx.operationId}
   },
   effectPolicy:{surfaces:[name],async prepare(args,ctx){
    const {actor,contact}=await subject(env,ctx,args)

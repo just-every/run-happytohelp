@@ -145,7 +145,8 @@ function TicketPanel({ conversation, record = null, workflows = null, isShown, r
                 if (!window.confirm(`Mark this person as not to be written to?\n\n${ heldBack }\n\n${ stillSent }\n\nTheir latest message:\n${ latest.content.slice(0, 300) }`)) return;
                 result = await Api.update(path, { message_id: latest.id });
             } else {
-                if (!window.confirm('Allow automatic mail and first messages to this person again?')) return;
+                const told = [ ...new Set((conversation.contact.opt_outs || []).filter(wish => wish.scope === 'everything').map(wish => wish.tool)) ];
+                if (!window.confirm(`Allow automatic mail and first messages to this person again?${ told.length ? `\n\nThey also asked this in ${ told.join(', ') }. Nothing changes there.` : '' }`)) return;
                 result = await Api.remove(path);
             }
             updateConversation(conversation.id, { contact: result.data });

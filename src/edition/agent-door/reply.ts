@@ -19,7 +19,7 @@ import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
 import {repeatedReply,replyAlreadySent} from './repeated-reply'
-import {channelRefusal,requireMailedRequester} from './reply-refusals'
+import {channelRefusal,requireAsked,requireMailedRequester} from './reply-refusals'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
 import {followUpAdmission,followUpInput,opensFollowUp} from './follow-up'
 
@@ -55,7 +55,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
 
  return {
   name:'conversations.reply',title:'Send a customer reply',
-  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. When a reply waits for a yes, it is sent by itself once it is approved: nothing more needs to be done. Sending the same words again before the customer writes returns the reply already sent. happytohelp.integrations.read says under replies what one yes covers. For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote. The result says that the mark is there, and so does the approval when the owner is asked.',
+  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. When a reply waits for a yes, it is sent by itself once it is approved: nothing more needs to be done. Sending the same words again before the customer writes returns the reply already sent. happytohelp.integrations.read says under replies what one yes covers. For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote: where they have written nothing since asking and wait for no answer, the reply is refused. The result says that the mark is there, and so does the approval when the owner is asked.',
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
   input:{id:{...targetId,description:'The ticket, as id in happytohelp.conversations.list.'},content:{type:'string',maxLength:100000,description:'The words the customer receives.'},revision:{type:'integer',minimum:0,description:'ticket.revision from happytohelp.conversations.read, read just before.'},
    last_message_id:{type:['string','null'],maxLength:200,description:'ticket.last_message_id from the same read.'},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...followUpInput,...tellsInput},
@@ -111,7 +111,8 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     ...readers.map(({channel,label,id})=>`${channel==='widget'?'Widget chat':'Customer portal'}: ${label} (${id})`),
     ...mailOnly.map(({id})=>`Email recipient: ${names.get(id)} (${id})`),
    ]
-   const marked=contacts.results.some(contact=>contact.do_not_write&&recipientIds.includes(contact.id))
+   const asked=contacts.results.filter(contact=>contact.do_not_write&&recipientIds.includes(contact.id)).map(contact=>contact.id),marked=asked.length>0
+   if(marked)await requireAsked(env,actor.projectId,conversation.id,[...new Set(asked)])
    return {
     state:{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,

@@ -98,6 +98,44 @@
       ]
     },
     {
+      "id": "bring-wishes-from-another-tool",
+      "tool": "happytohelp.opt_outs.bring",
+      "args": {
+        "wishes": [
+          {
+            "address": "asked-elsewhere@example.test",
+            "scope": "everything",
+            "asked_at": "2026-09-01T09:00:00Z",
+            "source": {
+              "tool": "synthetic-shop",
+              "reference": "wish-1"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-changed-wishes",
+      "tool": "happytohelp.opt_outs.changes",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "send-customer-reply",
       "tool": "happytohelp.conversations.reply",
       "args": {

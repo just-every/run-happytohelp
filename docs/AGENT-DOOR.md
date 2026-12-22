@@ -113,7 +113,7 @@ imports and installation retain their native credentials and authority.
 
   | Code | `reason` |
   | --- | --- |
-  | `recipient_unavailable` | `no_email_address`, `opted_out`, `address_not_allowed` |
+  | `recipient_unavailable` | `no_email_address`, `opted_out`, `address_not_allowed`, `asked_not_to_be_written_to` |
   | `reply_mail_unavailable` | `workspace_mail_off`, `mail_not_configured`, `mailbox_unavailable`, `replies_not_received`, `reply_route_unknown` |
   | `reply_channel_unsupported` | `channel_replies_itself`, `channel_unsupported` |
 
@@ -418,14 +418,103 @@ The mark covers every ticket and every contact with the person's address.
 - Held back: confirmations, solved and closed notices, surveys, workflow and
   problem notices, automatic AI answers by email, replies scheduled before the
   mark, and first messages.
-- Still sent: a direct reply by a teammate or an agent, automatic answers outside
+- Still sent: a direct reply by a teammate, an agent's reply on a ticket where they
+  wait for an answer or have written since they asked, automatic answers outside
   email such as in a chat they open, and account mail such as sign-in links.
 
-An email a marked person writes waits for the team. The mark does not stop
-`happytohelp.conversations.reply`, also under a standing yes, so an agent replies
-only to answer something they wrote. The tool's result says that the mark is there,
-and so does the approval when the owner is asked.
+An email a marked person writes waits for the team. `happytohelp.conversations.reply`
+answers what they wrote, also under a standing yes, and the tool's result says that the
+mark is there, as does the approval when the owner is asked. It is refused, with
+`asked_not_to_be_written_to`, on a ticket where they wait for no answer and have written
+nothing since they asked, so news or a fact is never a reason to start writing again.
 `happytohelp.conversations.read` and `happytohelp.people.read` show `do_not_write`.
+When it is null, nobody has set the mark. It does not say that nobody asked, so an
+agent that reads such a wish in a message still has to act on it.
+
+## Keep that wish the same in every tool
+
+A person who tells one tool "never write to me again" means the company. Two tools
+let an agent carry the wish between HappyToHelp and the company's other tools.
+
+**Out.** `happytohelp.opt_outs.changes` lists every mark set or taken back since
+your `cursor`, oldest first. Leave `cursor` out the first time, then keep the one in
+each answer. While `more` is true, read on. The same cursor reads the same changes
+again, and each change keeps its `id`, so nothing is missed or carried twice. If the
+place it names no longer exists, for example after a restore, the answer is
+`queue_restart_required`: start again without a cursor. It needs the
+`happytohelp.people.read` scope.
+
+Read it more often than the workspace clears its security log, where the changes are
+kept. After that, a first read still lists every mark that stands, but no longer the
+ones that were set and taken back before.
+
+It lists marks only. A wish in a ticket that nobody marked is not in it. HappyToHelp
+has no mark of its own for an unsubscribe a customer writes on a ticket: take that
+one straight to the tool that sends the newsletter, with the message id as reference.
+
+**In.** `happytohelp.opt_outs.bring` takes up to 100 `wishes` that people told
+another tool. The scope is the exact tool name, and the sponsor needs the permission
+to manage contacts. An existing grant does not include it. Each wish has its own
+answer in `outcome`:
+
+| Outcome | What happened |
+| --- | --- |
+| `held` | The person is now marked here. |
+| `already_held` | They were already marked. The wish is noted beside the mark. |
+| `noted` | A newsletter wish, kept as a note. It holds nothing back here. |
+| `known` | Brought before. Nothing changed. |
+| `taken_back_here` | Brought before, and the mark was taken back here since. It stays taken back. |
+| `not_here` | A newsletter wish of somebody nobody here knows. No contact was made for it. |
+| `erased` | The person was erased while the call ran. Their address is not stored again. |
+| `own` | It came from HappyToHelp. Nothing changed. |
+| `taken_back_elsewhere` | Another tool took its mark back. A mark here is only taken back here. |
+| `unreadable` | The address or date cannot be read, or the date is in the future. |
+
+A person nobody here knows is kept as a contact with only the address, so that a
+first message to them is held. Until they write here themselves, that address stays
+unproven and no first message goes to it, also after the mark is taken back.
+
+A list that names somebody who was erased here is refused as a whole, before
+anything is stored. The refusal gives their places in the list. Bring the others again
+without them, with a new `idempotency_key`.
+
+Taking a mark back here changes nothing in the other
+tool, and the answer names the tools that still know the wish in `still_known_to`.
+
+### The shape of a wish
+
+Both tools use one shape. Any other tool can offer or take the same.
+
+```json
+{
+  "address": "person@example.com",
+  "address_proven": false,
+  "scope": "everything",
+  "change": "set",
+  "asked_at": "2026-03-31T09:30:00.000Z",
+  "source": {"tool": "orbit", "reference": "that tool's own id"}
+}
+```
+
+- `scope` is `everything` for "never write to me again" and `newsletter` for "no
+  newsletters or promotion". The second is narrower. Never widen it: when you do not
+  know which one it was, it is `newsletter`. HappyToHelp sends no newsletters, so
+  that one holds nothing back here.
+- `source` names the tool the person told and that tool's own reference. Pass it on
+  unchanged. `source` and `scope` together say whether a wish is already known. It
+  also keeps a wish from travelling in a circle: a tool ignores one that names itself.
+- `asked_at` is when the person asked, not when it was carried. It is an ISO 8601 day,
+  or a time with its zone. A wish brought with the same `source` and a later
+  `asked_at` counts as asked again.
+- `change` is `set` or `taken_back`. Only a person or an agent working in a tool
+  takes back that tool's mark.
+- `address_proven` is `false` when nothing proves that the person owns the address.
+  Say so when you carry it on. HappyToHelp does not take it in: an address that
+  another tool names is unproven here until its owner writes or signs in.
+
+`happytohelp.opt_outs.changes` adds `id`, `changed_at`, `in_force`, `contact_id` and,
+for a wish written here, `conversation_id` and `message_id`. Leave them out when you
+bring a wish to another tool.
 
 ## Work a queue: who wrote, their other tickets, and who takes it
 
@@ -578,8 +667,9 @@ happens next, also as fields under `com.happytohelp/approval` in `_meta`. The wo
 follow the approval that was opened: the owner's first yes to replies covers later
 replies, while a company policy that asks each time covers one call. An approved reply
 is sent by itself. Calling again with the same words, before the customer writes again,
-returns the reply already sent with `already_sent` and sends nothing. A reply whose
-email failed or bounced is not a repeat and can be sent again.
+returns the reply already sent with `already_sent` and sends nothing. A repeat marks
+no fact as told: if it names `tells` that are still untold, `already_sent` says so. A
+reply whose email failed or bounced is not a repeat and can be sent again.
 
 A refusal for `invalid_arguments` names each argument, what is accepted and an example
 where the form is not obvious, in `reason` and `arguments`. It never repeats the value

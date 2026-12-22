@@ -1201,7 +1201,7 @@
                   "object",
                   "null"
                 ],
-                "description": "Set when this person asked not to be written to: the message that says so and when it was marked. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate or an agent, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise.",
+                "description": "Set when this person asked not to be written to: when it was marked, and the message that says so or, when they told another tool, source. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate, an agent’s reply on a ticket where they wait for an answer or have written since they asked, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise: nobody set the mark, also when a message reads like such a wish.",
                 "properties": {
                   "message_id": {
                     "type": "string",
@@ -1216,11 +1216,31 @@
                   "at": {
                     "type": "integer",
                     "description": "Unix milliseconds."
+                  },
+                  "source": {
+                    "type": "object",
+                    "description": "The tool they told, its own reference and the day they asked.",
+                    "properties": {
+                      "tool": {
+                        "type": "string"
+                      },
+                      "reference": {
+                        "type": "string"
+                      },
+                      "asked_at": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "tool",
+                      "reference",
+                      "asked_at"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
-                  "message_id",
-                  "conversation_id",
                   "at"
                 ],
                 "additionalProperties": false
@@ -3741,6 +3761,337 @@
       }
     },
     {
+      "name": "happytohelp.opt_outs.bring",
+      "scope": "happytohelp.opt_outs.bring",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IDENTITY-001",
+        "NOTIFY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "wishes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 320
+                },
+                "scope": {
+                  "enum": [
+                    "everything",
+                    "newsletter"
+                  ],
+                  "description": "everything: never write to me again. newsletter: no newsletters or promotion, which is narrower."
+                },
+                "asked_at": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "description": "When the person asked, as that tool recorded it: an ISO 8601 day, or a time with its zone."
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "tool": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9._-]{0,39}$",
+                      "description": "The tool they told, in lower case, such as mango. Always write it the same way."
+                    },
+                    "reference": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "pattern": "^[^@\\s]+$",
+                      "description": "That tool’s own id for this wish. Never an address."
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "reference"
+                  ],
+                  "additionalProperties": false
+                },
+                "change": {
+                  "enum": [
+                    "set",
+                    "taken_back"
+                  ],
+                  "description": "Leave it out, or pass it on from the other tool. taken_back changes nothing here."
+                }
+              },
+              "required": [
+                "address",
+                "scope",
+                "asked_at",
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "wishes"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "wishes": {
+            "type": "array",
+            "description": "One answer for each wish, in your order.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer"
+                },
+                "outcome": {
+                  "enum": [
+                    "held",
+                    "already_held",
+                    "noted",
+                    "known",
+                    "taken_back_here",
+                    "not_here",
+                    "erased",
+                    "own",
+                    "taken_back_elsewhere",
+                    "unreadable"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The contact here."
+                }
+              },
+              "required": [
+                "index",
+                "outcome"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "meaning": {
+            "type": "object",
+            "description": "Each outcome in this answer, in words.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "holds_back": {
+            "type": "object",
+            "description": "What each kind of wish in this answer holds back here.",
+            "properties": {
+              "everything": {
+                "type": "string"
+              },
+              "newsletter": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "still_sent": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "wishes",
+          "meaning",
+          "holds_back",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.opt_outs.changes",
+      "scope": "happytohelp.people.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "IDENTITY-001",
+        "NOTIFY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250,
+            "description": "The cursor of your last answer. On queue_restart_required leave it out and start again."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Stays the same on every read."
+                },
+                "change": {
+                  "enum": [
+                    "set",
+                    "taken_back"
+                  ]
+                },
+                "scope": {
+                  "enum": [
+                    "everything",
+                    "newsletter"
+                  ],
+                  "description": "everything: never write to me again. newsletter: no newsletters or promotion, which is narrower."
+                },
+                "address": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null when the person was erased here or never gave one."
+                },
+                "address_proven": {
+                  "type": "boolean",
+                  "description": "false: nothing here proves that this person owns the address. Somebody else may have typed or forged it. Say so when you carry it on."
+                },
+                "other_address": {
+                  "type": "string",
+                  "description": "A second address chosen for this person’s mail. The mark covers it too."
+                },
+                "asked_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "When the person said it."
+                },
+                "changed_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When it was set or taken back here."
+                },
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "tool": {
+                      "type": "string"
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "reference"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Where the wish was first told and that tool’s own reference. A take-back names the mark it took away. Null when that is no longer kept."
+                },
+                "in_force": {
+                  "type": "boolean",
+                  "description": "Whether this wish stands here now. A later change can have ended or renewed it."
+                },
+                "contact_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "conversation_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "message_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "id",
+                "change",
+                "scope",
+                "address",
+                "address_proven",
+                "asked_at",
+                "changed_at",
+                "source",
+                "in_force",
+                "contact_id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "holds_back": {
+            "type": "object",
+            "description": "What each kind of wish in this answer holds back here.",
+            "properties": {
+              "everything": {
+                "type": "string"
+              },
+              "newsletter": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "changes",
+          "more",
+          "cursor",
+          "holds_back"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.people.do_not_write",
       "scope": "happytohelp.people.do_not_write",
       "readOnly": false,
@@ -3788,7 +4139,7 @@
               "object",
               "null"
             ],
-            "description": "Set when this person asked not to be written to: the message that says so and when it was marked. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate or an agent, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise.",
+            "description": "Set when this person asked not to be written to: when it was marked, and the message that says so or, when they told another tool, source. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate, an agent’s reply on a ticket where they wait for an answer or have written since they asked, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise: nobody set the mark, also when a message reads like such a wish.",
             "properties": {
               "message_id": {
                 "type": "string",
@@ -3803,11 +4154,31 @@
               "at": {
                 "type": "integer",
                 "description": "Unix milliseconds."
+              },
+              "source": {
+                "type": "object",
+                "description": "The tool they told, its own reference and the day they asked.",
+                "properties": {
+                  "tool": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": "string"
+                  },
+                  "asked_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "tool",
+                  "reference",
+                  "asked_at"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
-              "message_id",
-              "conversation_id",
               "at"
             ],
             "additionalProperties": false
@@ -3815,6 +4186,13 @@
           "effect": {
             "type": "string",
             "description": "What is held back and what is still sent."
+          },
+          "still_known_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other tools this person told the same. Taking the mark back here changed nothing there."
           },
           "operation": {
             "type": "string",
@@ -3868,7 +4246,7 @@
                     "object",
                     "null"
                   ],
-                  "description": "Set when this person asked not to be written to: the message that says so and when it was marked. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate or an agent, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise.",
+                  "description": "Set when this person asked not to be written to: when it was marked, and the message that says so or, when they told another tool, source. Held back: confirmations, solved and closed notices, surveys, workflow and problem notices, automatic AI answers by email, replies scheduled before the mark, and first messages. Still sent: a direct reply by a teammate, an agent’s reply on a ticket where they wait for an answer or have written since they asked, automatic answers outside email such as in a chat they open, and account mail such as sign-in links. Null otherwise: nobody set the mark, also when a message reads like such a wish.",
                   "properties": {
                     "message_id": {
                       "type": "string",
@@ -3883,11 +4261,31 @@
                     "at": {
                       "type": "integer",
                       "description": "Unix milliseconds."
+                    },
+                    "source": {
+                      "type": "object",
+                      "description": "The tool they told, its own reference and the day they asked.",
+                      "properties": {
+                        "tool": {
+                          "type": "string"
+                        },
+                        "reference": {
+                          "type": "string"
+                        },
+                        "asked_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "tool",
+                        "reference",
+                        "asked_at"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
-                    "message_id",
-                    "conversation_id",
                     "at"
                   ],
                   "additionalProperties": false
@@ -5858,6 +6256,44 @@
         },
         "told": true
       },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "bring-wishes-from-another-tool",
+      "tool": "happytohelp.opt_outs.bring",
+      "args": {
+        "wishes": [
+          {
+            "address": "asked-elsewhere@example.test",
+            "scope": "everything",
+            "asked_at": "2026-09-01T09:00:00Z",
+            "source": {
+              "tool": "synthetic-shop",
+              "reference": "wish-1"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "read-changed-wishes",
+      "tool": "happytohelp.opt_outs.changes",
+      "args": {},
       "expect": [
         {
           "class": "standard",

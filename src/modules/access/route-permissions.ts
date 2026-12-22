@@ -223,6 +223,10 @@ for(const base of [P,D]){
  rules[`GET ${base}/crm/hubspot/contacts/:contactId`]='self'
  rules[`GET ${base}/conversations/:conversationId/crm`]='self'
  rules[`POST ${base}/conversations/:conversationId/crm/refresh`]='integrations.install'
+ // Facts from other tools follow the ticket they are shown beside.
+ rules[`GET ${base}/conversations/:conversationId/facts`]='self'
+ for(const path of ['contacts/:contactId/facts','facts/waiting'])rules[`GET ${base}/${path}`]='contacts.manage'
+ for(const method of ['PATCH','DELETE'])rules[`${method} ${base}/facts/:factId`]='contacts.manage'
 }
 
 const prefixes=['/api/v1/','/api/management/admin/']

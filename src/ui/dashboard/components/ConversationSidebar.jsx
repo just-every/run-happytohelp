@@ -20,6 +20,7 @@ import ConversationEnvironmentDetails from './conversation/ConversationEnvironme
 import ResolutionSummary from './conversation/ResolutionSummary';
 import ConversationActions from './conversation-actions/ConversationActions';
 import EscalationsPanel from './escalations/EscalationsPanel';
+import CustomerFacts from '../../native/facts/CustomerFacts';
 import HandleTimer from './tickets/HandleTimer';
 import useHandleTimer, { handleDuration } from './tickets/useHandleTimer';
 import ProblemPanel from './tickets/ProblemPanel';
@@ -168,6 +169,7 @@ function TicketPanel({ conversation, record = null, workflows = null, isShown, r
 
     return <div className="conversation-details">
         <TicketSummary conversation={ conversation } record={ record } workflows={ workflows } escalationUpdates={ escalationUpdates } onOpenSection={ openSection } />
+        { !isNoRequester(conversation.contact) && <CustomerFacts key={ conversation.id } projectId={ conversation.project_id } contactId={ conversation.contact_id } conversationId={ conversation.id } refreshKey={ liveKey } /> }
         <div className="ticket-sections">
             { section('trace', 'Execution trace', <ProductionTrace conversation={ conversation } active={ Boolean(isShown) && open.has('trace') } />) }
             { conversation.channel==='phone' && section('voice', 'Telephone calls', <VoicePanel key={conversation.id} conversation={conversation}/>) }

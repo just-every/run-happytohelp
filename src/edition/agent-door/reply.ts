@@ -13,6 +13,9 @@ import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
 import {markedNote} from './do-not-write'
+import {tellStatements} from '../../modules/customers/facts/write'
+import {tellsInput} from './facts-shape'
+import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
 import {repeatedReply,replyAlreadySent} from './repeated-reply'
@@ -39,6 +42,7 @@ interface ReplyPreparation {
  subjectDigest:string
  readers:ReplyReader[]
  followUp:boolean
+ told:ToldFact[]
 }
 
 export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
@@ -54,7 +58,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
   description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. When a reply waits for a yes, it is sent by itself once it is approved: nothing more needs to be done. Sending the same words again before the customer writes returns the reply already sent. happytohelp.integrations.read says under replies what one yes covers. For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote. The result says that the mark is there, and so does the approval when the owner is asked.',
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
   input:{id:{...targetId,description:'The ticket, as id in happytohelp.conversations.list.'},content:{type:'string',maxLength:100000,description:'The words the customer receives.'},revision:{type:'integer',minimum:0,description:'ticket.revision from happytohelp.conversations.read, read just before.'},
-   last_message_id:{type:['string','null'],maxLength:200,description:'ticket.last_message_id from the same read.'},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...followUpInput},
+   last_message_id:{type:['string','null'],maxLength:200,description:'ticket.last_message_id from the same read.'},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...followUpInput,...tellsInput},
   required:['id','content','revision','last_message_id'],
   output:{message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},do_not_write:{type:'string',description:'Present when a recipient asked not to be written to.'},already_sent:{type:'string',description:'Present when these words had already gone out, so nothing was sent again. The message is that earlier reply.'},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
    requester_rule:{type:'string'},accepted_copies:{type:'integer'},primary:{
@@ -88,9 +92,11 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    const recipientDigest=await notificationRecipientDigest(conversation.channel,recipients)
    // Only the same words to the same people are a repeat. A changed requester makes them a new reply.
    if(sent){
-    if(sent.recipientDigest===recipientDigest)throw await replyAlreadySent(env,actor,sent)
+    if(sent.recipientDigest===recipientDigest)throw await replyAlreadySent(env,actor,sent,args.tells)
     if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
    }
+   // After the repeat check: a reply already sent is answered as that, whatever happened to its facts since.
+   const told=await factsToTell(env,actor.projectId,args.tells,[conversation.contact_id])
    const fromTool=apiRequestChannel(conversation.channel)
    if(fromTool)await requireMailedRequester(env,actor.projectId,conversation,contacts.results,recipients)
    const readers=readerRows.results
@@ -107,13 +113,14 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    ]
    const marked=contacts.results.some(contact=>contact.do_not_write&&recipientIds.includes(contact.id))
    return {
-    state:{conversation,marked,recipientDigest,recipientIds,readers,followUp,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    state:{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
      items:[fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
       ...followUp?['Opens a new follow-up ticket. The closed ticket stays closed.']:[],...audience,...(marked?[markedNote]:[]),
       ...(typed.results.length?['The requester’s address was typed into that tool and has not been confirmed. It may belong to somebody else.']:[]),
+      ...told.map(fact=>fact.words),
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },
@@ -123,7 +130,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:conversation.revision,
     lastMessage:conversation.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
   },
-  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,subjectDigest}){
+  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    const audience=replyReadersGuard(readers,followUp)
    const result=await sendConversationMessage(env,actor,conversation,{
@@ -136,7 +143,7 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
     [messageCommit]:(messageId,ticketId)=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',ticketId,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
-     {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest})],
+     {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest}),...tellStatements(env,actor.projectId,told,messageId)],
    })
    if(!result.accepted)throw new ToolRefusal(result.reason==='conversation_changed'?'revision_conflict':result.reason??'admission_denied')
    const {id,revision,conversation_id}=result.message

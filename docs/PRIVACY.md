@@ -79,6 +79,18 @@ widget activity are stored only once the contact's consent is recorded in
 | Widget activity | `context_actions` | The same consent rule applies, and the bot must also be enabled for the contact. Once a context model has analysed the activity, it is summarised and the raw records are deleted. |
 | Evidence, profiles, insights, activity summaries and context jobs | The `context_*` tables | Built by the context model from the messages and activity above. |
 
+### Facts from other tools
+
+| What | Stored in | When it is collected |
+| --- | --- | --- |
+| What another tool said about a customer, such as a payment, a parcel or a booking: the text, amount, dates, the tool's name, its reference and link, the address it gave, and when the customer was told | `context_tracked_events` (`CUSTOMER_FACT`) | An agent or another tool records it through the agent door. |
+
+A fact can name the address of somebody who is not a contact yet. It then waits under
+**Contacts**, in **Facts waiting for a customer**, where a teammate who may edit
+contacts can remove it. To answer an access request, they can read the facts about one
+contact, and those waiting under its address, with
+`GET /api/management/projects/{projectId}/contacts/{contactId}/facts`.
+
 ### AI, email and delegated work
 
 | What | Stored in | When it is collected |
@@ -205,6 +217,8 @@ Erasure works only inside the contact's own workspace. It removes:
   conversations
 - page visits, widget activity, evidence, profiles, insights, summaries, context
   jobs and their provider logs
+- facts from other tools about it, also those still waiting under its address. A
+  hashed reference is kept, so the same fact sent again does not bring them back.
 - internal notes on its conversations, and its participant and read records
 - for its conversations: AI instructions, the operator drafts and assist
   instructions sent with them, generated text and provider event logs. Token usage,

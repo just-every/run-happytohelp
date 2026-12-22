@@ -1,0 +1,29 @@
+/* What other tools said about a customer: a card beside the ticket, and on the Contacts pages. */
+.customer-facts { min-width: 0; padding: 14px 16px; border: 1px solid var(--rule-strong); border-radius: 12px; background: var(--surface); color: var(--ink); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.customer-facts p { margin: 0; }
+.customer-facts .customer-facts__title { margin: 0 0 6px; color: var(--ink-soft); font-size: 14.5px; font-weight: 500; letter-spacing: .06em; line-height: 1.4; text-transform: uppercase; }
+.customer-facts__list, .customer-facts__people { margin: 0; padding: 0; list-style: none; }
+.customer-facts .customer-fact { padding: 10px 0; border-top: 1px solid var(--rule); }
+.customer-facts__title + .customer-facts__list > .customer-fact:first-child { padding-top: 4px; border-top: 0; }
+.customer-fact__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.customer-fact__head strong, .customer-fact__meta strong { font-weight: 500; }
+.customer-fact__amount { font-variant-numeric: tabular-nums; }
+.customer-fact__meta, .customer-fact__state { color: var(--ink-soft); font-size: 14.5px; }
+.customer-fact__meta a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.customer-fact__meta strong, .customer-fact__state.is-new { color: var(--ink); }
+.customer-fact__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.customer-facts .customer-fact__actions .btn-link { min-height: 32px; padding: 0; color: var(--ink-soft); font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
+.customer-facts .customer-fact__actions .btn-link:hover { color: var(--ink); }
+body.conversation-workspace #chat .conversation-details .customer-fact__actions .btn-link { padding: 0; }
+.customer-facts__waiting { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--rule-strong); }
+.customer-facts__waiting h4 { margin: 0 0 2px; font-size: 15px; font-weight: 500; }
+.customer-facts__waiting > p { margin-bottom: 6px; color: var(--ink-soft); font-size: 14.5px; }
+.customer-facts__choose { flex: 1 1 100%; padding: 6px 0; }
+.customer-facts__people { display: grid; gap: 6px; margin-top: 8px; }
+.customer-facts__people .btn { max-width: 100%; white-space: normal; text-align: left; }
+.customer-facts--waiting { margin-bottom: 16px; }
+.customer-facts--waiting > summary { min-height: 32px; font-weight: 500; cursor: pointer; }
+.contact-profile .customer-facts { margin-bottom: 24px; }
+@media (max-width: 767.98px) {
+    .customer-facts .customer-fact__actions .btn-link, .customer-facts--waiting > summary { min-height: 44px; }
+}

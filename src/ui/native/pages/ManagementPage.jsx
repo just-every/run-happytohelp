@@ -10,6 +10,7 @@ import ManagementEditor from './ManagementEditor';
 import {InvitationCreated,InvitationNotice} from './InvitationActions';
 import ContactDetails from './ContactDetails';
 import ContactErasure,{ContactErased} from './ContactErasure';
+import WaitingFacts from '../facts/WaitingFacts';
 import AssistantsPage from './AssistantsPage';
 import MacrosPage from './macros/MacrosPage';
 import {useConfirmation} from './ConfirmDialog';
@@ -91,6 +92,7 @@ function ResourcePage({projectId,section,recordId}) {
   });
  };
  return <><Feedback {...{error,saved}}/>{invitation&&<InvitationCreated invitation={invitation}/>}<InvitationNotice notice={notice}/>
+  {!recordId&&section==='contacts'&&<WaitingFacts projectId={projectId}/>}
   {!recordId&&<ManagementLists {...{section,items,base,projectId,emailConfigured,pagination}} busy={listBusy} query={paged?listQuery:null} onQuery={setListQuery} onMove={move} onChanged={load} onNotice={setNotice} onError={setError}/>} {recordId&&!draft&&!error&&<p>Loading…</p>}
   {draft&&section==='contacts'&&draft.is_erased&&<div className="workspace-settings">{pendingErasure&&erasure}<ContactErased projectId={projectId} contact={draft}/></div>}
   {draft&&!(section==='contacts'&&draft.is_erased)&&<div className="workspace-settings">{pendingErasure&&erasure}{section==='contacts'&&draft.id&&<ContactDetails projectId={projectId} contact={draft}/>}

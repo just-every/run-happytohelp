@@ -13,6 +13,9 @@ import {assertPublicReplyPlaceholders} from '../../modules/macros'
 import {reserveOutboundTicket} from '../../modules/management/outbound-ticket-store'
 import {START_ONCE} from './customer-kinds'
 import type {ExternalAction} from './external-tools'
+import {tellStatements} from '../../modules/customers/facts/write'
+import {tellsInput} from './facts-shape'
+import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
 import {skip,skippedSchema,startAudience,type Recipient,type Skipped} from './start-people'
@@ -25,6 +28,7 @@ interface Preparation {
  subject:string
  mailbox:{id:string;address:string}|null
  digest:string
+ told:ToldFact[]
 }
 interface Started {person:string;id:string;conversation_id:string;message_id:string}
 
@@ -42,7 +46,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown. The exception is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. Repeating the call with the same idempotency key never sends twice.`,
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','NOTIFY-001'],once:START_ONCE,
   input:{people:{type:'array',items:{type:'string',minLength:1,maxLength:320},minItems:1,maxItems:maxPeople,uniqueItems:true,description:'Contact ids from happytohelp.people.read, or the email addresses of people already here.'},
-   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another.'}},
+   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another.'},...tellsInput},
   required:['people','subject','content'],
   output:{started:{type:'array',items:{type:'object',properties:{person:{type:'string'},id:targetId,conversation_id:targetId,message_id:targetId},required:['person','id','conversation_id','message_id'],additionalProperties:false}},
    skipped:skippedSchema,delivery:{type:'string'}},
@@ -60,6 +64,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    if(!emailConfigured(env)||settings?.is_enabled===0)throw new ToolRefusal('email_off',undefined,{reason:'Outgoing email is off for this workspace'})
    const {recipients,skipped}=await startAudience(env,actor,args.people as string[])
    if(!recipients.length)throw new ToolRefusal('recipient_unavailable',undefined,{skipped})
+   const told=await factsToTell(env,actor.projectId,args.tells,[...recipients,...skipped].flatMap(person=>person.id??[]))
    const mailbox=await sendingMailbox(actor)
    const names=new Map<string,string>()
    if(skipped.some(person=>person.id)){
@@ -68,14 +73,14 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    }
    const [first]=recipients
    return {
-    state:{recipients,skipped,subject,mailbox,digest:await hashToken(JSON.stringify([recipients.map(({id,email})=>[id,email]),skipped.map(({person,reason})=>[person,reason])]))},
+    state:{recipients,skipped,subject,mailbox,told,digest:await hashToken(JSON.stringify([recipients.map(({id,email})=>[id,email]),skipped.map(({person,reason})=>[person,reason])]))},
     counterparty:'known',measure:recipients.length,content:[subject,content],
     summary:{...(recipients.length===1?{target:{id:first.id,name:first.name}}:{}),
      recipients:recipients.map(person=>person.email),
      items:[recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
       ...recipients.map(({id,name})=>`Email recipient: ${name} (${id})`),
       ...skipped.map(({person,id,detail})=>`Left out. ${detail} ${id?`${names.get(id)} (${id})`:person}`),
-      ...(mailbox?[`Sent from ${mailbox.address}`]:[]),`Subject: ${subject}`,content]},
+      ...(mailbox?[`Sent from ${mailbox.address}`]:[]),`Subject: ${subject}`,...told.filter(fact=>recipients.some(({id})=>id===fact.customer)).map(fact=>fact.words),content]},
    }
   },
   delivery(actor,{recipients,mailbox,digest}){
@@ -110,7 +115,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
 
  /** The path a teammate's New ticket takes: reserve the ticket, then admit its first message. Both
   * identities come from this call, so repeating it finds the same ticket and message. */
- async function startOne(actor:Actor,person:Recipient,content:string,shared:NativeAgentAuthority,{subject,mailbox}:Preparation,first:boolean):Promise<{started:Started;job:Job|null}>{
+ async function startOne(actor:Actor,person:Recipient,content:string,shared:NativeAgentAuthority,{subject,mailbox,told}:Preparation,first:boolean):Promise<{started:Started;job:Job|null}>{
   const capability=shared[nativeAgentAuthority],{ctx}=capability
   // The first receipt carries the call's own operation. operations.read finds the others from it.
   const operationId=first?capability.operationId:crypto.randomUUID()
@@ -125,7 +130,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
    [messageCommit]:messageId=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',conversationId,
     {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
-    {message_id:messageId,notification_recipient_digest:digest,notification_recipient_ids:[person.id],notification_subject_digest:subjectDigest})]})
+    {message_id:messageId,notification_recipient_digest:digest,notification_recipient_ids:[person.id],notification_subject_digest:subjectDigest}),...tellStatements(env,actor.projectId,told.filter(fact=>fact.customer===person.id),messageId)]})
   if(!result.accepted)throw new ToolRefusal(result.reason??'admission_denied')
   const id=String(result.message.id)
   const outbox=await env.DB.prepare('SELECT id FROM conversation_outbox WHERE project_id=? AND conversation_id=? AND message_id=? AND delivered_at IS NULL').bind(actor.projectId,conversationId,id).first<{id:number}>()

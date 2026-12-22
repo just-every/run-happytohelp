@@ -24,6 +24,80 @@
       ]
     },
     {
+      "id": "facts-record",
+      "tool": "happytohelp.facts.record",
+      "args": {
+        "facts": [
+          {
+            "kind": "payment",
+            "text": "Synthetic payment for record 321-54-6789 received.",
+            "amount": "49.00",
+            "currency": "EUR",
+            "happened_at": "2026-03-31T10:00:00Z",
+            "source": "Synthetic shop",
+            "reference": "synthetic-payment-1",
+            "customer": {
+              "$fixture": "external",
+              "pointer": "/person_id"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "facts-list",
+      "tool": "happytohelp.facts.list",
+      "args": {
+        "show": "all",
+        "customer": {
+          "$fixture": "external",
+          "pointer": "/person_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "facts-told",
+      "tool": "happytohelp.facts.update",
+      "args": {
+        "fact_id": {
+          "$from": "facts-record",
+          "pointer": "/facts/0/fact_id"
+        },
+        "told": true
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "send-customer-reply",
       "tool": "happytohelp.conversations.reply",
       "args": {

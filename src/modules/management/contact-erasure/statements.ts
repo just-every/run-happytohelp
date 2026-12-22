@@ -18,6 +18,7 @@ import type {Env} from '../../../platform/env'
 import {erasureInboundEvidenceStatements} from './inbound-evidence'
 import {attempts,contextJobs,contextTables,conversations,generations,localJobs,messages,projectConversations,staged,subject,trackedTables} from './scope'
 import {contactDoorErasure} from '../../../edition/agent-door/erasure'
+import {factErasureStatements} from '../../customers/facts/erasure'
 
 export interface ErasureRequest {projectId: string; contactId: string; actorId: string; now: number; emails: string[];csvIdentities?:string[]}
 
@@ -109,6 +110,7 @@ export async function erasureStatements(env: Env, request: ErasureRequest) {
     ...ticketErasureStatements(env,projectId,contactId),
     ...emailErasureStatements(env,projectId,contactId,request.emails),
     ...eraseFormStatements(env,projectId,contactId),
+    ...factErasureStatements(env,projectId,contactId,request.emails),
     ...customerErasureStatements(env,projectId,contactId),
     ...csvCustomerErasureStatements(env,projectId,contactId,request.csvIdentities??request.emails),
     ...portalErasureStatements(env,projectId,contactId,request.emails),

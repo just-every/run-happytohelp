@@ -16,7 +16,7 @@ import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.
 import {isAgentPath,ownerSponsorPath} from './path'
 import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
-import {START_TOOL} from '../../platform/agent-message-tools'
+import {namesPersonBeingErased} from './named-people'
 import {happyPeople,nativePerson} from './people.ts'
 import {happySettings} from './settings.ts'
 import {handleHostedManagement} from './hosted-management'
@@ -42,9 +42,7 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
    person:(id,guard)=>nativePerson(env,id,false,guard),
   }}),
   erasure:{secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),async fenced(name,args){
-   if(name===START_TOOL&&Array.isArray(args.people)&&await env.DB.prepare(`SELECT 1 FROM h2h_business_project link JOIN json_each(?) person
-    JOIN contacts contact ON contact.project_id=link.project_id AND (contact.id=person.value OR lower(contact.email)=lower(person.value))
-    WHERE json_extract(contact.metadata_json,'$.is_erasing')=1`).bind(JSON.stringify(args.people)).first())return true
+   if(await namesPersonBeingErased(env,name,args))return true
    if(typeof args.id!=='string')return false
    return !!await env.DB.prepare("SELECT 1 FROM contacts contact JOIN conversations ticket ON ticket.project_id=contact.project_id AND ticket.contact_id=contact.id JOIN h2h_business_project link ON link.project_id=ticket.project_id WHERE ticket.id=? AND json_extract(contact.metadata_json,'$.is_erasing')=1").bind(args.id).first()
   }},

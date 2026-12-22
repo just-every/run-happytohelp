@@ -1,6 +1,7 @@
 import type {Actor,Env} from '../../platform/env'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {mailNotSentSql} from '../../modules/integrations/message-mail-status'
+import {untoldAmong} from './facts-told'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {committedReplyMailStatus} from './reply-mail-status'
 import {humanTurn} from './requester'
@@ -24,8 +25,11 @@ export async function repeatedReply(env:Env,actor:Actor,conversationId:string,co
 }
 
 /** Raised before any policy decision, so a repeat asks nobody and sends nothing. plain-answers returns it as the sent reply. */
-export async function replyAlreadySent(env:Env,actor:Actor,sent:SentReply){
+export async function replyAlreadySent(env:Env,actor:Actor,sent:SentReply,tells:unknown){
+ // Nothing is sent, so nothing is marked. Say so when a fact named here is still news.
+ const untold=await untoldAmong(env,actor.projectId,tells)
+ const facts=untold?` ${untold===1?'One fact':`${untold} facts`} named in tells ${untold===1?'is':'are'} still marked as not told: this call marked nothing. If that reply already said it, use happytohelp.facts.update with told true. If not, send other words with tells.`:''
  return new ToolRefusal('reply_already_sent',undefined,{message:{id:sent.id,conversation_id:sent.conversation_id,revision:sent.revision,effects:'processed',
-  already_sent:'These words already went to the customer in this reply, and the customer has not written since. Nothing was sent again and nothing more needs to be done. To say something more, use other words.',
+  already_sent:'These words already went to the customer in this reply, and the customer has not written since. Nothing was sent again and nothing more needs to be done. To say something more, use other words.'+facts,
   email_status:await committedReplyMailStatus(env,actor.projectId,sent.id)},operation:sent.operation})
 }

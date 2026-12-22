@@ -1439,6 +1439,12 @@
             "maxItems": 20,
             "uniqueItems": true
           },
+          "ask_owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Only for a reply that needs the owner's own yes: it gives or promises a refund, credit, discount or price, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Leave it out for every other reply, and where the company's own rules already let you give this."
+          },
           "follow_up": {
             "type": "boolean",
             "description": "Set true only for a closed ticket. The reply opens its linked follow-up ticket and is sent there."

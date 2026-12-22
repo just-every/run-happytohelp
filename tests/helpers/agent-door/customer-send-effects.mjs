@@ -102,6 +102,19 @@ export async function customerSendJourney() {
     assert.equal(sent(againWords).length, 1, 'the second reply sends once')
     assert.deepEqual(sent(againWords)[0].to, [second.from])
 
+    // A reply the agent marks waits for a yes of its own, beside the standing one, which stays as it was.
+    const markedWords = 'We refund 34 pounds today.'
+    const markedArgs = {...await replyArgs(second, markedWords), ask_owner:'Refunds 34 pounds after the return window.'}
+    const markedAsk = await ask(replyTool, markedArgs, markedWords, [second.from])
+    assert.equal(markedAsk.body.yes, 'once')
+    await settle()
+    assert.equal(sent(markedWords).length, 0)
+    assert.equal((await answer(markedAsk)).data.approval?.state, 'executed')
+    assert.equal(resultOf(await call(replyTool, markedArgs))._meta['com.runeditrun/receipt'].approval_id, markedAsk.id)
+    await settle()
+    assert.equal(sent(markedWords).length, 1)
+    assert.equal(await standing(replyTool + '.customer'), replies)
+
     // Publication is its own kind: it still asks, then his yes covers articles.
     const page = await article('shipping-dates')
     const pageAsk = await ask(publishTool, page.args, page.content)
@@ -193,7 +206,7 @@ export async function customerSendJourney() {
     const revokedReply = await call(replyTool, await replyArgs(stopped, stoppedWords))
     await settle()
     assert.equal(sent(stoppedWords).length, 0)
-    assert.equal(deliveries.length, 3, 'the approved reply, the standing reply and the approved first message are the only customer emails')
+    assert.equal(deliveries.length, 4, 'the approved reply, the standing reply, the approved marked reply and the approved first message are the only customer emails')
     f.checkNetwork()
 
     Object.assign(receipt, {reviewedDigest:reviewed.document_sha256, firstAsk:{measure:firstAsk.measure, recipients:[first.from]},

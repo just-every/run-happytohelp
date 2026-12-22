@@ -396,16 +396,20 @@ conversation read and draft scopes, and work with sending off.
 
 1. `happytohelp.switch_on.read` with `{"view":"not_looked"}` lists the
    messages from the last 14 days that you have not recorded. `days` accepts
-   1 to 90. The list leaves out what happened next.
+   1 to 90. The list leaves out what happened next. Several messages in a row
+   count once, under the last one. A message leaves the list once recorded, so
+   read page 1 again until it is empty.
 2. `happytohelp.switch_on.read` with only a `message_id` returns that
-   conversation as it stood when the customer wrote.
+   conversation as it stood when the customer wrote, up to its last 50
+   messages, each with its `id`.
 3. `happytohelp.switch_on.propose` records `would` as `reply`, `act`, `hold` or
    `none`, with the exact `reply`, the `action` or reason, and what it `needs`
    from the owner. Use the same words for the same need, because the page
    groups them. Recording a message again replaces your earlier answer.
 4. `happytohelp.switch_on.outside` records an answer you know was sent another
-   way, or that nobody answered. If you do not know, record nothing: the page
-   says so.
+   way, or that nobody answered. If the customer wrote again after that answer,
+   use the `id` of the message it answered. If you do not know, record nothing:
+   the page says so.
 
 A proposal has no route to a customer. It creates no draft, message, job or
 notification, and leaves the ticket and its queue as they were. Current ticket

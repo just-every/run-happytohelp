@@ -36,11 +36,11 @@ function readTool(env:Env):ToolDefinition{
  return {
   name,scope:readScope,title:'Read the Before you switch on page',readOnly:true,untrusted:true,clauses,
   description:'Reads the page the owner opens before turning support sending on: recent customer messages, what you recorded you would have done, what actually happened, and totals. '
-   +'Use view not_looked to list the messages you have not recorded yet. Pass one message_id alone to read that conversation only up to that message, without the answer that followed, so your proposal is your own.',
-  inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views)},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
+   +'Several messages in a row from a customer count once, under the last one. Use view not_looked to list the messages you have not recorded yet; each one leaves that list once recorded, so read page 1 again until it is empty. Pass one message_id alone to read that conversation only up to that message, without the answer that followed, so your proposal is your own.',
+  inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
   outputSchema:object({days:{type:'integer'},view:{type:'string'},totals:{type:'object'},needs:{type:'array',items:{type:'object'}},turns:{type:'array',items:{type:'object'},
-   description:'actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one.'},next_page:{type:['integer','null']},
-   turn:{type:'object',description:'One conversation as it stood when the customer wrote.'}},[]),
+   description:'actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed.'},next_page:{type:['integer','null']},
+   turn:{type:'object',description:'One conversation as it stood when the customer wrote, up to its last 50 messages.'}},[]),
   classes:['standard','sensitive'],
   async classify(args,ctx){const classes=readClasses(await read(args,ctx));decided.set(args,new Set(classes.map(item=>item.class)));return classes},
   async run(args,ctx){
@@ -64,7 +64,7 @@ function recordTool(env:Env,spec:RecordTool):ToolDefinition{
  }
  return {
   name,scope:writeScope,title:spec.title,description:spec.description,readOnly:false,clauses,classes:['standard'],
-  inputSchema:object({id:{...targetId,description:'The ticket.'},message_id:{...targetId,description:'The customer message in that ticket.'},...spec.input},['id','message_id',...spec.required]),
+  inputSchema:object({id:{...targetId,description:'The ticket: conversation_id in the list.'},message_id:{...targetId,description:'The customer message in that ticket.'},...spec.input},['id','message_id',...spec.required]),
   outputSchema:object({recorded:object({id:targetId,message_id:targetId})}),
   async classify(args,ctx){await access(args,ctx);return [{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){const {ticket}=await access(args,ctx);return {kind:'conversation',id:ticket.id}},
@@ -96,7 +96,7 @@ export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),
  recordTool(env,{
   name:'outside',title:'Record what happened to a customer message outside HappyToHelp',
   description:'HappyToHelp shows its own replies and their email by itself. Use this only when you know about an answer sent another way, such as by the owner’s scripts, or know that nobody answered. '
-   +'Leave it unrecorded when you do not know. It sends nothing, and it never replaces what a person recorded on the page.',
+   +'If the customer wrote again after that answer, record it against the message it answered. Leave it unrecorded when you do not know. It sends nothing, and it never replaces what a person recorded on the page.',
   input:{state:{enum:['answered','not_answered']},text:{...longText,description:'The words that were sent, if you have them.'},at:{type:'integer',minimum:0,description:'When, in Unix milliseconds.'}},
   required:['state'],valid:()=>true,
   items:args=>[args.state==='answered'?'Answered outside HappyToHelp':'Nobody answered',...(filled(args.text)?[String(args.text)]:[])],

@@ -3209,7 +3209,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket."
+            "description": "The ticket: conversation_id in the list."
           },
           "message_id": {
             "type": "string",
@@ -3289,7 +3289,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket."
+            "description": "The ticket: conversation_id in the list."
           },
           "message_id": {
             "type": "string",
@@ -3389,7 +3389,8 @@
               "outside",
               "unknown",
               "not_looked"
-            ]
+            ],
+            "description": "looked, the default: all you recorded. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet."
           },
           "page": {
             "type": "integer",
@@ -3428,7 +3429,7 @@
             "items": {
               "type": "object"
             },
-            "description": "actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one."
+            "description": "actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed."
           },
           "next_page": {
             "type": [
@@ -3438,7 +3439,7 @@
           },
           "turn": {
             "type": "object",
-            "description": "One conversation as it stood when the customer wrote."
+            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages."
           }
         },
         "required": [],

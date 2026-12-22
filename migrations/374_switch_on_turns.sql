@@ -14,6 +14,8 @@ CREATE TABLE switch_on_turns(
  CHECK(would IS NOT NULL OR outside IS NOT NULL)
 );
 CREATE INDEX switch_on_conversation ON switch_on_turns(conversation_id);
+-- Recent customer messages, whatever date their ticket carries.
+CREATE INDEX switch_on_messages ON messages(project_id,created_at) WHERE actor_role='contact';
 
 -- A proposed reply can repeat any part of its conversation. Erasing one message
 -- removes every record kept for that conversation.

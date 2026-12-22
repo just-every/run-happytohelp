@@ -56,9 +56,10 @@ test('an owner reads what the manager would have done beside what happened, and 
   assert.ok(!JSON.stringify(transcript).includes('Your refund is on its way.'))
 
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
-  assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0})
+  assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1})
   assert.deepEqual(report.needs,[{text:need,count:1}])
   assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here','It left our depot this morning.','staff'])
+  assert.equal(turn(answered).actual.reply.email.state,'not_configured','a reply saved while sending is off is never shown as emailed')
   assert.equal(turn(burst).actual.state,'unknown')
   assert.equal(turn(quiet).actual.outside.text,'Cancelled from our script.')
 
@@ -69,6 +70,18 @@ test('an owner reads what the manager would have done beside what happened, and 
   assert.equal((await native(base)).totals.not_answered,1)
   await mark(null)
   assert.equal((await native(base)).totals.unknown,1)
+
+  // The customer writes again after an answer HappyToHelp never saw: both messages stand, each with its own outcome.
+  const again=await app.ok(`/api/conversations/${quiet.id}/messages`,{token:quiet.token,body:{localId:randomUUID(),content:'Thanks. When does it end?',expectedRevision:quiet.revision}})
+  assert.ok(again.accepted)
+  await app.sql('DELETE FROM switch_on_turns WHERE message_id=?',quiet.message_id)
+  assert.ok((await record(outside,{id:quiet.id,message_id:quiet.message_id,state:'answered'})).recorded)
+  // A later import adds a message without touching its ticket's date, and an older reply that answers nothing here.
+  const day=86400000,late=await customer('Is the blue one back?')
+  await app.sql("INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES('older-reply',?,?,'import:older','import:zendesk:1','operator','An older answer.',?,?)",owner.projectId,late.id,late.revision+1,Date.now()-day)
+  await app.sql('UPDATE conversations SET updated_at=? WHERE id=?',Date.now()-60*day,late.id)
+  const rest=(await native(base+'?view=not_looked')).turns
+  assert.deepEqual(rest.map(row=>[row.customer,row.actual.state]).sort(),[['Is the blue one back?','unknown'],['Please cancel my plan.','answered_outside'],['Thanks. When does it end?','unknown']])
 
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)

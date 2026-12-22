@@ -63,7 +63,7 @@ zendeskPullRoutes.post(`${root}/:pullId/resume`,async c=>{
   const allowed=await access(c.env,pull,actor)
   if(!allowed.canTakeOver){if(actor.role!=='owner')throw othersPull();throw new HTTPException(409,{message:pull.state==='applying'?'An approved pull continues under the member who approved it':['applied','abandoned'].includes(pull.state)?'This pull has nothing to resume':'This pull has not stopped; stop it, or take it over once it stops'})}
   const next={...pull,actor_id:actor.actor_id,session_hash:actor.session_hash}
-  await savePull(c.env,next,takeOverPatch(actor),[...takeOverStatements(c.env,pull.id),audit(c,actor,'import.pull.taken_over',pull.id,{previousActor:pull.actor_id})])
+  await savePull(c.env,next,takeOverPatch(pull,actor),[...takeOverStatements(c.env,pull.id),audit(c,actor,'import.pull.taken_over',pull.id,{previousActor:pull.actor_id})])
   await enqueuePull(c.env,pull)
   return c.json({data:await view(c,actor,pull.id)},202)
  }

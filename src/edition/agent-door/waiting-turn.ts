@@ -11,7 +11,7 @@ import {realContactSql} from '../../modules/customers/no-requester'
 import {selectedTarget} from './local-credentials'
 import {actorFor,redacted} from './read'
 import {humanTurn} from './requester'
-import {finishedHereOpenThereIdsSql,openInOtherDeskSql,waitsInOtherDeskSql} from '../../modules/move-in/other-desk'
+import {finishedHereOpenThereIdsSql,openInOtherDeskSql,waitsInOtherDeskSql,waitsSince} from '../../modules/move-in/other-desk'
 
 // A requester edit can leave a message whose author is no longer the
 // conversation contact. Check the two privacy fences independently.
@@ -27,12 +27,13 @@ export const waitingCandidatesSql=`SELECT id FROM conversations INDEXED BY ticke
  UNION ALL ${finishedHereOpenThereIdsSql}`
 // Select the latest public turn BEFORE checking its author. An answer, erased
 // turn or old imported message must never uncover an earlier question. A message
-// brought in counts only while the other desk is followed and still waits itself.
-export const waitingTurnSql=`CASE WHEN (${openHere} OR ${openInOtherDeskSql})
+// brought in counts only while the other desk is followed and still waits itself:
+// `since` is what `waitsSince` gave.
+export const waitingTurnSql=(since:string)=>`CASE WHEN (${openHere} OR ${openInOtherDeskSql})
  AND ${writableConversationSql()} THEN (
  SELECT CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL
   AND EXISTS(${contactId('m.actor_id')})
-  AND CASE WHEN EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id) THEN ${waitsInOtherDeskSql} ELSE ${openHere} END
+  AND CASE WHEN EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id) THEN ${waitsInOtherDeskSql(since)} ELSE ${openHere} END
   AND m.revision<=c.revision
   AND (SELECT count(*) FROM messages tail WHERE tail.project_id=c.project_id AND tail.conversation_id=c.id
    AND tail.revision>m.revision)=c.revision-m.revision
@@ -110,7 +111,7 @@ export async function waitingTurnRead(env:Env,ctx:ToolContext,id:string,messageI
    JOIN workspace_tags t ON t.project_id=ct.project_id AND t.id=ct.tag_id
    WHERE ct.project_id=c.project_id AND ct.conversation_id=c.id) tag_names
   FROM conversations c JOIN messages m ON m.conversation_id=c.id AND m.project_id=c.project_id
-  WHERE ${visibleTicketSql} AND c.id=? AND m.id=? AND m.id=(${waitingTurnSql})`)
+  WHERE ${visibleTicketSql} AND c.id=? AND m.id=? AND m.id=(${waitingTurnSql(await waitsSince(env))})`)
   .bind(actor.projectId,q,actor.id,id,messageId).first()
  if(!row)throw new ToolRefusal('not_found')
  const {message_id,content,message_revision,actor_id,actor_role,message_created_at,tag_names,requester_json,turn_json,author_json,files,...ticket}=row

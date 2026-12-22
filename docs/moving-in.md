@@ -567,8 +567,29 @@ Limits and pace:
 
 ### Work beside a Zendesk that is still in use
 
-While the business still answers its customers in Zendesk, its agent can see today's
-waiting customers here and prepare answers.
+While the business still answers its customers in Zendesk, its agent can see here who
+is waiting there and prepare answers. HappyToHelp only reads Zendesk. Nothing is sent
+from here, and nothing there changes: no reply, status, tag or read mark. Customers
+hear nothing.
+
+**What the owner does, once.** It takes a Zendesk admin about five minutes.
+
+1. In Zendesk Admin Center, open **Apps and integrations → APIs → OAuth clients** and
+   add a client. Give it any name, choose Client kind **Public**, paste the redirect
+   URL shown on the Move in page (`https://<your HappyToHelp>/api/move-in/zendesk/callback`)
+   and allow the scopes `read` and `hc:read`. Save, and copy the **Identifier**.
+2. In HappyToHelp, open **Move in** and choose Zendesk. Enter the account name (what
+   stands before `.zendesk.com`) and the Identifier, choose **Connect**, and choose
+   **Allow** in Zendesk.
+3. When the agent asks, say yes to following this Zendesk on the approval page.
+
+**What it reads.** Tickets, their messages and private notes, statuses, and the
+people who wrote. Files are named and not copied. A ticket in a private group is not
+read.
+
+**How to take it away.** On the Agents page, take back the yes: the agent's pulls
+stop. On the Move in page, **Disconnect** ends the access at Zendesk. What came across
+stays, and [undo](#tags-repeat-imports-and-undo) takes it out.
 
 **The agent's working day.** It needs the `happytohelp.import` scope and the
 `happytohelp.conversations.*` tools.
@@ -576,12 +597,15 @@ waiting customers here and prepare answers.
 1. **Once.** Call `happytohelp.import.zendesk.pull`. If Zendesk is not connected, the
    refusal says exactly what the owner does. The agent never handles a key. Connected,
    the first call waits for the owner's yes to following this Zendesk. That one yes
-   covers every later pull.
+   covers every later pull. The first pull brings the tickets that changed in the last
+   90 days, so that a large account is ready within the hour. Its status names the day
+   in `read_from`. The owner brings older ones with **Pull everything** on the Move in
+   page, whenever they like.
 2. **Every hour.** Call `happytohelp.import.zendesk.pull` with a new
    `idempotency_key`. It works in the background. After a minute, read
    `happytohelp.import.zendesk.status`. It says what came across, which records were
    refused and why, and in `next` what to do now.
-3. **Then.** List `{"needs_reply":true}`. For each customer, read the ticket, its
+3. **Then.** List `{"needs_reply":true,"oldest_first":true}`. For each customer, read the ticket, its
    `other_desk` and the private notes, and save a draft with
    `happytohelp.conversations.draft`. Tell whoever answers in Zendesk that it is there.
 4. **Before any answer from here.** Pull again. A ticket somebody has answered in the
@@ -599,13 +623,16 @@ while Zendesk has them as New or Open. Each such row has `other_desk`:
 | `status_note` | only when the status here was changed here and is another one |
 | `note` | what to check before answering |
 
-Only messages written after the workspace began to follow Zendesk count. That moment
-is the start of the first import from Zendesk that still stands: when the owner
-started the first pull, or one day before the first uploaded file was applied. A file
-is read some time before it is applied, and the day covers who wrote in between. The import's own record
-holds it, so nobody has to set it, it is right for a workspace that moved long ago,
-and an import that was undone does not count. Older unfinished tickets stay under
-`{"moved_in":true}`.
+Once the agent has the owner's yes, messages count from 30 days before the first
+import from Zendesk that still stands. So whoever is waiting when you begin is in the
+list. Tickets left open there for longer are counted in `older_waiting` on the first page.
+`{"moved_in":true}` lists them. Ask the owner whether they still need an answer.
+
+Without that yes, as after a move, messages count only from the start of that import,
+or from one day before the first uploaded file was applied. A file is read some time
+before it is applied, and the day covers who wrote in between. The import's own record
+holds the moment, so nobody has to set it, it is right for a workspace that moved long
+ago, and an import that was undone does not count.
 
 **What clears it.** At the next pull, a public answer in Zendesk clears it. So does
 solved, closed, deleted, merged or marked as spam there. A private note does not, and
@@ -628,7 +655,8 @@ do all this without the owner connecting Zendesk here:
    its `comments`, as Zendesk gives them. Leave `content_url` and `mapped_content_url`
    out of attachments. A ticket in a group needs the line of its group.
 3. Send the file through `happytohelp.import.upload`, `.plan` and `.apply`, then list
-   `{"needs_reply":true}`.
+   `{"needs_reply":true}`. Who waited before the first file is in `older_waiting` and
+   `{"moved_in":true}`.
 
 A ticket that is already here brings only its new messages, notes and status. The same
 file again changes nothing, and an older file applied after a newer one does not bring

@@ -30,6 +30,7 @@ export default function MoveInZendesk({projectId,onOpenRun}){
  return <div className="sh-steps mt-3" data-zendesk-connection={connection.state}><Feedback error={error}/>{notice&&<p role="status">{notice}</p>}
   {!connection.connected?<>
    <p>Bring your Zendesk conversations over. Whoever manages your Zendesk account does one step; send it to them.</p>
+   <p>You can keep answering in Zendesk. HappyToHelp only reads it: nothing is sent, and nothing there changes. Disconnect ends the access at any time.</p>
    {connection.state==='reconnect'&&<p role="alert">Reconnect Zendesk: its sign-in expired or was refused.</p>}
    <DeveloperHandoff what="Your Zendesk account manager creates a connection for this move." unlocks="Then you can connect the account and review your history." subject="Prepare our Zendesk move to HappyToHelp"
     steps={`1. In Zendesk Admin Center, open Apps and integrations → APIs → OAuth clients and add a client.\n2. Choose Client kind: Public. Allowed scopes: read and hc:read.\n3. Set redirect URL: ${redirect}\n4. Save and return the client Identifier and the Zendesk account name to the workspace owner. No client secret is needed.`}/>
@@ -41,7 +42,8 @@ export default function MoveInZendesk({projectId,onOpenRun}){
    </form>
   </>:<>
    <p><b>Connected to {connection.subdomain}.zendesk.com</b> <button type="button" className="btn btn-link" disabled={busy||working.includes(pull?.state)} onClick={disconnect}>Disconnect</button></p>
-   {!pull||['applied','abandoned'].includes(pull.state)?<button type="button" className="btn btn-primary" disabled={busy} onClick={start}>{pull?.state==='applied'?'Pull new and changed history':'Pull everything'}</button>:null}
+   {!pull&&<p>Your support agent can now read who is waiting in Zendesk. It asks for your yes the first time. To bring the whole account over yourself, choose Pull everything.</p>}
+  {!pull||['applied','abandoned'].includes(pull.state)?<button type="button" className="btn btn-primary" disabled={busy} onClick={start}>{pull?.state==='applied'&&!pull.readsFrom?'Pull new and changed history':'Pull everything'}</button>:null}
   </>}
   {pull&&<PullStatus pull={pull} busy={busy} onStep={step} onOpenRun={onOpenRun}/>}
   {connection.state!=='none'&&<MoveInZendeskFiles base={base} connected={connection.connected} ready={pull?.state==='applied'}/>}
@@ -54,7 +56,7 @@ function PullStatus({pull,busy,onStep,onOpenRun}){
  const heading=pull.state==='ready'?'Ready for your approval':pull.state==='applied'?'Pull imported':pull.state==='abandoned'?'Pull stopped':phases[pull.phase]||'Working';
  return <section className="mt-3" aria-label="Zendesk pull">
   <h3>{heading}</h3>
-  {pull.follows?<p className="settings-note">Your support agent runs this under your yes to following Zendesk. You can take that yes back on the <a href="/agents">Agents page</a>.</p>:!pull.yours&&<p className="settings-note">Started by another member of this workspace.</p>}
+  {pull.follows?<p className="settings-note">Your support agent runs this under your yes to following Zendesk. You can take that yes back on the <a href="/agents">Agents page</a>.{pull.readsFrom&&` It began with tickets that changed since ${pull.readsFrom}. Pull everything brings the older ones.`}</p>:!pull.yours&&<p className="settings-note">Started by another member of this workspace.</p>}
   {pull.error?<p role="alert">{reasonLabel(pull.error.replace(/:\d+$/,''))} {pull.yours&&<button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>onStep('resume')}>Resume pull</button>}</p>:working.includes(pull.state)&&<p role="status">{phases[pull.phase]||'Working'}…{pull.nextAt>Date.now()?' Zendesk asked us to wait a moment.':''}</p>}
   {!pull.error&&needsResume&&pull.yours&&<p><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>onStep('resume')}>Resume pull</button></p>}
   {pull.canTakeOver&&<p><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>onStep('resume')}>Take over pull</button> <span className="settings-note">It reads again under your name.</span></p>}

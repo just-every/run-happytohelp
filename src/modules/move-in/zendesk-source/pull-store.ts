@@ -4,6 +4,8 @@ export type PullState='pulling'|'reviewing'|'ready'|'applying'|'applied'|'abando
 export type Phase='fields'|'articles'|'organizations'|'users'|'tickets'|'comments'|'people'|'packing'|'review'|'apply'|'done'
 export interface PullRow {id:string;project_id:string;actor_id:string;session_hash:string;subdomain:string;state:PullState;phase:Phase;cursor_json:string;start_json:string;resume_json:string|null;next_at:number;incremental_json:string;counts_json:string;approval_json:string|null;approved_at:number|null;error:string|null;lease_until:number|null;version:number;created_at:number;updated_at:number}
 export const getPull=(env:Env,id:string)=>env.DB.prepare('SELECT * FROM move_in_zendesk_pulls WHERE id=?').bind(id).first<PullRow>()
+/** The day an agent's first pull began at. Undefined for a pull that read, or goes on from, the whole account. */
+export const readsFrom=(pull:Pick<PullRow,'start_json'>)=>{const {since}=json<{since?:number}>(pull.start_json,{});return since?new Date(since*1000).toISOString().slice(0,10):undefined}
 export const latestPulls=(env:Env,projectId:string,limit=10)=>env.DB.prepare('SELECT * FROM move_in_zendesk_pulls WHERE project_id=? ORDER BY created_at DESC LIMIT ?').bind(projectId,limit).all<PullRow>()
 /** The reviewer's own session authorizes every background step, as for an upload. */
 export const pullAuthority=(pull:Pick<PullRow,'project_id'|'actor_id'|'session_hash'>)=>authority({id:'',project_id:pull.project_id,actor_id:pull.actor_id,session_hash:pull.session_hash})

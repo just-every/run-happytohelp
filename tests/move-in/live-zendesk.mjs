@@ -55,11 +55,11 @@ export function liveZendesk({pageSize=100}={}){
     else if(!refresh.delete(body.refresh_token))return json({error:'invalid_grant'},400)
     access.add(token.access_token);refresh.add(token.refresh_token);return json(token,201)
    }
-   requests.push(url.pathname+url.search)
+   requests.push(url.pathname+url.search);assert.equal(request.method,'GET','Zendesk is only ever read')
    if(signedOut||!access.has(request.headers.get('Authorization')?.replace(/^Bearer /,'')))return json({error:'invalid_token'},401)
    if(throttle>0){throttle--;return json({error:'TooManyRequests'},429,{'Retry-After':'1'})}
    const page=(rows,key)=>{const start=Number(url.searchParams.get('page[after]')??0),more=start+pageSize<rows.length;return json({[key]:rows.slice(start,start+pageSize),meta:{has_more:more,after_cursor:more?String(start+pageSize):null,before_cursor:null},links:{next:null}})}
-   const changed=(entries,key,extra={})=>{const after=Number(url.searchParams.get('cursor')??0),rows=[...entries.values()].filter(entry=>entry.seq>after).sort((a,b)=>a.seq-b.seq),shown=rows.slice(0,pageSize);return json({[key]:shown.map(({record})=>record),after_cursor:String(shown.at(-1)?.seq??after),before_cursor:null,end_of_stream:rows.length<=pageSize,...extra})}
+   const changed=(entries,key,extra={})=>{const after=Number(url.searchParams.get('cursor')??0),from=Number(url.searchParams.get('start_time')??0),rows=[...entries.values()].filter(entry=>entry.seq>after&&(key!=='tickets'||entry.record.generated_timestamp>=from)).sort((a,b)=>a.seq-b.seq),shown=rows.slice(0,pageSize);return json({[key]:shown.map(({record})=>record),after_cursor:String(shown.at(-1)?.seq??(from?seq:after)),before_cursor:null,end_of_stream:rows.length<=pageSize,...extra})}
    if(url.pathname==='/api/v2/ticket_fields.json')return page([],'ticket_fields')
    if(url.pathname==='/api/v2/help_center/articles.json')return page([],'articles')
    if(url.pathname==='/api/v2/incremental/organizations.json')return json({organizations:[],end_time:Math.floor(Date.now()/1000),end_of_stream:true,next_page:null,count:0})

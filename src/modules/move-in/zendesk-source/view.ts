@@ -1,7 +1,7 @@
 import type {Env} from '../../../platform/env'
 import {covered,pullBatches,pullFingerprint,stopped,type BatchSummary} from './approval'
 import {follows} from './follow'
-import {json,type PullRow} from './pull-store'
+import {json,readsFrom,type PullRow} from './pull-store'
 import {emptyHeld} from './settle'
 import {MAPPING_REVISION,reviewedRevision} from '../types'
 const REFUSALS_SHOWN=500
@@ -18,7 +18,7 @@ export async function pullView(env:Env,pull:PullRow,viewer:{yours:boolean;canSto
  const summaries=batches.map(b=>b.summary_json?JSON.parse(b.summary_json) as BatchSummary:null),sum=(pick:(s:BatchSummary)=>number,only?:(i:number)=>boolean)=>summaries.reduce((total,s,i)=>total+(s&&(!only||only(i))?pick(s):0),0)
  const fingerprint=pull.state==='ready'?pullFingerprint(batches):null,coverable=pull.state==='ready'?covered(batches).map(b=>b.run_id):approval.map(a=>a.runId)
  return {
-  id:pull.id,state:pull.state,phase:pull.phase,follows:follows(pull),...viewer,subdomain:pull.subdomain,error:pull.error,nextAt:pull.next_at||null,createdAt:pull.created_at,approvedAt:pull.approved_at,fingerprint,
+  id:pull.id,state:pull.state,phase:pull.phase,follows:follows(pull),readsFrom:readsFrom(pull),...viewer,subdomain:pull.subdomain,error:pull.error,nextAt:pull.next_at||null,createdAt:pull.created_at,approvedAt:pull.approved_at,fingerprint,
   // Resume refreshes only ready batches before the pull's approval. Older reviews
   // without an explicit revision are revision 1, just as in resumeBatches.
   needsReplan:pull.state==='ready'&&pull.approved_at===null&&batches.some(b=>b.state==='ready'&&!b.error&&reviewedRevision(b.plan_json)<MAPPING_REVISION),

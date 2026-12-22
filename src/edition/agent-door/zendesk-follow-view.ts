@@ -20,15 +20,16 @@ export async function followView(env:Env,{connection,following,pull,page}:{conne
  const zendesk={state:connection?.state==='connected'?'connected':connection?.state==='reconnect'?'sign_in_ended':'not_connected',account:connection?`${connection.subdomain}.zendesk.com`:null,page}
  const again='Call happytohelp.import.zendesk.pull'
  if(!pull)return {zendesk,following,pull:null,next:zendesk.state==='connected'?again+' to bring in what Zendesk holds.':`The owner connects Zendesk on ${page}. ${again} to hear the exact steps.`}
- const {totals,refusals,refusalsTotal,error}=await pullView(env,pull,{yours:true,canStop:false,canTakeOver:false}),mine=follows(pull)
+ const {totals,refusals,refusalsTotal,error,readsFrom}=await pullView(env,pull,{yours:true,canStop:false,canTakeOver:false}),mine=follows(pull)
  const done=pull.state==='applied',ended=pull.state==='abandoned',waits=!mine&&pull.state==='ready',wait=!done&&!ended&&!error&&pull.next_at>Date.now()
  const state=done?'done':ended?'stopped_by_owner':error?'stopped':waits?'waits_for_owner':wait?'zendesk_asked_to_wait':'running'
- const next=done?`List waiting customers with happytohelp.conversations.list and needs_reply. ${again} again in about an hour.`
+ const next=done?`List waiting customers with happytohelp.conversations.list and {"needs_reply":true,"oldest_first":true}. ${again} again in about an hour.`
   :ended?`${again} to start a new one. It begins where the last finished one stopped.`
   :error?(mine?`${again}: it goes on where this one stopped.`:`The owner started this pull. They choose Resume pull or Stop this pull on ${page}.`)
   :waits?`The owner started this pull and approves it on ${page}. Until then no other pull can run.`
   :wait?`Nothing to do. It goes on by itself at ${time(pull.next_at)}.`:'Read happytohelp.import.zendesk.status again in a minute.'
  return {zendesk,following,next,pull:{state,run_by:mine?'agent':'owner',started_at:time(pull.created_at),...(done||ended?{ended_at:time(pull.updated_at)}:{}),...(wait?{goes_on_at:time(pull.next_at)}:{}),
+  ...(readsFrom?{read_from:readsFrom,older:`Tickets that nobody touched in Zendesk since ${readsFrom} are not here. The owner brings them with Pull everything on ${page}.`}:{}),
   ...(error?{stopped:{code:error,reason:why(error)}}:{}),
   came_across:{tickets:totals.tickets.imported,messages_and_notes:totals.replies.imported,statuses:totals.statuses.imported},
   refused:refusals.slice(0,SHOWN).map(({kind,sourceId,reason})=>({kind,source_id:sourceId,reason})),refused_total:refusalsTotal}}

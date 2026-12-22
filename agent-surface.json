@@ -947,7 +947,11 @@
           },
           "needs_reply": {
             "type": "boolean",
-            "description": "Only New or Open tickets whose latest public turn is an unanswered customer message. A message an import brought in counts when the customer wrote it after this workspace began to follow the other desk and the ticket is still open there; its row then has other_desk. Older unfinished work is under moved_in."
+            "description": "Only New or Open tickets whose latest public turn is an unanswered customer message. A message an import brought in counts while the ticket is still open in the other desk: from 30 days before you began to follow that desk, or after a move from the day of the move. Its row then has other_desk. older_waiting counts older ones, and moved_in lists them."
+          },
+          "oldest_first": {
+            "type": "boolean",
+            "description": "With needs_reply: whoever has waited longest comes first. Without it, the ticket updated last comes first."
           },
           "automatic_mail": {
             "type": "boolean",
@@ -955,7 +959,7 @@
           },
           "moved_in": {
             "type": "boolean",
-            "description": "Only unfinished tickets brought in from another product that nobody has written on here yet, in New, Open, Pending or On-hold. Of these, needs_reply has only those written after this workspace began to follow the other desk. Each row's moved_in says who wrote last there."
+            "description": "Only unfinished tickets brought in from another product that nobody has written on here yet, in New, Open, Pending or On-hold. Of these, needs_reply has only those whose customer wrote last and recently, as it says there. Each row's moved_in says who wrote last there."
           },
           "source_ticket_id": {
             "type": "string",
@@ -1437,6 +1441,27 @@
             ],
             "additionalProperties": false,
             "description": "Only with needs_reply, on its first page: tickets where the owner said no to an ask_owner reply, or said yes to words that were not sent, and the customer has had no reply since. These need you although the queue may not list them."
+          },
+          "older_waiting": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "oldest_at": {
+                "type": "integer"
+              },
+              "meaning": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "count",
+              "oldest_at",
+              "meaning"
+            ],
+            "additionalProperties": false,
+            "description": "Only with needs_reply, on its first page: how many more tickets are open in the desk the business still uses, whose customer wrote last there too long ago for this list."
           }
         },
         "required": [

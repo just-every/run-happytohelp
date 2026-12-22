@@ -4,9 +4,29 @@ import {followInterruptionsJourney} from './follow-interruptions.mjs'
 
 const quietBindings={EMAIL_PROVIDER:'sendgrid',EMAIL_API_KEY:'synthetic-mail-key',EMAIL_FROM:'help@support.example.test',OPENAI_API_KEY:'synthetic-model-key'}
 
+/** The first hour: the owner only connects and says yes, and the agent sees who waits there now, the longest first. */
+async function firstHour(){
+ const f=await followInstallation({bindings:quietBindings}),{desk,call}=f,day=86_400_000,ago=days=>new Date(Date.now()-days*day).toISOString().replace(/\.\d+Z$/,'Z')
+ try{
+  const opened=(name,days,status='open')=>desk.opens(desk.customer(name+' Synthetic'),name+' asks',name+' waits',{at:ago(days),status})
+  const years=opened('Yara',900),month=opened('Fay',40),ten=opened('Tess',10),two=opened('Will',2,'new'),done=opened('Dora',5,'solved')
+  await f.connect();const first=await f.pull();await f.yes(first.refused.approval.id)
+  const {pull,next}=await call('import.zendesk.status');assert.equal(pull.state,'done');assert.equal(pull.read_from,ago(90).slice(0,10));assert.match(next,/oldest_first/)
+  const list=async args=>call('conversations.list',{needs_reply:true,oldest_first:true,...args}),numbers=page=>page.conversations.map(row=>Number(row.other_desk.source_ticket_id))
+  const page=await list();assert.deepEqual(numbers(page),[ten,two]);assert.equal(page.older_waiting.count,1);assert.equal(page.older_waiting.oldest_at,Date.parse(desk.tickets.get(month).comments[0].created_at))
+  const one=await list({limit:1}),rest=await list({limit:1,cursor:one.next_cursor});assert.deepEqual([numbers(one),numbers(rest),rest.next_cursor],[[ten],[two],null])
+  assert.equal(await f.ticket(years),undefined,'an account of many years does not hold up the first hour')
+  // The owner's own pull still brings everything, and later ones go on from it.
+  assert.equal((await f.ownerPull()).state,'applied');assert.equal((await f.ticket(years)).other_desk.status,'open');assert.equal((await list()).older_waiting.count,2);assert.equal((await f.ticket(done)).status,'solved')
+  assert.equal((await f.pull()).pull.read_from,undefined);assert.deepEqual(numbers(await list()),[ten,two])
+  assert.deepEqual(f.left(),[],'nobody hears of it')
+ }finally{await f.app.close()}
+}
+
 /** While a business still answers in Zendesk its agent follows it with one yes and sees who waits there today, never
  * somebody answered, finished or years old, and nothing is sent. */
 export async function zendeskFollowJourney(){
+ await firstHour()
  await followInterruptionsJourney()
  const f=await followInstallation({bindings:quietBindings}),{desk,app,call}=f
  try{

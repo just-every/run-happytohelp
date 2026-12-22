@@ -33,8 +33,8 @@ export async function readOrganizations(ctx:PullContext){
 }
 /** Cursor-based incremental exports keep their cursor for the next pull. */
 async function cursorExport(ctx:PullContext,key:'users'|'tickets',path:string){
- const saved=ctx.cursor[key]??JSON.parse(ctx.pull.start_json||'{}')[key]
- const data=await sourceGet(ctx,path+(saved?`cursor=${encodeURIComponent(saved)}`:'start_time=0'),{incremental:true})
+ const start=JSON.parse(ctx.pull.start_json||'{}'),saved=ctx.cursor[key]??start[key]
+ const data=await sourceGet(ctx,path+(saved?`cursor=${encodeURIComponent(saved)}`:`start_time=${key==='tickets'&&start.since||0}`),{incremental:true})
  const rows=list(data,key),next=typeof data.after_cursor==='string'&&data.after_cursor?data.after_cursor:null
  if(data.end_of_stream!==true&&!next)throw new ZendeskError('zendesk_response_invalid')
  return {rows,groups:data.groups,next,done:data.end_of_stream===true,saved}

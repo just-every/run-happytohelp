@@ -4,7 +4,7 @@ import type {ImportActor} from '../routes'
 import {enqueue,getRun} from '../service'
 import {MAPPING_REVISION,reviewedRevision,type Run} from '../types'
 import {pullBatches,summarize} from './approval'
-import {HOLD_MS,pullAllowed,type PullRow} from './pull-store'
+import {HOLD_MS,pullAllowed,readsFrom,type PullRow} from './pull-store'
 const UNFINISHED=['uploaded','parsing','planning','applying','undoing'],BEFORE_APPROVAL=['pulling','reviewing','ready']
 /** Resume hands every unfinished batch of a pull to the resuming session. A batch that
  * stopped, or whose session can no longer act, continues from its own checkpoint. One
@@ -65,7 +65,8 @@ export async function access(env:Env,pull:PullRow,actor:Pick<ImportActor,'actor_
  * reads Zendesk again and admits what it reads as the owner's own batches, since another
  * member's run is never reused. The other member's batches leave the pull and stay as
  * that member's ordinary imports, as when a pull is stopped. */
-export function takeOverPatch(actor:ImportActor):Partial<PullRow>{
- return {actor_id:actor.actor_id,session_hash:actor.session_hash,state:'pulling',phase:'fields',cursor_json:'{}',counts_json:'{}',resume_json:null,approval_json:null,approved_at:null,error:null,next_at:0}
+export function takeOverPatch(pull:Pick<PullRow,'start_json'>,actor:ImportActor):Partial<PullRow>{
+ // An agent's pull may have begun at a recent date. A person's pull reads the whole account.
+ return {...(readsFrom(pull)?{start_json:'{}'}:{}),actor_id:actor.actor_id,session_hash:actor.session_hash,state:'pulling',phase:'fields',cursor_json:'{}',counts_json:'{}',resume_json:null,approval_json:null,approved_at:null,error:null,next_at:0}
 }
 export const takeOverStatements=(env:Env,pullId:string)=>['move_in_zendesk_staged','move_in_zendesk_refusals','move_in_zendesk_pull_runs'].map(table=>env.DB.prepare(`DELETE FROM ${table} WHERE pull_id=?`).bind(pullId))

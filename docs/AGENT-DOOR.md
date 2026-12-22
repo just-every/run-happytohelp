@@ -734,11 +734,13 @@ Call `happytohelp.conversations.list` with `{"needs_reply":true}`. Add
 `q` for a literal subject substring (SQLite lower-case matching) and optionally
 `limit` from 1 to 100. The default is 100. Omitting `needs_reply` or setting
 it to false includes answered tickets too. The first page keeps the existing
-order, most recently updated first, then ascending ticket ID for ties.
+order, most recently updated first, then ascending ticket ID for ties. Add
+`"oldest_first":true` to begin with whoever has waited longest.
 
 A business may still answer in another product, such as Zendesk. A customer who wrote
-there after this workspace began to follow it is in this list too, once a pull or an
-upload brings the message in. Such a row has `other_desk` with the ticket's number
+there is in this list too, once a pull or an upload brings the message in: from 30 days
+before you began to follow it, or after a move from the day of the move. The first page
+counts tickets open there for longer in `older_waiting`. Such a row has `other_desk` with the ticket's number
 there, its status and the time of the message. An answer from here does not show there.
 To bring in what is new, call `happytohelp.import.zendesk.pull` about once an hour, then
 read `happytohelp.import.zendesk.status`. The first pull waits for one yes from the owner,
@@ -989,8 +991,8 @@ whose independence you cannot establish.
 ## Take over tickets brought in from another product
 
 An imported message proves no wait here, so `reply_state` stays `unknown`, and
-`needs_reply` lists it only when it was written after the workspace began to follow the
-other product. After a move, list with `{"moved_in":true}` too. It
+`needs_reply` lists it only while the ticket is still open in the other product, and
+only from the time given under [Walk the waiting queue](#walk-the-waiting-queue). After a move, list with `{"moved_in":true}` too. It
 returns the unfinished tickets that were brought in and that nobody has written on
 here since, in New, Open, Pending or On-hold. Each row has `moved_in`: `last_turn`
 is `customer` or `staff`, `at` is the time of that imported message in Unix

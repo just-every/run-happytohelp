@@ -41,6 +41,9 @@ export interface ExternalAction<State> {
  execute(actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority,state:State):Promise<Record<string,unknown>>
 }
 
+/** What an agent does with a call that waits for the owner, also once he allows the kind. */
+const waiting=' A call that waits for the owner keeps waiting for its own answer, also after the owner says yes to another. Repeat it with the same idempotency key to see the answer, and do not send it again under a new key. If the waiting answer names a standing_approval, the owner now allows this kind: leave the request for the owner, or, when it cannot wait, read the record again and call once with a new key. The waiting one can then no longer be carried out.'
+
 function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  const name='happytohelp.'+action.name
  const access=(ctx:ToolContext)=>{
@@ -50,7 +53,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  const subject=action.subject??(args=>String(args.id))
  const prepared=new WeakMap<Record<string,unknown>,Awaited<ReturnType<typeof action.prepare>>>()
  const definition:ToolDefinition={
-  name,scope:name,title:action.title,description:action.description,readOnly:false,
+  name,scope:name,title:action.title,description:action.description+(action.once?'':waiting),readOnly:false,
   inputSchema:{type:'object',properties:action.input,required:action.required,additionalProperties:false},
   outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output),'operation'],additionalProperties:false},
   classes:['external','sensitive'],clauses:action.clauses,

@@ -9,8 +9,8 @@ import type { ClassAndFacts, CallResult, Person, Principal, Runtime, ToolContext
 import { appendEvents } from './events.ts'
 import { error, json } from './errors.ts'
 import { matchingRefs, preparedBy, businessRole } from './people.ts'
-import { executeApproval } from './approval-execution.ts'
-import { grantStatements, standingYes, type StandingKind } from './standing.ts'
+import { admitYes, executeApproval } from './approval-execution.ts'
+import { activeStanding, grantStatements, standingYes, type StandingKind } from './standing.ts'
 
 export interface SavedApproval {
   decision_id: string; revision: number | null; tool: string; args: Record<string, unknown>; digest: string; key: string | null; claimKey?: string | null
@@ -69,7 +69,11 @@ export async function approvalReplay(rt: Runtime, result: CallResult): Promise<C
   }
   if (row.state === 'rejected') return { ...result, outcome: 'refused', code: 'approval_rejected' }
   if (row.state === 'expired' || rt.now() >= Date.parse(saved.expires_at)) return { ...result, outcome: 'refused', code: 'approval_expired' }
-  return result
+  // The request still waits for its own answer. Name his standing approval of the kind, so the agent knows it may also
+  // act on the record afresh; the waiting words are then refused because the record has moved on.
+  const business = saved.standing && rt.options.trust && (await policyState(rt)).business
+  const stands = business && await activeStanding(rt, saved.standing!.surface, business, rt.options.trust!.installationId)
+  return stands ? { ...result, approval: { ...result.approval, ...{ standing_approval: stands.id } } } : result
 }
 export function approvalView(rt: Runtime, row: ApprovalRecord) {
   const saved: SavedApproval = JSON.parse(row.saved)
@@ -109,10 +113,15 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
     await rt.options.db.prepare("UPDATE agent_door_approvals SET state='expired' WHERE id=? AND state='pending'").bind(id).run()
     return error('approval_expired', 409)
   }
-  const approvals: ApprovalMark[] = JSON.parse(row.approvals)
   const refs = await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)
   if (!refs.length) return error('forbidden', 403)
   if (row.state !== 'pending') return json({ approval: approvalView(rt, row) })
+  const answer = (lease?: string) => answerApproval(rt, person, row, saved, refs, lease)
+  return action === 'approve' ? admitYes(rt, answer) : answer()
+}
+/** His answer to one waiting request. A yes holds the decision lease; a no needs none. */
+async function answerApproval(rt: Runtime, person: Person, row: ApprovalRecord, saved: SavedApproval, refs: string[], lease?: string): Promise<Response> {
+  const id = row.id, approvals: ApprovalMark[] = JSON.parse(row.approvals)
   let guard: import('./effect-types.ts').EffectGuard | undefined
   let ownerResponse: NativeOwnerResponse | undefined
   if (saved.evidence.effect) {
@@ -131,9 +140,9 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   }
   const unsatisfied = refs.filter(ref => !approvals.some(mark => mark.ref === ref))
   if (!unsatisfied.length) return json({ approval: approvalView(rt, row) })
-  if (action === 'approve') approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString(), ...(ownerResponse ? {owner_response_until:ownerResponse.actBy} : {}) })))
-  const complete = action === 'approve' && saved.approvers.every(ref => approvals.some(mark => mark.ref === ref))
-  const nextState = action === 'reject' ? 'rejected' : complete ? 'executing' : 'pending'
+  if (lease) approvals.push(...unsatisfied.map(ref => ({ ref, person: person.id, name: person.name, at: new Date(rt.now()).toISOString(), ...(ownerResponse ? {owner_response_until:ownerResponse.actBy} : {}) })))
+  const complete = !!lease && saved.approvers.every(ref => approvals.some(mark => mark.ref === ref))
+  const nextState = !lease ? 'rejected' : complete ? 'executing' : 'pending'
   const stored = await retire(rt.options.db, approvals)
   const mark = rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1 WHERE id=? AND version=? AND state=?${guard ? ' AND '+guard.sql : ''}`)
     .bind(nextState, stored.value, id, row.version, 'pending', ...guard?.values ?? [])
@@ -141,7 +150,7 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const [changed] = standing ? await rt.options.db.batch([mark, ...grantStatements(rt, { id, version: row.version + 1 }, standing.kind,
     standing.business, standing.installation, person.id)]) : [await mark.run()]
   if (!changed!.meta.changes) return error('approval_conflict', 409)
-  const final = complete ? await executeApproval(rt, id, saved, approvals, ownerResponse) : { state: nextState, code: undefined }
+  const final = complete ? await executeApproval(rt, id, saved, approvals, lease, ownerResponse) : { state: nextState, code: undefined }
   await appendEvents(rt, [{ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person', person: { id: person.id, name: person.name } }, data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state: final.state, ...(final.code ? { code: final.code } : {}) } }], saved.decision_id)
   const current = (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!
   return json({ approval: approvalView(rt, current) })

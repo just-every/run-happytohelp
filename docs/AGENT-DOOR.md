@@ -190,8 +190,8 @@ reply afresh.
     end of the agent’s grant, and Stop followed by Resume.
   - `executing`, `executed`, `rejected` or `refused` is the recorded answer.
   - `ended` means the request can no longer be carried out as shown: the draft,
-    ticket, recipient, words or policy revision changed, or another yes already
-    covers this kind.
+    ticket, recipient, words or policy revision changed. A request that an earlier
+    version closed because another yes covered its kind also reads `ended`.
   - 404 or 503 `native_approval_unavailable` covers what may recover, such as
     Stop, a lapsed policy lease or withdrawn access. It is also the answer once
     the 30 days are over.
@@ -201,6 +201,11 @@ reply afresh.
 - The yes checks everything again. A changed draft, recipient or ticket, a new
   policy revision or withdrawn access refuses the old words. Resume agents
   before answering: a yes while agents are paused closes the request unsent.
+- A yes is used only when it can be carried out now. When the current policy from
+  the Business has run out, or too many decisions are being made at once, the page
+  says so, nothing is sent or allowed, and the request keeps waiting for the same yes
+  a minute later. The door answers 409 `policy_unavailable` or `decision_busy`. This
+  holds for every request a person approves here.
 - When the company’s own policy asks for approval, that policy’s wait applies
   instead. Under policy catalogue 2 the yes must also come before the agent’s
   grant ends, within a day.
@@ -466,10 +471,28 @@ the dashboard. Agree who sends it, so nobody hears twice.
 
 ### When the first replies wait together
 
-Several replies can be waiting for the owner's first yes. The yes sends the one the
-owner read. The others close unsent with `approval_superseded_by_standing`: the
-owner's yes now covers this kind of reply. Read each ticket again and send its reply
-with a new `idempotency_key`; the old key keeps returning the closed request.
+Several replies can be waiting for the owner's first yes. Each keeps waiting for its
+own answer, also after a yes to another one. The owner can answer them in any order, or
+together: a yes sends that request's exact words once, and a no sends nothing. The same
+holds for articles and for ticket changes that send a notice.
+
+Call again with the same `idempotency_key` to see where one stands:
+
+| Answer | What to do |
+| --- | --- |
+| Pending | Leave it for the owner. Do not send it under a new key. |
+| Pending, and the approval names a `standing_approval` | The owner now allows this kind. Leave the request for the owner. If the customer cannot wait, read the ticket again and send once with a new key. |
+| The reply, with a receipt | It was sent. Do nothing. |
+| `approval_rejected` | The owner said no to this. Do not send it. |
+| `revision_conflict` | The ticket has moved on, so these words can no longer be sent. Read it again. |
+
+A customer never gets both. A waiting reply is bound to the ticket as it was read, so
+after a newer reply a late yes to the old one is refused with `revision_conflict` and
+sends nothing. An article is bound to its draft and a ticket change to its version.
+
+While the owner allows a kind, no new requests of that kind open. Those already waiting
+stay on `/agents` until they are answered or their 30 days are over, and then close
+unsent.
 
 ## Mail nobody waits on
 

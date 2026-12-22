@@ -34,7 +34,7 @@ export async function firstAskWaitJourney(t){
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
   assert.ok(response.data.result,JSON.stringify(response.data))
   const {structuredContent,_meta}=response.data.result
-  return {content:structuredContent,code:_meta['com.runeditrun/error']?.code,approval:_meta['com.runeditrun/approval']?.id,receipt:_meta['com.runeditrun/receipt']}
+  return {content:structuredContent,code:_meta['com.runeditrun/error']?.code,approval:_meta['com.runeditrun/approval']?.id,stands:_meta['com.runeditrun/approval']?.standing_approval,receipt:_meta['com.runeditrun/receipt']}
  }
  const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+session}})
  const ask=async(name,args)=>{
@@ -78,6 +78,7 @@ export async function firstAskWaitJourney(t){
  }
 
  const refund=await answerTo('avery','Your refund of $40 is on its way.')
+ const parcel=await answerTo('bailey','Your parcel is at the depot.'),replaced=await answerTo('corin','We are looking into it.')
  const [shipping,edited,stopped,declined,other]=[await guide('shipping'),await guide('edited'),await guide('stopped'),await guide('declined'),await guide('other')]
  assert.ok(shipping.expires>clock()+20*day&&refund.expires>clock()+20*day,'both kinds wait for an owner who is away')
  const {data:brief}=await refund.read(),opened=await stands(refund,'pending')
@@ -88,6 +89,12 @@ export async function firstAskWaitJourney(t){
 
  later(6)
  session=(await signIn()).token
+ // The policy has run out: no yes is used up or allows a kind, and each request waits for the same yes again.
+ for(const waiting of [refund,shipping]){
+  assert.deepEqual(await waiting.answer(),{code:'policy_unavailable'})
+  assert.equal((await waiting.view()).state,'pending')
+ }
+ assert.deepEqual((await person('/agents/api/standing')).data.standing,[])
  await f.setPaused(true)
  assert.equal((await stopped.answer()).code,'agents_paused','a yes while stopped publishes nothing')
  await unavailable(refund.lasting,stopped.lasting)
@@ -130,14 +137,23 @@ export async function firstAskWaitJourney(t){
  assert.equal((await shipping.answer()).state,'executed')
  assert.equal((await shipping.page()).data.content,shipping.body.content)
  assert.ok(refund.summary.items.includes(refund.args.content))
- assert.equal((await refund.answer()).state,'executed')
+ // Each yes sends its own words. One the agent has answered afresh meanwhile cannot send a second reply.
+ for(const waiting of [refund,parcel])assert.equal((await waiting.answer()).state,'executed')
+ const [grant]=(await person('/agents/api/standing')).data.standing.filter(row=>row.surface.startsWith(reply))
+ const still=await replaced.collect()
+ assert.deepEqual([still.approval,still.stands],[replaced.id,grant.id])
+ assert.equal((await call(reply,{...replaced.args,content:'Your order has shipped.',idempotency_key:randomUUID()})).receipt.standing_approval,grant.id)
+ assert.equal((await replaced.answer()).code,'revision_conflict')
  const once=async()=>{
   await settle()
-  assert.deepEqual(mail(refund.args.content).map(item=>item.to),[[refund.from]])
-  assert.deepEqual(await app.sql('SELECT tool,count(*) n FROM h2h_agent_operations GROUP BY tool ORDER BY tool'),[{tool:publish,n:1},{tool:reply,n:1}])
+  for(const sent of [refund,parcel])assert.deepEqual(mail(sent.args.content).map(item=>item.to),[[sent.from]])
+  assert.deepEqual([mail(replaced.args.content).length,mail('Your order has shipped.').length],[0,1])
+  assert.deepEqual(await app.sql('SELECT tool,count(*) n FROM h2h_agent_operations GROUP BY tool ORDER BY tool'),[{tool:publish,n:1},{tool:reply,n:3}])
  }
  await once()
- await stands(other,'ended')
+ await stands(other,'pending')
+ assert.equal((await other.answer('reject')).state,'rejected')
+ assert.equal((await other.page()).status,404)
  for(const sent of [shipping,refund]){
   await stands(sent,'executed')
   await unavailable(sent.read)

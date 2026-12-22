@@ -73,8 +73,7 @@ const generation=`(SELECT count(*) FROM agent_door_standing_approvals WHERE busi
 
 function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
  const scope=[p.business,p.installation,ARTICLE]
- return [
-  db.prepare(`INSERT INTO agent_door_standing_approvals
+ return db.prepare(`INSERT INTO agent_door_standing_approvals
    (id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
    SELECT s.id,s.business,s.installation,s.owner,s.native_owner,s.surface,s.rule,s.classes,?,s.granted_by_approval
    FROM (SELECT ? id,? business,? installation,? owner,? native_owner,? surface,? rule,? classes,? granted_by_approval) s
@@ -101,19 +100,7 @@ function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
     AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE business=s.business AND installation=s.installation
      AND surface=s.surface AND revoked_at IS NULL)`)
    .bind(new Date().toISOString(),p.id,p.business,p.installation,p.owner,p.native,ARTICLE,p.rule,p.classes,p.approval,
-    p.version,p.saved,snapshot.seq,...scope,snapshot.generation),
-  // Only this insertion supersedes still unanswered first asks. A refused
-  // execution, a competing grant or a subsequent withdrawal changes none.
-  db.prepare(`UPDATE agent_door_approvals SET state='expired',version=version+1,
-   result=json_remove(json_set(json_extract(saved,'$.result'),'$.outcome','refused','$.code','approval_superseded_by_standing'),'$.approval','$.requestState')
-   WHERE changes()=1 AND state='pending' AND result IS NULL AND approvals='[]'
-    AND json_extract(saved,'$.standing.surface')=? AND json_extract(saved,'$.tool')='happytohelp.articles.publish'
-    AND json_extract(saved,'$.standing.owner') IN ('',?) AND json_extract(saved,'$.standing.rule')=?
-    AND julianday(json_extract(saved,'$.expires_at'))>julianday('now')
-    AND json_extract(saved,'$.tombstone') IS NULL
-    AND json_extract(saved,'$.revision')=(SELECT json_extract(saved,'$.revision') FROM agent_door_approvals WHERE id=?)`)
-   .bind(ARTICLE,p.owner,p.rule,p.approval),
- ]
+    p.version,p.saved,snapshot.seq,...scope,snapshot.generation)
 }
 
 // Only the winning owner mark can offer a grant. Snapshot even revoked
@@ -142,7 +129,7 @@ export async function markPublication(db:D1Database,mark:D1PreparedStatement,sta
  let finished=false
  async function batch(statements:D1PreparedStatement[]){
   if(finished)return db.batch(statements)
-  const result=await db.batch([...statements,...completion(db,proposal,snapshot),
+  const result=await db.batch([...statements,completion(db,proposal,snapshot),
    db.prepare("SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing'").bind(row.id)])
   finished=!result.at(-1)!.results.length
   return result.slice(0,statements.length)

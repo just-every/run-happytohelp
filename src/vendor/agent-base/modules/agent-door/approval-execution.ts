@@ -12,7 +12,7 @@ import { matchingRefs, preparedBy } from './people.ts'
 import { acquireDecision, releaseDecision, startExecution } from './counting.ts'
 import { decidePolicy } from './audit.ts'
 import { companyDecision, restrictDecision } from './company-policy.ts'
-import { ToolRefusal } from './errors.ts'
+import { error, ToolRefusal } from './errors.ts'
 import { canonical } from './policy/document.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
@@ -20,17 +20,36 @@ import { nativeTarget } from './target.ts'
 import { savedPrincipal } from './principal.ts'
 import { callKind, firstSendFingerprint, holdDecision, standingApplies, standingCall } from './standing.ts'
 
-/** This person request executes once and has an audit separate from the held call. */
-export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], ownerResponse?:NativeOwnerResponse) {
+/** A marked yes is used up, so what may be missing for a moment is checked before the mark: the decision lease and a
+ * Business policy that outlives the decision. Without them nothing is marked and the request still waits for his yes.
+ * Yeses given together take turns, and wait longer than a lease that a lost request left behind (30 seconds). A Stop or a changed policy, person or record is decided under the lease as before. */
+export async function admitYes(rt: Runtime, decide: (lease: string) => Promise<Response>): Promise<Response> {
+  const lease = crypto.randomUUID()
+  let turn = false
+  for (let wait = 0; wait < 7 && !turn; wait++) turn = !!await acquireDecision(rt, lease)
+  if (!turn) return error('decision_busy', 409)
+  try {
+    const soon = { ...rt, now: () => rt.now() + 10_000 }
+    if (policyRefusal(soon, await policyState(rt), [])?.code === 'policy_unavailable') return error('policy_unavailable', 409)
+    return await decide(lease)
+  } finally {
+    // The execution has usually returned the lease. One that cannot be returned here ends by itself.
+    await releaseDecision(rt, lease).catch(() => undefined)
+  }
+}
+
+/** This person request executes once and has an audit separate from the held call. It runs under the caller's lease. */
+export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse?:NativeOwnerResponse) {
   const tool = savedTool(rt, saved.tool, saved.args, saved.principal)
   const recoverable = !!tool && !tool.readOnly && !!tool.committedResult
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
+  row.id = lease
   row.decision_id = saved.decision_id
   row.operation_id = saved.principal.operationId ?? saved.decision_id
   row.idempotency_key = saved.key
   if (saved.tool === 'resources/read') row.resource = String(saved.args.uri)
   else row.resource = saved.summary.nativeTarget ?? null
-  let result = { ...saved.result }, locked = false, effects: Effect[] = [], evidence = saved.evidence
+  let result = { ...saved.result }, locked = true, effects: Effect[] = [], evidence = saved.evidence
   const by = [...new Set(approvals.map(mark => mark.person))]
   const approvers: Array<{ id: string; name: string }> = []
   try {
@@ -60,10 +79,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
       else {
         let classes = await classify(tool, saved.args, ctx)
         row.classes = classes
-        const admission = await acquireDecision(rt, row.id)
-        locked = !!admission
-        if (!locked) throw new Error('decision_busy')
-        if (admission === 'waited' || saved.evidence.effect || usesEffects(state)) {
+        if (saved.evidence.effect || usesEffects(state)) {
           const current = await livePrincipal(rt, principal)
           state = await policyState(rt)
           if (principal.consent && state.revoked.consents.includes(principal.consent)) throw new ToolRefusal('consent_revoked')

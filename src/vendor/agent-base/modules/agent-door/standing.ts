@@ -137,7 +137,8 @@ export async function standingYes(rt: Runtime, saved: SavedApproval, person: Per
 }
 
 /** Written by his yes, in the same batch as the approval mark it depends on. One approval grants at most once, so a late
- * duplicate of the same yes cannot stand the kind again after he took it back. */
+ * duplicate of the same yes cannot stand the kind again after he took it back. Other requests of the kind keep waiting:
+ * he read their words too, and each is carried out or declined by its own answer. */
 export function grantStatements(rt: Runtime, approval: { id: string; version: number }, kind: StandingKind,
   business: string, installation: string, nativeOwner: string) {
   const db = rt.options.db, marked = `EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND version=? AND state='executing')`
@@ -150,12 +151,6 @@ export function grantStatements(rt: Runtime, approval: { id: string; version: nu
         AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals WHERE granted_by_approval=?)`)
       .bind(crypto.randomUUID(), business, installation, kind.owner, nativeOwner, kind.surface, kind.rule, JSON.stringify(kind.classes),
         new Date(rt.now()).toISOString(), approval.id, approval.id, approval.version, business, installation, kind.surface, approval.id),
-    // Other first asks of the same kind are now answered by the standing approval: the manager calls again and they send.
-    // Its result keeps the original decision, so a replay of that call reports why instead of asking again.
-    db.prepare(`UPDATE agent_door_approvals SET state='expired',version=version+1,
-      result=json_remove(json_set(json_extract(saved,'$.result'),'$.outcome','refused','$.code','approval_superseded_by_standing'),'$.approval','$.requestState')
-      WHERE state='pending' AND id<>? AND json_extract(saved,'$.standing.surface')=? AND ${marked}`)
-      .bind(approval.id, kind.surface, approval.id, approval.version),
   ]
 }
 

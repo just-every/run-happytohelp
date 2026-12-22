@@ -123,9 +123,14 @@ test('an exact first publication stands once, with native and public readback, e
  const [grant]=await active()
  assert.equal(grant.granted_by_approval,opened.id)
  assert.equal(grant.in_force,true)
- assert.equal((await second.view()).code,'approval_superseded_by_standing')
- assert.equal(error(await waiting.call()),'approval_superseded_by_standing')
+ // The other request waits for its own yes, and the agent sees that the kind is now allowed.
+ assert.equal((await second.view()).state,'pending')
+ const still=(await waiting.call())._meta['com.runeditrun/approval']
+ assert.deepEqual([still.id,still.standing_approval],[second.id,grant.id])
  assert.equal((await waiting.page()).status,404)
+ assert.equal((await second.answer()).data.approval.state,'executed')
+ assert.equal((await waiting.page()).data.content,waiting.body.content)
+ assert.deepEqual(await active(),[grant])
  const result=await first.call()
  assert.equal(receipt(result).approval_id,opened.id)
  assert.deepEqual(receipt(result).approved_by,[owner.userId])
@@ -141,7 +146,7 @@ test('an exact first publication stands once, with native and public readback, e
   assert.equal(work.target_id,guide.id)
   assert.deepEqual((await guide.call()).structuredContent,content)
  }
- assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,2)
+ assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,3)
  const taken=await person('/agents/api/standing/'+grant.id+'/take-back',{})
  assert.ok(taken.data.standing.revoked_at)
  assert.equal((await opened.answer()).data.approval.state,'executed')
@@ -329,21 +334,14 @@ test('two competing first answers cannot replace or revive standing',async t=>{
  const {app,draft,ask,list,person}=await setup(t)
  const one=await draft('one'),two=await draft('two')
  const a=await ask(one),b=await ask(two)
- const answers=await Promise.all([a.answer(),b.answer(),a.answer()])
- assert.ok(answers.some(r=>r.data.approval?.state==='executed'))
+ await Promise.all([a.answer(),b.answer(),a.answer()])
  const grants=await list()
  assert.equal(grants.length,1)
  const grant=grants[0]
  for(const [guide,request] of [[one,a],[two,b]]){
-  const view=await request.view()
-  if(grant.granted_by_approval===request.id)assert.equal(view.state,'executed')
-  if(view.state==='executed'){
-   assert.equal((await guide.page()).data.content,guide.body.content)
-   assert.equal(receipt(await guide.call()).approval_id,request.id)
-  }else{
-   assert.equal(view.code,'approval_superseded_by_standing')
-   assert.equal((await guide.page()).status,404)
-  }
+  assert.equal((await request.view()).state,'executed')
+  assert.equal((await guide.page()).data.content,guide.body.content)
+  assert.equal(receipt(await guide.call()).approval_id,request.id)
  }
  const operations=()=>app.sql('SELECT target_id FROM h2h_agent_operations WHERE tool=? ORDER BY target_id',publish)
  const before=await operations()
@@ -362,6 +360,8 @@ test('lost responses before execution and after a durable receipt do not replay 
  const interrupt=pattern=>({'x-test-fault':'db-interrupt','x-test-statement':pattern})
  const early=await mark.answer('approve',interrupt('UPDATE agent_door_approvals SET state=.*,approvals='))
  assert.equal(early.status,503)
+ // The lost request still held the decision lease. It ends by itself within 30 seconds; end it now.
+ await app.db.prepare('UPDATE agent_door_state SET decision_until=0 WHERE id=1').run()
  assert.equal((await pending.page()).status,404)
  assert.deepEqual(await relay(),[])
  await mark.answer()

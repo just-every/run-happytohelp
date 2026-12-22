@@ -34,13 +34,13 @@ export async function retryDelivery(fixture){
 // paused, conflict and revoked receipts are distinct and never replayed, and Resume counts only new turns
 export async function relayRefusals(fixture){
  const {app,answers,mail,wire,state,rpc,setPaused}=fixture
- for(const outcome of ['conflict','paused','revoked']){
+ for(const outcome of ['conflict','paused','stopped','revoked']){
   answers.push(outcome)
   const {message}=await mail({})
   const sibling=outcome==='conflict'?null:await mail({})
   await app.scheduled()
   const row=await state(message.id)
-  assert.equal(row.state,outcome)
+  assert.equal(row.state,outcome==='stopped'?'paused':outcome)
   assert.equal(row.next_at,null)
   if(sibling){
    assert.equal((await state(sibling.message.id)).next_at,null)
@@ -53,8 +53,8 @@ export async function relayRefusals(fixture){
  }
  await app.configure({})
  await app.scheduled({'x-test-clock':'advance'},{after:3600000})
- assert.equal(wire.length,3)
- assert.equal(new Set(wire.map(w=>w.event.idempotency_key)).size,3)
+ assert.equal(wire.length,4)
+ assert.equal(new Set(wire.map(w=>w.event.idempotency_key)).size,4)
 }
 
 // the ordinary Business deployment reports. Admission and dispatch both recheck Stop, demo, mail settings and unpaired projects

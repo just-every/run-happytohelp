@@ -494,6 +494,20 @@ While the owner allows a kind, no new requests of that kind open. Those already 
 stay on `/agents` until they are answered or their 30 days are over, and then close
 unsent.
 
+### What a held call and a refusal say
+
+A held call says in plain words what this yes covers, what it does not and what
+happens next, also as fields under `com.happytohelp/approval` in `_meta`. The words
+follow the approval that was opened: the owner's first yes to replies covers later
+replies, while a company policy that asks each time covers one call. An approved reply
+is sent by itself. Calling again with the same words, before the customer writes again,
+returns the reply already sent with `already_sent` and sends nothing. A reply whose
+email failed or bounced is not a repeat and can be sent again.
+
+A refusal for `invalid_arguments` names each argument, what is accepted and an example
+where the form is not obvious, in `reason` and `arguments`. It never repeats the value
+that was given.
+
 ## Mail nobody waits on
 
 An out-of-office or other automatic answer that says so stays on its ticket, also when
@@ -880,10 +894,15 @@ upgrades. There is no historical pass.
 Two setups differ:
 
 - **Customer mailbox (`mail.mailbox`).** The customer mail key carries the counts
-  too. A Stop in the Business ends that key: a report sent then is refused with 401
-  and retired as `revoked`, and later turns are not counted. After Resume, call
-  `mail.mailbox` again and deploy the key it gives. Counting then starts again by
-  itself, and nothing is sent twice.
+  too. The key survives a Stop. While the Business is stopped, a report or reply is
+  refused with 403 `business_paused`. The report is retired as `paused` and later turns
+  are not counted. The reply shows as not sent, and nothing resends it: send it again
+  after Resume. After Resume the same key works and counting starts again by itself, so
+  do not call `mail.mailbox` again: that only replaces a working key. Incoming mail can
+  arrive up to about 6 minutes late after Resume and is not lost. One exception: if mail
+  is still refused with 401 after Resume, an earlier Stop had already deleted the key.
+  Call `mail.mailbox` once more and deploy the key it gives. See the
+  [mail relay guide](https://app.runeditrun.com/agents/mail-relay.md).
 - **Hosted by Run Edit Run.** The same facts go to the installation's own event
   address, `/api/installations/<installation>/events`. `read_handover` and
   `product.events` list them like any other tool's.
@@ -913,12 +932,12 @@ No address, body, attachment, ticket, contact or timestamp goes into the event. 
 | `pending` or `sending` | Wait for processing. A stranded lease becomes eligible after two minutes. |
 | `recorded` (201) or `duplicate` (200) | Count the turn once. Both confirm an existing event. |
 | `unknown` | Outage, timeout, rate limit or lost response. The scheduler retries the identical event after one minute with exponential backoff, up to eight attempts. With no next attempt, retain uncertainty. |
-| `paused` (409 `business_paused`) | Respect the platform pause. No replay. New turns count again after Resume. |
+| `paused` (403 or 409 `business_paused`) | Respect the platform pause. No replay. New turns count again after Resume. |
 | `conflict` (409 `app_event_key_conflict`) | Leave unresolved. Do not create another key. |
 | `revoked`, `refused` or `excluded` | No further dispatch. Check current controls and bindings without exposing their values. A refusal after an unknown attempt cannot disprove an earlier remote record. |
 
-The Worker checks the 409 JSON `code`. An unfamiliar refusal is
-`refused`. A 401 or 403 retires the report as `revoked`. Both that refusal and
+The Worker checks the 403 and 409 JSON `code`. An unfamiliar 409 is
+`refused`. A 401, or a 403 without `business_paused`, retires the report as `revoked`. Both that refusal and
 a remote pause also retire siblings in backoff. New counts wait until the
 Business signs a new state, as Resume does, or the Worker gets another key.
 A claim rechecks the same signed settings revision, policy, destination and key.
@@ -1026,7 +1045,13 @@ access, as the dashboard does. A quote that person may not read is shown as
 `[Knowledge unavailable]`. The queue's `excerpt` follows the same rule.
 
 `happytohelp.integrations.read` takes no input and tells the agent where customers
-reach the workspace. `email.inbound_address` is the address they write to;
+reach the workspace. Read it first. `mail_arrival` says whether customer mail reaches
+HappyToHelp at all: `arriving`, `last_received_at`, and the `next_step` with `who` can
+do it. An empty, unfiltered `happytohelp.conversations.list` carries the same answer.
+Settings that look ready are not proof: until a first message arrives it says that the
+company's public address may still have to be forwarded. `replies` says whether an
+ordinary reply needs a yes now, under the policy in force, what one yes covers and what
+the owner can change. `email.inbound_address` is the address they write to;
 `email.is_enabled` is the owner's switch; `email.receiving` says whether mail to
 that address can arrive (`ready`) and why not (`reason`: `no_address`, `no_token`,
 `workers_dev`, `no_mx`, `dns_unknown`, `managed_pending`, `managed_failed` or

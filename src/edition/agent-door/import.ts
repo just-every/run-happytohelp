@@ -1,7 +1,8 @@
 import type {Env} from '../../platform/env'
 import {agentImportAccess,agentImportScope,assertAgentImportTarget,reviewedAgentImportMeasure,runAgentImport,type AgentImportAction} from '../../modules/move-in/door/agent-run'
 import {doorVendor} from '../../modules/move-in/door/source'
-import {ToolRefusal,type ClassAndFacts,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import type {ClassAndFacts,ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {invalidArgument} from './refusals'
 import {uploadTransportTool} from '../../modules/move-in/door/upload-policy'
 import {agentDiscard,agentReviews} from '../../modules/move-in/door/agent-discard'
 
@@ -11,6 +12,8 @@ const definitions:Record<AgentImportAction,{title:string;class:ClassAndFacts['cl
  apply:{title:'Apply a reviewed import',class:'access',input:'planId'},
  undo:{title:'Undo an import',class:'destructive',input:'planId',more:' Undo several files last one first. It refuses rather than discard work done here since.'}
 }
+
+const unknownVendor=()=>invalidArgument('vendor','one of "zendesk", "helpscout"','zendesk')
 
 export function importTools(env:Env):ToolDefinition[]{
  const actions=(Object.keys(definitions) as AgentImportAction[]).map((action):ToolDefinition=>{
@@ -24,7 +27,7 @@ export function importTools(env:Env):ToolDefinition[]{
    outputSchema:{type:'object'},classes,clauses:['MOVE-IN-001','MIGRATION-001'],
    async classify(args,ctx,completed){
     const vendor=String(args.vendor)
-    if(!doorVendor(vendor))throw new ToolRefusal('invalid_arguments')
+    if(!doorVendor(vendor))throw unknownVendor()
     const id=String(args[definition.input])
     if(!completed&&(action==='apply'||action==='undo')){
      const measure=await reviewedAgentImportMeasure(env,ctx,vendor,action,id)
@@ -39,7 +42,7 @@ export function importTools(env:Env):ToolDefinition[]{
    async summary(args){return {items:[String(args.vendor),String(args[definition.input]),...(isApply?[String(args.reviewedFingerprint)]:[])]}},
    async run(args,ctx){
     const vendor=String(args.vendor)
-    if(!doorVendor(vendor))throw new ToolRefusal('invalid_arguments')
+    if(!doorVendor(vendor))throw unknownVendor()
     const input={[definition.input]:String(args[definition.input]),...(isApply?{reviewedFingerprint:String(args.reviewedFingerprint)}:{})}
     return {result:await runAgentImport(env,ctx,vendor,action,input)}
    }
@@ -52,7 +55,7 @@ export function importTools(env:Env):ToolDefinition[]{
  * workspace: it removes a never-applied review and its private source custody. */
 function reviewTools(env:Env):ToolDefinition[]{
  const vendor={enum:['zendesk','helpscout']},id={type:'string',minLength:1,maxLength:256}
- const valid=(args:Record<string,unknown>)=>{const value=String(args.vendor);if(!doorVendor(value))throw new ToolRefusal('invalid_arguments');return value}
+ const valid=(args:Record<string,unknown>)=>{const value=String(args.vendor);if(!doorVendor(value))throw unknownVendor();return value}
  return [{
   name:'happytohelp.import.reviews',title:'List import reviews nobody approved',description:'List import reviews nobody approved in the Business-linked workspace: this agent\'s never-applied plans and your own Ready uploads under Your imports.',scope:agentImportScope,
   readOnly:true,inputSchema:{type:'object',properties:{vendor},required:['vendor'],additionalProperties:false},outputSchema:{type:'object'},classes:['standard'],clauses:['MOVE-IN-001','MIGRATION-001'],

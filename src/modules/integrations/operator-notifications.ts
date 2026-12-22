@@ -11,7 +11,7 @@ import {contactAvailableSql} from '../conversations/contact-privacy'
 import {emailConfigured,type EmailInput} from './email'
 import {recipientReplyAddress} from './email-reply-address'
 import {renderConversationDigest} from './email-content'
-import {batchOperatorActivity} from './operator-activity'
+import {batchOperatorActivity,settledActivitySql} from './operator-activity'
 import {deliverNotification,loopSuppressionHeaders,recordedNotification} from './notification-delivery'
 import {customerAiSql} from '../ai-support/reply-mode'
 import {serviceSuffix} from '../identity/installation-name'
@@ -60,7 +60,7 @@ async function sendNotification(env:Env,row:Notification){
  let rich:Pick<EmailInput,'html'|'attachments'>={}
  if(row.kind==='unread'){
   const unread=await env.DB.prepare(`SELECT m.id,m.actor_id,m.actor_role,m.content,m.revision FROM operator_notification_activity a JOIN messages m ON m.id=a.message_id AND m.project_id=a.project_id AND m.conversation_id=a.conversation_id
-   WHERE a.batch_id=? AND a.conversation_id=? AND a.project_id=? AND m.revision>? ORDER BY m.revision LIMIT 100`)
+   WHERE a.batch_id=? AND a.conversation_id=? AND a.project_id=? AND m.revision>? AND NOT ${settledActivitySql('a')} ORDER BY m.revision LIMIT 100`)
    .bind(row.batch_id,row.conversation_id,row.project_id,user.read_revision).all<{id:string;actor_id:string;actor_role:string;content:string;revision:number}>()
   if(!unread.results.length)return
   const context=await env.DB.prepare('SELECT actor_role,content FROM messages WHERE conversation_id=? AND project_id=? AND revision<? ORDER BY revision DESC LIMIT 3')

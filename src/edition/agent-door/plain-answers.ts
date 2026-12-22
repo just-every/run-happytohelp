@@ -1,0 +1,69 @@
+import type {Env} from '../../platform/env'
+import {INSTALLER_TOKEN} from '../../vendor/agent-base/modules/agent-door/installer-grants'
+import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
+import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/types'
+import {explainArguments} from './refusals'
+import {heldWords} from './reply-permission'
+
+type Fields=Record<string,unknown>
+interface Rpc {id?:unknown;method?:string;params?:{name?:unknown;arguments?:unknown;requestState?:unknown}}
+interface Result {resultType?:string;instructions?:string;isError?:boolean;content?:{type:string;text?:string}[];structuredContent?:unknown
+ inputRequests?:{approval?:{params?:{message?:string}}};_meta?:Fields}
+
+const errorKey='com.runeditrun/error',approvalKey='com.runeditrun/approval',wordsKey='com.happytohelp/approval'
+const start='Start with happytohelp.integrations.read: mail_arrival says whether customer mail reaches HappyToHelp and what is missing, and replies says whether a reply needs a yes and what one yes covers. Then happytohelp.conversations.list with needs_reply shows who waits. A held reply is sent by itself once it is approved.'
+/** Refusals the shared door gives without words, and what to do about each. */
+const reasons:Readonly<Record<string,Fields>>={
+ idempotency_key_required:{reason:'idempotency_key: required, a new text of 1 to 200 characters for each new action. Repeat the same one only to repeat the same call.',example:'0b6f3c1e-6d0f-4c53-9a51-6c7e0a1d2f34'},
+ idempotency_conflict:{reason:'This idempotency_key was already used with other arguments. Repeat that call exactly to get its result, or use a new key for a new action.'},
+ approval_superseded_by_standing:{reason:'This call was not run. The owner\'s yes to another call of this kind covers it now. Read the ticket again and make this call with a new idempotency_key. It then runs without asking.'},
+}
+
+/** The door's answer with the words an agent needs to go on. The shared door decides and records; this adds only words
+ * to an answer it has already given. An installer grant keeps the exact approval envelope its caller validates. */
+export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Request,response:Response){
+ const token=request.headers.get('Authorization')?.match(/^Bearer[ \t]+([^\s]+)$/i)?.[1]
+ if(response.status!==200||response.headers.get('Content-Type')?.split(';')[0]!=='application/json')return response
+ const rpc=await request.json().catch(()=>null) as Rpc|null
+ if(!rpc||!['initialize','server/discover','tools/call'].includes(String(rpc.method)))return response
+ const body=await response.clone().json() as {result?:Result},result=body.result
+ if(!result)return response
+ if(rpc.method!=='tools/call'){
+  if(typeof result.instructions!=='string')return response
+  result.instructions+=' '+start
+  return Response.json(body,response)
+ }
+ const error=result._meta?.[errorKey] as Fields&{code?:string;approval?:{id:string}}|undefined
+ const approval=(result._meta?.[approvalKey]??error?.approval) as {id:string}|undefined
+ if(approval){
+  if(token&&INSTALLER_TOKEN.test(token))return response
+  const words=await heldWords(env,options.origin,approval.id)
+  if(!words)return response
+  const text=Object.values(words).join(' ')
+  result._meta![wordsKey]=words
+  if(result.inputRequests?.approval?.params)result.inputRequests.approval.params.message=text
+  // The current protocol carries no error; older ones carry the hold as one.
+  result.content=error?merged(result.content,words):[{type:'text',text}]
+  return Response.json(body,response)
+ }
+ if(error?.code==='reply_already_sent'){
+  const {code:_code,...sent}=error
+  delete result._meta![errorKey]
+  Object.assign(result,{isError:false,structuredContent:sent,content:[{type:'text',text:JSON.stringify(sent)}]})
+  return Response.json(body,response)
+ }
+ if(!error||Object.keys(error).length>1)return response
+ const added=error.code==='invalid_arguments'?explained(options,rpc):Object.hasOwn(reasons,error.code??'')?reasons[error.code!]:null
+ if(!added)return response
+ Object.assign(error,added)
+ result.content=merged(result.content,added)
+ return Response.json(body,response)
+}
+function merged(content:Result['content'],added:Fields){
+ return (content??[]).map((item,index)=>index===0&&item.type==='text'?{...item,text:JSON.stringify({...JSON.parse(item.text??'{}'),...added})}:item)
+}
+function explained(options:AgentDoorOptions,{params={}}:Rpc){
+ const tool=registry(options).find(tool=>tool.name===params.name)
+ if(!tool)return null
+ return explainArguments(tool,params.arguments)??(params.requestState===undefined?null:{reason:'requestState: does not belong to this call. Repeat the exact call it was given for, or leave it out'})
+}

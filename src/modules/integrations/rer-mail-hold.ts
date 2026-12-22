@@ -14,6 +14,8 @@ import {settleHeldSchedule} from '../workflows/schedule-mail'
  * fails as an unavailable authority. */
 export const rerMailHeld='Sending authority is being restored; this email will be sent again automatically'
 export const authorityUnavailable='Sending authority is unavailable; Run Edit Run needs to restore it'
+/** The Business is stopped (403 `business_paused`). Its mail key still works after Resume, but nothing resends this. */
+export const businessStoppedMail='Not sent: the Business is stopped. Send it again after Resume'
 export const rerMailCredentialRefused=['mail_credential_revoked','mail_credential_required']
 const holdMs=60*60*1000
 

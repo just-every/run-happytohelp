@@ -10,13 +10,15 @@ import {contactWritableSql} from '../../platform/contact-state'
 import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from './requester'
 import {problemIdSql,problemTicketsSql,requireProblem} from './problem-link'
 import {stoppedPosition,stoppedReplies} from './stopped-page'
+import {invalidArgument} from './refusals'
+import {mailArrival} from './mail-arrival'
 
 type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;automatic_mail?:boolean;moved_in?:boolean;source_ticket_id?:string;mail_stopped?:MailStopFilter;problem_id?:string;cursor?:string;limit?:number;stopped_replies_cursor?:string}
 
 export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  // A stopped replies continuation reads one ticket alone, so queue filters and paging do not apply.
  const more=args.stopped_replies_cursor
- if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','automatic_mail','moved_in','source_ticket_id','problem_id','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw new ToolRefusal('invalid_arguments')
+ if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','automatic_mail','moved_in','source_ticket_id','problem_id','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw invalidArgument('stopped_replies_cursor','give it with mail_stopped and nothing else')
  const actor=await actorFor(env,ctx)
  const {requester_id,email}=args,people=seesPeople(ctx),messages=seesMessages(ctx)
  // Finding a customer's tickets by who they are needs the grant that names customers.
@@ -66,7 +68,10 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const conversations=current.results.slice(0,limit)
  if(only&&!conversations.length)throw new ToolRefusal('not_found')
  const next_cursor=current.results.length>limit&&!only?await continuation(env,scope,[...prior.results,...conversations]):null
+ // An empty queue can mean that nobody wrote, or that no customer mail arrives here at all.
+ const looksAll=!conversations.length&&cursor===undefined&&!ctx.clientId?.startsWith('edition:')&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id].every(value=>value===undefined)
+ const mail=looksAll?{mail_arrival:await mailArrival(env,actor.projectId)}:{}
  return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,...row})=>({
   ...row,automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?await excerptOf(env,ctx,latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
- }))),next_cursor})
+ }))),next_cursor,...mail})
 }

@@ -1,6 +1,6 @@
 import {messageIds} from './email-threading'
 import {mailJson} from './rer-mail-contract'
-import {authorityUnavailable,rerMailCredentialRefused,rerMailHeld} from './rer-mail-hold'
+import {authorityUnavailable,businessStoppedMail,rerMailCredentialRefused,rerMailHeld} from './rer-mail-hold'
 
 export class RerMailFailure extends Error {
  constructor(readonly state:'failed'|'uncertain'|'held',message:string){super(message)}
@@ -85,6 +85,7 @@ export async function sendManagedMessage(wire:WireSend,holdable:boolean,reply:Re
  const signal=AbortSignal.timeout(20000)
  const response=await wire.send(wire.service,{method:'POST',redirect:'manual',headers:{Authorization:wire.authorization,'Content-Type':'application/json'},body:wire.body,signal})
  if(!response.ok){
+  if(response.status===403&&(await mailJson(response).catch(()=>null))?.code==='business_paused')throw new RerMailFailure('failed',businessStoppedMail)
   if(holdable&&response.status===401&&rerMailCredentialRefused.includes((await mailJson(response).catch(()=>null))?.code))throw new RerMailFailure('held',rerMailHeld)
   if(reply&&response.status>=500&&response.status!==504){
    const result=await mailJson(response).catch(error=>{

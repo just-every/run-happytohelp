@@ -1,0 +1,42 @@
+import type {Env} from '../../platform/env'
+import {receivingState,resolveMx,type Receiving} from '../../modules/integrations/inbound-capability'
+
+type Step={next_step:string;who:string}
+const admin='The workspace owner or an admin'
+const reconnect:Step={next_step:'Open Settings, Email in HappyToHelp, read the receiving route and choose Retry connection if it is not active.',who:admin+'. You cannot do this from here.'}
+const steps:Readonly<Record<Exclude<Receiving['reason'],'ready'>,Step>>={
+ no_address:{next_step:'Give HappyToHelp a receiving address in Settings, Email, then forward the company\'s public support address to it.',who:admin+'. With Run Edit Run, whoever deploys this app can instead take a customer mailbox with the Business\'s mail.mailbox and deploy the settings it gives.'},
+ no_token:{next_step:'Set INBOUND_EMAIL_TOKEN on the installation, or connect a mailbox in Settings, Email.',who:'Whoever deploys this app.'},
+ workers_dev:{next_step:'Use a receiving address on a domain that takes mail. A workers.dev address cannot.',who:admin+', with whoever runs the company\'s domain.'},
+ no_mx:{next_step:'Add the mail records for the receiving address\'s domain, or use an address on a domain that has them.',who:'Whoever runs the company\'s domain.'},
+ dns_unknown:{next_step:'The mail records could not be checked just now. Read happytohelp.integrations.read again in a few minutes.',who:'You.'},
+ managed_pending:{...reconnect,next_step:'The mailbox is still being connected. Wait a few minutes. '+reconnect.next_step},
+ managed_failed:reconnect,
+ local:{next_step:'This is a local or development installation. Customer mail reaches only a deployed one.',who:'Whoever deploys this app.'},
+}
+const forward=(address:string):Step=>({
+ next_step:`In the mailbox customers write to today, turn on forwarding to ${address}, or give customers that address. Then have a message sent to the public address from outside and list the tickets again.`,
+ who:'Whoever runs that mailbox, usually the owner. Ask them, unless you hold its settings yourself.'})
+const connectedOnly:Step={next_step:'A mailbox is connected in Settings, Email. Have a message sent to it from outside, wait a few minutes and list the tickets again. If nothing arrives, check that customers write to that mailbox and that its connection shows no error.',who:admin+'.'}
+
+/** Whether customer mail reaches this workspace at all, and the next step while it does not. Ready settings alone
+ * prove nothing: the public address may never have been pointed here. Only a received message does. */
+export async function mailArrival(env:Env,projectId:string,known?:Receiving){
+ const row=await env.DB.prepare(`SELECT (SELECT e.inbound_address FROM email_settings e WHERE e.project_id=?1) address,
+  (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
+  EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')<>'history') connected,
+  (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
+  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;last:number|null}>()
+ const last=row?.last??null,seen={last_received_at:last}
+ // Mail that arrived shows the domain takes it, so only an address that never received needs the lookup.
+ const state=known??await receivingState(env,row?.address,last===null?resolveMx:async()=>['received'])
+ if(row?.address&&!row.enabled&&!row.connected)return {arriving:false,...seen,explanation:'Email is switched off for this workspace, so customer mail is not taken in.',next_step:'Switch email on in Settings, Email.',who:admin+'.'}
+ if(!row?.connected&&state.reason!=='ready')
+  return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...steps[state.reason]}
+ if(last===null)return {arriving:false,...seen,explanation:'HappyToHelp is ready to receive, but no customer mail has ever arrived here. An empty list does not mean that nobody wrote.',...(state.ready&&state.address?forward(state.address):connectedOnly)}
+ return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
+}
+const words={type:['string','null']}
+export const mailArrivalSchema={type:'object',description:'Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.',
+ properties:{arriving:{type:'boolean'},last_received_at:{type:['integer','null']},explanation:{type:'string'},next_step:words,who:words},
+ required:['arriving','last_received_at','explanation','next_step','who'],additionalProperties:false}

@@ -14,6 +14,7 @@ import {reserveOutboundTicket} from '../../modules/management/outbound-ticket-st
 import {START_ONCE} from './customer-kinds'
 import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
+import {invalidArgument} from './refusals'
 import {skip,skippedSchema,startAudience,type Recipient,type Skipped} from './start-people'
 
 /** One approved call fits one Worker request, with room to spare (docs/AGENT-DOOR.md). */
@@ -51,7 +52,8 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   target:async()=>null,
   async prepare(actor,args){
    const content=String(args.content),subject=String(args.subject).trim()
-   if(!content.trim()||!subject||/[\r\n]/.test(subject))throw new ToolRefusal('invalid_arguments')
+   if(!content.trim())throw invalidArgument('content','words for the people you write to, not blank')
+   if(!subject||/[\r\n]/.test(subject))throw invalidArgument('subject','one line of text, not blank','Your order ships on Monday')
    try{assertPublicReplyPlaceholders(content)}catch{throw new ToolRefusal('invalid_arguments',undefined,{reason:'Resolve the placeholders in the text first'})}
    try{await requireDestinationScope(env,actor,null)}catch(error){if(error instanceof HTTPException)throw new ToolRefusal('permission_denied');throw error}
    const settings=await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(actor.projectId).first<{is_enabled:number}>()

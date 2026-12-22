@@ -11,7 +11,8 @@ export async function notificationTemplateContext(env:Env,ticket:any,options:{ex
 
 export function notificationContextValues(env:Env,ticket:any,options:{expectedReplyTime?:string;customer?:boolean},metadata:any,email:string|undefined,fields:{id:string;value_json:string}[],assignee:{name:string;email:string}|null){
  const requesterName=metadata.provided_name?.trim()||ticket.requester_name
- const context:Record<string,unknown>={'requester.name':requesterName,'requester.first_name':requesterName?.split(/\s+/)[0],'requester.email':email,'ticket.id':ticket.id,'ticket.subject':ticket.subject,'ticket.status':ticket.status_category,'ticket.priority':ticket.priority,'brand.name':ticket.brand_name,'brand.id':ticket.brand_id??ticket.project_id,expected_reply_time:options.expectedReplyTime}
+ const context:Record<string,unknown>={'requester.name':requesterName,'requester.first_name':requesterName?.split(/\s+/)[0],'requester.email':email,'ticket.id':ticket.id,'ticket.subject':ticket.subject,'ticket.status':ticket.status_category,'ticket.priority':ticket.priority,'brand.name':ticket.brand_name,'brand.id':ticket.brand_id??ticket.project_id,expected_reply_time:options.expectedReplyTime,
+  expected_reply:options.expectedReplyTime?.trim()?`We expect to reply ${options.expectedReplyTime.trim()}.`:undefined}
  context['contact.name']=requesterName;context['contact.email']=email
  context['organisation.name']=metadata.organisation?.name??metadata.organization?.name??metadata.organisation_name??metadata.organization_name
  context['organisation.id']=metadata.organisation?.id??metadata.organization?.id

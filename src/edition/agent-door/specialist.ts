@@ -11,6 +11,7 @@ import {draftJobToolWithEffects} from './draft-job-effects'
 import {draftAdmission} from './draft-admission'
 import {specialistJobGrant} from './local-credentials'
 import {actorFor} from './read'
+import {invalidArgument} from './refusals'
 
 type Who=Pick<ToolContext,'door'|'consent'|'scopes'|'clientId'|'agent'|'person'|'ownerSponsorGuard'>
 const sensitive:ClassAndFacts[]=[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]
@@ -35,12 +36,13 @@ async function selected(env:Env,ctx:Who,key:unknown){
 
 /** The wake a write names once: by wake_key, or by an idempotency key that is itself the wake.
  * A key that is not one of this grant's wakes is refused before any policy decision. */
+const wrongWake=()=>invalidArgument('wake_key','the wake key of a conversation waiting for this grant, exactly as the resource gave it, or that same key as the idempotency_key')
 async function namedWake(env:Env,ctx:Pick<ToolContext,'idempotencyKey'>,args:Record<string,unknown>,grantId:string){
  const keyed=await draftWake(env,ctx.idempotencyKey,grantId)
  const named=args.wake_key===undefined?null:await draftWake(env,String(args.wake_key),grantId)
- if(args.wake_key!==undefined&&(!named||keyed&&keyed.wake_key!==named.wake_key))throw new ToolRefusal('invalid_arguments')
+ if(args.wake_key!==undefined&&(!named||keyed&&keyed.wake_key!==named.wake_key))throw wrongWake()
  const wake=named??keyed
- if(!wake)throw new ToolRefusal('invalid_arguments')
+ if(!wake)throw wrongWake()
  return wake
 }
 
@@ -103,7 +105,7 @@ export function specialistTools(env:Env):ToolDefinition[]{
   async run(args,ctx,fence){
    const {actor,grant}=await specialistAccess(env,ctx)
    const wake=await namedWake(env,ctx,args,grant.grantId)
-   if(typeof args.content!=='string'||!args.content.trim())throw new ToolRefusal('invalid_arguments')
+   if(typeof args.content!=='string'||!args.content.trim())throw invalidArgument('content','the words of the draft, not blank')
    const authority=await agentAuthority(env,actor,ctx,specialistWriteTool,'conversations.reply')
    const native=authority[nativeAgentAuthority]
    const {sql,params}=draftAdmission(native,grant,ctx.operationId,'execute',fence)

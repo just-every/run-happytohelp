@@ -119,7 +119,7 @@ export async function jobRead(env:Env,who:Who,id:string){
 export async function operationRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who)
  const row=await env.DB.prepare('SELECT id,tool,target_type,target_id,agent_name,sponsor_name,approvers_json,at,result_json FROM h2h_agent_operations WHERE project_id=? AND id=?').bind(actor.projectId,id).first<any>()
- if(!row)throw new ToolRefusal('not_found')
+ if(!row)throw new ToolRefusal('not_found',undefined,{reason:'id: no operation here has this id. Use the operation value a change returned, such as a reply. A ticket, message or approval id is not one'})
  if(row.target_type==='conversation'||row.target_type==='article')await selectedTarget(env,who,row.target_type==='article'?'articles':'conversations',row.target_id)
  // The sponsor's live access to the target applies too: its ticket scope, or its knowledge role and selection.
  if(row.target_type==='conversation'&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')} AND (? NOT IN (?,?) OR ${contactAvailableSql()})`).bind(actor.projectId,row.target_id,actor.id,row.tool,draftJobTool,specialistWriteTool).first())throw new ToolRefusal('not_found')

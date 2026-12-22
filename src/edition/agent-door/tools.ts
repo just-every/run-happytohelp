@@ -34,6 +34,9 @@ import {starterHelpTools} from './starter-help'
 import {settingsUpdateTools} from './settings-update'
 import {switchOnTools} from './switch-on'
 import {targetId as string} from './input'
+import {argumentFields,invalidArgument} from './refusals'
+import {mailArrivalSchema} from './mail-arrival'
+import {replyPermission,replyPermissionSchema} from './reply-permission'
 import {turnReporting} from '../../modules/integrations/turn-authority'
 import {teammates} from './teammates'
 import {blockRequester,spamStatus} from '../../modules/tickets/spam'
@@ -50,13 +53,13 @@ const readOutputs:Record<string,Record<string,unknown>>={
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100},more:{type:'boolean',description:'Older notes were left out.'}},
- 'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:{...record,description:'public_url is the link to give a customer; null while the article is a draft or limited to some readers.'}},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:{...record,description:'Tickets started from start up to, not including, end, in the workspace time zone. Durations are milliseconds. people counts requesters. topics has one row per ticket tag, at most 100, most tickets first; a ticket counts under each of its tags and topic null holds untagged tickets. open lists the oldest 100 of these tickets not Solved or Closed; use an earlier start for older ones. aiResolution counts only tickets no person was assigned to, and an agent reply assigns its sponsor.'}},'people.read':{people:{...array,items:{type:'object',properties:{do_not_write:doNotWriteSchema}},maxItems:pageSize},next_cursor:nextCursor},'teammates.list':{teammates:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:{...record,description:'inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up.'},
+ 'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:{...record,description:'public_url is the link to give a customer; null while the article is a draft or limited to some readers.'}},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:{...record,description:'Tickets started from start up to, not including, end, in the workspace time zone. Durations are milliseconds. people counts requesters. topics has one row per ticket tag, at most 100, most tickets first; a ticket counts under each of its tags and topic null holds untagged tickets. open lists the oldest 100 of these tickets not Solved or Closed; use an earlier start for older ones. aiResolution counts only tickets no person was assigned to, and an agent reply assigns its sponsor.'}},'people.read':{people:{...array,items:{type:'object',properties:{do_not_write:doNotWriteSchema}},maxItems:pageSize},next_cursor:nextCursor},'teammates.list':{teammates:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{mail_arrival:mailArrivalSchema,replies:replyPermissionSchema,email:{...record,description:'inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up.'},
   links:{...record,description:'Public help center and contact form. Null when the installation has no public address.'},
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-// Returned only to a grant that may read customer identities.
-const optionalOutputs:Record<string,Record<string,unknown>>={'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
+// Returned only when they apply: mail_arrival with an empty unfiltered queue, the requester to a grant that may read customer identities.
+const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
 const tagNames={type:'array',items:{type:'string',minLength:1,maxLength:80},maxItems:20,uniqueItems:true}
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
 /** One day when `end` is omitted. The native range refusal is an answer, not a failure. */
@@ -88,14 +91,14 @@ export function happyTools(env:Env):ToolDefinition[]{
  const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
   read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
-   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a)),
+   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. '),
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    if(a.stopped_message_id!==undefined){
-    if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw new ToolRefusal('invalid_arguments')
+    if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw invalidArgument('stopped_message_id','give it with id alone, without needs_reply_message_id or q')
     return withRequesterProof(env,c,a.id,await stoppedReplyRead(env,c,a.id,a.stopped_message_id))
    }
    if(a.needs_reply_message_id!==undefined)return withRequesterProof(env,c,a.id,await waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q))
-   if(a.q!==undefined)throw new ToolRefusal('invalid_arguments')
+   if(a.q!==undefined)throw invalidArgument('q','only together with needs_reply_message_id. To find tickets by subject, use happytohelp.conversations.list with q')
    return withRequesterProof(env,c,a.id,await conversationRead(env,c,a.id,{history:a.include_history===true}))
   },'Pass include_history for the ticket\'s change history. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
@@ -114,7 +117,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('articles.list','Find permitted knowledge articles by title',['KNOWLEDGE-001','ACCESS-001'],schema(articleListInput,[]),(a,ctx)=>articleList(env,ctx,a)),
   read('articles.read','Read selected knowledge',['KNOWLEDGE-001','ACCESS-001'],schema({id:string}),async(a,c)=>({article:await articleRead(env,c,a.id)})),
   read('jobs.read','Read connector work without asserting recovery',['DELEGATION-001','PUSH-001'],schema({id:string}),async(a,c)=>({job:await jobRead(env,c,a.id)})),
-  read('operations.read','Read attributed native work',['AGENT-002'],schema({id:string}),async(a,c)=>({operation:await operationRead(env,c,a.id)})),
+  read('operations.read','Read attributed native work',['AGENT-002'],schema({id:{...string,description:'The operation value a change returned, such as a reply. Not a ticket, message or approval id.'}}),async(a,c)=>({operation:await operationRead(env,c,a.id)})),
   read('reports.read','Read native workspace report',['REPORTS-001'],schema({start:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$',description:'First day, included.'},end:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$',description:'First day left out, at most 366 days after start. Omit it for the one day in start.'}},['start']),async(a,ctx)=>{
    await projectRead(ctx);const actor=await actorFor(env,ctx,'reports.view'),settings=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>(),timezone=JSON.parse(settings?.settings_json??'{}').timezone??'UTC'
    const cutoff=reportCutoffs.get(a)??ctx.now()
@@ -131,8 +134,13 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('teammates.list','List the teammates a ticket can be assigned to',['IDENTITY-001','ACCESS-001'],schema({id:{...string,description:'A ticket. Only teammates it can be assigned to now, given its group and their access.'},cursor:pageCursor},[]),(a,c)=>teammates(env,c,a),'Gives each id and name. Pass the id as user_id to happytohelp.conversations.assign. '),
   read('workflows.read','Read current routing rules',['AUTOMATION-001','AUTOMATION-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return redacted({workflows:(await env.DB.prepare('SELECT id,name,state,updated_at FROM workflow_rules WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results})}),
   read('ai.read','Read configured support assistants',['AI-001','AGENT-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {assistants:(await env.DB.prepare('SELECT id,name,model,is_enabled FROM ai_profiles WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results}}),
-  read('integrations.read','Read the address customers write to, mail readiness, public help links and whether ticket and reply counts reach the Business, without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>({...await customerChannels(env,ctx),business_reporting:await turnReporting(env)})),
+  read('integrations.read','Read the address customers write to, mail readiness, public help links and whether ticket and reply counts reach the Business, without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>({...await customerChannels(env,ctx),replies:await replyPermission(env,ctx),business_reporting:await turnReporting(env)}),'Read it first: mail_arrival says whether customer mail reaches HappyToHelp and the next step, and replies says whether a reply needs a yes and what one yes covers. '),
  ]
+ /** The statuses a ticket can be given, by id. Their names are the workspace's own settings. */
+ const unknownStatus=async(projectId:string)=>{
+  const {results}=await env.DB.prepare('SELECT id,name FROM ticket_statuses WHERE project_id=? AND active=1 ORDER BY id LIMIT 20').bind(projectId).all<{id:string;name:string}>()
+  return new ToolRefusal('invalid_arguments',undefined,argumentFields({argument:'status_id',accepted:'the id of one of this workspace\'s statuses: '+results.map(({id,name})=>`${id} (${name})`).join(', '),example:results[0]?.id}))
+ }
  const mutation=(name:string,title:string,clauses:string[],input:JsonSchemaObject,permission:'conversations.manage'|'conversations.notes'|'conversations.reply',effect:(args:any,ctx:ToolContext,actor:any,authority:any)=>Promise<any>,hint=''):ToolDefinition=>{
   const run=async(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:Awaited<ReturnType<typeof agentAuthority>>)=>void)=>{
    if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
@@ -142,7 +150,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    try{result=await effect(args,ctx,actor,authority)}catch(error){
     if(error instanceof HTTPException){
      const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
-     if(codes[error.status])throw new ToolRefusal(codes[error.status],undefined,name==='conversations.spam'&&error.status===400?{reason:error.message}:undefined)
+     if(codes[error.status])throw new ToolRefusal(codes[error.status],undefined,error.status===400&&error.message?{reason:error.message}:undefined)
     }
     throw error
    }
@@ -171,7 +179,7 @@ export function happyTools(env:Env):ToolDefinition[]{
     }
    }else if(name==='conversations.status'){
     const status=await env.DB.prepare('SELECT name,category FROM ticket_statuses WHERE project_id=? AND id=? AND active=1').bind(ticket.project_id,args.status_id).first<{name:string;category:string}>()
-    if(!status)throw new ToolRefusal('invalid_arguments')
+    if(!status)throw await unknownStatus(ticket.project_id)
     items.push('Set status to '+status.name+(status.category==='closed'?' (closed tickets are final and cannot be changed again)':''))
    }else if(name==='conversations.spam'){
     items.push('Block the sender: their later mail is held for review and they get no notices, on every ticket','Set the ticket to Solved')
@@ -201,7 +209,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.update','Update a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},subject:{type:'string',maxLength:500},priority:{enum:['low','normal','high','urgent']},
    add_tags:{...tagNames,description:'Tag names, such as the topic of the ticket. An existing name matches without regard to case; a new one is created. reports.read counts tickets by tag.'},remove_tags:{...tagNames,description:'Names of existing workspace tags.'}},['id','version']),'conversations.manage',async(a,_ctx,actor,authority)=>{
    const native={...authority,source:'api'},tags_add:string[]=[],tags_remove:string[]=[]
-   for(const name of a.remove_tags??[]){const tag=await findTag(env,actor.projectId,name);if(!tag)throw new ToolRefusal('invalid_arguments');tags_remove.push(tag.id)}
+   for(const name of a.remove_tags??[]){const tag=await findTag(env,actor.projectId,name);if(!tag)throw invalidArgument('remove_tags','names of tags this workspace has, as tag_names shows them in happytohelp.conversations.read. One of these is not a tag here',['shipping']);tags_remove.push(tag.id)}
    for(const name of a.add_tags??[])tags_add.push((await ticketTag(env,actor,a.id,name,native,a.version)).id)
    return {ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,...(a.subject===undefined?{}:{subject:a.subject}),...(a.priority===undefined?{}:{priority:a.priority}),...(a.add_tags||a.remove_tags?{tags_add,tags_remove}:{})},native)}
   }),

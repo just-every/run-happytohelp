@@ -19,6 +19,7 @@ export async function installation(flow,migrate=true){
   const answer=answers.shift()
   if(answer==='outage')return new Response(null,{status:503})
   if(answer==='revoked')return new Response(null,{status:403})
+  if(answer==='stopped')return Response.json({code:'business_paused'},{status:403})
   if(answer==='paused'||answer==='conflict')return Response.json({error:'Relay refused the report',code:answer==='paused'?'business_paused':'app_event_key_conflict'},{status:409})
   if(ledger.has(event.idempotency_key))return Response.json({status:'duplicate'})
   ledger.set(event.idempotency_key,event.type)

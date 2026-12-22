@@ -12,7 +12,7 @@ import type {StarterWrite} from './starter-help'
 /** Changes to starter content already saved. Each names the revision the caller
  * read, so it never overwrites a change a person made since. */
 const given=(args:Record<string,unknown>,names:string[])=>{
- if(!names.some(name=>args[name]!==undefined))throw new ToolRefusal('invalid_arguments')
+ if(!names.some(name=>args[name]!==undefined))throw new ToolRefusal('invalid_arguments',undefined,{reason:'Give at least one thing to change: '+names.join(', ')})
  return Object.fromEntries(names.filter(name=>args[name]!==undefined).map(name=>[name,args[name]]))
 }
 

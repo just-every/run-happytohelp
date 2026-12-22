@@ -56,7 +56,9 @@ notificationRoutes.put(`${path}/notification-triggers`,async c=>{
  for(const entry of entries){
   if(!defaultTriggers.some(d=>d.event===entry.event)||!noticeChannels.includes(entry.channel)||!['*',actor.projectId].includes(entry.brand_id)||![true,false,0,1].includes(entry.enabled))throw new HTTPException(400,{message:'Invalid trigger scope'})
   const key=JSON.stringify([entry.event,entry.channel,entry.brand_id]);if(seen.has(key))throw new HTTPException(400,{message:'Duplicate trigger scope'});seen.add(key)
-  for(const [field,max] of [['subject',200],['body',10000],['expected_reply_time',200]] as const)if(typeof entry[field]!=='string'||!entry[field].trim()||entry[field].length>max||field==='subject'&&/[\r\n]/.test(entry[field]))throw new HTTPException(400,{message:`Invalid ${field}`})
+  for(const [field,max] of [['subject',200],['body',10000],['expected_reply_time',200]] as const)if(typeof entry[field]!=='string'||field!=='expected_reply_time'&&!entry[field].trim()||entry[field].length>max||field==='subject'&&/[\r\n]/.test(entry[field]))throw new HTTPException(400,{message:`Invalid ${field}`})
+  // A template that names a time without a fallback needs one, or every notice would stop.
+  if(!entry.expected_reply_time.trim()&&/\{\{\s*expected_reply_time\s*\}\}/.test(entry.subject+entry.body))throw new HTTPException(400,{message:'Give the expected reply time this message mentions, or take {{expected_reply_time}} out of it'})
   // Validate syntax through the shared macro renderer. Missing values remain
   // visible at actual dispatch, because custom fields depend on the ticket.
   renderNotificationTemplate(entry.subject,placeholderExamples(entry.subject))

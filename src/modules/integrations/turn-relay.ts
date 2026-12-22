@@ -13,11 +13,12 @@ async function deliver(env:Env,url:URL,row:Claim){
    const status=response.status===201?'recorded':'duplicate'
    return (await mailJson(response))?.status===status?status:'unknown'
   }
-  if(response.status===401||response.status===403)return 'revoked'
-  if(response.status===409){
+  if(response.status===401)return 'revoked'
+  if(response.status===403||response.status===409){
    const reply=await mailJson(response).catch(()=>null)
    const code=reply?.code
    if(code==='business_paused')return 'paused'
+   if(response.status===403)return 'revoked'
    if(code==='app_event_key_conflict')return 'conflict'
    return 'refused'
   }

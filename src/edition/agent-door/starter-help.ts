@@ -47,7 +47,7 @@ export function starterTool(env:Env,spec:StarterWrite):ToolDefinition{
    const {actor,permission}=await access(args,ctx),authority=await agentAuthority(env,actor,ctx,name,permission)
    let written:Awaited<ReturnType<StarterWrite['write']>>
    try{written=await spec.write(env,actor,args,authority)}catch(error){
-    if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status])
+    if(error instanceof HTTPException&&codes[error.status])throw new ToolRefusal(codes[error.status],undefined,error.status===400&&error.message?{reason:error.message}:undefined)
     throw error
    }
    const operation=authority[nativeAgentAuthority].operationId,project=`happytohelp://projects/${actor.projectId}`

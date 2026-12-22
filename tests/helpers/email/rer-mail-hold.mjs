@@ -42,6 +42,9 @@ export async function rerMailHoldJourney(){
    assert.equal((await delivery(id)).state,'failed');assert.equal(await mailStatus(id),'failed')
   }
   const unavailable=(await delivery(refused[2])).error
+  // During a Stop the relay answers 403 business_paused: the reply shows as not sent, says why, and nothing resends it.
+  answers.push(()=>Response.json({code:'business_paused'},{status:403}));refused.push(await reply(`Refused answer ${refused.length+1}.`))
+  assert.match((await delivery(refused.at(-1))).error,/Business is stopped/);assert.equal(await mailStatus(refused.at(-1)),'failed')
   await app.scheduled();assert.equal(sends('Refused answer').length,refused.length,'a refused send is final')
 
   // A problem with two linked email incidents, and two tickets for scheduled replies.

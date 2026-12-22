@@ -4,6 +4,7 @@ import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {draftExecutionReceipt} from './draft-execution-receipt'
+import {plainAnswer} from './plain-answers'
 import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
 import {INSTALLER_GRANT_PATH} from '../../vendor/agent-base/modules/agent-door/installer-grants'
@@ -48,7 +49,7 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
    return !!await env.DB.prepare("SELECT 1 FROM contacts contact JOIN conversations ticket ON ticket.project_id=contact.project_id AND ticket.contact_id=contact.id JOIN h2h_business_project link ON link.project_id=ticket.project_id WHERE ticket.id=? AND json_extract(contact.metadata_json,'$.is_erasing')=1").bind(args.id).first()
   }},
   localCredentials:request=>localCredential(env,request),currentScopes:principal=>currentGrantScopes(env,principal),
-  prompts:[{name:'support-shift',title:'Support shift',description:'Read the selected ticket and current context, preserve private notes, prepare internal work and inspect native outcomes. Connector execution, sending and publication retain their native authority.',clauses:['CONVERSATION-001','CONTEXT-001','DELEGATION-001'],messages:()=>[{role:'user',content:{type:'text',text:'Find the customer ticket, read its transcript and context, then assign and add an internal note under current company policy. Read the ticket again to confirm the native effect. Never infer recovery or customer delivery from a connector claim.'}}]}],
+  prompts:[{name:'support-shift',title:'Support shift',description:'Read the selected ticket and current context, preserve private notes, prepare internal work and inspect native outcomes. Connector execution, sending and publication retain their native authority.',clauses:['CONVERSATION-001','CONTEXT-001','DELEGATION-001'],messages:()=>[{role:'user',content:{type:'text',text:'Read integrations first: mail_arrival says whether customer mail arrives and replies says what one approval covers. Find the customer ticket, read its transcript and context, then assign and add an internal note under current company policy. Read the ticket again to confirm the native effect. Never infer recovery or customer delivery from a connector claim.'}}]}],
  }
 }
 async function handleDoor(env:Env,origin:string,request:Request){
@@ -69,7 +70,9 @@ async function handleDoor(env:Env,origin:string,request:Request){
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
  }
+ const asked=path==='/mcp'?request.clone() as Request:null
  const response=await createAgentDoor(options).handle(request)
+ if(asked&&response)return plainAnswer(env,options,asked,response)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  return history&&response?.ok?publicationHistory(env.DB,response):response
 }

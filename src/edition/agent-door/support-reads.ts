@@ -8,9 +8,10 @@ import {listMacros,readMacro,macroData} from '../../modules/macros/store'
 import {readDraft} from '../../modules/macros/draft'
 import {readProjectSettings} from '../../modules/management/read-settings'
 import {actorFor,conversationRead,redacted} from './read'
+import {mailArrival} from './mail-arrival'
 
 export async function nativeRead<T>(run:()=>Promise<T>):Promise<T>{
- try{return await run()}catch(error){if(error instanceof HTTPException)throw new ToolRefusal(error.status===400?'invalid_arguments':'not_found');throw error}
+ try{return await run()}catch(error){if(error instanceof HTTPException)throw new ToolRefusal(error.status===400?'invalid_arguments':'not_found',undefined,error.status===400&&error.message?{reason:error.message}:undefined);throw error}
 }
 export async function staffProject(env:Env,ctx:ToolContext,projectId?:string){
  if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
@@ -53,9 +54,10 @@ export async function customerChannels(env:Env,ctx:ToolContext){
  const actor=await staffProject(env,ctx)
  const row=await env.DB.prepare('SELECT is_enabled,inbound_address,from_address,from_name FROM email_settings WHERE project_id=?').bind(actor.projectId)
   .first<{is_enabled:number;inbound_address:string|null;from_address:string|null;from_name:string|null}>()
- const {address,...receiving}=await receivingState(env,row?.inbound_address)
+ const state=await receivingState(env,row?.inbound_address),{address,...receiving}=state
  const origin=safePublicUrl(env.APP_ORIGIN),help=origin&&new URL('/help/'+encodeURIComponent(actor.projectId),origin).href
  return redacted({
+  mail_arrival:await mailArrival(env,actor.projectId,state),
   email:{is_enabled:row?.is_enabled??0,inbound_address:address,receiving,from_address:row?.from_address||null,from_name:row?.from_name||null,sending:emailMode(env)},
   links:{help_center:help||null,contact_form:help?help+'/requests':null},
  })

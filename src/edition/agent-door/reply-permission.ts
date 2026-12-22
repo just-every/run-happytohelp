@@ -1,0 +1,68 @@
+import type {Env} from '../../platform/env'
+import type {AgentDoorOptions,Runtime,ToolContext,ToolDefinition} from '../../vendor/agent-base/modules/agent-door/types'
+import type {SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {decidePolicy} from '../../vendor/agent-base/modules/agent-door/audit'
+import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/policy-store'
+import {activeStanding,effectStanding,standingApplies} from '../../vendor/agent-base/modules/agent-door/standing'
+import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
+import {happyPeople} from './people'
+import {installationTrust} from './trust'
+
+/** What a yes covers, told to the agent that asks. The owner reads `CUSTOMER_KINDS` on the approval itself. */
+const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}>>={
+ [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers: they are sent without asking, until the owner takes the yes back.',
+  does_not_cover:'Conversations you start, help articles and workflow notices to customers each ask separately. If the company\'s policy later asks, limits or reviews messages itself, that rule decides.'},
+ [ARTICLE]:{covers:'This yes publishes this exact draft and also covers later help articles, until the owner takes it back.',
+  does_not_cover:'Replies to customers, conversations you start and workflow notices each ask separately.'},
+ [WORKFLOW_NOTICE]:{covers:'This yes makes this change and also covers later customer notices your changes trigger, until the owner takes it back.',
+  does_not_cover:'Replies to customers, conversations you start and help articles each ask separately.'},
+ [START_ONCE]:{covers:'This yes sends this text once, to the people named in this request.',
+  does_not_cover:'Every other conversation you start asks again. Replies to customers have a yes of their own.'},
+}
+const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): change ${rules.length?'the rule '+rules.join(', '):'the rule that asks'} so that messages to known customers run without asking.`
+
+/** Plain words for one held call, from the approval that was really opened. */
+export async function heldWords(env:Env,origin:string,approvalId:string){
+ const row=await env.DB.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(approvalId).first<{saved:string}>()
+ const saved=row&&JSON.parse(row.saved) as SavedApproval
+ if(!saved?.tool)return null
+ const kind=saved.standing?.surface,first=kind===undefined?undefined:standingWords[kind]
+ const after='Nothing more is needed from you for this call: it runs by itself when the answer is yes. Do not send it again or another way. The same idempotency_key returns its result.'
+ if(first)return {...first,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.')}
+ const decision=saved.result.decision,rules=[...new Set((decision?.classes??[]).flatMap(item=>item.do==='approval'&&item.rule?[item.rule]:[]))]
+ const {rt}=runtime(env,origin)
+ return {covers:'This yes covers this one call only.',does_not_cover:'The next one asks again, because the company\'s own policy asks for a yes each time.',after_approval:after,
+  ...(saved.tool===REPLY_TOOL?{how_to_allow_replies:allowReplies(rules,setupUrl(rt,await policyState(rt)))}:{})}
+}
+
+function runtime(env:Env,origin:string){
+ const options={seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',db:env.DB,origin,trust:installationTrust(env,origin),people:happyPeople(env),requireLocalPolicy:true,tools:[]} as unknown as AgentDoorOptions
+ const tool={standing:externalKind(REPLY),effectPolicy:{surfaces:[REPLY]}} as unknown as ToolDefinition
+ return {rt:{options,tools:[],now:Date.now} as Runtime,tool}
+}
+
+/** Whether an ordinary reply needs a yes now, decided by the same policy code the call itself meets. */
+export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'agent'|'grant'>){
+ const {rt,tool}=runtime(env,ctx.origin),state=await policyState(rt),trust=rt.options.trust,url=setupUrl(rt,state)
+ const effects=!!state.effectAdoption,facts={measure:1,...(effects?{}:{counterparty:'known' as const})}
+ const document=effects&&ctx.grant?.catalogue==='rer-agent-classes/1'?state.effectAdoption!.predecessor?.document??null:state.document
+ const decision=decidePolicy(rt,{document,revision:state.revision,usageToday:()=>0,
+  call:{specialist:ctx.agent.specialist??null,agent:ctx.agent.id,classes:[{class:document?.catalogue==='rer-agent-classes/2'?'customer-send':'external',facts}]}})
+ const rules=decision.classes.flatMap(item=>item.rule?[item.rule]:[])
+ const stands=trust&&state.business&&(effects
+  ?!!effectStanding(tool,REPLY,document,decision,state.effectAdoption!.owner,state.effectAdoption!.surfaces)
+  :standingApplies(tool,REPLY,document,decision,{seed:rt.options.seed,specialist:ctx.agent.specialist??null,agent:ctx.agent.id}))
+ const others=standingWords[REPLY].does_not_cover
+ if(stands)return await activeStanding(rt,REPLY,state.business!,trust.installationId)
+  ?{state:'allowed',explanation:'The owner has said yes to replies: happytohelp.conversations.reply sends without asking, until the owner takes the yes back.',does_not_cover:others}
+  :{state:'first_reply_asks',explanation:'Only your first reply waits for the owner. '+standingWords[REPLY].covers+' You do not need a yes for each reply.',does_not_cover:others}
+ switch(decision.result){
+  case 'autonomous':return {state:'allowed',explanation:'The company\'s policy lets replies to customers go out without asking, within any limit it sets.',does_not_cover:'Past a limit, the policy\'s next rule decides.'}
+  case 'review':return {state:'allowed_with_review',explanation:'Replies to customers go out at once, and a person looks at them afterwards.',does_not_cover:'Past a limit, the policy\'s next rule decides.'}
+  case 'approval':return {state:'each_reply_asks',explanation:'The company\'s own policy asks for a yes on every reply. One yes covers one reply, which is then sent by itself.',does_not_cover:'The next reply asks again.',how_to_allow_replies:allowReplies(rules,url)}
+  case 'blocked':return {state:'blocked',explanation:'The company\'s policy does not let you send replies to customers.',how_to_allow_replies:allowReplies(rules,url)}
+  default:return {state:'not_set',explanation:'The company\'s policy does not say yet whether you may send replies. The owner answers that in Business policy.',how_to_allow_replies:`The owner sets it at ${url}.`}
+ }
+}
+export const replyPermissionSchema={type:'object',description:'Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change.'}

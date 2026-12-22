@@ -13,6 +13,7 @@ import {confirmNoDelivery} from '../helpers/agent-door/native-draft-fixtures.mjs
 import {enrollmentJourney} from '../helpers/agent-door/enrolled-workflow.mjs'
 import {effectWorkflowJourney} from '../helpers/agent-door/effect-workflow.mjs'
 import {customerSendJourney} from '../helpers/agent-door/customer-send-effects.mjs'
+import {firstDaysJourney} from '../helpers/agent-door/first-days.mjs'
 import {formReplyJourney} from '../helpers/agent-door/form-reply.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 
@@ -166,9 +167,10 @@ test('an import-off installation binds its attested owner for signed support rea
 
 test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
 
-test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async () => {
+test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async t => {
   await customerSendJourney()
   await formReplyJourney()
+  await firstDaysJourney(t)
 })
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

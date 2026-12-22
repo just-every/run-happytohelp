@@ -8,6 +8,7 @@ import {recordOutside,recordProposal,type Outside,type Proposal} from '../../mod
 import {targetId} from './input'
 import {actorFor,conversationRead,readable,readClasses,redacted} from './read'
 import {staffProject} from './support-reads'
+import {invalidArgument} from './refusals'
 
 // The page an owner reads before turning support sending on. These tools use the read and draft scopes a support
 // manager already holds: a proposal does less than a draft, because nothing can send it.
@@ -22,7 +23,7 @@ function readTool(env:Env):ToolDefinition{
  const read=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   const actor=await staffProject(env,ctx)
   if(args.message_id!==undefined){
-   if(Object.keys(args).length>1)throw new ToolRefusal('invalid_arguments')
+   if(Object.keys(args).length>1)throw invalidArgument('message_id','give it alone, without days, view or page')
    const turn=await readTurnAsItStood(env,actor.projectId,actor.id,String(args.message_id))
    if(!turn)throw new ToolRefusal('not_found')
    return readable(env,ctx,redacted({turn}))
@@ -51,14 +52,15 @@ function readTool(env:Env):ToolDefinition{
  }
 }
 
-interface RecordTool {name:string;title:string;description:string;input:Record<string,JsonSchema>;required:string[];items(args:Record<string,unknown>):string[];valid(args:Record<string,unknown>):boolean
+interface RecordTool {name:string;title:string;description:string;input:Record<string,JsonSchema>;required:string[];items(args:Record<string,unknown>):string[];missing(args:Record<string,unknown>):ToolRefusal|null
  record(actor:Actor,args:Record<string,unknown>,guard:SqlGuard):Promise<boolean>}
 function recordTool(env:Env,spec:RecordTool):ToolDefinition{
  const name='happytohelp.switch_on.'+spec.name
  const access=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   await staffProject(env,ctx)
   const actor=await actorFor(env,ctx,'conversations.reply')
-  if(!spec.valid(args))throw new ToolRefusal('invalid_arguments')
+  const missing=spec.missing(args)
+  if(missing)throw missing
   const {ticket}=await conversationRead(env,ctx,String(args.id))
   return {actor,ticket}
  }
@@ -89,7 +91,8 @@ export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),
    action:{...shortText,description:'What else you would do, or why you would hold or leave it. Required for act.'},
    needs:{...shortText,description:'What you need from the owner to handle this yourself. Use the same words for the same need: the page groups them.'}},
   required:['would'],
-  valid:args=>(args.would!=='reply'||filled(args.reply))&&(args.would!=='act'||filled(args.action)),
+  missing:args=>args.would==='reply'&&!filled(args.reply)?invalidArgument('reply','required with would "reply": the exact words to the customer')
+   :args.would==='act'&&!filled(args.action)?invalidArgument('action','required with would "act": what you would do'):null,
   items:args=>[`Would: ${args.would}`,...['reply','action','needs'].flatMap(key=>filled(args[key])?[String(args[key])]:[])],
   record:(actor,args,guard)=>recordProposal(env,turnOf(actor,args),args as unknown as Proposal,guard),
  }),
@@ -98,7 +101,7 @@ export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),
   description:'HappyToHelp shows its own replies and their email by itself. Use this only when you know about an answer sent another way, such as by the owner’s scripts, or know that nobody answered. '
    +'If the customer wrote again after that answer, record it against the message it answered. Leave it unrecorded when you do not know. It sends nothing, and it never replaces what a person recorded on the page.',
   input:{state:{enum:['answered','not_answered']},text:{...longText,description:'The words that were sent, if you have them.'},at:{type:'integer',minimum:0,description:'When, in Unix milliseconds.'}},
-  required:['state'],valid:()=>true,
+  required:['state'],missing:()=>null,
   items:args=>[args.state==='answered'?'Answered outside HappyToHelp':'Nobody answered',...(filled(args.text)?[String(args.text)]:[])],
   record:(actor,args,guard)=>recordOutside(env,turnOf(actor,args),args as unknown as Outside,'agent',guard),
  })]

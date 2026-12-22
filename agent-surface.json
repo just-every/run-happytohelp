@@ -955,6 +955,44 @@
               "null"
             ],
             "description": "Null at the end of this visible queue. Continue with cursor otherwise."
+          },
+          "mail_arrival": {
+            "type": "object",
+            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.",
+            "properties": {
+              "arriving": {
+                "type": "boolean"
+              },
+              "last_received_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "explanation": {
+                "type": "string"
+              },
+              "next_step": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "who": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "arriving",
+              "last_received_at",
+              "explanation",
+              "next_step",
+              "who"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -1246,22 +1284,26 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in happytohelp.conversations.list."
           },
           "content": {
             "type": "string",
-            "maxLength": 100000
+            "maxLength": 100000,
+            "description": "The words the customer receives."
           },
           "revision": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "ticket.revision from happytohelp.conversations.read, read just before."
           },
           "last_message_id": {
             "type": [
               "string",
               "null"
             ],
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "ticket.last_message_id from the same read."
           },
           "media_ids": {
             "type": "array",
@@ -1314,6 +1356,10 @@
               "do_not_write": {
                 "type": "string",
                 "description": "Present when a recipient asked not to be written to."
+              },
+              "already_sent": {
+                "type": "string",
+                "description": "Present when these words had already gone out, so nothing was sent again. The message is that earlier reply."
               },
               "email_status": {
                 "type": "object",
@@ -2451,6 +2497,48 @@
       "outputSchema": {
         "type": "object",
         "properties": {
+          "mail_arrival": {
+            "type": "object",
+            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.",
+            "properties": {
+              "arriving": {
+                "type": "boolean"
+              },
+              "last_received_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "explanation": {
+                "type": "string"
+              },
+              "next_step": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "who": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "arriving",
+              "last_received_at",
+              "explanation",
+              "next_step",
+              "who"
+            ],
+            "additionalProperties": false
+          },
+          "replies": {
+            "type": "object",
+            "description": "Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change."
+          },
           "email": {
             "type": "object",
             "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up."
@@ -2465,6 +2553,8 @@
           }
         },
         "required": [
+          "mail_arrival",
+          "replies",
           "email",
           "links",
           "business_reporting"
@@ -3085,7 +3175,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The operation value a change returned, such as a reply. Not a ticket, message or approval id."
           }
         },
         "required": [

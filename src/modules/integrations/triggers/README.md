@@ -54,7 +54,8 @@ never reconstructs recipients or sends again. Reconciliation is explicit outside
 this automatic interface. No application substitute for a missing provider exists.
 
 Templates share MACRO-001's renderPlaceholders syntax and fallback values.
-`expected_reply_time` is available in addition to requester, ticket, brand,
+`expected_reply_time` is empty until a business sets it. `expected_reply` is the
+sentence with that time, and missing without one. Both are available in addition to requester, ticket, brand,
 assignee and public custom ticket fields. Customer templates never read private
 role-restricted field values. Missing values create a template_error outcome,
 visible in settings, with no mail. Scope overrides support channel and current

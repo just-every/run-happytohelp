@@ -6,7 +6,8 @@ import {errorCode, resultOf} from './effect-workflow-assertions.mjs'
 export const replyTool = 'happytohelp.conversations.reply'
 export const publishTool = 'happytohelp.articles.publish'
 const startTool = 'happytohelp.conversations.start'
-const scopes = [replyTool, startTool, publishTool, 'happytohelp.conversations.read', 'happytohelp.articles.read']
+const integrations = 'happytohelp.integrations.read'
+const scopes = [replyTool, startTool, publishTool, integrations, 'happytohelp.conversations.read', 'happytohelp.articles.read']
 
 // Under ChargeDesk's reviewed /2 policy a reply or a publication is one
 // customer-send plan. It waits for the owner's answer, and only his yes sends it.
@@ -48,7 +49,7 @@ export async function customerSendJourney() {
     assert.deepEqual(view.approvers, [f.approver])
     assert.ok(view.summary.items.includes(words), 'the owner sees the exact words')
     if (recipients) assert.deepEqual(view.summary.recipients, recipients)
-    return {id, path, measure:decision(held).classes.find(item => item.class === 'customer-send').facts.measure,
+    return {id, path, covers:held._meta['com.happytohelp/approval'].covers, measure:decision(held).classes.find(item => item.class === 'customer-send').facts.measure,
       body:{revision:view.revision, summary_sha256:view.summary_sha256}}
   }
   const answer = (held, verb = 'approve') => nativePage(held.path + '/' + verb, held.body, f.ownerCookie)
@@ -64,7 +65,10 @@ export async function customerSendJourney() {
     const words = 'Your order ships on Monday.'
     const firstArgs = await replyArgs(first, words)
     const beforeMessages = await messages(first.id)
+    const permission = async () => resultOf(await call(integrations, {})).structuredContent.replies.state
+    assert.equal(await permission(), 'first_reply_asks')
     const firstAsk = await ask(replyTool, firstArgs, words, [first.from])
+    assert.match(firstAsk.covers, /later replies/, 'the agent hears what the yes covers too')
     const askPage = await (await app.request(firstAsk.path.replace('/api', ''), {headers:{Cookie:f.ownerCookie}, raw:true})).text()
     assert.ok(askPage.includes('data-approval-standing'), 'the first ask says what his yes means')
     await settle()
@@ -83,6 +87,7 @@ export async function customerSendJourney() {
     const standing = async surface => (await app.first(`SELECT id FROM agent_door_standing_approvals WHERE surface=? AND revoked_at IS NULL`, surface))?.id
     const replies = await standing(replyTool + '.customer')
     assert.ok(replies, 'his yes stands for replies to customers')
+    assert.equal(await permission(), 'allowed')
 
     // Second reply of the same kind: it sends once under his standing yes, with no new ask.
     const againWords = 'Your refund is on its way.'

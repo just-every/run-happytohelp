@@ -6,17 +6,19 @@ import {draftWake} from '../../modules/conversations/draft-work'
 import {prepareDraft} from '../../modules/conversations/prepare-draft'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor} from './read'
+import {invalidArgument} from './refusals'
 import {draftAdmission} from './draft-admission'
 import {draftJobToolWithEffects} from './draft-job-effects'
 import {draftJobGrant} from './local-credentials'
 import {draftJobTool as name} from '../delegation/draft-job'
 
+const wrongWake=()=>invalidArgument('idempotency_key','the wake key this grant was given for the waiting conversation, unchanged')
 export function prepareDraftTool(env:Env):ToolDefinition {
  const access=async(ctx:ToolContext)=>{
   const actor=await actorFor(env,ctx,'conversations.reply')
   const grant=await draftJobGrant(env,ctx,actor.projectId)
   const wake=await draftWake(env,ctx.idempotencyKey,grant.grantId)
-  if(isInstallerGrant(ctx.clientId)&&!wake)throw new ToolRefusal('invalid_arguments')
+  if(isInstallerGrant(ctx.clientId)&&!wake)throw wrongWake()
   return {actor,grant,wake}
  }
  return draftJobToolWithEffects({
@@ -46,7 +48,7 @@ export function prepareDraftTool(env:Env):ToolDefinition {
   },
  },async (_args,ctx)=>{
   const {actor,grant,wake}=await access(ctx)
-  if(!wake)throw new ToolRefusal('invalid_arguments')
+  if(!wake)throw wrongWake()
   return {project:actor.projectId,grant:grant.grantId,wake:wake.wake_key,conversation:wake.conversation_id}
  })
 }

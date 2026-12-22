@@ -17,7 +17,7 @@ const offWords={
  workspace_not_linked:'The Business is not linked to a workspace owned by the same person here.',
  owner_two_factor:'The workspace requires two-factor sign-in and its owner has not set it up.',
  workspace_excluded:'The linked workspace is a demo, test or training workspace, or it is suspended or deleted.',
- refused_by_business:'The Business refused the last report: it was stopped, or this mail key was replaced or revoked. Counting resumes after Resume or a deploy with the current key. A Stop ends a mail.mailbox key, so after Resume call mail.mailbox again and deploy the key it gives.',
+ refused_by_business:'The Business refused the last report: it was stopped, or this mail key was replaced or revoked. After Resume the same mail key works again and counting resumes by itself, so do not call mail.mailbox: that only replaces a working key. If mail is still refused with 401 after Resume, an earlier Stop had already deleted the key. Only then call mail.mailbox once more and deploy the key it gives.',
 }
 type Off=keyof typeof offWords
 interface Door {url:URL;trust:Trust;binding:string}

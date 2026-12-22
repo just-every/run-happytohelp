@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+
+const reply='happytohelp.conversations.reply',list='happytohelp.conversations.list',read='happytohelp.conversations.read'
+const integrations='happytohelp.integrations.read',operations='happytohelp.operations.read'
+const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
+const minute=60000,hour=60*minute
+
+/** A shop's first days: what an agent is told at the start, when a call is wrong and while a reply waits for the owner,
+ * and which mail reaches the customer, a supplier's machine and the owner. */
+export async function firstDaysJourney(t){
+ const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
+  outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
+ const {app,owner,context}=f,clock=Date.now
+ t.after(()=>app.close())
+ let ahead=0
+ t.mock.method(Date,'now',()=>clock()+ahead)
+ await f.connect();await f.adopt()
+ const rpc=async(method,params={},name)=>{
+  const version='2026-07-28',token=await f.boundBearer([list,read,reply,integrations,operations],context.consent)
+  return (await app.call('/mcp',{token,headers:{'Mcp-Method':method,...(name&&{'Mcp-Name':name}),'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
+   body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})).data.result
+ }
+ const call=async(name,args={})=>{
+  const result=await rpc('tools/call',{name,arguments:args},name),meta=result._meta
+  return {content:result.structuredContent,error:meta['com.runeditrun/error'],approval:meta['com.runeditrun/approval']?.id,words:meta['com.happytohelp/approval'],text:result.content?.[0]?.text}
+ }
+ const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
+ const decide=async(id,verb='approve')=>{
+  const path='/agents/api/approvals/'+id,{revision,summary_sha256}=(await person(path)).data.approval
+  return (await person(path+'/'+verb,{revision,summary_sha256})).data.approval.state
+ }
+ const settle=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}}
+ const pass=async time=>{ahead+=time;app.ahead=ahead;await f.renew();await settle()}
+ const mail=()=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body))
+ const unread=text=>mail().filter(item=>/^Unread customer messages/.test(item.subject)&&item.text.includes(text)).length
+ const write=async(from,subject,text)=>{
+  const {conversationId}=await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{from,to:inbound,messageId:`<${randomUUID()}@example.test>`,subject,text}})
+  await settle()
+  return conversationId
+ }
+ const answer=async(id,content)=>{
+  const {ticket}=(await call(read,{id})).content
+  return call(reply,{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})
+ }
+
+ // The start, before any mail is set up.
+ assert.match((await rpc('server/discover')).instructions,/happytohelp\.integrations\.read/)
+ const start=(await call(integrations)).content
+ assert.equal(start.mail_arrival.arriving,false)
+ assert.ok(start.mail_arrival.next_step&&start.mail_arrival.who)
+ assert.equal(start.replies.state,'first_reply_asks')
+ // Settings that look ready do not prove that the public address was ever pointed here.
+ await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
+ await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
+ const empty=(await call(list,{needs_reply:true})).content.mail_arrival
+ assert.equal(empty.arriving,false)
+ assert.equal(empty.last_received_at,null)
+ assert.ok(empty.next_step.includes(inbound))
+
+ const ann=await write('ann@example.test','Parcel','Where is my parcel?')
+ assert.equal((await call(integrations)).content.mail_arrival.arriving,true)
+ assert.equal((await call(list,{needs_reply:true})).content.mail_arrival,undefined)
+
+ // A refused call names the argument and what is accepted, and repeats nothing it was given.
+ const secret='sk-synthetic-secret'
+ const wrong=(await call(reply,{id:ann,[secret]:secret,revision:secret,content:'Hello',last_message_id:null,idempotency_key:randomUUID()})).error
+ assert.equal(wrong.code,'invalid_arguments')
+ assert.deepEqual(wrong.arguments.map(item=>item.argument),['revision'])
+ assert.match(wrong.arguments[0].accepted,/whole number/)
+ assert.ok(!JSON.stringify(wrong).includes(secret))
+ assert.equal((await answer(ann,'  ')).error.arguments[0].argument,'content')
+ assert.match((await call(operations,{id:ann})).error.reason,/operation value/)
+
+ // The held answer says what this yes covers. Approved, the reply goes out by itself and only once.
+ const words='Your parcel arrives on Friday.',held=await answer(ann,words)
+ assert.match(held.words.covers,/later replies/)
+ assert.match(held.words.after_approval,/Nothing more is needed/)
+ assert.ok(held.text.includes(held.words.covers))
+ assert.equal(await decide(held.approval),'executed')
+ await settle()
+ const again=await answer(ann,words)
+ assert.equal(again.approval,undefined)
+ assert.ok(again.content.message.already_sent)
+ await settle()
+ const sent=()=>mail().filter(item=>item.text.includes(words))
+ assert.equal(sent().length,1)
+ assert.equal((await app.first("SELECT count(*) n FROM messages WHERE conversation_id=? AND content=?",ann,words)).n,1)
+ assert.equal((await call(integrations)).content.replies.state,'allowed')
+ await app.db.prepare("UPDATE email_deliveries SET state='failed' WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
+ assert.equal((await answer(ann,words)).content.message.already_sent,undefined,'a reply whose email failed can be sent again')
+
+ // A customer hears no time nobody chose, and a supplier's receipt gets no automatic answer.
+ await write('receipts@supplier.example.test','Your receipt from Paper Supplier #4481','Total paid 40.00.')
+ await write('kim@supplier.example.test','Receipt for my order?','Can you send me one?')
+ const automatic=mail().filter(item=>item.text.includes('We received your request'))
+ assert.deepEqual(automatic.flatMap(item=>item.to).sort(),['ann@example.test','kim@supplier.example.test'])
+ assert.ok(automatic.every(item=>!/business day|expect to reply/.test(item.text)))
+
+ // The owner hears about a customer who really waits, once, and not about one the agent answered.
+ const bob=await write('bob@example.test','Address','Bob needs a new address.')
+ await write('cat@example.test','Mug','Cat waits for an answer.')
+ await pass(20*minute)
+ assert.ok((await answer(bob,'Your address is changed.')).content.message.id)
+ await pass(2*hour);await pass(2*hour)
+ assert.deepEqual([unread('Bob needs'),unread('Cat waits')],[0,1])
+
+ // A reply held for approval keeps the customer's message back until the owner says no.
+ for(const row of (await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at))await person('/agents/api/standing/'+row.id+'/take-back',{})
+ const dan=await write('dan@example.test','Perth','Dan asks about Perth.'),waiting=await answer(dan,'Yes, we ship to Perth.')
+ assert.ok(waiting.approval)
+ await pass(3*hour)
+ assert.equal(unread('Dan asks'),0)
+ assert.equal(await decide(waiting.approval,'reject'),'rejected')
+ await pass(2*minute)
+ assert.equal(unread('Dan asks'),1)
+
+ // Where the company's own policy asks each time, the words say so.
+ const policy=autonomousPolicy()
+ policy.rules.push({id:'own-ask',class:'external',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'})
+ await f.advanceRevision(policy)
+ const {replies}=(await call(integrations)).content
+ assert.equal(replies.state,'each_reply_asks')
+ assert.match(replies.how_to_allow_replies,/own-ask/)
+ const single=await answer(dan,'We ship to Perth every week.')
+ assert.match(single.words.covers,/one call only/)
+ assert.match(single.words.how_to_allow_replies,/own-ask/)
+}

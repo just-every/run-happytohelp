@@ -66,8 +66,9 @@ export const mailedInWaitSql=(a:string,user:string)=>`EXISTS(SELECT 1 FROM messa
  WHERE earlier.conversation_id=c.id AND earlier.revision<${a}.revision AND NOT ${answeredSql('before')}
  AND (sent.state='pending' OR EXISTS(SELECT 1 FROM email_deliveries mail WHERE mail.id=sent.id AND mail.state<>'failed')))`
 
-/** An agent's answer to the conversation as it stands now that waits for a yes, and whether `user` may give it. */
+/** An agent's answer that waits for a yes, and whether `user` may give it. It answers the conversation as it stands now, or
+ * is marked with ask_owner, whose yes counts however far the conversation has gone on. */
 export const waitingAnswerSql=(user:string)=>`CASE WHEN ${withAgentSql} THEN (SELECT json_object('id',held.id,
   'mine',json_extract(held.saved,'$.principal.person.id')=${user} OR EXISTS(SELECT 1 FROM h2h_business_project link WHERE link.project_id=c.project_id AND link.owner_user_id=${user}))
  FROM agent_door_approvals held WHERE ${waitingReply('held')} AND json_extract(held.saved,'$.args.id')=c.id
- AND json_extract(held.saved,'$.args.revision')=c.revision ORDER BY held.rowid DESC LIMIT 1) END`
+ AND (json_extract(held.saved,'$.args.revision')=c.revision OR json_type(held.saved,'$.args.ask_owner') IS NOT NULL) ORDER BY held.rowid DESC LIMIT 1) END`

@@ -231,12 +231,23 @@ reason, the words, his `answer` and what to do `next`:
 The same call says the same: `approval_rejected` for a no and `owner_said_yes` for a yes
 that sent nothing, both with `next`. The same words on the same ticket under a new key ask
 nobody again. While the first request waits, they are refused with `already_asked`.
-`native_approval.read` does not find marked replies.
+`native_approval.read` does not find marked replies. All of this is shown to the manager's
+own sponsor and to whoever may answer the request, and to nobody else.
+
+**Without searching.** Once you have told the customer that you have asked, the ticket is
+answered and no longer waits in `needs_reply`. So the first page of
+`happytohelp.conversations.list` with `{"needs_reply":true}`, without another filter, names
+under `owner_answers` each ticket where he said no, or said yes and nothing was sent, and
+the customer has had no reply since. Read that ticket and answer the customer. The ticket
+leaves the list when you reply, also as a follow-up of a closed ticket, or solve it, and at
+the latest 30 days after his answer. The list looks at the newest 500 approval requests of
+the workspace. A yes that was sent is not listed.
 
 **What the owner sees.** Above Approve, his page shows what has been said on the ticket
 since the reply was written. His yes sends the exact words once, onto the ticket as he was
 shown it. If something new arrives before he answers, his yes is not used and the page
-shows him the new message. Over `/agents/api/approvals/{id}`, `ticket_since` holds the same
+shows him the new message. The email about a customer who still waits after 8 hours links to
+his question for as long as it waits. Over `/agents/api/approvals/{id}`, `ticket_since` holds the same
 messages with a `seen` value. Send `seen` back with the yes. A yes to an older state is
 refused with 409 `approval_effect_changed`. A yes that could send nothing is shown to him
 as kept.

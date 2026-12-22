@@ -3,25 +3,33 @@ import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import type {ApprovalMark,ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {canReadApproval,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import type {CallResult} from '../../vendor/agent-base/modules/agent-door/types'
 import {asksOwner} from './ask-owner'
 import {redacted} from './read'
+import {runtime} from './reply-permission'
 
 /** Where a ticket stands: what a reply was written to, or what the owner was shown. */
 export interface TicketState {revision:number;last_message_id:string|null}
 interface Marked extends ApprovalRecord {asked_at:string|null}
+type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'
 
 export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer: native_approval.read does not find a marked reply.'}
 const latest=5
 
-/** The marked replies of one ticket, newest first. An erased one names nobody and is left out. */
-async function markedReplies(env:Env,ticketId:string){
- return (await env.DB.prepare(`SELECT ask.*,(SELECT at FROM agent_door_audit WHERE id=json_extract(ask.saved,'$.decision_id')) asked_at FROM agent_door_approvals ask
+/** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
+export async function mayRead(env:Env,ctx:Reader,saved:SavedApproval){
+ return canReadApproval(runtime(env,ctx.origin).rt,ctx.person,saved)
+}
+/** The marked replies of one ticket that this caller may read, newest first. An erased one names nobody and is left out. */
+async function markedReplies(env:Env,ctx:Reader,ticketId:string){
+ const rows=(await env.DB.prepare(`SELECT ask.*,(SELECT at FROM agent_door_audit WHERE id=json_extract(ask.saved,'$.decision_id')) asked_at FROM agent_door_approvals ask
   WHERE json_extract(ask.saved,'$.tool')=? AND json_extract(ask.saved,'$.args.id')=? AND json_type(ask.saved,'$.args.ask_owner') IS NOT NULL
   AND json_extract(ask.saved,'$.tombstone') IS NULL ORDER BY ask.rowid DESC`).bind(REPLY_TOOL,ticketId).all<Marked>()).results
   .map(row=>({row,saved:JSON.parse(row.saved) as SavedApproval,marks:JSON.parse(row.approvals) as ApprovalMark[],result:row.result?JSON.parse(row.result) as CallResult:null}))
+ const readable=await Promise.all(rows.map(item=>mayRead(env,ctx,item.saved)))
+ return rows.filter((_,index)=>readable[index])
 }
 type Asked=Awaited<ReturnType<typeof markedReplies>>[number]
 
@@ -64,7 +72,7 @@ const next:Readonly<Record<Answer,(asked:Asked)=>string>>={
 /** What the owner was asked about this ticket and what he said, inside the ticket. Connected applications do not get it. */
 export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:ToolContext,ticketId:string,read:T){
  if(ctx.clientId?.startsWith('edition:'))return read
- const asked=(await markedReplies(env,ticketId)).slice(0,latest)
+ const asked=(await markedReplies(env,ctx,ticketId)).slice(0,latest)
  if(!asked.length)return read
  const entries=await Promise.all(asked.map(async item=>{
   const answer=answerOf(item,ctx.now()),{args}=item.saved
@@ -83,9 +91,9 @@ async function wroteBefore(env:Env,{saved,result}:Asked){
 
 /** A marked call made again is answered from what the owner was already asked, before the ticket is compared: his answer does
  * not depend on what the customer wrote since. True when this very call still waits for him. */
-export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Pick<ToolContext,'agent'|'idempotencyKey'|'now'>){
+export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader&Pick<ToolContext,'agent'|'idempotencyKey'|'now'>){
  if(!asksOwner(REPLY_TOOL,args))return false
- const all=await markedReplies(env,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])
+ const all=await markedReplies(env,ctx,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])
  const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
  const answer=found&&answerOf(found,ctx.now())
  if(!answer||answer==='yes_sent'||answer==='no_answer'&&!own)return false
@@ -166,12 +174,19 @@ export async function withTicketSince(env:Env,request:Request,id:string,response
   if(body.approval)Object.assign(body.approval,kept?{yes_kept:kept}:{ticket_since:{seen:since!.seen,messages:since!.messages,more:since!.more,url:since!.url,...(since!.moved||since!.closed?{note:since!.closed?closedNow:exactly}:{})}})
   return Response.json(body,response)
  }
- const page=await response.text(),actions='<div class="actions">',action=`/agents/api/approvals/${encodeURIComponent(id)}/approve`
+ const page=await response.text(),action=`/agents/api/approvals/${encodeURIComponent(id)}/approve`
  const section=since&&(since.moved||since.closed)?`<div data-ticket-since="${since.messages.length}">${since.messages.length?`<h2>Said on the ticket since this was written</h2>
   <ul class="items">${since.messages.map(message=>`<li><strong>${message.from}</strong> · <time datetime="${message.at}">${message.at}</time><br>${lines(message.text)}${message.files?`<br>Attached: ${escape(message.files)}`:''}</li>`).join('')}</ul>`:'<p>The ticket has changed since this was written. Nothing new was said.</p>'}
   <p><a href="${escape(since.url)}">${since.more?'Open the ticket for the earlier messages':'Open the ticket'}</a></p><p data-ticket-note>${since.closed?closedNow:exactly}</p></div>`:''
  return new Response(kept?page.replace('<details><summary>Details',()=>`<p data-yes-kept>${escape(kept)}</p><details><summary>Details`)
-  :page.replace(actions,()=>section+actions).replace(`action="${action}"`,()=>`action="${action}?seen=${encodeURIComponent(since!.seen)}"`)
-   // The shared page knows one reason to show a request again. Here the ticket is the other.
-   .replace('The company policy changed while this page was open, and your yes would now do something else.','The ticket or the company policy changed while this page was open.'),response)
+  :shown(page,section,action,since!.seen),response)
+}
+/** The shared page with what was said since, and a yes that names it. The page is not ours: where either place to change is
+ * missing it stays as it was, and a yes to a ticket that has moved on is then refused. */
+function shown(page:string,section:string,action:string,seen:string){
+ const actions='<div class="actions">',form=`action="${action}"`
+ if(!page.includes(actions)||!page.includes(form))return page
+ return page.replace(actions,()=>section+actions).replace(form,()=>`action="${action}?seen=${encodeURIComponent(seen)}"`)
+  // The shared page knows one reason to show a request again. Here the ticket is the other.
+  .replace('The company policy changed while this page was open, and your yes would now do something else.','The ticket or the company policy changed while this page was open.')
 }

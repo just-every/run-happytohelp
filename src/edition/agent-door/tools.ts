@@ -50,6 +50,7 @@ import {ticketFactsSchema} from './facts-shape'
 import {optOutTools} from './opt-outs'
 import {aiReplyTools} from './ai-replies'
 import {heldMailSchema,heldMailTools} from './held-mail'
+import {ownerAnswersSchema} from './owner-waiting'
 import {doNotWriteMarkSql,doNotWriteView} from '../../modules/customers/do-not-write'
 const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
@@ -66,8 +67,8 @@ const readOutputs:Record<string,Record<string,unknown>>={
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-// Returned only when they apply: mail_arrival with an empty unfiltered queue, held_mail on a first page while mail waits in Suspended,the requester to a grant that may read customer identities.
-const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema,held_mail:heldMailSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
+// Returned only when they apply: mail_arrival with an empty unfiltered queue, held_mail on a first page while mail waits in Suspended, owner_answers on a needs_reply first page while an answer of the owner's is not acted on, the requester to a grant that may read customer identities.
+const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema,held_mail:heldMailSchema,owner_answers:ownerAnswersSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
 const tagNames={type:'array',items:{type:'string',minLength:1,maxLength:80},maxItems:20,uniqueItems:true}
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
 /** One day when `end` is omitted. The native range refusal is an answer, not a failure. */
@@ -99,7 +100,7 @@ export function happyTools(env:Env):ToolDefinition[]{
  const reportCutoffs=new WeakMap<object,number>()
  const tools:ToolDefinition[]=[
   read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
-   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. '),
+   schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. With needs_reply, owner_answers names tickets where the owner said no to your ask_owner reply, or said yes to words that were not sent, and the customer still has no reply. '),
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    const seen=async<T extends {ticket:object}>(read:T)=>withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read))))
    if(a.stopped_message_id!==undefined){

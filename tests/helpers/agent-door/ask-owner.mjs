@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const reply='happytohelp.conversations.reply',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read'
+const reply='happytohelp.conversations.reply',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read',list='happytohelp.conversations.list'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
 async function shop(t){
@@ -15,7 +15,7 @@ async function shop(t){
  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
  const call=async(name,args={},version='2026-07-28')=>{
-  const response=await app.call('/mcp',{token:await f.boundBearer([read,reply,integrations],context.consent),
+  const response=await app.call('/mcp',{token:await f.boundBearer([read,reply,integrations,list],context.consent),
    headers:{'Mcp-Method':'tools/call','Mcp-Name':name,'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
   assert.ok(response.data.result,JSON.stringify(response.data))
@@ -143,6 +143,8 @@ export async function keptAnswerJourney(t){
  const asked=async id=>(await call(read,{id})).content.ticket.asked_owner
  const requests=async id=>(await app.first("SELECT count(*) n FROM agent_door_approvals WHERE json_extract(saved,'$.args.id')=?",id)).n
  const fresh=value=>({...value,idempotency_key:randomUUID()})
+ const queue=async()=>(await call(list,{needs_reply:true})).content
+ const unacted=async()=>((await queue()).owner_answers?.tickets??[]).map(item=>[item.id,item.answer]).sort()
  const lasting=await call(reply,await args(await write('zoe'),'Your parcel left today.'))
  assert.equal(await decide(lasting.approval),'executed')
 
@@ -171,9 +173,14 @@ export async function keptAnswerJourney(t){
  assert.deepEqual([sent.answer,sent.words,sent.reason],['yes_sent',ann.marked.content,reason])
  assert.match(sent.next,/customer wrote after you asked/)
 
- // His no is found on the ticket and by the same call, also after the customer wrote again.
+ // His no takes no searching: the queue names the ticket, also after 'I have asked' took it out of the rows. A yes that was
+ // sent is not named. It is found on the ticket and by the same call too, also after the customer wrote again.
  const bob=await open('bob')
+ assert.ok((await call(reply,await args(bob.id,'I have asked.'))).content.message.id)
+ assert.deepEqual(await unacted(),[])
  assert.equal(await decide(bob.approval,'reject'),'rejected')
+ assert.ok(!(await queue()).conversations.some(item=>item.id===bob.id))
+ assert.deepEqual(await unacted(),[[bob.id,'no']])
  await again(bob.id,'bob','Any news?')
  for(const other of [bob.marked,fresh(bob.marked),await args(bob.id,bob.marked.content,'For another reason.')]){
   const {error}=await call(reply,other)
@@ -182,6 +189,8 @@ export async function keptAnswerJourney(t){
  }
  assert.equal((await asked(bob.id))[0].answer,'no')
  assert.equal(await requests(bob.id),1)
+ assert.ok((await call(reply,await args(bob.id,'We cannot refund this one.'))).content.message.id)
+ assert.deepEqual(await unacted(),[])
 
  // A yes that can no longer send the words is kept: the manager reads it and asks nothing twice.
  const people=async(id,change)=>app.db.prepare(`UPDATE contacts SET ${change} WHERE id=(SELECT contact_id FROM conversations WHERE id=?)`).bind(id).run()
@@ -191,8 +200,9 @@ export async function keptAnswerJourney(t){
   unwanted:id=>people(id,`metadata_json=json_set(metadata_json,'$.do_not_write',json('{"message_id":"m","conversation_id":"c","at":${Date.now()+60000},"by":{"type":"user","id":"u"}}'))`),
   meanwhile:async()=>{},
  }
+ const kept={}
  for(const [name,stop] of Object.entries(stops)){
-  const item=await open(name)
+  const item=kept[name]=await open(name)
   await stop(item.id)
   const race=name==='meanwhile'?{'x-test-statement':'INSERT INTO messages','x-test-before-statement':`UPDATE conversations SET revision=revision+1 WHERE id='${item.id}'`}:{}
   const {data}=await yes(item.approval,await view(item.approval),race)
@@ -200,11 +210,18 @@ export async function keptAnswerJourney(t){
   assert.match(data.approval.yes_kept,/^Your yes is kept/)
   assert.ok((await person('/agents/approvals/'+item.approval)).data.includes('data-yes-kept'))
   assert.equal(await mailed(item.marked.content),0,name)
-  const [kept]=await asked(item.id)
-  assert.equal(kept.answer,'yes_not_sent')
-  assert.match(kept.next,/He said yes.*[Dd]o not ask him the same again/)
+  const [said]=await asked(item.id)
+  assert.equal(said.answer,'yes_not_sent')
+  assert.match(said.next,/He said yes.*[Dd]o not ask him the same again/)
   assert.equal((await call(reply,item.marked)).error.code,'owner_said_yes')
   assert.equal((await call(reply,fresh(item.marked))).error.code,'owner_said_yes')
   assert.equal(await requests(item.id),1)
  }
+ // Each is named until it is dealt with: by a reply, by the follow-up of a closed ticket, or by solving it.
+ assert.deepEqual(await unacted(),Object.values(kept).map(item=>[item.id,'yes_not_sent']).sort())
+ const followUp=await call(reply,{...await args(kept.closed.id,'Sorry for the wait, we will write about your refund.'),follow_up:true})
+ assert.ok(followUp.content?.message.id,JSON.stringify(followUp))
+ assert.ok((await call(reply,await args(kept.meanwhile.id,'Sorry for the wait.'))).content.message.id)
+ await app.db.prepare("UPDATE conversations SET status_category='solved',resolved_at=? WHERE id IN (?,?)").bind(Date.now()+1000,kept.reader.id,kept.unwanted.id).run()
+ assert.deepEqual(await unacted(),[])
 }

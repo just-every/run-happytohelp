@@ -305,11 +305,14 @@ A message is automatic if any of these are true:
 - it has `X-Auto-Response-Suppress` and no list or bulk mark;
 - the sender is `mailer-daemon`;
 - the return path is empty (a null sender);
+- it has `Precedence: bulk` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`,
+  as a mailing does. List programs that mark a person's message as bulk are older than
+  one-click unsubscribe, and today's lists use `Precedence: list`;
 - it is a standard delivery report about mail sent from here.
 
 ### Mail that may come from a person
 
-These marks do not say that nobody is waiting: `List-Id`, `List-Unsubscribe`,
+On their own, these marks do not say that nobody is waiting: `List-Id`, `List-Unsubscribe`,
 `Precedence: bulk`, `list` or `junk`, a `no-reply`, `do-not-reply` or `postmaster`
 sender, and a subject that *starts* with a prefix such as `Automatic reply:` or
 `Out of Office:`. The mail reopens its ticket, waits and counts like any customer's.
@@ -321,8 +324,9 @@ with `happytohelp.conversations.no_reply_needed`, and take that back.
 
 ### Answers to mail we sent
 
-- An automatic answer that names no thread joins the contact's latest answered ticket
-  instead of opening a new one. A machine's own notice, such as an alert, still opens one.
+- An automatic answer that names no thread joins the latest ticket answered to that
+  address instead of opening a new one. On a request another tool handed over it is kept
+  too, whether it uses the reply address or not, but it never proves the typed address. A machine's own notice, such as an alert, still opens one.
 - A delivery report (RFC 3464) counts only when it returns our Message-ID or the reply
   address issued to the recipient. Its message starts with **Not delivered to**, the
   address and the mail server's reason. A final failure also marks that exact mail as
@@ -353,7 +357,7 @@ Cloudflare's list of allowed headers has been verified.
 - The rules live in [`email-classification.ts`](email-classification.ts). The
   saved evidence is bounded: the envelope sender, the header From, the subject and
   the `Auto-Submitted`, `Precedence`, `X-Auto-Response-Suppress`, `List-Id`,
-  `List-Unsubscribe`, `X-Autoreply`/`X-Autorespond`, `Return-Path` and threading
+  `List-Unsubscribe`, `List-Unsubscribe-Post`, `X-Autoreply`/`X-Autorespond`, `Return-Path` and threading
   headers. All four ways in (the Email Worker, the SendGrid route, the Mailgun route and the JSON
   gateway) keep it.
 - The classification, its reasons and the evidence are written to the inbound

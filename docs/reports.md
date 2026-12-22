@@ -36,6 +36,8 @@ Conversations CSV contains the ID, creation timestamp, first-response duration, 
 - `topics` has one row per ticket tag with its `conversations`, `people` and `open` tickets, most tickets first, at most 100 rows. A ticket counts once under each of its tags, so rows can add up to more than the volume. The row with `topic` null holds the tickets without a tag.
 - `open` has the `count` of tickets that are not Solved or Closed and the oldest 100 of them with `id`, `subject`, `status`, `priority` and `created_at`. It covers tickets started in the range; choose an earlier start to include older ones. Tickets of an erased contact are left out.
 
+A ticket that holds nothing but automatic mail counts in the volume and in `conversations`, but not in `people` or `open`: nobody wrote it and nobody waits on it. Find such tickets with `automatic_mail` on `happytohelp.conversations.list`.
+
 Durations in the JSON report (`median`, `p90`) are milliseconds; `created_at` is milliseconds since 1970 in UTC.
 
 ## Conversation events

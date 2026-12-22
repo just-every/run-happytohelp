@@ -98,13 +98,16 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
    const labelled=await call('happytohelp.conversations.update',{id:id+'-queue',version:(await call('happytohelp.conversations.read',{id:id+'-queue'})).result.ticket.ticket_version,add_tags:['Bank feed'],idempotency_key:id+'-label'})
    assert.equal(labelled.outcome,'done',JSON.stringify(labelled))
   }
+  // A ticket that holds only a machine's mail is volume, but nobody wrote it and nobody waits on it.
+  await addWaiting(p,'machine-queue',visible,rows[0][2])
+  await app.db.prepare("INSERT INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,message_id,created_at,automatic,evidence_json,local_id) VALUES('machine-mail',?,'machine-queue','synthetic','delivered','machine-queue-in',1,1,'{\"reasons\":[\"auto-submitted\"]}','machine-queue-in')").bind(p).run()
   await scope(selected)
   const waitingDay={start:'1970-01-01',end:'1970-01-02'},week=async()=>(await tool('reports.read',waitingDay)).result.report
   const [scoped,all]=[await week(),(await call('happytohelp.reports.read',waitingDay)).result.report]
-  assert.deepEqual([scoped.volume,scoped.people,scoped.open.count,scoped.open.tickets.map(({id})=>id)],[2,2,2,[rows[0][0]+'-queue',rows[2][0]+'-queue']])
-  assert.deepEqual(scoped.topics,[{topic:'Bank feed',conversations:1,people:1,open:1},{topic:null,conversations:1,people:1,open:1}])
+  assert.deepEqual([scoped.volume,scoped.people,scoped.open.count,scoped.open.tickets.map(({id})=>id)],[3,2,2,[rows[0][0]+'-queue',rows[2][0]+'-queue']])
+  assert.deepEqual(scoped.topics,[{topic:null,conversations:2,people:1,open:1},{topic:'Bank feed',conversations:1,people:1,open:1}])
   // One person wrote both tagged tickets.
-  assert.deepEqual([all.volume,all.people,all.topics[0]],[3,2,{topic:'Bank feed',conversations:2,people:1,open:2}])
+  assert.deepEqual([all.volume,all.people,all.topics[0]],[4,2,{topic:'Bank feed',conversations:2,people:1,open:2}])
   const list='conversations.list',read='conversations.read',exact=id=>({id,needs_reply_message_id:id+'-in'})
   const first=(await tool(list,filter)).result
   assert.deepEqual(first.conversations.map(c=>c.id),[rows[0][0]+'-queue'])

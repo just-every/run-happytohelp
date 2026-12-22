@@ -2,10 +2,14 @@ import type {Env} from '../../platform/env'
 import {contactAvailableSql} from '../conversations/contact-privacy'
 import type {ReportRange} from './calendar'
 import {reportCohortSQL} from './read'
+import {person} from '../switch-on/turns-sql'
 
 const limit=100
-const open=`(c.status_category NOT IN ('solved','closed') AND ${contactAvailableSql()})`
-const requester="CASE WHEN c.requester_id<>'no-requester:'||c.project_id THEN c.requester_id END"
+// Nobody wrote, and nobody waits, on a ticket that holds nothing but automatic mail.
+const written=`(NOT EXISTS(SELECT 1 FROM inbound_emails machine WHERE machine.project_id=c.project_id AND machine.conversation_id=c.id AND machine.automatic=1)
+ OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system' AND ${person('m')}))`
+const open=`(c.status_category NOT IN ('solved','closed') AND ${contactAvailableSql()} AND ${written})`
+const requester=`CASE WHEN c.requester_id<>'no-requester:'||c.project_id AND ${written} THEN c.requester_id END`
 
 export interface TopicRow {topic:string|null;conversations:number;people:number;open:number}
 export interface OpenTicketRow {id:string;subject:string;status:string;priority:string;created_at:number}

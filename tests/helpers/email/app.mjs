@@ -57,6 +57,12 @@ export const message=({id,to,from='Customer <customer@example.com>',subject='Que
  return `From: ${from}\r\nTo: ${to}\r\nSubject: ${subject}\r\nMessage-ID: <${id}>\r\n${auth}${headers}MIME-Version: 1.0\r\nContent-Type: ${type}\r\n\r\n${text}`
 }
 
+// A mail server's standard report that it could not deliver `original`, a Message-ID, to `recipient`.
+export const undelivered=({to,recipient,original})=>['From: Mail Delivery System <mailer-daemon@mx.buyer.example.test>','To: '+to,'Message-ID: <'+crypto.randomUUID()+'@mx.buyer.example.test>','Subject: Undelivered Mail',
+ 'MIME-Version: 1.0','Content-Type: multipart/report; report-type=delivery-status; boundary=b','','--b','Content-Type: text/plain','','The address was not found.',
+ '--b','Content-Type: message/delivery-status','','Reporting-MTA: dns; mx.buyer.example.test','','Final-Recipient: rfc822; '+recipient,'Action: failed','Status: 5.1.1','Diagnostic-Code: smtp; 550 No such user','',
+ '--b','Content-Type: text/rfc822-headers','','To: '+recipient,'Message-ID: '+original,'','--b--',''].join('\r\n')
+
 // Recipients and reply address of a captured provider request, whichever transport's shape it has.
 export const recipients=body=>[].concat(body.personalizations?.[0]?.to??body.to??[]).map(to=>to?.email??to)
 export const replyTo=body=>body.reply_to?.email??body.reply_to

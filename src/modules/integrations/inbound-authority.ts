@@ -120,13 +120,16 @@ export async function openEmailConversation(env:Env,projectId:string,contactId:s
  return env.DB.prepare(query+' ORDER BY c.updated_at DESC,c.id LIMIT 1').bind(...args).first<any>()
 }
 
-/** The contact's latest ticket we answered: what an automatic answer that names no thread
- * answers. Any status, because it never reopens one. */
-export async function answeredEmailConversation(env:Env,projectId:string,contactId:string,mailboxId?:string|null,retryId?:string|null){
- return env.DB.prepare(`SELECT * FROM conversations c WHERE c.project_id=?1 AND c.contact_id=?2 AND (?3 IS NULL OR c.mailbox_id=?3) AND ${writableConversationSql('c')}
+/** The latest ticket we answered to this mailbox: what an automatic answer that names no thread
+ * answers. Any status, because it never reopens one. A request another tool passed on with this
+ * address counts once a reply address was issued to it. */
+export async function answeredEmailConversation(env:Env,projectId:string,contactId:string,sender:string,mailboxId?:string|null,retryId?:string|null){
+ return env.DB.prepare(`SELECT * FROM conversations c WHERE c.project_id=?1 AND c.contact_id IN (SELECT ?2 UNION ALL
+   SELECT ct.id FROM contacts ct WHERE ct.project_id=?1 AND lower(ct.email)=?5 AND json_extract(ct.metadata_json,'$.api_asserted_by') IS NOT NULL AND ${availableAs('ct')})
+  AND (c.contact_id=?2 OR EXISTS(SELECT 1 FROM email_reply_grants issued WHERE issued.project_id=c.project_id AND issued.conversation_id=c.id AND lower(issued.recipient)=?5)) AND (?3 IS NULL OR c.mailbox_id=?3) AND ${writableConversationSql('c')}
   AND EXISTS(SELECT 1 FROM messages answer WHERE answer.conversation_id=c.id AND answer.project_id=c.project_id AND answer.actor_role NOT IN ('contact','system')
    AND NOT EXISTS(SELECT 1 FROM move_in_message_sources moved WHERE moved.message_id=answer.id))
-  ORDER BY c.id IS ?4 DESC,c.updated_at DESC,c.id LIMIT 1`).bind(projectId,contactId,mailboxId??null,retryId??null).first<any>()
+  ORDER BY c.id IS ?4 DESC,c.updated_at DESC,c.id LIMIT 1`).bind(projectId,contactId,mailboxId??null,retryId??null,sender).first<any>()
 }
 
 /** CC recipients the sender may add. Workspace addresses, members and contacts that

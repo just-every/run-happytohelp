@@ -3,7 +3,7 @@ import {emailAddress} from './inbound-routing'
 /**
  * Automatic-mail classification. A mark that says a machine answered (`automatic`)
  * means nobody waits: the mail stays on its ticket without reopening it. Any other
- * reason (a list or bulk mark, a no-reply sender, the words of a subject) may sit on
+ * reason (a list or bulk mark alone, a no-reply sender, the words of a subject) may sit on
  * a person's mail, so that mail waits and counts like any other. HappyToHelp still
  * writes nothing on its own to mail with a reason: an AI reply or a notice could
  * answer a machine and start a reply loop.
@@ -15,7 +15,7 @@ import {emailAddress} from './inbound-routing'
 
 // Headers the classifier reads come first; the trailing threading headers are
 // retained for inspection only and are the first dropped from stored evidence.
-export const EVIDENCE_HEADERS=['auto-submitted','precedence','x-auto-response-suppress','list-id','list-unsubscribe','x-autoreply','x-autorespond','return-path','authentication-results','received-spf','x-spam-flag','x-spam-score','x-zendesk-ticket-id','x-freshdesk-ticket-id','x-hs-conversation-id','x-helpscout-conversation-id','x-intercom-conversation-id','x-intercom-conversation','reply-to','message-id','in-reply-to','references'] as const
+export const EVIDENCE_HEADERS=['auto-submitted','precedence','x-auto-response-suppress','list-id','list-unsubscribe','list-unsubscribe-post','x-autoreply','x-autorespond','return-path','authentication-results','received-spf','x-spam-flag','x-spam-score','x-zendesk-ticket-id','x-freshdesk-ticket-id','x-hs-conversation-id','x-helpscout-conversation-id','x-intercom-conversation-id','x-intercom-conversation','reply-to','message-id','in-reply-to','references'] as const
 export type EvidenceHeader=typeof EVIDENCE_HEADERS[number]
 /** `sender_verified` records whether the ingress verified the header From (DKIM, DMARC
  * or aligned SPF); the envelope sender is delivery metadata, never identity. */
@@ -83,7 +83,11 @@ export function classifyInboundEmail(evidence:EmailEvidence):EmailClassification
  if(evidence.envelope_from===''||evidence.envelope_from==='<>'||header('return-path')==='<>')reasons.add('null-sender')
  // Lists and bulk senders add X-Auto-Response-Suppress to people's mail too.
  const list=reasons.has('list-id')||reasons.has('list-unsubscribe')||/(?:^|\s)(?:bulk|list|junk)(?:\s|$)/.test(precedence)
- const automatic=reasons.has('auto-submitted')||reasons.has('x-autoreply')||reasons.has('null-sender')||/(?:^|\s)auto_reply(?:\s|$)/.test(precedence)
+ // A bulk mark with one-click unsubscribe (RFC 8058) is a mailing. The programs that mark a person's
+ // mail to a list as bulk are older than one-click, and today's lists say `list`.
+ const mailing=/(?:^|\s)bulk(?:\s|$)/.test(precedence)&&/^list-unsubscribe\s*=\s*one-click$/.test(header('list-unsubscribe-post')??'')
+ if(mailing)reasons.add('one-click-unsubscribe')
+ const automatic=mailing||reasons.has('auto-submitted')||reasons.has('x-autoreply')||reasons.has('null-sender')||/(?:^|\s)auto_reply(?:\s|$)/.test(precedence)
   ||reasons.has('x-auto-response-suppress')&&!list||[evidence.envelope_from,evidence.header_from].some(value=>/(?:^|<)\s*mailer-daemon@/i.test(value??''))
  return {automatic,reasons:[...reasons]}
 }

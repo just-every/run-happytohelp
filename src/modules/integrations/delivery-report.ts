@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import {headerBlockEntries} from './email-classification'
 import {emailAddress,inboundTarget} from './inbound-routing'
 import {messageIds} from './email-threading'
-import {replyGrant} from './email-reply-address'
+import {issuedReplyGrant,replyGrant} from './email-reply-address'
 
 type Part={contentType:string;content:ArrayBuffer}
 export interface DeliveryReport {conversationId:string;recipient:string;grant?:string;deliveryId?:string;reason:'delivery-failure'|'delivery-delayed';text:string}
@@ -30,11 +30,11 @@ export async function deliveryReport(env:Env,projectId:string,parts:readonly Par
  const token=inboundTarget(returned.get('reply-to'))?.replyToken,issued=token?await replyGrant(env,projectId,token):null
  const found=delivery??issued
  if(!found)return null
- const grant=await env.DB.prepare('SELECT token_hash FROM email_reply_grants WHERE project_id=? AND conversation_id=? AND lower(recipient)=? ORDER BY created_at DESC LIMIT 1').bind(projectId,found.conversation_id,found.recipient).first<{token_hash:string}>()
+ const grant=await issuedReplyGrant(env,projectId,found.conversation_id,found.recipient)
  const failed=/^failed/i.test(failure.get('action')!),named=[failure.get('original-recipient'),failure.get('final-recipient')].map(address)
  const detail=(failure.get('diagnostic-code')??'').replace(/^[^;]*;\s*/,'')||failure.get('status')||''
  return {conversationId:found.conversation_id,recipient:found.recipient,reason:failed?'delivery-failure':'delivery-delayed',
-  ...(grant?{grant:grant.token_hash}:{}),
+  ...(grant?{grant}:{}),
   // One copy may be forwarded or sent on to others. Only its own recipient's failure is that copy's outcome.
   ...(failed&&delivery&&named.includes(delivery.recipient)?{deliveryId:delivery.id}:{}),
   text:`${failed?'Not delivered to':'Not delivered yet to'} ${found.recipient}${detail?': '+detail.slice(0,500):''}`}

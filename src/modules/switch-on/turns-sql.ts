@@ -14,7 +14,7 @@ export type View=keyof typeof views
 
 export const person=(message:string)=>`NOT EXISTS(SELECT 1 FROM inbound_emails auto WHERE auto.project_id=${message}.project_id
  AND auto.conversation_id=${message}.conversation_id AND auto.automatic=1 AND (auto.message_id=${message}.id OR auto.local_id=${message}.local_id))`
-const answered="r.actor_role IN ('owner','admin','operator','ai')"
+const answered=`r.actor_role IN ('owner','admin','operator','ai') AND ${person('r')}`
 
 /** A customer message the member may read: m in conversation c. Bind the project and the member. */
 export const readableTurnSql=(project:string,member:string)=>`c.project_id=${project} AND m.conversation_id=c.id AND m.project_id=c.project_id

@@ -36,6 +36,11 @@ export async function recipientReplyAddress(env:Env,address:unknown,projectId:st
  return route.address
 }
 
+/** The reply address this ticket issued to exactly this recipient. */
+export async function issuedReplyGrant(env:Env,projectId:string,conversationId:string,recipient:string){
+ return (await env.DB.prepare('SELECT token_hash FROM email_reply_grants WHERE project_id=? AND conversation_id=? AND lower(recipient)=? ORDER BY created_at DESC LIMIT 1').bind(projectId,conversationId,recipient).first<{token_hash:string}>())?.token_hash
+}
+
 /** The thread and recipient a reply address was issued for. Whether the sender may
  * use it is decided against that recipient by the inbound policy. */
 export async function replyGrant(env:Env,projectId:string,token:string){

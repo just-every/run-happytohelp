@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {effectWorkflowFixture} from './effect-workflow-fixture.mjs'
 import {errorCode, resultOf} from './effect-workflow-assertions.mjs'
 import {replyTool} from './customer-send-effects.mjs'
-import {message} from '../email/app.mjs'
+import {message, undelivered} from '../email/app.mjs'
 
 const readTool = 'happytohelp.conversations.read'
 const inbox = 'intake@desk.example.test'
@@ -27,8 +27,9 @@ export async function formReplyJourney() {
     const {verified, basis} = resultOf(await f.mcp(readTool, {id}, bearer)).structuredContent.ticket.requester_email
     return [verified, basis]
   }
-  const close = async id => native(`/api/dashboard/projects/${owner.projectId}/conversations/${id}/ticket`, {method:'PATCH',
-    body:{expected_version:(await f.readTicket(id)).ticket_version, status_id:'closed'}})
+  const setStatus = async (id, status_id) => native(`/api/dashboard/projects/${owner.projectId}/conversations/${id}/ticket`, {method:'PATCH',
+    body:{expected_version:(await f.readTicket(id)).ticket_version, status_id}})
+  const close = id => setStatus(id, 'closed')
   const followUps = id => app.sql('SELECT conversation_id id FROM ticket_followups WHERE original_id=?', id)
   const mail = (from, to, text) => app.ok('/api/integrations/email/inbound', {token:'synthetic-inbound',
     body:{from, to, text, subject:'Order question', messageId:randomUUID()}})
@@ -90,6 +91,23 @@ export async function formReplyJourney() {
     assert.notEqual((await mail(from, inbox, 'One more separate question.')).conversationId, later.id,
       'anybody could have typed a known customer’s address')
 
+    // An autoresponder may use the reply address, name our mail or name nothing. Each absence notice is kept
+    // on the solved ticket, and none of them confirms who typed the address.
+    const absent = 'away@requester.example.test', away = await form('away', {email:absent}), told = 'Your part is on order.'
+    assert.equal(resultOf(await reply(away.id, told)).isError, false)
+    await settle()
+    const [notified] = sent(told)
+    await setStatus(away.id, 'solved')
+    for (const [to, thread] of [[notified.reply_to, ''], [inbox, `In-Reply-To: ${notified.headers['Message-ID']}\r\n`], [inbox, '']]) {
+      const text = 'Away until Monday ' + randomUUID()
+      await app.email(message({id:randomUUID() + '@requester.example.test', from:absent, to, text, headers:'Auto-Submitted: auto-replied\r\n' + thread}),
+        {from:absent, to, direct:true})
+      assert.equal((await transcript(away.id)).at(-1).content, text)
+      assert.equal((await f.readTicket(away.id)).status_category, 'solved')
+      assert.deepEqual(await address(away.id), [false, 'typed'])
+    }
+    assert.notEqual((await mail(absent, inbox, 'My own question.')).conversationId, away.id)
+
     // An unauthenticated answer proves its mailbox on that ticket alone, so the
     // follow-up of the closed ticket starts unconfirmed again.
     const closing = await form('closing', {email:'closing@requester.example.test'}), firstAnswer = 'The part is in stock.'
@@ -120,6 +138,13 @@ export async function formReplyJourney() {
     assert.equal(notices.length, 1)
     assert.deepEqual(notices[0].to, [person])
     assert.ok(!JSON.stringify(notices[0]).includes('Form request'))
+    // A failed delivery is told on the follow-up it belongs to, and the closed ticket stays as it was.
+    const quiet = (await transcript(closing.id)).length, {status_category:standingStatus} = await f.readTicket(followUp.id)
+    await app.email(undelivered({to:'support@desk.example.test', recipient:person, original:notices[0].headers['Message-ID']}), {from:'', to:inbox, direct:true})
+    assert.match((await transcript(followUp.id)).at(-1).content, /^Not delivered to closing@requester\.example\.test/)
+    assert.equal((await transcript(closing.id)).length, quiet)
+    assert.equal((await f.readTicket(followUp.id)).status_category, standingStatus)
+    assert.deepEqual(await address(followUp.id), [false, 'typed'])
     const separate = await mail(person, inbox, 'A new question from the real owner.')
     assert.ok(![closing.id, followUp.id].includes(separate.conversationId))
 

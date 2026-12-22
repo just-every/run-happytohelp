@@ -12,7 +12,7 @@ import {writableConversationSql} from '../conversation-actions/merge-read'
 import {routingAddresses} from './inbound-sender'
 import {inboundLocalId,legacyInboundLocalId,scopedInboundId} from './inbound-identity'
 import {visibleEmailReply} from './email-reply'
-import {replyGrant} from './email-reply-address'
+import {issuedReplyGrant,replyGrant} from './email-reply-address'
 import {deliveryReport,deliveryFailureStatements,isReportPart} from './delivery-report'
 import {inboundAuthority,emailContact,answeredEmailConversation,nameContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
 import {mailboxAddress} from '../../platform/mailbox'
@@ -122,6 +122,9 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   // issued to this sender is possession proof; otherwise member authority, and any
   // authority through somebody else's reply address, needs an authenticated From.
   let conversation:any=null,actor:Actor|null=null
+  // The reply address that lets this mail onto the ticket, whether it came through it or not.
+  let held=report?.grant??consumedGrant?.token_hash
+  const absence=automatic&&!report&&authenticated&&input.evidence!==undefined&&automaticAnswer(input.evidence)
   // An unauthenticated From naming a widget-verified customer, or one the provider
   // reported as failing, may be forged: it never writes as that customer or into
   // their threads. Such mail stays in Suspended until an operator reviews it.
@@ -145,8 +148,10 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   const suspensionReason=overLimit?'message_too_large':rule?.action==='block'||blocked?'blocked_sender':selfLoop?'mail_loop':threadConflict&&!recovering?'conflicting_thread_keys':isolated?(unusable?'unusable_from':input.senderFailed?'authentication_failed':'sender_unproven'):spam&&!report&&!recovering&&rule?.action!=='allow'?'spam':null
   if(suspensionReason)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:suspensionReason,candidateId:addressed})
   if(addressedConversation&&!isolated&&(trusted||!grant)){
-   const granted=possessed||Boolean(report?.grant)
-   actor=await emailActor(env,project.project_id,addressedConversation,sender,trusted&&!report,granted)||(granted?await preferredAddressActor(env,project.project_id,addressedConversation,sender):null)
+   actor=await emailActor(env,project.project_id,addressedConversation,sender,trusted&&!report,Boolean(held))||(held?await preferredAddressActor(env,project.project_id,addressedConversation,sender):null)
+   // An autoresponder often answers the sender instead of the reply address. The ticket mailed exactly
+   // this address, so the answer is kept there. It confirms nothing about who typed the address.
+   if(!actor&&absence&&!held&&(held=await issuedReplyGrant(env,project.project_id,addressedConversation.id,from)))actor=await emailActor(env,project.project_id,addressedConversation,from,false,true)||await preferredAddressActor(env,project.project_id,addressedConversation,from)
    if(actor)conversation=addressedConversation
   }
   if(addressed&&!actor)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:'thread_identity_mismatch',candidateId:addressed})
@@ -157,8 +162,12 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    const contact=await emailContact(env,project.project_id,from)
    if(!contact)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:'contact_unavailable'})
    actor={id:contact.id,contactId:contact.id,projectId:project.project_id,role:'contact'}
-   // An absence notice that names no thread answers our latest mail to this contact, not a new question.
-   conversation=automatic&&input.evidence&&automaticAnswer(input.evidence)?await answeredEmailConversation(env,project.project_id,contact.id,project.mailbox_id,prior?.conversation_id):null
+   // An absence notice that names no thread answers our latest mail to this address, not a new question.
+   conversation=absence?await answeredEmailConversation(env,project.project_id,contact.id,from,project.mailbox_id,prior?.conversation_id):null
+   if(conversation&&conversation.contact_id!==contact.id){
+    held=await issuedReplyGrant(env,project.project_id,conversation.id,from)
+    actor={id:conversation.contact_id,contactId:conversation.contact_id,projectId:project.project_id,role:'contact'}
+   }
    conversation??=thread.possiblePreMigrationReply
     ?await migrationReplyConversation(env,project.project_id,contact.id,recordId,claimToken,prior?.conversation_id)
     :await openEmailConversation(env,project.project_id,contact.id,project.mailbox_id,prior?.conversation_id)
@@ -196,7 +205,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   const failure=report?.deliveryId
   const preference=await replyPreference(env,project.project_id,actor,{authenticated,automatic:quiet,workspace,recordId,claimToken,evidence:prior?.local_id?prior.evidence_json:evidence})
   const result=await admitMessage(env,{[customerTurn]:{origin:'email',receiptId:recordId,claimToken,sender,releasedAt:recovering?recovery?.releasedAt:undefined},
-   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...preference?.(id)??[],...failure?deliveryFailureStatements(env,failure,recordId,id):[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(automatic?{automatic}:{}),...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(report?.grant?{grant:report.grant}:possessed?{grant:await hashToken(target.replyToken!)}:{})}})
+   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...preference?.(id)??[],...failure?deliveryFailureStatements(env,failure,recordId,id):[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(automatic?{automatic}:{}),...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(held?{grant:held}:{})}})
   // Closed between routing and admission: a temporary failure, so the retry opens the new ticket.
   if(result.reason==='ticket_closed_followup_required')throw new HTTPException(503,{message:'The addressed ticket was closed; retry later'})
   if(!result.accepted)throw new Error(result.reason)

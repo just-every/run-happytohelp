@@ -2,6 +2,7 @@ import {sponsorBindingFixture} from '../agent-door/sponsor-binding-fixture.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {createHmac,randomBytes,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
+import {undelivered} from './app.mjs'
 
 export async function resendReplyJourney(){
  const key=randomBytes(32),sender='support@desk.example.test',inbox='intake@desk.example.test',from='customer@buyer.example.test',wires=[]
@@ -124,10 +125,7 @@ export async function resendReplyJourney(){
   const lost=await native(conversation,{body:{localId:randomUUID(),content:'It ships today.',expectedRevision:at.revision,expectedLastMessageId:at.lastMessageId,resolve:true}})
   await app.drainJobs();await app.scheduled();await app.drainJobs()
   const mailed=wires.findLast(wire=>wire.body.text.includes('It ships today.')).body,before=wires.length
-  const report=original=>['From: Mail Delivery System <mailer-daemon@mx.buyer.example.test>','To: '+sender,'Message-ID: <'+randomUUID()+'@mx.buyer.example.test>','Subject: Undelivered Mail',
-   'MIME-Version: 1.0','Content-Type: multipart/report; report-type=delivery-status; boundary=b','','--b','Content-Type: text/plain','','The address was not found.',
-   '--b','Content-Type: message/delivery-status','','Reporting-MTA: dns; mx.buyer.example.test','','Final-Recipient: rfc822; '+from,'Action: failed','Status: 5.1.1','Diagnostic-Code: smtp; 550 No such user','',
-   '--b','Content-Type: text/rfc822-headers','','To: '+from,'Message-ID: '+original,'','--b--',''].join('\r\n')
+  const report=original=>undelivered({to:sender,recipient:from,original})
   const count=async()=>(await read()).messages.length,known=await count()
   await app.email(report('<forged@desk.example.test>'),{from:'',to:inbox,direct:true})
   assert.equal(await count(),known,'a report that returns none of our mail is held for review')

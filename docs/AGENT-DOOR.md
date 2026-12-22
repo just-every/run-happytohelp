@@ -385,14 +385,16 @@ with a new `idempotency_key`; the old key keeps returning the closed request.
 
 ## Mail nobody waits on
 
-An out-of-office or other automatic answer that says so stays on its ticket. It
+An out-of-office or other automatic answer that says so stays on its ticket, also when
+the ticket is a request another tool handed over. There it does not confirm the typed
+address: `requester_email` stays unverified until a person answers. Automatic mail
 changes no status, is not in the reply queue and is not a customer turn. List with
 `{"automatic_mail":true}` to find tickets, in any status, where it is the latest
 public message. `automatic_mail.kind` says what it is:
 
 | Kind | What to do |
 | --- | --- |
-| `automatic_reply` | Read it for a return date or another contact. |
+| `automatic_reply` | Read it for a return date or another contact. A mailing also shows as this. |
 | `delivery_failure` | The customer did not get the answer. The message names the address and the reason. Check the address before you write again. |
 | `delivery_delayed` | The mail server is still trying. Wait for the outcome. |
 | `marked_by_agent` | An agent said that nobody waits on it. |
@@ -405,7 +407,10 @@ their words do not prove that nobody does. When you have read one, call
 `happytohelp.conversations.no_reply_needed` with the ticket `id`, its `message_id` and
 `no_reply_needed: true`. It leaves the queue and is no longer a customer turn; an
 earlier question on the ticket that nobody answered still waits. Send `false` to
-take it back. The ticket's status stays as it is, so solve it with
+take it back. Use it only for a machine's mail: a marked email no longer counts as the
+customer's own words, so an address handed over by another tool that only that email had
+confirmed is unverified again. If a person wrote and needs no answer, solve the ticket.
+The ticket's status stays as it is, so solve it with
 `happytohelp.conversations.status` if it reopened. The customer is not told. While a
 ticket holds such mail, HappyToHelp sends it no automatic customer notices.
 

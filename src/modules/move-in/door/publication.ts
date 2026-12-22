@@ -5,8 +5,12 @@ import type {Run} from '../types'
 import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
 import {loadSnapshot} from '../../import-kit/src/door/store'
 import {importedTargets} from '../../import-kit/src/door/inventory'
-import type {DoorPlanRow} from '../../import-kit/src/door/types'
+import type {DoorPlanRow,DoorTarget} from '../../import-kit/src/door/types'
+import {comparedTargets} from '../targets'
 import {reviewedStaffGrant,staffGrantAccess} from '../staff-target'
+
+/** Whether these imported records still hold what the import wrote. */
+export const compareImported=(request:DoorRequest,targets:DoorTarget[])=>importedTargets({...request,options:{...request.options,targets:comparedTargets(request.options.targets,targets)}},targets)
 
 export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:string,grantor=request.options.ownerPrincipalId){
  const {database,destination}=request.options,{installationId,namespace}=request.access
@@ -28,9 +32,10 @@ export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:s
  if(!row.job_id)return []
  if(job&&job.state==='completed'){
   // Refuse a known native edit before the first reversal batch, even if the
-  // changed record is late in the dependency order.
+  // changed record is late in the dependency order. Records that earlier files
+  // brought in stay, so an edit to one of those does not hold this undo.
   const snapshot=await loadSnapshot(request,row)
-  if((await importedTargets(request,snapshot.records.flatMap(record=>record.targets))).some(target=>!target.matches))throw new DoorError('native_edit_conflict',409)
+  if((await compareImported(request,snapshot.records.flatMap(record=>record.targets).filter(target=>target.ownerPlanId===id))).some(target=>!target.matches))throw new DoorError('native_edit_conflict',409)
  }
  return [undoReferencesClear({project_id:destination} as Run,row.job_id)]
 }

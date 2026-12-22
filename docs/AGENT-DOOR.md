@@ -560,6 +560,24 @@ whose independence you cannot establish.
   Listing and reading leave read receipts, contacts, drafts and notifications
   alone.
 
+## Take over tickets brought in from another product
+
+An imported message proves no wait here, so `needs_reply` never lists it and
+`reply_state` stays `unknown`. After a move, list with `{"moved_in":true}` too. It
+returns the unfinished tickets that were brought in and that nobody has written on
+here since, in New, Open, Pending or On-hold. Each row has `moved_in`: `last_turn`
+is `customer` or `staff`, `at` is the time of that imported message in Unix
+milliseconds, and `source` and `source_ticket_id` name the ticket in the old
+product. These are the imported history's claims, not evidence of delivery or of an answer here.
+A ticket leaves the list once somebody answers it here or its customer writes again.
+A customer who writes again shows in `needs_reply`.
+
+Pass `{"source_ticket_id":"5008"}`, with or without `#`, to find a ticket by its old
+number in any status. Both work with `q`, `limit` and `cursor`. `note_count` includes
+imported private notes. The whole move is described under
+**Move a whole Zendesk account with the company's agent** in
+[Moving in](moving-in.md).
+
 ## Show the owner what you would have done
 
 Before an owner turns support sending on, record your side of recent customer

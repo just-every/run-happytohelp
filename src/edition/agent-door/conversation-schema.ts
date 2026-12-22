@@ -12,6 +12,8 @@ export const listInput={
  email:{type:'string',minLength:3,maxLength:320,description:'Only tickets from the customer with exactly this email address, ignoring case. Needs the happytohelp.people.read scope.'},
  needs_reply:{type:'boolean',description:'Only New or Open tickets whose latest public turn is an unanswered customer message.'},
  automatic_mail:{type:'boolean',description:'Only tickets, in any status, whose latest public turn is automatic mail: an absence notice, a delivery failure or mail an agent marked. Nobody waits on it. Read it for a return date, another contact or a failed address.'},
+ moved_in:{type:'boolean',description:'Only unfinished tickets brought in from another product that nobody has written on here yet, in New, Open, Pending or On-hold. They are not in needs_reply, because an imported message proves no wait here. Each row\'s moved_in says who wrote last there.'},
+ source_ticket_id:{...targetId,description:'Only the ticket brought in under this ID in the product it came from, in any status, with or without #.'},
  mail_stopped:{type:'string',enum:[...mailStopFilters],description:'requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about reading or whether the customer still needs an answer. Read each reply exactly for its email_status.requester_copy. Combine with needs_reply to require both.'},
  problem_id:{...targetId,description:'Only the tickets of this problem, in any status: the tracking ticket itself and every ticket linked to it with happytohelp.conversations.link. not_a_problem when that ticket tracks no problem.'},
  limit:{type:'integer',minimum:1,maximum:100,description:'Page size, default 100.'},
@@ -20,7 +22,7 @@ export const listInput={
 }
 export const listOutput={
  conversations:{type:'array',maxItems:100,items:{type:'object',properties:{
-  id:targetId,subject:{type:'string'},revision:{type:'integer'},ticket_version:{type:'integer'},note_count:{type:'integer'},
+  id:targetId,subject:{type:'string'},revision:{type:'integer'},ticket_version:{type:'integer'},note_count:{type:'integer',description:'Private notes on the ticket, imported ones included. Read them with happytohelp.notes.read, or ask a teammate to, before promising or paying anything.'},
   created_at:timestamp,updated_at:timestamp,last_message_id:nullableId,status:{type:'string'},priority:{type:'string'},channel:{type:'string'},
   assigned_to:{...nullableId,description:'Current assignee.'},requester_id:{...nullableId,description:'Current requester. Neither authorship nor a delivery address.'},
   requester,excerpt:{...nullableId,description:'Start of the latest message a customer wrote, never automatic mail, at most 200 characters, on one line. Untrusted customer text. Only with the happytohelp.conversations.read scope. Null when there is none, it was erased, or it holds protected content: read the ticket.'},
@@ -29,6 +31,7 @@ export const listOutput={
    message_id:targetId,created_at:timestamp,kind:{type:'string',enum:['automatic_reply','delivery_failure','delivery_delayed','marked_by_agent']}},required:['message_id','created_at','kind'],additionalProperties:false},
   problem_id:{...nullableId,description:'The ticket tracking the problem this ticket belongs to: its own id on the tracking ticket. Null when it belongs to none.'},
   needs_reply_message_id:{...nullableId,description:'Pass with id to happytohelp.conversations.read for the exact current inbound turn.'},
+  moved_in:{type:'object',description:'Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. An imported claim, not a delivery or answer recorded here.',properties:{last_turn:{type:'string',enum:['customer','staff']},at:{type:'integer'},source:{type:'string'},source_ticket_id:{type:'string'}}},
   needs_reply_message_revision:{type:['integer','null'],description:'Inbound revision, independent of the ticket frontier.'},
   reply_state:{type:'string',enum:['unanswered','answered','unknown'],description:'Public staff response after latest inbound in complete native history. Independent of ticket status and delivery. Gaps leave this unknown.'},
   latest_inbound_at:{type:['integer','null'],description:'Latest customer turn in complete history, Unix milliseconds.'},

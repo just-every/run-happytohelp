@@ -4,7 +4,7 @@ import {ToolRefusal,type ToolContext} from '../../../../vendor/agent-base/module
 import type {EffectPlan} from '../../../../vendor/agent-base/modules/agent-door/effect-types'
 import type {D1Sql} from '../../../import-kit/src/d1/types'
 import {loadSnapshot,planRow,sql,statement} from '../../../import-kit/src/door/store'
-import {importedTargets} from '../../../import-kit/src/door/inventory'
+import {compareImported} from '../publication'
 import {canonicalJson,sha256} from '../../../import-kit/src/provenance/identity'
 import {undoReferencesClear} from '../../undo-references'
 import type {Run} from '../../types'
@@ -77,7 +77,7 @@ export async function reviewedHistory(env:Env,ctx:ToolContext,action:HistoryOper
    .bind(row.job_id).all<{target_kind:string;target_id:string}>()).results
   const done=new Set(reversed.map(r=>canonicalJson([r.target_kind,r.target_id])))
   const owned=snapshot.records.flatMap(r=>r.targets).filter(t=>t.ownerPlanId===id&&!done.has(canonicalJson([t.kind,t.id])))
-  const live=await importedTargets(request,owned)
+  const live=await compareImported(request,owned)
   if(live.some(t=>!t.matches||t.provenance.jobId!==row.job_id))return held()
   const current=new Map(live.map(({provenance:p})=>[canonicalJson([p.targetKind,p.targetId]),p.valueHash]))
   for(const effect of targets.filter(t=>!done.has(canonicalJson([t.targetKind,t.targetId])))){

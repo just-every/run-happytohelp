@@ -5,15 +5,18 @@ import {ToolRefusal,type ToolContext} from '../../../vendor/agent-base/modules/a
 import {requestDatabase} from '../../import-kit/src/d1/budget'
 import {apply, status, undo} from '../../import-kit/src/door/jobs'
 import {plan} from '../../import-kit/src/door/planning'
-import {authorized,doorFence,erasures,loadSnapshot,planRow,schemaCurrent,sql} from '../../import-kit/src/door/store'
+import {authorized,doorFence,erasures,lineage,loadSnapshot,planRow,schemaCurrent,sql} from '../../import-kit/src/door/store'
 import {DoorError,type DoorAction,type DoorRequest,type ImportDoorClaimConfig} from '../../import-kit/src/door/index'
+import type {DoorSnapshot} from '../../import-kit/src/door/types'
 import type {D1Sql} from '../../import-kit/src/d1/types'
 import {sha256} from '../../import-kit/src/provenance/identity'
-import {nativeTargetsFor} from '../targets'
-import {LIMITS,RECORD_LIMITS} from '../types'
+import {comparedTargets,nativeTargetsFor} from '../targets'
+import {LIMITS,MAPPING_VERSION,RECORD_LIMITS} from '../types'
 import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource,type ClaimDestination} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
-import {protectPlan} from './publication'
+import {compareImported,protectPlan} from './publication'
+import type {NativeValue} from '../readers/normalise'
+import {recordKey} from '../../import-kit/src/door/inventory'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -39,6 +42,16 @@ export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVend
  return importRequest(env,ctx,vendor,action,admission,{gate:generalGate(admission),tool:agentImportScope},uploadId)
 }
 
+/** What this vendor's earlier files brought in, from the kit's own saved plan. */
+async function earlierFiles(request:DoorRequest){
+ const {head_id}=await lineage(request)
+ if(!head_id)return
+ const row=await planRow(request,head_id),snapshot=await loadSnapshot(request,row).catch(error=>{if(error instanceof DoorError&&error.code==='snapshot_withdrawn')return null;throw error})
+ if(!snapshot||snapshot.plan.mappingVersion!==MAPPING_VERSION)return
+ return new Map(snapshot.records.filter(record=>record.targets.length).map(record=>[`${record.kind}/${record.sourceId}`,
+  {identity:'',source_hash:record.sourceHash,mapping_version:MAPPING_VERSION,effects_hash:'',job_id:row.job_id??''}]))
+}
+
 /** One kit request under the acting person's native authority. The lane's gate
  * (the general import switch, or a signed work order) joins every batch. */
 export async function importRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,action:DoorAction,{actor,claim,binding}:ImportAdmission,lane:{gate:D1Sql;tool:string;policy?:'signed-business'},uploadId?:string){
@@ -59,9 +72,11 @@ export async function importRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,ac
  const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,hash=>{
   sourceHash=hash
   extra.push(sql('NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',binding.project_id))
- },actor.id)
+ },actor.id,()=>earlierFiles(request))
  const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes}
- const request:DoorRequest={options:{...reader.source,database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets:nativeTargetsFor(actor.id),limits,reversalPolicy:'strict'},via:'grant',epoch,
+ // A changed record is refused here, never replaced, so a plan compares none.
+ const native=nativeTargetsFor(actor.id),targets=action==='plan'?comparedTargets(native,[]):native
+ const request:DoorRequest={options:{...reader.source,database,destination:binding.project_id,ownerPrincipalId:binding.owner_id,targets,limits,reversalPolicy:'strict'},via:'grant',epoch,
   access:{installationId:claim.installationId,namespace:vendor,action,email:actor.id===binding.owner_id?claim.expectedEmail:ctx.person.email,maxBytes:limits.maxBytes,maxRecords:limits.maxRecords,maxChunks:32},
   authority:sql(`(${authority.sql}) AND (${fence.sql})`,...authority.params??[],...fence.params??[])}
  await authorized(request)
@@ -70,6 +85,71 @@ export async function importRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,ac
 
 export const actions={plan,apply,status,undo}
 export type AgentImportAction=keyof typeof actions
+
+/** An account larger than one file moves in several. Each file after the first
+ * adds to the imports already applied: earlier records are kept, and the agent
+ * reviews and applies each file by its own fingerprint. */
+async function planFile(request:DoorRequest,input:Record<string,unknown>){
+ try{return await plan(request,input)}catch(error){
+  if(!(error instanceof DoorError)||error.code!=='catchup_required')throw error
+  return plan(request,{...input,catchup:true})
+ }
+}
+
+/** The answer to a large file must still fit one saved call. Counts, refused
+ * records and conflicts stay whole. Notes about records that came across are
+ * grouped by reason, and lists of plain source IDs give way to the summary. */
+const ANSWER_BYTES=256*1024,NAMED=20
+export function fittedReview(answer:any){
+ if(JSON.stringify(answer).length<=ANSWER_BYTES)return answer
+ type Group={kind:string;reason:string;records:number;sourceIds:string[]}
+ const groups=new Map<string,Group>()
+ for(const entry of answer.unmapped??[])for(const reason of entry.reasons){
+  const key=JSON.stringify([entry.kind,reason]),group:Group=groups.get(key)??{kind:entry.kind,reason,records:0,sourceIds:[]}
+  group.records++
+  if(group.sourceIds.length<NAMED)group.sourceIds.push(entry.sourceId)
+  groups.set(key,group)
+ }
+ const {unmapped:_unmapped,diagnostics,differences,...rest}=answer
+ return {...rest,unmappedByReason:[...groups.values()].sort((a,b)=>b.records-a.records),
+  ...(diagnostics?{diagnostics:diagnostics.filter((item:any)=>item.code!=='REJECTED'&&item.code!=='UNMAPPED')}:{}),
+  ...(differences?{differences:{replacements:differences.replacements,conflicts:differences.conflicts}}:{}),
+  shortened:`This file's review is long. Notes are grouped by reason with up to ${NAMED} source IDs each, and unchanged, added and earlier records are counted in summary. Refused records are all listed.`}
+}
+
+/** A finished file against the workspace as it stands: which of its records still
+ * hold exactly what the import wrote, and how much those records hold. */
+async function arrived(request:DoorRequest,snapshot:DoorSnapshot){
+ const own=snapshot.records.flatMap(record=>record.targets).filter(target=>target.ownerPlanId===snapshot.id)
+ const found=await compareImported(request,own).catch(error=>{if(error instanceof DoorError)return null;throw error})
+ if(!found)return {}
+ const same=new Set(own.filter((_,index)=>found[index].matches).map(({kind,id})=>JSON.stringify([kind,id]))),byKind:Record<string,number>={}
+ const holds={public_messages:0,private_notes:0,files:0}
+ for(const effect of snapshot.plan.entries.flatMap(entry=>entry.effects)){
+  if(!same.has(JSON.stringify([effect.targetKind,effect.targetId])))continue
+  byKind[effect.targetKind]=(byKind[effect.targetKind]??0)+1
+  const {tables}=effect.value as unknown as NativeValue
+  holds.public_messages+=tables.messages?.length??0
+  holds.private_notes+=tables.move_in_notes?.length??0
+  holds.files+=(tables.media?.length??0)+(tables.move_in_note_media?.length??0)
+ }
+ return {arrived:{records:own.length,same:same.size,byKind,...holds,
+  differs:own.filter((_,index)=>!found[index].matches).map(({kind,id})=>({kind,id}))}}
+}
+
+/** "Unchanged" also covers a record an earlier file refused: the kit remembers the
+ * refusal, so the same bytes never bring it in. Name those rather than count them as here. */
+const CARRIED=new Set(['ticket','ticket_comment','conversation','user','customer','organization','macro','view','trigger','automation','article'])
+const refusedEarlier=(snapshot:DoorSnapshot)=>{
+ const unchanged=new Set(snapshot.differences.unchanged)
+ const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))
+ return refused.length?{refusedEarlier:refused}:{}
+}
+
+async function finishedImport(request:DoorRequest,planId:string){
+ const {job}=await status(request,{planId})
+ return {planId,job}
+}
 
 /** Plan and status answers carry review dispositions, never source values. */
 export async function reviewedResult(request:DoorRequest,action:string,result:any){
@@ -80,8 +160,8 @@ export async function reviewedResult(request:DoorRequest,action:string,result:an
  })
  if(!snapshot)return result
  const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
- return {...result,...(action==='plan'?{counts,diagnostics}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
-  unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))}
+ return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refusedEarlier(snapshot)}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+  unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))})
 }
 
 /** Keep the same custody check on live execution and the Agent Door's cached
@@ -123,7 +203,9 @@ export async function executeImport({request,extra,reader,actor}:Awaited<ReturnT
    if(approval&&approval.approval_id!==approvalRecordId)throw new DoorError('approval_mismatch',409)
    request.access={...request.access,fingerprint:input.reviewedFingerprint,approvalRecordId,approvedAt:approval?.approved_at??new Date(ctx.now()).toISOString()}
   }
-  const result=await actions[action](request,input)
+  // A file applied earlier, with others applied since, is done: say so again.
+  const applied=action==='apply'&&await database.prepare("SELECT 1 FROM ik_door_plans p JOIN ik_jobs j ON j.id=p.job_id JOIN ik_door_approvals a ON a.plan_id=p.id AND a.fingerprint=p.fingerprint WHERE p.id=? AND p.fingerprint=? AND p.installation_id=? AND p.namespace=? AND j.state='completed'").bind(input.planId,input.reviewedFingerprint,request.access.installationId,vendor).first()
+  const result=await (action==='plan'?planFile(request,input):applied?finishedImport(request,input.planId):actions[action](request,input))
   await authorized(request)
   return await reviewedResult(request,action,result)
  }catch(error){
@@ -134,7 +216,7 @@ export async function executeImport({request,extra,reader,actor}:Awaited<ReturnT
     database.prepare('DELETE FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=?').bind(...keys)
    ])
   }
-  if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,error.details)
+  if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,{...error.details,...(error.code==='source_raw_reader_failed'?reader.problem:{})})
   throw error
  }
 }

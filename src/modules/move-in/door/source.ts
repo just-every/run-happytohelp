@@ -2,19 +2,20 @@ import type {Env} from '../../../platform/env'
 import type {SourceBundle,SourceRecord,MappingResult} from '../../import-kit/src/types'
 import type {ImportDoorRawSource} from '../../import-kit/src/door/types'
 import {sha256} from '../../import-kit/src/provenance/identity'
+import {AdmissionError} from '../readers/admission-error'
 import {archiveChunk} from '../readers/archive'
 import {parseFile,indexFile} from '../readers/records'
 import {prepareBundle} from '../preparation'
 import {uploadIdentities,erasedUpload} from '../identities'
-import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
+import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type SourceClaim,type Vendor} from '../types'
 
 export type DoorVendor=Extract<Vendor,'zendesk'|'helpscout'>
 export const doorVendor=(namespace:string):namespace is DoorVendor=>namespace==='zendesk'||namespace==='helpscout'
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */
-export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:(hash:string)=>void=()=>{},grantor=ownerId){
- let prepared:PreparedMapping|undefined,refusal:string|undefined
+export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:(hash:string)=>void=()=>{},grantor=ownerId,held:()=>Promise<Map<string,SourceClaim>|undefined>=async()=>undefined){
+ let prepared:PreparedMapping|undefined,refusal:string|undefined,location:{artifact?:string;row?:number;pointer?:string}|undefined
  const source:ImportDoorRawSource={format:'raw',mapping:{version:MAPPING_VERSION,map(record){
   if(!prepared)throw new Error('move_in_mapping_not_prepared')
   const key=recordKey(record),rejection=prepared.rejections.get(key)
@@ -44,7 +45,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
      const index=indexFile(file,vendor,Math.min(LIMITS.records,limits.maxRecords)-positions);positions+=index.length
      if(positions>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
      for(const item of parseFile(file,vendor,0,LIMITS.records,index)){
-      if(item.diagnostic&&!item.record)throw new Error(item.diagnostic.code)
+      if(item.diagnostic&&!item.record)throw Object.assign(new Error(item.diagnostic.code),{at:item.diagnostic.location})
       if(item.record)bundle.records.push(item.record)
       if(item.diagnostic)bundle.diagnostics.push(item.diagnostic)
      }
@@ -63,12 +64,14 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements),grantor)
+   const result=await prepareBundle(env,run,{...bundle,records:[...unique.values()]},conflicts,statements=>env.DB.batch(statements),grantor,await held())
    result.source.records.push(...duplicates)
    prepared=result.prepared;onPrepared(upload.sha256)
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))
-  }catch(error){refusal=error instanceof Error?error.message:'move_in_source_refused';throw error}
+  }catch(error){refusal=error instanceof Error?error.message:'move_in_source_refused';location=error instanceof AdmissionError?error.diagnostic.location:(error as {at?:typeof location}|null)?.at;throw error}
  }}
- return {source,get refusal(){return refusal}}
+ return {source,get refusal(){return refusal},
+  /** Why the reader refused the upload and where: a fixed code and a place in the file, never a source value. */
+  get problem(){return refusal&&/^[a-z][a-z0-9_]*$/.test(refusal)?{problem:refusal,...(location?.artifact!==undefined?{file:location.artifact}:{}),...(location?.row!==undefined?{line:location.row}:{}),...(location?.pointer?{pointer:location.pointer}:{})}:{}}}
 }

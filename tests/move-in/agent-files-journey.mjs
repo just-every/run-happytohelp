@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import {execFile} from 'node:child_process'
+import {createHash,randomBytes,randomUUID,webcrypto} from 'node:crypto'
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {promisify} from 'node:util'
+import {startApp} from '../journeys/kit/app.mjs'
+import {accessToken,autonomousPolicy,policyEnvelope,seconds,signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+
+const run=promisify(execFile),at='2026-12-01T09:00:00Z',split=new URL('../../scripts/split-zendesk-export.mjs',import.meta.url).pathname
+const lines=rows=>rows.map(row=>JSON.stringify(row)).join('\n')+'\n'
+const person=(id,name)=>({user:{id,name,email:`customer-${id}@example.test`,role:'end-user',created_at:at,updated_at:at}})
+const ticket=(id,status,comments,requester=10)=>({ticket:{id,requester_id:requester,submitter_id:requester,subject:`Synthetic order ${id}`,status,created_at:at,updated_at:at,via:{channel:'email'},
+ comments:comments.map(([author_id,body,open=true],index)=>({id:id*100+index,author_id,body,public:open,created_at:`2026-12-0${index+1}T09:00:00Z`}))}})
+
+/** A company's own agent moves an account that needs more than one file. Every file
+ * after the first adds to the earlier ones, what arrived is compared with what was
+ * there, the customers still waiting can be found, and mail that reached the old
+ * product after the export follows without anybody's edit here being lost. */
+export async function agentFilesJourney(){
+ const dir=await mkdtemp(join(tmpdir(),'synthetic-agent-files-')),origin='https://support.example.test',issuer='https://business.example.test',email='owner@example.test',installation=randomUUID(),setupToken=randomUUID()
+ const pair=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),keys={current:await webcrypto.subtle.exportKey('jwk',pair.publicKey)}
+ const app=await startApp({origin,captureQueue:true,bindings:{APP_ORIGIN:origin,OWNER_EMAIL:email,H2H_SETUP_OWNER_EMAIL:email,H2H_SETUP_TOKEN:setupToken,RER_INSTALLATION_ID:installation,RER_MANAGEMENT_ORIGIN:issuer,RER_IMPORT_DOOR:'on',
+  RER_OWNER_CLAIM_ISSUER:issuer,RER_OWNER_CLAIM_INSTALLATION_ID:installation,RER_OWNER_CLAIM_APP_ORIGIN:origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(keys),
+  RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer,audience:origin,subject:installation,email,keys}),INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')}})
+ try{
+  const owner=await app.ok('/api/identity/bootstrap',{body:{setupToken,email,password:randomUUID(),allowedOrigin:origin}}),sub=randomUUID(),iat=seconds()
+  const context={origin,signer:{issuer,installationId:installation,kid:'current',privateKey:pair.privateKey},person:{email,sub},business:'synthetic-business',agentId:randomUUID(),consent:randomUUID(),revision:0,seq:0,
+   surface:JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'))}
+  await app.ok('/api/rer/business-settings',{body:{settings:await signJws(pair.privateKey,'current','rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installation,business:context.business,email,owner_id:sub,jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})}})
+  await app.ok('/api/rer/agent-policy',{body:{policy:(await policyEnvelope(context,autonomousPolicy())).policy}})
+  const token=await accessToken(context)
+  const call=async(name,args={})=>{
+   const {data}=await app.call('/mcp',{token,headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:randomUUID()}}}})
+   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
+   return refused?{refused}:data.result.structuredContent
+  }
+  const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),CHUNK=65536
+  const upload=async bytes=>{
+   const totalChunks=Math.ceil(bytes.length/CHUNK);let uploadId
+   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor:'zendesk',...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')}))}
+   return uploadId
+  }
+  const review=async bytes=>call('import.plan',{vendor:'zendesk',uploadId:await upload(bytes)})
+  const apply=async plan=>{let result;do result=await call('import.apply',{vendor:'zendesk',planId:plan.planId,reviewedFingerprint:plan.fingerprint});while(!result.refused&&result.job.state!=='completed');return result}
+  const move=async folder=>{const plans=[];for(const {file} of JSON.parse(await readFile(join(folder,'report.json'),'utf8')).batches){const plan=await review(await readFile(join(folder,file)));assert.deepEqual([plan.refused,plan.rejected],[undefined,[]],file);assert.equal((await apply(plan)).job?.state,'completed',file);plans.push(plan)}return plans}
+
+  // Two batches: the second repeats the customer the first one brought in.
+  const long='Synthetic history. '.repeat(2000),past=Array(4).fill([10,long]),friday=join(dir,'friday'),monday=join(dir,'monday')
+  await mkdir(friday);await mkdir(monday)
+  await writeFile(join(friday,'tickets.json'),lines([ticket(1,'open',[...past,[10,'Any news?'],[10,'Synthetic private remark',false]]),ticket(2,'closed',past),ticket(3,'pending',[[10,'Does it fit?'],[11,'Which size?']],10)]))
+  await writeFile(join(friday,'users.json'),lines([person(10,'Synthetic Customer'),person(11,'Second Customer')]))
+  await run(process.execPath,[split,friday,join(dir,'first')])
+  const first=JSON.parse(await readFile(join(dir,'first','report.json'),'utf8'));assert.equal(first.batches.length,2);assert.deepEqual(first.export.not_solved,['1','3'])
+  const [one,two]=await move(join(dir,'first'))
+  const proof=await Promise.all([one,two].map(plan=>call('import.status',{vendor:'zendesk',planId:plan.planId})))
+  for(const {arrived} of proof){assert.equal(arrived.same,arrived.records);assert.deepEqual(arrived.differs,[])}
+  assert.equal(proof.reduce((sum,{arrived})=>sum+arrived.public_messages,0),first.export.public_comments)
+  assert.equal(proof.reduce((sum,{arrived})=>sum+arrived.private_notes,0),first.export.private_comments)
+  assert.equal((await apply(one)).job?.state,'completed','a file applied earlier is still done after a later one')
+
+  // A ticket refused in an applied file is remembered: sent again, it is named as refused, never counted as here.
+  const orphan=ticket(8,'open',[[99,'Whose is this?']],99),refusing=await review(Buffer.from(lines([orphan,person(20,'Spare One')])))
+  assert.deepEqual(refusing.rejected.map(row=>row.sourceId),['8']);await apply(refusing)
+  const resent=await review(Buffer.from(lines([orphan,person(21,'Spare Two')])))
+  assert.deepEqual(resent.refusedEarlier.map(({kind,sourceId})=>[kind,sourceId]),[['ticket','8']]);assert.equal((await call('import.discard',{vendor:'zendesk',id:resent.planId})).refused,undefined)
+  assert.equal((await call('import.undo',{vendor:'zendesk',planId:refusing.planId})).job?.state,'undone')
+
+  // A refused file says what and where, never the value.
+  const bad=await review(Buffer.from(lines([person(12,'Third'),{ticket:{...ticket(9,'open',[[12,'Hello']]).ticket,comments:[{id:900,author_id:12,body:'Hello',public:true,created_at:at,attachments:[{id:5,file_name:'a.txt',content_url:'https://files.example.test/a.txt?token=synthetic',size:1}]}]}}])))
+  assert.equal(bad.refused.code,'source_raw_reader_failed');assert.equal(bad.refused.details?.line??bad.refused.line,2,JSON.stringify(bad.refused));assert.ok(!JSON.stringify(bad).includes('synthetic'))
+
+  // Imported questions prove no wait here, so they stay out of needs_reply and are listed as moved in.
+  assert.deepEqual((await call('conversations.list',{needs_reply:true})).conversations,[])
+  const waiting=async()=>Object.fromEntries((await call('conversations.list',{moved_in:true})).conversations.map(row=>[row.moved_in.source_ticket_id,row]))
+  const open=await waiting()
+  assert.deepEqual(Object.keys(open).sort(),['1','3']);assert.equal(open[1].moved_in.last_turn,'customer');assert.equal(open[1].needs_reply_message_id,null);assert.equal(open[1].reply_state,'unknown');assert.equal(open[1].note_count,1)
+  const [closed]=(await call('conversations.list',{source_ticket_id:'#2'})).conversations;assert.equal(closed.status,'closed')
+
+  // Mail that reached the old product after the export, for a customer renamed here since.
+  await app.ok(`/api/management/projects/${owner.projectId}/contacts/${open[1].requester_id}`,{token:owner.token,method:'PUT',body:{name:'Renamed Here'}})
+  await writeFile(join(monday,'tickets.json'),lines([ticket(1,'solved',[...past,[10,'Any news?'],[10,'Synthetic private remark',false],[10,'It came, thank you.']]),ticket(4,'new',[[10,'One more thing']])]))
+  await writeFile(join(monday,'users.json'),lines([person(10,'Synthetic Customer')]))
+  await run(process.execPath,[split,'--previous',friday,monday,join(dir,'second')])
+  const second=JSON.parse(await readFile(join(dir,'second','report.json'),'utf8'));assert.deepEqual(second.changed_since_previous,[{kind:'ticket',id:'1',field:'status',from:'open',to:'solved'}])
+  const later=await move(join(dir,'second')),now=await waiting()
+  assert.deepEqual(Object.keys(now).sort(),['1','3','4']);assert.equal(now[1].requester.name,'Renamed Here');assert.equal(now[1].excerpt,'It came, thank you.')
+  for(const plan of later.toReversed())assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone')
+  const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
+  assert.equal(app.requests.length,0,'a move sends nothing')
+ }finally{await app.close();await rm(dir,{recursive:true,force:true})}
+}

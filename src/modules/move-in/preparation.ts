@@ -15,7 +15,7 @@ import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
 import {settleStaffReview} from './staff-review'
 import {legacyPackingMatches} from './legacy-packing'
-import {recordKey,type Run} from './types'
+import {recordKey,type Run,type SourceClaim} from './types'
 import type {Vendor} from './types'
 const requesterOf=(vendor:Vendor,p:any)=>String(vendor==='zendesk'||vendor==='freshdesk'||vendor==='mailbox'?p.requester_id:vendor==='helpscout'?p.primaryCustomer?.id:p.contacts?.contacts?.[0]?.id)
 // A record the kit rejected before this fix kept its ID with no effects. Undoing that import releases it.
@@ -27,7 +27,7 @@ const keepsChanged=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','
 const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,`${STAFF_REQUESTER}/${id}`]:[`contact/${id}`]
 // A usable address only: a person with none, or a malformed one, shares nobody's address.
 const address=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
-export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements),grantor=run.actor_id){
+export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements),grantor=run.actor_id,held?:Map<string,SourceClaim>){
  if(bundle.records.some(r=>((run.vendor==='zendesk'&&r.kind==='ticket')||(run.vendor==='mailbox'&&r.kind==='conversation'))&&(r.payload as any)?.requester_id==null))await write(noRequesterStatements(env,run.project_id))
  // A ticket and its derived tags must share the same visibility decision.
  const unavailableGroupTickets=new Set<string>()
@@ -73,7 +73,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  // A conversation cannot publish when its required imported contact was rejected.
  const rejectedContacts=new Set(source.records.filter(r=>['user','contact',STAFF_REQUESTER].includes(r.kind)&&prepared.rejections.has(recordKey(r))).map(r=>r.sourceId))
  for(const record of source.records){if(!['ticket','conversation'].includes(record.kind))continue;const p=record.payload as any,contact=requesterOf(run.vendor,p);if(!prepared.rejections.has(recordKey(record))&&rejectedContacts.has(contact))prepared.rejections.set(recordKey(record),'conversation_contact_rejected')}
- const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing),kept=new Set<string>()
+ const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing,held),kept=new Set<string>()
  const legacy=await legacyPackingMatches(env,run,source.records,sourceClaims)
  await settleReplies(env,run,source.records,prepared,claimById)
  function compareNative(records:SourceBundle['records']){
@@ -112,7 +112,11 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
      // in a different order, including records created before this comparison.
      if(prior&&JSON.parse(contact.metadata_json).help_section_follows&&canonicalJson(JSON.parse(prior.metadata_json))===canonicalJson(JSON.parse(contact.metadata_json)))contact.metadata_json=prior.metadata_json
     }
-    if(!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value)))prepared.rejections.set(key,'native_target_conflict')
+    const differs=!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value))
+    // The same person, group or field from an earlier file, edited here since: the
+    // edit stays, and a later file's tickets and replies still belong to them.
+    if(differs&&existing&&held?.get(key)?.source_hash===record.payloadHash){prepared.known.add(key);kept.add(key)}
+    else if(differs)prepared.rejections.set(key,'native_target_conflict')
    }
   }
  }

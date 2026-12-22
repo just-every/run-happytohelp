@@ -347,6 +347,116 @@ The table lists **every field path present in the synthetic source**, including 
 
 Format references: [Zendesk account exports](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-ticket-user-or-organization-data-from-your-account), [Tickets](https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/), [Ticket comments](https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_comments/), [Ticket fields](https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_fields/), [User identities](https://developer.zendesk.com/api-reference/ticketing/users/user_identities/), [Organization memberships](https://developer.zendesk.com/api-reference/ticketing/organizations/organization_memberships/). The evidence report lists all object references consulted.
 
+### Move a whole Zendesk account with the company's agent
+
+This is the full job for an agent told only "we use Zendesk, move us here, and let
+nothing go out twice or get lost". It uses the `happytohelp.import` scope, the
+`happytohelp.conversations.*` tools and three scripts from this repository. An
+import sends nothing to customers and starts no automation.
+
+**1. Ask the owner once, for all of it.** Only an account owner can ask Zendesk
+support to turn data exports on, and it can take days, so ask first.
+
+- the ticket, user and organization exports from Admin Center (JSON), unmodified;
+- the API list pages for groups, group memberships, staff identities, ticket fields,
+  macros, views, triggers and Help Center categories, sections and articles;
+- the attachment files, each saved with its attachment ID at the start of its name;
+- the suspended tickets list, which Zendesk deletes after 14 days, and the blocklist;
+- the habits nobody wrote down: refund days, promises, who may see what.
+
+**2. Split it.** One import file holds at most 2 MiB. The splitter reads the exports as
+the vendor writes them and makes files of up to 256 KiB, because a smaller file is
+reviewed and applied much faster. Each holds complete tickets with their people,
+companies, groups and fields.
+
+```sh
+node scripts/split-zendesk-export.mjs --files SAVED_FILES EXPORT_FOLDER BATCHES
+```
+
+`BATCHES/report.json` counts what the export held and lists what no file could carry
+(`left_out`), open tickets that have a due date (`due`), which the import does not
+keep, and later the `changed_since_previous` list.
+
+**3. Review, then apply, one file at a time, in number order.** Point
+`H2H_AGENT_ORIGIN` and `H2H_AGENT_TOKEN_FILE` as described below.
+
+```sh
+pnpm --silent run move-in --vendor zendesk review BATCHES/01-settings.ndjson
+pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
+```
+
+- Read `rejected` first. Repair what can be repaired before applying: use
+  `happytohelp.import.discard`, correct the file and review it again. **A record that
+  was refused in an applied file is remembered. Sending the same bytes later reports
+  it unchanged and does not import it.** The review names those records in
+  `refusedEarlier`. To bring it in later, undo that file, correct it
+  and apply it again.
+- `gone` in a later review counts records from earlier files that this file does not
+  repeat. They stay. Nothing is deleted.
+- A file the reader cannot read is refused with `problem`, `file`, `line` and
+  `pointer`, never the value.
+- A long review groups its notes in `unmappedByReason`. Refusals are always listed whole.
+- After a dropped connection or an expired token, run the same command again.
+
+**4. Prove it.** `status PLAN_ID` on an applied file compares what the import wrote
+with the workspace now. `arrived` gives `records`, `same`, `public_messages`,
+`private_notes`, `files` and every record that `differs`. Add up all files and compare
+them with `export` in `report.json`, less the records the reviews refused. A record
+edited here since then is listed under `differs`. That is an edit, not a loss.
+
+**5. Move the mail, then catch up.** Agree this with the owner before the mail moves:
+
+- Until the mail moves, people answer in Zendesk only.
+- From that moment they answer here only, and nobody replies in Zendesk again. Turn
+  off Zendesk's own triggers and automations that write to customers.
+- The old address forwards to the new one until nobody writes to it. A reply that
+  carries the old ticket's number or thread headers joins the imported ticket. Any other
+  mail opens a new ticket.
+- Then export again, and import only what was added:
+
+```sh
+node scripts/split-zendesk-export.mjs --previous EXPORT_FOLDER LATER_EXPORT CATCH_UP
+```
+
+New tickets and new replies come across. A ticket already here is never rewritten, so
+carry over each `changed_since_previous` line yourself: find the ticket with
+`happytohelp.conversations.list` and `{"source_ticket_id":"5008"}`, then use
+`happytohelp.conversations.status`, `.update` or `.assign`. `.update` also adds and
+removes tags. Changed names and due dates are for a person to enter. Do this before answering anybody: a ticket may
+have been solved in Zendesk over the weekend.
+
+**6. Find who is waiting.** `{"moved_in":true}` on `happytohelp.conversations.list`
+returns every unfinished ticket brought in that nobody has written on here.
+`moved_in.last_turn` says whether the customer or the company wrote last there. The
+`needs_reply` queue leaves these out, because an imported message is not this
+workspace's own evidence of a wait. Work through `last_turn` `customer`, oldest `at` first. A
+ticket leaves the list when somebody answers it here, so nobody is answered twice.
+`note_count` includes imported private notes. A refund or a promise is often written
+only there, so read them with `happytohelp.notes.read` before paying or promising
+anything. That tool needs its own grant from the owner. Without it, have somebody
+read them.
+
+**7. What stays with the owner.** Tell them as one short list:
+
+- the sign-in to Zendesk, the export request and the API token;
+- the sending address, its DNS records and the forwarding of the old address;
+- inviting the staff, and approving the first reply an agent sends to a customer;
+- tickets in private groups, which are refused until the owner has set who sees them;
+- the blocklist and wanted suspended tickets, by hand. Neither has an import.
+
+**8. Going back, and switching off.** Applying the same files again changes nothing. Undo
+takes files out in reverse order, last file first, and refuses with
+`native_edit_conflict` where somebody has worked on a record since, so later work is
+never lost. Zendesk can be switched off when the last catch-up brings no new ticket or
+reply, every open number in `export.not_solved` is found here or on the owner's list,
+nothing has reached the old address directly for two weeks, and the owner holds the
+exports and files. Until then keep the account and answer nothing there.
+
+`tests/move-in/zendesk-shop/` holds an invented shop with 4,000 tickets, written as
+Zendesk writes its exports, and the scripts that move it and run its first week. On
+one local machine it made 69 files, which took 40 minutes to review and apply and
+16 minutes to compare. Each file takes longer as the account grows.
+
 ### Move an offline workspace with the company’s agent
 
 Use the Business-issued agent access token for this installation with the
@@ -563,8 +673,9 @@ bytes and keeps source-identity replay fences.
 
 Keep each packed upload and its decoded input within 2 MiB, each ticket with its
 history and bytes within 960 KiB, and source plus derived records within 5,000.
-Larger exports need separate manifest batches of complete tickets, each including
-their users, organizations, field definitions and relevant history. Do not split
+Larger exports need several files of complete tickets, each including
+their users, organizations, field definitions and relevant history.
+`scripts/split-zendesk-export.mjs` makes them. Do not split
 one ticket's conversation across independent imports. A complete ticket beyond
 960 KiB cannot be imported by this bounded slice. Full configuration fidelity,
 shared M3 opt-in/Business grants/catch-up transport, signed real-export

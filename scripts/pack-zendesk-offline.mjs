@@ -10,7 +10,7 @@ const LIMIT=2*1024*1024,RECORD=960*1024,FORMAT='happytohelp-zendesk-offline-v1'
 const canonical=value=>JSON.stringify(value&&typeof value==='object'?Array.isArray(value)?value.map(v=>JSON.parse(canonical(v))):Object.fromEntries(Object.keys(value).sort().map(k=>[k,JSON.parse(canonical(value[k]))])):value)
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 const id=value=>{if(!(typeof value==='number'&&Number.isSafeInteger(value)&&value>0||typeof value==='string'&&/^[1-9][0-9]*$/.test(value)))throw Error('positive Zendesk ID required');return String(value)}
-function parseJson(raw){
+export function parseJson(raw){
  const value=JSON.parse(raw),stack=[]
  // JSON.parse validates syntax; the lexical walk additionally refuses duplicate
  // member spellings (including escaped equivalents) before packing can hide them.
@@ -21,6 +21,13 @@ function parseJson(raw){
   else if(token===','){if(top?.object)top.key=true}
   else if(token.startsWith('"')&&top?.object&&top.key){const key=JSON.parse(token);if(top.keys.has(key))throw Error('duplicate source JSON member');top.keys.add(key);top.key=false}
  }
+ return value
+}
+/** A source record without download links or the access-bearing parts of any other link. */
+export const cleanRecord=value=>{
+ if(typeof value==='string'&&/^https?:\/\//i.test(value)){try{const url=new URL(value);if(url.username||url.password||url.search||url.hash){url.username='';url.password='';url.search='';url.hash='';return url.href}return value}catch{return value}}
+ if(Array.isArray(value))return value.map(cleanRecord)
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).flatMap(([key,child])=>{if(/^(?:content_url|mapped_content_url|download_url|original_url)$/i.test(key)&&typeof child==='string'&&/^(?:https?:\/\/|\/)/i.test(child)){return []}return [[key,cleanRecord(child)]]}))
  return value
 }
 function hasNextPage(value){
@@ -38,12 +45,6 @@ export async function packZendesk(manifestPath){
   const file=resolve(root,path),stat=await lstat(file),actual=await realpath(file),rel=relative(root,actual)
   if(!stat.isFile()||stat.isSymbolicLink()||actual!==file||rel.startsWith('..')||isAbsolute(rel)||stat.size>LIMIT||readBytes+stat.size>LIMIT)throw Error('local file outside root or input bound')
   readBytes+=stat.size;return readFile(file)
- }
- const clean=value=>{
-  if(typeof value==='string'&&/^https?:\/\//i.test(value)){try{const url=new URL(value);if(url.username||url.password||url.search||url.hash){url.username='';url.password='';url.search='';url.hash='';return url.href}return value}catch{return value}}
-  if(Array.isArray(value))return value.map(clean)
-  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).flatMap(([key,child])=>{if(/^(?:content_url|mapped_content_url|download_url|original_url)$/i.test(key)&&typeof child==='string'&&/^(?:https?:\/\/|\/)/i.test(child)){return []}return [[key,clean(child)]]}))
-  return value
  }
  const records=[],tickets=new Map(),otherRecords=new Map(),comments=new Map(),metrics=new Map(),audits=new Map()
  const plural={
@@ -94,7 +95,7 @@ export async function packZendesk(manifestPath){
    }
    for(const [index,item] of list.entries()){
     const wrapped=item&&typeof item==='object'&&Object.keys(item).length===1&&Object.hasOwn(item,file.kind)
-    const record=clean(wrapped?item[file.kind]:item)
+    const record=cleanRecord(wrapped?item[file.kind]:item)
     const pointer=Array.isArray(value)?`/${index}`:Array.isArray(value?.[plural[file.kind]])?`/${plural[file.kind]}/${index}`:''
     const source=location(wrapped?pointer+'/'+file.kind:pointer)
     if(!component){
@@ -117,7 +118,7 @@ export async function packZendesk(manifestPath){
    if(file.kind==='ticket'&&(Array.isArray(value?.tickets)||value?.ticket&&typeof value.ticket==='object'))for(const [kind,key] of [['user','users'],['group','groups'],['organization','organizations']]){
     if(value[key]===undefined)continue
     if(!Array.isArray(value[key]))throw Error(`side-loaded ${key} must be a list`)
-    for(const [index,item] of value[key].entries()){const record=clean(item);id(record?.id);addRecord(kind,record,location(`/${key}/${index}`),false)}
+    for(const [index,item] of value[key].entries()){const record=cleanRecord(item);id(record?.id);addRecord(kind,record,location(`/${key}/${index}`),false)}
    }
   }
  }

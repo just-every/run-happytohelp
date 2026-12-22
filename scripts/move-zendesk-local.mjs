@@ -27,12 +27,21 @@ async function main(){
  if(!tokenFile||(await stat(tokenFile)).mode&0o077)throw new Error('Use an owner-readable file for the Business agent credential.')
  const vendor=values.vendor
  async function post(path,body,headers={}){
+  // A dropped connection repeats the same request. The upload's hashes and the
+  // call's idempotency key make the repeat safe, so a long import carries on.
+  for(let attempt=1;;attempt++)try{return await send(path,body,headers)}catch(error){if(!(error instanceof TypeError)||attempt===4)throw error;await new Promise(done=>setTimeout(done,attempt*500))}
+ }
+ async function send(path,body,headers){
   const token=(await readFile(tokenFile,'utf8')).trim()
   if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))throw new Error('The agent credential file does not contain a Business access token.')
   const response=await fetch(new URL(path,origin),{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...headers},body:JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(120_000)})
   const data=await response.json().catch(()=>null)
   const code=data?.error?.data?.code??data?.error??data?.result?._meta?.['com.runeditrun/error']?.code??data?.result?.structuredContent?.code
-  if(!response.ok||!data||data.error||data.result?.isError)throw new Error(`Import request failed (HTTP ${response.status}${typeof code==='string'&&/^[a-z0-9_-]+$/.test(code)?`, ${code}`:''}).`)
+  if(!response.ok||!data||data.error||data.result?.isError){
+   // The reader's reason is a fixed code and a place in the file, never a source value.
+   const {problem,file,line,pointer}=data?.result?._meta?.['com.runeditrun/error']??{},reason=typeof problem==='string'?` Reason: ${problem}${file?` in ${file}`:''}${line?`, line ${line}`:''}${pointer?`, ${pointer}`:''}.`:''
+   throw new Error(`Import request failed (HTTP ${response.status}${typeof code==='string'&&/^[a-z0-9_-]+$/.test(code)?`, ${code}`:''}).${reason}`)
+  }
   return data
  }
  async function call(step,args){

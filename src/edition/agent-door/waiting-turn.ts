@@ -35,6 +35,19 @@ export const waitingTurnSql=`CASE WHEN c.status_category IN ('new','open') AND c
  AND ${humanTurn}
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
 
+// Work brought in from another product. An imported turn is never evidence of a
+// wait or an answer here, so it stays out of the queue above. This says only that
+// the ticket is unfinished, nobody has written on it here, and who wrote last there.
+export const movedInTurnSql=`CASE WHEN c.status_category NOT IN ('solved','closed') AND c.resolved_at IS NULL
+ AND ${writableConversationSql()} THEN (
+ SELECT CASE WHEN m.erased_at IS NULL AND EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id)
+  THEN json_object('last_turn',CASE WHEN m.actor_role='contact' THEN 'customer' ELSE 'staff' END,'at',m.created_at,
+   'source',(SELECT vendor FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id),
+   'source_ticket_id',(SELECT source_id FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id)) END
+ FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system'
+ AND ${humanTurn}
+ ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
+
 // Only page rows need historical clocks. Preserve every revision when
 // deciding completeness. Never pair across a hidden or missing predecessor.
 export const replyEvidenceSql=`(WITH turns AS MATERIALIZED (

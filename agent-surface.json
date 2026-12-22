@@ -624,6 +624,16 @@
             "type": "boolean",
             "description": "Only tickets, in any status, whose latest public turn is automatic mail: an absence notice, a delivery failure or mail an agent marked. Nobody waits on it. Read it for a return date, another contact or a failed address."
           },
+          "moved_in": {
+            "type": "boolean",
+            "description": "Only unfinished tickets brought in from another product that nobody has written on here yet, in New, Open, Pending or On-hold. They are not in needs_reply, because an imported message proves no wait here. Each row's moved_in says who wrote last there."
+          },
+          "source_ticket_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Only the ticket brought in under this ID in the product it came from, in any status, with or without #."
+          },
           "mail_stopped": {
             "type": "string",
             "enum": [
@@ -683,7 +693,8 @@
                   "type": "integer"
                 },
                 "note_count": {
-                  "type": "integer"
+                  "type": "integer",
+                  "description": "Private notes on the ticket, imported ones included. Read them with happytohelp.notes.read, or ask a teammate to, before promising or paying anything."
                 },
                 "created_at": {
                   "type": "integer",
@@ -808,6 +819,28 @@
                     "null"
                   ],
                   "description": "Pass with id to happytohelp.conversations.read for the exact current inbound turn."
+                },
+                "moved_in": {
+                  "type": "object",
+                  "description": "Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. An imported claim, not a delivery or answer recorded here.",
+                  "properties": {
+                    "last_turn": {
+                      "type": "string",
+                      "enum": [
+                        "customer",
+                        "staff"
+                      ]
+                    },
+                    "at": {
+                      "type": "integer"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "source_ticket_id": {
+                      "type": "string"
+                    }
+                  }
                 },
                 "needs_reply_message_revision": {
                   "type": [

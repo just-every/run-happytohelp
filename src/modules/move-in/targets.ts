@@ -197,6 +197,14 @@ export function nativeTargetsFor(actor:string|null):D1TargetAdapter{return {
 
 export const nativeTargets=nativeTargetsFor(null)
 
+/** The kit compares a chain of imports by reading its whole native set at once,
+ * which stops at 2 MiB. A question about some records reads those records only.
+ * One left out counts as edited, so it is never replaced; each write and each
+ * reversal still checks its own record exactly. */
+export const comparedTargets=(targets:D1TargetAdapter,compared:readonly {kind:string;id:string}[]):D1TargetAdapter=>({...targets,
+ list:async(db,destination)=>(await readSelected(db,destination,compared)).filter(row=>row!==undefined),
+ matchesMany:()=>[{sql:'1'}]})
+
 /** Preserve the adapter's complete owned-set export contract, while planning can
  * request only this upload's candidate targets. Never return a partial bundle. */
 export async function readNativeCandidates(db:D1Database,destination:string,candidates:{kind:string;id:string}[]){

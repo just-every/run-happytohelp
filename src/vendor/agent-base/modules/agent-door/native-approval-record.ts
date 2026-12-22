@@ -4,7 +4,7 @@ import { canonical } from './policy/document.ts'
 
 export type NativeLookup =
   | {manager: string; principal: Principal; key: string}
-  | {manager: string; business: string; owner: string; approval: string; decision: string}
+  | {manager: string; business: string; owner: string; approval: string; decision: string; ownerAuthority?: boolean}
 
 interface RecordRow {
   id: string; version: number; state: string; saved: string
@@ -51,7 +51,7 @@ export type NativeRecord = NonNullable<Awaited<ReturnType<typeof nativeApprovalR
 
 /** Recheck the read against the same approval, audit and current policy lease at its last DB boundary. */
 export async function currentNativeRecord(rt: Runtime, record: NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>,
-  lease: number, guard: {sql: string; values: Array<string | number | null>}) {
+  lease: number, guard: {sql: string; values: Array<string | number | null>}, seq = record.grant.seq) {
   const {id,version,state,saved} = record
   return !!await rt.options.db.prepare(`SELECT 1 FROM agent_door_approvals p JOIN agent_door_audit a ON a.id=?
     JOIN agent_door_state ds ON ds.id=1 JOIN agent_door_agents agent ON agent.id=?
@@ -65,11 +65,11 @@ export async function currentNativeRecord(rt: Runtime, record: NonNullable<Await
     AND NOT EXISTS (SELECT 1 FROM json_each(ds.envelope,'$.revoked.agents') WHERE value=agent.id)
     AND NOT EXISTS (SELECT 1 FROM json_each(ds.envelope,'$.revoked.consents') WHERE value=?)
     AND (${guard.sql})`).bind(saved.decision_id,saved.principal.agent.id,id,version,state,saved.summary_sha256,
-      lease,record.grant.seq,saved.principal.person.id,saved.principal.consent!,...guard.values).first()
+      lease,seq,saved.principal.person.id,saved.principal.consent!,...guard.values).first()
 }
 
 export function nativeProjection(record: NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>, observation: {
-  nativeOwner: string; effect: string; now: number; lease: number; actBy: number; ownerResponse: boolean; manager: boolean
+  nativeOwner: string; effect: string; now: number; lease: number; actBy: number; ownerResponse: boolean; manager: boolean; ended?: boolean
 }) {
   const {id, saved, grant, named, rule, state} = record
   const {nativeOwner, effect, now, lease, actBy, ownerResponse} = observation
@@ -80,7 +80,7 @@ export function nativeProjection(record: NonNullable<Awaited<ReturnType<typeof n
     approval:id, decision:saved.decision_id, tool:saved.tool, rule, summary_sha256:saved.summary_sha256,
     effect, named_approver:named, path:'/agents/approvals/'+id,
     policy:{catalogue:grant.catalogue, revision:grant.revision, sequence:grant.seq, digest:grant.policyDigest},
-    state, local_stopped:false, business_stopped:false, observed_at:iso(now),
+    state:observation.ended ? 'ended' : state, local_stopped:false, business_stopped:false, observed_at:iso(now),
     grant_expires_at:iso(grant.expires*1000), lease_expires_at:iso(lease),
     approval_expires_at:saved.expires_at, act_by:iso(actBy),
     ...(ownerResponse ? {owner_authority:'native_owner'} : {}),

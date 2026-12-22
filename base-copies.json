@@ -6231,7 +6231,16 @@
       },
       "originFiles": [
         "modules/agent-door/native-approval-first.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/native-approval-first.ts": "eeb84bf2ef04a0afa1a5c4a26294d286d54aedd2"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/native-approval-first.ts": {
+          "sha256": "e02d12580f456548ec19df6eb9587bef03524b6be3d8d7f5a84abeb38951374a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/native-approval-read.ts",
@@ -6259,7 +6268,16 @@
       },
       "originFiles": [
         "modules/agent-door/native-approval-record.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/native-approval-record.ts": "b8f29243503ca81c4cda6cd4ddf1b37a24583bcd"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/native-approval-record.ts": {
+          "sha256": "74ef56b488b755bfb834817366a911ab906a8859bc3982925fa744d8cd628913",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/native-approval-wire.ts",
@@ -6273,7 +6291,16 @@
       },
       "originFiles": [
         "modules/agent-door/native-approval-wire.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/native-approval-wire.ts": "b8f29243503ca81c4cda6cd4ddf1b37a24583bcd"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/native-approval-wire.ts": {
+          "sha256": "6024c0a1331cf6572cc7b57647119f5ca85c626a8f01acc6351d87782bab3c2d",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/native-proof.ts",

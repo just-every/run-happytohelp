@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
-import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {autonomousPolicy,seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const reply='happytohelp.conversations.reply',publish='happytohelp.articles.publish'
 const update='happytohelp.conversations.update'
@@ -41,10 +41,20 @@ export async function firstAskWaitJourney(t){
   const {approval,code}=await call(name,args)
   assert.ok(approval,code)
   const path='/agents/api/approvals/'+approval,view=async()=>(await person(path)).data.approval
-  const {revision,summary_sha256,summary,expires_at}=await view()
+  const {revision,summary_sha256,summary,expires_at,decision_id}=await view()
   const answer=async(action='approve')=>{const {data}=await person(path+'/'+action,{revision,summary_sha256});return data.approval??data}
-  return {id:approval,args,summary,expires:Date.parse(expires_at),view,answer,collect:()=>call(name,args)}
+  // Business reads the ask with its own signed pull: as it always has, or on the owner's authority.
+  const read=async(headers={})=>{
+   const {issuer,installationId,kid,privateKey}=context.signer,iat=seconds()
+   const pull=await signJws(privateKey,kid,'rer-native-approval-read+jwt',{v:1,iss:issuer,aud:app.origin,sub:installationId,business:context.business,
+    manager:context.agentId,owner:context.person.sub,approval,decision:decision_id,jti:randomUUID(),iat,exp:iat+60})
+   return app.call('/api/rer/native-approval-read',{body:{pull},headers})
+  }
+  const lasting=()=>read({'Rer-Native-Approval-Owner-Authority':'v1'})
+  return {id:approval,args,summary,read,lasting,expires:Date.parse(expires_at),view,answer,collect:()=>call(name,args)}
  }
+ const stands=async(ask,state)=>{const {status,data}=await ask.lasting();assert.deepEqual([status,data.state],[200,state],JSON.stringify(data));return data}
+ const unavailable=async(...reads)=>{for(const read of reads){const {status,data}=await read();assert.deepEqual([status,data],[404,{code:'native_approval_unavailable'}])}}
  const settle=async()=>{await app.drainJobs();await app.scheduled()}
  const mail=text=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body)).filter(item=>item.text?.includes(text))
  const write=async(from,subject,messageId=`<${randomUUID()}@example.test>`,headers={})=>
@@ -68,23 +78,44 @@ export async function firstAskWaitJourney(t){
  }
 
  const refund=await answerTo('avery','Your refund of $40 is on its way.')
- const [shipping,edited,stopped,declined]=[await guide('shipping'),await guide('edited'),await guide('stopped'),await guide('declined')]
+ const [shipping,edited,stopped,declined,other]=[await guide('shipping'),await guide('edited'),await guide('stopped'),await guide('declined'),await guide('other')]
  assert.ok(shipping.expires>clock()+20*day&&refund.expires>clock()+20*day,'both kinds wait for an owner who is away')
+ const {data:brief}=await refund.read(),opened=await stands(refund,'pending')
+ assert.equal(brief.state,'pending')
+ assert.deepEqual(Object.keys(opened).sort(),[...Object.keys(brief),'owner_authority'].sort())
+ assert.equal(opened.owner_authority,'native_owner')
+ assert.deepEqual(Object.keys((await refund.read({'Rer-Native-Approval-Owner-Authority':'v2'})).data),Object.keys(brief),'only the exact header changes the answer')
 
  later(6)
  session=(await signIn()).token
  await f.setPaused(true)
  assert.equal((await stopped.answer()).code,'agents_paused','a yes while stopped publishes nothing')
+ await unavailable(refund.lasting,stopped.lasting)
  await f.setPaused(false)
+ await stands(refund,'pending')
+ await stands(stopped,'refused')
+ await unavailable(refund.read,stopped.read)
  assert.equal((await declined.answer('reject')).state,'rejected')
+ await stands(declined,'rejected')
  await edited.edit()
+ await stands(edited,'ended')
+ await unavailable(declined.read,edited.read)
  await settle()
  assert.deepEqual([mail(refund.args.content).length,(await shipping.page()).status],[0,404],'nothing goes out before the yes')
 
  later(20)
  session=(await signIn()).token
+ await unavailable(refund.lasting,declined.lasting,edited.lasting)
  await f.renew()
  await settle()
+ for(const waiting of [refund,shipping]){
+  const read=await stands(waiting,'pending')
+  assert.ok(Date.parse(read.grant_expires_at)<Date.now(),'the grant it was prepared under is long over')
+  assert.equal(read.act_by,read.lease_expires_at)
+  assert.equal(Date.parse(read.approval_expires_at),waiting.expires)
+  assert.deepEqual(read.policy,opened.policy)
+  await unavailable(waiting.read)
+ }
  // Two hundred newer requests do not push a waiting one off the owner's page.
  const busy=[...Array(201)].map(()=>app.db.prepare("INSERT INTO agent_door_approvals(id,state,saved) SELECT ?,'rejected',saved FROM agent_door_approvals WHERE id=?").bind(randomUUID(),declined.id))
  await app.db.batch(busy)
@@ -106,7 +137,10 @@ export async function firstAskWaitJourney(t){
   assert.deepEqual(await app.sql('SELECT tool,count(*) n FROM h2h_agent_operations GROUP BY tool ORDER BY tool'),[{tool:publish,n:1},{tool:reply,n:1}])
  }
  await once()
+ await stands(other,'ended')
  for(const sent of [shipping,refund]){
+  await stands(sent,'executed')
+  await unavailable(sent.read)
   assert.equal((await sent.answer()).state,'executed','a repeated yes changes nothing')
   assert.equal((await sent.collect()).receipt.approval_id,sent.id,'the agent collects the same result')
  }
@@ -120,12 +154,17 @@ export async function firstAskWaitJourney(t){
  session=(await signIn()).token
  await f.renew()
  await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}`,{token:session,method:'PUT',body:{provided_email:'blake.new@example.test'}})
+ await stands(moved,'ended')
  assert.equal((await moved.answer()).code,'approval_evidence_changed')
  await takeBack()
  const stale=await answerTo('casey','Your replacement ships on Monday.')
  await app.db.prepare('UPDATE conversations SET revision=revision+1 WHERE id=?').bind(stale.args.id).run()
+ await stands(stale,'ended')
  assert.equal((await stale.answer()).code,'revision_conflict')
  await takeBack()
+ const closed=await answerTo('ellis','Your exchange is booked.')
+ await app.db.prepare("UPDATE conversations SET status_category='closed' WHERE id=?").bind(closed.args.id).run()
+ await stands(closed,'ended')
 
  // The wait does end, and a shorter wait in the company's own policy ends sooner.
  const expired=async ask=>{
@@ -137,10 +176,13 @@ export async function firstAskWaitJourney(t){
  later(over)
  session=(await signIn()).token
  await f.renew()
- for(const ask of lapsed)await expired(ask)
+ for(const ask of lapsed){await unavailable(ask.lasting);await expired(ask)}
+ const revised=await guide('revised')
+ await stands(revised,'pending')
  const policy=autonomousPolicy()
  policy.rules.push({id:'own-ask',class:'external',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'})
  await f.advanceRevision(policy)
+ await stands(revised,'ended')
  const short=await guide('own-wait')
  later(over+1)
  session=(await signIn()).token

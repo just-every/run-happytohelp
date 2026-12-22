@@ -174,9 +174,22 @@ reply afresh.
   shows when it closes. It outlasts the agent’s bearer, so the owner can answer
   after the agent’s session has ended. Requests opened before 0.4.111 keep the
   time they were given.
-- The 30 days apply here, not in Business. A copy of the request in Business
-  closes sooner, when the agent’s grant or the current policy lease ends. The
-  owner can still answer on `/agents`.
+- Business can keep its copy of the request for the same 30 days. It reads the
+  request with a signed pull to `/api/rer/native-approval-read` and the header
+  `Rer-Native-Approval-Owner-Authority: v1`. The header is unsigned and grants
+  nothing. It only selects this longer answer:
+  - `pending` means a yes would carry out these exact words now. It survives the
+    end of the agent’s grant, and Stop followed by Resume.
+  - `executing`, `executed`, `rejected` or `refused` is the recorded answer.
+  - `ended` means the request can no longer be carried out as shown: the draft,
+    ticket, recipient, words or policy revision changed, or another yes already
+    covers this kind.
+  - 404 or 503 `native_approval_unavailable` covers what may recover, such as
+    Stop, a lapsed policy lease or withdrawn access. It is also the answer once
+    the 30 days are over.
+
+  A read without the header closes sooner, when the agent’s grant or the current
+  policy lease ends. The owner can still answer on `/agents`.
 - The yes checks everything again. A changed draft, recipient or ticket, a new
   policy revision or withdrawn access refuses the old words. Resume agents
   before answering: a yes while agents are paused closes the request unsent.

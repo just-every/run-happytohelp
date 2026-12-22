@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "90bbade77f12a6f35cd3d1d884e81e50604f7d718b3924c796e2ac11d936bda6",
+      "sha256": "a44c75e86beea11163b77e0daa83496782e82c77865f5843d0b644c05cf23a1a",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "3667837f01a4291218b1b1dcbaa2f3905081187b03d5be44ddf4bab039e1b2e7",
+      "sha256": "19efc705b4e874ab3d38b063624a8558e5e78a225f11b9315533242293572b0f",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -15809,7 +15809,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/native-approval-first.ts": {
-      "sha256": "e83510c1faec10544a183d7f36133a80eb594e78d1dbb487b37de7d81a77e0a5",
+      "sha256": "e02d12580f456548ec19df6eb9587bef03524b6be3d8d7f5a84abeb38951374a",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/native-approval-read.ts": {
@@ -15817,11 +15817,11 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/native-approval-record.ts": {
-      "sha256": "bad86bd8934aac7db3ffa43c0dd250e4ef87bbbcaa33f6120fa4dfaa7af6a159",
+      "sha256": "74ef56b488b755bfb834817366a911ab906a8859bc3982925fa744d8cd628913",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/native-approval-wire.ts": {
-      "sha256": "244a4e9c7ac68b60a943fa92dfee9778304c944eba20c936c5711ea35bf5b2ba",
+      "sha256": "6024c0a1331cf6572cc7b57647119f5ca85c626a8f01acc6351d87782bab3c2d",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/native-proof.ts": {
@@ -17681,7 +17681,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/first-ask-wait.mjs": {
-      "sha256": "bb848606879e4dece24de61c4bc9033c8199d23011f61a5f0607c8e1f917f515",
+      "sha256": "d07207b3298a4792ca2ab82f451b29f04c0739512127b4d44090e3723943bfc1",
       "executable": false
     },
     "tests/helpers/agent-door/follow-up.mjs": {

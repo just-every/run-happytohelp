@@ -609,6 +609,7 @@ write still include it.
 
 ## Walk the waiting queue
 
+This is the read to poll for a person who is waiting for an answer.
 Call `happytohelp.conversations.list` with `{"needs_reply":true}`. Add
 `q` for a literal subject substring (SQLite lower-case matching) and optionally
 `limit` from 1 to 100. The default is 100. Omitting `needs_reply` or setting

@@ -1897,7 +1897,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "deeae62ad364f08dcd69d68dc89984413b10199ed1ade31d34a5c1ca82aca5ed",
+      "sha256": "37152e32f3f33086098f046b2e84797c22a2d159322040e97e24cd3701aa08c6",
       "executable": false
     },
     "LICENSE": {
@@ -7792,8 +7792,12 @@
       "sha256": "05032f757310fffa07ef9bd8168047fd4fe855d895a31fb3d1f81677b6f025c9",
       "executable": false
     },
+    "src/modules/integrations/agent-answer-rule.ts": {
+      "sha256": "e3cf8de069b0809df5ead81d9638c4796ea78f723b00c780056268a94bda7463",
+      "executable": false
+    },
     "src/modules/integrations/agent-answers.ts": {
-      "sha256": "af4e817afd060128ded199c20432be9aa1d5517be9595fe1d54452465bada939",
+      "sha256": "3d87e640647f53dd72f368f19255d4c0da7cb6c4e3ade809c51a9bd04b8b1df4",
       "executable": false
     },
     "src/modules/integrations/assignment-freeze.ts": {
@@ -14621,7 +14625,7 @@
       "executable": false
     },
     "src/ui/native/pages/AccountPage.jsx": {
-      "sha256": "9910cc498625de0d2a70a5fbad66324f8e00915f3de08cc70b21b73a80d84ef4",
+      "sha256": "c052d565715429785a8379e5853819e108ad66795b5f3d38e5b1c9f6e73e8aa4",
       "executable": false
     },
     "src/ui/native/pages/AdminPage.jsx": {
@@ -15061,7 +15065,7 @@
       "executable": false
     },
     "src/ui/native/pages/ManagementEditor.jsx": {
-      "sha256": "3653ee6a692ae76c8f32695c3eca59296dbe2403d82bd4da7c28547b2bf59218",
+      "sha256": "bdc919eb199cd7bff1011d12432dfb46bb0dcc30e23f9012ad728bac71e68fb1",
       "executable": false
     },
     "src/ui/native/pages/ManagementLists.jsx": {
@@ -19293,7 +19297,7 @@
       "executable": false
     },
     "tests/helpers/notify/agent-answers.mjs": {
-      "sha256": "41d59e42de5ca03fc01636a92359d772889a0b9d5660539339f3476a9abc2894",
+      "sha256": "a70ac306c199497a569ac8f53bd7090f0faa05ab14b469e376bee81f4a3f7aeb",
       "executable": false
     },
     "tests/helpers/notify/automatic.mjs": {

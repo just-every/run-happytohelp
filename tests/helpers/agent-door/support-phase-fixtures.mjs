@@ -43,7 +43,7 @@ export default async function(input){
  // A forward that broke its sender check, for the agent to find, read and release.
  const held={id:randomUUID()}
  await db.prepare(`INSERT INTO suspended_emails(id,project_id,receipt_id,from_address,to_json,subject,text,reason,auth_json,headers_json,input_json,created_at,expires_at)
-  VALUES(?,?,?,'synthetic-forward@example.test','[]','Synthetic forward','Synthetic patient record 321-54-6789 is wrong.','authentication_failed','{"verified":false,"failed":true}','{}','{"attachments":[]}',?,?)`).bind(held.id,project,randomUUID(),at,at+14*86_400_000).run()
+  VALUES(?,?,?,'synthetic-forward@example.test','[]','Synthetic patient record 321-54-6789','Synthetic patient record 321-54-6789 is wrong.','authentication_failed','{"verified":false,"failed":true}','{}','{"attachments":[]}',?,?)`).bind(held.id,project,randomUUID(),at,at+14*86_400_000).run()
  const retained=await adoptionFixtures(input)
  return {...retained,values:{...retained.values,moveIn:importPhaseFixture(input),external,absence,held,support:{project_id:project,spam_id:spam.id,spam_version:spam.ticket_version,problem_id:problem.id,problem_version:problem.ticket_version,conversation_id:ticket.id,revision:ticket.revision,last_message_id:ticket.last_message_id,reply_id:reply.id,reply_version:reply.version,draft_id:starter.id,draft_revision:articles.find(article=>article.id===starter.id).source_revision}}}
 }

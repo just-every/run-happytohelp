@@ -8,6 +8,10 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 
 | Tool | Scope | Access | Policy classes |
 | --- | --- | --- | --- |
+| `happytohelp.ai_replies.auto` | `happytohelp.ai_replies.auto` | Write | external |
+| `happytohelp.ai_replies.draft` | `happytohelp.ai_replies.draft` | Write | standard |
+| `happytohelp.ai_replies.off` | `happytohelp.ai_replies.off` | Write | standard |
+| `happytohelp.ai_replies.read` | `happytohelp.ai_replies.read` | Read | standard |
 | `happytohelp.ai.read` | `happytohelp.ai.read` | Read | standard |
 | `happytohelp.articles.draft` | `happytohelp.articles.draft` | Write | standard |
 | `happytohelp.articles.list` | `happytohelp.articles.list` | Read | standard, sensitive |

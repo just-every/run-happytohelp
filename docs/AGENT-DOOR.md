@@ -1535,6 +1535,39 @@ it in [Notifications](email.md#inspect-or-hold-automatic-customer-notices).
 Read that guide for the precise cutoff and exceptions. No notice write changes
 inbound routing, sends mail itself or recalls a previously claimed attempt.
 
+## Decide whether AI answers customers by itself
+
+A new workspace starts in **auto**: AI may write to customers and nobody approves
+an answer first. The notice holds above do not cover it. Read and set it before
+customer mail is pointed at HappyToHelp.
+
+| Tool and scope | What customers notice | Policy class |
+| --- | --- | --- |
+| `happytohelp.ai_replies.read` | Nothing. It says the mode, since when, and what it means | `standard` |
+| `happytohelp.ai_replies.draft` | AI writes drafts for the team. A person or an agent sends every answer | `standard` |
+| `happytohelp.ai_replies.off` | AI writes nothing, no drafts either | `standard` |
+| `happytohelp.ai_replies.auto` | AI may write to customers by itself | `external`; `customer-send` under catalogue 2 |
+
+Each tool needs its own exact name as a scope. Reading needs a current sponsor in
+the linked workspace. A change needs `settings.manage` and the owner or admin role,
+as **AI replies** on the AI page does. The classes differ on purpose: a policy that
+lets internal work run and asks before anything goes to a customer lets an agent
+quiet AI at once and asks before AI may write again.
+
+1. Call `happytohelp.ai_replies.read` with `{}`. `since` is null when nobody ever
+   changed the mode. `assistant_ready` says whether the default assistant for new
+   chats can work. An assistant put on a ticket can answer there either way.
+   `happytohelp.notices.read` shows the same under `ai_replies`.
+2. Call the tool for the mode you want with `project_id`, `revision` and a fresh
+   `idempotency_key`. The change is the one the screen makes: it is recorded in
+   the audit, and AI work the new mode refuses is cancelled.
+3. A mode that is set already is refused with `already_set`, and an old `revision`
+   with `revision_conflict`. Read again in both cases.
+
+A message a customer wrote before the latest change is never answered by AI later,
+also not after a return to auto. Find those people with `needs_reply` and answer them.
+To undo a change, set the earlier mode again.
+
 ## Close a conversation and set the workspace's public details
 
 Three internal writes let a manager do what the dashboard's Status menu, **Block

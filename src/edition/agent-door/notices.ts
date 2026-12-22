@@ -5,15 +5,16 @@ import {ToolRefusal,type ToolDefinition,type ToolContext} from '../../vendor/age
 import {inspectNotices,noticeLimits} from '../../modules/integrations/triggers/inspection'
 import {changeNoticeControl,type NoticeFamily} from '../../modules/integrations/triggers/control'
 import {actorFor} from './read'
+import {aiRepliesSchema,readAiReplies} from './ai-replies'
 import {targetId} from './input'
 
 export const noticeClauses=['NOTIFY-001','ACCESS-001']
 const flag={type:'boolean'}
 export const noticeReport={
  type:'object',additionalProperties:false,
- required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits'],
+ required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits','ai_replies'],
  properties:{
-  project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
+  ai_replies:aiRepliesSchema,project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
   owned:flag,can_restore:{...flag,description:'This caller holds the matching restore scope and hold. Policy must still allow execution.'},
   workflow:{type:'object'},survey:{type:'object'},mail:{type:'object'},activity:{type:'object'},limits:{type:'array',items:{type:'string'}},
   events:{type:'array',items:{type:'object',additionalProperties:false,required:['event','stored','effective','claims','summary'],
@@ -36,7 +37,7 @@ export async function readNotices(env:Env,ctx:ToolContext){
   const state=family==='automatic'?notices:notices[family]
   state.can_restore=state.owned&&ctx.scopes.includes(toolName(family,'restore'))
  }
- return {notices}
+ return {notices:{...notices,ai_replies:await readAiReplies(env,actor.projectId)}}
 }
 
 const toolName=(family:NoticeFamily,action:string)=>'happytohelp.notices.'+(family==='automatic'?'':family+'.')+action

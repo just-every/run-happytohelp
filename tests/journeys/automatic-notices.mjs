@@ -1,10 +1,14 @@
 import test from 'node:test'
 import {automaticJourney,managedAutomaticJourney,effectNoticeJourney,noticeAuthorityJourney} from '../helpers/notify/automatic.mjs'
+import {aiRepliesJourney} from '../helpers/agent-door/ai-replies.mjs'
 
 test('sponsored notice controls preserve routing, ticket work and edits across restore',automaticJourney)
 test('managed notice controls preserve signed inbound, threaded replies and future choices',managedAutomaticJourney)
 test('effect policy retains disabled choices and classifies notice controls',effectNoticeJourney)
-test('sponsorship requires a live manager, respects approval and ends with withdrawal',noticeAuthorityJourney)
+test('sponsorship requires a live manager, respects approval and ends with withdrawal, and an agent quiets AI replies freely but lets AI write to customers only as policy allows',async()=>{
+ await noticeAuthorityJourney()
+ await aiRepliesJourney()
+})
 
 import {managerJourney} from '../helpers/notify/manager.mjs'
 import {workflowJourney} from '../helpers/notify/workflow.mjs'

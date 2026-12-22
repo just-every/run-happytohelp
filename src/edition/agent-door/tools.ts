@@ -47,6 +47,7 @@ import {withOtherDesk} from './other-desk'
 import {withCustomerFacts} from './facts-told'
 import {ticketFactsSchema} from './facts-shape'
 import {optOutTools} from './opt-outs'
+import {aiReplyTools} from './ai-replies'
 import {doNotWriteMarkSql,doNotWriteView} from '../../modules/customers/do-not-write'
 const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
@@ -109,7 +110,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   },'Pass include_history for the ticket\'s change history. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
-  read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing and claims',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),
+  read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing, claims and the AI reply mode, which no hold covers',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),
   ...(['automatic','workflow','survey'] as const).flatMap(family=>[noticeWrite(env,'hold',family),noticeWrite(env,'restore',family)]),
   read('settings.read','Read nonsecret native workspace Settings',['IDENTITY-001'],schema({project_id:{...string,description:'Optional. The linked workspace, as project_id on a ticket from happytohelp.conversations.read. Any other is not_found.'}},[]),(a,c)=>projectSettings(env,c,a.project_id)),
   read('drafts.read','Read your native reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),(a,c)=>ownDraft(env,c,a.id)),
@@ -231,5 +232,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

@@ -371,6 +371,86 @@
       ]
     },
     {
+      "id": "ai-replies-read",
+      "tool": "happytohelp.ai_replies.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-draft",
+      "tool": "happytohelp.ai_replies.draft",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "revision": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-off",
+      "tool": "happytohelp.ai_replies.off",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-draft",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "ai-replies-draft",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-auto",
+      "tool": "happytohelp.ai_replies.auto",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-off",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "ai-replies-off",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
       "id": "operator-teammates",
       "tool": "happytohelp.teammates.list",
       "args": {

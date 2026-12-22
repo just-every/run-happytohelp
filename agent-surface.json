@@ -4,6 +4,335 @@
   "specialist": "support agent",
   "tools": [
     {
+      "name": "happytohelp.ai_replies.auto",
+      "scope": "happytohelp.ai_replies.auto",
+      "readOnly": false,
+      "classes": [
+        "external"
+      ],
+      "clauses": [
+        "AI-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project_id",
+          "mode",
+          "since",
+          "revision",
+          "assistant_ready",
+          "meaning",
+          "operation"
+        ],
+        "description": "Whether AI writes to customers by itself. The notice holds do not cover it.",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mode": {
+            "const": "auto"
+          },
+          "since": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+          },
+          "assistant_ready": {
+            "type": "boolean",
+            "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
+          },
+          "meaning": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    {
+      "name": "happytohelp.ai_replies.draft",
+      "scope": "happytohelp.ai_replies.draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AI-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project_id",
+          "mode",
+          "since",
+          "revision",
+          "assistant_ready",
+          "meaning",
+          "operation"
+        ],
+        "description": "Whether AI writes to customers by itself. The notice holds do not cover it.",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mode": {
+            "const": "draft"
+          },
+          "since": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+          },
+          "assistant_ready": {
+            "type": "boolean",
+            "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
+          },
+          "meaning": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    {
+      "name": "happytohelp.ai_replies.off",
+      "scope": "happytohelp.ai_replies.off",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AI-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project_id",
+          "mode",
+          "since",
+          "revision",
+          "assistant_ready",
+          "meaning",
+          "operation"
+        ],
+        "description": "Whether AI writes to customers by itself. The notice holds do not cover it.",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mode": {
+            "const": "off"
+          },
+          "since": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+          },
+          "assistant_ready": {
+            "type": "boolean",
+            "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
+          },
+          "meaning": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    {
+      "name": "happytohelp.ai_replies.read",
+      "scope": "happytohelp.ai_replies.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AI-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ai_replies": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "project_id",
+              "mode",
+              "since",
+              "revision",
+              "assistant_ready",
+              "meaning"
+            ],
+            "description": "Whether AI writes to customers by itself. The notice holds do not cover it.",
+            "properties": {
+              "project_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "mode": {
+                "enum": [
+                  "auto",
+                  "draft",
+                  "off"
+                ]
+              },
+              "since": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+              },
+              "assistant_ready": {
+                "type": "boolean",
+                "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
+              },
+              "meaning": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "ai_replies"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.ai.read",
       "scope": "happytohelp.ai.read",
       "readOnly": true,
@@ -3389,9 +3718,60 @@
               "activity",
               "workflow",
               "survey",
-              "limits"
+              "limits",
+              "ai_replies"
             ],
             "properties": {
+              "ai_replies": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "project_id",
+                  "mode",
+                  "since",
+                  "revision",
+                  "assistant_ready",
+                  "meaning"
+                ],
+                "description": "Whether AI writes to customers by itself. The notice holds do not cover it.",
+                "properties": {
+                  "project_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "mode": {
+                    "enum": [
+                      "auto",
+                      "draft",
+                      "off"
+                    ]
+                  },
+                  "since": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+                  },
+                  "revision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+                  },
+                  "assistant_ready": {
+                    "type": "boolean",
+                    "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
+                  },
+                  "meaning": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
               "project_id": {
                 "type": "string",
                 "minLength": 1,
@@ -6110,6 +6490,86 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-read",
+      "tool": "happytohelp.ai_replies.read",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-draft",
+      "tool": "happytohelp.ai_replies.draft",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "revision": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-off",
+      "tool": "happytohelp.ai_replies.off",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-draft",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "ai-replies-draft",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai-replies-auto",
+      "tool": "happytohelp.ai_replies.auto",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-off",
+          "pointer": "/project_id"
+        },
+        "revision": {
+          "$from": "ai-replies-off",
+          "pointer": "/revision"
+        }
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
           }
         }
       ]

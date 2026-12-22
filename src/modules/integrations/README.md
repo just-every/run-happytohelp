@@ -133,7 +133,10 @@ link that opens the chat on the workspace's website (`<website>/#launch-chat`).
 them: possessing the address is the proof. A customer's preferred notification
 address replies as the customer only through the reply address issued to it.
 
-Every ordinary email is accepted; none is bounced for who sent it:
+Every ordinary email is accepted; none is bounced for who sent it. Accepted does
+not mean admitted: mail whose sender is not proven waits in Suspended
+(`suspended-store.ts`), where it makes no contact, ticket, notice or AI work, and
+is deleted after 14 days unless a person or an agent releases it:
 
 - **Who the contact is.** The `From` header names the sender. It is *verified* when
   the receiving provider reports DKIM aligned with the From domain, DMARC passing for
@@ -147,24 +150,23 @@ Every ordinary email is accepted; none is bounced for who sent it:
   `smtp.helo`, or a DMARC `header.from` other than the From domain) is treated as a fail, and SPF counts only for the envelope sender the
   Worker received. `Reply-To` is only where replies go: for a verified sender it
   becomes their preferred notification address, never their identity, and it
-  never replaces the preference of a widget-verified customer. A From no provider
-  verified is admitted and labelled **unverified sender** in the dashboard.
-- **Possible forgeries are kept apart.** When the From is unverified and either
-  belongs to a widget-verified customer or the provider reported an explicit fail
+  never replaces the preference of a widget-verified customer.
+- **An unproven sender waits in Suspended.** A From no provider verified is held
+  with the reason `sender_unproven`, and one the provider reported as failing
   (DKIM, SPF or DMARC fail, or an ambiguous verdict, on Cloudflare; SPF fail on
-  SendGrid), the mail is written by a separate contact flagged
-  `unverified_sender` and starts (or continues) that contact's own conversation,
-  shown with an **Unverified sender** chip. It never joins the customer's
-  conversations, and replies to it go only to the From address it used. The
-  sender's own reply address still proves possession and joins its thread.
+  SendGrid) with `authentication_failed`, whoever it names. A forward that breaks
+  DKIM and has no aligned SPF ends here too. Only the reply address issued to that
+  sender admits such mail, because it proves possession of the mailbox. Released,
+  it becomes a private note, never the customer's words (`suspended-release.ts`).
 - **No usable From, no author.** When the From header names no usable address
   (none, a display name only, no domain or TLD, `<>`, a group, several mailboxes or
-  several From headers), the mail is kept under its envelope sender by a contact
-  flagged `unverified_sender` and `unusable_from`, in its own conversation, and the
-  provider's fail verdict is still recorded. It joins an existing thread only
-  through the reply address issued to that envelope sender for that thread. Nothing
-  is emailed to it automatically: an operator chooses a recipient (a preferred
-  address on the contact, or an added recipient).
+  several From headers), the mail is held under its envelope sender with the reason
+  `unusable_from`, and the provider's fail verdict is still recorded. It joins an
+  existing thread only through the reply address issued to that envelope sender for
+  that thread.
+- **Contacts flagged `unverified_sender` or `unusable_from`** come from earlier
+  versions, which did admit such mail apart from the customer's conversations. No
+  new ones are made.
 - **Only a proven address receives fresh mail.** Mail resolves to a contact whose
   address is proven: one created from mail this desk received, or a widget-verified
   contact whose signed identifier is that address. An address a visitor typed into
@@ -204,7 +206,10 @@ Every ordinary email is accepted; none is bounced for who sent it:
   address (for example Google Workspace address-map routing of
   `support@company.example`) lands in the right workspace. One email to two
   workspaces' mailboxes reaches each.
-- Mail from a blocked or erased contact is accepted and dropped (`ignored`).
+- Mail from a blocked, deleted or erased contact, or from an address or domain with a
+  block rule, waits in Suspended with the reason `blocked_sender`. Mail over the size
+  or attachment limits (`message_too_large`), from the workspace's own address
+  (`mail_loop`) or scored as spam (`spam`) waits there as well.
 
 The Email Worker and the SendGrid route read the MIME message and its HTML, store
 attachments in R2 and add the email to the conversation. However it arrives, one

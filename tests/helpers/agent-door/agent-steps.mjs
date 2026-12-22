@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {accessToken} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-// A manager closes a conversation and sets the workspace's public details through
-// the door. Both are internal writes: no message, job or outbound request results.
+// A manager closes a conversation, groups tickets about one problem and sets the workspace's
+// public details through the door. All are internal writes: no message, job or outbound request results.
 export async function agentStepsJourney({app,call,rpc,context,owner,memberCall,create}){
  const status='happytohelp.conversations.status',update='happytohelp.settings.update'
  const tools=(await rpc('tools/list')).data.result.tools
- for(const name of [status,update]){const tool=tools.find(t=>t.name===name);assert.ok(tool,name);assert.equal(tool._meta['com.runeditrun/scope'],name);assert.equal(tool.annotations.readOnlyHint,false)}
+ for(const name of [status,update,'happytohelp.conversations.link']){const tool=tools.find(t=>t.name===name);assert.ok(tool,name);assert.equal(tool._meta['com.runeditrun/scope'],name);assert.equal(tool.annotations.readOnlyHint,false)}
  await app.takeJobs();const networkAt=app.requests.length,messagesBefore=await app.sql('SELECT id FROM messages ORDER BY id')
  const state=id=>app.first('SELECT status_id,status_category,resolved_at FROM conversations WHERE id=?',id)
 
@@ -31,6 +31,37 @@ export async function agentStepsJourney({app,call,rpc,context,owner,memberCall,c
  for(const operation of [solved,reopened,closed].map(r=>r.result.operation)){
   assert.deepEqual(await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE id=?',operation),{agent_id:context.agentId,sponsor_id:owner.userId,tool:status})
  }
+
+ // Several customers report one fault: the agent groups their tickets, and a later session finds exactly those.
+ const link='happytohelp.conversations.link',list='happytohelp.conversations.list'
+ const [tracking,second,third,unrelated]=await Promise.all(['one','two','three','other'].map(async name=>(await create('outage-'+name)).ticket.id))
+ const listed=async(args={})=>(await call(list,args)).result.conversations
+ const row=async id=>(await listed()).find(r=>r.id===id)
+ const put=async(id,problem_id,extra={})=>call(link,{id,version:(await row(id)).ticket_version,problem_id,idempotency_key:randomUUID(),...extra})
+ const group=async(args={})=>(await listed({problem_id:tracking,...args})).map(r=>r.id).sort()
+ assert.equal((await put(second,tracking)).code,'not_a_problem')
+ assert.equal((await call(list,{problem_id:tracking})).code,'not_a_problem','an unknown group is never an empty one')
+ const links=[]
+ for(const id of [tracking,second,third]){const done=await put(id,tracking);assert.equal(done.outcome,'done',JSON.stringify(done));links.push(done.result.operation)}
+ assert.deepEqual(await group(),[tracking,second,third].sort())
+ assert.deepEqual([(await row(tracking)).problem_id,(await row(third)).problem_id,(await row(unrelated)).problem_id],[tracking,tracking,null])
+ for(const operation of links)assert.deepEqual(await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE id=?',operation),{agent_id:context.agentId,sponsor_id:owner.userId,tool:link})
+ const history=(await call('happytohelp.conversations.read',{id:second,include_history:true})).result.ticket.history[0]
+ assert.deepEqual([history.changes,history.source,history.prepared_by.sponsor],[{problem_id:tracking,action:'link'},'api',(await app.first('SELECT name FROM users WHERE id=?',owner.userId)).name])
+ assert.equal((await put(second,tracking)).code,'problem_unchanged')
+ assert.equal((await put(second,unrelated)).code,'already_linked')
+ assert.equal((await put(tracking,null)).code,'problem_has_linked_tickets')
+ assert.equal((await put(unrelated,tracking,{version:99})).code,'revision_conflict')
+ const unlinkDenied=await rpc('tools/call',{name:link,arguments:{id:second,version:(await row(second)).ticket_version,problem_id:null,idempotency_key:randomUUID()}},readOnly)
+ assert.equal(unlinkDenied.data.error.data.code,'insufficient_scope')
+ // Solved tickets stay in the group, a wrong link comes out, and the native Problem agrees.
+ assert.equal((await call(status,{id:third,version:(await row(third)).ticket_version,status_id:'solved',idempotency_key:randomUUID()})).outcome,'done')
+ assert.equal((await put(second,null)).outcome,'done')
+ assert.deepEqual(await group(),[tracking,third].sort())
+ const problem=(await app.ok(`/api/dashboard/projects/${owner.projectId}/conversations/${tracking}/ticket/problem`,{token:owner.token})).data
+ assert.deepEqual([problem.is_problem,problem.incidents.map(r=>r.id)],[true,[third]])
+ assert.equal((await put(third,null)).outcome,'done');assert.equal((await put(tracking,null)).outcome,'done')
+ assert.equal((await row(tracking)).problem_id,null)
 
  const before=(await app.first('SELECT settings_json FROM project_settings WHERE project_id=?',owner.projectId)).settings_json
  const patch={support_hours:'Mon-Fri 9:00-17:00 Brisbane time',support_email:'help@example.test',primary_color:'#1f6f5b'}

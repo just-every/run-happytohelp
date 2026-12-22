@@ -245,7 +245,7 @@ grant must be renewed to include it.
 
 A full `happytohelp.conversations.read` leaves out the ticket's change history and
 gives `history_count` instead. Pass `{"id":"…","include_history":true}` for
-`ticket.history`, the latest 200 changes. Before this change the history always
+`ticket.history`, the latest 200 changes. Before 0.4.112 the history always
 came with the read. The `conversations/{id}` resource and the ticket returned by a
 write still include it.
 
@@ -280,6 +280,65 @@ completion, and checking earlier rows costs more on deeper pages.
 The installation's generated integration key authenticates the position
 before any offset query. Key rotation requires a new walk.
 
+## Answer many tickets about one problem
+
+When several customers write about the same fault, group their tickets so that
+any later session can find everyone who wrote. The group is the workspace's own
+[Problem](tickets.md#problems-and-incidents). It is internal: customers are not
+told, no status changes and nothing is sent.
+
+1. Read the waiting questions. Pick one of the affected tickets to track the
+   problem and call `happytohelp.conversations.link` with its `id`, `version`
+   (`ticket_version` from the list) and its own `id` again as `problem_id`.
+2. Link each other affected ticket the same way, with the tracking ticket's ID
+   as `problem_id`. Leave a ticket that only sounds similar unlinked.
+3. Answer each ticket with `happytohelp.conversations.reply`. Say only what the
+   company has published, for example on its status page if it has one. Read a
+   ticket's own question first: some ask for more than the fault. Linking does not
+   change the `revision` or `last_message_id` a reply needs.
+4. Link and answer people who write later. `problem_id` on each
+   `happytohelp.conversations.list` row shows which tickets are already in a group.
+5. After a published recovery, list with `{"problem_id":"…"}`. It returns the
+   tracking ticket and every linked ticket, whatever its status, with the current
+   `revision` and `last_message_id`. Answer a row with a `needs_reply_message_id`
+   after reading its question.
+
+To tell each person once:
+
+- Reply once per `requester_id`. One person can have several tickets in the group.
+- `latest_reply_at` is the time of the latest public staff or agent reply. If any
+  row of a person has a value later than the recovery, someone has already replied
+  to them since. Read that ticket if you are not sure what the reply said.
+- Use a fixed key for each person, such as `recovered-INC-1-<requester_id>`. For the
+  same agent, a repeat with the same arguments returns the first result. After the
+  ticket has moved on, it returns `idempotency_conflict` and sends nothing. Do not
+  answer that code with a new key: check the ticket.
+- Solving a ticket can send its own email. Look at `ticket_solved` in
+  `happytohelp.notices.read` first. Leaving the ticket answered sends nothing more.
+
+| Answer | Meaning |
+| --- | --- |
+| `problem_unchanged` | The ticket is already as you asked. Nothing to do. |
+| `not_a_problem` | The ticket in `problem_id` does not track a problem. Do step 1 first. |
+| `already_linked` | The ticket tracks or belongs to another problem. Pass `problem_id: null` to undo that first. |
+| `problem_has_linked_tickets` | Unlink the linked tickets before the tracking ticket stops tracking. |
+| `ticket_closed`, `problem_closed` | A closed ticket cannot track a problem. Choose another. |
+| `revision_conflict` | The ticket or the tracking ticket changed. List again and retry. |
+
+Pass `problem_id: null` to take a ticket out again. Both changes are kept in ticket
+history with the agent and its sponsor; read it with `include_history`. A Business grants the exact scope
+`happytohelp.conversations.link`, and the sponsor needs ticket management. Erasing
+the customer on the tracking ticket removes the group, so link the remaining tickets
+to another one. A person can also send one reviewed update to the whole group from
+the dashboard. Agree who sends it, so nobody hears twice.
+
+### When the first replies wait together
+
+Several replies can be waiting for the owner's first yes. The yes sends the one the
+owner read. The others close unsent with `approval_superseded_by_standing`: the
+owner's yes now covers this kind of reply. Read each ticket again and send its reply
+with a new `idempotency_key`; the old key keeps returning the closed request.
+
 ## Read the exact inbound turn
 
 `waiting_since` is the creation time in Unix milliseconds of the latest
@@ -291,8 +350,8 @@ can still be `unanswered` even with a null `needs_reply_message_id`. A later
 public staff turn gives `answered`, without proving delivery. For complete
 native history, `latest_inbound_at` dates the latest customer turn and
 `continuous_wait_since` dates the first still-unanswered turn after the last
-staff response. Both use Unix milliseconds. A missing, erased, imported or
-ambiguous turn can leave the history `unknown` and both clocks null. Never
+staff response. `latest_reply_at` dates that response. All use Unix milliseconds. A missing, erased, imported or
+ambiguous turn can leave the history `unknown` and these times null. Never
 infer an answer from queue disappearance or pair an older question with
 an answer across a gap.
 

@@ -26,6 +26,7 @@ export async function queueHistory(f,{page,ok,refused,call,list,read,requester,a
   assert.equal(row.reply_state,'unanswered')
   assert.equal(row.continuous_wait_since,at+1)
   assert.equal(row.latest_inbound_at,at+2)
+  assert.equal(row.latest_reply_at,null)
   assert.equal(row.needs_reply_message_id,row.status==='pending'?null:'follow-2')
  }
  const result=await ok(read,exact)
@@ -34,7 +35,8 @@ export async function queueHistory(f,{page,ok,refused,call,list,read,requester,a
  assert.equal(result.ticket.last_message_id,'follow-3')
  assert.doesNotMatch(JSON.stringify(result),/Later private context|Earlier question/)
  await append('pending','answer',4,'operator',owner.userId,'Dependent answer')
- assert.equal((await page(args)).conversations[1].reply_state,'answered')
+ const answered=(await page(args)).conversations[1]
+ assert.deepEqual([answered.reply_state,answered.latest_reply_at],['answered',at+4])
  const first=await page({q,limit:1}),more={q,limit:1,cursor:first.next_cursor}
  const probes=[[list,more],[read,exact]]
  const denied=async()=>{

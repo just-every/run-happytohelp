@@ -55,6 +55,7 @@ export const replyEvidenceSql=`(WITH turns AS MATERIALIZED (
 )
 SELECT json_object('reply_state',CASE WHEN staff>inbound THEN 'answered' ELSE 'unanswered' END,
  'latest_inbound_at',(SELECT created_at FROM turns WHERE revision=inbound),
+ 'latest_reply_at',(SELECT created_at FROM turns WHERE revision=staff),
  'continuous_wait_since',(SELECT created_at FROM turns WHERE kind='inbound' AND revision>staff ORDER BY revision LIMIT 1))
  FROM history WHERE inbound IS NOT NULL AND ${writableConversationSql()})`
 

@@ -20,6 +20,7 @@ import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authorit
 import {savedReplies,savedReply,projectSettings,ownDraft,staffProject} from './support-reads'
 import {saveReplyDraft} from '../../modules/conversations/drafts'
 import {contactWritable} from '../../platform/contact-state'
+import {setTicketProblem} from './problem-link'
 import {prepareDraftTool} from './prepare-draft'
 import {specialistTools} from './specialist'
 import {importTools} from './import'
@@ -159,6 +160,10 @@ export function happyTools(env:Env):ToolDefinition[]{
     const assignee=args.user_id===null?null:await env.DB.prepare('SELECT u.name FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=?').bind(ticket.project_id,args.user_id).first<{name:string}>()
     if(args.user_id!==null&&!assignee)throw new ToolRefusal('not_found')
     items.push(assignee?'Assign to '+assignee.name:'Remove the current assignment')
+   }else if(name==='conversations.link'){
+    if(args.problem_id===null)items.push('Remove this ticket from its problem')
+    else if(args.problem_id===ticket.id)items.push('Track a problem on this ticket')
+    else{const {ticket:problem}=await conversationRead(env,ctx,String(args.problem_id));items.push('Link to the problem '+(problem.subject||problem.id))}
    }else{
     if(args.subject!==undefined)items.push('Subject: '+String(args.subject))
     if(args.priority!==undefined)items.push('Priority: '+String(args.priority))
@@ -175,6 +180,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   // The app has no spam status: a teammate blocks the contact, which stops every notice to them, then solves the ticket.
   mutation('conversations.spam','Close a ticket as spam and block its sender',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0}}),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,status_id:await spamStatus(env,actor.projectId)},{...authority,source:'api',[blockRequester]:true})}),' Sends the sender nothing. Their later mail is held for review. A teammate undoes it with Unblock on the contact and by reopening the ticket.'),
   mutation('conversations.assign','Assign a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:string,version:{type:'integer',minimum:0},user_id:{type:['string','null']}},['id','version','user_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,agent_id:a.user_id},{...authority,source:'api'})}),' Find user_id with happytohelp.teammates.list.'),
+  mutation('conversations.link','Group tickets about one problem',['CONVERSATION-003'],schema({id:string,version:{type:'integer',minimum:0},problem_id:{type:['string','null'],minLength:1,maxLength:200,description:'The ticket own id to start tracking a problem on it, the tracking ticket id to link this ticket to that problem, or null to undo either. A linked ticket must be unlinked before it moves. Internal: customers are not told and no status changes. List the group with problem_id on happytohelp.conversations.list.'}}),'conversations.manage',async(a,ctx,actor,authority)=>setTicketProblem(env,ctx,actor,a,{...authority,source:'api'})),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
  return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))

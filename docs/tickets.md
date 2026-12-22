@@ -50,6 +50,8 @@ Email replies go only to each incident's requester, through that incident's conn
 
 Each ticket has a separate result. A failed or uncertain send leaves the incident open. The result remains readable after reloading; repeating the same operation does not resend its replies. A new customer message, changed requester, changed link or permission loss invalidates the reviewed ticket before delivery. For more than 100 incidents, review and send explicit batches from the incident pages. Ticket history and the security log record links, admitted replies and confirmed bulk solves. Export/import preserves the relationship history while preventing old previews or uncertain sends from restarting.
 
+Your agent can group tickets the same way with [`happytohelp.conversations.link`](AGENT-DOOR.md#answer-many-tickets-about-one-problem), under your company's policy. Its links appear here and in ticket history with the agent's name.
+
 ### Engineering context on a problem
 
 A Problem keeps the ticket's existing engineering links. Use Engineering to

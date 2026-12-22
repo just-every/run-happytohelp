@@ -8,14 +8,15 @@ import {issueSql,replyEvidenceSql,visibleTicketSql,waitingTurnSql} from './waiti
 import {stopFilterSql,stopFrontierSql,stopPageSql,type MailStopFilter} from './stopped-mail'
 import {contactWritableSql} from '../../platform/contact-state'
 import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from './requester'
+import {problemIdSql,problemTicketsSql,requireProblem} from './problem-link'
 import {stoppedPosition,stoppedReplies} from './stopped-page'
 
-type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;mail_stopped?:MailStopFilter;cursor?:string;limit?:number;stopped_replies_cursor?:string}
+type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;mail_stopped?:MailStopFilter;problem_id?:string;cursor?:string;limit?:number;stopped_replies_cursor?:string}
 
 export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  // A stopped replies continuation reads one ticket alone, so queue filters and paging do not apply.
  const more=args.stopped_replies_cursor
- if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw new ToolRefusal('invalid_arguments')
+ if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','problem_id','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw new ToolRefusal('invalid_arguments')
  const actor=await actorFor(env,ctx)
  const {requester_id,email}=args,people=seesPeople(ctx),messages=seesMessages(ctx)
  // Finding a customer's tickets by who they are needs the grant that names customers.
@@ -28,11 +29,12 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  }
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access)throw new ToolRefusal('not_found')
- const {q='',needs_reply=false,mail_stopped,cursor}=args,limit=more===undefined?args.limit??100:1
+ const {q='',needs_reply=false,mail_stopped,problem_id,cursor}=args,limit=more===undefined?args.limit??100:1
  const caller=[ctx.origin,ctx.seed,ctx.grant?.business,ctx.grant?.installation,actor.projectId,actor.id,
   access.key,access.ticketScope,ctx.door,ctx.agent.id,ctx.clientId,ctx.grant?.subject,ctx.grant?.issuer,env.RER_INSTALLATION_ID,
   [...ctx.scopes].sort(),targets]
- const scope=[...caller,q,needs_reply,limit,...(mail_stopped?[mail_stopped]:[]),...(requester_id===undefined&&email===undefined?[]:[{requester_id,email}])],stopScope=[...caller,mail_stopped]
+ const scope=[...caller,q,needs_reply,limit,...(mail_stopped?[mail_stopped]:[]),...(requester_id===undefined&&email===undefined?[]:[{requester_id,email}]),...(problem_id===undefined?[]:[['problem',problem_id]])],stopScope=[...caller,mail_stopped]
+ if(problem_id!==undefined)await requireProblem(env,actor.projectId,problem_id)
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
  const source=`FROM conversations c WHERE ${visibleTicketSql}
@@ -40,16 +42,17 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}
   ${requester_id===undefined&&email===undefined?'':`AND c.requester_id IN (SELECT ct.id FROM contacts ct WHERE ct.project_id=c.project_id AND ${contactWritableSql('ct')}
-   ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}
+   ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}
   ORDER BY c.updated_at DESC,c.id`
- const params=[actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email])]
+ // The order of the placeholders above: visibility, then ticket, requester, email and problem.
+ const params=[actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id])]
  // One D1 snapshot for verification and the next page. Only this page
  // hydrates ticket details. Look ahead through the same visibility filter.
  const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,turn.created_at waiting_since,turn.revision needs_reply_message_revision
   ${people?`,${requesterSql('c.id')} requester_json`:''}${messages?`,${latestCustomerSql} latest_json`:''}
   FROM (SELECT ${issueSql},c.project_id,c.updated_at,
    (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id) note_count,
-   ${waitingTurnSql} needs_reply_message_id${mail_stopped?`,${stopFrontierSql},${stopPageSql(only?.before)}`:''} ${source} LIMIT ? OFFSET ?) c
+   ${problemIdSql} problem_id,${waitingTurnSql} needs_reply_message_id${mail_stopped?`,${stopFrontierSql},${stopPageSql(only?.before)}`:''} ${source} LIMIT ? OFFSET ?) c
   LEFT JOIN messages turn ON turn.id=c.needs_reply_message_id AND turn.conversation_id=c.id AND turn.project_id=?
   ORDER BY c.updated_at DESC,c.id`).bind(...params,limit+1,offset,actor.projectId)
  const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${waitingTurnSql} needs_reply_message_id${mail_stopped?','+stopFrontierSql:''}
@@ -60,6 +63,6 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  if(only&&!conversations.length)throw new ToolRefusal('not_found')
  const next_cursor=current.results.length>limit&&!only?await continuation(env,scope,[...prior.results,...conversations]):null
  return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,...row})=>({
-  ...row,...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?excerptOf(latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,continuous_wait_since:null}),
+  ...row,...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?excerptOf(latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
  }))),next_cursor})
 }

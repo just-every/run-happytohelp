@@ -44,6 +44,14 @@ async function senderContact(env:Env,projectId:string,email:string,kind:string,m
  return contact
 }
 
+/** Give a contact with no name the one their own proven mail carries. A name anybody
+ * set (a teammate, an import, a widget signature or an earlier email) always stays. */
+export async function nameContact(env:Env,projectId:string,contactId:string,sender:string,name:unknown){
+ if(typeof name!=='string'||!name.trim())return
+ await env.DB.prepare(`UPDATE contacts SET name=? WHERE id=? AND project_id=? AND lower(email)=? AND coalesce(trim(name),'')=''
+  AND coalesce(trim(json_extract(metadata_json,'$.provided_name')),'')='' AND ${available}`).bind(name.trim().slice(0,200),contactId,projectId,sender).run()
+}
+
 /** The current participant or workspace member a sender address names in this
  * conversation, or null. Member authority needs `members`: an authenticated From
  * or possession of that member's reply address. A contact whose address is not

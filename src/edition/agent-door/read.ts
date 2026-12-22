@@ -1,5 +1,6 @@
 import {transcriptFilesSql} from '../../modules/conversations/public-files'
 import {ticketHistory} from './ticket-history'
+import {requesterSql,seesPeople} from './requester'
 import {livePortalContact} from '../../modules/portal/identity'
 import {realContactSql} from '../../modules/customers/no-requester'
 import {sponsoredOperationSql} from '../../modules/conversations/author-read'
@@ -46,12 +47,15 @@ export const protectedText=(text:string)=>/\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}
 export function readClasses(record:unknown):ClassAndFacts[]{
  return protectedText(JSON.stringify(record))?[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[{class:'standard',facts:{measure:1}}]
 }
-export async function conversationRead(env:Env,who:Who,id:string){
+/** `history:false` leaves out the change history, which is most of a quiet ticket, and gives its count. */
+export async function conversationRead(env:Env,who:Who,id:string,{history=true}={}){
  const actor=await actorFor(env,who)
  await selectedTarget(env,who,'conversations',id)
  let ticket:any
  try{ticket=await getTicket(env,actor,id)}catch{throw new ToolRefusal('not_found')}
  await ticketHistory(env,ticket)
+ if(!history){const {history:changes,...rest}=ticket;ticket={...rest,history_count:changes.length}}
+ if(seesPeople(who))ticket.requester=JSON.parse((await env.DB.prepare(`SELECT ${requesterSql('?')} requester`).bind(ticket.id).first<{requester:string|null}>())?.requester??'null')
  const messages=await env.DB.prepare(`SELECT m.id,m.content,
   CASE WHEN m.erased_at IS NULL AND instr(m.actor_id,'@')=0 AND (m.actor_role<>'contact' OR EXISTS(
    SELECT 1 FROM contacts ct WHERE ct.project_id=m.project_id AND ct.id=m.actor_id AND ${realContactSql('ct')} AND ${livePortalContact()}))

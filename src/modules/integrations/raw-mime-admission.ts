@@ -3,7 +3,7 @@ import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {redactedMime} from './rer-mail-raw'
 import {parseInboundMime,holdRawEmail} from './unreadable-email'
-import {headerFromAddress,type SenderVerdict} from './inbound-sender'
+import {headerFromAddress,headerFromName,type SenderVerdict} from './inbound-sender'
 import {emailAddress} from './inbound-routing'
 import {plainEmail} from './email-reply'
 import {emailEvidence,type HeaderEntry} from './email-classification'
@@ -46,7 +46,7 @@ export async function admitRawMime(env:Env,input:RawMimeAdmission):Promise<any>{
  await input.onSender?.(from)
  const rawId=parsed.messageId||input.fallbackMessageId,messageId=rawId.length>200?await hashToken(rawId):rawId
  const verdict=typeof input.verdict==='function'?input.verdict({from:fromHeader,headers:parsed.headers}):input.verdict
- return receiveEmail(env,{messageId,to:[...input.to],from,text,...(input.conversationId?{conversationId:input.conversationId}:{}),cc:addresses(parsed.cc),replyTo:addresses(parsed.replyTo)[0],senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!fromHeader,evidence:emailEvidence({envelopeFrom:input.envelopeFrom,headerFrom:parsed.from?.address,subject:parsed.subject,headers:parsed.headers}),attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))}).catch(async error=>{
+ return receiveEmail(env,{messageId,to:[...input.to],from,text,...(input.conversationId?{conversationId:input.conversationId}:{}),cc:addresses(parsed.cc),replyTo:addresses(parsed.replyTo)[0],senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!fromHeader,fromName:headerFromName(parsed.headers),evidence:emailEvidence({envelopeFrom:input.envelopeFrom,headerFrom:parsed.from?.address,subject:parsed.subject,headers:parsed.headers}),attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))}).catch(async error=>{
   if(error instanceof ClosedTicketRefusal){await noticeMember(env,error);return {state:'refused',reason:'closed_ticket'}}
   if(error instanceof HTTPException&&error.status===409)return {state:'held',reason:'message_identity_conflict'}
   throw error

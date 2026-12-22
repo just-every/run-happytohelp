@@ -13,7 +13,7 @@ import {routingAddresses} from './inbound-sender'
 import {inboundLocalId,legacyInboundLocalId,scopedInboundId} from './inbound-identity'
 import {visibleEmailReply} from './email-reply'
 import {replyGrant} from './email-reply-address'
-import {inboundAuthority,emailContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
+import {inboundAuthority,emailContact,nameContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
 import {mailboxAddress} from '../../platform/mailbox'
 import {classifyInboundEmail,evidenceJson,type EmailEvidence} from './email-classification'
 import {CLOSED_TICKET_FINAL,ClosedTicketRefusal,isMemberAddress} from './closed-ticket-mail'
@@ -28,9 +28,11 @@ import {suspendRefusedEmail} from './refused-email'
  * provider reported an explicit DKIM, SPF or DMARC fail (or an ambiguous verdict).
  * `fromUnusable`: the header From named no usable address, so `from` is only the
  * envelope sender, which nobody authenticated as an author.
+ * `fromName` is the display name the sender wrote beside `from`. It names a contact that
+ * has no name yet and is not part of the delivery identity.
  * `replyTo` is a reply target only. `evidence` is what the ingress retained for automatic-mail classification. It
  * is not part of the delivery identity, so a redelivery keeps its first classification. */
-export interface IncomingEmail {messageId:string;to:string|readonly string[];from:string;text:string;conversationId?:string;cc?:string[];replyTo?:string;senderAuthenticated?:boolean;senderFailed?:boolean;fromUnusable?:boolean;evidence?:EmailEvidence;attachments?:{filename:string;contentType:string;content:ArrayBuffer}[]}
+export interface IncomingEmail {messageId:string;to:string|readonly string[];from:string;text:string;conversationId?:string;cc?:string[];replyTo?:string;senderAuthenticated?:boolean;senderFailed?:boolean;fromUnusable?:boolean;fromName?:string;evidence?:EmailEvidence;attachments?:{filename:string;contentType:string;content:ArrayBuffer}[]}
 // A receipt still `processing` this long after it was written belongs to an attempt
 // that ended without admitting (a crashed or killed Worker). The retry reclaims it;
 // the claim token fences admission, so even a live slow attempt cannot admit twice.
@@ -158,6 +160,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    }
   }
   await env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=?').bind(conversation.id,recordId,claimToken).run()
+  if(trusted&&actor.contactId)await nameContact(env,project.project_id,actor.contactId,from,input.fromName)
   if(thread.possiblePreMigrationReply)await markPreMigrationReply(env,project.project_id,conversation.id)
   // CC recipients become participants atomically with message admission, only for a
   // sender whose identity or reply address is proven; otherwise they are skipped.

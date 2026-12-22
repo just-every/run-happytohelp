@@ -10,7 +10,7 @@ import {scheduleInboundEffects} from './inbound-effects'
 import {emailEvidence,type HeaderEntry} from './email-classification'
 import {emailAddress} from './inbound-routing'
 import {plainEmail} from './email-reply'
-import {routingCandidates,mailgunVerdict,headerFromAddress,type SenderVerdict} from './inbound-sender'
+import {routingCandidates,mailgunVerdict,headerFromAddress,headerFromName,type SenderVerdict} from './inbound-sender'
 import {mailgunSigningKey,verifyMailgunSignature} from './mailgun-signature'
 
 /**
@@ -90,7 +90,7 @@ async function admit(c:Context<AppEnv>,form:FormData,partner?:MailgunHook){
  const results=[]
  let alreadyReceived=false,refused:ClosedTicketRefusal|null=null
  for(const recipient of targets){
-  try{results.push(await receiveEmail(c.env,{messageId,to:routingCandidates({envelope:recipient?[recipient]:[],headers,to}),from,text:content,cc,replyTo,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,evidence,attachments}))}
+  try{results.push(await receiveEmail(c.env,{messageId,to:routingCandidates({envelope:recipient?[recipient]:[],headers,to}),from,text:content,cc,replyTo,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(headers,text(form,'from')),evidence,attachments}))}
   catch(error){
    // 409: this Message-ID already holds this mailbox's copy. It is mail already received, so Mailgun gets its 200 and stops retrying.
    if(error instanceof HTTPException&&error.status===409){console.error('Inbound email already received',error.message);alreadyReceived=true;continue}

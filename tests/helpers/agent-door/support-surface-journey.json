@@ -369,6 +369,53 @@
           }
         }
       ]
+    },
+    {
+      "id": "operator-teammates",
+      "tool": "happytohelp.teammates.list",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/conversation_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "operator-spam",
+      "tool": "happytohelp.conversations.spam",
+      "args": {
+        "id": {
+          "$fixture": "support",
+          "pointer": "/spam_id"
+        },
+        "version": {
+          "$fixture": "support",
+          "pointer": "/spam_version"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "support",
+          "pointer": "/spam_id"
+        }
+      }
     }
   ]
 }

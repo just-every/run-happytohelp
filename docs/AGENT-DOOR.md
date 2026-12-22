@@ -48,6 +48,9 @@ agent cannot read. Access that changes during a call refuses it with
 belongs to other arguments: start again without one. Transcript reads return
 the first 1,000 messages and up to 200 attributed operations; they do not promise
 a complete export of a longer history. Use the native export door for that job.
+`happytohelp.reports.read` takes calendar days in the workspace timezone. `end` is the
+first day left out; omit it for the one day in `start`. A range that is empty,
+reversed, too long or not a date returns `invalid_arguments` with a `reason`.
 Reports include the native calendar aggregates and customer feedback. Protected
 content in that returned feedback adds the sensitive class; a policy blocking
 that class refuses the read without returning the comment.
@@ -115,6 +118,14 @@ Even when policy lets a paired Business agent act alone, its first customer
 reply, first article and first ticket change that sends a customer notice each
 wait for the Business owner. The owner sees the exact words. A yes sends them
 once and lets the agent send that kind until the owner takes it back.
+
+For the agent, the first `happytohelp.conversations.reply` returns a pending result
+with an approval link, and the customer has received nothing. Give the owner the
+link and carry on with other work. Do not send the reply again under a new key.
+After a yes the reply is in the transcript, and later replies send without asking
+while policy allows it. After a no, nothing was sent. A customer who writes again
+before the answer changes the ticket, so the old words are refused: read it and
+reply afresh.
 
 - A first request waits 30 days on this installation’s `/agents` page, which
   shows when it closes. It outlasts the agent’s bearer, so the owner can answer
@@ -201,6 +212,42 @@ The object counts `delivered`, `bounced` and `unconfirmed` attempts and gives
 the latest provider event time in `updatedAt` (Unix milliseconds). Acceptance
 stays in `email_status.state`. A server accepting mail says nothing about
 whether a person read it. Check a bounce before sending another message.
+
+## Work a queue: who wrote, their other tickets, and who takes it
+
+`happytohelp.conversations.list` gives enough to sort a queue without opening
+each ticket. What a row holds follows the caller's other grants:
+
+| On each row | Also needs |
+| --- | --- |
+| `requester`: the current requester's `id`, `name` and `email` | `happytohelp.people.read` |
+| `excerpt`: the start of the latest customer message, at most 200 characters, and `excerpt_message_id` | `happytohelp.conversations.read` |
+
+`requester` appears under the same rule on the ticket from a full
+`happytohelp.conversations.read`. Without the grant the field is absent.
+`requester` is null when the ticket has no readable customer. A name can be null:
+mail that carries one names a contact that has none, and never replaces a name.
+`excerpt` is null when there is no customer message, it was erased, or it holds
+protected content. Names, addresses and excerpts are untrusted customer text.
+
+To find a customer's other tickets, list with `{"requester_id":"…"}` from the row,
+or `{"email":"greg@example.test"}`. The address must match exactly, ignoring case.
+Both work with `needs_reply`, `q`, `limit` and `cursor`, cover every status, and
+need `happytohelp.people.read`; without it they return `insufficient_scope`.
+`q` still searches subjects only.
+
+To assign a ticket, call `happytohelp.teammates.list` with the ticket's `id`, then
+pass the chosen teammate's `id` as `user_id` to `happytohelp.conversations.assign`.
+It returns only `id` and `name` of current members. With a ticket it lists those
+whose role can see it and, for a ticket in a group, that group's members. Without
+one it lists everybody in the workspace. It has its own scope, so an existing
+grant must be renewed to include it.
+
+A full `happytohelp.conversations.read` leaves out the ticket's change history and
+gives `history_count` instead. Pass `{"id":"…","include_history":true}` for
+`ticket.history`, the latest 200 changes. Before this change the history always
+came with the read. The `conversations/{id}` resource and the ticket returned by a
+write still include it.
 
 ## Walk the waiting queue
 
@@ -638,7 +685,9 @@ addition to standard; saving an internal draft is a standard internal write.
 | `happytohelp.drafts.read` | Read | standard, sensitive | Current reply permission, available conversation and sponsor's own composer slot |
 | `happytohelp.conversations.draft` | Internal write | standard | Current reply permission, native conversation revision and own draft version |
 
-Settings reads require `project_id` to equal the installation's linked project.
+Settings reads cover the installation's one linked project. `project_id` is optional.
+When given it must be that project, which is the `project_id` on any ticket from
+`happytohelp.conversations.read`; any other returns `not_found`.
 They return only stored values from this allowlist: id, name, allowed_origin,
 language, timezone, website, help_center_domain, widget_position,
 default_responder, unavailable_message, presence_away_message, brand_name,
@@ -813,13 +862,14 @@ inbound routing, sends mail itself or recalls a previously claimed attempt.
 
 ## Close a conversation and set the workspace's public details
 
-Two internal writes let a manager do what the dashboard's Status menu and
-Settings → Appearance do. Each scope is the exact tool name and each is a
+Three internal writes let a manager do what the dashboard's Status menu, **Block
+contact** and Settings → Appearance do. Each scope is the exact tool name and each is a
 `standard` internal write. Status changes can trigger separate automatic mail.
 
 | Tool | Native permission | Result |
 | --- | --- | --- |
 | `happytohelp.conversations.status` | Ticket management, as for assigning or updating a ticket | The ticket in its new status |
+| `happytohelp.conversations.spam` | Ticket management and contact management | The ticket solved and its requester blocked |
 | `happytohelp.settings.update` | Settings management | The listed public fields saved |
 
 `happytohelp.conversations.status` takes `id`, the ticket's current `version`
@@ -831,7 +881,17 @@ retired one is refused with `invalid_arguments`. A stale `version` is refused wi
 person doing it (the resolution record, notifications, workflow rules and the
 widget's rating prompt), but an agent's change never posts to the customer's
 shared thread. A closed ticket is final, as natively: any later change to it is
-refused.
+refused. Solving can email the customer, so do not use it for spam.
+
+`happytohelp.conversations.spam` takes `id`, the current `version` and an
+`idempotency_key`. In one transaction it blocks the ticket's requester, as **Block
+contact** does, and sets the workspace's Solved status, so no solved notice, survey
+or workflow notice goes out. The block covers all their tickets, and later mail from
+that address waits in Suspended. Their other open tickets stay open. A teammate
+undoes a mistake by unblocking the contact and reopening the ticket. A ticket with
+no customer, or with a field that must be filled before solving, is refused with a
+`reason` and nobody is blocked. The scope is new: an existing grant must be renewed
+to include it.
 
 `happytohelp.settings.update` takes any of `brand_name`, `primary_color`
 (`#RRGGBB`), `welcome_message`, `support_phone`, `support_address`,
@@ -841,7 +901,7 @@ Each goes through the validation Settings → Appearance uses. Mail, availabilit
 switches, domains, widget behaviour and security settings are not reachable
 through it. Read the result back with `happytohelp.settings.read`.
 
-Both run in the native transaction under the sponsor's current membership, role
+All three run in the native transaction under the sponsor's current membership, role
 and adopted policy and record a native operation (`happytohelp.operations.read`).
 A caller holding only read scopes is refused with `insufficient_scope` and
 changes nothing.

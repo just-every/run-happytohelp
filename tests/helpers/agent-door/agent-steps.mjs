@@ -52,3 +52,73 @@ export async function agentStepsJourney({app,call,rpc,context,owner,memberCall,c
  assert.deepEqual(sent,[]);assert.deepEqual(await app.takeJobs(),[]);assert.equal(app.requests.length,networkAt)
  console.log('PROBE S7: /mcp conversations.status solved/reopen/closed (stale, unknown and closed-final refused) + settings.update hours/email/colour (invalid and non-settings sponsor refused); read-only scopes refused; attributed; no message, job or network')
 }
+
+// A support agent works a mailed-in queue: who wrote, their other tickets, a named
+// teammate, and spam closed without a word to its sender. Mail is counted at the provider.
+export async function queueStepsJourney({app,native,call,rpc,context,owner}){
+ const project=owner.projectId,inbound='queue@inbound.example.test',sender='queue@desk.example.test'
+ const prior=await app.first('SELECT * FROM email_settings WHERE project_id=?',project)
+ await app.takeJobs()
+ await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:sender,INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
+ await native(`/api/management/projects/${project}/email-settings`,{method:'PUT',body:{from_name:'Support',from_address:sender,inbound_address:inbound,is_enabled:true}})
+ try{
+  const mailIn=async(name,email,subject,text)=>{
+   const domain=email.split('@')[1],result=await app.email(`From: ${name} <${email}>\r\nTo: ${inbound}\r\nSubject: ${subject}\r\nMessage-ID: <${randomUUID()}@${domain}>\r\nAuthentication-Results: mx.cloudflare.net; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\n${text}`,{from:email,to:inbound})
+   assert.equal(result.status,200,JSON.stringify(result))
+   return app.first('SELECT c.id,c.contact_id FROM conversations c JOIN contacts ct ON ct.id=c.contact_id WHERE ct.email=? AND c.subject=?',email,subject)
+  }
+  const mailTo=email=>app.requests.filter(request=>request.url==='https://api.resend.com/emails'&&request.body.includes(email)).length
+  const greg=await mailIn('Greg Malone','greg@malones.example.test','Third time asking','My order has not arrived. '+'Please look into it. '.repeat(30))
+  const spam=await mailIn('Rank Boost','hello@rankboost.example.test','Get to page one','Reply now for a better rank.')
+  const secret=await mailIn('Sam Patient','sam@patients.example.test','My record','Words before it. '.repeat(20)+'My number is 321-54-6789.')
+  // Send whatever intake owes first, so later counts are only what the agent's own steps cause.
+  const settle=async()=>{await app.drainJobs();await app.scheduled();await app.drainJobs()}
+  await settle()
+  const list='happytohelp.conversations.list',read='happytohelp.conversations.read'
+  const rows=async(args,credential)=>{const result=await call(list,args,credential);assert.equal(result.outcome,'done',JSON.stringify(result));return result.result.conversations}
+  const row=(await rows({q:'Third time asking'}))[0]
+  assert.deepEqual(row.requester,{id:greg.contact_id,name:'Greg Malone',email:'greg@malones.example.test'},'a raw email names its sender')
+  assert.ok(row.excerpt.startsWith('My order has not arrived.')&&row.excerpt.length<=200);assert.equal(row.excerpt_message_id,row.last_message_id)
+  assert.equal((await rows({q:'My record'}))[0].excerpt,null,'protected content past the cut is held back, so the queue stays readable')
+  for(const filter of [{email:'GREG@malones.example.test'},{requester_id:greg.contact_id}])assert.deepEqual((await rows(filter)).map(r=>r.id),[greg.id])
+  assert.deepEqual(await rows({email:'malones.example.test'}),[],'only an exact address matches')
+
+  // Without the people grant, no name or address, and no way to search by one.
+  const noPeople=await accessToken(context,{scope:`${list} ${read}`}),listOnly=await accessToken(context,{scope:list})
+  const plain=(await rows({q:'Third time asking'},noPeople))[0]
+  assert.ok(!('requester' in plain)&&plain.excerpt);assert.ok(!JSON.stringify((await call(read,{id:greg.id},noPeople)).result).includes('greg@malones.example.test'))
+  assert.equal((await call(list,{email:'greg@malones.example.test'},noPeople)).code,'insufficient_scope')
+  assert.ok(!('excerpt' in (await rows({q:'Third time asking'},listOnly))[0]),'message text needs the transcript grant')
+
+  const brief=(await call(read,{id:greg.id})).result.ticket,full=(await call(read,{id:greg.id,include_history:true})).result.ticket
+  assert.equal(brief.requester.name,'Greg Malone');assert.ok(!('history' in brief));assert.equal(brief.history_count,full.history.length);assert.ok(full.history.length>0)
+
+  const team=await call('happytohelp.teammates.list',{id:greg.id});assert.equal(team.outcome,'done',JSON.stringify(team))
+  const jordan=team.result.teammates.find(person=>person.name==='Jordan Support');assert.deepEqual(Object.keys(jordan).sort(),['id','name'])
+  const assigned=await call('happytohelp.conversations.assign',{id:greg.id,version:full.ticket_version,user_id:jordan.id,idempotency_key:randomUUID()})
+  assert.equal(assigned.result.ticket.assigned_to,jordan.id,JSON.stringify(assigned))
+  assert.equal((await rpc('tools/call',{name:'happytohelp.teammates.list',arguments:{}},noPeople)).status,403,'teammate names need their own grant')
+
+  const before=[mailTo('rankboost.example.test'),mailTo('greg@malones.example.test')],version=(await call(read,{id:spam.id})).result.ticket.ticket_version
+  const closed=await call('happytohelp.conversations.spam',{id:spam.id,version,idempotency_key:randomUUID()})
+  assert.equal(closed.outcome,'done',JSON.stringify(closed));assert.equal(closed.result.ticket.status_category,'solved')
+  const blocked=()=>app.first("SELECT json_extract(metadata_json,'$.is_blocked') blocked FROM contacts WHERE id=?",spam.contact_id)
+  assert.equal((await blocked()).blocked,1)
+  // An ordinary solve still tells its customer, so the silence above is the spam close and not a mail fault.
+  await call('happytohelp.conversations.status',{id:greg.id,version:assigned.result.ticket.ticket_version,status_id:'solved',idempotency_key:randomUUID()})
+  await settle()
+  assert.equal(mailTo('rankboost.example.test'),before[0],'the spammer hears nothing');assert.equal(mailTo('greg@malones.example.test'),before[1]+1)
+  assert.equal((await call('happytohelp.conversations.spam',{id:secret.id,version:9999,idempotency_key:randomUUID()})).code,'revision_conflict')
+  assert.equal((await app.first("SELECT json_extract(metadata_json,'$.is_blocked') blocked FROM contacts WHERE id=?",secret.contact_id)).blocked,null,'a refused close blocks nobody')
+
+  const report='happytohelp.reports.read',day=new Date().toISOString().slice(0,10)
+  assert.equal((await call(report,{start:day})).outcome,'done')
+  const empty=(await rpc('tools/call',{name:report,arguments:{start:day,end:day}})).data.result._meta['com.runeditrun/error']
+  assert.equal(empty.code,'invalid_arguments');assert.ok(JSON.stringify(empty).includes('reason'))
+ }finally{
+  await app.takeJobs()
+  await app.db.prepare('DELETE FROM email_settings WHERE project_id=?').bind(project).run()
+  if(prior)await app.db.prepare(`INSERT INTO email_settings(${Object.keys(prior).join(',')}) VALUES(${Object.keys(prior).map(()=>'?').join(',')})`).bind(...Object.values(prior)).run()
+  await app.configure({EMAIL_PROVIDER:undefined,EMAIL_API_KEY:undefined,EMAIL_FROM:undefined,INBOUND_EMAIL_TOKEN:undefined})
+ }
+}

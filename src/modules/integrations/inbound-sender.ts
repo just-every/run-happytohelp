@@ -16,11 +16,20 @@ const domainOf=(value:unknown)=>emailAddress(value)?.split('@')[1]||null
  * From headers. Without one there is no author identity to authenticate. `fallback` is
  * a From the provider copied out of the headers (SendGrid's `from` field). */
 export function headerFromAddress(headers:Iterable<HeaderEntry>,fallback=''){
+ return emailAddress(fromMailbox(headers,fallback)?.address)
+}
+/** The display name written beside that one mailbox, as text the sender chose. A name
+ * that holds an address is dropped, so it can never read as somebody else's address. */
+export function headerFromName(headers:Iterable<HeaderEntry>,fallback=''){
+ const name=(fromMailbox(headers,fallback)?.name??'').replace(/[\p{Cc}\p{Cf}\s]+/gu,' ').trim()
+ return !name||name.includes('@')?undefined:[...name].slice(0,200).join('')
+}
+function fromMailbox(headers:Iterable<HeaderEntry>,fallback:string){
  const values=[...headers].filter(header=>typeof header?.key==='string'&&header.key.trim().toLowerCase()==='from').map(header=>String(header.value??''))
  const from=values.length?values:fallback.trim()?[fallback]:[]
  if(from.length!==1)return null
  const mailboxes=addressParser(from[0])
- return mailboxes.length===1&&!mailboxes[0].group?emailAddress(mailboxes[0].address):null
+ return mailboxes.length===1&&!mailboxes[0].group?mailboxes[0]:null
 }
 /** Relaxed alignment without a public suffix list: equal, or one a subdomain of the other. */
 export function alignedDomain(left:string|null|undefined,right:string|null|undefined){

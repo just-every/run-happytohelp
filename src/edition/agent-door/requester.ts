@@ -1,0 +1,29 @@
+import {contactWritableSql} from '../../platform/contact-state'
+import {protectedText,redacted} from './read'
+
+type Caller={clientId?:string|null;scopes:readonly string[]}
+
+/** Names and addresses follow happytohelp.people.read: its grant, a staff or Business
+ * caller (never a connected application) and the same contacts. */
+export const seesPeople=(who:Caller)=>!who.clientId?.startsWith('edition:')&&who.scopes.includes('happytohelp.people.read')
+/** Message text follows happytohelp.conversations.read. */
+export const seesMessages=(who:Caller)=>who.scopes.includes('happytohelp.conversations.read')
+
+/** The current requester. `ticket` is a SQL expression for the ticket id. */
+export const requesterSql=(ticket:string)=>`(SELECT json_object('id',ct.id,'name',ct.name,'email',ct.email) FROM conversations asked
+ JOIN contacts ct ON ct.id=asked.requester_id AND ct.project_id=asked.project_id WHERE asked.id=${ticket} AND ${contactWritableSql('ct')})`
+
+/** The latest customer message. An erased one never uncovers an earlier one. */
+export const latestCustomerSql=`(SELECT CASE WHEN m.erased_at IS NULL THEN json_object('id',m.id,'content',m.content) END FROM messages m
+ WHERE m.project_id=c.project_id AND m.conversation_id=c.id AND m.actor_role='contact' ORDER BY m.revision DESC LIMIT 1)`
+
+const excerptLength=200
+/** Redact and check the whole message before cutting it, so a cut never hides what
+ * a full read would hold back or classify. */
+export function excerptOf(json:string|null){
+ const message=json?JSON.parse(json) as {id:string;content:string|null}:null
+ if(!message)return {excerpt:null,excerpt_message_id:null}
+ const text=redacted(message.content??''),line=text.replace(/\s+/g,' ').trim(),characters=[...line]
+ return {excerpt_message_id:message.id,excerpt:!line||protectedText(text)||protectedText(line)?null
+  :characters.length>excerptLength?characters.slice(0,excerptLength-1).join('').trimEnd()+'…':line}
+}

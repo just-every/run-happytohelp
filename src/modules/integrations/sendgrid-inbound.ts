@@ -9,7 +9,7 @@ import {ClosedTicketRefusal,noticeMember} from './closed-ticket-mail'
 import {scheduleInboundEffects} from './inbound-effects'
 import {emailEvidence,headerBlockEntries} from './email-classification'
 import {emailAddress} from './inbound-routing'
-import {routingCandidates,sendGridVerdict,headerFromAddress} from './inbound-sender'
+import {routingCandidates,sendGridVerdict,headerFromAddress,headerFromName} from './inbound-sender'
 
 export const sendgridInbound=new Hono<AppEnv>()
 const maxBody=30*1024*1024
@@ -81,7 +81,7 @@ sendgridInbound.post('/email/sendgrid/inbound',async c=>{
  const results=[]
  let alreadyReceived=false
  for(const recipient of targets){
-  try{results.push(await receiveEmail(c.env,{messageId:messageId(headerBlock,fallback),to:routingCandidates({envelope:recipient?[recipient]:[],headers,to:list(parsedHeaders.to)}),from,text:content,cc,replyTo:list(parsedHeaders.replyTo)[0],senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,evidence,attachments}))}
+  try{results.push(await receiveEmail(c.env,{messageId:messageId(headerBlock,fallback),to:routingCandidates({envelope:recipient?[recipient]:[],headers,to:list(parsedHeaders.to)}),from,text:content,cc,replyTo:list(parsedHeaders.replyTo)[0],senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(parsedHeaders.headers,field(body,'from')),evidence,attachments}))}
   catch(error){
    // 409: this Message-ID already holds this mailbox's copy, as when a reply-all names a reply address and the
    // bare mailbox. It is mail already received, as on the Worker path (email-worker.ts): no second write, and a

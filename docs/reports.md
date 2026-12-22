@@ -30,7 +30,7 @@ Conversations CSV contains the ID, creation timestamp, first-response duration, 
 
 ## Conversation events
 
-Call `happytohelp.reports.read` with `{"start":"2026-03-08","end":"2026-03-09"}` and read `report.conversationEvents`. The operator equivalent is `GET /api/dashboard/projects/:projectId/reports?period=custom&start=2026-03-08&end=2026-03-09` under `conversationEvents`. Both require current report access and apply the caller’s ticket selection. A refused request returns no figures.
+Call `happytohelp.reports.read` with `{"start":"2026-03-08","end":"2026-03-09"}` (or only `{"start":"2026-03-08"}` for that one day) and read `report.conversationEvents`. The operator equivalent is `GET /api/dashboard/projects/:projectId/reports?period=custom&start=2026-03-08&end=2026-03-09` under `conversationEvents`. Both require current report access and apply the caller’s ticket selection. A refused request returns no figures.
 
 The workspace calendar defines the half-open interval `[from,to)` returned in UTC. The exclusive event cutoff `asOf` is the earlier of `to` and the read time. For example, this day in America/New_York runs from 05:00 UTC on March 8 to 04:00 UTC on March 9. Each read uses the records currently held, including older message-bearing tickets. Active merge sources are excluded.
 

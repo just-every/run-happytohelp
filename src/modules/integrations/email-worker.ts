@@ -8,7 +8,7 @@ import {receiveEmail} from './inbound-service'
 import {hashToken} from '../../platform/auth'
 import {scheduleInboundEffects} from './inbound-effects'
 import {emailEvidence} from './email-classification'
-import {routingCandidates,authenticationVerdict,headerFromAddress} from './inbound-sender'
+import {routingCandidates,authenticationVerdict,headerFromAddress,headerFromName} from './inbound-sender'
 import {emailAddress} from './inbound-routing'
 const addressList=(entries:any[]|undefined)=>(entries||[]).flatMap((entry:any)=>entry.group?entry.group.map((member:any)=>member.address):[entry.address]).filter(Boolean)
 export async function handleEmail(message:ForwardableEmailMessage,env:Env,execution:ExecutionContext){
@@ -38,7 +38,7 @@ export async function handleEmail(message:ForwardableEmailMessage,env:Env,execut
  const verdict=authenticationVerdict(parsed.headers,headerFrom,envelopeFrom)
  const evidence=emailEvidence({envelopeFrom,headerFrom:parsed.from?.address,subject:parsed.subject,headers:parsed.headers})
  try{
- const result=await receiveEmail(env,{messageId,from,to:routingCandidates({envelope:[message.to],headers:parsed.headers,to:addressList(parsed.to)}),text:body,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,replyTo:addressList(parsed.replyTo)[0],cc:addressList(parsed.cc),evidence,attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))})
+ const result=await receiveEmail(env,{messageId,from,to:routingCandidates({envelope:[message.to],headers:parsed.headers,to:addressList(parsed.to)}),text:body,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(parsed.headers),replyTo:addressList(parsed.replyTo)[0],cc:addressList(parsed.cc),evidence,attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))})
  scheduleInboundEffects(env,execution,result)
  }catch(error){
   // 409: this Message-ID already holds different content (another copy of mail

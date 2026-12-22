@@ -6,15 +6,20 @@ import {currentGrant} from './local-credentials'
 import {actorFor,redacted} from './read'
 import {issueSql,replyEvidenceSql,visibleTicketSql,waitingTurnSql} from './waiting-turn'
 import {stopFilterSql,stopFrontierSql,stopPageSql,type MailStopFilter} from './stopped-mail'
+import {contactWritableSql} from '../../platform/contact-state'
+import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from './requester'
 import {stoppedPosition,stoppedReplies} from './stopped-page'
 
-type ListArgs={q?:string;needs_reply?:boolean;mail_stopped?:MailStopFilter;cursor?:string;limit?:number;stopped_replies_cursor?:string}
+type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;mail_stopped?:MailStopFilter;cursor?:string;limit?:number;stopped_replies_cursor?:string}
 
 export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  // A stopped replies continuation reads one ticket alone, so queue filters and paging do not apply.
  const more=args.stopped_replies_cursor
- if(more!==undefined&&(!args.mail_stopped||['q','needs_reply','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw new ToolRefusal('invalid_arguments')
+ if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw new ToolRefusal('invalid_arguments')
  const actor=await actorFor(env,ctx)
+ const {requester_id,email}=args,people=seesPeople(ctx),messages=seesMessages(ctx)
+ // Finding a customer's tickets by who they are needs the grant that names customers.
+ if((requester_id!==undefined||email!==undefined)&&!people)throw new ToolRefusal('insufficient_scope','insufficient_scope',{reason:'requester_id and email also need the happytohelp.people.read scope'})
  let targets:string|null=null
  if(ctx.clientId?.startsWith('edition:')){
   const grant=await currentGrant(env,ctx.clientId.slice(8))
@@ -27,18 +32,21 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const caller=[ctx.origin,ctx.seed,ctx.grant?.business,ctx.grant?.installation,actor.projectId,actor.id,
   access.key,access.ticketScope,ctx.door,ctx.agent.id,ctx.clientId,ctx.grant?.subject,ctx.grant?.issuer,env.RER_INSTALLATION_ID,
   [...ctx.scopes].sort(),targets]
- const scope=[...caller,q,needs_reply,limit,...(mail_stopped?[mail_stopped]:[])],stopScope=[...caller,mail_stopped]
+ const scope=[...caller,q,needs_reply,limit,...(mail_stopped?[mail_stopped]:[]),...(requester_id===undefined&&email===undefined?[]:[{requester_id,email}])],stopScope=[...caller,mail_stopped]
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
  const source=`FROM conversations c WHERE ${visibleTicketSql}
   AND (? IS NULL OR 'projects/'||c.project_id||'/conversations/'||c.id IN (SELECT value FROM json_each(?)))
   ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}
+  ${requester_id===undefined&&email===undefined?'':`AND c.requester_id IN (SELECT ct.id FROM contacts ct WHERE ct.project_id=c.project_id AND ${contactWritableSql('ct')}
+   ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}
   ORDER BY c.updated_at DESC,c.id`
- const params=[actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[])]
+ const params=[actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email])]
  // One D1 snapshot for verification and the next page. Only this page
  // hydrates ticket details. Look ahead through the same visibility filter.
  const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,turn.created_at waiting_since,turn.revision needs_reply_message_revision
+  ${people?`,${requesterSql('c.id')} requester_json`:''}${messages?`,${latestCustomerSql} latest_json`:''}
   FROM (SELECT ${issueSql},c.project_id,c.updated_at,
    (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id) note_count,
    ${waitingTurnSql} needs_reply_message_id${mail_stopped?`,${stopFrontierSql},${stopPageSql(only?.before)}`:''} ${source} LIMIT ? OFFSET ?) c
@@ -46,12 +54,12 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ORDER BY c.updated_at DESC,c.id`).bind(...params,limit+1,offset,actor.projectId)
  const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${waitingTurnSql} needs_reply_message_id${mail_stopped?','+stopFrontierSql:''}
   ${source} LIMIT ?`).bind(...params,offset)
- const [prior,current]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string}>([prefix,page])
+ const [prior,current]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null}>([prefix,page])
  if(cursor!==undefined&&(prior.results.length!==offset||digest!==await fingerprint(prior.results)))restart()
  const conversations=current.results.slice(0,limit)
  if(only&&!conversations.length)throw new ToolRefusal('not_found')
  const next_cursor=current.results.length>limit&&!only?await continuation(env,scope,[...prior.results,...conversations]):null
- return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,...row})=>({
-  ...row,...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,continuous_wait_since:null}),
+ return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,...row})=>({
+  ...row,...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?excerptOf(latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,continuous_wait_since:null}),
  }))),next_cursor})
 }

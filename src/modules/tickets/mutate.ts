@@ -1,4 +1,6 @@
 import {delegatedUpdate} from './delegated-update'
+import {blockRequester,blockStatement,requireBlockable} from './spam'
+import {contactWritable} from '../../platform/contact-state'
 import {delegatedEventStatements} from '../workflows/delegated-event'
 import {evidenceUnavailable} from '../workflows/delegated-rule-plan'
 import {syncSharedStatus} from '../support-channels/shared-sync'
@@ -36,6 +38,10 @@ export async function previewTicket(env:Env,actor:Actor,id:string,change:TicketC
 export async function mutateTicket(env:Env,actor:Actor,id:string,input:TicketChange,authority:TicketAuthority,receiptAudit?:AuditEvent,receiptId?:string){
  env=await workflowEnvironment(env)
  const {change,current,next,fields,values,guard,predicates,params}=await prepareTicketChange(env,actor,id,input,authority)
+ if(authority[blockRequester]){
+  await requireBlockable(env,actor,next.requester_id)
+  predicates.push(`EXISTS(SELECT 1 FROM contacts WHERE project_id=c.project_id AND id=? AND ${contactWritable})`);params.push(next.requester_id)
+ }
  const reviewed=authority[delegatedUpdate],capability=authority[nativeAgentAuthority]
  if(reviewed){
   const plan=reviewed.evidence
@@ -65,6 +71,7 @@ export async function mutateTicket(env:Env,actor:Actor,id:string,input:TicketCha
  ]:[]
  const historyStatement=statements.length
  statements.push(env.DB.prepare(`INSERT INTO ticket_history(id,project_id,conversation_id,actor_id,actor_type,source,at,changes_json) SELECT ?,c.project_id,c.id,?,?,?,?,? FROM conversations c WHERE c.id=? AND c.project_id=? AND c.ticket_version=? AND c.updated_at=? AND c.revision=? AND c.last_message_id IS ? AND c.status_category<>'closed' AND ${availableTicketSql()} ${admission} ${predicates.map(p=>'AND '+p).join(' ')}`).bind(receipt,actorId,actorType,source,now,JSON.stringify(history),id,actor.projectId,current.ticket_version,current.updated_at,current.revision,current.last_message_id,...admissionParams,...params))
+ if(authority[blockRequester])statements.push(blockStatement(env,actor.projectId,next.requester_id,now,{sql:accepted,params:[receipt,id]}))
  // Tag changes do not create outcome cycles. Tracking precedes resolution or
  // assignment changes so those cycles retain their provenance.
  if(!tagsOnly)statements.push(env.DB.prepare(`INSERT OR IGNORE INTO conversation_tracking(conversation_id,project_id,initial_history_complete,cycle_history_complete,cycle_start_revision,cycle_start_at) SELECT id,project_id,0,0,revision,created_at FROM conversations WHERE id=? AND ${accepted}`).bind(id,receipt,id))

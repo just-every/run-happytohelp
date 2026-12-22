@@ -127,7 +127,7 @@ async function articleRecords(env:Env,reader:Reader,draft:Reading):Promise<Sourc
    WHERE (?3 IS NULL OR text.id IN (SELECT value FROM json_each(?3))) AND (?4 IS NULL OR text.id IN (SELECT value FROM json_each(?4))))
   SELECT scored.id,scored.title,substr(scored.content,1,${maxArticleText}) content FROM scored JOIN knowledge_articles a ON a.id=scored.id WHERE scored.score>=2 AND ${visibleArticleSql('a',memberReaders(reader.userId))} ORDER BY scored.score DESC,scored.id LIMIT ${maxArticles}`)
   .bind(reader.projectId,JSON.stringify(needles),access.knowledgeArticleIds&&JSON.stringify(access.knowledgeArticleIds),reader.articles?JSON.stringify(reader.articles):null).all<{id:string;title:string;content:string}>()
- return results.map(row=>({...source('article',row.id,`Published article “${row.title}”`),reading:readDetails(words(row.content),null)}))
+ return results.map(row=>({...source('article',row.id,`Published article “${row.title}”`),reading:readDetails(articleWords(row.content),null)}))
 }
 function needlesOf(draft:Reading){
  const out=new Map<string,number>()
@@ -144,4 +144,4 @@ function needlesOf(draft:Reading){
  return [...out]
 }
 const entities:Record<string,string>={amp:'&',nbsp:' ',euro:'€',pound:'£',lt:'<',gt:'>',quot:'"','#39':"'"}
-const words=(html:string)=>html.replace(/<\/(?:p|li|h\d|tr|div)>|<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&(#39|[a-z]+);/gi,(whole,name)=>entities[name.toLowerCase()]??whole)
+export const articleWords=(html:string)=>html.replace(/<\/(?:p|li|h\d|tr|div)>|<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&(#39|[a-z]+);/gi,(whole,name)=>entities[name.toLowerCase()]??whole)

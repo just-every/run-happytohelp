@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 
 const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
-const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside'
+const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside',compare='happytohelp.switch_on.compare'
 
 // An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
 export async function switchOnJourney(){
@@ -43,10 +43,20 @@ export async function switchOnJourney(){
 
   const waiting=await call(page,{view:'not_looked'})
   assert.deepEqual(waiting.turns.map(turn=>turn.message_id).sort(),[answered,burst,quiet].map(turn=>turn.message_id).sort())
-  assert.ok(waiting.turns.every(turn=>!('actual' in turn)))
-  assert.equal(waiting.turns.find(turn=>turn.message_id===burst.message_id).customer,'Hello\n\nCan I get a refund for order NS-20?')
-  const then=await call(page,{message_id:answered.message_id})
+  assert.ok(waiting.turns.every(turn=>Object.keys(turn).sort().join()==='conversation_id,created_at,message_id'),'the queue gives away no later words')
+  const reads=await f.bearer([read,draft,'happytohelp.articles.read'])
+  const then=await call(page,{message_id:answered.message_id},reads)
   assert.deepEqual(then.turn.messages.map(message=>message.content),['Where is my parcel?'],'the answer that followed stays out')
+  // What the company knew by then: its answers to others and its articles, as they were before this message.
+  assert.deepEqual([then.turn.known.earlier_answers,then.turn.known.articles.map(article=>article.title)],[[],['Synthetic delivery']])
+  assert.deepEqual((await call(page,{message_id:answered.message_id})).turn.known.not_looked_in,['articles'])
+  const similar=await customer('Where is my parcel now?'),{created_at:asked}=await app.first('SELECT created_at FROM messages WHERE id=?',similar.message_id)
+  assert.deepEqual((await call(page,{message_id:similar.message_id},reads)).turn.known.earlier_answers.map(item=>[item.customer,item.answer]),[['Where is my parcel?',reply]])
+  await app.sql("UPDATE messages SET created_at=? WHERE conversation_id=? AND actor_role<>'contact'",asked+1,answered.id)
+  await app.sql('UPDATE knowledge_article_history SET created_at=?',asked+1)
+  const {known}=(await call(page,{message_id:similar.message_id},reads)).turn
+  assert.deepEqual([known.earlier_answers,known.articles,known.articles_written_since],[[],[],1],'nothing later than the message')
+  await app.sql('UPDATE messages SET created_at=? WHERE conversation_id=?',asked-100*86400000,similar.id)
 
   const before=await stored(),sent=app.requests.length
   const need='Say how much I may refund without asking.'
@@ -60,13 +70,29 @@ export async function switchOnJourney(){
   assert.ok(!JSON.stringify(transcript).includes('Your refund is on its way.'))
 
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
-  assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1})
+  assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1,
+   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0})
   assert.deepEqual(report.needs,[{text:need,count:1}])
   assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here',reply,'staff'])
   assert.equal((await call(page,{})).turns.find(row=>row.message_id===answered.message_id).actual.reply.text,reply)
   assert.equal(turn(answered).actual.reply.email.state,'not_configured','a reply saved while sending is off is never shown as emailed')
   assert.equal(turn(burst).actual.state,'unknown')
   assert.equal(turn(quiet).actual.outside.text,'Cancelled from our script.')
+
+  // The owner reads the worst first, and money the team never mentioned stands out whatever the manager says of it.
+  const judge=(target,verdict,why='It says the same.')=>record(compare,{id:target.id,message_id:target.message_id,verdict,why})
+  assert.equal((await judge(burst,'well')).refused,'nothing_to_compare','what waits for the owner is not compared')
+  assert.equal((await judge(quiet,'well',' ')).refused,'invalid_arguments')
+  assert.ok((await judge(quiet,'wrong','It was not cancelled.')).recorded)
+  await record(propose,{id:answered.id,message_id:answered.message_id,would:'reply',reply:'It comes tomorrow, and you get 5 EUR back.'})
+  assert.ok((await judge(answered,'well')).recorded)
+  const judged=await native(base)
+  assert.deepEqual(judged.turns.map(row=>[row.message_id,row.compared&&[row.compared.verdict,row.compared.money],row.manager.rewritten]),
+   [[quiet.message_id,['wrong',false],false],[answered.message_id,['well',true],true],[burst.message_id,null,false]])
+  assert.deepEqual([judged.totals.well,judged.totals.wrong,judged.totals.to_compare,judged.totals.money,judged.totals.money_wrong],[1,1,0,1,0])
+  // Another answer has no verdict yet.
+  await record(propose,{id:answered.id,message_id:answered.message_id,would:'reply',reply:'It is on its way and arrives tomorrow.'})
+  assert.deepEqual((await call(page,{view:'to_compare'})).turns.map(row=>row.message_id),[answered.message_id])
 
   // Beside what would have been sent stands where its details are written down, only for a proposal and up to that message.
   await record(propose,{id:burst.id,message_id:burst.message_id,would:'hold',reply:'We refunded order NS-20 with 12.50 EUR.',needs:need})

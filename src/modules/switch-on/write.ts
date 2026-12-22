@@ -4,6 +4,7 @@ import {readableTurnSql} from './turns-sql'
 
 export interface Proposal {would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
 export interface Outside {state:'answered'|'not_answered';text?:string;at?:number|null}
+export interface Verdict {verdict:'well'|'different'|'wrong';why:string;money:boolean;/** The recording it is about. */of:number}
 interface Turn {projectId:string;userId:string;messageId:string;conversationId?:string}
 const allowed:SqlGuard={sql:'SELECT 1',params:[]}
 // The message, the member's ticket access and the caller's own authority are checked by the write itself.
@@ -14,8 +15,16 @@ const bound=({projectId,userId,messageId,conversationId}:Turn,guard:SqlGuard)=>[
 export async function recordProposal(env:Env,turn:Turn,{would,reply='',action='',needs=''}:Proposal,guard=allowed){
  const saved=await env.DB.prepare(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,action,needs,proposed_at)
   SELECT m.id,c.project_id,c.id,?,?,?,?,? ${target(guard)}
-  ON CONFLICT(message_id) DO UPDATE SET would=excluded.would,reply=excluded.reply,action=excluded.action,needs=excluded.needs,proposed_at=excluded.proposed_at`)
+  ON CONFLICT(message_id) DO UPDATE SET would=excluded.would,reply=excluded.reply,action=excluded.action,needs=excluded.needs,proposed_at=max(excluded.proposed_at,coalesce(switch_on_turns.proposed_at,0)+1),
+   rewritten=switch_on_turns.would IS NOT NULL`)
   .bind(would,reply.trim(),action.trim(),needs.trim(),Date.now(),...bound(turn,guard)).run()
+ return saved.meta.changes>0
+}
+
+/** Keep how the recorded answer compares with the real one. It holds only for the answer that was compared. */
+export async function recordVerdict(env:Env,turn:Turn,{verdict,why,money,of}:Verdict,guard=allowed){
+ const saved=await env.DB.prepare(`UPDATE switch_on_turns SET verdict=?,verdict_why=?,money=?,verdict_of=? WHERE message_id=? AND proposed_at=? AND EXISTS(SELECT 1 ${target(guard)})`)
+  .bind(verdict,why.trim(),money?1:0,of,turn.messageId,of,...bound(turn,guard)).run()
  return saved.meta.changes>0
 }
 

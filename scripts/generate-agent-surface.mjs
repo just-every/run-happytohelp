@@ -35,9 +35,9 @@ try{
    eventWitness:{type:'draft.prepared',resourceScope:'happytohelp.operations.read'},
    expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]},
   ...[['read','happytohelp.switch_on.read',{}],['propose','happytohelp.switch_on.propose',{would:'hold',needs:'Say whether an address may change after payment.'}],
-   ['outside','happytohelp.switch_on.outside',{state:'not_answered'}]].map(([id,tool,args])=>({id:'switch-on-'+id,tool,
-   args:{...(id==='read'?{}:{id:{$fixture:'switchOn',pointer:'/conversation_id'}}),message_id:{$fixture:'switchOn',pointer:'/message_id'},...args},
-   ...(id==='read'?{}:{target:{kind:'conversation',id:{$fixture:'switchOn',pointer:'/conversation_id'}}}),
+   ['outside','happytohelp.switch_on.outside',{state:'not_answered'}],['compare','happytohelp.switch_on.compare',{verdict:'well',why:'It names the same day.'},'switchOnPair']].map(([id,tool,args,$fixture='switchOn'])=>({id:'switch-on-'+id,tool,
+   args:{...(id==='read'?{}:{id:{$fixture,pointer:'/conversation_id'}}),message_id:{$fixture,pointer:'/message_id'},...args},
+   ...(id==='read'?{}:{target:{kind:'conversation',id:{$fixture,pointer:'/conversation_id'}}}),
    expect:[{class:'standard',facts:{measure:1}},...(id==='read'?[{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[])]}))]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
  for(const [name,file] of [['EMAIL_API_KEY','mail-key'],['EMAIL_FROM','mail-from']])journey.verification.owner.bindings[name]={module:`tests/helpers/agent-door/${file}-binding.mjs`}

@@ -5,19 +5,22 @@ import MessageChannelStatus from '../../../../modules/support-channels/MessageCh
 import DraftSources from './DraftSources';
 
 const would = {reply: 'Replied', act: 'Done this without replying', hold: 'Waited for you', none: 'Left it alone'};
+const verdicts = {wrong: 'Wrong', different: 'Different', well: 'As good'};
 const authors = {assistant: 'The AI assistant', sponsored: 'Your manager', staff: 'Your team', imported_staff: 'Your team, in your old service'};
 const when = at => at ? new Date(at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}) : '';
 
 export default function SwitchOnTurn({projectId, turn, onMark}) {
-    const {manager, actual} = turn;
+    const {manager, actual, compared} = turn;
     return <article className="switch-on-turn">
         <header><Link to={`/projects/${projectId}/conversations/${turn.conversation_id}`}>{turn.subject || 'Open conversation'}</Link><time dateTime={new Date(turn.created_at).toISOString()}>{when(turn.created_at)}</time></header>
+        {compared && <p className={`switch-on-verdict is-${compared.verdict}`}><strong>{verdicts[compared.verdict]}</strong> {compared.why}{compared.money && <span className="switch-on-money-mark">Says something about money that your team didn’t</span>}</p>}
         <div className="switch-on-sides">
             <section><h3>The customer wrote</h3><Words text={turn.customer}/></section>
             <section><h3>Your manager would have</h3>
                 {manager ? <><p className={`switch-on-state is-${manager.would}`}>{would[manager.would]}</p>
                     {manager.action && <p>{manager.action}</p>}
                     {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Its reply, if you agree:</p>}<Words text={manager.reply} quoted/><DraftSources projectId={projectId} turn={turn}/></>}
+                    {manager.rewritten && <p className="switch-on-note">Written again after its first try.</p>}
                     {manager.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {manager.needs}</p>}</>
                     : <p className="switch-on-note">Not looked at yet.</p>}
             </section>

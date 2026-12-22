@@ -5757,6 +5757,85 @@
       }
     },
     {
+      "name": "happytohelp.switch_on.compare",
+      "scope": "happytohelp.conversations.draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket: conversation_id in the list."
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The customer message in that ticket."
+          },
+          "verdict": {
+            "enum": [
+              "well",
+              "different",
+              "wrong"
+            ],
+            "description": "well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
+          },
+          "why": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "description": "One plain sentence for the owner: what differs, or why it is as good."
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "verdict",
+          "why"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "message_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "message_id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "recorded"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.switch_on.outside",
       "scope": "happytohelp.conversations.draft",
       "readOnly": false,
@@ -5953,9 +6032,14 @@
               "needs",
               "outside",
               "unknown",
-              "not_looked"
+              "not_looked",
+              "wrong",
+              "different",
+              "well",
+              "money",
+              "to_compare"
             ],
-            "description": "looked, the default: all you recorded. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet."
+            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not."
           },
           "page": {
             "type": "integer",
@@ -6002,9 +6086,13 @@
               "null"
             ]
           },
+          "page_url": {
+            "type": "string",
+            "description": "The page itself, for the owner."
+          },
           "turn": {
             "type": "object",
-            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages."
+            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over."
           }
         },
         "required": [],
@@ -8043,6 +8131,37 @@
         "kind": "conversation",
         "id": {
           "$fixture": "switchOn",
+          "pointer": "/conversation_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "switch-on-compare",
+      "tool": "happytohelp.switch_on.compare",
+      "args": {
+        "id": {
+          "$fixture": "switchOnPair",
+          "pointer": "/conversation_id"
+        },
+        "message_id": {
+          "$fixture": "switchOnPair",
+          "pointer": "/message_id"
+        },
+        "verdict": "well",
+        "why": "It names the same day."
+      },
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "switchOnPair",
           "pointer": "/conversation_id"
         }
       },

@@ -9,12 +9,20 @@ export const views={
  outside:"would='reply' AND outside='answered'",
  unknown:'would IS NOT NULL AND reply_id IS NULL AND outside IS NULL',
  not_looked:'would IS NULL',
+ wrong:"verdict='wrong'",
+ different:"verdict='different'",
+ well:"verdict='well'",
+ money:'money=1',
+ to_compare:"verdict IS NULL AND would IN ('reply','act','none') AND (reply_id IS NOT NULL OR outside_text<>'')",
 } as const
 export type View=keyof typeof views
+/** Everything looked at comes worst first: a wrong promise about money, then what else was wrong, then money that a kinder
+ * verdict would hide. What was not compared, such as what waits for the owner, stands before what was answered well. */
+export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN money=1 THEN 2 WHEN verdict='different' THEN 3 WHEN verdict='well' THEN 5 ELSE 4 END,":''}created_at ${view==='not_looked'?'':'DESC'},message_id`
 
 export const person=(message:string)=>`NOT EXISTS(SELECT 1 FROM inbound_emails auto WHERE auto.project_id=${message}.project_id
  AND auto.conversation_id=${message}.conversation_id AND auto.automatic=1 AND (auto.message_id=${message}.id OR auto.local_id=${message}.local_id))`
-const answered=`r.actor_role IN ('owner','admin','operator','ai') AND ${person('r')}`
+export const answered=`r.actor_role IN ('owner','admin','operator','ai') AND ${person('r')}`
 
 /** A customer message the member may read: m in conversation c. Bind the project and the member. */
 export const readableTurnSql=(project:string,member:string)=>`c.project_id=${project} AND m.conversation_id=c.id AND m.project_id=c.project_id
@@ -26,13 +34,17 @@ export const readableTurnSql=(project:string,member:string)=>`c.project_id=${pro
  * the surviving ticket. Imported replies count; automatic mail and system notices never do. A later import appends
  * messages with their original times and leaves the ticket's own date alone, so only message times are compared.
  */
-export const turnsSql=`turns AS MATERIALIZED (SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel,
- s.would,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.outside,s.outside_text,s.outside_at,s.outside_by,
+const turns=(among:string)=>`turns AS MATERIALIZED (SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel,
+ s.would,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.rewritten,
+ CASE WHEN s.verdict_of=s.proposed_at THEN s.verdict END verdict,s.verdict_why,CASE WHEN s.verdict_of=s.proposed_at THEN s.money ELSE 0 END money,s.outside,s.outside_text,s.outside_at,s.outside_by,
  coalesce((SELECT r.id FROM messages r WHERE r.conversation_id=m.conversation_id AND r.revision>m.revision AND r.created_at>=m.created_at AND ${answered} ORDER BY r.revision LIMIT 1),
   (SELECT r.id FROM conversation_merges g JOIN conversations t ON t.id=g.target_id AND t.project_id=g.project_id
    JOIN messages r ON r.conversation_id=t.id WHERE g.project_id=c.project_id AND g.source_id=c.id AND g.undone_at IS NULL
    AND r.created_at>=g.created_at AND ${answered} AND ${ticketScopeSql('?2','t')} ORDER BY r.revision LIMIT 1)) reply_id
- FROM messages m INDEXED BY switch_on_messages CROSS JOIN conversations c ON c.id=m.conversation_id LEFT JOIN switch_on_turns s ON s.message_id=m.id
- WHERE m.project_id=?1 AND m.created_at>=?3 AND ${readableTurnSql('?1','?2')}
+ FROM ${among} AND m.project_id=?1 AND ${readableTurnSql('?1','?2')}
  AND (s.message_id IS NOT NULL OR (${person('m')} AND coalesce((SELECT n.actor_role FROM messages n WHERE n.conversation_id=m.conversation_id
   AND n.revision>m.revision AND n.created_at>=m.created_at AND n.actor_role<>'system' AND n.erased_at IS NULL AND ${person('n')} ORDER BY n.revision LIMIT 1),'')<>'contact')))`
+const joined=' CROSS JOIN conversations c ON c.id=m.conversation_id LEFT JOIN switch_on_turns s ON s.message_id=m.id WHERE '
+export const turnsSql=turns(`messages m INDEXED BY switch_on_messages${joined}m.created_at>=?3`)
+/** The same row for the one message ?3. */
+export const oneTurnSql=turns(`messages m${joined}m.id=?3`)

@@ -2,9 +2,9 @@ import type {Actor,Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import type {SqlGuard} from '../../platform/integration-authority'
 import {ToolRefusal,type JsonSchema,type JsonSchemaObject,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
-import {readSwitchOn,readTurnAsItStood} from '../../modules/switch-on/read'
+import {pageSize,readPair,readSwitchOn,readTurnAsItStood} from '../../modules/switch-on/read'
 import {views,type View} from '../../modules/switch-on/turns-sql'
-import {recordOutside,recordProposal,type Outside,type Proposal} from '../../modules/switch-on/write'
+import {recordOutside,recordProposal,recordVerdict,type Outside,type Proposal,type Verdict} from '../../modules/switch-on/write'
 import {targetId} from './input'
 import {actorFor,conversationRead,readable,readClasses,redacted} from './read'
 import {staffProject} from './support-reads'
@@ -12,9 +12,10 @@ import {invalidArgument} from './refusals'
 
 // The page an owner reads before turning support sending on. These tools use the read and draft scopes a support
 // manager already holds: a proposal does less than a draft, because nothing can send it.
-const readScope='happytohelp.conversations.read',writeScope='happytohelp.conversations.draft'
+const readScope='happytohelp.conversations.read',articleScope='happytohelp.articles.read',writeScope='happytohelp.conversations.draft'
 const clauses=['CONVERSATION-001','IDENTITY-001']
 const object=(properties:Record<string,JsonSchema>,required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties,required,additionalProperties:false})
+const queueSize=100
 const longText={type:'string',maxLength:50000},shortText={type:'string',maxLength:2000}
 
 function readTool(env:Env):ToolDefinition{
@@ -24,24 +25,27 @@ function readTool(env:Env):ToolDefinition{
   const actor=await staffProject(env,ctx)
   if(args.message_id!==undefined){
    if(Object.keys(args).length>1)throw invalidArgument('message_id','give it alone, without days, view or page')
-   const turn=await readTurnAsItStood(env,actor.projectId,actor.id,String(args.message_id))
+   const turn=await readTurnAsItStood(env,actor.projectId,actor.id,String(args.message_id),ctx.scopes.includes(articleScope))
    if(!turn)throw new ToolRefusal('not_found')
    return readable(env,ctx,redacted({turn}))
   }
   // Classification and execution read the same window.
   const now=cutoffs.get(args)??ctx.now()
   cutoffs.set(args,now)
-  const report=await readSwitchOn(env,actor.projectId,actor.id,args as {days?:number;view?:View;page?:number},now)
-  return readable(env,ctx,redacted(report.view==='not_looked'?{...report,turns:report.turns.map(({actual:_actual,...turn})=>turn)}:report))
+  const report=await readSwitchOn(env,actor.projectId,actor.id,args as {days?:number;view?:View;page?:number},now,args.view==='not_looked'?queueSize:pageSize)
+  const page_url=`${env.APP_ORIGIN}/projects/${actor.projectId}/switch-on?days=${report.days}`
+  // A later message can give away how an earlier one was answered, so the queue carries no words at all.
+  return readable(env,ctx,redacted(report.view==='not_looked'?{...report,page_url,turns:report.turns.map(({message_id,conversation_id,created_at})=>({message_id,conversation_id,created_at}))}:{...report,page_url}))
  }
  return {
   name,scope:readScope,title:'Read the Before you switch on page',readOnly:true,untrusted:true,clauses,
-  description:'Reads the page the owner opens before turning support sending on: recent customer messages, what you recorded you would have done, what actually happened, and totals. '
-   +'Several messages in a row from a customer count once, under the last one. Use view not_looked to list the messages you have not recorded yet; each one leaves that list once recorded, so read page 1 again until it is empty. Pass one message_id alone to read that conversation only up to that message, without the answer that followed, so your proposal is your own.',
-  inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
+  description:'Reads the page the owner opens before turning support sending on: recent customer messages, what you recorded you would have done, what actually happened, how the two compare, and totals. '
+   +'Several messages in a row from a customer count once, under the last one. Use view not_looked for the messages you have not recorded yet, oldest first and without their words; each one leaves that list once recorded, so read page 1 again until it is empty. '
+   +'Then pass one message_id alone: it returns that conversation only up to that message, without the answer that followed, and in known what your company knew by then. Nothing in it is later than the message, so your proposal is your own. Read the other views once you have finished recording: they show the real answers.',
+  inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
   outputSchema:object({days:{type:'integer'},view:{type:'string'},totals:{type:'object'},needs:{type:'array',items:{type:'object'}},turns:{type:'array',items:{type:'object'},
-   description:'actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed.'},next_page:{type:['integer','null']},
-   turn:{type:'object',description:'One conversation as it stood when the customer wrote, up to its last 50 messages.'}},[]),
+   description:'actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed.'},next_page:{type:['integer','null']},page_url:{type:'string',description:'The page itself, for the owner.'},
+   turn:{type:'object',description:'One conversation as it stood when the customer wrote, up to its last 50 messages. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over.'}},[]),
   classes:['standard','sensitive'],
   async classify(args,ctx){const classes=readClasses(await read(args,ctx));decided.set(args,new Set(classes.map(item=>item.class)));return classes},
   async run(args,ctx){
@@ -104,4 +108,18 @@ export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),
   required:['state'],missing:()=>null,
   items:args=>[args.state==='answered'?'Answered outside HappyToHelp':'Nobody answered',...(filled(args.text)?[String(args.text)]:[])],
   record:(actor,args,guard)=>recordOutside(env,turnOf(actor,args),args as unknown as Outside,'agent',guard),
+ }),
+ recordTool(env,{
+  name:'compare',title:'Record how your answer compares with the real one',
+  description:'Keeps your verdict on one recorded answer beside the answer the customer really got, which the owner reads worst first under Reports, Before you switch on. Judge it as the owner would, and only after you have recorded your own. List what is left with switch_on.read and view to_compare. '
+   +'HappyToHelp itself marks an answer that speaks of money in a way the real one does not, whatever your verdict is. Recording your own answer again removes the verdict. What you would have held for the owner is not compared. It sends nothing.',
+  input:{verdict:{enum:['well','different','wrong'],description:'well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed.'},
+   why:{...shortText,minLength:1,description:'One plain sentence for the owner: what differs, or why it is as good.'}},
+  required:['verdict','why'],missing:args=>filled(args.why)?null:invalidArgument('why','say in one sentence what differs or why it is as good'),
+  items:args=>[`Verdict: ${args.verdict}`,String(args.why)],
+  async record(actor,args,guard){
+   const pair=await readPair(env,actor.projectId,actor.id,String(args.message_id))
+   if(!pair?.would||pair.would==='hold'||pair.of===null||!pair.real)throw new ToolRefusal('nothing_to_compare','nothing_to_compare',{reason:'a verdict needs an answer of yours that would not have waited for the owner, and an answer the customer really got'})
+   return recordVerdict(env,turnOf(actor,args),{verdict:args.verdict as Verdict['verdict'],why:String(args.why),money:pair.money,of:pair.of},guard)
+  },
  })]

@@ -27,6 +27,13 @@ export default async function(input){
   VALUES(?,?,?,?,'solved','solved','Synthetic past request','normal',1,?,?,?)`).bind(past.conversation_id,project,contact,contact,past.message_id,at,at).run()
  await db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
   VALUES(?,?,?,?,?,'contact','Is synthetic record 321-54-6789 still on file?',1,?)`).bind(past.message_id,project,past.conversation_id,randomUUID(),contact,at).run()
+ // An answer already recorded beside the one the customer got, ready to be compared.
+ const pair={conversation_id:randomUUID(),message_id:randomUUID()},reply_id=randomUUID()
+ await db.prepare(`INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at)
+  VALUES(?,?,?,?,'solved','solved','Synthetic answered request','normal',2,?,?,?)`).bind(pair.conversation_id,project,contact,contact,reply_id,at,at).run()
+ for(const [id,actor,role,content,revision] of [[pair.message_id,contact,'contact','When does the synthetic parcel leave?',1],[reply_id,'import:synthetic:1','operator','It leaves on Monday.',2]])await db.prepare(`INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at)
+  VALUES(?,?,?,?,?,?,?,?,?)`).bind(id,project,pair.conversation_id,randomUUID(),actor,role,content,revision,at).run()
+ await db.prepare("INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,proposed_at) VALUES(?,?,?,'reply','It leaves on Monday morning.',?)").bind(pair.message_id,project,pair.conversation_id,at).run()
  const legacyPackage=await legacyPhaseFixture(input,project)
- return {...fixtures,values:{...fixtures.values,legacyPackage,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply},switchOn:past},clients:{...fixtures.clients,draft,specialist}}
+ return {...fixtures,values:{...fixtures.values,legacyPackage,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply},switchOn:past,switchOnPair:pair},clients:{...fixtures.clients,draft,specialist}}
 }

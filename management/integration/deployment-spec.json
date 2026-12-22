@@ -1458,6 +1458,12 @@
       "name": "376_waiting_in_other_desk.sql",
       "sha256": "fabe2ae2991bb4f9492aca089579cb71c7e56115db60f1c80329caf50ebd7c77",
       "sql": "-- Tickets still open in the desk they came from. The waiting queue asks these\n-- beside the unfinished tickets here, so a customer who wrote there on a ticket\n-- finished here is listed without reading every finished ticket.\nCREATE INDEX move_in_open_desk ON move_in_conversations(project_id,conversation_id) WHERE source_state IN ('new','open','active');\n"
+    },
+    {
+      "binding": "DB",
+      "name": "377_switch_on_verdicts.sql",
+      "sha256": "d83ffefa99e7c64d51470f2f0da50e9910bc7eeebe804e129cffb3b31ce3a347",
+      "sql": "-- How an answer the manager recorded compares with the one the customer really got.\n-- A verdict belongs to the record it judged: written again, the answer has none.\nALTER TABLE switch_on_turns ADD COLUMN verdict TEXT CHECK(verdict IN ('well','different','wrong'));\nALTER TABLE switch_on_turns ADD COLUMN verdict_why TEXT NOT NULL DEFAULT '';\nALTER TABLE switch_on_turns ADD COLUMN verdict_of INTEGER;\n-- 1 where the answer speaks of money in a way the real one does not, whatever the verdict says.\nALTER TABLE switch_on_turns ADD COLUMN money INTEGER NOT NULL DEFAULT 0 CHECK(money IN (0,1));\n-- 1 once an answer was written again after the first one was recorded.\nALTER TABLE switch_on_turns ADD COLUMN rewritten INTEGER NOT NULL DEFAULT 0 CHECK(rewritten IN (0,1));\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

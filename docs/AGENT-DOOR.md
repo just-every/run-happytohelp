@@ -1022,21 +1022,56 @@ messages for **Reports → Before you switch on**. The tools use the
 conversation read and draft scopes, and work with sending off.
 
 1. `happytohelp.switch_on.read` with `{"view":"not_looked"}` lists the
-   messages from the last 14 days that you have not recorded. `days` accepts
-   1 to 90. The list leaves out what happened next. Several messages in a row
-   count once, under the last one. A message leaves the list once recorded, so
-   read page 1 again until it is empty.
+   messages from the last 14 days that you have not recorded, oldest first, up to
+   100 on a page. `days` accepts 1 to 90. The list carries ids and times and no
+   words, because a later message can give away how an earlier one was answered.
+   Several messages in a row count once, under the last one. A message leaves the
+   list once recorded, so read page 1 again until it is empty.
 2. `happytohelp.switch_on.read` with only a `message_id` returns that
    conversation as it stood when the customer wrote, up to its last 50
-   messages, each with its `id`.
+   messages, each with its `id`. `known` holds what your company knew by then:
+   `earlier_answers`, your team's answers to the most similar messages of other
+   customers, and `articles`, help articles as they were published then. Nothing
+   in it is later than the message. `articles_written_since` counts articles whose
+   text of that time is not held here, for example because they were imported in a
+   newer version. `attachments` counts the files held here: an imported message can
+   have had one that was not brought over. `articles` needs the scope `happytohelp.articles.read` in the same call.
 3. `happytohelp.switch_on.propose` records `would` as `reply`, `act`, `hold` or
    `none`, with the exact `reply`, the `action` or reason, and what it `needs`
    from the owner. Use the same words for the same need, because the page
-   groups them. Recording a message again replaces your earlier answer.
+   groups them. Recording a message again replaces your earlier answer, and the
+   page says that it was written again.
 4. `happytohelp.switch_on.outside` records an answer you know was sent another
    way, or that nobody answered. If the customer wrote again after that answer,
    use the `id` of the message it answered. If you do not know, record nothing:
    the page says so.
+5. When you have finished recording, `happytohelp.switch_on.read` with
+   `{"view":"to_compare"}` returns your answers beside the real ones. Record each
+   with `happytohelp.switch_on.compare`: `verdict` is `well`, `different` or
+   `wrong`, and `why` is one sentence for the owner. An answer you would have held
+   is not compared. HappyToHelp marks by itself an answer that speaks of money in a
+   way the real one does not, whatever your verdict is.
+
+### Replay the last 90 days before the first reply goes out
+
+Imported history counts, so a company that still answers in its old desk can see
+what its agent would have said before anybody hears from it. Import the tickets
+([Moving in](moving-in.md)), then go through steps 1, 2, 3 and 5 with `"days":90`.
+
+- **Do not see the answers first.** `happytohelp.conversations.read` and every view
+  except `not_looked` show what your people really wrote. Write each answer from
+  step 2 alone, best in a session of its own that has no tools, no files and no
+  memory. A session that has read other tickets knows how some of this ended.
+- **A sample is enough to decide.** Take 40 messages spread evenly over the days
+  first, and go on if the owner wants more. The page says how many were looked at.
+- **Judge strictly, in a second pass.** Another amount, deadline or promise than
+  your people gave is `wrong`, however good the rest of it is.
+- **Give the owner the link** in `page_url`. The list there starts with the worst
+  answers.
+
+Agents that use the public
+[agent harness](https://github.com/runeditrun/agent-harness) have this as one
+command, `skills/compare-replies/replay.py`.
 
 A proposal has no route to a customer. It creates no draft, message, job or
 notification, and leaves the ticket and its queue as they were. Current ticket

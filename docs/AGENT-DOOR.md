@@ -669,7 +669,10 @@ repair reporting.
 
 For 0.4.106, follow [migrations 371 and 372 and retained-store undo](email.md#upgrade-and-retained-store-undo-for-migrations-371-and-372).
 The steps below cover the earlier 0.4.104 to 0.4.105 transition and the SQL
-for retiring pending reports before an undo.
+for retiring pending reports before an undo. Run that SQL before returning from
+0.4.112 to 0.4.111 too. 0.4.111 sends no counts: a count still waiting is retired
+there, not sent, and turns that arrive while it serves are never counted. Counts the
+Business has already received stay. After upgrading again, only new turns count.
 
 Pause writers, schedules, consumers and delivery. Drain in-flight work.
 Record the serving build and bindings and back up D1, R2 and Durable Objects
@@ -743,6 +746,23 @@ addition to standard; saving an internal draft is a standard internal write.
 | `happytohelp.settings.read` | Read | standard, sensitive | Current staff membership in the installation's linked project |
 | `happytohelp.drafts.read` | Read | standard, sensitive | Current reply permission, available conversation and sponsor's own composer slot |
 | `happytohelp.conversations.draft` | Internal write | standard | Current reply permission, native conversation revision and own draft version |
+
+Text that quotes a published help article is stored as a reference to it. Agent
+reads and resources show the words, under the sponsoring person's own article
+access, as the dashboard does. A quote that person may not read is shown as
+`[Knowledge unavailable]`. The queue's `excerpt` follows the same rule.
+
+`happytohelp.integrations.read` takes no input and tells the agent where customers
+reach the workspace. `email.inbound_address` is the address they write to;
+`email.is_enabled` is the owner's switch; `email.receiving` says whether mail to
+that address can arrive (`ready`) and why not (`reason`: `no_address`, `no_token`,
+`workers_dev`, `no_mx`, `dns_unknown`, `managed_pending`, `managed_failed` or
+`local`). `email.from_address` and `email.from_name` are the sender.
+`email.sending` is `remote`, `local` for development, or `unavailable` when no
+provider is set up. `links.help_center` and `links.contact_form` are the public
+pages. `business_reporting` says whether counts reach the Business
+([Reporting controls](#reporting-controls-and-recovery)). It returns no credential and
+is not evidence that a message was delivered.
 
 Settings reads cover the installation's one linked project. `project_id` is optional.
 When given it must be that project, which is the `project_id` on any ticket from
@@ -822,7 +842,8 @@ optional `category_ids` from the workspace's collections, plus an
 `idempotency_key`. It always creates a new article with status `draft`; it has no
 status argument and does not edit or publish an existing article. The draft is not
 on the public help center. People review it under **Knowledge**, and the agent can
-read it with `happytohelp.articles.read`. Publishing remains a separate
+read it with `happytohelp.articles.read`, whose `public_url` is the link to give a
+customer once anyone can open the article, and null until then. Publishing remains a separate
 `happytohelp.articles.publish` call under its own scope and policy, or a person's
 action in the dashboard.
 

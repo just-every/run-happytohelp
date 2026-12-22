@@ -60,9 +60,37 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  const create=async(label)=>{const contact=(await native(P+'/contacts',{body:{name:'Synthetic '+label,email:'synthetic-'+label+'@example.test'}})).data;const ticket=await native('/api/conversations',{body:{projectId:owner.projectId,contactId:contact.id}});return {contact,ticket}}
  await agentStepsJourney({app,call,rpc,context,owner,memberCall,create})
  await queueStepsJourney({app,native,call,rpc,context,owner})
+ // An answer that quotes the help center is stored as a reference to the article. The agent reads the words the
+ // customer was sent, and the link and address it can give a customer, with no project id to find first.
+ const words='You can return an unused synthetic lamp within thirty days of delivery if it is still in its original box.'
+ const guide=await call('happytohelp.articles.draft',{title:'Synthetic returns',content:words,idempotency_key:randomUUID()})
+ const readGuide=async()=>(await call('happytohelp.articles.read',{id:guide.result.article.id})).result.article
+ assert.equal((await readGuide()).public_url,null,'a draft has no link to give a customer')
+ const K=`/api/knowledge/${owner.projectId}/articles`,draftRow=(await native(K)).find(row=>row.id===guide.result.article.id)
+ await native(K,{body:{...draftRow,categories:undefined,categoryId:undefined,status:'published'}})
+ const link=(await readGuide()).public_url
+ assert.ok(link.endsWith(`/help/${owner.projectId}/${draftRow.slug}`),link)
+ await app.call(new URL(link).pathname,{status:200,headers:{'x-test-door':'public'}})
+ const quoted=await create('quoted-answer'),answer='Hello. '+words+' Reply here to start.'
+ await native('/api/conversations/'+quoted.ticket.id+'/messages',{body:{expectedRevision:quoted.ticket.revision,localId:randomUUID(),content:answer}})
+ assert.match((await app.first('SELECT content FROM messages WHERE conversation_id=? ORDER BY revision DESC LIMIT 1',quoted.ticket.id)).content,/⟦k:/,'the native store keeps a reference')
+ const readBack=await call('happytohelp.conversations.read',{id:quoted.ticket.id})
+ assert.equal(readBack.result.messages.at(-1).content,answer);assert.ok(!JSON.stringify(readBack).includes('⟦k:'))
+ const resource=await rpc('resources/read',{uri:`happytohelp://projects/${owner.projectId}/conversations/${quoted.ticket.id}`})
+ assert.ok(JSON.stringify(resource.data).includes(words));assert.ok(!JSON.stringify(resource.data).includes('⟦k:'))
+ assert.equal((await call(newNames[2],{})).result.settings.id,owner.projectId)
+ const {email,links}=(await call('happytohelp.integrations.read',{})).result,mailSettings=(await native(P+'/email-settings')).data
+ assert.equal(email.inbound_address,mailSettings.inbound_address??null);assert.equal(typeof email.receiving.ready,'boolean')
+ assert.ok(links.contact_form.endsWith(`/help/${owner.projectId}/requests`))
  const widget=await native(P+'/widget-settings')
  const visitor=await app.ok('/api/identity/widget/session',{body:{widgetKey:widget.widgetKey,identifier:'synthetic-happytohelp-settings-visitor',name:'Synthetic visitor'}})
  assert.equal((await app.call(P+'/settings',{token:visitor.token})).status,403)
+ // A customer quotes the article across the queue's cut: the excerpt shows its words, never a piece of the reference.
+ const quoter=await app.ok('/api/identity/widget/session',{body:{widgetKey:widget.widgetKey,identifier:'synthetic-quoting-customer',name:'Synthetic quoter'}})
+ const asked=await app.ok('/api/conversations',{token:quoter.token,body:{projectId:owner.projectId}}),question='I read your page and have a question about it. '.repeat(4)+words
+ await app.ok('/api/conversations/'+asked.id+'/messages',{token:quoter.token,body:{localId:randomUUID(),expectedRevision:asked.revision,content:question}})
+ assert.match((await app.first("SELECT content FROM messages WHERE conversation_id=? AND actor_role='contact'",asked.id)).content,/⟦k:/)
+ assert.equal((await call('happytohelp.conversations.list',{})).result.conversations.find(row=>row.id===asked.id).excerpt,question.slice(0,199)+'…')
  assert.equal((await rpc('tools/list',{},visitor.token)).status,401)
  const foreignContact=(await app.ok(`/api/management/projects/${other.projectId}/contacts`,{token:other.tokens.owner,body:{name:'Synthetic foreign draft customer'}})).data
  const foreignTicket=await app.ok('/api/conversations',{token:other.tokens.owner,body:{projectId:other.projectId,contactId:foreignContact.id}})

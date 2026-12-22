@@ -34,7 +34,7 @@ export async function agentStepsJourney({app,call,rpc,context,owner,memberCall,c
 
  // Several customers report one fault: the agent groups their tickets, and a later session finds exactly those.
  const link='happytohelp.conversations.link',list='happytohelp.conversations.list'
- const [tracking,second,third,unrelated]=await Promise.all(['one','two','three','other'].map(async name=>(await create('outage-'+name)).ticket.id))
+ const made=await Promise.all(['one','two','three','other'].map(name=>create('outage-'+name))),[tracking,second,third,unrelated]=made.map(({ticket})=>ticket.id)
  const listed=async(args={})=>(await call(list,args)).result.conversations
  const row=async id=>(await listed()).find(r=>r.id===id)
  const put=async(id,problem_id,extra={})=>call(link,{id,version:(await row(id)).ticket_version,problem_id,idempotency_key:randomUUID(),...extra})
@@ -44,6 +44,12 @@ export async function agentStepsJourney({app,call,rpc,context,owner,memberCall,c
  const links=[]
  for(const id of [tracking,second,third]){const done=await put(id,tracking);assert.equal(done.outcome,'done',JSON.stringify(done));links.push(done.result.operation)}
  assert.deepEqual(await group(),[tracking,second,third].sort())
+ // Every filter narrows the same page, and a cursor belongs to all of them.
+ const {id:requester_id,email}=made[1].contact
+ assert.deepEqual(await group({requester_id,email,q:''}),[second]);assert.deepEqual(await group({requester_id,email:made[2].contact.email}),[])
+ const {next_cursor:cursor}=(await call(list,{problem_id:tracking,limit:1})).result
+ assert.equal((await call(list,{problem_id:tracking,limit:1,cursor})).outcome,'done')
+ for(const other of [{limit:1},{problem_id:tracking,limit:1,email},{problem_id:tracking,limit:1,requester_id}])assert.equal((await call(list,{...other,cursor})).code,'queue_restart_required')
  assert.deepEqual([(await row(tracking)).problem_id,(await row(third)).problem_id,(await row(unrelated)).problem_id],[tracking,tracking,null])
  for(const operation of links)assert.deepEqual(await app.first('SELECT agent_id,sponsor_id,tool FROM h2h_agent_operations WHERE id=?',operation),{agent_id:context.agentId,sponsor_id:owner.userId,tool:link})
  const history=(await call('happytohelp.conversations.read',{id:second,include_history:true})).result.ticket.history[0]

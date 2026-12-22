@@ -21,7 +21,10 @@ import {getContextPacket} from '../../modules/customer-context/service'
 import {redactRepositoryContent} from '../../modules/integrations/repository'
 import {installerPersonGuard} from './installer-owner'
 import {isInstallerGrant} from './installer'
-import {nativeProjectPerson} from './people.ts'
+import {linkedProject,nativeProjectPerson} from './people.ts'
+import {renderKnowledgeFields} from '../../modules/knowledge/reference-store'
+import {anonymousReaders,articleVisible,memberReaders} from '../../modules/knowledge/door'
+import {articleCanonicalUrl,safePublicUrl} from '../../modules/knowledge/public-sources'
 import {selectedTarget} from './local-credentials.ts'
 import type {Permission} from '../../modules/access/catalogue'
 export type Who=Pick<Principal,'person'|'clientId'>&Pick<ToolContext,'ownerSponsorGuard'>&{scopes:readonly string[]}
@@ -42,6 +45,14 @@ export function redacted<T>(input:T):T{
  if(Array.isArray(input))return input.map(redacted) as T
  if(input&&typeof input==='object')return Object.fromEntries(Object.entries(input).filter(([key])=>!/(?:token|secret|password|authorization|object_key|key_hash|session)/i.test(key)).map(([key,value])=>[key,redacted(value)])) as T
  return input
+}
+/** Text that quotes a help article is stored as a reference to it. Show the words, under the
+ * sponsor's own article access, as the dashboard does; the raw reference tells an agent nothing. */
+export async function readable<T>(env:Env,who:Who,record:T):Promise<T>{
+ if(!JSON.stringify(record)?.includes('⟦k:'))return record
+ const project=await linkedProject(env)
+ if(!project)throw new ToolRefusal('not_found')
+ return redacted(await renderKnowledgeFields(env,project.project_id,record,memberReaders(who.person.id)))
 }
 export const protectedText=(text:string)=>/\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/.test(text)
 export function readClasses(record:unknown):ClassAndFacts[]{
@@ -82,9 +93,11 @@ export async function articleRead(env:Env,who:Who,id:string){
  await selectedTarget(env,who,'articles',id)
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(access?.knowledgeArticleIds!==null&&!access?.knowledgeArticleIds.includes(id))throw new ToolRefusal('not_found')
- const article=await env.DB.prepare('SELECT id,title,slug,content,summary,status,source_revision,source_incarnation,publication_version,updated_at FROM knowledge_articles WHERE project_id=? AND id=?').bind(actor.projectId,id).first()
+ const article=await env.DB.prepare('SELECT id,title,slug,content,summary,status,source_revision,source_incarnation,publication_version,updated_at FROM knowledge_articles WHERE project_id=? AND id=?').bind(actor.projectId,id).first<{slug:string}>()
  if(!article)throw new ToolRefusal('not_found')
- return redacted(article)
+ // Only an article anyone can open has a link worth giving a customer.
+ const open=safePublicUrl(env.APP_ORIGIN)&&await articleVisible(env,actor.projectId,id,anonymousReaders)
+ return redacted({...article,public_url:open?articleCanonicalUrl(env,actor.projectId,article.slug):null})
 }
 export async function contextRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who),conversation=await conversationRead(env,who,id)

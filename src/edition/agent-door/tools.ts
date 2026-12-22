@@ -11,13 +11,13 @@ import {withConversationEffects} from './conversation-effects'
 import type {Env} from '../../platform/env'
 import {HTTPException} from 'hono/http-exception'
 import {ToolRefusal,type ToolDefinition,type ToolContext,type JsonSchemaObject} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import {actorFor,articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,redacted} from './read.ts'
+import {actorFor,articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,readable,redacted} from './read.ts'
 import {readConversationReport} from '../../modules/reports/read'
 import {addDays,reportRange} from '../../modules/reports/calendar'
 import {mutateTicket} from '../../modules/tickets/mutate'
 import {createNote} from '../../modules/collaboration/notes'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
-import {savedReplies,savedReply,projectSettings,ownDraft,staffProject} from './support-reads'
+import {savedReplies,savedReply,projectSettings,customerChannels,ownDraft,staffProject} from './support-reads'
 import {saveReplyDraft} from '../../modules/conversations/drafts'
 import {contactWritable} from '../../platform/contact-state'
 import {setTicketProblem} from './problem-link'
@@ -43,7 +43,9 @@ const readOutputs:Record<string,Record<string,unknown>>={
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},
- 'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:record},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:{...array,maxItems:pageSize},next_cursor:nextCursor},'teammates.list':{teammates:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:record,business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
+ 'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:{...record,description:'public_url is the link to give a customer; null while the article is a draft or limited to some readers.'}},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:record},'people.read':{people:{...array,maxItems:pageSize},next_cursor:nextCursor},'teammates.list':{teammates:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{email:{...record,description:'inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up.'},
+  links:{...record,description:'Public help center and contact form. Null when the installation has no public address.'},
+  business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
@@ -55,7 +57,8 @@ function askedRange({start,end}:{start:string;end?:string},timezone:string){
  }
 }
 export function happyTools(env:Env):ToolDefinition[]{
- const read=(name:string,title:string,clauses:string[],input:JsonSchemaObject,run:(args:any,ctx:ToolContext)=>Promise<any>,hint=''):ToolDefinition=>{
+ const read=(name:string,title:string,clauses:string[],input:JsonSchemaObject,native:(args:any,ctx:ToolContext)=>Promise<any>,hint=''):ToolDefinition=>{
+  const run=async(args:any,ctx:ToolContext)=>readable(env,ctx,await native(args,ctx))
   const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
   return withSupportReadEffects(env,{
   name:'happytohelp.'+name,title,description:title+'. '+hint+'Reads current native project authority and redacted records.',scope:'happytohelp.'+name,readOnly:true,inputSchema:input,outputSchema:output(readOutputs[name]),classes:['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?['standard','sensitive']:['standard'],clauses,untrusted:true,
@@ -112,7 +115,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('teammates.list','List the teammates a ticket can be assigned to',['IDENTITY-001','ACCESS-001'],schema({id:{...string,description:'A ticket. Only teammates it can be assigned to now, given its group and their access.'},cursor:pageCursor},[]),(a,c)=>teammates(env,c,a),'Gives each id and name. Pass the id as user_id to happytohelp.conversations.assign. '),
   read('workflows.read','Read current routing rules',['AUTOMATION-001','AUTOMATION-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return redacted({workflows:(await env.DB.prepare('SELECT id,name,state,updated_at FROM workflow_rules WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results})}),
   read('ai.read','Read configured support assistants',['AI-001','AGENT-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {assistants:(await env.DB.prepare('SELECT id,name,model,is_enabled FROM ai_profiles WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results}}),
-  read('integrations.read','Read connection readiness without credentials, and whether ticket and reply counts reach the Business',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {email:(await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(actor.projectId).first())??{is_enabled:0},business_reporting:await turnReporting(env)}}),
+  read('integrations.read','Read the address customers write to, mail readiness, public help links and whether ticket and reply counts reach the Business, without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>({...await customerChannels(env,ctx),business_reporting:await turnReporting(env)})),
  ]
  const mutation=(name:string,title:string,clauses:string[],input:JsonSchemaObject,permission:'conversations.manage'|'conversations.notes'|'conversations.reply',effect:(args:any,ctx:ToolContext,actor:any,authority:any)=>Promise<any>,hint=''):ToolDefinition=>{
   const run=async(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:Awaited<ReturnType<typeof agentAuthority>>)=>void)=>{

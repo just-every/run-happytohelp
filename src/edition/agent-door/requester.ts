@@ -1,5 +1,6 @@
 import {contactWritableSql} from '../../platform/contact-state'
-import {protectedText,redacted} from './read'
+import type {Env} from '../../platform/env'
+import {protectedText,readable,redacted,type Who} from './read'
 
 type Caller={clientId?:string|null;scopes:readonly string[]}
 
@@ -18,12 +19,13 @@ export const latestCustomerSql=`(SELECT CASE WHEN m.erased_at IS NULL THEN json_
  WHERE m.project_id=c.project_id AND m.conversation_id=c.id AND m.actor_role='contact' ORDER BY m.revision DESC LIMIT 1)`
 
 const excerptLength=200
-/** Redact and check the whole message before cutting it, so a cut never hides what
- * a full read would hold back or classify. */
-export function excerptOf(json:string|null){
+/** Turn quoted articles into the words this sponsor may read, then redact and check the
+ * whole message, and only then cut it. A cut never leaves part of a reference, or hides
+ * what a full read would hold back or classify. */
+export async function excerptOf(env:Env,who:Who,json:string|null){
  const message=json?JSON.parse(json) as {id:string;content:string|null}:null
  if(!message)return {excerpt:null,excerpt_message_id:null}
- const text=redacted(message.content??''),line=text.replace(/\s+/g,' ').trim(),characters=[...line]
+ const text=redacted((await readable(env,who,{content:message.content??''})).content),line=text.replace(/\s+/g,' ').trim(),characters=[...line]
  return {excerpt_message_id:message.id,excerpt:!line||protectedText(text)||protectedText(line)?null
   :characters.length>excerptLength?characters.slice(0,excerptLength-1).join('').trimEnd()+'…':line}
 }

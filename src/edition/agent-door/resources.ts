@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import type {ResourceDefinition} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import {articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,type Who} from './read.ts'
+import {articleRead,contextRead,conversationRead,jobRead,operationRead,readClasses,readable,type Who} from './read.ts'
 import {draftWorkResource} from './draft-work'
 import {specialistResourceDefinition} from './specialist'
 import {linkedProject} from './people.ts'
@@ -12,7 +12,7 @@ export function happyResources(env:Env):ResourceDefinition[]{
    try{
     const parsed=new URL(uri),parts=parsed.pathname.split('/').filter(Boolean).map(decodeURIComponent),project=await linkedProject(env)
     if(parsed.protocol!=='happytohelp:'||parsed.hostname!=='projects'||!project||parts[0]!==project.project_id||!ctx.scopes.includes('happytohelp.'+scope))return null
-    return {json:await read(ctx,parts[2]),untrusted:true}
+    return {json:await readable(env,ctx,await read(ctx,parts[2])),untrusted:true}
    }catch{return null}
   },
  })

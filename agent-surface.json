@@ -265,7 +265,8 @@
         "type": "object",
         "properties": {
           "article": {
-            "type": "object"
+            "type": "object",
+            "description": "public_url is the link to give a customer; null while the article is a draft or limited to some readers."
           }
         },
         "required": [
@@ -519,6 +520,64 @@
       }
     },
     {
+      "name": "happytohelp.conversations.link",
+      "scope": "happytohelp.conversations.link",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-003"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "problem_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket own id to start tracking a problem on it, the tracking ticket id to link this ticket to that problem, or null to undo either. A linked ticket must be unlinked before it moves. Internal: customers are not told and no status changes. List the group with problem_id on happytohelp.conversations.list."
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "problem_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "object"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "ticket",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.conversations.list",
       "scope": "happytohelp.conversations.list",
       "readOnly": true,
@@ -560,6 +619,12 @@
               "requester_changed"
             ],
             "description": "requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about reading or whether the customer still needs an answer. Read each reply exactly for its email_status.requester_copy. Combine with needs_reply to require both."
+          },
+          "problem_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Only the tickets of this problem, in any status: the tracking ticket itself and every ticket linked to it with happytohelp.conversations.link. not_a_problem when that ticket tracks no problem."
           },
           "limit": {
             "type": "integer",
@@ -686,6 +751,13 @@
                   ],
                   "description": "The message the excerpt comes from."
                 },
+                "problem_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The ticket tracking the problem this ticket belongs to: its own id on the tracking ticket. Null when it belongs to none."
+                },
                 "needs_reply_message_id": {
                   "type": [
                     "string",
@@ -715,6 +787,13 @@
                     "null"
                   ],
                   "description": "Latest customer turn in complete history, Unix milliseconds."
+                },
+                "latest_reply_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Latest public staff or agent reply in complete history, Unix milliseconds. Null if there is none or the history is unknown. Not proof of delivery."
                 },
                 "continuous_wait_since": {
                   "type": [
@@ -2037,7 +2116,12 @@
         "type": "object",
         "properties": {
           "email": {
-            "type": "object"
+            "type": "object",
+            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up."
+          },
+          "links": {
+            "type": "object",
+            "description": "Public help center and contact form. Null when the installation has no public address."
           },
           "business_reporting": {
             "type": "object",
@@ -2046,6 +2130,7 @@
         },
         "required": [
           "email",
+          "links",
           "business_reporting"
         ],
         "additionalProperties": false
@@ -3453,6 +3538,39 @@
           "pointer": "/ticket/ticket_version"
         },
         "status_id": "pending"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
+        }
+      }
+    },
+    {
+      "id": "link",
+      "tool": "happytohelp.conversations.link",
+      "args": {
+        "id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
+        },
+        "version": {
+          "$from": "status",
+          "pointer": "/ticket/ticket_version"
+        },
+        "problem_id": {
+          "$from": "tickets",
+          "pointer": "/conversations/0/id"
+        }
       },
       "expect": [
         {

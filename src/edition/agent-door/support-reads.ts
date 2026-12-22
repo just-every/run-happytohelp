@@ -1,4 +1,7 @@
 import {HTTPException} from 'hono/http-exception'
+import {receivingState} from '../../modules/integrations/inbound-capability'
+import {emailMode} from '../../modules/integrations/email-provider'
+import {safePublicUrl} from '../../modules/knowledge/public-sources'
 import type {Env} from '../../platform/env'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {listMacros,readMacro,macroData} from '../../modules/macros/store'
@@ -44,4 +47,16 @@ export async function projectSettings(env:Env,ctx:ToolContext,projectId?:string)
   settings.availability_schedule=safe
  }
  return redacted({settings})
+}
+/** Where customers reach this workspace, and whether mail to and from it can work. */
+export async function customerChannels(env:Env,ctx:ToolContext){
+ const actor=await staffProject(env,ctx)
+ const row=await env.DB.prepare('SELECT is_enabled,inbound_address,from_address,from_name FROM email_settings WHERE project_id=?').bind(actor.projectId)
+  .first<{is_enabled:number;inbound_address:string|null;from_address:string|null;from_name:string|null}>()
+ const {address,...receiving}=await receivingState(env,row?.inbound_address)
+ const origin=safePublicUrl(env.APP_ORIGIN),help=origin&&new URL('/help/'+encodeURIComponent(actor.projectId),origin).href
+ return redacted({
+  email:{is_enabled:row?.is_enabled??0,inbound_address:address,receiving,from_address:row?.from_address||null,from_name:row?.from_name||null,sending:emailMode(env)},
+  links:{help_center:help||null,contact_form:help?help+'/requests':null},
+ })
 }

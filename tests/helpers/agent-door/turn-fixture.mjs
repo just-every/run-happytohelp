@@ -9,7 +9,10 @@ const issuer='https://platform.example.test',to='inbox@example.test'
 const version='2026-07-28'
 export async function installation(flow,migrate=true){
  const wire=[],ledger=new Map(),answers=[],gateway=randomUUID(),credential=randomBytes(32).toString('base64url')
+ // integrations.read also looks up the receiving address's mail exchanger. It is not a report.
+ const lookup=url=>new URL(url).hostname==='cloudflare-dns.com'
  const outbound=async(request,{url,body})=>{
+  if(lookup(url))return Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})
   const event=JSON.parse(body)
   wire.push({event,url,valid:url.startsWith(issuer+'/')&&request.method==='POST'
    &&request.headers.get('content-type')==='application/json'&&request.headers.get('authorization')==='Bearer '+credential})
@@ -54,7 +57,7 @@ export async function installation(flow,migrate=true){
   await flow({...f,wire,ledger,answers,config,mail,rpc,callTool,state,messages,visitor,submit,p,desk:'/api/dashboard/projects/'+p+'/conversations/',manage:'/api/management/projects/'+p})
  }finally{
   await app.close()
-  assert.equal(wire.length,app.requests.length)
+  assert.equal(wire.length,app.requests.filter(({url})=>!lookup(url)).length)
   for(const {event,valid} of wire){
    assert.ok(valid)
    assert.deepEqual(Object.keys(event).sort(),['idempotency_key','type'])

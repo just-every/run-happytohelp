@@ -1,10 +1,11 @@
-import test from 'node:test'
 import assert from 'node:assert/strict'
-import {followInstallation} from '../move-in/follow-installation.mjs'
+import {followInstallation} from './follow-installation.mjs'
 
 const quietBindings={EMAIL_PROVIDER:'sendgrid',EMAIL_API_KEY:'synthetic-mail-key',EMAIL_FROM:'help@support.example.test',OPENAI_API_KEY:'synthetic-model-key'}
 
-test('while a business still answers in Zendesk its agent sees who waits there today, never somebody answered, finished or years old, and nothing is sent',{timeout:300_000},async()=>{
+/** While a business still answers in Zendesk its agent sees who waits there today, never somebody answered,
+ * finished or years old, and nothing is sent. */
+export async function zendeskFollowJourney(){
  const f=await followInstallation({bindings:quietBindings}),{desk,app,call}=f
  try{
   const ann=desk.customer('Ann Synthetic'),bob=desk.customer('Bob Synthetic'),cat=desk.customer('Cat Synthetic'),dan=desk.customer('Dan Synthetic'),owner=desk.agent('Desk Owner')
@@ -51,4 +52,4 @@ test('while a business still answers in Zendesk its agent sees who waits there t
   for(const after of [0,120_000,3_600_000,86_400_000]){await app.scheduled(undefined,{after});await f.settle()}
   assert.deepEqual(f.left().map(({url})=>url),[],'nothing left for a customer, the owner or a model')
  }finally{await app.close()}
-})
+}

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import test from 'node:test'
-import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
+import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const reply='happytohelp.conversations.reply',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
-test('a reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else',async t=>{
+/** A reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else. */
+export async function askOwnerJourney(t){
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
   outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f
@@ -112,4 +112,4 @@ test('a reply marked with ask_owner waits for a yes of its own, and that yes all
   assert.equal(await mailed(words),1)
   assert.deepEqual(await standing(),[])
  }
-})
+}

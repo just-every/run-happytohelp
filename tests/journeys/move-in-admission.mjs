@@ -49,9 +49,11 @@ await test('move in through several packed files, discard an unwanted review wit
  const {packedMoveAndDiscardJourney}=await import('../move-in/discard-review.mjs')
  const {agentFilesJourney}=await import('../move-in/agent-files-journey.mjs')
  const {uploadFollowJourney}=await import('../move-in/upload-follow-journey.mjs')
+ const {zendeskFollowJourney}=await import('../move-in/follow-journey.mjs')
  await packedMoveAndDiscardJourney()
  await agentFilesJourney()
  await uploadFollowJourney()
+ await zendeskFollowJourney()
 })
 
 await test('pack complete Zendesk API pages in source thread order and refuse missing or repeated list pages',async()=>{

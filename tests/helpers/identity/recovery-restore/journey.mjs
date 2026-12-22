@@ -10,6 +10,12 @@ import {command,run,stopCheckpointedServer} from '../../rer-command.mjs'
 import {recoveryStorage} from './storage.mjs'
 import {totp} from '../two-factor.mjs'
 const rootPath='/api/identity/owner-recovery'
+// `rer dev` runs the project's minute Cron just after each full minute, and its due work opens Durable Objects of its
+// own. Begin a stop well clear of both edges, so that no new storage can appear while the server shuts down.
+async function betweenCronRuns(){
+ const second=Date.now()/1000%60
+ if(second<10||second>=35)await new Promise(done=>setTimeout(done,(70-second)%60*1000))
+}
 export async function recoveryRestoreJourney(){
  // Local storage inspection must never fetch edge metadata from a provider.
  const priorCfFetch=process.env.CLOUDFLARE_CF_FETCH_ENABLED
@@ -22,7 +28,7 @@ export async function recoveryRestoreJourney(){
  const start=async()=>{serverReady=false;server=command(checkout,['dev']);await server.waitFor(event=>event.event==='ready',240000);serverReady=true}
  const stop=async()=>{
   if(!server)return
-  try{if(serverReady)await stopCheckpointedServer(checkout,server)}
+  try{if(serverReady){await betweenCronRuns();await stopCheckpointedServer(checkout,server)}}
   finally{await server.stop();server=undefined;serverReady=false}
  }
  try{

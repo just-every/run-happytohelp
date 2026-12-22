@@ -32,10 +32,20 @@ export async function api001Outcomes(){
   const cursor=(await h.call('/api/v1/contacts?limit=1',{token})).next_cursor
   for(const path of ['/articles?cursor=','/contacts?email=other@example.test&cursor='])assert.equal((await h.raw('/api/v1'+path+encodeURIComponent(cursor),{token})).status,400)
   assert.equal((await h.call('/api/v1/contacts?email=connector@example.test',{token})).data[0].id,contact.id)
+  // The address filter is exact. A filter a list does not have is refused, never answered with everybody.
+  assert.deepEqual((await h.call('/api/v1/contacts?email=%20Connector@Example.test',{token})).data.map(row=>row.id),[contact.id])
+  assert.deepEqual((await h.call('/api/v1/contacts?email=connector@example',{token})).data,[])
+  assert.equal((await h.raw('/api/v1/contacts?email=',{token})).status,400)
+  for(const [path,filter] of [['/contacts?search=connector@example.test','email'],['/contacts?e-mail=connector@example.test&limit=1','email'],['/articles?q=answer','contact_id'],['/conversations?statuss=open','status'],['/ticket-groups?name=Billing',null]]){
+   const refused=await h.raw('/api/v1'+path,{token}),{error}=await refused.json()
+   assert.equal(refused.status,400,path);assert.equal(error.code,'invalid_request')
+   if(filter)assert.ok(error.available_filters.includes(filter)&&error.message.includes(filter),path);else assert.deepEqual(error.available_filters,[])
+  }
   await h.contact('api001-ticket');const ticket=(await h.conversation('api001-ticket')).conversation
   const id=ticket?.id??(await h.db.prepare("SELECT id FROM conversations WHERE contact_id='api001-ticket'").first()).id
   const future=await h.call('/api/v1/conversations?updated_since=2999-01-01T00:00:00Z',{token});assert.deepEqual(future.data,[])
   assert.deepEqual((await h.call('/api/v1/conversations?tag=absent',{token})).data,[])
+  assert.equal((await h.raw('/api/v1/conversations/'+id+'/messages?after=1',{token})).status,400)
   const tagged=await h.call('/api/dashboard/projects/p/conversations/'+id+'/tags',body({name:'API001 tag'}))
   const timestamp=(await h.db.prepare('SELECT updated_at FROM conversations WHERE id=?').bind(id).first()).updated_at
   assert.deepEqual((await h.call('/api/v1/conversations?tag='+encodeURIComponent(tagged.data.id)+'&updated_since='+encodeURIComponent(new Date(timestamp).toISOString()),{token})).data.map(r=>r.id),[id])

@@ -246,7 +246,7 @@ export async function agentDoorJourney(){
   // Each customer send was counted by its words where it was approved; nothing but mail reaches a mutating provider edge.
   const mutating=app.requests.filter(request=>!['GET','HEAD'].includes(request.method)).map(request=>request.url)
   assert.ok(mutating.length&&mutating.every(url=>url==='https://api.resend.com/emails'),'only mail reaches a mutating provider edge: '+JSON.stringify(mutating))
-  await externalSafetyJourney({app,native,owner,rpc,call,adopt})
+  await externalSafetyJourney({app,native,owner,context,rpc,call,adopt})
   await doorCustody({app,owner,project,native,person,context,call,rpc,adopt,settings,conversation})
   // The seed's real pre-authentication router exposes only signed, bounded pulls.
   const claims={v:1,iss:issuer,aud:origin,sub:installationId,business:context.business,after:0,limit:200,iat:seconds(),exp:seconds()+60,jti:randomUUID()}

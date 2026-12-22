@@ -34,13 +34,14 @@ import {targetId as string} from './input'
 import {turnReporting} from '../../modules/integrations/turn-authority'
 import {teammates} from './teammates'
 import {blockRequester,spamStatus} from '../../modules/tickets/spam'
+import {requesterProof,withRequesterProof} from './requester-proof'
 const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
 const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
  'conversations.list':listOutput,
- 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. history comes with include_history, otherwise history_count.',properties:{requester}},
+ 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{requester}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},
@@ -49,6 +50,8 @@ const readOutputs:Record<string,Record<string,unknown>>={
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
+// Returned only to a grant that may read customer identities.
+const optionalOutputs:Record<string,Record<string,unknown>>={'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
 /** One day when `end` is omitted. The native range refusal is an answer, not a failure. */
 function askedRange({start,end}:{start:string;end?:string},timezone:string){
@@ -62,7 +65,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   const run=async(args:any,ctx:ToolContext)=>readable(env,ctx,await native(args,ctx))
   const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
   return withSupportReadEffects(env,{
-  name:'happytohelp.'+name,title,description:title+'. '+hint+'Reads current native project authority and redacted records.',scope:'happytohelp.'+name,readOnly:true,inputSchema:input,outputSchema:output(readOutputs[name]),classes:['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?['standard','sensitive']:['standard'],clauses,untrusted:true,
+  name:'happytohelp.'+name,title,description:title+'. '+hint+'Reads current native project authority and redacted records.',scope:'happytohelp.'+name,readOnly:true,inputSchema:input,outputSchema:{...output(readOutputs[name]),properties:{...readOutputs[name],...optionalOutputs[name]} as any},classes:['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?['standard','sensitive']:['standard'],clauses,untrusted:true,
   async classify(args,ctx){const record=await run(args,ctx);prepared.set(args,{person:ctx.person.id,record});return ['conversations.list','conversations.read','context.read','articles.list','articles.read','reports.read','saved_replies.list','saved_replies.read','settings.read','drafts.read'].includes(name)?readClasses(record):[{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){
    if(name==='context.read'){const {ticket}=await conversationRead(env,ctx,String(args.id));return {kind:'conversation',id:ticket.id}}
@@ -83,11 +86,11 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    if(a.stopped_message_id!==undefined){
     if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw new ToolRefusal('invalid_arguments')
-    return stoppedReplyRead(env,c,a.id,a.stopped_message_id)
+    return withRequesterProof(env,c,a.id,await stoppedReplyRead(env,c,a.id,a.stopped_message_id))
    }
-   if(a.needs_reply_message_id!==undefined)return waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q)
+   if(a.needs_reply_message_id!==undefined)return withRequesterProof(env,c,a.id,await waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q))
    if(a.q!==undefined)throw new ToolRefusal('invalid_arguments')
-   return conversationRead(env,c,a.id,{history:a.include_history===true})
+   return withRequesterProof(env,c,a.id,await conversationRead(env,c,a.id,{history:a.include_history===true}))
   },'Pass include_history for the ticket\'s change history. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
@@ -95,7 +98,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   ...(['automatic','workflow','survey'] as const).flatMap(family=>[noticeWrite(env,'hold',family),noticeWrite(env,'restore',family)]),
   read('settings.read','Read nonsecret native workspace Settings',['IDENTITY-001'],schema({project_id:{...string,description:'Optional. The linked workspace, as project_id on a ticket from happytohelp.conversations.read. Any other is not_found.'}},[]),(a,c)=>projectSettings(env,c,a.project_id)),
   read('drafts.read','Read your native reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:string}),(a,c)=>ownDraft(env,c,a.id)),
-  read('context.read','Read permitted customer context',['CONTEXT-001','IDENTITY-001'],schema({id:string}),async(a,c)=>({context:await contextRead(env,c,a.id)})),
+  read('context.read','Read permitted customer context',['CONTEXT-001','IDENTITY-001'],schema({id:string}),async(a,c)=>({context:await contextRead(env,c,a.id),...await requesterProof(env,c,a.id)})),
   read('articles.list','Find permitted knowledge articles by title',['KNOWLEDGE-001','ACCESS-001'],schema(articleListInput,[]),(a,ctx)=>articleList(env,ctx,a)),
   read('articles.read','Read selected knowledge',['KNOWLEDGE-001','ACCESS-001'],schema({id:string}),async(a,c)=>({article:await articleRead(env,c,a.id)})),
   read('jobs.read','Read connector work without asserting recovery',['DELEGATION-001','PUSH-001'],schema({id:string}),async(a,c)=>({job:await jobRead(env,c,a.id)})),

@@ -384,6 +384,13 @@
         "properties": {
           "context": {
             "type": "object"
+          },
+          "requester": {
+            "type": "object"
+          },
+          "requester_email": {
+            "type": "object",
+            "description": "The requester’s address, whether it is verified and by what."
           }
         },
         "required": [
@@ -997,7 +1004,7 @@
         "properties": {
           "ticket": {
             "type": "object",
-            "description": "Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. history comes with include_history, otherwise history_count.",
+            "description": "Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.",
             "properties": {
               "requester": {
                 "type": [
@@ -1110,6 +1117,10 @@
             },
             "maxItems": 20,
             "uniqueItems": true
+          },
+          "follow_up": {
+            "type": "boolean",
+            "description": "Set true only for a closed ticket. The reply opens its linked follow-up ticket and is sent there."
           }
         },
         "required": [
@@ -1127,6 +1138,11 @@
             "type": "object",
             "properties": {
               "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "conversation_id": {
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200

@@ -7,7 +7,7 @@ import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {apiRequestChannel,businessReplyChannel,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
 import {typedRequesterSql} from '../../modules/integrations/inbound-authority'
-import {notificationContactsSql} from '../../modules/integrations/notification-contacts'
+import {followupContactsSql,notificationContactsSql} from '../../modules/integrations/notification-contacts'
 import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
@@ -15,6 +15,7 @@ import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
 import {channelRefusal,requireMailedRequester} from './reply-refusals'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
+import {followUpAdmission,followUpInput,opensFollowUp} from './follow-up'
 
 interface Conversation {
  id:string
@@ -33,6 +34,7 @@ interface ReplyPreparation {
  recipientIds:string[]
  subjectDigest:string
  readers:ReplyReader[]
+ followUp:boolean
 }
 
 export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
@@ -45,12 +47,12 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
 
  return {
   name:'conversations.reply',title:'Send a customer reply',
-  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key.',
+  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. For a closed ticket, follow_up opens its one linked follow-up ticket and replies there.',
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
   input:{id:targetId,content:{type:'string',maxLength:100000},revision:{type:'integer',minimum:0},
-   last_message_id:{type:['string','null'],maxLength:200},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true}},
+   last_message_id:{type:['string','null'],maxLength:200},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...followUpInput},
   required:['id','content','revision','last_message_id'],
-  output:{message:{type:'object',properties:{id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
+  output:{message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
    requester_rule:{type:'string'},accepted_copies:{type:'integer'},primary:{
     type:'object',properties:{route:{type:'string'},current_requester:{type:'boolean'},matches_preference:{type:'boolean'}},
     required:['route','current_requester'],additionalProperties:false,
@@ -65,14 +67,14 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
    if(!businessReplyChannel(conversation.channel))throw channelRefusal(conversation.channel)
    if(!content.trim()&&!media.length)throw new ToolRefusal('invalid_arguments')
    if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
-   if(conversation.status_category==='closed')throw new ToolRefusal('ticket_closed_followup_required')
+   const followUp=await opensFollowUp(env,actor,conversation,args.follow_up)
    const [contacts,sender,attachments,readerRows,typed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
-    env.DB.prepare(`${notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
+    env.DB.prepare(`${followUp?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
     env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
     env.DB.prepare(`SELECT id,filename FROM media WHERE id IN (SELECT value FROM json_each(?))
      AND conversation_id=? AND project_id=? AND uploaded_by=? AND message_id IS NULL
      AND NOT EXISTS(SELECT 1 FROM conversation_note_media WHERE media_id=media.id) ORDER BY id`).bind(JSON.stringify(media),conversation.id,actor.projectId,actor.id),
-    env.DB.prepare(replyReadersSql).bind(...replyReadersParams(conversation.id,actor.projectId)),
+    env.DB.prepare(replyReadersSql(followUp)).bind(...replyReadersParams(conversation.id,actor.projectId)),
     env.DB.prepare(`SELECT ct.id FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
      WHERE c.id=? AND c.project_id=? AND ${typedRequesterSql('ct','c.id')}`).bind(conversation.id,actor.projectId),
    ])
@@ -93,11 +95,12 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     ...mailOnly.map(({id})=>`Email recipient: ${names.get(id)} (${id})`),
    ]
    return {
-    state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,readers,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    state:{conversation,recipientDigest:await notificationRecipientDigest(conversation.channel,recipients),recipientIds,readers,followUp,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',...audience,
+     items:[fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
+      ...followUp?['Opens a new follow-up ticket. The closed ticket stays closed.']:[],...audience,
       ...(typed.results.length?['The requester’s address was typed into that tool and has not been confirmed. It may belong to somebody else.']:[]),
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
@@ -108,32 +111,32 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:conversation.revision,
     lastMessage:conversation.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
   },
-  async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,readers,subjectDigest}){
+  async execute(actor,args,authority,{conversation,recipientDigest,recipientIds,readers,followUp,subjectDigest}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
-   const audience=replyReadersGuard(readers)
+   const audience=replyReadersGuard(readers,followUp)
    const result=await sendConversationMessage(env,actor,conversation,{
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:Number(args.revision),
     expectedLastMessageId:args.last_message_id as string|null,mediaIds:args.media_ids as string[]|undefined,
-    requireAvailableRequester:true,
+    requireAvailableRequester:true,...followUpAdmission(followUp),
     [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND coalesce(requester_id,contact_id)=contact_id AND mailbox_id IS ? AND channel=? AND subject IS ?) AND ${audience.sql}`,
      args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,
       ...replyReadersParams(conversation.id,actor.projectId),audience.value]},
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
-    [messageCommit]:messageId=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',conversation.id,
+    [messageCommit]:(messageId,ticketId)=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',ticketId,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
      {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest})],
    })
    if(!result.accepted)throw new ToolRefusal(result.reason==='conversation_changed'?'revision_conflict':result.reason??'admission_denied')
-   const {id,revision}=result.message
+   const {id,revision,conversation_id}=result.message
    // Once admitted, the outbox owns recovery. A later effect failure cannot
    // turn a committed message into a refused command that invites a new send.
    let effects='processed'
    if(!result.duplicate){
     try{await applyMessageEffects(env,result.message,actor)}catch{effects='pending'}
    }
-   try{await broadcastConversationMessage(env,actor.projectId,conversation.id)}catch{effects='pending'}
+   try{await broadcastConversationMessage(env,actor.projectId,conversation_id)}catch{effects='pending'}
    const email_status=await committedReplyMailStatus(env,actor.projectId,id)
-   return {message:{id,revision,effects,email_status}}
+   return {message:{id,conversation_id,revision,effects,email_status}}
   },
  }
 }

@@ -12,7 +12,7 @@ import {currentTicketReaders,combineReaders} from '../knowledge/readers'
 import {ticketScopeSql,requireTicketScope} from '../access/ticket-scope'
 import {companyPortalReply,portalTicketScope} from '../portal/company-visibility'
 import {workflowNow,workflowEnvironment} from '../workflows/clock'
-import {followupId,createFollowupStatement,carryFollowupStatements} from '../workflows/followups'
+import {followupId,staffFollowupId,createFollowupStatement,carryFollowupStatements} from '../workflows/followups'
 import {scheduledAdmission,type ScheduledAdmission} from '../workflows/schedule-authority'
 import {assignmentHistoryStatement} from '../outcomes/assignment-history.ts'
 import {inboundAuthority,mailboxOwnerSql,type InboundAuthority} from '../integrations/inbound-authority.ts'
@@ -42,8 +42,10 @@ export const messageCommit=Symbol('messageCommit')
 export const messageCommitStatements=Symbol('messageCommitStatements')
 export const messageOutbox=Symbol('messageOutbox')
 export const messageAuthorship=Symbol('messageAuthorship')
+/** Lets a teammate's reply to a closed ticket open its one follow-up. JSON callers keep the closed refusal. */
+export const staffFollowup=Symbol('staffFollowup')
 export const sharedChannelParticipant=Symbol('sharedChannelParticipant')
-export interface MessageInput {[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
+export interface MessageInput {[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[staffFollowup]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
 export interface MessageResult {accepted:boolean;duplicate?:boolean;message?:any;reason?:string;content?:string;blockedReferences?:unknown[];followupConversationId?:string;[messageOutbox]?:number}
 export const atomicMessage=Symbol('atomicMessage')
 export interface AtomicMessageInput {
@@ -110,10 +112,12 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  }
 
  if(existing){if(existing.actor_id!==writerId||existing.intent_hash!==intentHash) return {accepted:false,reason:'local_id_conflict'};return replayAdmitted(existing)}
- const followup=scope.status_category==='closed'&&actor.role==='contact'&&!input.generationId
+ const staffOpens=input[staffFollowup]===true&&actor.role!=='contact',followup=scope.status_category==='closed'&&(actor.role==='contact'||staffOpens)&&!input.generationId
  if(scope.status_category==='closed'&&!followup)return {accepted:false,reason:'ticket_closed_followup_required'}
- const targetId=followup?await followupId(projectId,conversationId,actor.id,localId):conversationId
- if(followup){const replay=await env.DB.prepare('SELECT * FROM messages WHERE project_id=? AND conversation_id=? AND local_id=?').bind(projectId,targetId,localId).first<any>();if(replay){if(replay.actor_id!==writerId||replay.intent_hash!==intentHash)return {accepted:false,reason:'local_id_conflict'};return replayAdmitted(replay,targetId)}}
+ const targetId=followup?await (staffOpens?staffFollowupId(projectId,conversationId):followupId(projectId,conversationId,actor.id,localId)):conversationId
+ // A teammate's replay needs the same live authority as any staff replay; a customer's was admitted above.
+ const replayInFollowup=staffOpens?replayPredicate:'',replayInFollowupArgs=staffOpens?replayArgs:[]
+ if(followup){const replay=await env.DB.prepare(`SELECT * FROM messages WHERE project_id=? AND conversation_id=? AND local_id=? ${replayInFollowup}`).bind(projectId,targetId,localId,...replayInFollowupArgs).first<any>();if(replay){if(replay.actor_id!==writerId||replay.intent_hash!==intentHash)return {accepted:false,reason:'local_id_conflict'};return replayAdmitted(replay,targetId)}}
  const autoAssign=input[preserveAssignment]!==true&&actor.role!=='contact'&&!input.generationId&&!input.tokenAuthority&&!await preservesMacroAssignment(env,projectId,conversationId,scope.assigned_to)&&(!scope.group_id||!!await env.DB.prepare('SELECT 1 FROM ticket_group_members WHERE project_id=? AND group_id=? AND user_id=?').bind(projectId,scope.group_id,actor.id).first())
  const authorship=input[messageAuthorship]??await authoringSource(env,actor,conversationId,input.authoring,input.generationId)
  const issued=input.generationId?(await env.DB.prepare('SELECT source_id id,source_version sourceVersion FROM ai_generation_sources WHERE generation_id=? AND project_id=?').bind(input.generationId,projectId).all<PublicReference>()).results:[]
@@ -138,6 +142,8 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const messageId=crypto.randomUUID(),now=workflowNow(env);const predicates=[writableConversationSql('c'),'c.id=?','c.project_id=?'];const args:unknown[]=[conversationId,projectId]
  const frontier=['c.revision=?','c.contact_id=?','c.ticket_version=?',followup?"c.status_category='closed'":"c.status_category<>'closed'"]
  const frontierArgs:unknown[]=[expectedRevision,scope.contact_id,scope.ticket_version]
+ // The customer or another call may have opened a follow-up since this one was prepared.
+ if(followup&&staffOpens)frontier.push('NOT EXISTS(SELECT 1 FROM ticket_followups opened WHERE opened.project_id=c.project_id AND opened.original_id=c.id)')
  if(input.requireAvailableRequester===true)predicates.push(contactAvailableSql())
  if(autoAssign&&scope.group_id){predicates.push('EXISTS(SELECT 1 FROM ticket_group_members WHERE project_id=c.project_id AND group_id=c.group_id AND user_id=?)');args.push(actor.id)}
  if(input.resolve&&!input.generationId){frontier.push('c.resolved_at IS ?','(SELECT MAX(ordinal) FROM conversation_resolutions WHERE conversation_id=c.id) IS ?');frontierArgs.push(scope.resolved_at,scope.ordinal)}
@@ -180,11 +186,12 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const writes=['revision=revision+1','ticket_version=ticket_version+1','last_message_id=?','updated_at=?','ticket_actor_id=?','ticket_actor_type=?','ticket_source=?']
  const changes:unknown[]=[messageId,now,writerId,actor.role==='contact'?'contact':input.tokenAuthority?'api':input.generationId?'system':'user',
   email?'email':input[scheduledAdmission]?'schedule':actor.role==='contact'?'customer_reply':input.tokenAuthority?'api':input.generationId?'system':'dashboard']
+ const assignedTo=followup?null:scope.assigned_to
  const resolvedAt=actor.role!=='contact'&&input.resolve?now:null
  if(!followup&&scope.resolved_at!==resolvedAt){writes.push('resolved_at=?');changes.push(resolvedAt)}
  if(!followup&&scope.status_id!==nextStatusId){writes.push('status_id=?');changes.push(nextStatusId)}
  if(!followup&&scope.status_category!==nextCategory){writes.push('status_category=?');changes.push(nextCategory)}
- if(!followup&&autoAssign&&scope.assigned_to!==actor.id){writes.push('assigned_to=?');changes.push(actor.id)}
+ if(autoAssign&&assignedTo!==actor.id){writes.push('assigned_to=?');changes.push(actor.id)}
  if((followup||expectedRevision===0)&&(!scope.subject||followup)){
   writes.push("subject=CASE WHEN revision=0 AND subject='' THEN coalesce((SELECT substr(json_extract(evidence_json,'$.subject'),1,500) FROM inbound_emails WHERE id=? AND claim_token=? AND conversation_id=conversations.id),?) ELSE subject END")
   changes.push(email?.receiptId??null,email?.claimToken??null,content.split(/\r?\n/,1)[0].trim().slice(0,500))
@@ -192,13 +199,13 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  if(email&&(followup||expectedRevision===0)&&(followup||scope.channel!=='email')){writes.push("channel=CASE WHEN revision=0 THEN 'email' ELSE channel END")}
  const advance=env.DB.prepare(`UPDATE conversations SET ${writes.join(',')} WHERE id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(...changes,targetId,messageId)
  const intake=actor.role==='contact'&&!input.generationId?input[customerTurn]:undefined
- const statements=[...(followup?[createFollowupStatement(env,{id:targetId,now,actorId:actor.id,predicates:conditions,args:params,prefix:knowledge.prefix,prefixArgs:knowledge.params,...(email?{email:{receiptId:email.receiptId,claimToken:email.claimToken}}:{})})]:[]),env.DB.prepare(`${knowledge.prefix}INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at,intent_hash${citationColumns}) SELECT ?,c.project_id,?,?,?,?,?,${followup?'1':'c.revision+1'},?,?${citationValues} FROM conversations c WHERE ${conditions.join(' AND ')} AND NOT EXISTS(SELECT 1 FROM messages WHERE conversation_id=? AND local_id=?)`).bind(...knowledge.params,messageId,targetId,localId,writerId,input.generationId?'ai':actor.role,content,now,intentHash,citationJson,...(email?[raw]:[]),...params,targetId,localId),authorshipStatement(env,messageId,authorship,now),...(input[messageCommit]?.(messageId,targetId,now)??[]),
+ const statements=[...(followup?[createFollowupStatement(env,{id:targetId,now,actorId:actor.id,staff:staffOpens,predicates:conditions,args:params,prefix:knowledge.prefix,prefixArgs:knowledge.params,...(email?{email:{receiptId:email.receiptId,claimToken:email.claimToken}}:{})})]:[]),env.DB.prepare(`${knowledge.prefix}INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at,intent_hash${citationColumns}) SELECT ?,c.project_id,?,?,?,?,?,${followup?'1':'c.revision+1'},?,?${citationValues} FROM conversations c WHERE ${conditions.join(' AND ')} AND NOT EXISTS(SELECT 1 FROM messages WHERE conversation_id=? AND local_id=?)`).bind(...knowledge.params,messageId,targetId,localId,writerId,input.generationId?'ai':actor.role,content,now,intentHash,citationJson,...(email?[raw]:[]),...params,targetId,localId),authorshipStatement(env,messageId,authorship,now),...(input[messageCommit]?.(messageId,targetId,now)??[]),
   ...(intake?[recordCustomerTurn(env,messageId,intake,followup)]:[]),trackingStatement(env,targetId,followup,messageId),advance,outbox]
  if(followup){statements.push(...carryFollowupStatements(env,{id:targetId,originalId:conversationId,messageId,actorId:actor.id,localId,now}));if(email)statements.push(env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(targetId,email.receiptId,email.claimToken,messageId),env.DB.prepare('INSERT OR IGNORE INTO email_followup_links(project_id,parent_id,conversation_id,created_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(projectId,conversationId,targetId,now,messageId))}
  if(email?.cc.length)for(const contactId of email.cc)statements.push(env.DB.prepare(`INSERT OR IGNORE INTO conversation_participants(id,conversation_id,contact_id,created_at,joined_via) SELECT ?,m.conversation_id,ct.id,?,'cc_header' FROM messages m JOIN contacts ct ON ct.project_id=m.project_id WHERE m.id=? AND ct.id=? AND coalesce(json_extract(ct.metadata_json,'$.is_blocked'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1`).bind(crypto.randomUUID(),now,messageId,contactId))
  // A participant writing with authenticated mail or its issued reply address proves its own address.
  if(email&&actor.role==='contact'&&(email.authenticated||email.grant))statements.push(env.DB.prepare("UPDATE conversation_participants SET joined_via='self' WHERE conversation_id=? AND contact_id=? AND joined_via='cc_header' AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(targetId,actor.id,messageId))
- if(autoAssign&&scope.assigned_to!==actor.id)statements.push(assignmentHistoryStatement(env,{id:`message:${messageId}`,conversationId:targetId,actorId:actor.id,agentId:actor.id,createdAt:now,kind:'replied'},'EXISTS(SELECT 1 FROM messages WHERE id=?)',[messageId]))
+ if(autoAssign&&assignedTo!==actor.id)statements.push(assignmentHistoryStatement(env,{id:`message:${messageId}`,conversationId:targetId,actorId:actor.id,agentId:actor.id,createdAt:now,kind:'replied'},'EXISTS(SELECT 1 FROM messages WHERE id=?)',[messageId]))
  if(actor.role!=='contact'&&!input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='cancelled',updated_at=? WHERE conversation_id=? AND project_id=? AND state IN ('queued','running') AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(new Date(now).toISOString(),conversationId,projectId,messageId))
  if(mediaIds.length)statements.push(env.DB.prepare(`UPDATE media SET message_id=?,conversation_id=? WHERE id IN (${mediaIds.map(()=>'?').join(',')}) AND EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(messageId,targetId,...mediaIds,messageId))
  if(input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='completed' WHERE id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(input.generationId,messageId))
@@ -212,12 +219,12 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const committedIndex=statements.length
  statements.push(
   env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(messageId),
-  env.DB.prepare(`SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id=? ${replayPredicate}`).bind(conversationId,projectId,localId,...replayArgs)
+  env.DB.prepare(`SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id=? ${replayPredicate}`).bind(followup&&staffOpens?targetId:conversationId,projectId,localId,...replayArgs)
  )
  const committed=await env.DB.batch<any>(statements),message=committed[committedIndex].results[0]
  if(!message){
   const duplicate=committed[committedIndex+1].results[0]
-  if(duplicate&&duplicate.actor_id===writerId&&duplicate.intent_hash===intentHash)return replayAdmitted(duplicate)
+  if(duplicate&&duplicate.actor_id===writerId&&duplicate.intent_hash===intentHash)return replayAdmitted(duplicate,duplicate.conversation_id)
   const visible=await env.DB.prepare(`${knowledge.prefix}SELECT 1 WHERE ${knowledge.sql}`).bind(...knowledge.params).first()
   if(!visible){
    const references=await referenceVisibility(env,projectId,content,actor.id,currentTicketReaders(projectId,conversationId,{contacts:email?.cc,localId}))

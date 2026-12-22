@@ -39,6 +39,12 @@ export const requireScope=(scope:ApiScope)=>async(c:any,next:()=>Promise<void>)=
  c.set('authority',verifiedToken(row.namespace,credential.id,scope,row.credential_id,row.policy_revision,c.req.path.includes('/conversations/')?conversationId:undefined));c.header('Cache-Control','no-store');await next()
 }
 export function iso(row:any){if(!row)return row;return Object.fromEntries(Object.entries(row).map(([k,v])=>[k,typeof v==='number'&&/(?:_at|At)$/.test(k)?new Date(v).toISOString():v]))}
+/** A list never ignores a filter it does not have: the caller would take the first of everybody for its match.
+ * `limit` and `cursor` page a list and are never refused. */
+export function onlyFilters(query:Record<string,string>,filters:readonly string[]){
+ const unknown=Object.keys(query).filter(name=>name!=='limit'&&name!=='cursor'&&!filters.includes(name)).map(name=>name.slice(0,100))
+ if(unknown.length)throw new ApiError(400,'invalid_request',`Unknown filter: ${unknown.slice(0,10).join(', ')}. ${filters.length?'Available filters: '+filters.join(', ')+'.':'This list has no filters.'}`,{available_filters:filters})
+}
 export function page(query:Record<string,string>,binding:unknown){
  const size=query.limit===undefined?50:Number(query.limit);if(!Number.isInteger(size)||size<1||size>100)throw new HTTPException(400,{message:'Limit must be between 1 and 100'})
  let cursor:any=null;if(query.cursor){try{cursor=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(query.cursor),c=>c.charCodeAt(0))));if(JSON.stringify(cursor.binding)!==JSON.stringify(binding)||!Number.isSafeInteger(cursor.time)||typeof cursor.id!=='string'||cursor.id.length>200)throw Error()}catch{throw new HTTPException(400,{message:'Invalid cursor'})}}

@@ -112,6 +112,18 @@ imports and installation retain their native credentials and authority.
   until that mailbox has written in or answered. The typed address does not
   claim other mail either: a new message from it opens its own ticket, and only
   an answer to the reply address joins this one.
+
+  A closed ticket stays closed. A reply to one returns
+  `ticket_closed_followup_required` until you set `follow_up` to true. The reply
+  then opens the ticket’s linked follow-up and is sent there, under the same
+  policy, approval, standing yes, Stop, opt-outs and recipient check. The approval
+  page says that it opens a follow-up. `message.conversation_id` is the ticket that
+  holds the reply. Continue there with ordinary replies. A closed ticket gets one
+  follow-up this way. If it already has one, including one the customer opened,
+  the call returns `followup_exists` with that ticket’s `conversation_id` when the
+  sponsor can see it. `follow_up` on any other ticket returns `ticket_not_closed`.
+  A customer whose sender address was only ever proven by answering on the closed
+  ticket gets `recipient_unavailable`, because that proof belongs to that ticket.
 - `happytohelp.articles.publish` requires its exact Business scope, current
   publication permission and access to the selected article. Supply the
   draft’s `id` and `source_revision` and an `idempotency_key`. The draft
@@ -555,6 +567,27 @@ attributed. A mailbox's sent copy alone cannot identify the staff writer.
 Erasure removes affected references even after reassignment. A delivery
 receipt, current profile, Reply-To or address change supplies no missing
 authorship. Check the existing reply approval for the actual audience.
+
+### Whether a customer’s address is proven
+
+An order or billing lookup needs an address that really belongs to the customer.
+When the grant also includes `happytohelp.people.read`, `conversations.read`
+returns `ticket.requester_email` and `context.read` returns the same facts as
+`requester_email`, beside `requester` with the customer’s ID, name and address.
+Without that scope the fields are absent.
+
+| `verified` | `basis` | Meaning |
+| --- | --- | --- |
+| true | `signed_in_session` | The customer signed in to the portal with this address, or your website signed them in to the widget |
+| true | `authenticated_mail` | They wrote from it in mail that passed sender authentication |
+| false | `typed` | Someone typed it in the widget |
+| false | `unauthenticated_mail` | Mail named it as the sender without passing authentication |
+| false | `imported` | It came with imported records |
+| false | `recorded` | It was entered on the record, for example by a teammate or the API |
+| false | `no_address` | No address is recorded |
+
+`detail` says the same in words. Treat an unverified address as a claim, and do
+not disclose an order or account on it.
 Attribution grants no access, approval, delivery or retry permission.
 
 ### Adopting the change on a retained store

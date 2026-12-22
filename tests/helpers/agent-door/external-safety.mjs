@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {externalAudienceChecks} from './external-audience.mjs'
+import {followUpChecks} from './follow-up.mjs'
 
 const reply='happytohelp.conversations.reply',publish='happytohelp.articles.publish'
 const inbound='safety-inbound@example.test',sender='safety-support@example.test'
 const quoted=value=>"'"+value.replaceAll("'","''")+"'"
 
-export async function externalSafetyJourney({app,native,owner,rpc,call,adopt}){
+export async function externalSafetyJourney({app,native,owner,context,rpc,call,adopt}){
  const project=owner.projectId,management=`/api/management/projects/${project}`
  const mail=()=>app.requests.filter(request=>request.url==='https://api.resend.com/emails').map(request=>JSON.parse(request.body))
  const failures=[]
@@ -97,6 +98,7 @@ export async function externalSafetyJourney({app,native,owner,rpc,call,adopt}){
   })
 
   await externalAudienceChecks({app,native,owner,rpc,call,adopt,check,argsFor,widgetTicket,emailTicket,mail})
+  await followUpChecks({app,native,owner,context,rpc,call,adopt,check,argsFor,widgetTicket,emailTicket,mail})
 
   for(const tool of [reply,publish])await check(`a newer signed policy stops ${tool} before it commits`,async()=>{
    await adopt()

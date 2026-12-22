@@ -20,6 +20,17 @@ status is `open`, `resolved` or `all`; `updated_since` is inclusive and `tag` is
 an exact workspace tag ID or name. Order is descending time then ID; message
 lists order by descending revision then ID. Cursors bind workspace and filters.
 
+A list refuses a filter it does not have, such as a misspelled one, with 400
+`invalid_request`. The message names the filters there are and the error’s
+`available_filters` lists them. Every list accepts `limit` and `cursor`.
+
+| List | Filters |
+| --- | --- |
+| `/conversations` | `status`, `updated_since`, `tag`, `status_id`, `status_category`, `priority`, `subject`, `channel`, `brand_id`, `group_id`, `requester_id`, `submitter_id`, `submitter_type` |
+| `/contacts` | `email` |
+| `/articles` | `contact_id`, `view` |
+| `/conversations/:id/messages`, `/ticket-fields`, `/ticket-statuses`, `/ticket-groups` | None |
+
 The examples use `H2H_URL`, `H2H_TOKEN`, `CONVERSATION_ID`, `CONTACT_ID`,
 `ARTICLE_ID`, and the conversation's current integer `REVISION`. Supply those
 values in your shell environment. Token headers enter curl through standard
@@ -76,6 +87,12 @@ curl --silent --show-error --config - "$H2H_URL/api/v1/contacts" <<EOF_CURL
 header = "Authorization: Bearer $H2H_TOKEN"
 EOF_CURL
 ```
+
+Find a customer by exact address with `?email=`. The match ignores case and
+surrounding spaces, never matches part of an address, and returns no rows when
+nobody has it. An empty `email` returns 400. Several records can share an address,
+and a match does not prove that the address belongs to that person. URL-encode the
+address, because a plain `+` in a query means a space.
 
 Get a contact (`contacts:read`):
 

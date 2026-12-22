@@ -1,4 +1,5 @@
 import type {Env} from '../../platform/env'
+import {zendeskFollowTools} from './zendesk-follow'
 import {agentImportAccess,agentImportScope,assertAgentImportTarget,reviewedAgentImportMeasure,runAgentImport,type AgentImportAction} from '../../modules/move-in/door/agent-run'
 import {doorVendor} from '../../modules/move-in/door/source'
 import type {ClassAndFacts,ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
@@ -48,7 +49,7 @@ export function importTools(env:Env):ToolDefinition[]{
    }
   }
  })
- return [...actions,...reviewTools(env),uploadTransportTool(env)]
+ return [...actions,...reviewTools(env),uploadTransportTool(env),...zendeskFollowTools(env)]
 }
 
 /** Reviews nobody approved, and their discard. A discard writes nothing to the

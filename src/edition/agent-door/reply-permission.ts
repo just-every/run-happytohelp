@@ -8,6 +8,7 @@ import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
 import {asksOwner,markToAsk} from './ask-owner'
 import {happyPeople} from './people'
+import {FOLLOW} from '../../modules/move-in/follow-authority'
 import {installationTrust} from './trust'
 
 /** What a yes covers, told to the agent that asks. The owner reads `CUSTOMER_KINDS` on the approval itself. */
@@ -20,6 +21,8 @@ const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}
   does_not_cover:'Replies to customers, conversations you start and help articles each ask separately.'},
  [START_ONCE]:{covers:'This yes sends this text once, to the people named in this request.',
   does_not_cover:'Every other conversation you start asks again. Replies to customers have a yes of their own.'},
+ [FOLLOW]:{covers:'This yes runs this pull and also covers every later pull from this Zendesk, until the owner takes it back.',
+  does_not_cover:'Replies to customers have a yes of their own. Uploading and applying your own files follows the company\'s policy.'},
 }
 const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): change ${rules.length?'the rule '+rules.join(', '):'the rule that asks'} so that messages to known customers run without asking.`
 

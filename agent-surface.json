@@ -3082,6 +3082,46 @@
       }
     },
     {
+      "name": "happytohelp.import.zendesk.pull",
+      "scope": "happytohelp.import",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "happytohelp.import.zendesk.status",
+      "scope": "happytohelp.import",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "MOVE-IN-001",
+        "MIGRATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
       "name": "happytohelp.integrations.read",
       "scope": "happytohelp.integrations.read",
       "readOnly": true,
@@ -6714,6 +6754,32 @@
           "pointer": "/manifestSha256"
         }
       },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "zendesk-pull",
+      "tool": "happytohelp.import.zendesk.pull",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "zendesk-status",
+      "tool": "happytohelp.import.zendesk.status",
+      "args": {},
       "expect": [
         {
           "class": "standard",

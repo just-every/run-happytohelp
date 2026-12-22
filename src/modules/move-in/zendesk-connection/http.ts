@@ -1,4 +1,6 @@
 import {ZendeskError} from './errors'
+/** Where Zendesk returns the browser after the owner allowed access. */
+export const CALLBACK_PATH='/api/move-in/zendesk/callback'
 export const SCOPES=['read','hc:read'] as const
 export const SUBDOMAIN=/^[a-z0-9][a-z0-9-]{0,62}$/
 export const CLIENT_ID=/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/

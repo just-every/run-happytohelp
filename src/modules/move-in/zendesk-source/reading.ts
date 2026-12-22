@@ -1,5 +1,6 @@
 import {ZendeskError} from '../zendesk-connection/errors'
 import type {PullContext} from './context'
+import {finishPull,follows} from './follow'
 import {afterCursor,list,sourceGet} from './requests'
 import {stableUser} from './sanitize'
 import {heldStatuses,refuse,stage,stageRecord,zendeskId} from './staging'
@@ -19,7 +20,7 @@ async function listed(ctx:PullContext,key:'fields'|'articles',path:string,collec
  }
  ctx.more=true
 }
-export const readFields=(ctx:PullContext)=>listed(ctx,'fields','/api/v2/ticket_fields.json?page[size]=100','ticket_fields','ticket_field','articles')
+export const readFields=(ctx:PullContext)=>listed(ctx,'fields','/api/v2/ticket_fields.json?page[size]=100','ticket_fields','ticket_field',follows(ctx.pull)?'packing':'articles')
 export const readArticles=(ctx:PullContext)=>listed(ctx,'articles','/api/v2/help_center/articles.json?page[size]=100','articles','article','organizations')
 /** Organizations have only a time-based incremental export. */
 export async function readOrganizations(ctx:PullContext){
@@ -67,6 +68,13 @@ export async function readTickets(ctx:PullContext){
   if(groupId)ticket._pull_public_group_id=groupId
   ctx.statements.push(stage(ctx,'ticket',id,'comments',{...ticket,comments:[]}))
  }
- if(page.done){ctx.resume.tickets=page.next??page.saved??null;delete ctx.cursor.tickets;ctx.phase='comments'}else ctx.cursor.tickets=page.next
- ctx.more=true
+ ctx.counts.changed=(ctx.counts.changed??0)+page.rows.length
+ if(!page.done){ctx.cursor.tickets=page.next;ctx.more=true;return}
+ ctx.resume.tickets=page.next??page.saved??null;delete ctx.cursor.tickets
+ if(follows(ctx.pull)){
+  // The agent's pull reads no list of people or companies, so their cursors stay where the owner's pull left them.
+  ctx.resume={...JSON.parse(ctx.pull.start_json),...ctx.resume}
+  if(!ctx.counts.changed){ctx.patch.resume_json=JSON.stringify(ctx.resume);finishPull(ctx);return}
+ }
+ ctx.phase='comments';ctx.more=true
 }

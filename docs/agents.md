@@ -46,6 +46,8 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.import.status` | `happytohelp.import` | Write | standard |
 | `happytohelp.import.undo` | `happytohelp.import` | Write | destructive |
 | `happytohelp.import.upload` | `happytohelp.import` | Write | sensitive |
+| `happytohelp.import.zendesk.pull` | `happytohelp.import` | Write | standard |
+| `happytohelp.import.zendesk.status` | `happytohelp.import` | Read | standard |
 | `happytohelp.integrations.read` | `happytohelp.integrations.read` | Read | standard |
 | `happytohelp.jobs.read` | `happytohelp.jobs.read` | Read | standard |
 | `happytohelp.notes.read` | `happytohelp.notes.read` | Read | standard, sensitive |

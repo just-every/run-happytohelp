@@ -1,6 +1,7 @@
 import {RECORD_LIMITS} from '../types'
 import {auditShape} from '../readers/shapes'
 import {Deferred,type PullContext} from './context'
+import {follows} from './follow'
 import {afterCursor,list,sourceGet} from './requests'
 import {sanitize,stableUser} from './sanitize'
 import {bytesOf,heldStatuses,refuse,stage,stageRecord,zendeskId} from './staging'
@@ -57,8 +58,10 @@ export async function readPeople(ctx:PullContext){
  if(users.length){await showMany(ctx,'user','users',users,stableUser);return}
  const organizations=(await ctx.env.DB.prepare("SELECT DISTINCT CAST(json_extract(u.record_json,'$.organization_id') AS TEXT) id FROM move_in_zendesk_staged u WHERE u.pull_id=?1 AND u.kind='user' AND u.state='ready' AND json_extract(u.record_json,'$.organization_id') IS NOT NULL AND NOT EXISTS(SELECT 1 FROM move_in_zendesk_staged o WHERE o.pull_id=?1 AND o.kind='organization' AND o.source_id=CAST(json_extract(u.record_json,'$.organization_id') AS TEXT)) AND NOT EXISTS(SELECT 1 FROM move_in_zendesk_refusals f WHERE f.pull_id=?1 AND f.kind='organization' AND f.source_id=CAST(json_extract(u.record_json,'$.organization_id') AS TEXT)) ORDER BY CAST(id AS INTEGER) LIMIT 100").bind(ctx.pull.id).all<{id:string}>()).results.map(row=>String(row.id))
  if(organizations.length){await showMany(ctx,'organization','organizations',organizations);return}
- ctx.phase='packing';ctx.more=true
+ ctx.phase=follows(ctx.pull)&&await namesFields(ctx)?'fields':'packing';ctx.more=true
 }
+/** The agent's pull reads field definitions only for tickets that hold a value. */
+const namesFields=async(ctx:PullContext)=>!!await ctx.env.DB.prepare("SELECT 1 FROM move_in_zendesk_staged WHERE pull_id=? AND kind='ticket' AND state='ready' AND json_array_length(refs_json,'$.fields')>0 LIMIT 1").bind(ctx.pull.id).first()
 async function showMany(ctx:PullContext,kind:'user'|'organization',collection:string,ids:string[],shape?:(record:any)=>any){
  const data=await sourceGet(ctx,`/api/v2/${collection}/show_many.json?ids=${ids.join(',')}`),found=new Set<string>()
  for(const record of list(data,collection)){const id=zendeskId(record?.id);if(!ids.includes(id))continue;found.add(id);stageRecord(ctx,kind,record,shape)}

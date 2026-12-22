@@ -1,24 +1,27 @@
 import assert from 'node:assert/strict'
 import {followInstallation} from './follow-installation.mjs'
+import {followInterruptionsJourney} from './follow-interruptions.mjs'
 
 const quietBindings={EMAIL_PROVIDER:'sendgrid',EMAIL_API_KEY:'synthetic-mail-key',EMAIL_FROM:'help@support.example.test',OPENAI_API_KEY:'synthetic-model-key'}
 
-/** While a business still answers in Zendesk its agent sees who waits there today, never somebody answered,
- * finished or years old, and nothing is sent. */
+/** While a business still answers in Zendesk its agent follows it with one yes and sees who waits there today, never
+ * somebody answered, finished or years old, and nothing is sent. */
 export async function zendeskFollowJourney(){
+ await followInterruptionsJourney()
  const f=await followInstallation({bindings:quietBindings}),{desk,app,call}=f
  try{
   const ann=desk.customer('Ann Synthetic'),bob=desk.customer('Bob Synthetic'),cat=desk.customer('Cat Synthetic'),dan=desk.customer('Dan Synthetic'),owner=desk.agent('Desk Owner')
   const old=desk.opens(ann,'Open for years','Is anybody there?',{at:'2021-05-01T09:00:00Z',status:'open'}),solved=desk.opens(bob,'Solved long ago','It works, thank you',{at:'2021-06-01T09:00:00Z',status:'solved'})
-  await f.connect();assert.equal((await f.ownerPull()).state,'applied')
-  const waiting=async()=>Object.fromEntries(Object.entries(await f.waiting()).map(([id,row])=>[id,row.excerpt])),pulled=async()=>{const pull=await f.ownerPull();assert.deepEqual([pull.state,pull.error],['applied',null]);return pull}
+  // The owner brings the history in. From then on the agent follows with the owner's one yes.
+  await f.connect();assert.equal((await f.ownerPull()).state,'applied');await f.yes((await f.pull()).refused.approval.id)
+  const waiting=async()=>Object.fromEntries(Object.entries(await f.waiting()).map(([id,row])=>[id,row.excerpt])),pulled=async()=>{const {pull}=await f.pull();assert.deepEqual([pull?.state,pull?.refused],['done',[]]);return pull}
   assert.deepEqual(await waiting(),{},'tickets left open for years do not flood the list')
   assert.deepEqual((await call('conversations.list',{moved_in:true})).conversations.map(row=>row.moved_in.source_ticket_id),[String(old)])
 
   // Today: a new ticket, a new message on an old one, and one on a ticket brought in solved. The AI may answer customers by itself.
   const mode=value=>app.db.prepare("INSERT INTO project_settings(project_id,settings_json,updated_at) VALUES(?1,json_object('ai_reply_mode',?2,'is_ai_enabled',json('true')),?3) ON CONFLICT(project_id) DO UPDATE SET settings_json=json_set(settings_json,'$.ai_reply_mode',?2)").bind(f.owner.projectId,value,Date.now()).run()
   const fresh=desk.opens(cat,'Parcel 77','Where is my parcel?');desk.writes(old,ann,'Still waiting');desk.writes(solved,bob,'It broke again')
-  await mode('auto');const first=await pulled();assert.deepEqual([first.totals.statuses.imported,first.totals.keptAsImported.tickets],[2,0])
+  await mode('auto');const first=await pulled();assert.deepEqual(first.came_across,{tickets:1,messages_and_notes:2,statuses:2})
   assert.deepEqual(await waiting(),{[fresh]:'Where is my parcel?',[old]:'Still waiting',[solved]:'It broke again'})
   const row=(await f.waiting())[fresh];assert.deepEqual([row.other_desk.source,row.other_desk.status,row.other_desk.written_at],['zendesk','new',Date.parse(desk.tickets.get(fresh).comments[0].created_at)])
   assert.match((await call('conversations.read',{id:row.id})).ticket.other_desk.note,/does not show in Zendesk/)

@@ -4,6 +4,7 @@ import {reviewPlan} from '../review-report'
 import {approve,getRun} from '../service'
 import type {Run} from '../types'
 import type {PullContext} from './context'
+import {finishPull} from './follow'
 export interface BatchSummary {tickets:number;ticketsNew:number;ticketsRefused:number;replies?:number;statuses?:number;users:number;organizations:number;articles:{published:number;draft:number;heldBack:number};refused:number;error?:string;skipped?:boolean}
 export interface PullBatch {ordinal:number;run_id:string;summary_json:string|null;state:string;error:string|null;review_fingerprint:string|null;plan_json:string|null;total:number;filename:string}
 export const pullBatches=async(env:Env,pullId:string)=>(await env.DB.prepare('SELECT p.ordinal,p.run_id,p.summary_json,r.state,r.error,r.review_fingerprint,r.plan_json,r.total,r.filename FROM move_in_zendesk_pull_runs p JOIN move_in_runs r ON r.id=p.run_id WHERE p.pull_id=? ORDER BY p.ordinal').bind(pullId).all<PullBatch>()).results
@@ -71,5 +72,5 @@ export async function applyStep(ctx:PullContext){
   await approve(ctx.env,{...run,actor_id:ctx.pull.actor_id,session_hash:ctx.pull.session_hash},fingerprint)
   return
  }
- ctx.state='applied';ctx.phase='done'
+ finishPull(ctx)
 }

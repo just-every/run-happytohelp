@@ -524,7 +524,7 @@ This uses Zendesk OAuth with a **Public** client, so no client secret exists any
    - **Redirect URLs:** `<your HappyToHelp origin>/api/move-in/zendesk/callback`, for example `https://support.example.com/api/move-in/zendesk/callback`. The Move in page shows yours, ready to copy.
    - **Allowed scopes:** **read** and **hc:read** only.
 2. In HappyToHelp, open **Settings → Move in existing support history**, keep **Zendesk** selected, and enter your Zendesk subdomain (`acme` for `acme.zendesk.com`) and the client's **Identifier**. Choose **Connect**. Zendesk asks a Zendesk admin to allow read access, then returns you to Move in. The full export needs an admin's connection.
-3. Choose **Pull everything**. The pull runs in the background; you can leave the page. It shows what it is reading, then per kind: tickets seen, deleted in Zendesk, already imported, imported and refused; replies and status changes on imported tickets; records changed in Zendesk and kept as imported; people; organizations; and articles to publish, drafts and held back. Refused records are listed by Zendesk id with the reason.
+3. Choose **Pull everything**, or let the company's agent bring the tickets in with `happytohelp.import.zendesk.pull` after your one yes. The pull runs in the background; you can leave the page. It shows what it is reading, then per kind: tickets seen, deleted in Zendesk, already imported, imported and refused; replies and status changes on imported tickets; records changed in Zendesk and kept as imported; people; organizations; and articles to publish, drafts and held back. Refused records are listed by Zendesk id with the reason.
 4. When every batch is reviewed, choose **Approve and import**. That one approval covers the whole pull and binds each batch's reviewed plan. Every batch with something to import then imports by itself, one after another. A refused record never holds back the others: it stays out, listed by Zendesk id with its reason, and the rest of its batch imports. A batch whose every record was refused or is already imported has nothing to import.
 5. The pull says **Pull imported** only when every record it saw is imported, already imported, kept as imported or refused with a reason. If a batch stops on the way, for example on a brief database failure or after your session ended, the pull stops too and names it. **Resume pull** continues it from its last checkpoint; a pull you stop instead is read again by the next one, which brings the stopped batch's records in as a new batch. Resume also picks up a batch that has made no progress for longer than one pull step takes, and, before approval, reviews again any batch reviewed by an earlier version of the importer, from the records it already holds, without reading Zendesk again. The pull is then ready for approval again with what this version imports.
 
@@ -568,6 +568,23 @@ Limits and pace:
 
 While the business still answers its customers in Zendesk, its agent can see today's
 waiting customers here and prepare answers.
+
+**The agent's working day.** It needs the `happytohelp.import` scope and the
+`happytohelp.conversations.*` tools.
+
+1. **Once.** Call `happytohelp.import.zendesk.pull`. If Zendesk is not connected, the
+   refusal says exactly what the owner does. The agent never handles a key. Connected,
+   the first call waits for the owner's yes to following this Zendesk. That one yes
+   covers every later pull.
+2. **Every hour.** Call `happytohelp.import.zendesk.pull` with a new
+   `idempotency_key`. It works in the background. After a minute, read
+   `happytohelp.import.zendesk.status`. It says what came across, which records were
+   refused and why, and in `next` what to do now.
+3. **Then.** List `{"needs_reply":true}`. For each customer, read the ticket, its
+   `other_desk` and the private notes, and save a draft with
+   `happytohelp.conversations.draft`. Tell whoever answers in Zendesk that it is there.
+4. **Before any answer from here.** Pull again. A ticket somebody has answered in the
+   meantime is gone from the list, and an answer written before that is refused.
 
 **Who is waiting.** After each pull, `happytohelp.conversations.list` with
 `{"needs_reply":true}` also returns tickets whose customer wrote last in Zendesk,
@@ -620,10 +637,37 @@ holds no other back, and comes in with a later file once what it needs is there.
 
 Applying a file follows the company's policy. Under a policy that lets the agent do
 ordinary work and access changes, no file waits for the owner. A policy that asks about
-access changes asks for every file, and one yes cannot cover the next file.
+access changes asks for every file, and one yes cannot cover the next file. Only the
+connected pull above has one lasting yes.
 
 **Nothing is sent.** Following sends no receipt, solved notice, survey, AI answer or
 unread mail, in any AI replies setting.
+
+**What the owner's yes covers.** It lets the agent read Zendesk and copy new tickets,
+messages, notes and statuses here, as often as it looks. It does not cover replies to
+customers. The owner takes it back on the **Agents** page. That ends a pull that is under
+way at its next write, and so do Stop, ending the agent's access and **Disconnect**. What
+already came across stays. If the company's policy asks for a yes each time, each pull
+asks. If it limits messages to customers or reviews the agent's actions, no lasting yes
+can be kept: the agent hears so, and the owner uses **Pull new and changed history**.
+
+**When something goes wrong.** Only one pull runs at a time, and a second call says that
+one is running. A pull that stops, for example because Zendesk does not answer, says why,
+and the next call goes on where it stopped. When Zendesk asks to wait, the pull waits and
+goes on by itself. When Zendesk ends the sign-in, the owner connects again. One refused
+ticket holds no other back.
+
+**What it costs.** An hour with nothing new is one request to Zendesk and leaves nothing
+behind. Otherwise a pull makes one request for the list of changed tickets, one for each
+changed ticket's messages and one for up to 100 people.
+
+**What the agent's pull leaves to the owner's.** It brings tickets with their people. The
+owner's own pull also reads Help Center articles and people without a ticket. A file a
+customer attached is named, and comes with **Fetch files**. What the owner has undone
+stays out until the owner pulls. A new subject, assignee or tag in Zendesk stays there.
+
+There is no schedule inside HappyToHelp. The agent's own hourly look is the schedule, so
+nothing runs when nobody looks.
 
 ### Upload Zendesk files
 

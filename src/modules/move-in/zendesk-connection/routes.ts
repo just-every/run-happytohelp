@@ -7,13 +7,12 @@ import {auditStatement,requestSource} from '../../audit/record'
 import {decryptToken,encryptToken} from '../../integrations/secrets'
 import {importActor} from '../routes'
 import {ZendeskError} from './errors'
-import {CLIENT_ID,SUBDOMAIN} from './http'
+import {CALLBACK_PATH,CLIENT_ID,SUBDOMAIN} from './http'
 import {authorizationUrl,exchangeCode,revokeRemote} from './oauth'
 import {codeChallenge,randomToken} from './pkce'
 import {getConnection,publicConnection,sealedGrant,subdomainConflict} from './store'
 import {oncePerRequest} from '../../../platform/read-effects'
 
-export const CALLBACK_PATH='/api/move-in/zendesk/callback'
 const AUTHORIZATION_MS=10*60*1000
 const redirectUri=(c:Context<AppEnv>)=>new URL(CALLBACK_PATH,String(c.env.APP_ORIGIN||new URL(c.req.url).origin)).href
 const conflictMessage=(bound:string)=>`This workspace already holds Zendesk history from ${bound}.zendesk.com. Connect ${bound} again, or use another workspace for a different Zendesk account.`

@@ -118,6 +118,18 @@
         "manifestSha256": {"$fixture": "legacyPackage", "pointer": "/manifestSha256"}
       },
       "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "zendesk-pull",
+      "tool": "happytohelp.import.zendesk.pull",
+      "args": {},
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
+    },
+    {
+      "id": "zendesk-status",
+      "tool": "happytohelp.import.zendesk.status",
+      "args": {},
+      "expect": [{"class": "standard", "facts": {"measure": 1}}]
     }
   ]
 }

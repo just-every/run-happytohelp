@@ -4,6 +4,7 @@ import {accessToken} from '../zendesk-connection/oauth'
 import {applyStep,reviewStep} from './approval'
 import {readComments,readPeople} from './comments'
 import {Deferred,type PullContext} from './context'
+import {approveOwn,follows} from './follow'
 import {enqueuePull} from './notify'
 import {packBatch} from './packing'
 import {claimPull,getPull,HOLD_MS,json,pullAllowed,savePull,stopPull,type Phase,type PullRow} from './pull-store'
@@ -25,6 +26,7 @@ export async function advancePull(env:Env,id:string,projectId:string){
   const read=pull.state==='pulling'?reads[pull.phase]:undefined
   if(read){if(pull.phase!=='packing'){const access=await accessToken(env,pull.project_id);if(access.connection.subdomain!==pull.subdomain)throw new ZendeskError('zendesk_connection_changed');ctx.token=access.token}await read(ctx)}
   else if(pull.state==='reviewing')await reviewStep(ctx)
+  else if(pull.state==='ready'&&follows(pull))await approveOwn(ctx)
   else if(pull.state==='applying')await applyStep(ctx)
  }catch(error){
   if(error instanceof Deferred)ctx.nextAt=Date.now()+error.waitMs

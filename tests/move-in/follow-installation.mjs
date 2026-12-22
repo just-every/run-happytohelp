@@ -17,11 +17,11 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
   surface:JSON.parse(await readFile(new URL('../../agent-surface.json',import.meta.url),'utf8'))}
  const stopped=async(value,rev)=>app.ok('/api/rer/business-settings',{body:{settings:await signJws(pair.privateKey,'current','rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installation,business:context.business,email,owner_id:sub,jti:randomUUID(),iat:seconds(),exp:seconds()+300,rev,values:{},logo:null,team:null,...value})}})
  await stopped({},1)
- const allow=async next=>app.ok('/api/rer/agent-policy',{body:{policy:(await policyEnvelope(context,next)).policy}})
+ const allow=async(next,options)=>{const {payload,policy}=await policyEnvelope(context,next,options);await app.ok('/api/rer/agent-policy',{body:{policy}});Object.assign(context,{seq:payload.seq,revision:payload.revision})}
  await allow(policy)
- const token=await accessToken(context),setup=app.requests.length
+ const setup=app.requests.length
  const call=async(name,args={},key=randomUUID())=>{
-  const {data}=await app.call('/mcp',{token,headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
+  const {data}=await app.call('/mcp',{token:await accessToken(context),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
   return refused?{refused}:data.result.structuredContent
  }
@@ -42,6 +42,22 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
    const ready=await asOwner(`/zendesk/pulls/${started.id}`);if(ready.state!=='ready')return ready
    await asOwner(`/zendesk/pulls/${ready.id}/approve`,{body:{fingerprint:ready.fingerprint}});await settle()
    return asOwner(`/zendesk/pulls/${ready.id}`)
+  },
+  /** The agent's own pull, to its end: what its first answer said, and how it went. */
+  async pull(){const began=await call('import.zendesk.pull');if(began.refused)return began;await settle();return {...await call('import.zendesk.status'),this_call:began.this_call}},
+  /** The owner says yes on the approval page, and the held call runs. */
+  async yes(id){
+   const headers={Origin:origin,Cookie:'h2h_session='+owner.token},path='/agents/api/approvals/'+id,{revision,summary_sha256,yes,...asked}=(await app.ok(path,{headers})).approval
+   const {approval}=await app.ok(path+'/approve',{headers,body:{revision,summary_sha256,yes}});await settle();return {asked,state:approval.state}
+  },
+  /** The owner's Stop for every agent, and its end. */
+  stop:()=>allow(policy,{paused:true}),resume:()=>allow(policy),
+  /** The owner ends the agent's grant in Business. */
+  revoke:()=>allow(policy,{revoked:{agents:[],consents:[context.consent]}}),
+  /** The owner takes back every yes that stands. */
+  async takeBack(){
+   const headers={Origin:origin,Cookie:'h2h_session='+owner.token},{standing}=await app.ok('/agents/api/standing',{headers})
+   for(const row of standing.filter(row=>!row.revoked_at))await app.ok(`/agents/api/standing/${row.id}/take-back`,{headers,body:{}})
   },
   /** One file through the agent's own upload tools: upload, preview, apply. */
   async upload(bytes){

@@ -657,6 +657,9 @@ A business may still answer in another product, such as Zendesk. A customer who 
 there after this workspace began to follow it is in this list too, once a pull or an
 upload brings the message in. Such a row has `other_desk` with the ticket's number
 there, its status and the time of the message. An answer from here does not show there.
+To bring in what is new, call `happytohelp.import.zendesk.pull` about once an hour, then
+read `happytohelp.import.zendesk.status`. The first pull waits for one yes from the owner,
+and later ones run without asking.
 See [Work beside a Zendesk that is still in use](moving-in.md#work-beside-a-zendesk-that-is-still-in-use).
 
 1. Keep each page's `conversations`. If `next_cursor` is null, the visible

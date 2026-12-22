@@ -17812,6 +17812,10 @@
       "sha256": "987a84bbea7702d9a198433152b5c02af7e6cc55b9afd1d76fb214c999dde3ea",
       "executable": false
     },
+    "tests/helpers/agent-door/ask-owner.mjs": {
+      "sha256": "3c38d5649c980e89de1ec3b296eca117fcd126e542b1e92ad38feec644b157fc",
+      "executable": false
+    },
     "tests/helpers/agent-door/catchup-surface-journey.json": {
       "sha256": "ca8efc1fd685818d5d816bb8ec7cd5d096fc3fb834442f816d02b6b7efed8e97",
       "executable": false
@@ -19641,7 +19645,7 @@
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {
-      "sha256": "a3e9587a7d490ed1bb50c4683b21f14fc122eb2211edfc5b23faa78d828dc7d9",
+      "sha256": "1464c3947cf7859208bbd5257a003d3b5fb1d4f802f6446b55529532d15c1e36",
       "executable": false
     },
     "tests/journeys/ai-live.mjs": {
@@ -19650,10 +19654,6 @@
     },
     "tests/journeys/ai.mjs": {
       "sha256": "7422d028140792aad7b43aa3ac8ce38a0d5826c8730823379c3c6a7bfbb2ded0",
-      "executable": false
-    },
-    "tests/journeys/ask-owner.mjs": {
-      "sha256": "4add73b7c1842687529889ae94a26ed6523b5d6e26306e24e5278eb438896a4e",
       "executable": false
     },
     "tests/journeys/automatic-notices.mjs": {
@@ -19777,7 +19777,7 @@
       "executable": false
     },
     "tests/journeys/move-in-admission.mjs": {
-      "sha256": "94e12707edebd27407dc50fe7137f74eb650f889d7e0181d7a6727066bb9e629",
+      "sha256": "f3673b2432930d6a18b2fabca35d8aebb86501b23d74a71b6dfb2abbed4aed58",
       "executable": false
     },
     "tests/journeys/move-in-browser.mjs": {
@@ -19802,10 +19802,6 @@
     },
     "tests/journeys/move-in-large-undo.mjs": {
       "sha256": "08df924895ff10a711a6549d09d420e3b7ec9b1a84f688ddb24a0d28872c4a27",
-      "executable": false
-    },
-    "tests/journeys/move-in-zendesk-follow.mjs": {
-      "sha256": "b6fe436f16de5c993f037a10eca24148f6527c4e1af4744df58fcefcfe7ac2f4",
       "executable": false
     },
     "tests/journeys/move-in-zendesk-pull.mjs": {
@@ -20046,6 +20042,10 @@
     },
     "tests/move-in/follow-installation.mjs": {
       "sha256": "3f28cdc4c279ee9160380e1efb45d82aa51b3e257e135f9c50af3ffa5a54a151",
+      "executable": false
+    },
+    "tests/move-in/follow-journey.mjs": {
+      "sha256": "2e13f39350f2e4961bca5933b32ddd0d81dd4699fe2ec8a5e7d0862604d76539",
       "executable": false
     },
     "tests/move-in/fresh-mail.mjs": {

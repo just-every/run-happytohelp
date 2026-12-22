@@ -15,22 +15,24 @@ import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
 import {settleStatuses} from './ticket-status'
 import {settleStaffReview} from './staff-review'
+import type {EarlierFiles} from './door/earlier-files'
 import {legacyPackingMatches} from './legacy-packing'
 import {recordKey,type Run,type SourceClaim} from './types'
 import type {Vendor} from './types'
 const requesterOf=(vendor:Vendor,p:any)=>String(vendor==='zendesk'||vendor==='freshdesk'||vendor==='mailbox'?p.requester_id:vendor==='helpscout'?p.primaryCustomer?.id:p.contacts?.contacts?.[0]?.id)
 // A record the kit rejected before this fix kept its ID with no effects. Undoing that import releases it.
 const rejectedClaim=sha256(canonicalJson([]))
-// A Zendesk pull keeps what an earlier import holds: a person, company or ticket that
-// changed in Zendesk since is left as imported, and new tickets and replies link to it.
-const keepsChanged=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','organization','ticket',STAFF_REQUESTER].includes(kind)
+// A later import keeps what an earlier one holds: a person, company or field that changed in Zendesk since (a
+// sign-in there is enough) is left as imported, and new tickets and replies link to it. Refusing it would refuse them too.
+export const keepsChanged=(kind:string)=>['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
+const keptAsImported=(run:Run,kind:string,laterFile:boolean)=>run.source==='zendesk-pull'?kind==='ticket'||keepsChanged(kind):laterFile&&run.vendor==='zendesk'&&keepsChanged(kind)
 // So is one that is the same there and was edited here: its tickets and replies still belong to it.
 const carriesOn=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
 // The record that holds a ticket's requester: the person, or for staff their inert contact.
 const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,`${STAFF_REQUESTER}/${id}`]:[`contact/${id}`]
 // A usable address only: a person with none, or a malformed one, shares nobody's address.
 const address=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
-export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements),grantor=run.actor_id,held?:Map<string,SourceClaim>){
+export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements),grantor=run.actor_id,earlier?:EarlierFiles){
  if(bundle.records.some(r=>((run.vendor==='zendesk'&&r.kind==='ticket')||(run.vendor==='mailbox'&&r.kind==='conversation'))&&(r.payload as any)?.requester_id==null))await write(noRequesterStatements(env,run.project_id))
  // A ticket and its derived tags must share the same visibility decision.
  const unavailableGroupTickets=new Set<string>()
@@ -76,7 +78,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  // A conversation cannot publish when its required imported contact was rejected.
  const rejectedContacts=new Set(source.records.filter(r=>['user','contact',STAFF_REQUESTER].includes(r.kind)&&prepared.rejections.has(recordKey(r))).map(r=>r.sourceId))
  for(const record of source.records){if(!['ticket','conversation'].includes(record.kind))continue;const p=record.payload as any,contact=requesterOf(run.vendor,p);if(!prepared.rejections.has(recordKey(record))&&rejectedContacts.has(contact))prepared.rejections.set(recordKey(record),'conversation_contact_rejected')}
- const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing,held),kept=new Set<string>()
+ const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing,earlier),kept=new Set<string>()
  const legacy=await legacyPackingMatches(env,run,source.records,sourceClaims)
  await settleReplies(env,run,source.records,prepared,claimById)
  await settleStatuses(env,run,source.records,prepared,claimById)
@@ -90,7 +92,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
     prepared.retained??=new Map();prepared.retained.set(key,sameLegacy)
     prepared.known.add(key);kept.add(key);continue
    }
-   if(claim&&claim!==record.payloadHash&&keepsChanged(run,record.kind)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
+   if(claim&&claim!==record.payloadHash&&keptAsImported(run,record.kind,!!earlier)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
    if(claim&&claim!==record.payloadHash){if(emptyClaim&&!mapped&&!prepared.rejections.has(key))prepared.known.add(key);else prepared.rejections.set(key,'source_changed_conflict');continue}
    for(const effect of prepared.effects.get(key)??[]){
     const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`)
@@ -119,7 +121,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
     const differs=!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value))
     // The same person, group or field from an earlier file or pull, edited here since: the
     // edit stays, and the later tickets and replies still belong to them.
-    if(differs&&existing&&(held?.get(key)?.source_hash===record.payloadHash||claim===record.payloadHash&&carriesOn(run,record.kind))){prepared.known.add(key);kept.add(key)}
+    if(differs&&existing&&(earlier?.claim(record)?.source_hash===record.payloadHash||claim===record.payloadHash&&carriesOn(run,record.kind))){prepared.known.add(key);kept.add(key)}
     else if(differs)prepared.rejections.set(key,'native_target_conflict')
    }
   }

@@ -4,14 +4,15 @@ import {sourceIdentity} from '../import-kit/src/provenance/identity'
 import type {SourceRecord} from '../import-kit/src/types'
 import {readNativeCandidates} from './targets'
 import {staffEmailAvailable} from './staff-target'
-import {recordKey,type PreparedMapping,type Run,type SourceClaim} from './types'
+import type {EarlierFiles} from './door/earlier-files'
+import {type PreparedMapping,type Run,type SourceClaim} from './types'
 /** Each query is driven by this bounded upload. Unrelated workspace content never
  * crosses the planning boundary. JSON arrays keep statement bindings independent of size. */
 export async function relevantTags(env:Env,projectId:string,records:SourceRecord[]){
  const names=records.filter(record=>record.kind==='tag-name').map(record=>record.sourceId)
  return (await env.DB.prepare('SELECT id,normalized_name FROM workspace_tags WHERE project_id=? AND normalized_name IN (SELECT value FROM json_each(?))').bind(projectId,JSON.stringify(names)).all<{id:string;normalized_name:string}>()).results
 }
-export async function planningState(env:Env,run:Run,records:SourceRecord[],prepared:PreparedMapping,tags:{id:string}[],held?:Map<string,SourceClaim>){
+export async function planningState(env:Env,run:Run,records:SourceRecord[],prepared:PreparedMapping,tags:{id:string}[],earlier?:EarlierFiles){
  const effects=[...prepared.effects.values()].flat(),candidates=[...effects.map(effect=>({kind:effect.targetKind,id:effect.targetId})),...tags.map(tag=>({kind:'tag',id:tag.id}))]
  const {rows:nativeRows,oversized}=await readNativeCandidates(env.DB,run.project_id,candidates)
  for(const record of records)for(const effect of prepared.effects.get(`${record.kind}/${record.sourceId}`)??[])if(oversized.has(`${effect.targetKind}/${effect.targetId}`))prepared.rejections.set(`${record.kind}/${record.sourceId}`,'native_target_review_size_limit')
@@ -21,7 +22,7 @@ export async function planningState(env:Env,run:Run,records:SourceRecord[],prepa
  const claims=(await env.DB.prepare('SELECT s.identity,s.source_hash,s.mapping_version,s.effects_hash,s.job_id FROM json_each(?3) wanted CROSS JOIN ik_sources s ON s.identity=wanted.value CROSS JOIN ik_jobs j ON j.id=s.job_id WHERE j.destination=?1 AND j.namespace=?2').bind(run.project_id,run.vendor,JSON.stringify(identities)).all<SourceClaim>()).results
  // The import door keeps each file's claims under that file's own name. A group,
  // person or field an earlier file brought in is the same source here.
- if(held){const claimed=new Set(claims.map(claim=>claim.identity));records.forEach((record,index)=>{const claim=held.get(recordKey(record));if(claim&&!claimed.has(identities[index]))claims.push({...claim,identity:identities[index]})})}
+ if(earlier){const claimed=new Set(claims.map(claim=>claim.identity));records.forEach((record,index)=>{const claim=earlier.claim(record);if(claim&&!claimed.has(identities[index]))claims.push({...claim,identity:identities[index]})})}
  const nativeIds=new Map<string,Set<string>>()
  const staff=effects.filter(effect=>effect.targetKind==='staff').map(effect=>{
   const tables=(effect.value as any).tables

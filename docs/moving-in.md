@@ -386,11 +386,11 @@ pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
 ```
 
 - Read `rejected` first. Repair what can be repaired before applying: use
-  `happytohelp.import.discard`, correct the file and review it again. **A record that
-  was refused in an applied file is remembered. Sending the same bytes later reports
-  it unchanged and does not import it.** The review names those records in
-  `refusedEarlier`. To bring it in later, undo that file, correct it
-  and apply it again.
+  `happytohelp.import.discard`, correct the file and review it again. A record that
+  was refused in an applied file comes in with a later file, once what stood in its way
+  is there, such as a missing person or group. Until then the review names it in
+  `refusedEarlier`. Access for a staff member is never granted by such a repeat: undo
+  that file and apply a corrected one.
 - `gone` in a later review counts records from earlier files that this file does not
   repeat. They stay. Nothing is deleted.
 - A file the reader cannot read is refused with `problem`, `file`, `line` and
@@ -583,7 +583,8 @@ while Zendesk has them as New or Open. Each such row has `other_desk`:
 
 Only messages written after the workspace began to follow Zendesk count. That moment
 is the start of the first import from Zendesk that still stands: when the owner
-started the first pull, or approved the first uploaded file. The import's own record
+started the first pull, or one day before the first uploaded file was applied. A file
+is read some time before it is applied, and the day covers who wrote in between. The import's own record
 holds it, so nobody has to set it, it is right for a workspace that moved long ago,
 and an import that was undone does not count. Older unfinished tickets stay under
 `{"moved_in":true}`.
@@ -598,6 +599,28 @@ and does not show in Zendesk. `happytohelp.conversations.read` says so in
 `ticket.other_desk`. Let one desk answer. While that is Zendesk, prepare the answer
 here as a draft and let the person who answers use it there. A reply or draft that was
 written before the owner's answer arrived is refused with `revision_conflict`.
+
+**With your own read access to Zendesk.** An agent that can read the Zendesk API can
+do all this without the owner connecting Zendesk here:
+
+1. Every hour, read the tickets that changed since your last look, with all their
+   comments, and the people who wrote them. Zendesk's incremental ticket export names
+   deleted tickets too. Keep those lines.
+2. Write one line for each record, `{"user":…}`, `{"group":…}` and `{"ticket":…}` with
+   its `comments`, as Zendesk gives them. Leave `content_url` and `mapped_content_url`
+   out of attachments. A ticket in a group needs the line of its group.
+3. Send the file through `happytohelp.import.upload`, `.plan` and `.apply`, then list
+   `{"needs_reply":true}`.
+
+A ticket that is already here brings only its new messages, notes and status. The same
+file again changes nothing, and an older file applied after a newer one does not bring
+back a ticket that was solved or deleted since. A person who changed in Zendesk since is
+kept as imported, and their messages come in. Read `rejected` each time: a refused record
+holds no other back, and comes in with a later file once what it needs is there.
+
+Applying a file follows the company's policy. Under a policy that lets the agent do
+ordinary work and access changes, no file waits for the owner. A policy that asks about
+access changes asks for every file, and one yes cannot cover the next file.
 
 **Nothing is sent.** Following sends no receipt, solved notice, survey, AI answer or
 unread mail, in any AI replies setting.
@@ -696,8 +719,9 @@ carry the supplied history. These are explicit local packing fields, never
 required fields in an untouched Zendesk export. The review identifies packed
 file/row/pointer and source ticket ID. Where the packer read a record is not part
 of the record: a person, organization or ticket repeated unchanged in a later
-packed file is the same source and imports as unchanged, while a really changed
-one is still refused as `source_changed_conflict`. The door shows the first
+packed file is the same source and imports as unchanged. A person, organization or
+ticket field that really changed is kept as imported and listed under `unmapped` as
+`source_changed_kept_as_imported`; its tickets and messages come in. The door shows the first
 import's original file locations in the ticket history. The locations and
 earlier packs' removed-link counts stay outside the source digest. The exact
 packed bytes bind the reviewed fingerprint.

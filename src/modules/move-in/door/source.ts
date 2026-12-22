@@ -8,14 +8,15 @@ import {parseFile,indexFile} from '../readers/records'
 import {prepareBundle} from '../preparation'
 import {readHeldTickets} from '../held-ticket'
 import {uploadIdentities,erasedUpload} from '../identities'
-import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type SourceClaim,type Vendor} from '../types'
+import type {EarlierFiles} from './earlier-files'
+import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
 
 export type DoorVendor=Extract<Vendor,'zendesk'|'helpscout'>
 export const doorVendor=(namespace:string):namespace is DoorVendor=>namespace==='zendesk'||namespace==='helpscout'
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */
-export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:(hash:string)=>void=()=>{},grantor=ownerId,held:()=>Promise<Map<string,SourceClaim>|undefined>=async()=>undefined){
+export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:DoorVendor,onPrepared:(hash:string)=>void=()=>{},grantor=ownerId,earlierFiles:()=>Promise<EarlierFiles|undefined>=async()=>undefined){
  let prepared:PreparedMapping|undefined,refusal:string|undefined,location:{artifact?:string;row?:number;pointer?:string}|undefined
  const source:ImportDoorRawSource={format:'raw',mapping:{version:MAPPING_VERSION,map(record){
   if(!prepared)throw new Error('move_in_mapping_not_prepared')
@@ -65,9 +66,11 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const earlier=await held(),records=vendor==='zendesk'?await readHeldTickets(env,projectId,[...unique.values()],conflicts,earlier):[...unique.values()]
+   const earlier=await earlierFiles(),{records,deleted}=vendor==='zendesk'?await readHeldTickets(env,projectId,[...unique.values()],conflicts,earlier):{records:[...unique.values()],deleted:[]}
    const result=await prepareBundle(env,run,{...bundle,records},conflicts,statements=>env.DB.batch(statements),grantor,earlier)
    result.source.records.push(...duplicates)
+   if(earlier)result.source.records=earlier.settle(result.source.records,result.prepared)
+   for(const note of deleted){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['ticket_deleted_there'])}
    prepared=result.prepared;onPrepared(upload.sha256)
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))

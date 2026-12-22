@@ -5,6 +5,7 @@ import {sha256,type SourceBundle} from '../import-kit/src/d1/index'
 import type {NativeValue} from './readers/normalise'
 import {recordKey,type PreparedMapping,type Run} from './types'
 import {sourceCategory} from './ticket-state'
+import {newestStates} from './status-order'
 
 /** What a ticket's own status became in Zendesk, for a ticket an earlier import holds. It owns no
  * table row: the import journal keeps what was there before, so undo can put it back. */
@@ -41,13 +42,14 @@ export async function settleStatuses(env:Env,run:Run,records:SourceBundle['recor
   (SELECT source_json FROM move_in_origins o WHERE o.project_id=?1 AND o.target_kind='status' AND o.target_id=json_extract(w.value,'$.id')) origin
   FROM json_each(?2) w CROSS JOIN conversations c ON c.id=json_extract(w.value,'$.conversation') AND c.project_id=?1 CROSS JOIN move_in_conversations desk ON desk.conversation_id=c.id AND desk.project_id=?1`)
   .bind(run.project_id,JSON.stringify(wanted.map(({key,id,source})=>({key,id,conversation:source.conversation})))).all<Row&{key:string}>()).results.map(row=>[row.key,row]))
+ const states=await newestStates(env.DB,run.project_id,wanted.map(({source})=>source.conversation))
  for(const {key,record,source} of wanted){
   const row=rows.get(key),effect=prepared.effects.get(key)![0]
   // Already here: the journal's own copy is this record's value.
   if(row?.origin&&claims.has(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))){(effect.value as unknown as NativeValue).source=JSON.parse(row.origin);continue}
   const nothing=(reason:string)=>{prepared.effects.set(key,[]);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),reason])}
   if(!row){nothing('status_ticket_not_here');continue}
-  if(row.newest!==null&&source.at<row.newest){nothing('status_older_than_ticket');continue}
+  if(source.at<Math.max(row.newest??0,states.get(source.conversation)??0)){nothing('status_older_than_ticket');continue}
   const {status_id,status_category,resolved_at,updated_at,source_state}=row,before={status_id,status_category,resolved_at,updated_at,source_state}
   const there=sourceCategory(run.vendor,source.status),untouched=sourceCategory(run.vendor,source_state)===status_category
   const reopened=(wrote.has(source.conversation)||row.decided!==null&&source.asked!==undefined&&source.asked>row.decided)&&(there==='new'||there==='open')

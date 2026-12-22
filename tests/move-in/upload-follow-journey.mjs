@@ -15,6 +15,13 @@ export async function uploadFollowJourney(){
   desk.writes(solved,bob,'Once more');const last=await upload([solved,fresh]);assert.deepEqual(Object.keys(await f.waiting()),[String(solved)])
   assert.equal((await call('import.undo',{vendor:'zendesk',planId:last.plan.planId})).job?.state,'undone')
   const back=await f.ticket(solved);assert.deepEqual([back.status,back.other_desk.status,back.excerpt],['solved','solved','It broke again']);assert.deepEqual(await f.waiting(),{})
+  // What a real day brings: somebody whose Zendesk profile changed, somebody
+  // who wrote before the first file was applied and was not in it, a file that forgot a person, an older file sent late.
+  Object.assign(desk.users.get(bob).record,{phone:'+44 20 7946 0000'});desk.writes(solved,bob,'With a new phone number');await upload([solved]);assert.ok((await f.waiting())[solved])
+  const cara=desk.customer('Cara Synthetic'),late=desk.opens(cara,'Late','Anybody?',{at:new Date(Date.now()-3_600_000).toISOString(),status:'new'}),whole=desk.file([late]),alone=Buffer.from(whole.toString().split('\n').filter(line=>!line.startsWith('{"user"')).join('\n'))
+  assert.deepEqual((await f.upload(alone)).plan.rejected.map(row=>row.kind),['ticket']);await upload([late]);assert.ok((await f.waiting())[late])
+  const gone=desk.opens(cara,'Gone','Forget it'),older=desk.file([solved,late,gone]);desk.sets(late,'solved');desk.sets(solved,'solved');desk.deletes(gone)
+  await upload([solved,late,gone]);assert.deepEqual(await f.waiting(),{});assert.equal((await f.upload(older)).job.state,'completed');assert.deepEqual(await f.waiting(),{})
   assert.equal(f.left().length,0)
  }finally{await f.app.close()}
 }

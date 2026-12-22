@@ -1,7 +1,8 @@
 import type {Env} from '../../platform/env'
 import type {SourceRecord} from '../import-kit/src/types'
 import {nativeId,sourceRecord} from './readers/common'
-import {recordKey,type SourceClaim} from './types'
+import {recordKey} from './types'
+import {noteDeleted,type EarlierFiles} from './door/earlier-files'
 import {TICKET_STATUS,customerAt,ticketStatusRecord} from './ticket-status'
 
 /** A Zendesk ticket that changed after an earlier import brought it in keeps its conversation. Its news are the
@@ -26,16 +27,23 @@ export async function heldStates(db:D1Database,project:string,ids:string[]){
 /** A later file may carry a ticket whole again, as an export or the API gives it. One that changed since its import
  * is read as its news, so an agent uploads what changed without working out what is already here. Unchanged
  * tickets, and any the group rule would refuse, are left for the ordinary review. */
-export async function readHeldTickets(env:Env,project:string,records:SourceRecord[],conflicts:ReadonlySet<string>,held:Map<string,SourceClaim>|undefined):Promise<SourceRecord[]>{
+export async function readHeldTickets(env:Env,project:string,records:SourceRecord[],conflicts:ReadonlySet<string>,earlier:EarlierFiles|undefined):Promise<{records:SourceRecord[];deleted:SourceRecord[]}>{
  const publicGroups=new Set(records.filter(r=>r.kind==='group'&&!conflicts.has(recordKey(r))&&(r.payload as any)?.is_public===true).map(r=>r.sourceId))
- const changed=records.filter(r=>r.kind==='ticket'&&!conflicts.has(recordKey(r))&&held?.get(recordKey(r))?.source_hash!==r.payloadHash&&((r.payload as any).group_id==null||publicGroups.has(String((r.payload as any).group_id))))
+ const gone=(r:SourceRecord)=>(r.payload as any)?.status==='deleted',changed=records.filter(r=>r.kind==='ticket'&&!conflicts.has(recordKey(r))&&earlier?.claim(r)?.source_hash!==r.payloadHash&&(gone(r)||(r.payload as any).group_id==null||publicGroups.has(String((r.payload as any).group_id))))
  const known=changed.length?await heldStates(env.DB,project,changed.map(r=>r.sourceId)):new Map<string,string>()
  const news=known.size?await ticketNews(env.DB,project,changed.filter(r=>known.has(r.sourceId)).map(r=>({id:r.sourceId,ticket:r.payload}))):new Map<string,TicketNews>()
  const from=(origin:SourceRecord,kind:string,payload:any)=>sourceRecord('zendesk',kind,String(payload.id),payload,origin.location.artifact,origin.artifactHash,origin.location.row??1,origin.location.pointer)
  const given=new Set(records.map(recordKey)),told=new Set([...news.keys(),...records.filter(r=>r.kind===TICKET_STATUS).map(r=>String((r.payload as any)?.ticket_id))])
+ const deleted:SourceRecord[]=[]
  const result=records.flatMap(record=>{
   const ticket=record.kind==='ticket'?news.get(record.sourceId):undefined
-  if(!ticket)return [record]
+  if(!ticket){
+   // Never here and deleted there, now or in a file imported before this older one: nobody waits on it.
+   if(record.kind!=='ticket'||known.has(record.sourceId)||conflicts.has(recordKey(record)))return [record]
+   const at=Date.parse((record.payload as any)?.updated_at),since=gone(record)?at:earlier?.deletedAt(record.sourceId)
+   if(since===undefined||!(at<=since))return [record]
+   deleted.push(noteDeleted(record,since));return []
+  }
   return [...ticket.replies.map(reply=>from(record,'ticket_comment',reply)).filter(reply=>!given.has(recordKey(reply))),from(record,TICKET_STATUS,ticket.status)]
  })
  // Zendesk opens a ticket when its customer writes. A file of comments alone does not say so.
@@ -50,5 +58,5 @@ export async function readHeldTickets(env:Env,project:string,records:SourceRecor
   const comment=record.payload as any
   if(roles.get(String(comment.author_id))==='end-user')result.push(from(record,TICKET_STATUS,ticketStatusRecord(comment.ticket_id,'open',comment.created_at,comment.created_at)))
  }
- return result
+ return {records:result,deleted}
 }

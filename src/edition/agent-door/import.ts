@@ -7,7 +7,7 @@ import {uploadTransportTool} from '../../modules/move-in/door/upload-policy'
 import {agentDiscard,agentReviews} from '../../modules/move-in/door/agent-discard'
 
 const definitions:Record<AgentImportAction,{title:string;class:ClassAndFacts['class'];input:string;more?:string}>={
- plan:{title:'Preview a private import',class:'sensitive',input:'uploadId',more:' An account larger than one 2 MiB file moves in several, each applied before the next is previewed. A later file adds to the earlier ones and removes nothing. Read rejected before applying: the kit remembers a refusal, and refusedEarlier names records an applied file refused, which the same bytes never bring in.'},
+ plan:{title:'Preview a private import',class:'sensitive',input:'uploadId',more:' An account larger than one 2 MiB file moves in several, each applied before the next is previewed. A later file adds to the earlier ones and removes nothing. Read rejected before applying. refusedEarlier names records an applied file refused and that still cannot come in: they come with a later file once what they need, such as their person or group, is there.'},
  status:{title:'Read private import status',class:'standard',input:'planId',more:' For an applied file, arrived compares every record the import wrote with the workspace now and names those that differ.'},
  apply:{title:'Apply a reviewed import',class:'access',input:'planId'},
  undo:{title:'Undo an import',class:'destructive',input:'planId',more:' Undo several files last one first. It refuses rather than discard work done here since.'}

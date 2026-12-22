@@ -8,14 +8,16 @@ const openThere=(desk:string)=>`${desk}.${openStates}`
 
 /** When this workspace began to follow the product named by `vendor`, in Unix milliseconds: the start of the
  * first import from it that still stands. It is read from the import journals, so it is known for a workspace
- * that moved long ago, holds for pulls and for files alike, and an undone first try does not count. Both
+ * that moved long ago, holds for pulls and for files alike, and an undone first try does not count. A pull
+ * reads after it starts. A file was read before it was imported, and nobody says when, so the day before its
+ * import counts as well: who wrote in between is shown rather than missed. Both
  * journals are walked oldest first and left at the first that stands, so years of repeated imports cost no more. */
 const home='(SELECT project_id FROM h2h_business_project WHERE singleton=1)'
 const since=(vendor:string)=>`(SELECT min(at) FROM (SELECT (
   SELECT coalesce((SELECT p.created_at FROM move_in_zendesk_pull_runs pr JOIN move_in_zendesk_pulls p ON p.id=pr.pull_id WHERE pr.run_id=r.id ORDER BY p.created_at LIMIT 1),r.created_at)
    FROM move_in_runs r NOT INDEXED WHERE r.project_id=${home} AND r.vendor=${vendor} AND r.state IN ('applying','completed','erased') ORDER BY r.rowid LIMIT 1) at
  UNION ALL SELECT (
-  SELECT CAST(round(unixepoch(approved.approved_at,'subsec')*1000) AS INTEGER)
+  SELECT CAST(round(unixepoch(approved.approved_at,'-1 day','subsec')*1000) AS INTEGER)
    FROM ik_door_approvals approved NOT INDEXED CROSS JOIN ik_door_plans plan ON plan.id=approved.plan_id CROSS JOIN ik_jobs job ON job.id=plan.job_id
    WHERE plan.namespace=${vendor} AND job.destination=${home} AND job.state IN ('applying','completed') ORDER BY approved.rowid LIMIT 1)))`
 /** Zendesk is named, so SQLite asks once for a whole list; only another product is asked for ticket by ticket. */

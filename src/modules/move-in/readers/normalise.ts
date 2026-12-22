@@ -22,6 +22,7 @@ import {prepareFreshdesk,freshdeskTags} from './freshdesk-mapping'
 import {closedAt} from './closed-state'
 import {auditShape,shapeReason,systemAuthor} from './shapes'
 import {TICKET_STATUS} from '../ticket-status'
+import {statusTarget} from '../status-order'
 import {STAFF_REQUESTER,staffRequesters,staffRequesterContact,staffRole} from './staff-requesters'
 import {htmlToMarkdown} from '../../knowledge/importers'
 import { nativeId, object, sourceId, sourceRecord, tagKey, text, time } from './common'
@@ -160,7 +161,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')
    }else if(vendor==='zendesk'&&record.kind===TICKET_STATUS){
     // What a held ticket's status became there. Preparation settles it against the ticket as it stands.
-    kind='status';target=id('status',record.sourceId)
+    kind='status';target=statusTarget(id('conversation',sourceId(p.ticket_id,vendor)),record.sourceId)
     if(!STATUSES.includes(p.status))throw new Error('conversation_state_unsupported')
    }else if(record.kind==='macro'){
     kind='macro';target=id(kind,record.sourceId);let body:string,title:string,created:number,updated:number

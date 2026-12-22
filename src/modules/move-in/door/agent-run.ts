@@ -17,6 +17,7 @@ import {importDoorSource,type DoorVendor} from './source'
 import {compareImported,protectPlan} from './publication'
 import type {NativeValue} from '../readers/normalise'
 import {recordKey} from '../../import-kit/src/door/inventory'
+import {earlierFiles} from './earlier-files'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -43,13 +44,12 @@ export async function agentImportRequest(env:Env,ctx:ToolContext,vendor:DoorVend
 }
 
 /** What this vendor's earlier files brought in, from the kit's own saved plan. */
-async function earlierFiles(request:DoorRequest){
+async function filesBefore(request:DoorRequest){
  const {head_id}=await lineage(request)
  if(!head_id)return
  const row=await planRow(request,head_id),snapshot=await loadSnapshot(request,row).catch(error=>{if(error instanceof DoorError&&error.code==='snapshot_withdrawn')return null;throw error})
  if(!snapshot||snapshot.plan.mappingVersion!==MAPPING_VERSION)return
- return new Map(snapshot.records.filter(record=>record.targets.length).map(record=>[`${record.kind}/${record.sourceId}`,
-  {identity:'',source_hash:record.sourceHash,mapping_version:MAPPING_VERSION,effects_hash:'',job_id:row.job_id??''}]))
+ return earlierFiles(snapshot,row.job_id??'')
 }
 
 /** One kit request under the acting person's native authority. The lane's gate
@@ -72,7 +72,7 @@ export async function importRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,ac
  const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,hash=>{
   sourceHash=hash
   extra.push(sql('NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',binding.project_id))
- },actor.id,()=>earlierFiles(request))
+ },actor.id,()=>filesBefore(request))
  const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes}
  // A changed record is refused here, never replaced, so a plan compares none.
  const native=nativeTargetsFor(actor.id),targets=action==='plan'?comparedTargets(native,[]):native

@@ -7,6 +7,7 @@ import {canReadApproval,type ApprovalMark,type ApprovalRecord,type SavedApproval
 import type {CallResult} from '../../vendor/agent-base/modules/agent-door/types'
 import {asksOwner} from './ask-owner'
 import {redacted} from './read'
+import {markedIsOver} from './marked-read'
 import {runtime} from './reply-permission'
 
 /** Where a ticket stands: what a reply was written to, or what the owner was shown. */
@@ -15,7 +16,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null}
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer: native_approval.read does not find a marked reply.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -33,11 +34,18 @@ async function markedReplies(env:Env,ctx:Reader,ticketId:string){
 }
 type Asked=Awaited<ReturnType<typeof markedReplies>>[number]
 
-function answerOf({row,saved}:Asked,now:number):Answer{
+function answerOf({row,saved}:Pick<Asked,'row'|'saved'>,now:number):Answer{
  if(row.state==='executed')return 'yes_sent'
  if(row.state==='refused')return 'yes_not_sent'
  if(row.state==='rejected')return 'no'
  return row.state==='expired'||row.state==='pending'&&now>=Date.parse(saved.expires_at)?'no_answer':'waiting'
+}
+
+/** The same for the manager. A request that a yes can no longer send, such as one on a closed ticket, has left the owner's Today
+ * without an answer, so it does not hold the manager back from asking afresh. */
+async function answerNow(env:Env,ctx:Pick<ToolContext,'origin'|'now'>,asked:Asked):Promise<Answer>{
+ const answer=answerOf(asked,ctx.now())
+ return answer==='waiting'&&asked.row.state==='pending'&&await markedIsOver(env,ctx.origin,asked.saved)?'no_answer':answer
 }
 
 const alone='His yes covers nothing else.'
@@ -66,7 +74,7 @@ const next:Readonly<Record<Answer,(asked:Asked)=>string>>={
   return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
  },
  no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. Set ask_owner again only for something different.',
- no_answer:()=>'The request ended without his answer and nothing was sent. Ask again if it still matters.',
+ no_answer:()=>'He did not answer, and the request has run out or its words can no longer be sent. Nothing was sent. If it still matters, read the ticket as it is now and ask again with a reply that fits it and a new idempotency_key.',
 }
 
 /** What the owner was asked about this ticket and what he said, inside the ticket. Connected applications do not get it. */
@@ -75,7 +83,7 @@ export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:To
  const asked=(await markedReplies(env,ctx,ticketId)).slice(0,latest)
  if(!asked.length)return read
  const entries=await Promise.all(asked.map(async item=>{
-  const answer=answerOf(item,ctx.now()),{args}=item.saved
+  const answer=await answerNow(env,ctx,item),{args}=item.saved
   return {asked_at:item.row.asked_at,reason:args.ask_owner,words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),
    next:next[answer](item)+(answer==='yes_sent'&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
  }))
@@ -95,7 +103,7 @@ export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader
  if(!asksOwner(REPLY_TOOL,args))return false
  const all=await markedReplies(env,ctx,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])
  const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
- const answer=found&&answerOf(found,ctx.now())
+ const answer=found&&await answerNow(env,ctx,found)
  if(!answer||answer==='yes_sent'||answer==='no_answer'&&!own)return false
  if(answer==='waiting'&&own)return true
  throw answered(found,answer)

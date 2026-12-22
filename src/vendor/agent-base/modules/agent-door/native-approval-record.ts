@@ -1,26 +1,26 @@
-import type { SavedApproval } from './approvals.ts'
+import type { ApprovalMark, SavedApproval } from './approvals.ts'
 import type { Principal, Runtime } from './types.ts'
 import { canonical } from './policy/document.ts'
 
 export type NativeLookup =
   | {manager: string; principal: Principal; key: string}
-  | {manager: string; business: string; owner: string; approval: string; decision: string; ownerAuthority?: boolean; policyChange?: boolean}
+  | {manager: string; business: string; owner: string; approval: string; decision: string; ownerAuthority?: boolean; policyChange?: boolean; describe?: boolean}
 
 interface RecordRow {
-  id: string; version: number; state: string; saved: string
+  id: string; version: number; state: string; saved: string; approvals: string
   audit: string; digest: string; key: string
 }
 
 /** Both lookups converge on the original idempotency claim and its creating audit. */
 export async function nativeApprovalRecord(rt: Runtime, lookup: NativeLookup) {
   const scoped = 'principal' in lookup
-  const row = await rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,a.row AS audit,c.digest,c.key
+  const row = await rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,p.approvals,a.row AS audit,c.digest,c.key
     FROM agent_door_calls c
     JOIN agent_door_audit a ON a.id=c.decision_id AND a.agent=c.agent
     JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
     WHERE c.agent=? AND ${scoped ? 'c.key=?' : 'p.id=? AND a.id=?'}
     AND json_extract(p.saved,'$.decision_id')=a.id AND json_extract(a.row,'$.replay_of') IS NULL
-    AND (json_type(a.evidence,'$.effect')='object' OR json_type(p.saved,'$.standing')='object')
+    AND (json_type(a.evidence,'$.effect')='object' OR json_type(p.saved,'$.standing')='object' OR json_type(p.saved,'$.evidence.company_policy')='object')
     AND json_extract(a.evidence,'$.effect') IS json_extract(p.saved,'$.evidence.effect')
     AND json_extract(a.row,'$.outcome')='pending' AND json_extract(a.row,'$.decision')='approval'
     AND json_extract(a.row,'$.tombstone') IS NULL AND json_extract(p.saved,'$.tombstone') IS NULL`)
@@ -42,9 +42,13 @@ export async function nativeApprovalRecord(rt: Runtime, lookup: NativeLookup) {
         canonical([...caller.scopes].sort()) !== canonical([...original.scopes].sort())) return null
   } else if (lookup.business !== grant.business || lookup.owner !== grant.subject) return null
   const named = 'person:'+grant.subject
+  const answered = (JSON.parse(row.approvals) as ApprovalMark[]).map(mark => Date.parse(mark.at))
+  // A company rule asks beside the policy, whatever that says. Whether the owner alone answers is judged with the people of now.
+  const held = saved.evidence.effect || saved.standing ? undefined : saved.evidence.company_policy
+  if (held) return {id:row.id, version:row.version, state:row.state, answered, saved, grant, rule:held.rule, named, held:true}
   const rules = saved.result.decision.classes.filter(entry => entry.do === 'approval')
   if (saved.approvers.length !== 1 || saved.approvers[0] !== named || rules.length !== 1 || !rules[0]?.rule) return null
-  return {id:row.id, version:row.version, state:row.state, saved, grant, rule:rules[0].rule, named}
+  return {id:row.id, version:row.version, state:row.state, answered, saved, grant, rule:rules[0].rule, named, held:false}
 }
 
 export type NativeRecord = NonNullable<Awaited<ReturnType<typeof nativeApprovalRecord>>>

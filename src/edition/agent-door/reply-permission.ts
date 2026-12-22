@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import type {AgentDoorOptions,Runtime,ToolContext,ToolDefinition} from '../../vendor/agent-base/modules/agent-door/types'
 import type {SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {decidePolicy} from '../../vendor/agent-base/modules/agent-door/audit'
+import {businessRequest,BUSINESS_REQUEST_TOOL} from './today-request'
 import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {activeStanding,effectStanding,standingApplies} from '../../vendor/agent-base/modules/agent-door/standing'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
@@ -26,15 +27,25 @@ const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}
 }
 const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): change ${rules.length?'the rule '+rules.join(', '):'the rule that asks'} so that messages to known customers run without asking.`
 
-/** Plain words for one held call, from the approval that was really opened. */
-export async function heldWords(env:Env,origin:string,approvalId:string){
+/** What to pass on so that the owner's Business shows a marked reply on his Today, or null when he alone cannot answer it. */
+export async function todayRequest(env:Env,options:AgentDoorOptions,approvalId:string){
+ const row=await env.DB.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(approvalId).first<{saved:string}>()
+ const saved=row&&JSON.parse(row.saved) as SavedApproval,found=saved&&asksOwner(saved.tool,saved.args)?await businessRequest({options,tools:[],now:Date.now},approvalId,saved):null
+ return found&&{tool:BUSINESS_REQUEST_TOOL,arguments:found}
+}
+const tellOwner=(url:string,today:boolean)=>today
+ ?`Once, so that the owner is told, put it on his Today: pass the arguments of business_request in this answer, unchanged, to ${BUSINESS_REQUEST_TOOL} at the Business, then the need it returns to session.report. If the Business refuses them, give him the approval link instead: ${url} . The request waits there either way.`
+ :`Give the owner the approval link, because nobody else tells him that it waits: ${url} .`
+
+/** Plain words for one held call, from the approval that was really opened. `today`: the answer carries a business_request. */
+export async function heldWords(env:Env,origin:string,approvalId:string,today=false){
  const row=await env.DB.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(approvalId).first<{saved:string}>()
  const saved=row&&JSON.parse(row.saved) as SavedApproval
  if(!saved?.tool)return null
  const kind=saved.standing?.surface,first=kind===undefined?undefined:standingWords[kind]
  const after='Nothing more is needed from you for this call: it runs by itself when the answer is yes. Do not send it again or another way. The same idempotency_key returns its result.'
  if(asksOwner(saved.tool,saved.args))return {covers:'This yes sends this one reply, which you marked with ask_owner.',
-  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
+  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner:tellOwner(saved.result.approval!.url,today),after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
  if(first)return {...first,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.')}
  const decision=saved.result.decision,rules=[...new Set((decision?.classes??[]).flatMap(item=>item.do==='approval'&&item.rule?[item.rule]:[]))]
  const {rt}=runtime(env,origin)

@@ -4,6 +4,7 @@ import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {askOwnerPolicy} from './ask-owner'
+import {readMarked} from './marked-read'
 import {withTicketSince,yesToShown} from './owner-answers'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -38,6 +39,7 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
  return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
   requireLocalPolicy:true,receiverQualification:receiverDeployment(env),
   nativeApprovalRead:['happytohelp.conversations.update','happytohelp.conversations.reply','happytohelp.conversations.start','happytohelp.articles.publish'],
+  companyHoldRead:(rt,record,lookup)=>readMarked(env,rt,record,lookup),
   effectAuthority:(business,installation)=>effectOwner(env,business,installation),
   ...(env.RER_DEMO==='1'?{}:{installer:happyInstaller(env),ownerSponsor:{
    status:request=>ownerClaimStatus(request,env),

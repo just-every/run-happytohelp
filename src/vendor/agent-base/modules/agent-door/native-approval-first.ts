@@ -19,6 +19,7 @@ const FINAL = ['revision_conflict', 'ticket_closed_followup_required']
  * the grant's end and a later sequence of the same policy do not end it, and an ask that is over says so. A Business that
  * follows a policy change gets it judged by the policy in force, which the answer names. */
 export async function readFirstAsk(rt: Runtime, record: NativeRecord, lookup: NativeLookup) {
+  if (record.held) return await rt.options.companyHoldRead?.(rt, record, lookup) ?? null
   const { saved, grant } = record, first = saved.standing
   const owned = 'ownerAuthority' in lookup && lookup.ownerAuthority === true
   const follows = owned && lookup.policyChange === true

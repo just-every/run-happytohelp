@@ -6246,7 +6246,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/native-approval-first.ts": {
-          "sha256": "c3c30b26260abe3a03d9bf6c8b3f88e3bb8c13f96074626f8b072a4b303d8cc4",
+          "sha256": "60d33b2666bfe368fa6d1e9f4d40ad7c9063cb7aecef62266a7742ad21764cca",
           "mode": "100644"
         }
       }
@@ -6283,7 +6283,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/native-approval-record.ts": {
-          "sha256": "6fcc70ea917c998ed324b81e44e04beb7b15409724498a6f313f34ccf06d0e52",
+          "sha256": "355ca363ccc5b91d38a884e2b415733d4b2d6c99260cb14c7b6ac793736bf462",
           "mode": "100644"
         }
       }
@@ -6306,7 +6306,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/native-approval-wire.ts": {
-          "sha256": "caf1e6be675c6a00b0ec087b864770c97ccedce5171e9535a76a958d77944918",
+          "sha256": "8f903ca2c3355cecacb1fb323e227a5bd7d16c5475fe344988886ee5eec2ee80",
           "mode": "100644"
         }
       }
@@ -6886,7 +6886,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/types.ts": {
-          "sha256": "3202cf0e965b394b13ae45a6f70617c94299a4453f49a93f03aea8e7bcaa86c5",
+          "sha256": "cbba002e446f7f2c8c7b669ebbfa95b1a37a176d2f730fff8627a8f96dd39b41",
           "mode": "100644"
         }
       }

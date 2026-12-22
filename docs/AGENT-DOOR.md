@@ -211,10 +211,27 @@ says yes or no. A private note does not ask him.
 - The request waits up to 30 days, or for the policy's own shorter wait. The same
   `idempotency_key` returns its state, then its result. The same key with the mark added,
   changed or left out is refused with `idempotency_conflict`.
-- The request waits on this installation's `/agents` page. Business cannot show it yet, so
-  give the owner the approval link.
+- The request waits on this installation's `/agents` page. A Business that is paired with
+  this installation also shows it on the owner's Today, as the next part says.
 - The request stays open while the ticket goes on. A new message from the customer does not
   cancel it, and neither does an ordinary reply that says you have asked.
+
+**Putting it on the owner's Today.** The answer to the held call carries
+`business_request`, in `_meta["com.runeditrun/business-request"]` and in the text:
+
+1. Pass its `arguments`, unchanged and once, to `native_approval.reference` at the
+   Business.
+2. Pass the `need` that returns to `session.report`.
+
+Today then shows the exact words, whom they go to and your reason, and links to the
+approval page here, where the owner answers. The arguments hold ids, digests and classes,
+no words. The same call with the same `idempotency_key` returns the same ones, so a reply
+that already waited before 0.4.120 can be put on Today too.
+
+If the answer has no `business_request`, or the Business refuses it, give the owner the
+approval link instead. An older Business refuses it. The request waits on `/agents` either
+way and nothing is lost. There is no `business_request` when somebody besides the owner has
+to answer, when the agent works for somebody else, or under policy catalogue 2.
 
 **Where his answer stands.** Read the ticket with `happytohelp.conversations.read`.
 `ticket.asked_owner` lists the last five marked replies, newest first, each with the
@@ -226,12 +243,12 @@ reason, the words, his `answer` and what to do `next`:
 | `yes_sent` | It was sent by itself. If `next` says that the customer wrote in between, check that their message is answered too. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. |
-| `no_answer` | The request ended without an answer. Ask again if it still matters. |
+| `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
 
 The same call says the same: `approval_rejected` for a no and `owner_said_yes` for a yes
 that sent nothing, both with `next`. The same words on the same ticket under a new key ask
 nobody again. While the first request waits, they are refused with `already_asked`.
-`native_approval.read` does not find marked replies. All of this is shown to the manager's
+All of this is shown to the manager's
 own sponsor and to whoever may answer the request, and to nobody else.
 
 **Without searching.** Once you have told the customer that you have asked, the ticket is
@@ -293,8 +310,23 @@ not sure, set the mark.
 
   A read without the header closes sooner, when the agent’s grant or the current
   policy lease ends. The owner can still answer on `/agents`.
+- For a reply marked `ask_owner` the same signed read differs in four ways:
+  - `standing` is always `false`: a yes sends this reply only, also while a yes to
+    ordinary replies is in force.
+  - With the header `Rer-Business-Today: v1` the answer also has `classes`, and while
+    it waits `ask`: `title`, `subject`, `to`, `text` with the exact words, `lines`
+    with the rest of the approval page, and `more` when something was cut.
+  - A new message on the ticket does not end it. It stays `pending`, and `lines` says
+    that something new is there. The approval page shows the message, and a yes counts
+    only for the ticket as that page showed it.
+  - While a yes is being carried out the answer is 404, for up to a minute.
+
+  It reads `ended` when the ticket was closed or the recipients changed. After the
+  customer’s data was erased it is unavailable, so Today can keep its own copy until the
+  deadline unless the agent withdraws it there.
 - An agent reads its own request with the tool `native_approval.read` and the
-  held call’s `idempotency_key`. Only the access that made a request can read it:
+  held call’s `idempotency_key`. For a marked reply the answer has the same
+  `business_request`. Only the access that made a request can read it:
   any other access, a later one of the same agent included, gets 404
   `native_approval_unavailable`.
 - A Business that keeps the request through a new policy also sends

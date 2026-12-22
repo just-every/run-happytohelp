@@ -138,6 +138,8 @@ export interface AgentDoorOptions {
   presentPage?(rt: Runtime, request: Request, person: Person | null): Promise<Response>
   presentSummary?(tool: string, summary: ApprovalDisplaySummary): Promise<ApprovalSummary | undefined>
   nativeApprovalRead?: readonly string[]
+  /** The native approval read of a request that `companyPolicy` holds. Without it such a request cannot be read from outside. */
+  companyHoldRead?(rt: Runtime, record: import('./native-approval-record.ts').NativeRecord, lookup: import('./native-approval-record.ts').NativeLookup): Promise<object | null>
   policySeed?: string
   requireLocalPolicy?: boolean
   /** Keep a native edition's scoped v1 tool discovery. */

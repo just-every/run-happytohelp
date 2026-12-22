@@ -3,7 +3,7 @@ import {INSTALLER_TOKEN} from '../../vendor/agent-base/modules/agent-door/instal
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/types'
 import {explainArguments} from './refusals'
-import {heldWords} from './reply-permission'
+import {heldWords,todayRequest} from './reply-permission'
 import {DRAFT_TOOL,sourcesForAgent,sourceWords,type Caller} from './draft-sources'
 
 type Fields=Record<string,unknown>
@@ -11,8 +11,8 @@ interface Rpc {id?:unknown;method?:string;params?:{name?:unknown;arguments?:unkn
 interface Result {resultType?:string;instructions?:string;isError?:boolean;content?:{type:string;text?:string}[];structuredContent?:unknown
  inputRequests?:{approval?:{params?:{message?:string}}};_meta?:Fields}
 
-const errorKey='com.runeditrun/error',approvalKey='com.runeditrun/approval',wordsKey='com.happytohelp/approval'
-const start='Start with happytohelp.integrations.read: mail_arrival says whether customer mail reaches HappyToHelp and what is missing, and replies says whether a reply needs a yes and what one yes covers. Then happytohelp.conversations.list with needs_reply shows who waits. A held reply is sent by itself once it is approved. What you asked the owner with ask_owner, and his yes or no, stands on the ticket: ticket.asked_owner in happytohelp.conversations.read, and with needs_reply the list names under owner_answers the answered tickets you have not acted on.'
+const requestKey='com.runeditrun/business-request',errorKey='com.runeditrun/error',approvalKey='com.runeditrun/approval',wordsKey='com.happytohelp/approval'
+const start='Start with happytohelp.integrations.read: mail_arrival says whether customer mail reaches HappyToHelp and what is missing, and replies says whether a reply needs a yes and what one yes covers. Then happytohelp.conversations.list with needs_reply shows who waits. A held reply is sent by itself once it is approved. A held ask_owner reply comes with a business_request, which puts it on the owner\'s Today. What you asked the owner with ask_owner, and his yes or no, stands on the ticket: ticket.asked_owner in happytohelp.conversations.read, and with needs_reply the list names under owner_answers the answered tickets you have not acted on.'
 /** Refusals the shared door gives without words, and what to do about each. */
 const reasons:Readonly<Record<string,Fields>>={
  idempotency_key_required:{reason:'idempotency_key: required, a new text of 1 to 200 characters for each new action. Repeat the same one only to repeat the same call.',example:'0b6f3c1e-6d0f-4c53-9a51-6c7e0a1d2f34'},
@@ -38,14 +38,18 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
  const approval=(result._meta?.[approvalKey]??error?.approval) as {id:string}|undefined
  if(approval){
   if(token&&INSTALLER_TOKEN.test(token))return response
-  const words=await heldWords(env,options.origin,approval.id)
+  const request=await todayRequest(env,options,approval.id),words=await heldWords(env,options.origin,approval.id,!!request)
   if(!words)return response
   const sources=await sourcesForAgent(env,caller?.(),String(rpc.params?.name),rpc.params?.arguments as Fields)
   const text=[...Object.values(words),...sources?[sourceWords(sources)]:[]].filter(Boolean).join(' ')
   result._meta![wordsKey]=sources?{...words,sources}:words
   if(result.inputRequests?.approval?.params)result.inputRequests.approval.params.message=text
   // The current protocol carries no error; older ones carry the hold as one.
-  result.content=error?merged(result.content,sources?{...words,sources}:words):[{type:'text',text}]
+  if(request&&error)error.business_request=request
+  else if(request)result._meta![requestKey]=request
+  // Not every client shows its agent the metadata, so the text carries what is to be passed on as well.
+  const carried=request?{business_request:request}:{}
+  result.content=error?merged(result.content,{...words,...(sources?{sources}:{}),...carried}):[{type:'text',text},...(request?[{type:'text',text:JSON.stringify(carried)}]:[])]
   return Response.json(body,response)
  }
  if(!error&&rpc.params?.name===DRAFT_TOOL&&result.structuredContent){

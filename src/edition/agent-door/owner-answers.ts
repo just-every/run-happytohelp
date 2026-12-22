@@ -13,7 +13,7 @@ export interface TicketState {revision:number;last_message_id:string|null}
 interface Marked extends ApprovalRecord {asked_at:string|null}
 type Answer='waiting'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer: happytohelp.native_approval.read does not find a marked reply.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer: native_approval.read does not find a marked reply.'}
 const latest=5
 
 /** The marked replies of one ticket, newest first. An erased one names nobody and is left out. */

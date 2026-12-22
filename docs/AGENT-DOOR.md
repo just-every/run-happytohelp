@@ -231,7 +231,7 @@ reason, the words, his `answer` and what to do `next`:
 The same call says the same: `approval_rejected` for a no and `owner_said_yes` for a yes
 that sent nothing, both with `next`. The same words on the same ticket under a new key ask
 nobody again. While the first request waits, they are refused with `already_asked`.
-`happytohelp.native_approval.read` does not find marked replies.
+`native_approval.read` does not find marked replies.
 
 **What the owner sees.** Above Approve, his page shows what has been said on the ticket
 since the reply was written. His yes sends the exact words once, onto the ticket as he was

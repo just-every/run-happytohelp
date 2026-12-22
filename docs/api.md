@@ -377,6 +377,13 @@ original status and body with `Idempotency-Replayed: true` while the ticket is i
 existing conversation ID only for tickets inside the credential’s reach. Refused identities return `identity_conflict` or
 `identity_erased`.
 
+The created ticket, each list row and `GET /api/v1/conversations/:id` include
+`url`, a link that opens the ticket for a signed-in teammate who may see it, and
+`source_ref` as `{product, ref, url}`, or `null` when none was supplied.
+
+A support agent can [answer the request by email](AGENT-DOOR.md#send-a-reply-or-publish-a-draft)
+when its requester has an email address.
+
 Keep `H2H_TOKEN` in the shell's private environment as in the examples above.
 The secret enters curl through standard input, never a command argument.
 

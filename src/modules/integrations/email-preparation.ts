@@ -6,6 +6,7 @@ import type {EmailInput} from './email'
 import {emailThreadingStatements,nativeThreadSubject,recipientThreadPrior} from './email-threading'
 import {recipientReplyAddress} from './email-reply-address'
 import {selectedEmailProvider} from './email-config'
+import {typedRequesterSql} from './inbound-authority'
 
 // Internal preparation metadata stays outside the serialized delivery identity.
 export const operatorTicketMessage=Symbol('operator ticket first message')
@@ -17,12 +18,13 @@ export async function prepareConversationEmail(env:Env,input:EmailInput):Promise
  if(!match||!input.projectId)return input
  const row=await env.DB.prepare(`SELECT c.id conversation_id,c.subject,c.mailbox_id conversation_mailbox,m.actor_id,m.actor_role,o.mailbox_id,o.from_address,o.to_address,o.agent_id,o.cc_json,o.bcc_json,
   a.source_kind,json_extract(agent.result_json,'$.notification_subject_digest') authorized_subject_digest,
+  EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=c.contact_id AND ct.project_id=c.project_id AND lower(ct.email)=lower(?) AND ${typedRequesterSql('ct','c.id')}) typed_address,
   EXISTS(SELECT 1 FROM operator_ticket_commands cmd WHERE cmd.project_id=m.project_id AND cmd.conversation_id=m.conversation_id AND cmd.local_id=m.local_id) operator_ticket_message
   FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
   LEFT JOIN email_message_options o ON o.project_id=m.project_id AND o.conversation_id=m.conversation_id AND o.local_id=m.local_id AND o.agent_id=m.actor_id AND m.actor_role NOT IN ('contact','ai')
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'
   LEFT JOIN h2h_agent_operations agent ON agent.id=a.source_id AND agent.project_id=m.project_id
-  WHERE m.id=? AND m.project_id=? AND m.erased_at IS NULL`).bind(match[1],input.projectId).first<any>()
+  WHERE m.id=? AND m.project_id=? AND m.erased_at IS NULL`).bind(input.to,match[1],input.projectId).first<any>()
  if(!row)return input
  const messageId=`<h2h.${await hashToken(input.idempotencyKey)}@happytohelp.invalid>`
  const primary=input.idempotencyKey===`message:${match[1]}:notification`
@@ -40,7 +42,9 @@ export async function prepareConversationEmail(env:Env,input:EmailInput):Promise
  // Customer-authored fan-out keeps its generic subject: an arbitrary incoming
  // subject must not be propagated to unproven CC participants (R4's notices).
  // A subject edited after a Business reply committed did not receive approval.
- const subject=row.source_kind&&row.authorized_subject_digest!==await hashToken(row.subject)?input.subject:row.subject||input.subject
+ // Nor does a mailbox somebody only typed into a form see what that form said,
+ // until it answers: the person who reads it may be a stranger.
+ const subject=row.source_kind&&(row.typed_address||row.authorized_subject_digest!==await hashToken(row.subject))?input.subject:row.subject||input.subject
  const slot=input[publicationMail]
  return {...input,...(slot&&primary&&row.to_address&&!row.source_kind?{[publicationMail]:{...slot,destination:'explicit'}}:{}),[operatorTicketMessage]:Boolean(row.operator_ticket_message),to,replyTo,subject:row.actor_role==='contact'?input.subject:nativeThreadSubject(subject,row.conversation_id),headers,
   mailboxId:row.mailbox_id||row.conversation_mailbox||undefined,agentId:row.agent_id||(row.actor_role!=='contact'&&row.actor_role!=='ai'?row.actor_id:undefined),fromAddress:row.from_address||undefined,

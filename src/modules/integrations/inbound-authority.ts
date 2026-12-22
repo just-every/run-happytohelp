@@ -1,5 +1,6 @@
 import type {Actor,Env} from '../../platform/env.ts'
-import {portalMailboxSql,signedMailboxSql} from '../identity/mailbox'
+import {mailboxProofSql,portalMailboxSql,signedMailboxSql} from '../identity/mailbox'
+import {consumedReplyGrantSql} from './notice-address-proof'
 import {id} from '../../platform/db.ts'
 import {contactWritableSql} from '../../platform/contact-state.ts'
 import {mayReplySql} from '../access/reply-sql'
@@ -22,9 +23,21 @@ const availableAs=(alias:string)=>`${contactWritableSql(alias)} AND coalesce(jso
 const unproven=(alias:string)=>`coalesce(json_extract(${alias}.metadata_json,'$.email_unproven'),0)=1`
 export const provenAddressSql=(alias:string)=>`(${signedMailboxSql(alias)} OR coalesce(${alias}.is_verified,0)!=1 AND NOT ${unproven(alias)} OR ${portalMailboxSql(alias)})`
 
+/** Whose incoming mail this is. An address another tool passed on (`api_asserted_by`,
+ * for example from its contact form) was only typed: it receives that ticket's
+ * replies, but does not claim the mailbox owner's mail until that mailbox has
+ * itself written here. Otherwise two people's requests would share one history. */
+export const mailboxOwnerSql=(alias:string)=>`(${provenAddressSql(alias)} AND (json_extract(${alias}.metadata_json,'$.api_asserted_by') IS NULL OR ${mailboxProofSql(alias)}))`
+/** The ticket's requester is still only an address typed into another tool's form:
+ * that mailbox has neither written here nor answered this ticket. An address an
+ * operator chose is not that typed address. */
+export const typedRequesterSql=(ct:string,conversation:string)=>`(json_extract(${ct}.metadata_json,'$.api_asserted_by') IS NOT NULL
+ AND coalesce(json_extract(${ct}.metadata_json,'$.provided_email_source'),'')<>'operator'
+ AND NOT ${mailboxOwnerSql(ct)} AND NOT ${consumedReplyGrantSql(ct,conversation)})`
+
 // A contact kept apart for mail whose From could not be authenticated (below).
 const UNVERIFIED_SENDER="coalesce(json_extract(metadata_json,'$.unverified_sender'),0)=1"
-const ownContact=`NOT ${UNVERIFIED_SENDER} AND ${provenAddressSql('contacts')}`
+const ownContact=`NOT ${UNVERIFIED_SENDER} AND ${mailboxOwnerSql('contacts')}`
 
 /** The project's contact for a sender address, created on first mail. Retained
  * history may hold two contacts with one address; the earliest keeps the mail, as
@@ -55,14 +68,14 @@ export async function nameContact(env:Env,projectId:string,contactId:string,send
 /** The current participant or workspace member a sender address names in this
  * conversation, or null. Member authority needs `members`: an authenticated From
  * or possession of that member's reply address. A contact whose address is not
- * proven (typed into the widget, or a verified visitor's unsigned email) writes here
+ * proven (typed into the widget or another tool's form, or a verified visitor's unsigned email) writes here
  * only through the reply address issued to it for this conversation (`granted`):
  * whoever reads that mailbox was sent this thread and is answering it. Fresh mail
  * from that address, or mail to another thread, goes to its own email contact. */
 /** A member whose role cannot reply publicly (a collaborator, or a custom role without it) never writes to a thread by email. */
 export async function emailActor(env:Env,projectId:string,conversation:any,sender:string,members:boolean,granted:boolean):Promise<Actor|null>{
  const people=members?(await env.DB.prepare(`SELECT u.id,m.role FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.project_id=? AND lower(u.email)=? AND ${mayReplySql('m')} LIMIT 2`).bind(projectId,sender).all<{id:string;role:Actor['role']}>()).results:[]
- const contacts=(await env.DB.prepare(`SELECT ct.id FROM contacts ct WHERE ct.project_id=? AND lower(ct.email)=? AND ${granted?'1':provenAddressSql('ct')} AND ${availableAs('ct')} AND (ct.id=? OR EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=? AND cp.contact_id=ct.id))`).bind(projectId,sender,conversation.contact_id,conversation.id).all<{id:string}>()).results
+ const contacts=(await env.DB.prepare(`SELECT ct.id FROM contacts ct WHERE ct.project_id=? AND lower(ct.email)=? AND ${granted?'1':mailboxOwnerSql('ct')} AND ${availableAs('ct')} AND (ct.id=? OR EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=? AND cp.contact_id=ct.id))`).bind(projectId,sender,conversation.contact_id,conversation.id).all<{id:string}>()).results
  if(people.length+contacts.length!==1)return null
  if(people[0])return {id:people[0].id,role:people[0].role,projectId}
  return {id:contacts[0].id,contactId:contacts[0].id,role:'contact',projectId}

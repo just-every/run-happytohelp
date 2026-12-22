@@ -10,6 +10,7 @@ import {tokenGuard} from '../../platform/integration-authority'
 import {ApiError} from './errors'
 import {type ApiEnv,requireScope,jsonBody} from './http'
 import {createInput,canonicalJson} from './create-input'
+import {sourceReference,ticketUrl} from './ticket-link'
 import {attachments} from './create-attachments'
 export function createApi(app:Hono<ApiEnv>){
  app.post('/conversations',requireScope('conversations:create'),async c=>{
@@ -62,7 +63,7 @@ export function createApi(app:Hono<ApiEnv>){
     await finishUploads(c.env,p,files)
     return c.json(response,202)
    }
-   const response={data:{id,subject:input.subject,channel:input.channel,status_category:'new',source_ref:input.ref?{product,ref:input.ref,url:input.url}:null}},history=JSON.stringify({action:'created',credential_name:credential.name,source_product:product,source_ref:input.ref,request_id:claim,idempotency_digest:digest})
+   const response={data:{id,subject:input.subject,channel:input.channel,status_category:'new',source_ref:sourceReference({source_product:product,source_ref:input.ref,source_url:input.url}),url:ticketUrl(c.env,c.req.url,p,id)}},history=JSON.stringify({action:'created',credential_name:credential.name,source_product:product,source_ref:input.ref,request_id:claim,idempotency_digest:digest})
    const assert=c.env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT CASE WHEN EXISTS(${guard.sql}) AND (${privacy.sql}) AND (${admission.sql}) THEN 1 ELSE 0 END`).bind(...guard.params,...privacy.params,...admission.params)
    const admitted=await admitMessage(c.env,{[atomicMessage]:true,projectId:p,conversationId:id,newRequesterId:contactId,operatorId:credential.issuer_id||'',messages:[{content:input.content},{content:input.subject}],commit:contents=>[
     assert,

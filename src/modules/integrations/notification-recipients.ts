@@ -58,7 +58,9 @@ export function notificationRecipients(contacts:NotificationContact[],sender:Not
  return {recipients,state:recipients.length?'not_recorded':senderAddress?'sender_address':'no_recipient'}
 }
 
-export const businessReplyChannel=(channel:string)=>channel==='email'||channel==='widget'
+/** A request another tool handed over through the workspace API. Email is its only way back to the customer. */
+export const apiRequestChannel=(channel:string)=>channel==='api'||channel.startsWith('api:')
+export const businessReplyChannel=(channel:string)=>channel==='email'||channel==='widget'||apiRequestChannel(channel)
 
 /** Bind a Business reply's native fan-out without retaining a second address list. */
 export function notificationRecipientDigest(channel:string,recipients:readonly {id:string;email:string}[]){

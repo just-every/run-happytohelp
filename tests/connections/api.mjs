@@ -30,7 +30,9 @@ export async function connectionsJourney(){
   const appended=await h.call(append,{token:appender.token,...body(command)});assert.equal((await h.call(append,{token:appender.token,...body(command)})).data.id,appended.data.id)
   const note=await h.call(append,{token:appender.token,...body({kind:'note',localId:'order-private-note',content:'Private warehouse context'})});assert.ok(note.data.id)
   const reader=await h.issue(['conversations:read'],'p',{source_product:'orders',bindings:{credentials:[creator.data.id]}})
-  assert.equal((await h.call('/api/v1/conversations',{token:reader.token})).data[0].id,id)
+  const [listed]=(await h.call('/api/v1/conversations',{token:reader.token})).data
+  assert.equal(listed.id,id);assert.deepEqual(listed.source_ref,input.source_ref)
+  assert.ok(new URL(created.data.url).pathname.endsWith('/conversations/'+id));assert.equal(listed.url,created.data.url)
   const foreign=await h.issue(['conversations:read'],'q')
   assert.equal((await h.raw('/api/v1/conversations/'+id,{token:foreign.token})).status,404)
   const publicBytes=JSON.stringify(await h.call('/api/v1/conversations/'+id+'/messages',{token:reader.token}));assert.ok(!publicBytes.includes('Private warehouse context'))

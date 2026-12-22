@@ -5,13 +5,15 @@ import {messageAuthority,messageAuthorship,messageCommit} from '../../modules/co
 import {broadcastConversationMessage,sendConversationMessage} from '../../modules/conversations/send-message'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
-import {businessReplyChannel,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {apiRequestChannel,businessReplyChannel,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {typedRequesterSql} from '../../modules/integrations/inbound-authority'
 import {notificationContactsSql} from '../../modules/integrations/notification-contacts'
 import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
 import type {ExternalAction} from './external-tools'
 import {targetId} from './input'
+import {channelRefusal,requireMailedRequester} from './reply-refusals'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
 
 interface Conversation {
@@ -60,20 +62,24 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
   async prepare(actor,args){
    const conversation=await target(actor,String(args.id)),content=String(args.content),media=(args.media_ids??[]) as string[]
    // Provider threads can have a shared audience which ticket contacts do not describe.
-   if(!businessReplyChannel(conversation.channel))throw new ToolRefusal('reply_channel_unsupported')
+   if(!businessReplyChannel(conversation.channel))throw channelRefusal(conversation.channel)
    if(!content.trim()&&!media.length)throw new ToolRefusal('invalid_arguments')
    if(conversation.revision!==args.revision||conversation.last_message_id!==args.last_message_id)throw new ToolRefusal('revision_conflict')
    if(conversation.status_category==='closed')throw new ToolRefusal('ticket_closed_followup_required')
-   const [contacts,sender,attachments,readerRows]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
+   const [contacts,sender,attachments,readerRows,typed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
     env.DB.prepare(`${notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
     env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
     env.DB.prepare(`SELECT id,filename FROM media WHERE id IN (SELECT value FROM json_each(?))
      AND conversation_id=? AND project_id=? AND uploaded_by=? AND message_id IS NULL
      AND NOT EXISTS(SELECT 1 FROM conversation_note_media WHERE media_id=media.id) ORDER BY id`).bind(JSON.stringify(media),conversation.id,actor.projectId,actor.id),
     env.DB.prepare(replyReadersSql).bind(...replyReadersParams(conversation.id,actor.projectId)),
+    env.DB.prepare(`SELECT ct.id FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
+     WHERE c.id=? AND c.project_id=? AND ${typedRequesterSql('ct','c.id')}`).bind(conversation.id,actor.projectId),
    ])
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
+   const fromTool=apiRequestChannel(conversation.channel)
+   if(fromTool)await requireMailedRequester(env,actor.projectId,conversation,contacts.results,recipients)
    const readers=readerRows.results
    // Match the positional mail delivery keys before adding other readers.
    const recipientIds=[...new Set([...recipients,...readers].map(recipient=>recipient.id))]
@@ -91,7 +97,8 @@ export function replyAction(env:Env):ExternalAction<ReplyPreparation>{
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[conversation.channel==='email'?'Email ticket':'Widget ticket',...audience,
+     items:[fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',...audience,
+      ...(typed.results.length?['The requester’s address was typed into that tool and has not been confirmed. It may belong to somebody else.']:[]),
       content,...attachments.results.map(file=>`Attachment ${file.filename}`)].filter(item=>item.trim())},
    }
   },

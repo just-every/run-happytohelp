@@ -3,6 +3,7 @@ import {uploadApi} from './api-upload'
 import {conversationReach} from './reach'
 import {appendApi} from './api-append'
 import {createApi} from './api-create'
+import {sourceReference,ticketUrl,type SourceRow} from './ticket-link'
 import {publishResolution} from '../outcomes/state'
 import {contactAvailableSql} from '../conversations/contact-privacy'
 import {HTTPException} from 'hono/http-exception'
@@ -34,10 +35,13 @@ export function conversationApi(app:Hono<ApiEnv>){
   if(tag){pred.push('EXISTS(SELECT 1 FROM conversation_tags t JOIN workspace_tags w ON w.id=t.tag_id AND w.project_id=t.project_id WHERE t.conversation_id=c.id AND t.project_id=c.project_id AND (w.id=? OR w.name=?))');params.push(tag,tag)}
   if(paging.cursor){pred.push('(c.updated_at<? OR (c.updated_at=? AND c.id<?))');params.push(paging.cursor.time,paging.cursor.time,paging.cursor.id)}
   const rows=await c.env.DB.prepare(`SELECT c.* FROM conversations c WHERE ${pred.join(' AND ')} ORDER BY c.updated_at DESC,c.id DESC LIMIT ?`).bind(...params,paging.size+1).all()
-  const result=paging.finish(rows.results,'updated_at'),details=await ticketPresentation(c.env,rows.results.slice(0,paging.size))
-  return c.json({...result,data:result.data.map(row=>({...row,...details.get(row.id)}))})
+  const result=paging.finish(rows.results,'updated_at'),shown=rows.results.slice(0,paging.size)
+  const [details,origins]=await Promise.all([ticketPresentation(c.env,shown),
+   c.env.DB.prepare('SELECT conversation_id,source_product,source_ref,source_url FROM api_conversations WHERE project_id=? AND conversation_id IN (SELECT value FROM json_each(?))').bind(a.projectId,JSON.stringify(shown.map(row=>row.id))).all<SourceRow&{conversation_id:string}>()])
+  const sources=new Map(origins.results.map(row=>[row.conversation_id,row]))
+  return c.json({...result,data:result.data.map(row=>({...row,...details.get(row.id),source_ref:sourceReference(sources.get(row.id)),url:ticketUrl(c.env,c.req.url,a.projectId,row.id)}))})
  })
- app.get('/conversations/:id',read,async c=>{await conversation(c);const a=c.get('authority');return c.json({data:iso(await getTicket(c.env,{id:'api:'+a.tokenId,projectId:a.projectId,role:'operator'},c.req.param('id'),a))})})
+ app.get('/conversations/:id',read,async c=>{await conversation(c);const a=c.get('authority'),ticket=await getTicket(c.env,{id:'api:'+a.tokenId,projectId:a.projectId,role:'operator'},c.req.param('id'),a);return c.json({data:{...iso(ticket),source_ref:sourceReference(ticket.api),url:ticketUrl(c.env,c.req.url,a.projectId,ticket.id)}})})
  app.patch('/conversations/:id',requireScope('conversations:write'),async c=>{
   await conversation(c);const a=c.get('authority'),body=await jsonBody(c)
   const data=await mutateTicket(c.env,{id:'api:'+a.tokenId,projectId:a.projectId,role:'operator'},c.req.param('id'),body,{tokenAuthority:a,source:'api'})

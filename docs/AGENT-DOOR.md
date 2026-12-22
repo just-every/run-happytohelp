@@ -89,11 +89,29 @@ imports and installation retain their native credentials and authority.
   `content`, `revision`, `last_message_id` and `idempotency_key`. Take the
   revision and last message ID from the current transcript. Optional
   `media_ids` refer to up to 20 unattached uploads owned by the sponsor in that
-  conversation. The agent door supports email and widget conversations. The
+  conversation. The agent door supports email and widget conversations, and
+  requests another tool handed over through `POST /api/v1/conversations`. The
   reply uses the console’s thread, attachment checks and delivery path. Email
   identifies the agent and follows the workspace’s verified and operator-approved
   address preferences. The tool returns the committed message ID, revision
   and the message’s current `email_status`.
+
+  A handed-over request, such as a contact form, is answered by email to its
+  requester, and the customer’s answer returns to the same ticket. When that is
+  not possible nothing is saved, and the error carries `reason`, `detail` and
+  `next`:
+
+  | Code | `reason` |
+  | --- | --- |
+  | `recipient_unavailable` | `no_email_address`, `opted_out`, `address_not_allowed` |
+  | `reply_mail_unavailable` | `workspace_mail_off`, `mail_not_configured`, `mailbox_unavailable`, `replies_not_received`, `reply_route_unknown` |
+  | `reply_channel_unsupported` | `channel_replies_itself`, `channel_unsupported` |
+
+  An address typed into a form is not proof of who typed it. The approval says
+  so, and the email carries only the approved reply, without the form’s subject,
+  until that mailbox has written in or answered. The typed address does not
+  claim other mail either: a new message from it opens its own ticket, and only
+  an answer to the reply address joins this one.
 - `happytohelp.articles.publish` requires its exact Business scope, current
   publication permission and access to the selected article. Supply the
   draft’s `id` and `source_revision` and an `idempotency_key`. The draft

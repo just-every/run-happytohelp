@@ -93,6 +93,8 @@ Satisfaction results distinguish the signed response link’s issuance surface (
 
 Several messages in a row from one customer count once, unless one of them is already recorded here. Automatic mail is left out. HappyToHelp shows its own replies and what happened to their email. A reply written while sending is off is saved, and shown as not emailed. It cannot see answers sent another way, such as by your own scripts, so those read **We don't know** until you or your manager record them with **I answered elsewhere** or **Nobody answered**. What a person records is never replaced by the manager.
 
+Under each reply the manager would have sent, **Where this is written down** lists its dates, amounts, order numbers and payments with the record that carries each: something another tool recorded, an earlier message in the ticket, a published article or the customer's details. It reads **No record found** where there is none, **Only the customer says this** for the customer's own claim, and shows a record that says something else. It does not say that a statement is true, and a record you may not open is not shown. The same list is on the page where you approve a message.
+
 Reading the page needs the reports permission, and marking what happened needs the reply permission. Each person sees only the tickets they can already open. Erasing any message in a ticket also removes everything recorded about that ticket here.
 
 ## Reports across separate brands

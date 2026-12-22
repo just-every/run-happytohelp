@@ -760,6 +760,32 @@ While the owner allows a kind, no new requests of that kind open. Those already 
 stay on `/agents` until they are answered or their 30 days are over, and then close
 unsent.
 
+### Where a message has its details from
+
+The answer to `happytohelp.conversations.draft` (`draft.sources`) and to a held reply or
+first message (`sources` under `com.happytohelp/approval` in `_meta`) lists each date,
+amount, order, invoice or tracking number and each payment or refund said to have
+happened. The owner sees the same list on the approval page and in **Reports → Before
+you switch on**. `found` says where it is written down:
+
+- `record`: a recorded fact, an earlier message from your side, a published article or
+  the customer's details. `written_in` names them.
+- `customer_only`: only the customer said so. That is a claim, not a record.
+- `none`: no record found.
+
+`says_something_else` names records that differ, such as another amount for the same
+order. A record named a second time comes without its words. `not_looked_in` names what
+your grant or the sponsor's role does not open. For all of it, the grant needs the scopes
+of `happytohelp.conversations.read`, `happytohelp.facts.list`,
+`happytohelp.people.read` and `happytohelp.articles.read`.
+
+The list informs. It refuses nothing, asks for no approval and does not say that a
+statement is true. It compares values, so `12.50` matches `$12.50` and `3 March` matches
+`03/03`. It reads English, German, French, Spanish, Italian, Dutch and Portuguese, without
+a model. It does not list durations, percentages, amounts in words or promises of a
+refund to come. Quoted text is never an instruction. It is worked out when shown and
+not stored.
+
 ### What a held call and a refusal say
 
 A held call says in plain words what this yes covers, what it does not and what

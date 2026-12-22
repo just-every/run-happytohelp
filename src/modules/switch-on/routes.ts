@@ -1,9 +1,10 @@
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
-import type {AppEnv} from '../../platform/env'
+import type {Actor,AppEnv} from '../../platform/env'
 import {scope} from '../management/common'
 import {requireReportPermission} from '../reports/permission'
 import {readSwitchOn} from './read'
+import {proposalSources} from './sources'
 import {views,type View} from './turns-sql'
 import {clearOutside,recordOutside} from './write'
 
@@ -19,6 +20,14 @@ switchOn.get('/projects/:projectId/switch-on',async c=>{
  const view=c.req.query('view')??'looked'
  if(!Object.hasOwn(views,view))throw new HTTPException(400,{message:'Unknown view'})
  return c.json(await readSwitchOn(c.env,actor.projectId,actor.id,{days:whole(c.req.query('days'),14,90),view:view as View,page:whole(c.req.query('page'),1,10000)}))
+})
+/** Where the reply the manager would have sent has its dates, amounts, numbers and payments from. */
+switchOn.get('/projects/:projectId/switch-on/:messageId/sources',async c=>{
+ const actor=await scope(c)
+ await requireReportPermission(c,actor,'reports.view')
+ const sources=await proposalSources(c.env,actor as Actor,c.req.param('messageId'))
+ if(!sources)throw new HTTPException(404,{message:'This message is unavailable. Your access or the ticket may have changed.'})
+ return c.json(sources)
 })
 /** A person says what happened outside HappyToHelp to one customer message, or takes that back with null. */
 switchOn.put('/projects/:projectId/switch-on/:messageId/outside',async c=>{

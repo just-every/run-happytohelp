@@ -8,6 +8,7 @@ import {agentPage} from '../../vendor/agent-base/modules/agent-door/pages'
 import {emailMode} from '../../modules/integrations/email-provider'
 import {signinMailMode} from '../../modules/identity/magic-link'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
+import {withDraftSources} from './draft-sources'
 import {hostedApprovals} from './hosted-approvals'
 import {hostedGrantInventory} from './hosted-management-grants'
 import {ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,whyNot,type WayIn} from './hosted-management-page'
@@ -34,8 +35,9 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
 
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
 export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']>=>async(rt,request,person)=>{
- if(person)return agentPage(rt,request,person)
- const path=new URL(request.url).pathname,owner=await unprovenOwner(env,request)
+ const path=new URL(request.url).pathname,shown=request.method==='GET'?requestPath.exec(path)?.[1]:undefined
+ if(person)return withDraftSources(env,person,shown,await agentPage(rt,request,person))
+ const owner=await unprovenOwner(env,request)
  if(!owner){
   if((await nativeSessionState(env,request)).owes)return signedOutPage({kind:'owes'},path)
   return signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote'},path)
@@ -43,7 +45,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  const way=await wayIn(env,owner.person),{hosted,held,open}=await waitingFor(env,rt,request,owner.person)
  if(path==='/agents')return ownerAgentsPage(rt,way,held,open,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[])
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
- return item?ownerRequestPage(rt,way,item):ownerElsewherePage(way,held.length+open.length)
+ return item?withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length+open.length)
 }
 
 /** The JSON door's 401 for that owner names the sign-in that opens it, and a read shows what waits. Nobody else gets more. */

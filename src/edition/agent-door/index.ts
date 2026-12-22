@@ -6,6 +6,7 @@ import {effectOwner} from './effect-owner'
 import {askOwnerPolicy} from './ask-owner'
 import {draftExecutionReceipt}from './draft-execution-receipt'
 import {plainAnswer} from './plain-answers'
+import {rememberCaller} from './draft-sources'
 import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
 import {INSTALLER_GRANT_PATH} from '../../vendor/agent-base/modules/agent-door/installer-grants'
@@ -71,9 +72,9 @@ async function handleDoor(env:Env,origin:string,request:Request){
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
  }
- const asked=path==='/mcp'?request.clone() as Request:null
+ const asked=path==='/mcp'?request.clone() as Request:null,caller=asked?rememberCaller(options):undefined
  const response=await createAgentDoor(options).handle(request)
- if(asked&&response)return plainAnswer(env,options,asked,response)
+ if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  return history&&response?.ok?publicationHistory(env.DB,response):response
 }

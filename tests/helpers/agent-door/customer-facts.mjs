@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {accessToken,autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const record='happytohelp.facts.record',list='happytohelp.facts.list',update='happytohelp.facts.update'
-const read='happytohelp.conversations.read',reply='happytohelp.conversations.reply',start='happytohelp.conversations.start'
+const read='happytohelp.conversations.read',reply='happytohelp.conversations.reply',start='happytohelp.conversations.start',draft='happytohelp.conversations.draft'
 
 /** What a shop's other tools say about its customers, from a payment to the answer that mentions it.
  * Runs inside the external-actions journey, with its owner, mail edge and standing yes for replies. */
@@ -56,6 +56,18 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  assert.deepEqual([news.fact_id,news.customer.id,news.customer.do_not_write,news.conversation.id],[refunded.fact_id,ana.contact,false,ana.id])
  const words='Your payment has arrived. '+run
  const tell=(fact,content=words)=>({id:fact.conversation.id,revision:fact.conversation.revision,last_message_id:fact.conversation.last_message_id,content,tells:[fact.fact_id]})
+ // A draft comes back with where each amount is written down. A wrong one is saved too, beside the record that differs.
+ let slot=null
+ const drafted=async(content,credential)=>{
+  const {id,revision,last_message_id}=tell(news),saved=done(await call(draft,{id,revision,last_message_id,draft_id:slot,content,idempotency_key:randomUUID()},credential)).draft
+  slot=saved.id
+  return saved.sources
+ }
+ const amounts=({items})=>items.filter(item=>item.kind==='amount').map(item=>[item.text,item.found,item.written_in.map(from=>from.id),item.says_something_else.map(from=>from.id)])
+ assert.deepEqual(amounts(await drafted('We received your payment of 49 €.')),[['49 €','record',[refunded.fact_id],[]]])
+ assert.deepEqual(amounts(await drafted('We received your payment of 94 €.')),[['94 €','none',[],[refunded.fact_id]]])
+ const narrow=await drafted('We received your payment of 49 €.',await accessToken(context,{scope:read+' '+draft}))
+ assert.deepEqual([amounts(narrow),narrow.not_looked_in.includes('facts')],[[['49 €','none',[],[]]],true],'no fact without its grant')
  assert.equal((await write(reply,{...tell(news),tells:[paid.fact_id]})).code,'revision_conflict','an old version is not told')
  assert.equal((await write(reply,{...tell(news),tells:[unknown.fact_id]})).code,'invalid_arguments','nor somebody else’s fact')
  const {message}=done(await write(reply,tell(news)))
@@ -106,7 +118,11 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  assert.equal((await answer(refusedAsk,'reject')).data.approval.state,'rejected')
  const waiting=async()=>(await untold()).map(fact=>fact.reference).filter(reference=>/^t/.test(reference)).sort()
  assert.deepEqual(await waiting(),['t1','t2'])
- assert.equal((await answer(await ask(start,args()))).data.approval.state,'executed')
+ // The page where the owner answers shows an amount nobody recorded as such, and his yes still sends it.
+ const wrong=await ask(start,{...args(),content:letter+' It costs 77.70 EUR.'}),cookie={headers:{Cookie:'h2h_session='+owner.token}}
+ assert.match((await app.call(wrong.path.replace('/api',''),cookie)).data,/data-draft-source="none"[^>]*><dt>77\.70 EUR<\/dt><dd><strong>No record found/)
+ assert.ok(!JSON.stringify(wrong.view.summary).includes('No record found'),'the words he approves stay the request alone')
+ assert.equal((await answer(wrong)).data.approval.state,'executed')
  assert.deepEqual(await waiting(),[])
  await settle()
  assert.equal(carrying(letter).length,2)

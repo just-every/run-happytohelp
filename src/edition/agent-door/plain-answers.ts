@@ -4,6 +4,7 @@ import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/types'
 import {explainArguments} from './refusals'
 import {heldWords} from './reply-permission'
+import {DRAFT_TOOL,sourcesForAgent,sourceWords,type Caller} from './draft-sources'
 
 type Fields=Record<string,unknown>
 interface Rpc {id?:unknown;method?:string;params?:{name?:unknown;arguments?:unknown;requestState?:unknown}}
@@ -21,7 +22,7 @@ const reasons:Readonly<Record<string,Fields>>={
 
 /** The door's answer with the words an agent needs to go on. The shared door decides and records; this adds only words
  * to an answer it has already given. An installer grant keeps the exact approval envelope its caller validates. */
-export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Request,response:Response){
+export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Request,response:Response,caller?:Caller){
  const token=request.headers.get('Authorization')?.match(/^Bearer[ \t]+([^\s]+)$/i)?.[1]
  if(response.status!==200||response.headers.get('Content-Type')?.split(';')[0]!=='application/json')return response
  const rpc=await request.json().catch(()=>null) as Rpc|null
@@ -39,11 +40,20 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   if(token&&INSTALLER_TOKEN.test(token))return response
   const words=await heldWords(env,options.origin,approval.id)
   if(!words)return response
-  const text=Object.values(words).join(' ')
-  result._meta![wordsKey]=words
+  const sources=await sourcesForAgent(env,caller?.(),String(rpc.params?.name),rpc.params?.arguments as Fields)
+  const text=[...Object.values(words),...sources?[sourceWords(sources)]:[]].filter(Boolean).join(' ')
+  result._meta![wordsKey]=sources?{...words,sources}:words
   if(result.inputRequests?.approval?.params)result.inputRequests.approval.params.message=text
   // The current protocol carries no error; older ones carry the hold as one.
-  result.content=error?merged(result.content,words):[{type:'text',text}]
+  result.content=error?merged(result.content,sources?{...words,sources}:words):[{type:'text',text}]
+  return Response.json(body,response)
+ }
+ if(!error&&rpc.params?.name===DRAFT_TOOL&&result.structuredContent){
+  // Added to this answer only. The door's lasting receipt of the call keeps ids and no customer data.
+  const sources=await sourcesForAgent(env,caller?.(),DRAFT_TOOL,rpc.params.arguments as Fields),saved=result.structuredContent as {draft?:Fields}
+  if(!sources||!saved.draft)return response
+  const answer={...saved,draft:{...saved.draft,sources}}
+  Object.assign(result,{structuredContent:answer,content:[{type:'text',text:JSON.stringify(answer)}]})
   return Response.json(body,response)
  }
  if(error?.code==='reply_already_sent'){

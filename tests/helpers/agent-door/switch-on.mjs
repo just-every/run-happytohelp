@@ -68,6 +68,12 @@ export async function switchOnJourney(){
   assert.equal(turn(burst).actual.state,'unknown')
   assert.equal(turn(quiet).actual.outside.text,'Cancelled from our script.')
 
+  // Beside what would have been sent stands where its details are written down, only for a proposal and up to that message.
+  await record(propose,{id:burst.id,message_id:burst.message_id,would:'hold',reply:'We refunded order NS-20 with 12.50 EUR.',needs:need})
+  const sources=(await native(`${base}/${burst.message_id}/sources`)).items
+  assert.deepEqual(sources.map(item=>[item.kind,item.state]),[['refund','none'],['number','customer_only'],['amount','none']])
+  assert.equal((await app.request(`${base}/${burst.message_id}/sources`,{token:burst.token})).status,403)
+
   // The owner's own mark stands over the manager's, and he can take it back.
   const mark=state=>native(`${base}/${burst.message_id}/outside`,{method:'PUT',body:{state}})
   await mark('not_answered')
@@ -93,6 +99,7 @@ export async function switchOnJourney(){
   const other=await app.seedWorkspace('elsewhere')
   assert.equal((await app.request(base,{token:other.tokens.owner})).status,403)
   assert.deepEqual((await app.ok(`/api/dashboard/projects/${other.projectId}/switch-on`,{token:other.tokens.owner})).turns,[])
+  assert.equal((await app.request(`/api/dashboard/projects/${other.projectId}/switch-on/${burst.message_id}/sources`,{token:other.tokens.owner})).status,404)
   assert.equal((await app.request(`/api/dashboard/projects/${other.projectId}/switch-on/${burst.message_id}/outside`,{token:other.tokens.owner,method:'PUT',body:{state:'answered'}})).status,404)
   assert.equal((await record(propose,{id:quiet.id,message_id:burst.message_id,would:'none'})).refused,'not_recorded')
   assert.equal((await record(propose,{id:burst.id,message_id:burst.message_id,would:'none'},await f.bearer([read]))).refused,'insufficient_scope')

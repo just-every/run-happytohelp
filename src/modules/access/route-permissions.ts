@@ -84,6 +84,7 @@ const rules:Record<string,Rule>={
  [`GET ${D}/reports`]:'reports.view',
  [`GET ${D}/reports/team`]:'reports.view',
  [`GET ${D}/switch-on`]:'reports.view',
+ [`GET ${D}/switch-on/:messageId/sources`]:'reports.view',
  [`PUT ${D}/switch-on/:messageId/outside`]:'conversations.reply',
  [`GET ${D}/report-schedules`]:'data.export',
  [`POST ${D}/report-schedules`]:'data.export',

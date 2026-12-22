@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Link} from '@tanstack/react-router';
 import MessageMailStatus from '../../../dashboard/components/MessageMailStatus';
 import MessageChannelStatus from '../../../../modules/support-channels/MessageChannelStatus';
+import DraftSources from './DraftSources';
 
 const would = {reply: 'Replied', act: 'Done this without replying', hold: 'Waited for you', none: 'Left it alone'};
 const authors = {assistant: 'The AI assistant', sponsored: 'Your manager', staff: 'Your team', imported_staff: 'Your team, in your old service'};
@@ -16,7 +17,7 @@ export default function SwitchOnTurn({projectId, turn, onMark}) {
             <section><h3>Your manager would have</h3>
                 {manager ? <><p className={`switch-on-state is-${manager.would}`}>{would[manager.would]}</p>
                     {manager.action && <p>{manager.action}</p>}
-                    {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Its reply, if you agree:</p>}<Words text={manager.reply} quoted/></>}
+                    {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Its reply, if you agree:</p>}<Words text={manager.reply} quoted/><DraftSources projectId={projectId} turn={turn}/></>}
                     {manager.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {manager.needs}</p>}</>
                     : <p className="switch-on-note">Not looked at yet.</p>}
             </section>

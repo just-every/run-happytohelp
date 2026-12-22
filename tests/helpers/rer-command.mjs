@@ -35,8 +35,16 @@ export async function stopOwnedServer(child,env=process.env){
  });
 }
 
+// `rer dev` runs the project's minute Cron just after each full minute, and its due work opens Durable Objects of its
+// own. Begin a stop well clear of both edges, so that no new storage can appear while the server shuts down.
+async function betweenCronRuns(){
+ const second=Date.now()/1000%60;
+ if(second<10||second>=35)await new Promise(resolve=>setTimeout(resolve,(70-second)%60*1000));
+}
+
 // A synthetic installation that will export owns its storage from creation.
 export async function stopCheckpointedServer(root,server){
+ await betweenCronRuns();
  await stopAndCheckpoint(join(root,'.wrangler/state'),async()=>{
   const response=await stopOwnedServer(server.child);
   if(response.unclosed?.length||response.livePids?.length)throw Error('Owned server could not confirm that every helper stopped');

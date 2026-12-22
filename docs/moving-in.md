@@ -635,6 +635,10 @@ back a ticket that was solved or deleted since. A person who changed in Zendesk 
 kept as imported, and their messages come in. Read `rejected` each time: a refused record
 holds no other back, and comes in with a later file once what it needs is there.
 
+Send a file only when something changed. Each applied file keeps its own list of every
+record that files brought in before, about half a megabyte in the database for a thousand
+tickets, so that it can be undone. With many tickets, or for months, prefer the connected pull.
+
 Applying a file follows the company's policy. Under a policy that lets the agent do
 ordinary work and access changes, no file waits for the owner. A policy that asks about
 access changes asks for every file, and one yes cannot cover the next file. Only the

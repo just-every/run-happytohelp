@@ -57,15 +57,9 @@ test('read-only mailbox history uses reviewed inert imports, deduplicates select
  await mailboxNoticesJourney()
 })
 
-test('an answer the mail provider refuses for now is sent once when it takes mail again, never after a newer answer or an opt-out, and the owner hears of one that never leaves',async()=>{
- await providerRefusalJourney()
-})
-
-test('held mail is told once to those who may review it and once more before it is deleted, and stays held',async()=>{
- await heldMailNoticeJourney()
-})
-
-test('Resend reports delivery and a delayed bounce on one agent answer, then a customer reply reopens it once, and an agent turns held mail into one ticket that never claims an unproven sender',async()=>{
+test('Resend reports delivery and a delayed bounce on one agent answer, then a customer reply reopens it once, and an agent turns held mail into one ticket that never claims an unproven sender. An answer the mail provider refuses for now is sent once when it takes mail again, never after a newer answer or an opt-out, and the owner hears of one that never leaves. Held mail is told once to those who may review it and once more before it is deleted, and stays held',async()=>{
  await resendReplyJourney()
  await heldMailJourney()
+ await providerRefusalJourney()
+ await heldMailNoticeJourney()
 })

@@ -29,15 +29,18 @@ export async function prepareMailbox({projectId,source,tagIds}:MappingInput):Pro
     tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]
    }else if(kind==='conversation'){
     if(!Array.isArray(p.messages)||!p.messages.length)throw new Error('mailbox_history_messages_required')
-    const created=time(p.messages[0].created_at,'iso'),updated=time(p.messages.at(-1).created_at,'iso'),state=p.state??'closed'
+    const left:string[]=[],created=time(p.messages[0].created_at,'iso'),updated=time(p.messages.at(-1).created_at,'iso'),state=p.state??'closed'
     tables.messages=[];tables.move_in_message_sources=[];tables.media=[];tables.move_in_attachment_bytes=[]
     for(const [index,m] of p.messages.entries()){
      const mid=id('message',m.id),when=message(tables,m,p.mailbox,target,mid,{revision:index+1})
-     suppliedAttachments({vendor:'mailbox',attachments:m.attachments,projectId,conversationId:target,messageId:mid,visible:true,when,tables,omissions:[]})
+     const files=m.attachments?.filter((file:any)=>file.base64!=null)
+     for(const file of m.attachments??[])if(file.base64==null)left.push('mailbox_file_left_behind:'+file.name)
+     suppliedAttachments({vendor:'mailbox',attachments:files,projectId,conversationId:target,messageId:mid,visible:true,when,tables,omissions:[]})
     }
     tables.conversations=[{id:target,project_id:projectId,contact_id:p.requester_id===null?noRequesterId(projectId):id('contact',p.requester_id),revision:p.messages.length,last_message_id:tables.messages.at(-1).id,assigned_to:null,resolved_at:state==='open'?null:updated,created_at:created,updated_at:updated}]
     tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor:'mailbox',source_id:record.sourceId,subject:p.subject,source_state:state,source_channel:'email'}]
     tables.conversation_tags=[...new Set<string>((p.tags||[]).map(tagKey))].map(name=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name)||id('tag',name)}))
+    if(left.length)result.omissions.set(key,left)
     if(p.updated_at)source.updated_at=p.updated_at
    }else if(kind==='ticket_comment'){
     // A later message of a mailbox that is followed joins the conversation an earlier read brought in.

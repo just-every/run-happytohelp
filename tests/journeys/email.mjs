@@ -5,6 +5,7 @@ import {requesterCopies} from '../helpers/email/requester-copies.mjs'
 import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {heldMailJourney} from '../helpers/agent-door/held-mail.mjs'
 import {mailboxFollowJourney,mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
+import {mailboxHistoryFilesJourney} from '../helpers/email/mailbox-history-files.mjs'
 import {mailboxAnswersJourney} from '../helpers/email/mailbox-answers.mjs'
 import {mailboxNoticesJourney,movedMailJourney,teammateMailJourney} from '../helpers/email/mailbox-everyday.mjs'
 import test from 'node:test'
@@ -42,6 +43,7 @@ test('a Business\'s HappyToHelp on its conversation mailbox sends a customer an 
 
 test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP, and a mailbox that people still answer from shows who waits without a change in it',async()=>{
  await mailboxHistoryJourney()
+ await mailboxHistoryFilesJourney()
  await mailboxFollowJourney('imap')
  await mailboxFollowJourney('gmail')
 })

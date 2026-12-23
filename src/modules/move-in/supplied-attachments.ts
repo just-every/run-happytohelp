@@ -3,6 +3,8 @@ import {sha256} from '../import-kit/src/provenance/identity'
 import type {Vendor} from './types'
 import {nativeId,sourceId} from './readers/common'
 const allowed=new Set(['text/plain','application/pdf','image/png','image/jpeg','image/gif','image/webp'])
+/** Whether one file of an old mailbox message can come along beside `before` others of its conversation. */
+export const fileComesAlong=(file:{name:string;content_type:string;size:number},before:number)=>before<20&&file.size>0&&file.size<=48*1024&&allowed.has(file.content_type)&&!!file.name.trim()&&file.name.length<=200&&!/[\r\n\x00]/.test(file.name)
 /** Only explicit canonical bytes are admitted. A source URL is never retrieved. */
 export function suppliedAttachments({vendor='freshdesk',attachments,projectId,conversationId,messageId,visible,when,tables,omissions}:{vendor?:Vendor;attachments:unknown;projectId:string;conversationId:string;messageId:string;visible:boolean;when:number;tables:Record<string,any[]>;omissions:string[]}){
  if(attachments==null)return

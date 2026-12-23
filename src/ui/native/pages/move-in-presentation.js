@@ -29,6 +29,7 @@ const patterns=[
  [/^unsent_or_hidden_thread_not_imported:([^:]*):(.*)$/,([,id,state])=>`Thread ${id} was never sent (${state}), so it isn’t imported.`],
  [/^thread_event_metadata_only:(.*)$/,([,id])=>`Thread ${id} is an event, kept in your original file only.`],
  [/^saved_reply_reference_not_content:(.*)$/,([,id])=>`A message used saved reply ${id}; the saved reply itself isn’t part of this file.`],
+ [/^mailbox_file_left_behind:(.*)$/,([,name])=>`The file “${name}” stays in the mailbox: Move in keeps PDF, text and picture files of up to 48 KB, 20 to a conversation. The conversation itself comes in and names it.`],
  [/^attachments_metadata_retained_bytes_not_imported:.*$/,()=>reasons.attachments_metadata_retained_bytes_not_imported],
  [/^source_metadata_only:(.*)$/,([,kind])=>`The ${sourceKinds[kind]||kind} is kept in your original file only.`],
  [/^batch_stopped:(.*)$/,([,code])=>`An approved batch stopped: ${reasonLabel(code)} Resume the pull to continue.`],

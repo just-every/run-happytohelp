@@ -6,9 +6,20 @@ import type {MailboxRow} from './types'
 import type {HistoryMessage} from './history-provider'
 import {address} from './store'
 import {htmlToMarkdown} from '../../knowledge/importers'
+import {fileComesAlong} from '../../move-in/supplied-attachments'
 
 /** Gmail's own marks that say nothing about the work left to do. */
 const unkeptLabel=/^(?:UNREAD|IMPORTANT|SENT|DRAFT|CHAT|CATEGORY_\w+)$/
+
+/** The files Move in can keep. The words name the others, which stay in the mailbox; so does the review. */
+function withFiles(parts:any[]){
+ let kept=0
+ return parts.map(({id,sender_id,content,created_at,attachments})=>{
+  const left:string[]=[],files=attachments.map((file:any)=>{if(fileComesAlong(file,kept)){kept++;return file}
+   const name=file.name.replace(/\s+/g,' ').trim().slice(0,200)||'unnamed file';left.push(name);return {id:file.id,name,content_type:file.content_type,size:file.size}})
+  return {id,sender_id,content:left.length?`${content}\n\n(Files in the mailbox, not copied here: ${left.join(', ')})`:content,created_at,attachments:files}
+ })
+}
 
 /** Normalize the selected complete MIME messages, without preserving provider
  * credentials, transport headers or signed attachment URLs in import custody. */
@@ -34,7 +45,7 @@ export async function historySource(row:MailboxRow,input:HistoryMessage[],folder
  const threads=new Map<string,any[]>()
  for(const m of messages){const id=key(m.thread||root(m.wireId));threads.set(id,[...(threads.get(id)||[]),m])}
  const records:any[]=[...people.values()].sort((a,b)=>a.id.localeCompare(b.id))
- for(const [id,parts] of [...threads].sort(([a],[b])=>a.localeCompare(b))){parts.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));records.push({type:'conversation',id,requester_id:parts.find(part=>part.sender_id!==null)?.sender_id??null,subject:parts[0].subject,provider:row.provider,mailbox:row.address,tags:[`Mailbox history: ${row.provider}`,...new Map<string,string>(parts.flatMap(part=>part.folders).sort().map((name:string)=>[name.toLowerCase(),name])).values()],messages:parts.map(({id,sender_id,content,created_at,attachments})=>({id,sender_id,content,created_at,attachments}))})}
+ for(const [id,parts] of [...threads].sort(([a],[b])=>a.localeCompare(b))){parts.sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));records.push({type:'conversation',id,requester_id:parts.find(part=>part.sender_id!==null)?.sender_id??null,subject:parts[0].subject,provider:row.provider,mailbox:row.address,tags:[`Mailbox history: ${row.provider}`,...new Map<string,string>(parts.flatMap(part=>part.folders).sort().map((name:string)=>[name.toLowerCase(),name])).values()],messages:withFiles(parts)})}
  const bytes=new TextEncoder().encode(records.map(record=>JSON.stringify(record)).join('\n'))
  if(bytes.length>2*1024*1024)throw new HTTPException(413,{message:'Selected history exceeds the Move in limit; nothing was imported.'})
  return bytes

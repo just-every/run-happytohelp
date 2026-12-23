@@ -63,7 +63,7 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  if(!row?.connected&&state.reason!=='ready')
   return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...orRead(steps[state.reason],last)}
  if(last===null)return {arriving:false,...seen,explanation:'No customer mail has ever arrived here, and settings that look ready do not prove that it can. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
- if(row?.held)return {arriving:true,...seen,explanation:'Mail arrives, but in the last 24 hours some of it was held back because its sender check failed. Held mail makes no ticket, and nobody is told about it.',...heldBack}
+ if(row?.held)return {arriving:true,...seen,explanation:'Mail arrives, but in the last 24 hours some of it was held back because its sender check failed. Held mail makes no ticket and is deleted after 14 days.',...heldBack}
  return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
 }
 /** The newest mails this workspace sent, while none of them is known to have left. A single reply says so on its own

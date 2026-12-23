@@ -2047,7 +2047,8 @@ team is away gets the workspace's away message.
 
 Mail that fails its sender check, carries too much or matches a rule waits in
 Suspended. A forward that breaks DKIM or DMARC lands there too. It makes no ticket
-and is deleted after 14 days. It wakes nobody, unless it names a ticket: then
+and wakes no agent. Teammates who may review it get one email about it and one more
+two days before it is deleted, after 14 days. When it names a ticket,
 [the ticket's team is told once](email.md#review-suspended-mail).
 
 | Tool and scope | What it does | Policy class |

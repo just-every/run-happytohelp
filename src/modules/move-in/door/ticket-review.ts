@@ -1,6 +1,7 @@
 import type {DoorSnapshot} from '../../import-kit/src/door/types'
 import {recordKey} from '../../import-kit/src/door/inventory'
 import {TICKET_STATUS} from '../ticket-status'
+import {SAME_MAIL_HERE} from '../mail-here'
 import {sourceCategory} from '../ticket-state'
 import type {NativeValue} from '../readers/normalise'
 
@@ -9,7 +10,8 @@ export const TICKET_DIFFERS='ticket_differs:'
 
 type StatusReview={from:string;to:string}|{here:string;there:string}
 interface HeldReview {sourceId:string;replies:number;notes:number;status?:StatusReview;older?:true;differs?:string[];refusedComments?:{sourceId:string;reason:string}[]}
-interface NewReview {sourceId:string;new:true;messages:number;notes:number;status:string}
+/** `same_mail_here` is the conversation here that began with the same mail. Both stay. */
+interface NewReview {sourceId:string;new:true;messages:number;notes:number;status:string;same_mail_here?:string}
 export interface TicketReview {new:number;changed:number;replies:number;notes:number;statuses:number;list:(HeldReview|NewReview)[]}
 
 /** What a file brings, ticket by ticket. It reads the saved plan and decides nothing itself, so it says exactly what
@@ -22,7 +24,10 @@ export function ticketReview(snapshot:DoorSnapshot):{tickets?:TicketReview}{
   if(unchanged.has(recordKey(source)))continue
   const payload=source.payload as any,value=effects[0]?.value as unknown as NativeValue|undefined
   // Intercom and Help Scout call a ticket a conversation, and each service has its own words for a state.
-  if(['ticket','conversation'].includes(source.kind)&&value)added.push({sourceId:source.sourceId,new:true,messages:value.tables.messages?.length??0,notes:value.tables.move_in_notes?.length??0,status:String(value.tables.move_in_conversations?.[0]?.source_state)})
+  if(['ticket','conversation'].includes(source.kind)&&value){
+   const twin=unmapped.find(item=>item.reason.startsWith(SAME_MAIL_HERE))?.reason.slice(SAME_MAIL_HERE.length)
+   added.push({sourceId:source.sourceId,new:true,messages:value.tables.messages?.length??0,notes:value.tables.move_in_notes?.length??0,status:String(value.tables.move_in_conversations?.[0]?.source_state),...(twin?{same_mail_here:twin}:{})})
+  }
   else if(source.kind==='ticket_comment'){
    if(rejection)(row(payload.ticket_id).refusedComments??=[]).push({sourceId:source.sourceId,reason:rejection})
    else if(value)row(payload.ticket_id)[value.tables.messages?.length?'replies':'notes']++

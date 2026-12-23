@@ -1973,7 +1973,10 @@ installer, specialist, local computer and owner-binding grants gain no rights.
    the hold. Mail configuration and pending work appear separately. The
    report omits templates, addresses, ticket identifiers and message content.
 2. Call `happytohelp.notices.hold` with `project_id`, `revision` and a fresh
-   `idempotency_key`. Both `request_received` and `ticket_solved` are held.
+   `idempotency_key`. `request_received`, `ticket_solved`, the away message and
+   the rating request in chat are held together. `chat` in the read shows the
+   last two; `chat.covered` is false while a hold from before that is in force.
+   Restore such a hold and place it again to cover all four.
    Retain the returned revision and operation ID. A pending approval has
    changed nothing. Check the decision and read back the state.
 3. Inspect again before calling `happytohelp.notices.restore` with the
@@ -2008,7 +2011,7 @@ top-level `project_id`, the indicated value as `revision` and its own fresh
 
 | What to control | Revision from read | Hold | Restore |
 | --- | --- | --- | --- |
-| Both ticket triggers | `notices.revision` | `happytohelp.notices.hold` | `happytohelp.notices.restore` |
+| Both ticket triggers, the away message and the rating request in chat | `notices.revision` | `happytohelp.notices.hold` | `happytohelp.notices.restore` |
 | Explicit workflow customer mail | `notices.workflow.revision` | `happytohelp.notices.workflow.hold` | `happytohelp.notices.workflow.restore` |
 | Email survey invitations | `notices.survey.revision` | `happytohelp.notices.survey.hold` | `happytohelp.notices.survey.restore` |
 
@@ -2117,8 +2120,11 @@ rule ends, auto comes back and new messages are answered again. Older ones are n
 
 An installation that is updated or linked while such a rule already stands follows it
 within a minute. Receipts, solved notices, surveys and workflow notices are not the
-assistant: their holds are above. As always in draft, a visitor who writes while the
-team is away gets the workspace's away message.
+assistant: their holds are above. Where the standing rule asks before customer messages,
+the update also turns off the away message and the rating request in chat, once, except
+one that the owner had turned on himself. **Notifications** says so. A rule that
+arrives after the update turns neither off: the owner is asked, and until he answers, a
+visitor who writes while the team is away still gets the workspace's away message.
 
 ## Find held mail and release it into a ticket
 

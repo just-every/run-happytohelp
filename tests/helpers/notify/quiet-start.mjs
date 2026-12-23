@@ -27,6 +27,13 @@ async function desk(app,token,project,sent){
    await app.drainJobs();await app.scheduled()
    return (await app.ok(`/api/conversations/${chat.id}/messages`,{token:visitor.token})).messages.filter(message=>message.actor_role!=='contact').map(message=>message.content)
   },
+  /** A chat the team solves, and whether its customer is then asked for a rating. */
+  async solved(){
+   const visitor=await app.ok('/api/identity/widget/session',{headers:{Origin:allowed_origin},body:{widgetKey:widget_key}}),chat=await app.ok('/api/conversations',{token:visitor.token,body:{projectId:project}})
+   await app.ok(`/api/conversations/${chat.id}/messages`,{token:visitor.token,body:{localId:randomUUID(),content:'Does it fit?',expectedRevision:0}})
+   await call(`/api/dashboard/projects/${project}/conversations/${chat.id}`,{method:'PUT',body:{resolved:true}})
+   return {resolved:async()=>(await app.ok(`/api/conversations/${chat.id}/messages`,{token:visitor.token})).resolution.survey.enabled}
+  },
   async mail(){
    const id=randomUUID(),before=sent.length
    const {conversationId}=await app.ok('/api/integrations/email/inbound',{token:'synthetic-inbound',body:{from:id+'@sender.example.test',to:inbox,messageId:`<${id}@sender.example.test>`,subject:'Synthetic request',text:'Please review.'}})
@@ -126,6 +133,35 @@ export async function quietStartJourney(){
   await h.app.db.prepare('UPDATE projects SET created_at=0').run();await h.advanceRevision(askFirst())
   assert.deepEqual([await asked(),(await d.on()).request_received],[true,true])
   await answer([]);assert.deepEqual([await asked(),(await d.on()).request_received],[false,true],'kept on purpose')
+
+  // The store as v0.4.123 left it under that rule. Its owner had chosen, so an update turns the two in chat off, once,
+  // and says so. What he turns on again stays on.
+  const settings=change=>h.app.db.prepare(`UPDATE project_settings SET settings_json=${change} WHERE project_id=?`).bind(project_id).run()
+  await settings("json_remove(settings_json,'$.automatic_messages.business_rule','$.away_reply_enabled','$.csat_widget_enabled')")
+  await h.app.tick()
+  assert.deepEqual([await d.on(),(await d.read()).turned_off_by_rule.messages],[{...all(false),request_received:true,survey:false},['away_reply','chat_rating']])
+  assert.deepEqual(await d.chat(),[])
+  await d.turn('away_reply',true);await d.turn('chat_rating',true);await h.app.tick();await h.advanceRevision(askFirst());await h.app.tick()
+  assert.deepEqual([await d.on(),(await d.read()).turned_off_by_rule],[{...all(true),ticket_solved:false,survey:false},null])
+  assert.equal((await d.chat()).length,1)
+  // Turned on under the rule before the update: that is his word too.
+  await settings("json_remove(settings_json,'$.automatic_messages.business_rule')");await h.app.tick()
+  assert.deepEqual(await d.on(),{...all(true),ticket_solved:false,survey:false})
+
+  // His agent holds all four at once and reads which ones. A hold from before covers the two emails only, as it did.
+  const hold='happytohelp.notices.hold',restore='happytohelp.notices.restore',holder=await door(h,[hold,restore,'happytohelp.notices.read'])
+  const change=async tool=>holder.done(tool,{project_id,revision:(await holder.inspect()).revision,idempotency_key:randomUUID()})
+  const seen=async()=>{const {chat,goes_out_by_itself}=await holder.inspect();return [chat.covered,chat.away_reply.effective,chat.chat_rating.effective,goes_out_by_itself.map(row=>row.message)]}
+  const asksRating=async()=>{const {resolved}=await d.solved();return resolved()}
+  assert.deepEqual(await seen(),[true,true,true,['away_reply','request_received','chat_rating']])
+  const open=await d.solved();assert.equal(await open.resolved(),true)
+  await change(hold)
+  assert.deepEqual(await seen(),[true,false,false,[]]);assert.deepEqual(await d.chat(),[])
+  const during=await d.solved();assert.deepEqual([await during.resolved(),await open.resolved()],[false,true],'one asked before stays open')
+  await change(restore)
+  assert.deepEqual([await during.resolved(),await asksRating(),(await d.chat()).length],[false,true,1],'what the hold skipped stays skipped')
+  await change(hold);await settings("json_remove(settings_json,'$.automatic_notices.chat')")
+  assert.deepEqual(await seen(),[false,true,true,['away_reply','chat_rating']]);assert.equal((await d.chat()).length,1)
  }finally{await h.app.close()}
 
  // A local installation has no Business yet, so its installing agent gives the rule as a set-up answer.

@@ -7,10 +7,10 @@ export function Hold({family,state,busy,update,label,children}){
   <h3 className="h6">{label} · <span role="status">{state.held?'On hold':'Saved choices apply'}</span></h3>
   {children}
   {state.held&&!state.can_restore?<p>Only the holder or a workspace owner can restore these notices.</p>:
-   confirm?<><p>{state.held?(state.owned?'':'Another caller placed this hold. ')+'Allow future eligible mail with the latest saved choices? Skipped work stays skipped.':'Skip unclaimed work in this category through restore, including pending work and new settings?'}</p>
+   confirm?<><p>{state.held?(state.owned?'':'Another caller placed this hold. ')+'Allow future eligible messages with the latest saved choices? Skipped work stays skipped.':'Skip unclaimed work in this category through restore, including pending work and new settings?'}</p>
     <button type="button" className="btn btn-primary me-2" disabled={busy} onClick={()=>{setConfirm(false);update(family,action,state.revision);}}>Confirm {action}</button>
     <button type="button" className="btn btn-link" onClick={()=>setConfirm(false)}>Cancel</button></>:
-   <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={()=>setConfirm(true)}>{state.held?'Restore saved choices':family==='automatic'?'Hold both notices':family==='workflow'?'Hold customer actions':'Hold survey email'}</button>}
+   <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={()=>setConfirm(true)}>{state.held?'Restore saved choices':family==='automatic'?'Hold all four':family==='workflow'?'Hold customer actions':'Hold survey email'}</button>}
  </div>;
 }
 

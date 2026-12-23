@@ -43,8 +43,9 @@ export default function AutomaticNotices({projectId,saved}){
    <p>Mail mode · {state.mail.mode}. Workspace mail · {state.mail.workspace_enabled?'allowed':'disabled'}. Inbound address · {state.mail.inbound_address_set?'set':'unset'}.
     {state.mail.managed&&(' Managed route · '+(state.mail.managed_route_active?'active':'inactive')+'.')}</p>
    <p>Already claimed mail may still go out. Inbound mail, staff replies, participant copies, scheduled replies and scripts can continue.</p>
-   <Hold key={'a'+state.revision} label="Request and solved notices" family="automatic" state={state} busy={busy} update={update}>
+   <Hold key={'a'+state.revision} label="Request and solved emails, away message and rating request" family="automatic" state={state} busy={busy} update={update}>
     {state.events.map(event=><Choices key={event.event} projectId={projectId} {...event}/>)}
+    <p>In chat · Away message {state.chat.away_reply.effective?'on':'off'}. Rating request {state.chat.chat_rating.effective?'on':'off'}.{!state.chat.covered&&' This hold is older and covers only the two emails. Restore it and hold again to cover these too.'}</p>
    </Hold>
    <Hold key={'w'+state.workflow.revision} label="Workflow customer emails" family="workflow" state={state.workflow} busy={busy} update={update}><Workflow data={state.workflow}/></Hold>
    <Hold key={'s'+state.survey.revision} label="Email survey invitations" family="survey" state={state.survey} busy={busy} update={update}><Survey data={state.survey}/></Hold>

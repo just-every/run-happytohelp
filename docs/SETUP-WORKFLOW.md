@@ -80,6 +80,13 @@ ones to keep first. The question stays until you answer it, and comes back only 
 such a choice is made again. Emails that a workflow you published sends are named
 there too. You change those in the workflow.
 
+One case is settled by the update itself. Where a connected Business already asks before
+messages to customers when HappyToHelp is updated, its owner has chosen. The away message
+and the rating request in chat then go off once, as the AI assistant went to draft.
+**Notifications** says which ones, when and why. Turn either on again with its switch: it
+stays on, and no later update turns it off. One that the owner had turned on himself
+before stays on too, and so does everything in a workspace without the rule.
+
 ## After setup
 
 The first check after a new install is one test conversation: signed out, open `/contact` on

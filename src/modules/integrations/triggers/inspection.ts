@@ -23,6 +23,7 @@ export const noticeLimits=[
  'Pending outbox messages include other work. A claimed notice may be in flight or interrupted. Uncertain outcomes require reconciliation and never retry automatically.',
  'Holding skips unclaimed work through restore, even with delayed processing or a later eligible address. Already claimed work may still finish. Claims and provider acceptance do not prove delivery.',
  'Restore keeps edits and new overrides without sending or replaying anything. Only a first request or resolution after the cutoff can qualify, including the first resolution of an older ticket.',
+ 'The first hold also covers the away message and the rating request in chat, shown under chat. A hold placed before HappyToHelp could do that covers only the two emails (chat.covered is false). Restore it and hold again to cover all four. A customer who writes after restore can get the away message; a chat solved during the hold is never asked for a rating.',
  'The three holds are independent. Workflow skips explicit customer actions and continues the rule. A status change alone can trigger solved mail and a separate survey.',
  'Published actions still depend on matching conditions, ticket state, authority, audience and transport. Pending events may never match. Unqueued actions have no notice record yet. Sending can mean interrupted or in flight.',
  'Survey email requires an enabled, live resolution cycle with fresh proven customer input, no response or opt-out, a valid address, application origin, signing and mail. Pending includes invitations awaiting suppression or cancellation. Widget ratings and messaging channels are separate.',
@@ -34,6 +35,7 @@ export async function inspectNotices(env:Env,actor:Actor,agent?:string,consent?:
  const project=actor.projectId
  const [settings,choices,counts,activity,rules,notifications,queue,surveys]=await env.DB.batch<Record<string,unknown>>([
   env.DB.prepare(`SELECT ${controlSql('automatic')} control,${controlSql('workflow')} workflow,${controlSql('survey')} survey,
+   coalesce(json_extract(settings_json,'$.away_reply_enabled'),1) away_on,coalesce(json_extract(settings_json,'$.csat_widget_enabled'),1) rating_on,
    e.is_enabled, e.inbound_address IS NOT NULL inbound, r.state='active' active,r.route_active
    FROM (SELECT ? project_id) p LEFT JOIN project_settings USING(project_id) LEFT JOIN email_settings e USING(project_id) LEFT JOIN rer_mailboxes r USING(project_id)`).bind(project),
   env.DB.prepare(`SELECT event,channel,brand_id,enabled FROM notification_triggers WHERE project_id=? ORDER BY event,${scopeOrder}`).bind(project),
@@ -80,8 +82,10 @@ export async function inspectNotices(env:Env,actor:Actor,agent?:string,consent?:
   const summary=effective.every(r=>r.effective)?'all_on':effective.some(r=>r.effective)?'mixed':'all_off'
   return {event:base.event,stored,effective,summary,claims:claims(base.event)}
  })
+ const held:NoticeControl=row.control?JSON.parse(String(row.control)):initialControl,chatHeld=held.held&&!!held.chat
+ const chat={covered:!held.held||chatHeld,away_reply:{configured:!!row.away_on,effective:!!row.away_on&&!chatHeld},chat_rating:{configured:!!row.rating_on,effective:!!row.rating_on&&!chatHeld}}
  const invitations=surveys.results[0]
- return {project_id:project,...control,mail,events,activity:activity.results[0],limits:noticeLimits,
+ return {project_id:project,...control,mail,events,chat,activity:activity.results[0],limits:noticeLimits,
   workflow:{...workflow,rules:rules.results.map(r=>publishedActions(r,workflow.held,events.some(e=>e.event==='ticket_solved'&&e.summary!=='all_off'))),
    ...queue.results[0],notifications:notifications.results,claims:claims('workflow')},
   survey:{...survey,...invitations,effective:!!invitations.enabled&&!survey.held,signing_configured:surveySigningConfigured(env),origin_configured:!!env.APP_ORIGIN}}

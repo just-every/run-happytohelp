@@ -15,7 +15,7 @@ export async function scheduledTick(event:ScheduledController,env:Env){
  const maintenance=minute%15===0
  const clock=await workflowEnvironment(env)
  // Before any work that could write to a customer. A failure here must not stop the minute.
- try{await followBusinessRule(clock)}catch(error){console.error('AI replies could not follow the Business policy',error)}
+ try{await followBusinessRule(clock,true)}catch(error){console.error('AI replies could not follow the Business policy',error)}
  const {work,counters}=await scheduledWork(clock,now,workflowNow(clock),minute)
  if(work){
   await requestScheduledPass(env,{maintenance,workflowScope:work===1?null:work})

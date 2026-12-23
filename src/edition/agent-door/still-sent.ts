@@ -4,10 +4,10 @@ import {automaticMessageIds,readAutomaticMessages} from '../../modules/managemen
 
 const quiet='happytohelp.ai_replies.draft or .off with turn_off'
 const known={
- away_reply:['The away message, posted once in a chat when a customer writes while the team is away','happytohelp.away_message.set with on false, or '+quiet],
+ away_reply:['The away message, posted once in a chat when a customer writes while the team is away','happytohelp.away_message.set with on false, happytohelp.notices.hold, or '+quiet],
  request_received:['The email that a request was received, once for a new ticket','happytohelp.notices.hold, or '+quiet],
  ticket_solved:['The email that a request was solved, once for a ticket','happytohelp.notices.hold, or '+quiet],
- chat_rating:['The question for a rating in a solved chat',quiet],
+ chat_rating:['The question for a rating in a solved chat','happytohelp.notices.hold, or '+quiet],
  survey:['The satisfaction survey after a ticket is solved','happytohelp.notices.survey.hold for email invitations, or '+quiet+' for all of them'],
  workflow_emails:['Emails to the customer that a published workflow sends','happytohelp.notices.workflow.hold'],
  ai_replies:['Answers written by AI, whenever an assistant is ready','happytohelp.ai_replies.draft or .off'],
@@ -18,7 +18,7 @@ type Kind=keyof typeof known
 /** Every message a customer still gets here although no person or agent sends it, and what stops each one. */
 export async function stillSent(env:Env,projectId:string){
  const state=await readAutomaticMessages(env,projectId)
- const own=state.messages.filter(({id,on})=>on&&!(state.held&&(id==='request_received'||id==='ticket_solved'))).map(({id})=>id as Kind)
+ const own=state.messages.filter(({id,on})=>on&&!state.held.includes(id)).map(({id})=>id as Kind)
  return [...own,...(Object.keys(state.others) as (keyof typeof state.others)[]).filter(id=>state.others[id])]
   .map(message=>({message,what:known[message][0]+(message==='survey'&&state.survey_held?'. Its email invitations are on hold; the ones by SMS or social message are not':''),turn_off:known[message][1]}))
 }

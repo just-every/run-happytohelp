@@ -76,10 +76,11 @@ provider requests to recover a missing response.
 Use **Settings → Notifications → Automatic customer notices** in the intended
 workspace. Expand **Request received** and **Ticket solved** to inspect the saved
 and effective choices. Refresh before changing the hold. A hold applies to both
-events across the whole workspace, including newly added overrides. Saving a
+events across the whole workspace, including newly added overrides, and to the
+away message and the rating request in chat. Saving a
 template does not lift it. Changing the hold never saves unsaved template edits.
 
-Choose **Hold both notices** and confirm to stop new automatic claims. Inbound
+Choose **Hold all four** and confirm to stop new automatic claims. Inbound
 email still enters the inbox and staff can keep replying. On **Restore saved
 choices**, review the current choices and confirm. The original settings plus
 any intervening edits apply to future eligible events. Restore never turns on
@@ -104,6 +105,12 @@ testing DNS.
   cutoff remains excluded, even if a delayed job runs, an address is added,
   or the ticket is solved again. An older unsolved ticket can still earn
   its first solved notice after restore.
+- In chat, a customer who writes during the hold gets no away message, and
+  can get one for what they write after restore. A chat solved during the
+  hold is never asked for a rating. A rating asked before the hold stays open.
+- A hold placed before an update that brought this covers only the two emails,
+  and the page says so. Restore it and hold again to cover all four. An older
+  version of HappyToHelp ignores the hold on the two in chat.
 - One durable claim covers the eligible audience on the ticket. A claim
   made before the hold can finish during it. A claim may also be interrupted.
   A complete outcome records provider acceptance only. Reconcile uncertain

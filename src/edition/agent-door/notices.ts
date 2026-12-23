@@ -13,8 +13,10 @@ export const noticeClauses=['NOTIFY-001','ACCESS-001']
 const flag={type:'boolean'}
 export const noticeReport={
  type:'object',additionalProperties:false,
- required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits','ai_replies'],
+ required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits','ai_replies','chat'],
  properties:{
+  chat:{type:'object',additionalProperties:false,required:['covered','away_reply','chat_rating'],description:'The away message and the rating request in chat, under the same hold as events.',
+   properties:{covered:{...flag,description:'False when the hold in force was placed before it could cover these two.'},...Object.fromEntries(['away_reply','chat_rating'].map(id=>[id,{type:'object',additionalProperties:false,required:['configured','effective'],properties:{configured:flag,effective:flag}}]))}},
   goes_out_by_itself:stillSentSchema,ai_replies:aiRepliesSchema,project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
   owned:flag,can_restore:{...flag,description:'This caller holds the matching restore scope and hold. Policy must still allow execution.'},
   workflow:{type:'object'},survey:{type:'object'},mail:{type:'object'},activity:{type:'object'},limits:{type:'array',items:{type:'string'}},
@@ -43,12 +45,12 @@ export async function readNotices(env:Env,ctx:ToolContext){
 }
 
 const toolName=(family:NoticeFamily,action:string)=>'happytohelp.notices.'+(family==='automatic'?'':family+'.')+action
-const labels={automatic:'request_received and ticket_solved',workflow:'explicit workflow customer notices',survey:'email survey invitations'}
+const labels={automatic:'request_received, ticket_solved, the away message and the rating request in chat',workflow:'explicit workflow customer notices',survey:'email survey invitations'}
 export function noticeWrite(env:Env,action:'hold'|'restore',family:NoticeFamily='automatic'):ToolDefinition{
  const name=toolName(family,action),held=action==='hold',label=labels[family]
  const title=(held?'Hold ':'Restore future ')+label
  const description=(held?`Hold ${label} across current and new settings.`:
-  `Release only this sponsor and agent’s exact hold on ${label}. Future eligible events may send mail.`)+
+  `Release only this sponsor and agent’s exact hold on ${label}. Future eligible events may reach customers again.`)+
   ` Use project_id and ${family==='automatic'?'revision':family+'.revision'} from notices.read. No template edits, immediate mail, replay or routing changes. Already claimed work can finish.`
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:{sql:string;values:(string|number|null)[]})=>{
   const actor=await manager(env,ctx,args.project_id)

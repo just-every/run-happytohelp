@@ -2,6 +2,7 @@ import {admitMessage,atomicMessage} from '../conversations/admission'
 import type {Actor,Env} from '../../platform/env'
 import {teamAvailability} from './live-availability'
 import {workspaceMailMode} from '../integrations/email-provider'
+import {awayHeld} from '../integrations/triggers/control'
 import {publicAppearance} from '../widget/appearance.js'
 import {backAt,humanResponseTime} from '../widget/availability-text.js'
 import {workflowNow} from '../workflows/clock'
@@ -18,7 +19,7 @@ export const AWAY_AUTHOR='away',AWAY_REPLY='away:reply'
  * the workspace's away message, once per conversation (legacy chat sendMessage.js behaviour). It is the workspace
  * speaking, not a teammate or the AI: it is not emailed, earns no AI reply, and does not count as a reply in reports,
  * outcomes or automations (migration 241, workflows/time-rules.ts and rule-model.ts).
- * An owner can turn it off; the widget still says the team is away.
+ * An owner can turn it off, and the hold on automatic notices skips it; the widget still says the team is away.
  * It is posted only directly after the message that earned it, judged by the schedule at that message's time and by
  * presence when its effects run. */
 export async function postAwayReply(env:Env,message:Record<string,unknown>,actor:Actor,options:{teamOnly?:boolean}={}){
@@ -30,6 +31,7 @@ export async function postAwayReply(env:Env,message:Record<string,unknown>,actor
  if(!row||row.assistant)return null
  const settings=JSON.parse(row.settings_json||'{}')
  if(settings.away_reply_enabled===false)return null
+ if(awayHeld(settings.automatic_notices,Number(message.created_at)))return null
  const sentAt=Number(message.created_at),state=await teamAvailability(env,actor.projectId,settings,sentAt,options)
  if(state.available)return null
  const configured=String(state.message||'').trim(),mail=workspaceMailMode(env,row.mail_enabled)==='remote',known=Boolean(row.email||row.provided_email)

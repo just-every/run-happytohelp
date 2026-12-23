@@ -3,9 +3,10 @@ import {hashToken} from '../../platform/auth'
 import type {WidgetCommand} from '../management/widget-events/types'
 import {publishResolution,resolutionState} from './state'
 import {customerRecovery} from './recovery'
+import {ratingHeldSql} from '../integrations/triggers/control'
 
 const cycleGuard=`r.id=? AND r.project_id=? AND r.conversation_id=? AND r.reopened_at IS NULL AND c.resolved_at IS NOT NULL AND c.contact_id=r.contact_id AND r.contact_id=? AND r.ordinal=(SELECT MAX(ordinal) FROM conversation_resolutions WHERE conversation_id=c.id) AND EXISTS(SELECT 1 FROM sessions s JOIN contacts ct ON ct.id=s.contact_id AND ct.project_id=s.project_id WHERE s.token_hash=? AND s.role='contact' AND s.contact_id=c.contact_id AND s.project_id=c.project_id AND s.revoked_at IS NULL AND s.expires_at>? AND COALESCE(json_extract(ct.metadata_json,'$.is_blocked'),0)!=1 AND COALESCE(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND COALESCE(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1) AND NOT EXISTS(SELECT 1 FROM project_settings WHERE project_id=c.project_id AND json_extract(settings_json,'$.deleted_at') IS NOT NULL)`
-const availableGuard=`COALESCE(json_extract(r.evidence_json,'$.widgetSurvey.enabled'),1)=1 AND COALESCE(json_extract(r.evidence_json,'$.widgetSurvey.availableAt'),0)<=? AND (json_extract(r.evidence_json,'$.widgetSurvey.expiresAt') IS NULL OR json_extract(r.evidence_json,'$.widgetSurvey.expiresAt')>?) AND NOT EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=r.contact_id AND ct.project_id=r.project_id AND json_extract(ct.metadata_json,'$.csat_widget_optout')=1)`
+const availableGuard=`COALESCE(json_extract(r.evidence_json,'$.widgetSurvey.enabled'),1)=1 AND NOT ${ratingHeldSql} AND COALESCE(json_extract(r.evidence_json,'$.widgetSurvey.availableAt'),0)<=? AND (json_extract(r.evidence_json,'$.widgetSurvey.expiresAt') IS NULL OR json_extract(r.evidence_json,'$.widgetSurvey.expiresAt')>?) AND NOT EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=r.contact_id AND ct.project_id=r.project_id AND json_extract(ct.metadata_json,'$.csat_widget_optout')=1)`
 async function sessionHash(command:WidgetCommand){
  const token=command.c.req.header('Authorization')?.replace(/^Bearer /,'')||command.c.req.header('Cookie')?.match(/(?:^|;\s*)h2h_session=([^;]+)/)?.[1]
  if(!token)throw new HTTPException(401)

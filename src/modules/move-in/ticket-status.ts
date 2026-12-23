@@ -33,7 +33,7 @@ export async function settleStatuses(env:Env,run:Run,records:SourceBundle['recor
   const effect=prepared.effects.get(recordKey(record))?.[0];return effect?[{key:recordKey(record),id:effect.targetId,record,source:(effect.value as unknown as NativeValue).source as unknown as Status}]:[]})
  if(!wanted.length)return
  const wrote=new Set(records.flatMap(record=>{
-  if(record.kind!=='ticket_comment'||prepared.rejections.has(recordKey(record)))return []
+  if(record.kind!=='ticket_comment'||prepared.rejections.has(recordKey(record))||prepared.known.has(recordKey(record)))return []
   const value=prepared.effects.get(recordKey(record))?.[0]?.value as unknown as NativeValue|undefined,message=value?.tables.messages?.[0]
   return message?.actor_role==='contact'?[String(message.conversation_id)]:[]}))
  const rows=new Map((await env.DB.prepare(`SELECT json_extract(w.value,'$.key') key,c.id conversation,c.status_id,c.status_category,c.resolved_at,c.updated_at,desk.source_state,

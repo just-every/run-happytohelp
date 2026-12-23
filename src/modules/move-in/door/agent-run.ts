@@ -22,6 +22,7 @@ import {earlierFiles} from './earlier-files'
 import {ALREADY_HERE,KEPT_AS_IMPORTED} from '../preparation'
 import {explainPending} from './pending-import'
 import {planLaterFile} from './later-file'
+import {ticketReview} from './ticket-review'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -115,7 +116,7 @@ async function planFile(request:DoorRequest,input:Record<string,unknown>){
 /** The answer to a large file must still fit one saved call. Counts, refused
  * records and conflicts stay whole. Notes about records that came across are
  * grouped by reason, and lists of plain source IDs give way to the summary. */
-const ANSWER_BYTES=256*1024,NAMED=20
+const ANSWER_BYTES=256*1024,NAMED=20,LISTED=500
 export function fittedReview(answer:any){
  if(JSON.stringify(answer).length<=ANSWER_BYTES)return answer
  type Group={kind:string;reason:string;records:number;sourceIds:string[]}
@@ -126,11 +127,11 @@ export function fittedReview(answer:any){
   if(group.sourceIds.length<NAMED)group.sourceIds.push(entry.sourceId)
   groups.set(key,group)
  }
- const {unmapped:_unmapped,diagnostics,differences,...rest}=answer
- return {...rest,unmappedByReason:[...groups.values()].sort((a,b)=>b.records-a.records),
+ const {unmapped:_unmapped,diagnostics,differences,tickets,...rest}=answer
+ return {...rest,...(tickets?{tickets:{...tickets,list:tickets.list.slice(0,LISTED)}}:{}),unmappedByReason:[...groups.values()].sort((a,b)=>b.records-a.records),
   ...(diagnostics?{diagnostics:diagnostics.filter((item:any)=>item.code!=='REJECTED'&&item.code!=='UNMAPPED')}:{}),
   ...(differences?{differences:{replacements:differences.replacements,conflicts:differences.conflicts}}:{}),
-  shortened:`This file's review is long. Notes are grouped by reason with up to ${NAMED} source IDs each, and unchanged, added and earlier records are counted in summary. Refused records are all listed.`}
+  shortened:`This file's review is long. Notes are grouped by reason with up to ${NAMED} source IDs each, and unchanged, added and earlier records are counted in summary. Refused records are all listed.${tickets?.list.length>LISTED?` Of ${tickets.list.length} tickets, the first ${LISTED} are listed. A smaller file lists each.`:''}`}
 }
 
 /** A finished file against the workspace as it stands: which of its records still
@@ -156,11 +157,11 @@ async function arrived(request:DoorRequest,snapshot:DoorSnapshot){
 /** "Unchanged" also covers a record an earlier file refused: the kit remembers the
  * refusal, so the same bytes never bring it in. Name those rather than count them as here. */
 const CARRIED=new Set(['ticket','ticket_comment','ticket_status','conversation','user','customer','organization','macro','view','trigger','automation','article'])
-const refusedEarlier=(snapshot:DoorSnapshot)=>{
+const refusedEarlier=(snapshot:DoorSnapshot):{refusedEarlier?:{kind:string;sourceId:string;reason:string}[]}=>{
  const unchanged=new Set(snapshot.differences.unchanged)
  // One a pull or the Move in page brought in is here, though no file holds it.
  const here=(explanation:string)=>explanation.split('; ').some(reason=>reason===ALREADY_HERE||reason===KEPT_AS_IMPORTED)
- const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&!here(record.explanation)&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))
+ const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&!here(record.explanation)&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation!}))
  return refused.length?{refusedEarlier:refused}:{}
 }
 
@@ -169,16 +170,21 @@ async function finishedImport(request:DoorRequest,planId:string){
  return {planId,job}
 }
 
+const ALREADY_APPLIED='This same file was applied before. The counts are from then. Nothing is new in it, and applying it again changes nothing.'
+
 /** Plan and status answers carry review dispositions, never source values. */
 export async function reviewedResult(request:DoorRequest,action:string,result:any){
  if(action!=='plan'&&action!=='status')return result
- const snapshot=await loadSnapshot(request,await planRow(request,result.planId)).catch(error=>{
+ const row=await planRow(request,result.planId)
+ const snapshot=await loadSnapshot(request,row).catch(error=>{
   if(action==='status'&&error instanceof DoorError&&error.code==='snapshot_withdrawn')return null
   throw error
  })
  if(!snapshot)return result
- const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
- return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refusedEarlier(snapshot)}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+ const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan),refused=refusedEarlier(snapshot)
+ // The kit answers a file it knows with the review it had then.
+ const applied=action==='plan'&&row.job_id&&await request.options.database.prepare("SELECT 1 FROM ik_jobs WHERE id=? AND state='completed'").bind(row.job_id).first()
+ return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refused,...(applied?{alreadyApplied:ALREADY_APPLIED}:ticketReview(snapshot))}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
   unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))})
 }
 

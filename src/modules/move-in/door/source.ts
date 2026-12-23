@@ -10,6 +10,7 @@ import {fillContactKeys} from '../contact-keys'
 import {readHeldTickets} from '../held-ticket'
 import {uploadIdentities,erasedUpload} from '../identities'
 import type {EarlierFiles} from './earlier-files'
+import {TICKET_DIFFERS} from './ticket-review'
 import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
 
 export type DoorVendor=Extract<Vendor,'zendesk'|'helpscout'>
@@ -65,8 +66,9 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const earlier=await earlierFiles(),{records,deleted}=vendor==='zendesk'?await readHeldTickets(env,projectId,[...unique.values()],conflicts,earlier):{records:[...unique.values()],deleted:[]}
+   const earlier=await earlierFiles(),{records,deleted,differs}=vendor==='zendesk'?await readHeldTickets(env,projectId,[...unique.values()],conflicts,earlier):{records:[...unique.values()],deleted:[],differs:new Map<string,string[]>()}
    const result=await prepareBundle(env,run,{...bundle,records},conflicts,statements=>env.DB.batch(statements),grantor,earlier)
+   for(const [key,names] of differs)if(names.length)result.prepared.omissions.set(key,[...(result.prepared.omissions.get(key)??[]),...names.map(name=>TICKET_DIFFERS+name)])
    result.source.records.push(...duplicates)
    if(earlier)result.source.records=earlier.settle(result.source.records,result.prepared)
    for(const note of deleted){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['ticket_deleted_there'])}

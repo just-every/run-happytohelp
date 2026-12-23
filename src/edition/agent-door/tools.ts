@@ -48,6 +48,7 @@ import {withCustomerFacts} from './facts-told'
 import {askedOwnerSchema,withOwnerAnswers} from './owner-answers'
 import {ticketFactsSchema} from './facts-shape'
 import {optOutTools} from './opt-outs'
+import {takeOutTools} from './take-out'
 import {aiReplyTools} from './ai-replies'
 import {heldMailSchema,heldMailTools} from './held-mail'
 import {ownerAnswersSchema} from './owner-waiting'
@@ -235,5 +236,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...takeOutTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

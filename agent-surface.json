@@ -856,6 +856,463 @@
       }
     },
     {
+      "name": "happytohelp.conversations.export",
+      "scope": "happytohelp.conversations.read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40,
+            "description": "A date such as 2026-03-31, or a date and time with a zone."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Conversations a page, 10 without it. A page can hold fewer when they are long."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 217,
+            "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "mark": {
+                  "type": "string",
+                  "description": "Write this into the copy’s external id. When the company moves here again, the copy is recognised by it and not imported twice."
+                },
+                "came_from": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The product, ticket_id and status_there of the ticket this was imported from. Null when it began here."
+                },
+                "merged_into": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The conversation this one was merged into here."
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "new",
+                    "open",
+                    "pending",
+                    "on_hold",
+                    "solved",
+                    "closed"
+                  ]
+                },
+                "status_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status_changed_here_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "When somebody last chose the status here."
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "solved_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requester": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address_proven": {
+                          "type": "boolean",
+                          "description": "false: nothing here proves that this person owns the address. Somebody may have typed it."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "address_proven"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "also_in_it": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Other people in this conversation."
+                },
+                "assigned_to": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "written_at": {
+                        "type": "string",
+                        "description": "The true time it was written, also for one that was brought in."
+                      },
+                      "private": {
+                        "type": "boolean",
+                        "description": "true: a note the team wrote for itself. No customer has seen it."
+                      },
+                      "author": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "customer",
+                              "staff",
+                              "agent",
+                              "ai",
+                              "automatic",
+                              "unknown"
+                            ],
+                            "description": "agent: written by an agent for the person named. automatic: a machine wrote it, such as an out-of-office mail."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "agent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name",
+                          "email"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The words as written. Null when erased."
+                      },
+                      "erased": {
+                        "type": "boolean"
+                      },
+                      "brought_from": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Set when an import brought this message here: the product and its own id there. If you go back to that product, it holds this message already."
+                      },
+                      "files": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "filename": {
+                              "type": "string"
+                            },
+                            "content_type": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "filename",
+                            "content_type",
+                            "size"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Read the bytes with happytohelp.conversations.export_file."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "written_at",
+                      "private",
+                      "author",
+                      "text",
+                      "brought_from",
+                      "files"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Everything said, oldest first, private notes included."
+                },
+                "asked_owner": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer."
+                },
+                "facts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "What other tools said about this customer: payments, parcels, promises with their due date. Only with the happytohelp.facts.list scope."
+                }
+              },
+              "required": [
+                "id",
+                "mark",
+                "came_from",
+                "merged_into",
+                "subject",
+                "status",
+                "status_name",
+                "status_changed_here_at",
+                "priority",
+                "channel",
+                "tags",
+                "created_at",
+                "updated_at",
+                "solved_at",
+                "requester",
+                "also_in_it",
+                "assigned_to",
+                "messages"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 25
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when nothing more is available. Otherwise pass as cursor for the next page."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this answer does not hold, and why. Empty when it is complete."
+          },
+          "held_mail": {
+            "type": "object",
+            "description": "On the first page, while mail waits in Suspended. Read it with happytohelp.held_mail.list."
+          }
+        },
+        "required": [
+          "conversations",
+          "next_cursor",
+          "left_out"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.export_file",
+      "scope": "happytohelp.conversations.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The conversation."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The id in files."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "required": [
+          "id",
+          "file_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "base64": {
+            "type": "string"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size",
+          "offset",
+          "base64",
+          "next_offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.conversations.link",
       "scope": "happytohelp.conversations.link",
       "readOnly": false,
@@ -7391,6 +7848,51 @@
       "id": "read-changed-wishes",
       "tool": "happytohelp.opt_outs.changes",
       "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "take-conversations-out",
+      "tool": "happytohelp.conversations.export",
+      "args": {
+        "since": "2099-01-01",
+        "limit": 25
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "take-file-out",
+      "tool": "happytohelp.conversations.export_file",
+      "args": {
+        "id": {
+          "$fixture": "absence",
+          "pointer": "/conversation_id"
+        },
+        "file_id": {
+          "$fixture": "absence",
+          "pointer": "/file_id"
+        }
+      },
       "expect": [
         {
           "class": "standard",

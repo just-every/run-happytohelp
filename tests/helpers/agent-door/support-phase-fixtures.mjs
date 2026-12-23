@@ -40,6 +40,12 @@ export default async function(input){
  await db.prepare(`INSERT INTO inbound_emails(id,project_id,conversation_id,intent_hash,state,message_id,created_at,automatic,evidence_json,local_id)
   VALUES(?,?,?,'synthetic','delivered',?,?,0,'{"reasons":[]}',?)`).bind(mail,project,absence.conversation_id,absence.message_id,at,'email:'+mail).run()
  await db.prepare('INSERT INTO api_notes(id,conversation_id,user_id,name,content,created_at) VALUES(?,?,?,?,?,?)').bind(randomUUID(),absence.conversation_id,contact.id,'Synthetic teammate','Synthetic patient record 321-54-6789 is on file.',at).run()
+ // A file on that notice and a note with a date of its own, for the agent to take out.
+ const file=await request(`${origin}/api/conversations/${absence.conversation_id}/media`,{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'text/plain','X-Filename':'synthetic.txt'},body:'Synthetic file'})
+ if(!file.ok)throw new Error('Native file fixture preparation refused')
+ absence.file_id=(await file.json()).id
+ await db.prepare('UPDATE media SET message_id=? WHERE id=?').bind(absence.message_id,absence.file_id).run()
+ await db.prepare('INSERT INTO api_notes(id,conversation_id,user_id,name,content,created_at) VALUES(?,?,?,?,?,?)').bind(randomUUID(),absence.conversation_id,contact.id,'Synthetic teammate','Synthetic patient record 321-54-6789 is due.',Date.parse('2099-06-01')).run()
  // A forward that broke its sender check, for the agent to find, read and release.
  const held={id:randomUUID()}
  await db.prepare(`INSERT INTO suspended_emails(id,project_id,receipt_id,from_address,to_json,subject,text,reason,auth_json,headers_json,input_json,created_at,expires_at)

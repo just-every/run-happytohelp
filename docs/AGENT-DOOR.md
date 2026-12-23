@@ -46,8 +46,9 @@ permitted match is reachable and nothing in the answer depends on articles the
 agent cannot read. Access that changes during a call refuses it with
 `native_evidence_changed`: call again. `queue_restart_required` means the cursor
 belongs to other arguments: start again without one. Transcript reads return
-the first 1,000 messages and up to 200 attributed operations; they do not promise
-a complete export of a longer history. Use the native export door for that job.
+the latest 1,000 messages and up to 200 attributed operations. For whole
+conversations of any length use `happytohelp.conversations.export`, as
+[Take conversations out](#take-conversations-out) says.
 Record what a ticket is about with `happytohelp.conversations.update` and
 `add_tags`, by name. A name the workspace already has matches without regard to case, and
 a new one is created, as on the dashboard. `remove_tags` takes one off. A published
@@ -1004,6 +1005,51 @@ number in any status. Both work with `q`, `limit` and `cursor`. `note_count` inc
 imported private notes. The whole move is described under
 **Move a whole Zendesk account with the company's agent** in
 [Moving in](moving-in.md).
+
+## Take conversations out
+
+`happytohelp.conversations.export` gives a company its conversations back, whole, in a
+form any support service can take: to keep them, or to move away. It changes nothing here
+and sends nothing. It needs three scopes, `happytohelp.conversations.read`,
+`happytohelp.notes.read` and `happytohelp.people.read`, and a sponsor who sees every
+ticket. Without one of them it refuses with `insufficient_scope` and says which, because
+an answer without notes or names would look complete and not be.
+
+`since` takes a date, or a date and time with a zone. The answer holds every conversation
+in which somebody wrote, left a note or changed the status here since then. Leave it out to
+take everything from the beginning. Tickets that were imported and not touched here since
+are not in it. Pass `next_cursor` as `cursor` until it is null. Each conversation has:
+
+| Field | Meaning |
+| --- | --- |
+| `mark` | `happytohelp:<conversation ID>`. Write it into the copy's external ID. When the company moves here again, the copy is recognised by it |
+| `came_from` | the product and ticket number it was imported from, or null when it began here |
+| `messages` | everything said, oldest first: `written_at` is the true time, `private` is true for the team's own notes, `author` says who wrote, and whether it was a customer, a teammate, an agent, an AI reply or a machine |
+| `brought_from` | on a message an import brought here: the product and the message's ID there. That product holds it already |
+| `files` | name, type and size of each attachment. `happytohelp.conversations.export_file` gives the bytes, 512 KiB a call |
+| `status`, `status_changed_here_at`, `solved_at` | how it stands here, and when somebody last chose that |
+| `requester`, `also_in_it` | who asked, whether anything proves that the address is theirs, and who else is in it |
+| `asked_owner` | replies marked with `ask_owner`, with the owner's answer, also a yes that was not sent |
+| `facts` | payments, parcels and promises other tools recorded for this customer, only with the `happytohelp.facts.list` scope. Without it, `left_out` says so |
+
+`held_mail` on the first page counts mail that waits in Suspended and is in no conversation
+yet. Conversations of a person who was erased are not in the answer, and neither are erased
+messages' words. Text that looks like a password or key is blanked, as in every read. A page
+with protected content carries the sensitive class, so a policy that asks about it asks here
+too. `native_evidence_changed` means that somebody wrote while the page was read: call again.
+
+With a checkout of this repository, one command saves it all, files included, and goes on
+where it stopped:
+
+```sh
+node scripts/export-conversations.mjs --since 2026-03-31 FOLDER
+```
+
+It reads `H2H_AGENT_ORIGIN` and `H2H_AGENT_TOKEN_FILE` as `scripts/move-zendesk-local.mjs`
+does. `FOLDER/conversations.ndjson` holds one conversation a line and `FOLDER/files` each
+file under its ID. To take them to Zendesk, follow
+[Go back to Zendesk](moving-in.md#go-back-to-zendesk). `pnpm exec rer export` is another
+thing: a backup of a whole installation on one computer, for a developer.
 
 ## Show the owner what you would have done
 

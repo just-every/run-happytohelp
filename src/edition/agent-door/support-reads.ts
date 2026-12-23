@@ -8,7 +8,7 @@ import {listMacros,readMacro,macroData} from '../../modules/macros/store'
 import {readDraft} from '../../modules/macros/draft'
 import {readProjectSettings} from '../../modules/management/read-settings'
 import {actorFor,conversationRead,redacted} from './read'
-import {mailArrival} from './mail-arrival'
+import {mailArrival,mailNotLeaving} from './mail-arrival'
 
 export async function nativeRead<T>(run:()=>Promise<T>):Promise<T>{
  try{return await run()}catch(error){if(error instanceof HTTPException)throw new ToolRefusal(error.status===400?'invalid_arguments':'not_found',undefined,error.status===400&&error.message?{reason:error.message}:undefined);throw error}
@@ -58,7 +58,7 @@ export async function customerChannels(env:Env,ctx:ToolContext){
  const origin=safePublicUrl(env.APP_ORIGIN),help=origin&&new URL('/help/'+encodeURIComponent(actor.projectId),origin).href
  return redacted({
   mail_arrival:await mailArrival(env,actor.projectId,state),
-  email:{is_enabled:row?.is_enabled??0,inbound_address:address,receiving,from_address:row?.from_address||null,from_name:row?.from_name||null,sending:emailMode(env)},
+  email:{is_enabled:row?.is_enabled??0,inbound_address:address,receiving,from_address:row?.from_address||null,from_name:row?.from_name||null,sending:emailMode(env),...await mailNotLeaving(env,actor.projectId)},
   links:{help_center:help||null,contact_form:help?help+'/requests':null},
  })
 }

@@ -33,7 +33,8 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
   (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last,
-  EXISTS(SELECT 1 FROM inbound_emails WHERE project_id=?1 AND state='suspended' AND error='authentication_failed' AND created_at>?2) held`)
+  EXISTS(SELECT 1 FROM inbound_emails h WHERE h.project_id=?1 AND h.state='suspended' AND h.error='authentication_failed' AND h.created_at>?2
+   AND NOT EXISTS(SELECT 1 FROM inbound_emails i JOIN conversations c ON c.id=i.conversation_id WHERE i.project_id=?1 AND i.state='delivered' AND i.created_at>h.created_at AND c.created_at>=i.created_at)) held`)
   .bind(projectId,Date.now()-day).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null;held:number}>()
  const last=row?.last??null,seen={last_received_at:last}
  if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
@@ -45,6 +46,17 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  if(last===null)return {arriving:false,...seen,explanation:'No customer mail has ever arrived here, and settings that look ready do not prove that it can. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
  if(row?.held)return {arriving:true,...seen,explanation:'Mail arrives, but in the last 24 hours some of it was held back because its sender check failed. Held mail makes no ticket, and nobody is told about it.',...heldBack}
  return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
+}
+/** The newest mails this workspace sent, while none of them is known to have left. A single reply says so on its own
+ * message; this says it once for all, where an agent looks first. The newest rows of the installation bound the read. */
+export async function mailNotLeaving(env:Env,projectId:string){
+ const rows=(await env.DB.prepare('SELECT state,error,created_at FROM (SELECT project_id,state,error,created_at FROM email_deliveries ORDER BY rowid DESC LIMIT 200) WHERE project_id=?').bind(projectId).all<{state:string;error:string|null;created_at:number}>()).results
+ const left=rows.findIndex(row=>row.state==='sent'),stuck=rows.slice(0,left<0?undefined:left).filter(row=>row.state==='uncertain'||row.state==='failed'&&row.error?.startsWith('Provider HTTP'))
+ if(!stuck.length)return {}
+ return {not_leaving:{messages:stuck.length,since:stuck[stuck.length-1].created_at,
+  explanation:'The mail provider has not confirmed these messages, and none has left since. Customers may not have them. HappyToHelp does not send them again by itself.',
+  next_step:'Read email_status on the replies sent since then. Before more replies go out, find out whether the mail provider works. A reply marked uncertain may still have arrived, so check before sending it again.',
+  who:'Whoever runs the mail provider account of this installation. Tell the owner.'}}
 }
 const words={type:['string','null']}
 export const mailArrivalSchema={type:'object',description:'Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.',

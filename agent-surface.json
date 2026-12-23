@@ -4208,7 +4208,7 @@
           },
           "email": {
             "type": "object",
-            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up."
+            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up. not_leaving appears while the newest mail was not confirmed by the provider."
           },
           "links": {
             "type": "object",

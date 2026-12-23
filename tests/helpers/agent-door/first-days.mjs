@@ -11,8 +11,9 @@ const minute=60000,hour=60*minute
 /** A shop's first days: what an agent is told at the start, when a call is wrong and while a reply waits for the owner,
  * and which mail reaches the customer, a supplier's machine and the owner. */
 export async function firstDaysJourney(t){
+ let refusing=false
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
-  outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
+  outbound:request=>request.url===resend&&refusing?Response.json({name:'internal_server_error'},{status:500}):Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f
  t.after(()=>app.close())
  await f.connect();await f.adopt()
@@ -94,6 +95,15 @@ export async function firstDaysJourney(t){
  const automatic=mail().filter(item=>item.text.includes('We received your request'))
  assert.deepEqual(automatic.flatMap(item=>item.to).sort(),['ann@example.test','kim@supplier.example.test'])
  assert.ok(automatic.every(item=>!/business day|expect to reply/.test(item.text)))
+
+ // The provider stops taking mail: the first thing an agent reads says so, until mail leaves again.
+ const bo=await write('bo@example.test','Invoice','Where is my invoice?')
+ assert.equal((await call(integrations)).content.email.not_leaving,undefined)
+ refusing=true;await answer(bo,'It is on its way.');await settle()
+ const stuck=(await call(integrations)).content.email.not_leaving
+ assert.equal(stuck.messages,1);assert.match(stuck.explanation,/not confirmed/);assert.ok(stuck.since>0&&stuck.next_step&&stuck.who)
+ refusing=false;await answer(bo,'Here it is once more.');await settle()
+ assert.equal((await call(integrations)).content.email.not_leaving,undefined)
 
  // A reply held for approval: the owner says no, and nothing was sent. (When the owner is mailed about a customer
  // who waits is the journey in helpers/notify/agent-answers.)

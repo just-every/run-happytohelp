@@ -1565,7 +1565,9 @@ do it. An empty, unfiltered `happytohelp.conversations.list` carries the same an
 Settings that look ready are not proof: until a first message arrives it says that the
 company's public address may still have to be forwarded. When mail of the last 24 hours was
 held back because its sender check failed, which a forward can cause, it says that too:
-such mail arrives but makes no ticket. `replies` says whether an
+such mail arrives but makes no ticket. The warning ends once a new message became a
+ticket. `email.not_leaving` appears while the provider confirmed none of the newest
+messages: how many, since when, and what to check before more replies go out. `replies` says whether an
 ordinary reply needs a yes now, under the policy in force, what one yes covers and what
 the owner can change. `email.inbound_address` is the address they write to;
 `email.is_enabled` is the owner's switch; `email.receiving` says whether that address

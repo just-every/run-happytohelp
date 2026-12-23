@@ -7,7 +7,7 @@ import {openaiStream} from '../openai-stream.mjs'
 import {door} from '../notify/automatic.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const held='happytohelp.held_mail.',list='happytohelp.conversations.list',open='happytohelp.conversations.read',reply='happytohelp.conversations.reply'
+const held='happytohelp.held_mail.',list='happytohelp.conversations.list',open='happytohelp.conversations.read',reply='happytohelp.conversations.reply',integrations='happytohelp.integrations.read'
 
 /** An agent notices mail that waits in Suspended, reads it and turns it into tickets. The mail arrives through the
  * Worker's email entry; only the mail provider and the model are faked. */
@@ -26,15 +26,16 @@ export async function heldMailJourney(){
  }
  const forward={authenticated:false,headers:'Authentication-Results: mx.cloudflare.net; dkim=fail header.d=shop.example.test; dmarc=fail header.from=shop.example.test\r\n'}
  try{
-  await app.configure({OPENAI_API_KEY:'synthetic-held-mail',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic',EMAIL_FROM:'staff@desk.example.test'})
+  await app.configure({OPENAI_API_KEY:'synthetic-held-mail',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic',EMAIL_FROM:'staff@desk.example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
   await native(desk+'/email-settings',{method:'PUT',body:{from_name:'Desk',from_address:'staff@desk.example.test',inbound_address:inbox,is_enabled:true}})
   await f.connect();await f.adopt()
-  const grants=[...['list','read','release'].map(name=>held+name),list,open,reply,'happytohelp.notes.read','happytohelp.people.read']
+  const grants=[...['list','read','release'].map(name=>held+name),list,open,reply,integrations,'happytohelp.notes.read','happytohelp.people.read']
   const {call,done}=await door(f,grants),queue=()=>done(list,{needs_reply:true}),args=id=>({id,idempotency_key:randomUUID()})
 
   await post('dana@shop.example.test','Parcel 12')
   const quiet=await queue(),theirs=quiet.conversations[0].id
   assert.equal(quiet.held_mail,undefined,'nothing is said while nothing is held')
+  assert.equal((await done(integrations)).mail_arrival.next_step,null)
 
   // A forward breaks the sender check of a message that points at Dana's ticket and carries a file.
   const file='--b\r\nContent-Type: text/plain\r\n\r\nMy parcel is damaged. See the photo.\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=damage.txt\r\n\r\nphoto\r\n--b--'
@@ -44,6 +45,9 @@ export async function heldMailJourney(){
   const untold=sent.length;await app.scheduled();const notices=sent.slice(untold)
   assert.equal(notices.length,1);assert.match(notices[0].text,/waits in Suspended mail/);assert.ok(!notices[0].text.includes('damaged'))
   const noticed=(await queue()).held_mail
+  // Mail that is held arrives, but does not reach the queue: the answer about arrival says so and what mends a forward.
+  const arrival=(await done(integrations)).mail_arrival
+  assert.equal(arrival.arriving,true);assert.match(arrival.explanation,/held back/);assert.match(arrival.next_step,/held_mail\.list.*forward/s);assert.ok(arrival.who)
   assert.equal(noticed.held,1);assert.ok(noticed.oldest_at>0&&noticed.next_expires_at>noticed.oldest_at)
   const nameless=resultOf(await call(held+'list',{},await f.bearer([held+'list']))).structuredContent.mail[0]
   assert.deepEqual([nameless.claimed_from,nameless.subject],[null,'Damaged parcel'],'the claimed address needs the grant that names people')

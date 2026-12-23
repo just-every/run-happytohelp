@@ -20,6 +20,10 @@ const forward=(address:string):Step=>({
 const connectedOnly:Step={next_step:'A mailbox is connected in Settings, Email. Have a message sent to it from outside, wait a few minutes and list the tickets again. If nothing arrives, check that customers write to that mailbox and that its connection shows no error.',who:admin+'.'}
 /** While the business answers somewhere else, reading there comes before any change to its mail. */
 const orRead=(step:Step,last:number|null):Step=>last===null?{...step,next_step:`${step.next_step} While people still answer customers in Zendesk or in their own mailbox, HappyToHelp can first read that and send nothing: happytohelp.import.zendesk.pull says how for Zendesk, and Settings, Email, Read a mailbox you still answer from is the way for a mailbox.`}:step
+const day=86_400_000
+const heldBack:Step={
+ next_step:'Read happytohelp.held_mail.list. If mail from real customers is there, the forwarding changes messages on their way, so new mail keeps being held: have it forward messages unchanged, or give customers the receiving address. Then have a message sent to the public address from outside and check that it becomes a ticket.',
+ who:'You read the list. Whoever runs the forwarding mailbox, usually the owner, changes the forwarding.'}
 
 // One failed look is made up for a few minutes later. After this long the provider is not handing mail over.
 const LATE_MS=10*60000
@@ -45,8 +49,9 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
   (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
-  (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
-  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null}>()
+  (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last,
+  EXISTS(SELECT 1 FROM inbound_emails WHERE project_id=?1 AND state='suspended' AND error='authentication_failed' AND created_at>?2) held`)
+  .bind(projectId,Date.now()-day).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null;held:number}>()
  const last=row?.last??null,seen={last_received_at:last},stopped=await stoppedMailbox(env,projectId)
  if(stopped)return {arriving:false,...seen,...stopped}
  if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
@@ -56,9 +61,10 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  if(!row?.connected&&state.reason!=='ready')
   return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...orRead(steps[state.reason],last)}
  if(last===null)return {arriving:false,...seen,explanation:'No customer mail has ever arrived here, and settings that look ready do not prove that it can. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
+ if(row?.held)return {arriving:true,...seen,explanation:'Mail arrives, but in the last 24 hours some of it was held back because its sender check failed. Held mail makes no ticket, and nobody is told about it.',...heldBack}
  return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
 }
 const words={type:['string','null']}
-export const mailArrivalSchema={type:'object',description:'Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.',
+export const mailArrivalSchema={type:'object',description:'Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.',
  properties:{arriving:{type:'boolean'},last_received_at:{type:['integer','null']},explanation:{type:'string'},next_step:words,who:words},
  required:['arriving','last_received_at','explanation','next_step','who'],additionalProperties:false}

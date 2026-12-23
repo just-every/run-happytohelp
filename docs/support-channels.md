@@ -147,7 +147,7 @@ full-history scanning remain enabled.
 ## Satisfaction surveys
 
 Resolving a native SMS, WhatsApp, Instagram or Messenger thread can schedule one
-survey in its original channel under **Project settings → Surveys**. The shared enabled flag, scale, locale, delay
+survey in its original channel under **Settings → Workspace → Surveys**. The shared enabled flag, scale, locale, delay
 and link lifetime are snapshotted for each cycle. No extra channel control is required.
 
 Surveys use the same reply authority as human sends: current connection and

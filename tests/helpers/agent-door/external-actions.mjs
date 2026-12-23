@@ -202,8 +202,11 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  const fifth=await ticket('stands-once-more')
  assert.equal((await answer(await ask(reply,{...fifth.args,content:'Thank you for your patience.'}))).data.approval.state,'executed')
 
- await startedConversationsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle,standing,inbound:receive,bindings})
- await customerFactsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle,inbound:receive})
+ // What one minute's pass leaves for the queue is done before the next. Only mail over the limit keeps waiting.
+ const emptied=()=>app.until(async()=>!await app.first('SELECT 1 FROM conversation_outbox WHERE delivered_at IS NULL'),{timeout:5000}).catch(()=>{})
+ const settled=async()=>{await settle();await emptied();await settle();await emptied()}
+ await startedConversationsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle:settled,standing,inbound:receive,bindings})
+ await customerFactsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle:settled,inbound:receive})
  await optOutsJourney({app,native,call,rpc,context,owner,ask,answer,inbound:receive})
 
  const held=await ticket('held'),heldArgs={...held.args,content:'Your order ships tomorrow.'}

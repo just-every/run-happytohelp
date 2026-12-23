@@ -8,10 +8,7 @@ const read='happytohelp.conversations.read',operation='happytohelp.operations.re
 /** An agent writes first: to a class with one person who asked to be left alone and one bounced
  * address, while agents are paused, and to someone who asked not to be written to and wrote again.
  * Runs inside the external-actions journey, with its owner, mail edge and standing yes for replies. */
-export async function startedConversationsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle:tick,standing,inbound,bindings}){
- // What one minute's pass leaves for the queue is done before the next. Only mail over the limit keeps waiting.
- const emptied=()=>app.until(async()=>!await app.first('SELECT 1 FROM conversation_outbox WHERE delivered_at IS NULL'),{timeout:5000}).catch(()=>{})
- const settle=async()=>{await tick();await emptied();await tick();await emptied()}
+export async function startedConversationsJourney({app,native,call,rpc,context,owner,adopt,ask,answer,mail,carrying,settle,standing,inbound,bindings}){
  const project=owner.projectId,P=`/api/management/projects/${project}`,run=randomUUID().slice(0,8)
  const done=response=>{assert.equal(response.outcome,'done',JSON.stringify(response));return response.result}
  const ticketOf=async id=>done(await call(read,{id})).ticket

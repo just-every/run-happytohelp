@@ -7,7 +7,7 @@ import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/p
 import {activeStanding,effectStanding,standingApplies} from '../../vendor/agent-base/modules/agent-door/standing'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
-import {asksOwner,holdSentence,markToAsk,toolHold} from './ask-owner'
+import {addsPerson,asksOwner,holdSentence,markToAsk,toolHold} from './ask-owner'
 import {happyPeople} from './people'
 import {FOLLOW} from '../../modules/move-in/follow-authority'
 import {installationTrust} from './trust'
@@ -49,6 +49,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  const after=saved.key===null?'Nothing more is needed from you after that until the answer is yes. Then make the same call with the requestState of this answer to get its result. Without it the same call asks him a second time.'
   :'Nothing more is needed from you after that: this call runs by itself when the answer is yes. Do not send it again or another way. The same idempotency_key returns its result.'
  const why=asksOwner(saved.tool,saved.args)?toolHold(saved.args):null
+ if(addsPerson(saved.tool,saved.args))return {covers:(why?holdSentence(saved.tool,why)+' ':'')+'This yes adds this one person and sends them this text once.',does_not_cover:'Every other person you ask for asks again.',tell_owner,after_approval:after}
  if(why&&saved.tool!==REPLY_TOOL)return {covers:holdSentence(saved.tool,why)+' This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner,after_approval:after}
  if(asksOwner(saved.tool,saved.args))return {covers:why?holdSentence(saved.tool,why)+' This yes sends this one reply.':'This yes sends this one reply, which you marked with ask_owner.',
   does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the money, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}

@@ -620,11 +620,25 @@ with `schedule_unavailable`.
 mail about something that concerns the person: a changed appointment, a class that
 moved, an order. It is not a newsletter tool.
 
-Give `people` (1 to 20 contact ids or email addresses already in the workspace),
-`subject`, `content` and an `idempotency_key`. Each person gets a conversation of
-their own and never sees another person's address. To answer a ticket, open or
-closed, use `happytohelp.conversations.reply`. For a closed ticket, set its
-`follow_up`.
+Give `people` (1 to 20 contact ids or email addresses already in the workspace) or
+one `new_person`, with `subject`, `content` and an `idempotency_key`. Each person
+gets a conversation of their own and never sees another person's address. To answer a
+ticket, open or closed, use `happytohelp.conversations.reply`. For a closed ticket,
+set its `follow_up`.
+
+For a customer the company knows from elsewhere who has never written, give
+`new_person` instead of `people`: one `email`, a `name` and `known_from`, a sentence
+on how the company knows them. The owner is always asked, also under a policy that
+lets other first messages go by themselves, and a policy that blocks a message still
+blocks it. The company's policy sees these calls as `external` work to a `new`
+counterparty. The owner reads the name, the address, the sentence and the exact
+message. Only that yes adds the person and sends the message, and it covers nobody
+else. A no adds nobody. If the address belongs to somebody already
+here, nobody is added and the owner sees whom the message goes to. If the person
+arrives by another way while the request waits, it ends unsent: ask again. Somebody
+who was erased, is blocked, asked not to be written to or turned email off is
+refused with that reason, and nobody is asked. This is for one person at a time,
+never for a list of strangers.
 
 The scope is the exact tool name, and the sponsor needs the same permission as for
 a reply. An existing grant does not include it. Renew the grant to add it.
@@ -644,7 +658,7 @@ A signed `/2` policy must list the surface
 
 The result lists `started` and `skipped`. A person is skipped when they asked not
 to be written to, mail to their address bounced, their email is off, they are
-blocked or being erased, no proven address is recorded, two entries share one
+blocked, erased or being erased, no proven address is recorded, two entries share one
 address, or no single contact matches. An address that somebody only typed into
 another tool's form is not proven. Correct the entry and call again for that person
 only. `not_sent` means nothing was sent to them. `unconfirmed` means it is not

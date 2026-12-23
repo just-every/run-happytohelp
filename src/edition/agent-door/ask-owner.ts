@@ -30,14 +30,21 @@ export function requireOwnerYes(tool:string,args:Record<string,unknown>,ctx:Pick
  if(asksOwner(tool,args)&&!ctx.approvers.length)throw new ToolRefusal('approval_required',undefined,{reason:`This ${nouns[tool]![0]} waits for the owner's own yes and nobody has said yes to it. Nothing was sent.`})
 }
 
-/** Holds such a call for the owner under any policy that would let it run, and beside a policy that asks somebody else.
+/** A first message to somebody who is not here yet. Only the owner can say that the company knows them. */
+export const addsPerson=(tool:unknown,args:unknown)=>tool===START_TOOL&&!!args&&typeof args==='object'&&Object.hasOwn(args,'new_person')
+export function requireYesToPerson(args:Record<string,unknown>,ctx:Pick<ToolContext,'approvers'>){
+ if(addsPerson(START_TOOL,args)&&!ctx.approvers.length)throw new ToolRefusal('approval_required',undefined,{reason:'Nobody has said yes to this person. Nobody was added and nothing was sent.'})
+}
+
+/** Holds such a call, or a first message to a new person, for the owner under any policy that would let it run, and beside a policy that asks somebody else.
  * The shared door records no standing approval for such a hold, and none answers it. Where the owner's own rule lets a small sum go,
  * the record names that rule. Every other call is decided as if this were not here. */
 export function holdForOwner(people:AgentDoorOptions['people']):NonNullable<AgentDoorOptions['companyPolicy']>{
- return {applies:(tool,args)=>asksOwner(tool,args)||Object.hasOwn(args,'money_rule'),
+ return {applies:(tool,args)=>asksOwner(tool,args)||addsPerson(tool,args)||Object.hasOwn(args,'money_rule'),
   async decide({tool,args},{person}){
-   if(!asksOwner(tool,args)){const {id,revision}=args.money_rule as MoneyRule;return {decision:'allow',rule:'money:'+id,revision:String(revision)}}
+   const asked=asksOwner(tool,args),added=addsPerson(tool,args)
+   if(!asked&&!added){const {id,revision}=args.money_rule as MoneyRule;return {decision:'allow',rule:'money:'+id,revision:String(revision)}}
    const member=await people.businessMember?.(person)
-   return {decision:'hold',rule:toolHold(args)?'reply-names-money':'reply-asks-owner',revision:'1',approvers:[member?.role==='owner'?`person:${member.id}`:'role:owner'],wait:'P30D'}
+   return {decision:'hold',rule:asked?toolHold(args)?'reply-names-money':'reply-asks-owner':'new-person-asks-owner',revision:'1',approvers:[member?.role==='owner'?`person:${member.id}`:'role:owner'],wait:'P30D'}
   }}
 }

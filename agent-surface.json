@@ -2518,7 +2518,35 @@
             "minItems": 1,
             "maxItems": 20,
             "uniqueItems": true,
-            "description": "Contact ids from happytohelp.people.read, or the email addresses of people already here."
+            "description": "Contact ids from happytohelp.people.read, or the email addresses of people already here. Give either this or new_person."
+          },
+          "new_person": {
+            "type": "object",
+            "description": "One person the company knows who has never written here. The owner reads all three and decides. Only that yes adds the person and sends the message.",
+            "properties": {
+              "email": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 320
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "known_from": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300,
+                "description": "How the company knows this person, in one short sentence, such as: Booked the May course by phone on 3 April. Say only what you have read or were told."
+              }
+            },
+            "required": [
+              "email",
+              "name",
+              "known_from"
+            ],
+            "additionalProperties": false
           },
           "subject": {
             "type": "string",
@@ -2554,7 +2582,6 @@
           }
         },
         "required": [
-          "people",
           "subject",
           "content"
         ],

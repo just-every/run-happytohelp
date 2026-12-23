@@ -5,13 +5,16 @@ import {knownBadAddresses} from '../../modules/integrations/bad-addresses'
 import {emailAddress} from '../../modules/integrations/inbound-routing'
 import {typedAddressSql} from '../../modules/integrations/inbound-authority'
 import {messageNotificationRecipients,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {admissionState,requesterAdmission,requesterKeys} from '../../modules/api-integrations/requester-admission'
+import {newRequesterId} from '../../modules/management/outbound-ticket-store'
+import {invalidArgument} from './refusals'
 
 const reasons={
- not_found:'No person in this workspace has this id or email address. This tool writes only to people the company already deals with.',
+ not_found:'No person in this workspace has this id or email address. This tool writes only to people the company already deals with. If the company knows this person from elsewhere, ask for them alone with new_person.',
  several_people:'Several people here use this address. Give the contact id instead.',
  same_address:'Another person on this list has the same address, so it gets one message.',
  do_not_write:'This person asked not to be written to.',
- unavailable:'This person is blocked or being erased.',
+ unavailable:'This person is blocked, was erased or is being erased.',
  email_off:'This person turned email notices off.',
  no_address:'No proven email address is recorded for this person.',
  own_address:'This is the address of the person you act for.',
@@ -22,7 +25,11 @@ const reasons={
 export type SkipReason=keyof typeof reasons
 /** `person` is the entry exactly as the caller gave it. */
 export interface Skipped {person:string;id?:string;reason:SkipReason;detail:string}
-export interface Recipient {person:string;id:string;name:string;email:string}
+export interface Recipient {person:string;id:string;name:string;email:string
+ /** Not here yet. The contact is made in the same commit as their conversation, once the owner has said yes. */
+ added?:true}
+/** Somebody the company knows from elsewhere, as the agent describes them to the owner. */
+export interface NewPerson {email:string;name:string;known_from:string}
 export const skippedSchema={type:'array',items:{type:'object',properties:{person:{type:'string'},id:{type:'string'},reason:{enum:Object.keys(reasons)},detail:{type:'string'}},required:['person','reason','detail'],additionalProperties:false}}
 export const skip=(person:string,reason:SkipReason,id?:string):Skipped=>({person,...(id?{id}:{}),reason,detail:reasons[reason]})
 
@@ -57,3 +64,26 @@ export async function startAudience(env:Env,actor:Actor,entries:readonly string[
  return {recipients:recipients.filter(person=>!bad.has(person.id)),
   skipped:[...skipped,...recipients.filter(person=>bad.has(person.id)).map(person=>skip(person.person,'bad_address',person.id))]}
 }
+
+/** Erasure and blocking hold for an address on every door alike, whether or not a contact still has it. */
+export const newPersonAdmission=(projectId:string,address:string)=>requesterAdmission(projectId,requesterKeys(projectId,[{kind:'email',value:address}]))
+/** The one person of a `new_person` call. Whoever is here already is written to as they stand here, under the same rules as
+ * anybody on a list. Whoever is not may be added, unless they were erased, are blocked or asked for no mail. */
+export async function newAudience(env:Env,actor:Actor,{email,name}:NewPerson):Promise<{recipients:Recipient[];skipped:Skipped[]}>{
+ const address=emailAddress(email)
+ if(!address||address!==email.trim().toLowerCase())throw invalidArgument('new_person','email must be one plain email address','ana@example.com')
+ const refused=(reason:SkipReason)=>({recipients:[],skipped:[skip(email,reason)]})
+ const [here,state]=await Promise.all([startAudience(env,actor,[email]),admissionState(env,newPersonAdmission(actor.projectId,address))])
+ if(state.blocked)return refused('unavailable')
+ if(here.skipped[0]?.reason!=='not_found')return here
+ // A contact can also carry the address as the one chosen for their mail.
+ const holds=(condition:string)=>`EXISTS(SELECT 1 FROM contacts ct WHERE ct.project_id=?1 AND (lower(ct.email)=?2 OR lower(trim(json_extract(ct.metadata_json,'$.provided_email')))=?2) AND ${condition})`
+ const row=(await env.DB.prepare(`SELECT ${holds("json_extract(ct.metadata_json,'$.is_deleted')=1")} deleted,${holds(doNotWriteSql('ct'))} asked,
+  ${holds("json_extract(ct.metadata_json,'$.portal_notification_emails')=0")} off,EXISTS(SELECT 1 FROM users WHERE id=?3 AND lower(email)=?2) own`)
+  .bind(actor.projectId,address,actor.id).first<{deleted:number;asked:number;off:number;own:number}>())!
+ const reason:SkipReason|undefined=state.erased||row.deleted?'unavailable':row.asked?'do_not_write':row.off?'email_off':row.own?'own_address':undefined
+ return reason?refused(reason):{recipients:[{person:email,id:await newRequesterId(actor.projectId,address),name:name.trim(),email:address,added:true}],skipped:[]}
+}
+/** Whom a call writes to: its list, or its one new person. */
+export const audienceOf=(env:Env,actor:Actor,args:Record<string,unknown>)=>args.new_person===undefined
+ ?startAudience(env,actor,args.people as string[]):newAudience(env,actor,args.new_person as NewPerson)

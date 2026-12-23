@@ -37,7 +37,7 @@ export interface ExternalAction<State> {
  words(actor:Actor,args:Record<string,unknown>):Promise<string|null>
  prepare(actor:Actor,args:Record<string,unknown>,ctx:ToolContext,waits?:boolean):Promise<{
   state:State
-  counterparty:'known'|'public'
+  counterparty:'known'|'new'|'public'
   measure:number
   summary:{target?:{id:string;name:string};items:string[];recipients?:string[]}
   content:readonly string[]

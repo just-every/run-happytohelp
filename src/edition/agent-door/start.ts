@@ -12,7 +12,7 @@ import {notificationRecipientDigest} from '../../modules/integrations/notificati
 import {assertPublicReplyPlaceholders} from '../../modules/macros'
 import {reserveOutboundTicket} from '../../modules/management/outbound-ticket-store'
 import {START_TOOL} from '../../platform/agent-message-tools'
-import {askOwnerItems,requireOwnerYes} from './ask-owner'
+import {askOwnerItems,requireOwnerYes,requireYesToPerson} from './ask-owner'
 import {START_ONCE} from './customer-kinds'
 import {moneyInput,requireMoneySaid} from './money-hold'
 import type {ExternalAction} from './external-tools'
@@ -21,7 +21,7 @@ import {tellsInput} from './facts-shape'
 import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
-import {skip,skippedSchema,startAudience,type Recipient,type Skipped} from './start-people'
+import {audienceOf,newPersonAdmission,skip,skippedSchema,type NewPerson,type Recipient,type Skipped} from './start-people'
 
 /** One approved call fits one Worker request, with room to spare (docs/AGENT-DOOR.md). */
 export const maxPeople=20
@@ -46,11 +46,15 @@ export function startAction(env:Env):ExternalAction<Preparation>{
 
  return {
   name:'conversations.start',title:'Start a conversation with people the company already deals with',
-  description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown. The exception is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. A message about money is held for the owner in any case. Repeating the call with the same idempotency key never sends twice.`,
+  description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. For somebody the company knows from elsewhere who is not here yet, give new_person instead of people: one person, whom the owner is always asked about. Never use it for a list of strangers. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown. The exception, never for new_person, is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. A message about money is held for the owner in any case. Repeating the call with the same idempotency key never sends twice.`,
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','NOTIFY-001'],once:START_ONCE,
-  input:{people:{type:'array',items:{type:'string',minLength:1,maxLength:320},minItems:1,maxItems:maxPeople,uniqueItems:true,description:'Contact ids from happytohelp.people.read, or the email addresses of people already here.'},
+  input:{people:{type:'array',items:{type:'string',minLength:1,maxLength:320},minItems:1,maxItems:maxPeople,uniqueItems:true,description:'Contact ids from happytohelp.people.read, or the email addresses of people already here. Give either this or new_person.'},
+   new_person:{type:'object',description:'One person the company knows who has never written here. The owner reads all three and decides. Only that yes adds the person and sends the message.',
+    properties:{email:{type:'string',minLength:3,maxLength:320},name:{type:'string',minLength:1,maxLength:200},
+     known_from:{type:'string',minLength:1,maxLength:300,description:'How the company knows this person, in one short sentence, such as: Booked the May course by phone on 3 April. Say only what you have read or were told.'}},
+    required:['email','name','known_from'],additionalProperties:false},
    subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another.'},...moneyInput,...tellsInput},
-  required:['people','subject','content'],
+  required:['subject','content'],
   output:{started:{type:'array',items:{type:'object',properties:{person:{type:'string'},id:targetId,conversation_id:targetId,message_id:targetId},required:['person','id','conversation_id','message_id'],additionalProperties:false}},
    skipped:skippedSchema,delivery:{type:'string'}},
   // Every call opens new conversations, so it names no existing record.
@@ -59,14 +63,16 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   target:async()=>null,
   words:async(_actor,args)=>`${args.subject}\n${args.content}`,
   async prepare(actor,args){
-   const content=String(args.content),subject=String(args.subject).trim()
+   const content=String(args.content),subject=String(args.subject).trim(),person=args.new_person as NewPerson|undefined
+   if(!person===!args.people)throw invalidArgument('people','either people who are here already or one new_person, not both')
+   for(const field of ['name','known_from'] as const)if(person&&(!person[field].trim()||/[\r\n]/.test(person[field])))throw invalidArgument('new_person.'+field,'one line of text, not blank')
    if(!content.trim())throw invalidArgument('content','words for the people you write to, not blank')
    if(!subject||/[\r\n]/.test(subject))throw invalidArgument('subject','one line of text, not blank','Your order ships on Monday')
    try{assertPublicReplyPlaceholders(content)}catch{throw new ToolRefusal('invalid_arguments',undefined,{reason:'Resolve the placeholders in the text first'})}
    try{await requireDestinationScope(env,actor,null)}catch(error){if(error instanceof HTTPException)throw new ToolRefusal('permission_denied');throw error}
    const settings=await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(actor.projectId).first<{is_enabled:number}>()
    if(!emailConfigured(env)||settings?.is_enabled===0)throw new ToolRefusal('email_off',undefined,{reason:'Outgoing email is off for this workspace'})
-   const {recipients,skipped}=await startAudience(env,actor,args.people as string[])
+   const {recipients,skipped}=await audienceOf(env,actor,args)
    if(!recipients.length)throw new ToolRefusal('recipient_unavailable',undefined,{skipped})
    const told=await factsToTell(env,actor.projectId,args.tells,[...recipients,...skipped].flatMap(person=>person.id??[]))
    const mailbox=await sendingMailbox(actor)
@@ -78,10 +84,14 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    const [first]=recipients
    return {
     state:{recipients,skipped,subject,mailbox,told,digest:await hashToken(JSON.stringify([recipients.map(({id,email})=>[id,email]),skipped.map(({person,reason})=>[person,reason])]))},
-    counterparty:'known',measure:recipients.length,content:[subject,content],
+    // New for the company's policy whether or not they turn out to be here, so the answer does not tell the agent which.
+    counterparty:person?'new':'known',measure:recipients.length,content:[subject,content,...(person?[person.name,person.known_from]:[])],
     summary:{...(recipients.length===1?{target:{id:first.id,name:first.name}}:{}),
      recipients:recipients.map(person=>person.email),
      items:[...askOwnerItems(START_TOOL,args),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
+      ...(person?[first.added?`${first.name} <${first.email}> has never written here. Your yes adds this person and sends this one message. It allows no other`
+       :`Your manager asked for ${person.name.trim()} as a new person. Somebody with this address is already here, so nobody is added`,
+       `How the company knows this person, in your manager’s words: ${person.known_from.trim()}`]:[]),
       ...recipients.map(({id,name})=>`Email recipient: ${name} (${id})`),
       ...skipped.map(({person,id,detail})=>`Left out. ${detail} ${id?`${names.get(id)} (${id})`:person}`),
       ...(mailbox?[`Sent from ${mailbox.address}`]:[]),`Subject: ${subject}`,...told.filter(fact=>recipients.some(({id})=>id===fact.customer)).map(fact=>fact.words),content]},
@@ -94,6 +104,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   async execute(actor,args,authority,state){
    requireOwnerYes(START_TOOL,args,authority[nativeAgentAuthority].ctx)
    requireMoneySaid(args,authority[nativeAgentAuthority].ctx)
+   requireYesToPerson(args,authority[nativeAgentAuthority].ctx)
    const started:Started[]=[],skipped=[...state.skipped],jobs:{body:Job}[]=[]
    // Each person commits alone. What may already be sent must be reported, never turned into a refusal that invites a second send.
    let refusal:unknown,unconfirmed=false
@@ -127,7 +138,11 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   const operationId=first?capability.operationId:crypto.randomUUID()
   const authority:NativeAgentAuthority={[nativeAgentAuthority]:{...capability,operationId}}
   const localId=`agent-door:${ctx.operationId}:${(await hashToken(person.id)).slice(0,32)}`
-  const {conversationId}=await reserveOutboundTicket(env,actor,{...authority,source:'api'},{kind:'email',localId,requesterId:person.id,requesterEmail:null,requesterName:'',subject,content,
+  // A person who is not here yet is added in the ticket's own commit, which checks again that they were not erased or blocked.
+  const admission=person.added&&newPersonAdmission(actor.projectId,person.email).guard()
+  const adding=admission?{[nativeAgentAuthority]:{...authority[nativeAgentAuthority],sql:`${capability.sql} AND ${admission.sql}`,params:[...capability.params,...admission.params]}}:authority
+  const {conversationId}=await reserveOutboundTicket(env,actor,{...adding,source:'api'},{kind:'email',localId,
+   ...(person.added?{requesterId:null,requesterEmail:person.email,requesterName:person.name}:{requesterId:person.id,requesterEmail:null,requesterName:''}),subject,content,
    mailboxId:mailbox?.id??null,fromAddress:null,cc:[],bcc:[]})
   const [digest,subjectDigest]=await Promise.all([notificationRecipientDigest('email',[person]),hashToken(subject)])
   const result=await admitMessage(env,{projectId:actor.projectId,conversationId,actor,localId,content,expectedRevision:0,expectedLastMessageId:null,

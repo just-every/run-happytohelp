@@ -5,7 +5,7 @@ import {bringName} from './opt-outs'
 
 /** The contact ids and addresses a call names outright, rather than through a ticket. */
 function named(tool:string,args:Record<string,unknown>):unknown[]{
- if(tool===START_TOOL)return Array.isArray(args.people)?args.people:[]
+ if(tool===START_TOOL)return [...Array.isArray(args.people)?args.people:[],...[(args.new_person as {email?:unknown}|undefined)?.email].flatMap(email=>typeof email==='string'?[email.trim()]:[])]
  if(tool===bringName)return Array.isArray(args.wishes)?wishAddresses(args.wishes):[]
  if(tool==='happytohelp.facts.record')return Array.isArray(args.facts)?args.facts.flatMap(fact=>[fact?.customer??[],fact?.email??[]].flat()):[]
  return tool==='happytohelp.facts.update'&&typeof args.customer==='string'?[args.customer]:[]

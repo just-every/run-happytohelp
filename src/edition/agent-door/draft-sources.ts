@@ -11,7 +11,7 @@ import {readScope} from './facts-shape'
 import {currentGrant} from './local-credentials.ts'
 import {actorFor,protectedText,redacted,type Who} from './read'
 import {seesMessages,seesPeople} from './requester'
-import {startAudience} from './start-people'
+import {audienceOf} from './start-people'
 
 export const DRAFT_TOOL='happytohelp.conversations.draft'
 const tools=new Set([DRAFT_TOOL,REPLY_TOOL,START_TOOL])
@@ -27,7 +27,7 @@ export type Caller=ReturnType<typeof rememberCaller>
 /** What a draft, a reply or a first message says to the customer, and whose records to look in. */
 async function subject(env:Env,actor:Awaited<ReturnType<typeof actorFor>>,tool:string,args:Record<string,unknown>):Promise<{target:Target;text:string}|null>{
  if(tool!==START_TOOL)return tools.has(tool)?{target:{conversationId:String(args.id)},text:String(args.content)}:null
- const {recipients}=await startAudience(env,actor,args.people as string[])
+ const {recipients}=await audienceOf(env,actor,args)
  return {target:{contactIds:recipients.map(person=>person.id)},text:`${String(args.subject)}\n${String(args.content)}`}
 }
 

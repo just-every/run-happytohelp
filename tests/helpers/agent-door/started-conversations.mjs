@@ -99,6 +99,32 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  const nobody=await call(start,{people:[alone.contact],subject:'Hello',content:'Hello again',idempotency_key:randomUUID()})
  assert.equal(nobody.code,'recipient_unavailable')
 
+ // A customer of the shop who never wrote. The owner is asked about this one person, also where the policy lets outside
+ // messages go by themselves, and only the yes adds them. Whoever asked for no mail stays refused.
+ const newcomer=`paula-${run}@example.test`,contacts=()=>app.first('SELECT count(*) n FROM contacts WHERE lower(email)=?',newcomer)
+ const introduce=(email,content)=>({new_person:{email,name:'Paula Lamp',known_from:'Bought a lamp in the shop on 3 April'},subject:'Your lamp ships',content:`${content} ${run}`,idempotency_key:randomUUID()})
+ const unknown=await call(start,{people:[newcomer],subject:'Your lamp ships',content:'Your lamp ships.',idempotency_key:randomUUID()})
+ assert.deepEqual(unknown.skipped.map(person=>person.reason),['not_found'])
+ assert.deepEqual((await call(start,introduce(alone.from,'Hello again.'))).skipped.map(person=>person.reason),['do_not_write'])
+ const allowed=autonomousPolicy()
+ await adopt({...allowed,rules:[...allowed.rules,{id:'outside-limit',class:'external',seed:'happytohelp',do:'autonomous',max_per_day:1000}]})
+ const refusedPerson=await ask(start,introduce(newcomer,'Your lamp ships on Tuesday.'))
+ assert.equal((await answer(refusedPerson,'reject')).data.approval.state,'rejected')
+ assert.equal((await contacts()).n,0,'a no adds nobody')
+ const lamp=introduce(newcomer,'Your lamp ships on Monday.'),asked=await ask(start,lamp)
+ assert.deepEqual(asked.view.summary.recipients,[newcomer])
+ for(const shown of [lamp.content,'Bought a lamp in the shop on 3 April',newcomer])assert.ok(asked.view.summary.items.some(item=>item.includes(shown)),'the owner reads '+shown)
+ assert.equal((await contacts()).n,0,'nobody is added before the yes')
+ assert.equal((await answer(asked)).data.approval.state,'executed')
+ const added=done(await call(start,lamp))
+ await settle()
+ assert.equal((await contacts()).n,1)
+ assert.deepEqual(carrying(lamp.content).map(letter=>letter.to),[[newcomer]])
+ assert.deepEqual(done(await call(start,lamp)),added)
+ await settle()
+ assert.equal(carrying(lamp.content).length,1,'and is written to once')
+ await adopt()
+
  // A message that still waits its turn is not sent to a person who asks for that meanwhile, nor after agents were paused.
  const limit=outboundNoticesPerProjectMinute=>app.configure({RATE_LIMITS:JSON.stringify({outboundNoticesPerProjectMinute})})
  const queued=async(people,content)=>{

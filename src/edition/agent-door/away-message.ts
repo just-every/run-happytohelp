@@ -3,8 +3,9 @@ import type {Env} from '../../platform/env'
 import {agentOperation,nativeAgentAuthority} from '../../platform/agent-authority'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {auditStatement} from '../../modules/audit/record'
-import {moneyIn} from '../../modules/conversations/money/ticket'
 import {saveSettings} from '../../modules/management/settings-save'
+import {moneySaid} from './money-look'
+import {decidePublicWords,publicMoneyInput} from './public-words'
 import {actorFor} from './read'
 import {targetId} from './input'
 import {committedReceipt,writeAuthority} from './write-guard'
@@ -27,18 +28,10 @@ async function manager(env:Env,ctx:ToolContext,project:unknown){
  if(project!==actor.projectId)throw new ToolRefusal('not_found')
  return actor
 }
-async function allowed(env:Env,ctx:ToolContext,args:Record<string,unknown>){
- const actor=await manager(env,ctx,args.project_id)
- for(const key of said(args)){
-  const {reading}=await moneyIn(env,actor.projectId,null,String(args[key]))
-  if(reading?.gives)throw new ToolRefusal('invalid_arguments',undefined,{reason:`${key}: words that give, refuse or change no money, and name no price that is not published. Nothing was saved, because ${reading.why}. A person can write this in Settings.`})
- }
- return actor
-}
 
 function awaySet(env:Env):ToolDefinition{
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:{sql:string;values:(string|number|null)[]})=>{
-  const actor=await allowed(env,ctx,args),authority=await writeAuthority(env,actor,ctx,name,'settings.manage',fence),{sql,params,operationId}=authority[nativeAgentAuthority]
+  const actor=await manager(env,ctx,args.project_id),authority=await writeAuthority(env,actor,ctx,name,'settings.manage',fence),{sql,params,operationId}=authority[nativeAgentAuthority]
   let saved:any
   try{
    saved=await saveSettings(env,actor.projectId,old=>({away_reply_enabled:args.on,
@@ -46,7 +39,8 @@ function awaySet(env:Env):ToolDefinition{
     ...(typeof args.nobody_online==='string'?{presence_away_message:args.nobody_online.trim()}:{}),
     ...(typeof args.closed==='string'?{unavailable_message:args.closed.trim()}:{})}),
    (_old,value,guard)=>[agentOperation(env,authority,'settings',actor.projectId,guard,{away:JSON.stringify(view(actor.projectId,value))}),
-    auditStatement(env.DB,{projectId:actor.projectId,category:'data',action:'automatic_messages.changed',actor:{type:'user',id:actor.id},source:'rer',target:{type:'project',id:actor.projectId},detail:{message:'away_reply',on:args.on,words:said(args)}},Date.now(),guard)],
+    auditStatement(env.DB,{projectId:actor.projectId,category:'data',action:'automatic_messages.changed',actor:{type:'user',id:actor.id},source:'rer',target:{type:'project',id:actor.projectId},detail:{message:'away_reply',on:args.on,words:said(args)}},Date.now(),guard),
+    ...moneySaid(env,ctx,args,{projectId:actor.projectId,tool:name,target:{type:'project',id:actor.projectId}},guard)],
    {sql:`EXISTS(${sql})`,params})
   }catch(error){
    if(error instanceof HTTPException)throw new ToolRefusal('revision_conflict',undefined,{reason:'The workspace settings or your access changed meanwhile. Read happytohelp.settings.read again.'})
@@ -57,13 +51,14 @@ function awaySet(env:Env):ToolDefinition{
   return {result:{...view(actor.projectId,saved),operation:operationId},resources:[{uri,name:'Native operation'}]}
  }
  return {name,scope:name,title:'Set the away message in chat',
-  description:'Turns the message posted once in a chat that starts while the team is away on or off, and sets its words for each reason. It lasts until changed. happytohelp.settings.read shows what stands: away_reply_enabled false is off. Send only the words to change. Opening hours stay with people.',
+  description:'Turns the message posted once in a chat that starts while the team is away on or off, and sets its words for each reason. It lasts until changed. happytohelp.settings.read shows what stands: away_reply_enabled false is off. Send only the words to change, and say in money what they do about money. Opening hours stay with people.',
   readOnly:false,classes:['standard','external'],clauses:['WIDGET-001','ACCESS-001'],
-  inputSchema:{type:'object',properties:{project_id:targetId,on:{type:'boolean'},outside_hours:wording(words.outside_hours),nobody_online:wording(words.nobody_online),closed:wording(words.closed)},required:['project_id','on'],additionalProperties:false},
+  inputSchema:{type:'object',properties:{project_id:targetId,on:{type:'boolean'},outside_hours:wording(words.outside_hours),nobody_online:wording(words.nobody_online),closed:wording(words.closed),...publicMoneyInput},required:['project_id','on'],additionalProperties:false},
   outputSchema:{type:'object',properties:{project_id:targetId,on:{type:'boolean'},outside_hours:{type:'string'},nobody_online:{type:'string'},closed:{type:'string'},operation:targetId},required:['project_id','on',...keys,'operation'],additionalProperties:false},
+  async amend(args,ctx){return decidePublicWords(env,name,args,ctx,(await manager(env,ctx,args.project_id)).projectId,keys)},
   async classify(args,ctx){await manager(env,ctx,args.project_id);return [louder(args)?{class:'external',facts:{measure:1,counterparty:'public'}}:{class:'standard',facts:{measure:1}}]},
   async summary(args,ctx){
-   const actor=await allowed(env,ctx,args)
+   const actor=await manager(env,ctx,args.project_id)
    return {target:{id:actor.projectId,name:'Away message in chat'},items:[args.on?'Post an away message once in each chat that starts while the team is away, from now on':'Post no away message',...said(args).map(key=>`${words[key]}: ${String(args[key]).trim()||'(the standard words)'}`)]}
   },
   run:execute,

@@ -5,8 +5,9 @@ import {plain} from './text'
 import {answersNow,foreign,languagesOf,withoutRules,type Reading} from './words'
 
 /** What a help article states about money: a sum, a refund, a credit, a price or its change, a promise about a payment. That a page
- * explains invoices, refunds or discounts as things the product does states nothing. `why` names the sentence it rests on. */
-export type ArticleMoney={states:false}|{states:true;why:string}
+ * explains invoices, refunds or discounts as things the product does states nothing. `sum`: it names a sum that no published article
+ * names. `sentence` is the one this rests on, the first with such a sum where there is one. */
+export type ArticleMoney={states:false}|{states:true;sum:boolean;why:string;sentence:string}
 
 const start='(?<![\\p{L}\\p{N}])',end='(?![\\p{L}])'
 const at=(words:string,flags='u',close='')=>new RegExp(`${start}(?:${words})${close}`,flags)
@@ -58,20 +59,21 @@ function readIn(sentence:string,article:Reading){
  return own.some(one=>article.includes(one))||known<3?article:[...article,...own]
 }
 
-/** The sentence as the owner reads it in the hold, without the marks of its layout. */
-const quoted=(sentence:string)=>{
- const words=sentence.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|__|`/g,'').replace(/^\|\s*|\s*\|$|\.$/g,'')
- return `“${words.length>200?words.slice(0,199).trimEnd()+'…':words}”`
-}
+/** The sentence as a person reads it, without the marks of its layout. */
+const readable=(sentence:string)=>sentence.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\*\*|__|`/g,'').replace(/^\|\s*|\s*\|$|\.$/g,'')
 export function readArticle(parts:readonly string[],published:readonly Amount[]=[]):ArticleMoney{
  const text=parts.join('\n\n'),article=languagesOf(folded(text)),sentences=written(text)
+ let stated:ArticleMoney={states:false}
  for(const [index,sentence] of sentences.entries()){
   const words=folded(sentence),sums=amounts(words),fresh=sums.find(one=>!published.some(price=>same(price,one)))
+  const shown=readable(sentence)
+  if(fresh)return {states:true,sum:true,sentence:shown,why:`it names ${said(fresh)}, which is not in your published help articles`}
+  if(!sums.length&&spelledSum(words))return {states:true,sum:true,sentence:shown,why:'it names a sum in words, which cannot be found in your published help articles'}
+  if(stated.states)continue
   const unread=!languagesOf(words).length||/[^\p{Script=Latin}\P{L}]/u.test(words)
   // A question states nothing by itself. The yes or no after it does.
   const question=/[?？][)"”»*_]*$/.test(sentence)&&!agrees(folded(sentences[index+1]??''))
-  const states=!!fresh||!sums.length&&spelledSum(words)||statesMoney(words,readIn(words,article),labels(sentence),question)||unread&&foreign.test(words)
-  if(states)return {states:true,why:(fresh?`it names ${said(fresh)}, which is not in your published help articles,`:'it states something about money')+` in the sentence ${quoted(sentence)}`}
+  if(statesMoney(words,readIn(words,article),labels(sentence),question)||unread&&foreign.test(words))stated={states:true,sum:false,sentence:shown,why:'it looks as if it states something about money'}
  }
- return {states:false}
+ return stated
 }

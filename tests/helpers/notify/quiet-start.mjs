@@ -73,6 +73,9 @@ export async function quietStartJourney(){
   // The company's agent quiets it at once, and asks its owner once, with the words, to let it go again.
   const away='happytohelp.away_message.set',{call,done}=await door(f,[away]),args={project_id:f.owner.projectId},words='We are at the workshop until four.'
   assert.equal((await done(away,{...args,on:false,idempotency_key:randomUUID()})).on,false)
+  const errorOf=async more=>(await call(away,{...args,on:true,idempotency_key:randomUUID(),...more})).data.result._meta['com.runeditrun/error'].code
+  assert.equal(await errorOf({nobody_online:'We refund every order today.',money:'decides'}),'invalid_arguments')
+  assert.equal(await errorOf({nobody_online:'We refund every order today.',money:'none'}),'money_look_again')
   const pending=resultOf(await call(away,{...args,on:true,nobody_online:words,idempotency_key:randomUUID()})),path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
   assert.deepEqual(await d.chat(),[],'nothing goes while the owner is asked')
   const person=(route,body)=>f.app.ok(route,{body,headers:{Origin:f.app.origin,Cookie:'h2h_session='+f.owner.token}}),{approval}=await person(path)

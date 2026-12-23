@@ -288,22 +288,39 @@ export async function askOwnerJourney(t){
  assert.equal((await page2()).status,404)
  await runs(publish,publication,article1,true)
  assert.equal((await page2()).data.content,guide.content)
- // Under that yes the help of a product for invoices goes out by itself. An article that states something about money waits, and
- // the request names the sentence.
- const publishes=async(slug,content)=>{
+ // Under that yes the help of a product for invoices goes out by itself.
+ const drafted=async(slug,content)=>{
   const {id}=await native(`/api/knowledge/${owner.projectId}/articles`,{title:'Help',slug,content,status:'draft'})
-  const {source_revision}=(await call('happytohelp.articles.read',{id})).content.article
-  return call(publish,{id,source_revision,idempotency_key:randomUUID()})
+  return {id,source_revision:(await call('happytohelp.articles.read',{id})).content.article.source_revision}
  }
+ const publishes=async(slug,content,money='none')=>call(publish,{...await drafted(slug,content),money,idempotency_key:randomUUID()})
  for(const [slug,content] of [['cancel','You can cancel under Settings. Then open the invoice and send it again.'],['bills','A credit note reverses a bill you have sent. Enter the discount on the invoice line.'],
   ['refund-customer','If your customer sends goods back, open the payment and choose Refund.'],['rechnung','Öffnen Sie die Rechnung und wählen Sie Stornieren. Die Gutschrift finden Sie unter Belege.']]){
   const free=await publishes(slug,content)
   assert.equal(free.content?.article.status,'published',JSON.stringify([slug,free]))
  }
- for(const [slug,sentence,step='Open the invoice under Settings.'] of [['refunds','If you cancel within 14 days, we refund the whole amount'],['price','The Team plan costs €29 a month'],['raise','Our prices rise in March'],
+ // A sentence that looks as if it states something about money makes the tool ask once. The manager's second answer decides, for this
+ // article and these words, and both answers stand in the log.
+ for(const [slug,sentence,step='Open the invoice under Settings.'] of [['refunds','If you cancel within 14 days, we refund the whole amount'],['raise','Our prices rise in March'],
   ['payout','Payouts reach your bank account within two days'],['erstattung','Wir erstatten den Rest Ihres Abos','Öffnen Sie die Rechnung.']]){
-  const held=await publishes(slug,step+'\n\n'+sentence+'.')
-  assert.ok(held.words?.covers.includes(`in the sentence “${sentence}”`),JSON.stringify([slug,held]))
+  const draft=await drafted(slug,step+'\n\n'+sentence+'.'),first={...draft,...(slug==='raise'?{}:{money:'none'}),idempotency_key:randomUUID()}
+  for(let i=0;i<2;i++){
+   const {error}=await call(publish,first)
+   assert.deepEqual([error.code,error.sentence],['money_look_again',sentence],JSON.stringify([slug,error]))
+  }
+  assert.equal((await app.call(`/api/knowledge/public/${owner.projectId}/articles/${slug}`)).status,404)
+  const again={...draft,money:slug==='payout'?'decides':'none',idempotency_key:randomUUID()},second=await call(publish,again)
+  if(slug==='payout'){
+   assert.ok((await view(second.approval)).summary.items.some(item=>/look at the money once more\. First it said that it decides nothing/.test(item)))
+   assert.equal(await decide(second.approval,'reject'),'rejected')
+  }else assert.equal(second.content?.article.status,'published',JSON.stringify([slug,second]))
+  assert.deepEqual((await moneyLog()).filter(row=>row.target_id===draft.id).map(({action,said,first,tool})=>[action,said,first,tool]),
+   [['agent.money_asked',slug==='raise'?'nothing':'none',undefined,publish],...slug==='payout'?[]:[['agent.money_said','none',slug==='raise'?'nothing':'none',publish]]])
+ }
+ // What the manager says decides about money waits, and so does a sum that no published article names, whatever it says.
+ for(const [slug,sentence,money] of [['wallet','Your wallet stays shut for the first month','decides'],['price','The Team plan costs €29 a month','none']]){
+  const held=await publishes(slug,'Open the invoice under Settings.\n\n'+sentence+'.',money)
+  assert.ok(held.words?.covers.includes(money==='none'?`in the sentence “${sentence}”`:'your manager says that it gives'),JSON.stringify([slug,held]))
   // It also says how the owner lets such articles go: to him on the request, to the manager with the rule itself.
   assert.match(held.words.how_to_allow_articles,/settings\/policy.*"class":"money","do":"autonomous","counterparty":"public"/)
   const shown=await view(held.approval)

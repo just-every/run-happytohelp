@@ -24,6 +24,8 @@ export interface StarterWrite {
  output:Record<string,JsonSchema>
  /** The native permission, the record's name and the lines a reviewer sees, under the sponsor's current access. */
  plan(env:Env,ctx:ToolContext,args:Record<string,unknown>):Promise<{permission:Permission;name:string;items:string[]}>
+ /** What a tool whose words reach customers adds to a call as it first arrives, or why it refuses it. */
+ amend?(env:Env,ctx:ToolContext,actor:Actor,args:Record<string,unknown>):Promise<Record<string,unknown>>
  write(env:Env,actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority):Promise<{id:string;result:Record<string,unknown>}>
 }
 
@@ -41,6 +43,7 @@ export function starterTool(env:Env,spec:StarterWrite):ToolDefinition{
   inputSchema:{type:'object',properties:spec.input,required:spec.required,additionalProperties:false},
   outputSchema:{type:'object',properties:{...spec.output,operation:targetId},required:[...Object.keys(spec.output),'operation'],additionalProperties:false},
   classes:['standard'],clauses:spec.clauses,
+  ...(spec.amend?{amend:async(args:Record<string,unknown>,ctx:ToolContext)=>spec.amend!(env,ctx,(await access(args,ctx)).actor,args)}:{}),
   async classify(args,ctx){await access(args,ctx);return [{class:'standard',facts:{measure:1}}]},
   async summary(args,ctx){const plan=await access(args,ctx);return {target:{name:plan.name},items:[spec.title,...plan.items]}},
   async run(args,ctx){

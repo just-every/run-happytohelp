@@ -319,7 +319,7 @@ You judge each reply and each message you start, and say in `money` what its wor
 
 A message that nobody reads before it goes out needs `money`. Without it nothing is sent and the
 call is refused with `invalid_arguments`. Help articles have [their own
-part](#help-articles-that-state-something-about-money).
+part](#help-articles-about-money).
 
 **A sum that is new asks the owner whatever you say.** That is a sum, or a sum in words such as
 "thirty dollars", that no published help article names. A sum in a sentence that says a payment
@@ -340,28 +340,26 @@ so you are asked about them once. Changed words can be asked about again. The sa
 that went out with what you said about it, and one for each time you were asked, so both answers
 stand there. A request that waits for him names both as well.
 
-#### Help articles that state something about money
+#### Help articles about money
 
-A product for invoices, orders or bookings names money on every page. A word such as invoice,
-bill, refund or discount therefore holds no article by itself. HappyToHelp reads each sentence
-for who does what, and holds the article when one of them states or changes something about
-money between the company and its readers:
+A product for invoices, orders or bookings names money on every page, so no word holds an
+article. You say in `money` what the article does:
 
-- a sum that no published article names;
-- a refund, a credit or a discount, also a refusal of one;
-- a price, a fee or something free, or a change of these;
-- a promise about when or whether money is paid.
+- `decides`: it states or changes a price, a refund, a credit or a promise about a payment
+  between the company and its readers, or refuses one. The owner is asked.
+- `none`: it does none of that, also when it explains what the product does with invoices,
+  payments or discounts. It goes out under the owner's lasting yes to articles.
 
-"Open the payment and choose Refund" goes out under the owner's lasting yes to articles.
-"If you cancel within 14 days, we refund the whole amount" waits. You are told the first
-sentence the hold rests on. It reads the same twelve languages as replies. In any other language
-an article with the plainest words for giving money is held. Set `money` to `decides` on an
-article that states something about money in words HappyToHelp may not see through, such as "your
-wallet stays shut for the first month".
+A sum that no published article names asks the owner whatever you say, and you are told the
+sentence it stands in. When another sentence looks as if it gives, refuses or changes money, such
+as "If you cancel within 14 days, we refund the whole amount", the call is refused once with
+`money_look_again`, as for a reply. Nothing is published. Make the call again with a new
+`idempotency_key` and your answer in `money`, and that answer decides. It reads the same twelve
+languages as replies, and the plainest words for giving money in others.
 
-**How such articles go in future.** An article that states nothing about money needs only the
-owner's lasting yes to articles, given once on the first of them. No lasting yes covers an article
-that states something about money. A rule in the company's policy does, when it names the `money`
+**How such articles go in future.** An article that decides nothing about money and names no
+unpublished sum needs only the owner's lasting yes to articles, given once on the first of them.
+No lasting yes covers another one. A rule in the company's policy does, when it names the `money`
 class for the public, lets it run and has no limit:
 
 ```json
@@ -2172,8 +2170,14 @@ for that reason, or an empty string for the standard words. Read what stands wit
 
 Turning it off is `standard`. Turning it on or changing its words is `external`, or
 `customer-send` under catalogue 2, so a rule to ask before customer messages asks
-the owner once, with the exact words, and his yes lasts. Words that promise money
-are refused, as for the welcome message. Opening hours stay with people.
+the owner once, with the exact words, and his yes lasts. Opening hours stay with people.
+
+Say in `money` what the new words do about money, here and with a `welcome_message` in
+`happytohelp.settings.update`. Nobody reads these words before visitors do, so words
+that you say decide something about money (`decides`) are refused, and so is a sum that
+no published help article names: a person writes those in Settings. With `none` they
+are saved. If they look as if they give money, you are asked once more first with
+`money_look_again`, as for a reply.
 
 ## Decide whether AI answers customers by itself
 

@@ -22,9 +22,9 @@ export const askReason=(args:Record<string,unknown>)=>{const why=toolHold(args);
 function futureArticles(ask:unknown){
  if(!ask||typeof ask!=='object'||!Object.hasOwn(ask,'rule_at'))return []
  const at=(ask as {rule_at:string|null}).rule_at
- return ['An article that states nothing about money needs only your lasting yes to articles, which you give once, on the first of them. '
+ return ['An article that decides nothing about money and names no unpublished sum needs only your lasting yes to articles, which you give once, on the first of them. '
   +(at?`To let articles like this one go too, add a rule to your Business policy that lets the class money run for the public: ${at} . Your manager has the exact rule. Until then each of them asks you.`
-   :'Your company\'s policy was reviewed as a whole and takes no added rule, so each article that states something about money asks you.')]
+   :'Your company\'s policy was reviewed as a whole and takes no added rule, so each article like this one asks you.')]
 }
 /** What the owner reads first on such a request. */
 export function askOwnerItems(tool:string,args:Record<string,unknown>){

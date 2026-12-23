@@ -772,7 +772,7 @@
               "none",
               "decides"
             ],
-            "description": "decides: this article states or changes something about money between the company and its readers, so the owner is asked. Leave it out for an article that only explains what the product does with invoices, payments or discounts. HappyToHelp also reads the words itself."
+            "description": "What this article does about money. Your answer decides whether the owner is asked. decides: it states or changes a price, a refund, a credit or a promise about a payment between the company and its readers. none: it does none of that, also when it explains what the product does with invoices, payments or discounts. When HappyToHelp doubts it, it publishes nothing and quotes the sentence, once: look again and repeat the call with your answer."
           }
         },
         "required": [
@@ -1078,6 +1078,14 @@
             "type": "string",
             "maxLength": 2000,
             "description": "While new conversations are off. An empty string gives the standard words back."
+          },
+          "money": {
+            "type": "string",
+            "enum": [
+              "none",
+              "decides"
+            ],
+            "description": "What these words do about money. decides: they give, promise, refuse or change money. Nothing is then saved, because a person sets such words in Settings. none: they do none of that. A sum that no published help article names is refused whatever you say. When HappyToHelp doubts a none, it saves nothing and quotes the sentence, once: look again and repeat the call with your answer."
           }
         },
         "required": [
@@ -7324,6 +7332,14 @@
           "primary_color": {
             "type": "string",
             "maxLength": 7
+          },
+          "money": {
+            "type": "string",
+            "enum": [
+              "none",
+              "decides"
+            ],
+            "description": "What these words do about money. decides: they give, promise, refuse or change money. Nothing is then saved, because a person sets such words in Settings. none: they do none of that. A sum that no published help article names is refused whatever you say. When HappyToHelp doubts a none, it saves nothing and quotes the sentence, once: look again and repeat the call with your answer."
           }
         },
         "required": [],

@@ -34,14 +34,14 @@ export async function batchOperatorActivity(env:Env,now:number,projectId?:string
   const batch=crypto.randomUUID()
   // The transaction claims at most 100 messages and snapshots the eligible
   // recipients together. Concurrent schedulers can never claim the same message.
+  // Whether the conversation is ready was asked just above. Asked again in here, the statement nests too deep for D1.
   await env.DB.batch([
    env.DB.prepare(`UPDATE operator_notification_activity SET batch_id=? WHERE message_id IN (
     SELECT a.message_id FROM operator_notification_activity a JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
     WHERE a.batch_id IS NULL AND a.project_id=? AND a.conversation_id=? AND c.updated_at<=?
     AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>?)
-    AND ${activityReadySql('?')}
     ORDER BY a.revision LIMIT 100)`)
-    .bind(batch,row.project_id,row.conversation_id,now-60000,now-60000,now),
+    .bind(batch,row.project_id,row.conversation_id,now-60000,now-60000),
    env.DB.prepare(`INSERT OR IGNORE INTO operator_notifications(id,project_id,conversation_id,user_id,kind,batch_id,through_revision,created_at)
     SELECT 'unread:'||?||':'||m.user_id,c.project_id,c.id,m.user_id,'unread',?,MAX(a.revision),?
     FROM conversations c JOIN operator_notification_activity a ON a.conversation_id=c.id AND a.project_id=c.project_id AND a.batch_id=?

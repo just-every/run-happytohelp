@@ -67,8 +67,9 @@ const waitsSql=`EXISTS(SELECT 1 FROM messages m WHERE m.id=${messageOf('held.id'
  OR EXISTS(SELECT 1 FROM messages later LEFT JOIN email_deliveries x ON ${mail('later.id')} WHERE ${later} AND (x.state='sending' AND x.error IS NULL OR x.id IS NULL AND later.created_at>?-${settleMs}))))`
 
 export async function holdProviderMail(env:Env,input:Pick<EmailInput,'idempotencyKey'>,{taken}:{taken:boolean}){
- // An earlier try that the provider may have taken stays the one that counts.
- await env.DB.prepare(`UPDATE email_deliveries SET error=?,provider_id=coalesce(?,CASE WHEN substr(provider_id,1,${TRYING.length})='${TRYING}' THEN substr(provider_id,${TRYING.length+1}) END,'${NOTHING_TAKEN}'),updated_at=? WHERE id=? AND state='sending' AND error IS NULL`).bind(providerMailHeld,taken?await account(env):null,Date.now(),input.idempotencyKey).run()
+ // An earlier try that the provider may have taken stays the one that counts. The reason is ours, not a customer's or an
+ // article's words, so it stands in the statement: a bound text that long first waits for the index of all help articles.
+ await env.DB.prepare(`UPDATE email_deliveries SET error='${providerMailHeld}',provider_id=coalesce(?,CASE WHEN substr(provider_id,1,${TRYING.length})='${TRYING}' THEN substr(provider_id,${TRYING.length+1}) END,'${NOTHING_TAKEN}'),updated_at=? WHERE id=? AND state='sending' AND error IS NULL`).bind(taken?await account(env):null,Date.now(),input.idempotencyKey).run()
 }
 
 const stoppedSql=(now:string)=>`held.state='sending' AND (+held.id GLOB 'message:*:notification' OR +held.id GLOB 'message:*:notification:*') AND held.updated_at<${now}-${abandonedNotificationMs} AND held.error IS NOT '${rerMailHeld}'`
@@ -85,9 +86,9 @@ let resumed=false
  * out or ends by the same rules. A new version starts a new process, so each process looks once. */
 export async function resumeRetiredHolds(env:Env){
  if(resumed)return
- await env.DB.prepare(`UPDATE email_deliveries SET state='sending',error=? WHERE state='uncertain' AND error=? AND ${waitedSql('provider_id')} AND id IN (
+ await env.DB.prepare(`UPDATE email_deliveries SET state='sending',error='${providerMailHeld}' WHERE state='uncertain' AND error=? AND ${waitedSql('provider_id')} AND id IN (
   SELECT d.id FROM (SELECT message_id FROM conversation_outbox ORDER BY id DESC LIMIT 2000) o
-  JOIN email_deliveries d ON d.id>='message:'||o.message_id||':notification' AND d.id<'message:'||o.message_id||':notification;')`).bind(providerMailHeld,abandonedNotificationReason).run()
+  JOIN email_deliveries d ON d.id>='message:'||o.message_id||':notification' AND d.id<'message:'||o.message_id||':notification;')`).bind(abandonedNotificationReason).run()
  resumed=true
 }
 

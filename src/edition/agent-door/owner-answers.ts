@@ -116,12 +116,15 @@ export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:To
  }))
  return {...read,ticket:{...read.ticket,asked_owner:redacted(entries)}}
 }
+/** Message `m` came after ?1, the last message the reply was written to (at revision ?2). A late answer from the mailbox
+ * comes after it too and stands before it, which moves ?1 up. */
+const cameSince='(m.revision>coalesce((SELECT last.revision FROM messages last WHERE last.id=?1 AND last.conversation_id=m.conversation_id),?2) OR m.rowid>(SELECT last.rowid FROM messages last WHERE last.id=?1))'
 /** Whether a customer wrote between the request and the reply it sent, and nobody has written since. */
 async function wroteBefore(env:Env,{saved,result}:Asked){
  const sent=(result?.result as {message?:{id:string}}|undefined)?.message
  return !!sent&&!!await env.DB.prepare(`SELECT 1 FROM messages sent JOIN conversations c ON c.id=sent.conversation_id AND c.last_message_id=sent.id
-  JOIN messages m ON m.conversation_id=c.id AND m.actor_role='contact' AND m.revision>? AND m.revision<sent.revision WHERE sent.id=? AND c.id=? LIMIT 1`)
-  .bind(saved.args.revision,sent.id,saved.args.id).first()
+  JOIN messages m ON m.conversation_id=c.id AND m.actor_role='contact' AND ${cameSince} AND m.revision<sent.revision WHERE sent.id=?3 AND c.id=?4 LIMIT 1`)
+  .bind(saved.args.last_message_id??null,saved.args.revision,sent.id,saved.args.id).first()
 }
 
 /** A marked call made again is answered from what the owner was already asked, before the ticket is compared: his answer does
@@ -158,8 +161,8 @@ async function ticketSince(env:Env,request:Request,args:SavedApproval['args']){
  const rows=(await env.DB.prepare(`SELECT m.content,m.created_at,m.erased_at,CASE WHEN m.actor_role='contact' THEN 'Customer' WHEN EXISTS(SELECT 1 FROM message_authorship a
    WHERE a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent') THEN 'Your manager' WHEN m.actor_role IN ('ai','system') THEN 'Automatic reply' ELSE 'Your team' END who,
   (SELECT group_concat(filename,', ') FROM media WHERE message_id=m.id) files
-  FROM messages m WHERE m.project_id=? AND m.conversation_id=? AND m.revision>? AND m.revision<=? ORDER BY m.revision DESC LIMIT ?`)
-  .bind(ticket.project_id,ticket.id,args.revision,ticket.revision,shownMessages+1).all<{content:string|null;created_at:number;erased_at:number|null;who:string;files:string|null}>()).results
+  FROM messages m WHERE m.project_id=?3 AND m.conversation_id=?4 AND ${cameSince} AND m.revision<=?5 ORDER BY m.revision DESC LIMIT ?6`)
+  .bind(args.last_message_id??null,args.revision,ticket.project_id,ticket.id,ticket.revision,shownMessages+1).all<{content:string|null;created_at:number;erased_at:number|null;who:string;files:string|null}>()).results
  const messages=rows.slice(0,shownMessages).reverse().map(row=>{
   const text=row.erased_at?'(erased)':row.content??''
   return {from:row.who,at:new Date(row.created_at).toISOString(),text:text.length>shownLength?text.slice(0,shownLength)+'… (the rest is on the ticket)':text,...(row.files&&!row.erased_at?{files:row.files}:{})}

@@ -61,7 +61,7 @@ export async function recordOfficeAnswer(env:Env,message:MailboxIncoming):Promis
   await env.DB.prepare('INSERT INTO media(id,project_id,conversation_id,uploaded_by,object_key,filename,content_type,size,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING').bind(key,projectId,ticket.id,actor.id,objectKey,file.filename,file.type,file.content.byteLength,now).run()
   mediaIds.push(key)
  }
- const result=await admitMessage(env,{projectId,conversationId:ticket.id,actor,localId,content,expectedRevision:ticket.revision,expectedLastMessageId:ticket.last_message_id,mediaIds,[officeAnswer]:true,...(member&&!place?{}:{[preserveAssignment]:true as const}),...(place?{[messageCommitStatements]:(answer:string)=>placeAnswer(env,answer,{...ticket,projectId},place)}:{}),
+ const result=await admitMessage(env,{projectId,conversationId:ticket.id,actor,localId,content,expectedRevision:ticket.revision,expectedLastMessageId:ticket.last_message_id,mediaIds,[officeAnswer]:place?'late':'last',...(member&&!place?{}:{[preserveAssignment]:true as const}),...(place?{[messageCommitStatements]:(answer:string)=>placeAnswer(env,answer,{...ticket,projectId},place)}:{}),
   [messageAuthorship]:{kind:'human',sourceKind:'mailbox',sourceId:mailboxId,sourcePart:null},[inboundAuthority]:{sender:from,receiptId:localId,claimToken,raw:words.slice(0,100000),cc:[],authenticated:true,mailboxId,mailboxAddress:message.address}})
  if(!result.accepted){
   await env.DB.prepare("UPDATE inbound_emails SET state='failed',error=? WHERE id=? AND claim_token=?").bind(String(result.reason),localId,claimToken).run()

@@ -115,6 +115,24 @@ export async function mailboxAnswersJourney(only){
    assert.deepEqual([rows.map(row=>row.revision),rows[0].head,rows[0].last],[[1,2,3,4],4,rows[3].id],'the last question stays the head of its ticket')
    assert.deepEqual(rows.map(row=>row.created_at),rows.map(row=>row.created_at).sort((a,b)=>a-b))
 
+   // What waits for the later question goes on: the rule still due, a teammate's draft and the reply they scheduled.
+   const {projectId,users}=desk.workspace,manage=`/api/management/projects/${projectId}`,ask=(path,body)=>app.ok(manage+path,{token:desk.token,body})
+   const {rule}=await ask('/workflow-rules',{name:'A customer wrote',kind:'event',event_kind:'customer_reply',position:0,conditions:{all:[]},actions:[{type:'priority',priority:'high'}]})
+   await ask(`/workflow-rules/${rule.id}/publish`,{})
+   office.put({id:'wes-1',from:'Wes <wes@quay.example>',subject:'Colour',text:'Is it blue?',at:asked-9000})
+   await desk.read();await desk.settle();await app.db.prepare("UPDATE conversations SET priority='low' WHERE project_id=?").bind(projectId).run()
+   office.put({id:'wes-3',from:'Wes <wes@quay.example>',answers:'wes-1',text:'And the handle?',at:asked-2000})
+   await desk.read();const wes=await one('wes@quay.example'),priority=async()=>(await app.first('SELECT priority FROM conversations WHERE id=?',wes.id)).priority
+   assert.notEqual(await priority(),'high','the rule for the later question is still due')
+   await ask('/workflow-schedules',{conversation_id:wes.id,kind:'reply',due_at:Date.now()+3600000,timezone:'UTC',body:'The handle is brass.',owner_id:users.owner})
+   await app.db.prepare("INSERT INTO macro_drafts(project_id,conversation_id,actor_id,draft_id,content,reply_type,unresolved_json,media_ids_json,updated_at) VALUES(?,?,?,'draft-wes','The handle','public','[]','[]',1)").bind(projectId,wes.id,users.owner).run()
+   office.put({id:'wes-2',from:`Owner <${users.owner}@example.test>`,to:'Wes <wes@quay.example>',answers:'wes-1',text:'Dark blue.',at:asked-6000,folders:['SENT'],headers:`Sender: office@gable.example`})
+   await desk.read();await desk.settle();office.sent.length=0
+   assert.deepEqual((await one('wes@quay.example')).told.map(([,words])=>words),['Is it blue?','Dark blue.','And the handle?'])
+   assert.deepEqual([await priority(),(await app.sql('SELECT content FROM macro_drafts WHERE conversation_id=?',wes.id)).length],['high',1],provider+' a late answer leaves the rule and the draft for the later question')
+   await app.db.prepare('UPDATE workflow_schedules SET due_at=1 WHERE conversation_id=?').bind(wes.id).run();await app.until(async()=>{await desk.settle();return office.sent.length},{message:provider+' the scheduled reply goes out'})
+   assert.deepEqual([(await app.first('SELECT state FROM workflow_schedules WHERE conversation_id=?',wes.id)).state,office.sent.length],['sent',1])
+
    // What the office says among itself, passes on or writes in private is no answer and is kept nowhere.
    office.put({id:'dana-4',from:'Gable <office@gable.example>',to:'Finn <finn@gable.example>',answers:'dana-3',text:'Finn, is this right?',folders:['SENT']})
    office.put({id:'dana-5',from:'Gable <office@gable.example>',to:'locks@maker.example',answers:'dana-3',text:'A customer asks about our margin.',folders:['SENT']})

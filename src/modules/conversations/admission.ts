@@ -46,10 +46,11 @@ export const messageAuthorship=Symbol('messageAuthorship')
 /** Lets a teammate's reply to a closed ticket open its one follow-up. JSON callers keep the closed refusal. */
 export const staffFollowup=Symbol('staffFollowup')
 /** An answer the team already gave in its own mailbox (integrations/office-answers.ts). It is recorded, not asked for:
- * its writer may be nobody the mail names, and it neither reopens nor hands over a ticket. */
+ * its writer may be nobody the mail names, and it neither reopens nor hands over a ticket. A late one answers what came
+ * before a later question, so what its writer has begun to answer to that question stays. */
 export const officeAnswer=Symbol('officeAnswer')
 export const sharedChannelParticipant=Symbol('sharedChannelParticipant')
-export interface MessageInput {[officeAnswer]?:true;[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[staffFollowup]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
+export interface MessageInput {[officeAnswer]?:'last'|'late';[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[staffFollowup]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
 export interface MessageResult {accepted:boolean;duplicate?:boolean;message?:any;reason?:string;content?:string;blockedReferences?:unknown[];followupConversationId?:string;/** The reply was to solve the ticket, but these questions keep it open. */unanswered?:UnansweredQuestion[];[messageOutbox]?:number}
 export const atomicMessage=Symbol('atomicMessage')
 export interface AtomicMessageInput {
@@ -69,7 +70,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
   }
  }
 
- const {projectId,conversationId,actor,localId,expectedRevision}=input,email=input[inboundAuthority],office=input[officeAnswer]===true&&!!email
+ const {projectId,conversationId,actor,localId,expectedRevision}=input,email=input[inboundAuthority],office=!!input[officeAnswer]&&!!email
  let content=input.content
  if(actor.projectId!==projectId)throw new Error('Project access denied')
  if(actor.role!=='contact'&&!office)assertPublicReplyPlaceholders(content)
@@ -221,7 +222,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  if(input.generationId)statements.push(env.DB.prepare("UPDATE ai_generations SET state='completed' WHERE id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)").bind(input.generationId,messageId))
  // The guarded insert owns this fresh ID. Its own writes can change the
  // conversation evidence that authorized it, so only a replay rechecks it.
- if(actor.role!=='contact')statements.push(env.DB.prepare('DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(projectId,conversationId,actor.id,messageId))
+ if(actor.role!=='contact'&&input[officeAnswer]!=='late')statements.push(env.DB.prepare('DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)').bind(projectId,conversationId,actor.id,messageId))
  if(input[messageCommitStatements])statements.push(...input[messageCommitStatements]!(messageId))
  statements.push(publishMessageMail(env,messageId))
  const scheduled=input[scheduledAdmission]

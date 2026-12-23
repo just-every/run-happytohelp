@@ -23,7 +23,8 @@ export async function runEventRules(env:Env,event:WorkflowEvent,spent?:Spent,exe
  }
  if(ticket.revision!==event.revision||ticket.last_message_id!==event.last_message_id)return
  if(['rule','automation','routing'].includes(event.source??''))return
- const newer=await env.DB.prepare("SELECT 1 FROM workflow_events WHERE project_id=? AND conversation_id=? AND id>? AND source NOT IN ('rule','automation','routing') LIMIT 1").bind(event.project_id,event.conversation_id,event.id).first()
+ // A late answer from the mailbox is written down after this event and stands before it: it is not newer.
+ const newer=await env.DB.prepare("SELECT 1 FROM workflow_events WHERE project_id=? AND conversation_id=? AND id>? AND revision>=? AND source NOT IN ('rule','automation','routing') LIMIT 1").bind(event.project_id,event.conversation_id,event.id,event.revision).first()
  if(newer)return
  const rules=applicable.filter(row=>row.kind==='event');let evaluated=false
  for(const row of rules){

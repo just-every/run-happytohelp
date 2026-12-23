@@ -35,7 +35,7 @@ export class OfficeMailbox{
  /** Mail that HappyToHelp sends through the mailbox lies in its sent mail too. */
  keep(raw){
   const header=name=>raw.match(new RegExp(`^${name}: (.*)$`,'im'))?.[1].trim(),messageId=header('Message-ID'),related=(header('References')??header('In-Reply-To')??'').match(/<[^>]+>/g)??[],before=this.messages.find(message=>related.includes(message.messageId))
-  this.sent.push(raw);return this.add({id:'sent-'+this.sent.length,messageId,references:related,subject:before?.subject??'',thread:before?.thread??'thread-sent-'+this.sent.length,raw,at:Date.now(),folders:['SENT']})
+  this.sent.push(raw);return this.add({id:'sent-'+this.messages.length,messageId,references:related,subject:before?.subject??'',thread:before?.thread??'thread-sent-'+this.sent.length,raw,at:Date.now(),folders:['SENT']})
  }
  /** Answers one provider request, or null for another host. */
  async outbound(request){

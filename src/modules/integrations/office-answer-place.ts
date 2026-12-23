@@ -20,19 +20,23 @@ export async function answerPlace(env:Env,projectId:string,conversationId:string
 
 // What refers to a message by its number in the ticket. A message that moves up by one takes it along.
 const followers:[table:string,column:string][]=[['conversation_reads','revision'],['conversation_tracking','cycle_start_revision'],['conversation_resolutions','resolved_revision'],['conversation_resolutions','cycle_start_revision'],
- ['conversation_handoffs','revision'],['ai_handoff_receipts','revision'],['operator_notification_activity','revision'],['operator_notifications','through_revision'],['triage_jobs','source_revision'],['ai_generations','source_revision'],["notification_publications",'revision']]
+ ['conversation_handoffs','revision'],['ai_handoff_receipts','revision'],['operator_notification_activity','revision'],['operator_notifications','through_revision'],['triage_jobs','source_revision'],['ai_generations','source_revision'],
+ ['notification_publications','revision'],['workflow_schedules','expected_revision']]
 
 /** Runs in the transaction that admits the answer, after the ticket moved on to it as to any other. The answer goes to
  * its place, the messages after it move up by one, and the ticket's last message is again the one it was: whoever
- * waited still waits. The journal gets it at its own time and no rule runs, because nobody answers now. The outbox has
- * nothing left to tell, so neither the customer nor a teammate is mailed. */
+ * waited still waits. The journal gets it at its own time and no rule runs, because nobody answers now; the rules still
+ * due for the later question run, and a reply scheduled to it goes out. The outbox has nothing left to tell, so neither
+ * the customer nor a teammate is mailed. */
 export function placeAnswer(env:Env,messageId:string,ticket:{id:string;projectId:string;last_message_id:string|null},place:AnswerPlace){
  const admitted='EXISTS(SELECT 1 FROM messages WHERE id=?1)',write=(sql:string,...values:unknown[])=>env.DB.prepare(sql).bind(messageId,...values)
  return [
   // Through the negative numbers, because two messages can never share one.
   write(`UPDATE messages SET revision=-revision WHERE conversation_id=?2 AND revision>=?3 AND ${admitted}`,ticket.id,place.revision),
   write(`UPDATE messages SET revision=CASE WHEN id=?1 THEN ?3 ELSE 1-revision END,created_at=CASE WHEN id=?1 THEN ?4 ELSE created_at END WHERE conversation_id=?2 AND revision<0 AND ${admitted}`,ticket.id,place.revision,place.at),
-  ...followers.map(([table,column])=>write(`UPDATE ${table} SET ${column}=${column}+1 WHERE conversation_id=?2 AND ${column}>=?3${table==='notification_publications'?" AND kind='message'":''} AND ${admitted}`,ticket.id,place.revision)),
+  ...followers.map(([table,column])=>write(`UPDATE ${table} SET ${column}=${column}+1 WHERE conversation_id=?2 AND ${column}>=?3 AND ${admitted}`,ticket.id,place.revision)),
+  write(`UPDATE workflow_events SET revision=CASE WHEN event_key='message:'||?1 THEN ?3 ELSE revision+1 END WHERE project_id=?4 AND conversation_id=?2 AND revision>=?3 AND (state='pending' OR event_key='message:'||?1) AND ${admitted}`,ticket.id,place.revision,ticket.projectId),
+  write(`UPDATE native_integration_events SET body=json_set(body,'$.revision',?2) WHERE id='message:'||?1`,place.revision),
   // A customer's new message clears what triage read from the one before. This one is not new.
   write(`UPDATE triage_settings SET enabled=2 WHERE project_id=?2 AND enabled=1 AND ${admitted}`,ticket.projectId),
   write(`UPDATE conversations SET last_message_id=?3 WHERE id=?2 AND last_message_id=?1`,ticket.id,ticket.last_message_id),

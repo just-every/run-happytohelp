@@ -336,7 +336,7 @@ remote resources, credential validity and existing secret bindings unchecked.
 The separately started owner-consented preflight is available through the
 [installer command](docs/INSTALLER.md#read-only-provider-preflight). Its live
 qualification remains **UNMET-EXTERNAL**, requiring the owner's scoped token and
-consent. Remote provisioning is separately unqualified.
+consent.
 
 Cloudflare Email Sending additionally needs `EMAIL_ACCOUNT_ID`, the Cloudflare
 account ID the Worker reads as `env.EMAIL_ACCOUNT_ID`. The declaration already binds
@@ -413,8 +413,12 @@ From the checkout that deployed the Worker, `rer signin --environment production
 prints a one-time link for the native first owner and opens **Setup** after
 confirmation. `rer signin --environment production --as operator` issues a distinct
 link for the reserved rer agent account. Its first confirmation adds the native
-operator to that workspace and opens **Inbox**. Both links expire after 15
-minutes and native two-factor policy applies. The operator link uses the
+operator to that workspace and opens **Inbox**. That account can read
+and answer conversations. It cannot see or change settings, or pair a computer, until
+you make it an Admin under **Settings → Agents**. `rer signin --as operator` refuses an
+Admin: sign it in with `node scripts/hosted-signin.mjs --email operator@rer.invalid`
+instead. As a Collaborator it can only read and leave internal notes. Both links expire
+after 15 minutes and native two-factor policy applies. The operator link uses the
 installation's generated `SESSION_SECRET`.
 
 
@@ -1153,8 +1157,10 @@ capacity.
 ## What has and has not been verified
 
 Results belong to the exact source tested. Local native/browser and fixture
-checks do not establish hosted installation or real model/mail/Slack acceptance.
-Timed activation, hosted operating costs and paid execution remain unqualified.
+checks do not establish a hosted installation or real model/mail/Slack acceptance.
+Version 0.4.119 was installed new on Cloudflare once with email off, on 22 December
+2026, by an agent new to HappyToHelp. Hosted operating costs and paid execution
+remain unqualified.
 Accessibility is **FAIL / confirmed owner HOLD** and full portable-storage
 fidelity (Base-data equivalence) remains held. rer archives carry Durable Object
 storage with a digest; a raw D1/R2 backup does not.

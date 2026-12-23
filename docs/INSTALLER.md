@@ -386,7 +386,6 @@ A missing Worker is never created.
 **Live qualification: UNMET-EXTERNAL.** The command is covered with a fake at the
 network edge. It has not been qualified against a real Cloudflare account;
 that requires the owner's scoped token and explicit consent in a separate run.
-Remote provisioning remains separately unqualified.
 
 _Preflight guidance: Run Edit Run fleet, 17 November 2026._
 

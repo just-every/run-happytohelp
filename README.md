@@ -56,7 +56,10 @@ Known limits:
   execution are not qualified.
 - Imports and connections are qualified with **synthetic fixtures** only, without
   real vendor exports or live Slack.
-- No hosted installation, compliance or FedRAMP qualification is claimed.
+- One new hosted installation has been made from these pages by an agent new to
+  HappyToHelp, with email off: 0.4.119 on 22 December 2026, live in about seven
+  minutes, with a test question asked and answered in the chat. Hosted email was
+  not part of it. No compliance or FedRAMP qualification is claimed.
 - The hosted service at **app.happytohelp.com** is separate legacy production and
   is not part of this release.
 
@@ -192,11 +195,19 @@ and private account credentials, then:
 rer deploy --environment production
 ```
 
+To start **without email**, put `MAIL_PROVIDER=none` and your own `OWNER_EMAIL` in
+that file and add `--owner-name "Your name"`. Chat, help articles and replies in the
+chat work; you sign in with a [one-time link](OPERATIONS.md#sign-in-without-mail) and
+then set a password. Nothing is mailed, so look in **Inbox** for new questions. See
+[Deploy with outbound email off](OPERATIONS.md#deploy-with-outbound-email-off).
+
+If a first deploy ends with **failed at health** although your address opens, run the
+same command again: it finishes what is left and keeps everything already made.
+
 For a new installation with outbound email, also supply real `EMAIL_PROVIDER`,
 `EMAIL_FROM`, `EMAIL_API_KEY` and `OWNER_EMAIL` inputs in an owned 0600 `--env-file`;
 the owner email must receive sign-in mail. Existing installations retain held
-secrets. The seven optional mailbox settings can stay unset. Remote provisioning
-remains separately unqualified.
+secrets. The seven optional mailbox settings can stay unset.
 In rer’s deploy summary, `MAIL_PROVIDER` and `MAIL_FROM` correspond to HappyToHelp’s `EMAIL_PROVIDER` and `EMAIL_FROM` ([deployment configuration](OPERATIONS.md)).
 
 ```sh
@@ -222,16 +233,14 @@ or `.example`.
 For a real deployment, supply `OWNER_EMAIL` privately in your environment or an
 owned 0600 `--env-file`. The local dry run can list missing production inputs
 without requiring them.
-`rer signin --environment production` directs you to this installation's `/login`
-page. HappyToHelp uses its native email/password sign-in; the command cannot mint
-an owner link. The owner-entry route is the private `RER_OPEN` link on a local
-checkout and that `/login` page on a hosted installation. If mail fails, follow the working mail recovery in
+`rer signin --environment production` prints a one-time link for the first owner; see
+[Sign in without mail](OPERATIONS.md#sign-in-without-mail). On a local checkout the
+owner opens the private `RER_OPEN` link. If mail fails, follow the working mail recovery in
 [operations](OPERATIONS.md#claim-your-new-installation).
 `rer deploy --environment NAME --remove --yes`
 removes that environment's created Worker, D1, R2 and queues in one pass,
 including uploaded attachments in its R2 bucket, and reads back that each is gone.
-Export anything you need before removal. Hosted installation and real provider
-execution are not qualified by this release.
+Export anything you need before removal.
 
 ## What you need and what it costs
 
@@ -245,7 +254,9 @@ the built-in reader's 40 pages; see [Website knowledge](docs/website-knowledge.m
 Qdrant search, GitHub and email only when you need them. See [Optional features and their settings](OPERATIONS.md#optional-features-and-their-settings)
 and [Measure local usage and costs](OPERATIONS.md#measure-local-usage-and-costs).
 The optional [local agent](local-agent/README.md) runs on the computer doing the
-support work and has its own runtime prerequisites.
+support work and has its own runtime prerequisites. To have your own agent leave
+replies for you to send, see
+[Let your own agent draft replies](docs/connected-applications.md#let-your-own-agent-draft-replies).
 
 ## After you install
 

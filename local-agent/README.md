@@ -134,7 +134,8 @@ Keep that terminal open while you want the computer to take tasks. Press
    the button says **Queue task**, and the task waits until the worker starts.
 5. Progress and the agent's report appear in the same tab.
 6. If the agent drafted a reply, press **Use** to put it, with any attachments,
-   into the reply box. Review it and press **Send** yourself.
+   into the reply box. Review it and press **Send** yourself. **Use** works only
+   for the person who sent the task.
 
 ## Start the worker again later
 

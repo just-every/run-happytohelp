@@ -15,6 +15,8 @@ authorized native ticket change. Do not call for preview or import operations.
 `eventId` is the stable committed message, note or mutation identity, not a fresh
 UUID on retry. For request_received specifically, eventId is the first persisted
 customer message's ID; a later reply to old history cannot acknowledge it as new.
+A request that already has a public answer gets no receipt: the result is
+`already_answered` and no claim is recorded. An answer whose email failed does not count.
 Assignment/follower/mention name their recipients. Group selects
 the current unassigned group, and customer_updated selects assignee, followers and
 the unassigned group. ticket_updated selects followers on other ticket changes;

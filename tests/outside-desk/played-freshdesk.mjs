@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {inventedName,iso,json,TOPICS,troubles} from './played-zendesk.mjs'
+
+// A small invented Freshdesk account, answering at the network edge what API v2 documents for the calls HappyToHelp makes.
+const minute=60000,day=1440*minute,numbers={open:2,pending:3,resolved:4,closed:5}
+const plain=html=>html.replace(/<br\s*\/?>/g,'\n').replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
+export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=60,open=6,now=()=>Date.now()}={}){
+ const origin=`https://${account}.freshdesk.com`,key='played-key-'+randomBytes(12).toString('hex'),people=new Map(),tickets=new Map(),asked=[],unexpected=[],trouble=troubles()
+ let personId=43000000100,itemId=43000900000
+ const person=(name,agent)=>{const id=++personId;people.set(id,{id,name,email:`synthetic-${id}@example.test`,agent});return id}
+ const agents=[person('Wanda Ostrander',true),person('Milo Prentiss',true)],contacts=Array.from({length:customers},(_,index)=>person(inventedName(index),false))
+ const get=id=>{const entry=tickets.get(Number(id));assert.ok(entry,`ticket ${id} exists`);return entry}
+ function writes(entry,by,html,{shown=true,status}={},at=now()){
+  const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),attachments:[]}
+  entry.items.push(item);entry.record.updated_at=item.updated_at
+  if(status)entry.record.status=status
+  if(!incoming&&shown)entry.stats.first_responded_at??=item.created_at
+  return item
+ }
+ function opens(requester,subject,text,at=now()){
+  const id=tickets.size+1
+  tickets.set(id,{items:[],stats:{first_responded_at:null},text,record:{id,subject,status:numbers.open,priority:1,source:1,requester_id:requester,responder_id:null,spam:false,created_at:iso(at),updated_at:iso(at),tags:[],custom_fields:{}}})
+  return tickets.get(id)
+ }
+ for(let index=0,start=now();index<closed+open;index++){
+  const topic=TOPICS[index%TOPICS.length],waits=index>=closed,at=waits?start-(closed+open-index)*60*minute:start-80*day+Math.floor(index*75*day/closed)
+  const entry=opens(contacts[index%contacts.length],topic.subject,`${topic.question} My order number is ${40000+index*13}.`,at)
+  if(!waits)writes(entry,agents[index%2],topic.answer,{status:index%2?numbers.closed:numbers.resolved},at+(20+index*37%600)*minute)
+ }
+ const whole=({record,text})=>({...record,description:text,description_text:text})
+ const agent=id=>{const {name,email}=people.get(id);return {id,available:true,occasional:false,ticket_scope:1,type:'support_agent',contact:{name,email,active:true}}}
+
+ async function route(request,url){
+  const {method}=request,path=url.pathname.replace(/^\/api\/v2\//,''),params=url.searchParams,takes=(...names)=>{for(const name of params.keys())assert.ok(names.includes(name),`${path} is asked with ${name}`)}
+  if(request.headers.get('Authorization')!=='Basic '+btoa(key+':X'))return json({code:'invalid_credentials',message:'You have to be logged in to perform this action.'},401)
+  const page=(rows,most)=>{const size=Number(params.get('per_page')??30),from=(Number(params.get('page')??1)-1)*size;assert.ok(size>=1&&size<=most,`per_page is 1 to ${most}`);return json(rows.slice(from,from+size))}
+  const single=path.match(/^tickets\/(\d+)(?:\/(conversations|notes|reply))?$/)
+  if(single){
+   const entry=tickets.get(Number(single[1])),writing=['notes','reply'].includes(single[2])
+   assert.equal(method,writing?'POST':'GET')
+   if(!entry)return new Response(null,{status:404})
+   if(writing){
+    takes();const {body,user_id=agents[0],private:hidden,...other}=await request.json();assert.deepEqual(other,{},'only a note or an answer is ever written')
+    assert.ok(single[2]==='notes'?hidden===true:hidden===undefined,'a note is private and an answer has no such field')
+    if(typeof body!=='string'||!body||!agents.includes(user_id))return json({description:'Validation failed',errors:[{field:body?'user_id':'body',message:'It should be valid',code:'invalid_value'}]},400)
+    return json(writes(entry,user_id,body,{shown:!hidden}),201)
+   }
+   if(single[2]){takes('page','per_page');return page(entry.items,100)}
+   takes('include');const {id,name,email}=people.get(entry.record.requester_id)
+   return json({...whole(entry),...(params.get('include')==='requester'?{requester:{id,name,email,mobile:null,phone:null}}:{})})
+  }
+  assert.equal(method,'GET')
+  if(path==='search/tickets'){
+   takes('query','page');const from=(Number(params.get('page')??1)-1)*30;assert.ok(from>=0&&from<300,'ten pages at most');const status=params.get('query').match(/^"status:(\d)"$/);assert.ok(status,'a search by status')
+   // Thirty to a page, however many there are.
+   const rows=[...tickets.values()].filter(({record})=>record.status===Number(status[1])).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
+  }
+  if(path==='tickets'){
+   takes('updated_since','order_by','order_type','per_page','page','include');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
+   assert.ok(['created_at','updated_at'].includes(by));assert.ok(Number.isFinite(since),'updated_since is a time')
+   return page([...tickets.values()].filter(({record})=>Date.parse(record.updated_at)>=since).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats})=>({...record,...(params.get('include')==='stats'?{stats}:{})})),100)
+  }
+  if(path==='agents/me'){takes();return json(agent(agents[0]))}
+  if(path==='agents'){takes('per_page','page');return page(agents.map(agent),100)}
+  assert.fail(`${path} is played`)
+ }
+ const desk={
+  account,origin,key,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
+  async answers(request){
+   const url=new URL(request.url),single=url.pathname.match(/\/tickets\/(\d+)/);asked.push({method:request.method,path:url.pathname,query:Object.fromEntries(url.searchParams),ticketIds:single?[Number(single[1])]:[]})
+   try{assert.equal(url.origin,origin);return await trouble.through(request.method==='POST',()=>route(request,url))}
+   catch(error){if(!(error instanceof TypeError&&error.message==='fetch failed'))unexpected.push(error.message);throw error}
+  },
+  ...trouble.controls,
+  secrets:()=>[key,btoa(key+':X')],
+  customerOpens:(subject,text)=>opens(contacts[0],subject,text).record.id,
+  customerWrites(id,text){const entry=get(id);writes(entry,entry.record.requester_id,text,{status:numbers.open})},
+  staffAnswers(id,text,{public:shown=true,author=agents[1],solve=false}={}){writes(get(id),Number(author),text,{shown,...(solve?{status:numbers.resolved}:{})})},
+  solve(id){const {record}=get(id);Object.assign(record,{status:numbers.resolved,updated_at:iso(now())})},
+  /** The numbers of the tickets with one of these statuses: open, pending, resolved, closed. */
+  numbers:(...statuses)=>[...tickets.values()].filter(({record})=>statuses.some(status=>numbers[status]===record.status)).map(({record})=>record.id),
+  ticket(id){const {record,items,text}=get(id);return {id:record.id,subject:record.subject,status:Object.keys(numbers).find(name=>numbers[name]===record.status),updated_at:record.updated_at,
+   customer:{name:people.get(record.requester_id).name,email:people.get(record.requester_id).email},
+   comments:[{id:0,public:true,author:people.get(record.requester_id).name,text},...items.map(item=>({id:item.id,public:!item.private,author:people.get(item.user_id).name,text:item.body_text}))]}},
+  readTickets:()=>new Set(asked.filter(row=>row.path.endsWith('/conversations')).flatMap(row=>row.ticketIds)),
+  reset(){asked.length=0;unexpected.length=0},
+ }
+ return desk
+}

@@ -14,7 +14,7 @@ async function ticketWords(env:Env,projectId:string,conversationId:string):Promi
  return {customer:results.filter(row=>row.actor_role==='contact').map(row=>row.content),asks:open.some(row=>row.actor_role==='contact'&&speaksOfGiving(row.content))}
 }
 /** The sums that stand in the help articles anybody can read, looked up only for the sums the reply names. */
-async function publishedPrices(env:Env,projectId:string,named:readonly Amount[]):Promise<Amount[]>{
+export async function publishedPrices(env:Env,projectId:string,named:readonly Amount[]):Promise<Amount[]>{
  const figures=[...new Set(named.map(one=>String(Math.trunc(one.value)).slice(-3)))]
  if(!figures.length)return []
  const {results}=await env.DB.prepare(`SELECT a.title,a.summary,a.content FROM knowledge_articles a WHERE a.project_id=? AND a.status='published'

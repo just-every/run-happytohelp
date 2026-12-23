@@ -5,6 +5,8 @@ import {scope} from '../management/common'
 import {requireReportPermission} from '../reports/permission'
 import {readSwitchOn} from './read'
 import {proposalSources} from './sources'
+import {readSwitchedOn} from './switched-on'
+import {replyPermission} from '../../edition/agent-door/reply-permission'
 import {views,type View} from './turns-sql'
 import {clearOutside,recordOutside} from './write'
 
@@ -20,6 +22,13 @@ switchOn.get('/projects/:projectId/switch-on',async c=>{
  const view=c.req.query('view')??'looked'
  if(!Object.hasOwn(views,view))throw new HTTPException(400,{message:'Unknown view'})
  return c.json(await readSwitchOn(c.env,actor.projectId,actor.id,{days:whole(c.req.query('days'),14,90),view:view as View,page:whole(c.req.query('page'),1,10000)}))
+})
+/** What would leave if sending were on, by the policy in force. */
+switchOn.get('/projects/:projectId/switch-on/on',async c=>{
+ const actor=await scope(c)
+ await requireReportPermission(c,actor,'reports.view')
+ const {state}=await replyPermission(c.env,{origin:String(c.env.APP_ORIGIN),agent:{id:'',name:'',specialist:'support agent'}})
+ return c.json(await readSwitchedOn(c.env,actor.projectId,actor.id,state,whole(c.req.query('days'),14,90)))
 })
 /** Where the reply the manager would have sent has its dates, amounts, numbers and payments from. */
 switchOn.get('/projects/:projectId/switch-on/:messageId/sources',async c=>{

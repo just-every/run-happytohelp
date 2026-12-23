@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
-const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside',compare='happytohelp.switch_on.compare'
+const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside',compare='happytohelp.switch_on.compare',dryRun='happytohelp.switch_on.dry_run'
 
 // An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
 export async function switchOnJourney(){
@@ -90,6 +91,23 @@ export async function switchOnJourney(){
   assert.deepEqual(judged.turns.map(row=>[row.message_id,row.compared&&[row.compared.verdict,row.compared.money],row.manager.rewritten]),
    [[quiet.message_id,['wrong',false],false],[answered.message_id,['well',true],true],[burst.message_id,null,false]])
   assert.deepEqual([judged.totals.well,judged.totals.wrong,judged.totals.to_compare,judged.totals.money,judged.totals.money_wrong],[1,1,0,1,0])
+  // The same answers and verdicts, summed up for a report. It repeats no customer's words, keeps nothing and sends nothing.
+  const kept=await stored(),reached=app.requests.length,sum=await call(dryRun,{days:14},await f.bearer([read]))
+  assert.deepEqual([sum.basis,sum.cases,sum.examples.map(item=>[item.better,item.note,item.new])],
+   ['replay',3,[['old','It was not cancelled.','Would have replied'],['same','It says the same.','Would have replied']]],JSON.stringify(sum))
+  assert.ok(sum.examples[0].url.endsWith(`/projects/${owner.projectId}/switch-on?days=14&view=wrong#turn-${quiet.message_id}`))
+  for(const said of ['Please cancel my plan.','It comes tomorrow','Cancelled from our script.'])assert.ok(!JSON.stringify(sum).includes(said),said)
+  // One names money and one waits for the owner already. The page and the tool count alike.
+  const goes=async()=>{
+   const on=await native(base+'/on?days=14'),{measures}=await call(dryRun,{days:14},await f.bearer([read])),measured=start=>measures.find(item=>item.label.startsWith(start)).new
+   assert.deepEqual([measured('Replies that go out'),measured('Answers that wait')],[String(on.by_itself),String(on.waits)])
+   return [on.permission,on.by_itself,on.waits,on.money,on.no_reply,on.team.answers]
+  }
+  assert.deepEqual(await goes(),['blocked',0,3,1,0,1])
+  assert.deepEqual(await stored(),kept,'summing up changes no ticket, draft, queue, notification or message')
+  assert.equal(app.requests.length,reached)
+  await f.advanceRevision(autonomousPolicy())
+  assert.deepEqual(await goes(),['first_reply_asks',1,2,1,0,1])
   // Another answer has no verdict yet.
   await record(propose,{id:answered.id,message_id:answered.message_id,would:'reply',reply:'It is on its way and arrives tomorrow.'})
   assert.deepEqual((await call(page,{view:'to_compare'})).turns.map(row=>row.message_id),[answered.message_id])
@@ -142,6 +160,9 @@ export async function switchOnJourney(){
   assert.equal((await app.request(base,{token:burst.token})).status,403)
   const other=await app.seedWorkspace('elsewhere')
   assert.equal((await app.request(base,{token:other.tokens.owner})).status,403)
+  assert.equal((await app.request(base+'/on',{token:burst.token})).status,403)
+  assert.equal((await app.request(base+'/on',{token:other.tokens.owner})).status,403)
+  assert.equal((await app.ok(`/api/dashboard/projects/${other.projectId}/switch-on/on`,{token:other.tokens.owner})).waits,0)
   assert.deepEqual((await app.ok(`/api/dashboard/projects/${other.projectId}/switch-on`,{token:other.tokens.owner})).turns,[])
   assert.equal((await app.request(`/api/dashboard/projects/${other.projectId}/switch-on/${burst.message_id}/sources`,{token:other.tokens.owner})).status,404)
   assert.equal((await app.request(`/api/dashboard/projects/${other.projectId}/switch-on/${burst.message_id}/outside`,{token:other.tokens.owner,method:'PUT',body:{state:'answered'}})).status,404)

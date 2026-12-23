@@ -10,6 +10,7 @@ import {actorFor,conversationRead,readable,readClasses,redacted} from './read'
 import {requesterSql,seesPeople} from './requester'
 import {staffProject} from './support-reads'
 import {invalidArgument} from './refusals'
+import {dryRunTool} from './switch-on-dry-run'
 
 // The page an owner reads before turning support sending on. These tools use the read and draft scopes a support
 // manager already holds: a proposal does less than a draft, because nothing can send it.
@@ -97,7 +98,7 @@ function recordTool(env:Env,spec:RecordTool):ToolDefinition{
 const turnOf=(actor:Actor,args:Record<string,unknown>)=>({projectId:actor.projectId,userId:actor.id,messageId:String(args.message_id),conversationId:String(args.id)})
 const filled=(value:unknown)=>typeof value==='string'&&!!value.trim()
 
-export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),
+export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),dryRunTool(env),
  recordTool(env,{
   name:'propose',title:'Record what you would have done with a customer message',
   description:'Keeps your side of one customer message for the owner to read under Reports, Before you switch on. Works with sending off and on past, answered or closed tickets. '

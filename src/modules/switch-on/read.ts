@@ -28,7 +28,7 @@ const totalsSql=`count(*) turns,${[
 
 // The customer's whole turn: every message since the last one that was not theirs or was answered somewhere else,
 // without automatic mail before it.
-const customerSql=`(SELECT group_concat(part.content,char(10)||char(10) ORDER BY part.revision) FROM messages part
+export const customerSql=`(SELECT group_concat(part.content,char(10)||char(10) ORDER BY part.revision) FROM messages part
  WHERE part.conversation_id=turns.conversation_id AND part.actor_role='contact' AND part.erased_at IS NULL AND part.revision<=turns.revision
  AND (part.revision=turns.revision OR ${person('part')})
  AND part.revision>coalesce((SELECT max(before.revision) FROM messages before WHERE before.conversation_id=turns.conversation_id

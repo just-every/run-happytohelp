@@ -1,8 +1,9 @@
 import React from 'react';
+import SwitchedOn from './SwitchedOn';
 
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-export default function SwitchOnSummary({totals, needs, days, onShow}) {
+export default function SwitchOnSummary({endpoint, totals, needs, days, onShow}) {
     if (!totals.turns) return <p role="status" className="switch-on-none">No customer messages in the last {days} days.</p>;
     const out = totals.left_out, left = totals.turns - totals.looked_at - out;
     if (!totals.looked_at) return <section className="switch-on-panel"><h2>Your manager hasn’t recorded anything yet</h2>
@@ -15,6 +16,7 @@ export default function SwitchOnSummary({totals, needs, days, onShow}) {
             <Totals title="Your manager would have" rows={[['Replied', totals.reply], ['Done something without replying', totals.act], ['Waited for you', totals.hold], ['Left it alone', totals.none]]}/>
             <Totals title="What happened" rows={[['Answered', totals.here], ['Answered somewhere else', totals.outside], ['Nobody answered', totals.not_answered], ['We don’t know', totals.unknown]]}/>
         </div>
+        <SwitchedOn {...{endpoint, days}}/>
         <Needs {...{totals, needs, onShow}}/>
     </>;
 }

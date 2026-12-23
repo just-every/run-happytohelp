@@ -1224,6 +1224,23 @@ what its agent would have said before anybody hears from it. Import the tickets
 - **Give the owner the link** in `page_url`. The list there starts with the worst
   answers.
 
+### Sum up the replay for the owner
+
+`happytohelp.switch_on.dry_run` puts the same page into one answer, for an owner who
+still runs another support service and wants to see what would have happened with
+HappyToHelp switched on. It takes `days` (7, 14, 30 or 90, the periods of the page) and needs
+only the conversation read scope. It reads the answers and verdicts you recorded
+above. It sends nothing and saves nothing, so call it as often as you like.
+
+It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
+`not_compared` and `url`. `measures` says how many of your replies would go out without
+a yes under the policy in force, and how many would wait. A reply about money always
+counts as waiting: HappyToHelp reads the recorded words as it would read the real reply, except
+that it does not apply a rule of the owner's that lets small sums go. Before the owner's first yes to replies, the
+count is for the time after that yes, and `not_compared` says so. `examples` starts with
+the answers you found wrong. An example repeats no customer's words. `note` is
+the reason you recorded, so keep names out of it if you pass it on, and `url` opens that pair on the page.
+
 Agents that use the public
 [agent harness](https://github.com/runeditrun/agent-harness) have this as one
 command, `skills/compare-replies/replay.py`.

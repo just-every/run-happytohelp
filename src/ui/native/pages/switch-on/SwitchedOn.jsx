@@ -20,9 +20,11 @@ export default function SwitchedOn({endpoint, days}) {
     }, [endpoint, days]);
     if (error) return <p role="alert" className="text-danger">{error}</p>;
     if (!on) return null;
-    const {by_itself: goes, waits, handed, money, no_reply: none, permission, mail, team} = on;
+    const {by_itself: goes, waits, handed, money, money_asked: asked, mentions_held: held, no_reply: none, permission, mail, team} = on;
     const notes = [
-        money > 0 && `${money} of those that wait ${money === 1 ? 'is' : 'are'} about money. HappyToHelp holds such a reply for a yes of its own.`,
+        held && 'Your policy holds every mention of money: a reply that names a sum, a currency or something like a refund waits for your yes, whatever your manager says about it.',
+        money > 0 && (held ? `${money} of those that wait ${money === 1 ? 'mentions' : 'mention'} money.` : `${money} of those that wait ${money === 1 ? 'names' : 'name'} a sum that is not in your published help articles. Such a reply needs a yes of its own.`),
+        asked > 0 && `${asked} of those that go out without you ${asked === 1 ? 'speaks' : 'speak'} of money. HappyToHelp asks your manager to look at ${asked === 1 ? 'it' : 'each'} once more, and what your manager says decides about money waits for you.`,
         asks[permission] ?? 'Your policy doesn’t let your manager send replies yet, so none goes out until you change it.',
         mail ? 'Email is on in HappyToHelp now.' : 'Email is still off in HappyToHelp, so nothing reaches a customer by email today.',
         team && `Your team’s typical time to an answer was ${duration(team.seconds)}, over ${team.answers} ${team.answers === 1 ? 'answer' : 'answers'}.`,

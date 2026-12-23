@@ -1530,9 +1530,11 @@ above. It sends nothing and saves nothing, so call it as often as you like.
 It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
 `not_compared` and `url`. `measures` says how many of your replies would go out without
 a yes under the policy in force, and how many would wait. A message you `hold` counts as an answer that waits
-only when you wrote its `reply`. Without one it counts as handed to a person, never as answered. A reply about money always
-counts as waiting: HappyToHelp reads the recorded words as it would read the real reply, except
-that it does not apply a rule of the owner's that lets small sums go. Before the owner's first yes to replies, the
+only when you wrote its `reply`. Without one it counts as handed to a person, never as answered. A reply that names a sum which is
+in no published help article counts as waiting, and so does every mention of money where the
+company's policy holds those. A rule of the owner's that lets small sums go is not applied. What
+you would say in `money` is not recorded, so `not_compared` says how many of the replies that go
+out speak of money. You would be asked to look at those once more. Before the owner's first yes to replies, the
 count is for the time after that yes, and `not_compared` says so. `headline` and `examples` start with
 the messages the old service served better, then those where nobody can tell. An example's `better` is your judgement of the whole
 service. It is `null` where nobody can tell, and `note` then begins with **Nobody can tell**. Where you recorded only a verdict on the words, `wrong` reads as `old` and `well` as `same`. An example repeats no customer's words. `note` is

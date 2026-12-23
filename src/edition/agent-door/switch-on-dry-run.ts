@@ -5,6 +5,7 @@ import {handlingTotals,readHandling,turnIds} from '../../modules/switch-on/handl
 import {readSwitchOn} from '../../modules/switch-on/read'
 import {readSwitchedOn} from '../../modules/switch-on/switched-on'
 import {readClasses,readable,redacted} from './read'
+import {ruleForMentions} from './money-rule'
 import {replyPermission} from './reply-permission'
 import {staffProject} from './support-reads'
 
@@ -30,8 +31,8 @@ export function dryRunTool(env:Env):ToolDefinition{
   const actor=await staffProject(env,ctx),now=cutoffs.get(args)??ctx.now(),days=Number(args.days??14)
   cutoffs.set(args,now)
   const page=(view:typeof order[number])=>readSwitchOn(env,actor.projectId,actor.id,{days,view},now,most)
-  const [permission,...pages]=await Promise.all([replyPermission(env,ctx),...order.map(page)])
-  const totals=pages[0]!.totals,[on,handling,ids]=await Promise.all([readSwitchedOn(env,actor.projectId,actor.id,permission.state,days,now),readHandling(env,actor.projectId,actor.id,days,now),turnIds(env,actor.projectId,actor.id,days,now)]),itself=handlingTotals(ids,handling)
+  const [permission,rule,...pages]=await Promise.all([replyPermission(env,ctx),ruleForMentions(env,ctx,'known'),...order.map(page)])
+  const totals=pages[0]!.totals,[on,handling,ids]=await Promise.all([readSwitchedOn(env,actor.projectId,actor.id,permission.state,!!rule,days,now),readHandling(env,actor.projectId,actor.id,days,now),turnIds(env,actor.projectId,actor.id,days,now)]),itself=handlingTotals(ids,handling)
   const url=`${env.APP_ORIGIN}/projects/${actor.projectId}/switch-on?days=${days}`,compared=totals.well+totals.different+totals.wrong,looked=totals.looked_at
   const left=totals.turns-looked-totals.left_out,open=totals.to_compare+totals.no_answer
   const {better_old:older,better_new:newer,better_same:same,nobody_can_tell:open_ended}=totals,judged=older+newer+same+open_ended
@@ -74,6 +75,7 @@ export function dryRunTool(env:Env):ToolDefinition{
    not_compared:[left?`${plural(left,'customer message was','customer messages were')} not looked at.`:'',
     totals.left_out?`${plural(totals.left_out,'message')} from people who are not customers today ${totals.left_out===1?'was':'were'} left out.`:'',
     looked&&open?`${plural(open,'answer has','answers have')} no verdict: ${totals.no_answer} because HappyToHelp has no old answer, ${totals.to_compare} because nobody has compared ${totals.to_compare===1?'it':'them'} yet.`:'',
+    on.money_asked?`${plural(on.money_asked,'reply that goes','replies that go')} out without a yes ${on.money_asked===1?'speaks':'speak'} of money. HappyToHelp would ask the manager to look at ${on.money_asked===1?'it':'each'} once more, and one that it says decides about money waits.`:'',
     looked?today[permission.state]??'The company\'s policy does not let the manager send replies today, so none goes out.':'',
     looked&&!on.mail?'Outbound email is off in HappyToHelp now, so nothing would reach a customer by email today.':'',
     looked&&!judged?'Nobody has said yet which service served these customers better as a whole. The verdicts are about the words of the answers alone.':'',
@@ -89,7 +91,7 @@ export function dryRunTool(env:Env):ToolDefinition{
   outputSchema:object({basis:{enum:['replay']},period:object({from:{type:'string'},to:{type:'string'}}),ran_at:{type:'string'},cases:{type:'integer',description:'How many customer messages you looked at.'},headline:{type:'string'},
    measures:{type:'array',maxItems:24,items:object({label:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]}})},
    examples:{type:'array',maxItems:most,description:'Where you found the old service better or your answer wrong comes first, then what nobody can tell, then the different ones. better is your judgement of the two services as a whole, or what your verdict on the words says where you gave no other. It is null where nobody can tell, which note then says, and for an answer that is only different.',items:object({at:{type:'string'},title:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]},note:{type:'string'},url:{type:'string'}})},
-   not_compared:{type:'array',maxItems:16,description:'What this cannot show.',items:{type:'string'}},url:{type:'string',description:'The page with every pair, for the owner.'}}),
+   not_compared:{type:'array',maxItems:17,description:'What this cannot show.',items:{type:'string'}},url:{type:'string',description:'The page with every pair, for the owner.'}}),
   async classify(args,ctx){const classes=readClasses(await compare(args,ctx));decided.set(args,new Set(classes.map(item=>item.class)));return classes},
   async run(args,ctx){
    const result=await compare(args,ctx)

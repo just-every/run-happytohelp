@@ -109,6 +109,17 @@ export async function switchOnJourney(){
   assert.equal(app.requests.length,reached)
   await f.advanceRevision(autonomousPolicy())
   assert.deepEqual(await goes(),['first_reply_asks',1,2,1,0,1])
+  // An answer that speaks of money without a new sum goes, and both say that the manager would be asked about it once more. It waits
+  // where the policy holds every mention of money.
+  await record(propose,{id:answered.id,message_id:answered.message_id,would:'reply',reply:'Open the payment and press Refund.'})
+  const asks=async()=>[(await native(base+'/on?days=14')).money_asked,(await call(dryRun,{days:14},await f.bearer([read]))).not_compared.some(line=>line.startsWith('1 reply that goes out without a yes speaks of money.'))]
+  assert.deepEqual(await goes(),['first_reply_asks',2,1,0,0,1])
+  assert.deepEqual(await asks(),[1,true])
+  const strict=autonomousPolicy();strict.rules.push({id:'money-words',class:'money',do:'approval',seed:'happytohelp',approver:['role:owner'],wait:'P30D'})
+  await f.advanceRevision(strict)
+  assert.deepEqual(await goes(),['first_reply_asks',1,2,1,0,1])
+  assert.deepEqual([(await native(base+'/on?days=14')).mentions_held,...await asks()],[true,0,false])
+  await f.advanceRevision(autonomousPolicy())
   // Another answer has no verdict yet.
   await record(propose,{id:answered.id,message_id:answered.message_id,would:'reply',reply:'It is on its way and arrives tomorrow.'})
   assert.deepEqual((await call(page,{view:'to_compare'})).turns.map(row=>row.message_id),[answered.message_id])

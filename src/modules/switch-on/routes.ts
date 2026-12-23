@@ -7,6 +7,7 @@ import {withHandling} from './handling/index'
 import {readSwitchOn} from './read'
 import {proposalSources} from './sources'
 import {readSwitchedOn} from './switched-on'
+import {ruleForMentions} from '../../edition/agent-door/money-rule'
 import {replyPermission} from '../../edition/agent-door/reply-permission'
 import {views,type View} from './turns-sql'
 import {clearOutside,recordOutside} from './write'
@@ -29,8 +30,8 @@ switchOn.get('/projects/:projectId/switch-on',async c=>{
 switchOn.get('/projects/:projectId/switch-on/on',async c=>{
  const actor=await scope(c)
  await requireReportPermission(c,actor,'reports.view')
- const {state}=await replyPermission(c.env,{origin:String(c.env.APP_ORIGIN),agent:{id:'',name:'',specialist:'support agent'}})
- return c.json(await readSwitchedOn(c.env,actor.projectId,actor.id,state,whole(c.req.query('days'),14,90)))
+ const manager={origin:String(c.env.APP_ORIGIN),agent:{id:'',name:'',specialist:'support agent'}},[{state},rule]=await Promise.all([replyPermission(c.env,manager),ruleForMentions(c.env,manager,'known')])
+ return c.json(await readSwitchedOn(c.env,actor.projectId,actor.id,state,!!rule,whole(c.req.query('days'),14,90)))
 })
 /** Where the reply the manager would have sent has its dates, amounts, numbers and payments from. */
 switchOn.get('/projects/:projectId/switch-on/:messageId/sources',async c=>{

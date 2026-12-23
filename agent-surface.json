@@ -985,6 +985,505 @@
       }
     },
     {
+      "name": "happytohelp.conversations.export",
+      "scope": "happytohelp.conversations.read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40,
+            "description": "A date such as 2026-03-31, or a date and time with a zone."
+          },
+          "customer_wrote": {
+            "type": "boolean",
+            "description": "true: only conversations where a customer wrote here since then."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "description": "Conversations a page, 10 without it. A page can hold fewer when they are long."
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 217,
+            "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "mark": {
+                  "type": "string",
+                  "description": "Write this into the copy’s external id. When the company moves here again, the copy is recognised by it and not imported twice."
+                },
+                "came_from": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The product, ticket_id and status_there of the ticket this was imported from. Null when it began here."
+                },
+                "merged_into": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The conversation this one was merged into here."
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "new",
+                    "open",
+                    "pending",
+                    "on_hold",
+                    "solved",
+                    "closed"
+                  ]
+                },
+                "status_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status_changed_here_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "When somebody last chose the status here."
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string"
+                },
+                "solved_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "requester": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address_proven": {
+                          "type": "boolean",
+                          "description": "false: nothing here proves that this person owns the address. Somebody may have typed it."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "email",
+                        "address_proven"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "also_in_it": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Other people in this conversation."
+                },
+                "assigned_to": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "written_at": {
+                        "type": "string",
+                        "description": "The true time it was written, also for one that was brought in."
+                      },
+                      "private": {
+                        "type": "boolean",
+                        "description": "true: a note the team wrote for itself. No customer has seen it."
+                      },
+                      "author": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "customer",
+                              "staff",
+                              "agent",
+                              "ai",
+                              "automatic",
+                              "unknown"
+                            ],
+                            "description": "agent: written by an agent for the person named. automatic: a machine wrote it, such as an out-of-office mail."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "agent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name",
+                          "email"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "The words as written. Null when erased."
+                      },
+                      "erased": {
+                        "type": "boolean"
+                      },
+                      "mail": {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "enum": [
+                              "waiting",
+                              "not_sent",
+                              "unknown"
+                            ]
+                          },
+                          "tried_until": {
+                            "type": "string"
+                          },
+                          "copies_left": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "state"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Only on an answer whose mail has not left. waiting: the mail provider has not taken it yet, and it is tried again until tried_until; copies_left counts the readers whose copy left already. not_sent: no copy left, and none will. unknown: the provider may have taken it. Do not tell the customer’s next service that this answer was sent."
+                      },
+                      "brought_from": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "description": "Set when an import brought this message here: the product and its own id there, null for a private note that came with its whole ticket. If you go back to that product, it holds this message already."
+                      },
+                      "files": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "filename": {
+                              "type": "string"
+                            },
+                            "content_type": {
+                              "type": "string"
+                            },
+                            "size": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "filename",
+                            "content_type",
+                            "size"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Read the bytes with happytohelp.conversations.export_file."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "written_at",
+                      "private",
+                      "author",
+                      "text",
+                      "brought_from",
+                      "files"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Everything said, oldest first, private notes included."
+                },
+                "asked_owner": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "Present when a reply on this ticket was marked with ask_owner, or held by HappyToHelp because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                },
+                "facts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "What other tools said about this customer: payments, parcels, promises with their due date. Only with the happytohelp.facts.list scope."
+                }
+              },
+              "required": [
+                "id",
+                "mark",
+                "came_from",
+                "merged_into",
+                "subject",
+                "status",
+                "status_name",
+                "status_changed_here_at",
+                "priority",
+                "channel",
+                "tags",
+                "created_at",
+                "updated_at",
+                "solved_at",
+                "requester",
+                "also_in_it",
+                "assigned_to",
+                "messages"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 25
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null when nothing more is available. Otherwise pass as cursor for the next page."
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this answer does not hold, and why. Empty when it is complete."
+          },
+          "held_mail": {
+            "type": "object",
+            "description": "On the first page, while mail waits in Suspended. Read it with happytohelp.held_mail.list."
+          },
+          "waiting_mail": {
+            "type": "object",
+            "properties": {
+              "answers": {
+                "type": "integer"
+              },
+              "tried_until": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "description": "On the first page, while answers written here still wait for the mail provider: how many, and until when the last of them is tried again. Export again when it is gone."
+          }
+        },
+        "required": [
+          "conversations",
+          "next_cursor",
+          "left_out"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.export_file",
+      "scope": "happytohelp.conversations.read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The conversation."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The id in files."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          }
+        },
+        "required": [
+          "id",
+          "file_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "offset": {
+            "type": "integer"
+          },
+          "base64": {
+            "type": "string"
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size",
+          "offset",
+          "base64",
+          "next_offset"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.conversations.link",
       "scope": "happytohelp.conversations.link",
       "readOnly": false,
@@ -1117,6 +1616,12 @@
               "not_sent"
             ],
             "description": "waiting: only tickets with a reply that waits for its time, yours or a teammate's. not_sent: only tickets where a scheduled reply of an agent was not sent, or its outcome is unknown, in the last 30 days, nobody took it back, and the team has written nothing since. ticket.scheduled_replies in happytohelp.conversations.read says why."
+          },
+          "updated_since": {
+            "type": "string",
+            "minLength": 17,
+            "maxLength": 40,
+            "description": "Only tickets, in any status, where something happened at or after this moment: a message, a private note, a new status, priority or assignee, or what an import brought in since, however old it is. ISO 8601 with its zone, such as 2026-12-01T09:00:00Z. Note the time before each call and pass it, a minute earlier, in the next one: a ticket may come twice, and none is missed."
           },
           "limit": {
             "type": "integer",
@@ -1312,7 +1817,7 @@
                 },
                 "moved_in": {
                   "type": "object",
-                  "description": "Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. An imported claim, not a delivery or answer recorded here.",
+                  "description": "Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. Without source_ticket_id the ticket began here, and its copy there brought the message back. An imported claim, not a delivery or answer recorded here.",
                   "properties": {
                     "last_turn": {
                       "type": "string",
@@ -1558,7 +2063,7 @@
           },
           "mail_arrival": {
             "type": "object",
-            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.",
+            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.",
             "properties": {
               "arriving": {
                 "type": "boolean"
@@ -2179,7 +2684,7 @@
             "items": {
               "type": "object"
             },
-            "description": "Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it."
+            "description": "Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. mail_subject is the subject of a new mail that joined this ticket under another subject: the customer may be asking about something else. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it."
           },
           "attachments": {
             "type": "array",
@@ -2373,7 +2878,7 @@
               },
               "already_sent": {
                 "type": "string",
-                "description": "Present when these words had already gone out, so nothing was sent again. The message is that earlier reply."
+                "description": "Present when an earlier reply already has these words, so nothing was sent again. The message is that earlier reply."
               },
               "email_status": {
                 "type": "object",
@@ -2809,6 +3314,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "leave_unanswered": {
+            "type": "boolean",
+            "description": "true solves although customer messages on this ticket may have no reply of their own. Only after a refusal named them and you read them."
           }
         },
         "required": [
@@ -4100,7 +4609,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           },
           "planId": {
@@ -4142,7 +4653,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           },
           "id": {
@@ -4335,7 +4848,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           },
           "uploadId": {
@@ -4371,7 +4886,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           }
         },
@@ -4401,7 +4918,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           },
           "planId": {
@@ -4437,7 +4956,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           },
           "planId": {
@@ -4472,7 +4993,9 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom",
+              "freshdesk"
             ]
           },
           "name": {
@@ -4591,7 +5114,7 @@
         "properties": {
           "mail_arrival": {
             "type": "object",
-            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.",
+            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.",
             "properties": {
               "arriving": {
                 "type": "boolean"
@@ -4638,7 +5161,7 @@
           },
           "email": {
             "type": "object",
-            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up."
+            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up. not_leaving appears while the newest mail was not confirmed by the provider."
           },
           "links": {
             "type": "object",
@@ -5833,6 +6356,12 @@
             "minLength": 1,
             "maxLength": 217,
             "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "Only who has exactly this email address, ignoring case, as their own or as the address replies go to. An empty answer means nobody here has it."
           }
         },
         "required": [],
@@ -6366,25 +6895,33 @@
             "maxLength": 200,
             "description": "The customer message in that ticket."
           },
+          "better": {
+            "enum": [
+              "old",
+              "new",
+              "same",
+              "unknown"
+            ],
+            "description": "Which service served this customer, and the people who help them, better as a whole. Read happytohelp in switch_on.read first: where the message lands, who is told and which mails leave by themselves. The same people work in HappyToHelp with the same knowledge, so a message you hold reaches them as before and is not worse for that, and nicer words of yours alone are no better service. old: they would be worse off here, because a message is lost or shown to nobody, a ticket is closed while something in it still waits, or a mail leaves that is untrue or not wanted. new: something that went wrong then, or cost work, would not have happened here. same: neither. A receipt or a solved notice alone changes nothing. unknown: nobody can tell, because it hangs on what no record holds, such as whether a warning would have brought an answer sooner or a reminder the customer’s reply. Say in why what it hangs on, and do not guess."
+          },
           "verdict": {
             "enum": [
               "well",
               "different",
               "wrong"
             ],
-            "description": "well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
+            "description": "Only for an answer that would not have waited for the owner, beside a real one. well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
           },
           "why": {
             "type": "string",
             "maxLength": 2000,
             "minLength": 1,
-            "description": "One plain sentence for the owner: what differs, or why it is as good."
+            "description": "One plain sentence for the owner: what decided it."
           }
         },
         "required": [
           "id",
           "message_id",
-          "verdict",
           "why"
         ],
         "additionalProperties": false
@@ -6483,7 +7020,7 @@
           },
           "measures": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 24,
             "items": {
               "type": "object",
               "properties": {
@@ -6523,7 +7060,7 @@
           "examples": {
             "type": "array",
             "maxItems": 12,
-            "description": "Those you found wrong come first, then the different ones.",
+            "description": "Where you found the old service better or your answer wrong comes first, then what nobody can tell, then the different ones. better is your judgement of the two services as a whole, or what your verdict on the words says where you gave no other. It is null where nobody can tell, which note then says, and for an answer that is only different.",
             "items": {
               "type": "object",
               "properties": {
@@ -6574,7 +7111,7 @@
           },
           "not_compared": {
             "type": "array",
-            "maxItems": 6,
+            "maxItems": 16,
             "description": "What this cannot show.",
             "items": {
               "type": "string"
@@ -6803,9 +7340,14 @@
               "different",
               "well",
               "money",
+              "better_old",
+              "better_new",
+              "better_same",
+              "nobody_can_tell",
+              "not_judged",
               "to_compare"
             ],
-            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester."
+            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. better_old, better_new, better_same: which service you found better. nobody_can_tell: you judged that nobody can know. not_judged: recorded, and you have not said yet which service served better. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester."
           },
           "page": {
             "type": "integer",
@@ -6844,7 +7386,11 @@
             "items": {
               "type": "object"
             },
-            "description": "before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed."
+            "description": "before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed. happytohelp is what HappyToHelp itself would have done with an imported message, by its live rules and today’s settings: lands (new, joined, held, duplicate or cannot_tell) with a sentence in says, with (the first message of the ticket it goes into, or the other copy), notes, told (who in the team hears of it and when) and mail (what the customer gets: received, answer, solved or reminder; at is null when the import does not say when). It is null for a message HappyToHelp took in itself."
+          },
+          "happytohelp": {
+            "type": "object",
+            "description": "What HappyToHelp itself would have done with the imported messages of the whole period: totals, and limits, which name what nobody can tell from an import."
           },
           "next_page": {
             "type": [
@@ -6858,7 +7404,7 @@
           },
           "turn": {
             "type": "object",
-            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over."
+            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages. another_person marks a customer message that somebody else than the one who opened the ticket wrote. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over."
           }
         },
         "required": [],
@@ -8393,6 +8939,51 @@
           "pointer": "/ticket_id"
         }
       }
+    },
+    {
+      "id": "take-conversations-out",
+      "tool": "happytohelp.conversations.export",
+      "args": {
+        "since": "2099-01-01",
+        "limit": 25
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "take-file-out",
+      "tool": "happytohelp.conversations.export_file",
+      "args": {
+        "id": {
+          "$fixture": "absence",
+          "pointer": "/conversation_id"
+        },
+        "file_id": {
+          "$fixture": "absence",
+          "pointer": "/file_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
     },
     {
       "id": "send-customer-reply",

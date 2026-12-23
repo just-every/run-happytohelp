@@ -108,6 +108,11 @@ export async function queueStepsJourney({app,native,call,rpc,context,owner}){
   const greg=await mailIn('Greg Malone','greg@malones.example.test','Third time asking','My order has not arrived. '+'Please look into it. '.repeat(30))
   const spam=await mailIn('Rank Boost','hello@rankboost.example.test','Get to page one','Reply now for a better rank.')
   const secret=await mailIn('Sam Patient','sam@patients.example.test','My record','Words before it. '.repeat(20)+'My number is 321-54-6789.')
+  // A gateway that passes the From header on whole names its sender too, however the name was written. A name it states itself comes first.
+  const gateway=[['"Malone, Wendy" <wendy@gateway.example.test>','Malone, Wendy'],['=?UTF-8?Q?Zo=C3=AB_Wren?= <zoe@gateway.example.test>','Zoë Wren'],['=?UTF-8?B?0JDQvdC90LA=?= <anna@gateway.example.test>','Анна'],
+   ['Shop <ines@gateway.example.test>','Ines Moss','Ines Moss'],['bare@gateway.example.test',null],['"vip@other.example.test" <vip@gateway.example.test>',null]]
+  for(const [index,[from,,fromName]] of gateway.entries())await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+   body:{from,to:inbound,messageId:`<${randomUUID()}@gateway.example.test>`,subject:'Gateway '+index,text:'Where is my order?',...(fromName&&{fromName})}})
   // Send whatever intake owes first, so later counts are only what the agent's own steps cause.
   const settle=async()=>{await app.drainJobs();await app.scheduled();await app.drainJobs()}
   await settle()
@@ -115,6 +120,10 @@ export async function queueStepsJourney({app,native,call,rpc,context,owner}){
   const rows=async(args,credential)=>{const result=await call(list,args,credential);assert.equal(result.outcome,'done',JSON.stringify(result));return result.result.conversations}
   const row=(await rows({q:'Third time asking'}))[0]
   assert.deepEqual(row.requester,{id:greg.contact_id,name:'Greg Malone',email:'greg@malones.example.test'},'a raw email names its sender')
+  for(const [index,[from,name]] of gateway.entries()){
+   const [{id}]=await rows({q:'Gateway '+index})
+   assert.equal((await call(read,{id})).result.ticket.requester.name,name,from)
+  }
   assert.ok(row.excerpt.startsWith('My order has not arrived.')&&row.excerpt.length<=200);assert.equal(row.excerpt_message_id,row.last_message_id)
   assert.equal((await rows({q:'My record'}))[0].excerpt,null,'protected content past the cut is held back, so the queue stays readable')
   for(const filter of [{email:'GREG@malones.example.test'},{requester_id:greg.contact_id}])assert.deepEqual((await rows(filter)).map(r=>r.id),[greg.id])

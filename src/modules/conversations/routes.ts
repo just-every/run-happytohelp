@@ -81,6 +81,9 @@ routes.post('/:id/messages',async c=>{
  if(b?.expectedConversationId!==undefined&&b.expectedConversationId!==conversation.id)return c.json({accepted:false,reason:'composer_target_mismatch'},409)
  // Caller-chosen ids cannot pre-empt native commands or borrow their attribution.
  if(reservedLocalId(b?.localId))throw new HTTPException(400,{message:'Reserved local id prefix'})
+ // A caller other than our own pages learns which field is missing, instead of a server error.
+ const unusable=typeof b?.localId!=='string'||!b.localId||b.localId.length>200?'localId, a new id of up to 200 characters for this message':typeof b.content!=='string'?'content, the text of the message':!Number.isSafeInteger(b.expectedRevision)||b.expectedRevision<0?'expectedRevision, the revision from GET /messages (0 for the first message)':''
+ if(unusable)throw new HTTPException(400,{message:`This message needs ${unusable}.`})
  if(actor.role==='contact')await enforceRateLimits(c.env,[['messagesPerConversationMinute',conversation.id],['messagesPerContactHour',actor.contactId!]])
  const admitting=performance.now(),result=await sendConversationMessage(c.env,actor,conversation,{...b,sessionHash:c.get('sessionHash'),[customerTurn]:{origin:'widget',receivedAt,declined:declineMeasurement(c.req.raw)}}),admitted=performance.now()
  // Ordinary chat uses its outbox row. Configured mail and workspace actions

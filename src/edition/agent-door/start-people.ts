@@ -79,10 +79,19 @@ export async function newAudience(env:Env,actor:Actor,{email,name}:NewPerson):Pr
  // A contact can also carry the address as the one chosen for their mail.
  const holds=(condition:string)=>`EXISTS(SELECT 1 FROM contacts ct WHERE ct.project_id=?1 AND (lower(ct.email)=?2 OR lower(trim(json_extract(ct.metadata_json,'$.provided_email')))=?2) AND ${condition})`
  const row=(await env.DB.prepare(`SELECT ${holds("json_extract(ct.metadata_json,'$.is_deleted')=1")} deleted,${holds(doNotWriteSql('ct'))} asked,
-  ${holds("json_extract(ct.metadata_json,'$.portal_notification_emails')=0")} off,EXISTS(SELECT 1 FROM users WHERE id=?3 AND lower(email)=?2) own`)
-  .bind(actor.projectId,address,actor.id).first<{deleted:number;asked:number;off:number;own:number}>())!
+  ${holds("json_extract(ct.metadata_json,'$.portal_notification_emails')=0")} off,EXISTS(SELECT 1 FROM users WHERE id=?3 AND lower(email)=?2) own,
+  (SELECT json_group_array(ct.id) FROM contacts ct WHERE ct.project_id=?1 AND lower(trim(json_extract(ct.metadata_json,'$.provided_email')))=?2 AND json_extract(ct.metadata_json,'$.provided_email_source')='operator') chosen`)
+  .bind(actor.projectId,address,actor.id).first<{deleted:number;asked:number;off:number;own:number;chosen:string}>())!
  const reason:SkipReason|undefined=state.erased||row.deleted?'unavailable':row.asked?'do_not_write':row.off?'email_off':row.own?'own_address':undefined
- return reason?refused(reason):{recipients:[{person:email,id:await newRequesterId(actor.projectId,address),name:name.trim(),email:address,added:true}],skipped:[]}
+ if(reason)return refused(reason)
+ // A teammate chose this address for somebody here, so it is that person, not a second one.
+ const chosen=JSON.parse(row.chosen) as string[]
+ if(chosen.length>1)return refused('several_people')
+ if(chosen.length){
+  const {recipients,skipped}=await startAudience(env,actor,chosen)
+  return {recipients:recipients.map(person=>({...person,person:email})),skipped:skipped.map(({reason})=>skip(email,reason))}
+ }
+ return {recipients:[{person:email,id:await newRequesterId(actor.projectId,address),name:name.trim(),email:address,added:true}],skipped:[]}
 }
 /** Whom a call writes to: its list, or its one new person. */
 export const audienceOf=(env:Env,actor:Actor,args:Record<string,unknown>)=>args.new_person===undefined

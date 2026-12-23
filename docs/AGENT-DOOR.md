@@ -628,17 +628,18 @@ set its `follow_up`.
 
 For a customer the company knows from elsewhere who has never written, give
 `new_person` instead of `people`: one `email`, a `name` and `known_from`, a sentence
-on how the company knows them. The owner is always asked, also under a policy that
-lets other first messages go by themselves, and a policy that blocks a message still
-blocks it. The company's policy sees these calls as `external` work to a `new`
-counterparty. The owner reads the name, the address, the sentence and the exact
-message. Only that yes adds the person and sends the message, and it covers nobody
-else. A no adds nobody. If the address belongs to somebody already
-here, nobody is added and the owner sees whom the message goes to. If the person
-arrives by another way while the request waits, it ends unsent: ask again. Somebody
-who was erased, is blocked, asked not to be written to or turned email off is
-refused with that reason, and nobody is asked. This is for one person at a time,
-never for a list of strangers.
+on how the company knows them. The name and the sentence are one plain line each,
+without characters that change the direction of writing. The owner is always asked,
+also under a policy that lets other first messages go by themselves, and a policy that
+blocks a message still blocks it. The company's policy sees these calls as `external`
+work to a `new` counterparty. The owner reads the name, the address, the sentence and
+the exact message. Only that yes adds the person and sends the message, and it covers
+nobody else. A no adds nobody. If the address belongs to somebody already here, or a
+teammate chose it for their mail, nobody is added and the owner sees whom the message
+goes to. If the person arrives by another way while the request waits, it ends unsent:
+ask again. Somebody who was erased, is blocked, asked not to be written to or turned
+email off is refused with that reason, and nobody is asked. This is for one person at
+a time, never for a list of strangers.
 
 The scope is the exact tool name, and the sponsor needs the same permission as for
 a reply. An existing grant does not include it. Renew the grant to add it.

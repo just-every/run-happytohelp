@@ -103,9 +103,9 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  // messages go by themselves, and only the yes adds them. Whoever asked for no mail stays refused.
  const newcomer=`paula-${run}@example.test`,contacts=()=>app.first('SELECT count(*) n FROM contacts WHERE lower(email)=?',newcomer)
  const introduce=(email,content)=>({new_person:{email,name:'Paula Lamp',known_from:'Bought a lamp in the shop on 3 April'},subject:'Your lamp ships',content:`${content} ${run}`,idempotency_key:randomUUID()})
- const unknown=await call(start,{people:[newcomer],subject:'Your lamp ships',content:'Your lamp ships.',idempotency_key:randomUUID()})
- assert.deepEqual(unknown.skipped.map(person=>person.reason),['not_found'])
- assert.deepEqual((await call(start,introduce(alone.from,'Hello again.'))).skipped.map(person=>person.reason),['do_not_write'])
+ const leftOut=async args=>(await rpc('tools/call',{name:start,arguments:args})).data.result._meta['com.runeditrun/error'].skipped.map(person=>person.reason)
+ assert.deepEqual(await leftOut({people:[newcomer],subject:'Your lamp ships',content:'Your lamp ships.',idempotency_key:randomUUID()}),['not_found'])
+ assert.deepEqual(await leftOut(introduce(alone.from,'Hello again.')),['do_not_write'])
  const allowed=autonomousPolicy()
  await adopt({...allowed,rules:[...allowed.rules,{id:'outside-limit',class:'external',seed:'happytohelp',do:'autonomous',max_per_day:1000}]})
  const refusedPerson=await ask(start,introduce(newcomer,'Your lamp ships on Tuesday.'))
@@ -123,6 +123,19 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  assert.deepEqual(done(await call(start,lamp)),added)
  await settle()
  assert.equal(carrying(lamp.content).length,1,'and is written to once')
+ // An address a teammate chose for somebody here is that person: the owner is not told of a stranger, and nobody is added.
+ const chosen=`chosen-${run}@example.test`,known=(await native(P+'/contacts',{body:{name:'Known Person',email:`known-${run}@example.test`}})).data.id
+ await native(`${P}/contacts/${known}`,{method:'PUT',body:{provided_email:chosen}})
+ const same=await ask(start,introduce(chosen,'Your chair ships on Monday.'))
+ assert.deepEqual([same.view.summary.target.id,same.view.summary.recipients],[known,[chosen]])
+ assert.ok(!same.view.summary.items.some(item=>item.includes('has never written here')))
+ assert.equal((await answer(same,'reject')).data.approval.state,'rejected')
+ // What the owner reads is what the agent wrote, and whoever was erased is not brought back.
+ const turned=introduce(`turned-${run}@example.test`,'Your chair ships.')
+ turned.new_person.name='Paula \u202egnihtemos'
+ assert.equal((await call(start,turned)).code,'invalid_arguments')
+ await native(`${P}/contacts/${added.started[0].id}/erase`,{body:{}})
+ assert.deepEqual(await leftOut(introduce(newcomer,'Hello again.')),['unavailable'])
  await adopt()
 
  // A message that still waits its turn is not sent to a person who asks for that meanwhile, nor after agents were paused.

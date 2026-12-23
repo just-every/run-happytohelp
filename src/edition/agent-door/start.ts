@@ -65,7 +65,8 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   async prepare(actor,args){
    const content=String(args.content),subject=String(args.subject).trim(),person=args.new_person as NewPerson|undefined
    if(!person===!args.people)throw invalidArgument('people','either people who are here already or one new_person, not both')
-   for(const field of ['name','known_from'] as const)if(person&&(!person[field].trim()||/[\r\n]/.test(person[field])))throw invalidArgument('new_person.'+field,'one line of text, not blank')
+   // The owner decides on these words, so nothing in them may hide or turn round what is shown.
+   for(const field of ['name','known_from'] as const)if(person&&(!/[\p{L}\p{N}]/u.test(person[field])||/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(person[field])))throw invalidArgument('new_person.'+field,'one plain line of text, not blank, without characters that change the direction of writing')
    if(!content.trim())throw invalidArgument('content','words for the people you write to, not blank')
    if(!subject||/[\r\n]/.test(subject))throw invalidArgument('subject','one line of text, not blank','Your order ships on Monday')
    try{assertPublicReplyPlaceholders(content)}catch{throw new ToolRefusal('invalid_arguments',undefined,{reason:'Resolve the placeholders in the text first'})}

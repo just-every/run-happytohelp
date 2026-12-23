@@ -39,11 +39,18 @@ export async function peopleHereJourney(){
   // Bea writes a mail herself. That proves the address, and her ticket comes in like the others.
   await mail(address(bea),'It is me','I also wrote in the old place');const proven=await upload(opened);assert.deepEqual(refused(proven.plan),no.filter(row=>row.includes(String(owns))||row.includes(String(opened[4]))))
   assert.notEqual((await owners())[opened[1]],undefined)
+  const sha=value=>createHash('sha256').update(value).digest('hex'),review=async bytes=>{const {uploadId}=await call('import.upload',{vendor:'zendesk',name:'late.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks:1,index:0,chunkSha256:sha(bytes),base64:bytes.toString('base64')});return call('import.plan',{vendor:'zendesk',uploadId})}
+  const apply=plan=>call('import.apply',{vendor:'zendesk',planId:plan.planId,reviewedFingerprint:plan.fingerprint})
+  // Nia writes here for the first time between the review and the import: the import says so, and a new review of the same file joins the two.
+  const nia=desk.customer('Nia In Zendesk'),hers=desk.opens(nia,'Lamp','Is my lamp sent?'),file=desk.file([hers]),seen=await review(file);assert.deepEqual(seen.rejected,[])
+  const wrote=await mail(address(nia),'Lamp','It has not come'),then2=await counts(),{refused:changed}=await apply(seen)
+  assert.deepEqual([changed?.code,changed?.planId,await counts()],['native_contact_changed_since_review',seen.planId,then2]);assert.match(changed.reason,/import\.discard/)
+  assert.equal((await call('import.discard',{vendor:'zendesk',id:seen.planId})).refused,undefined);assert.equal((await apply(await review(file))).job?.state,'completed')
+  assert.equal((await owners())[hers],(await app.first('SELECT contact_id FROM conversations WHERE id=?',wrote)).contact_id)
   // Somebody erased between the review and the import gets nothing back.
-  const late=desk.opens(kit,'Later','One more question'),bytes=desk.file([late]),sha=value=>createHash('sha256').update(value).digest('hex')
-  const {uploadId}=await call('import.upload',{vendor:'zendesk',name:'late.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks:1,index:0,chunkSha256:sha(bytes),base64:bytes.toString('base64')}),plan=await call('import.plan',{vendor:'zendesk',uploadId})
+  const late=desk.opens(kit,'Later','One more question'),plan=await review(desk.file([late]))
   assert.deepEqual(plan.rejected,[]);await app.ok(`${people}/${kitIs.id}/erase`,{token:owner.token,body:{}})
-  const tried=await call('import.apply',{vendor:'zendesk',planId:plan.planId,reviewedFingerprint:plan.fingerprint});assert.ok(tried.refused||tried.job?.state!=='completed',JSON.stringify(tried))
+  const tried=await apply(plan);assert.ok(tried.refused||tried.job?.state!=='completed',JSON.stringify(tried))
   assert.equal((await app.first("SELECT count(*) n FROM messages WHERE content='One more question'")).n,0)
   // The erase reached the ticket the import had given to Kit, and the kept original of it.
   const words='Asked there by '+kit;for(const table of ['messages','ik_jobs','ik_door_plan_chunks'])assert.ok(!JSON.stringify(await app.sql('SELECT * FROM '+table)).includes(words),table)

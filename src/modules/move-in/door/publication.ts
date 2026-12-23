@@ -1,5 +1,6 @@
 import {categoryPublicationPredicates,publicationCategory} from '../category-publication'
-import {peopleGiven,peopleStillHere,publicationPredicates,publicationContact} from '../publication'
+import {identitiesFree,peopleGiven,peopleStillHere,publicationPredicates,publicationContact,type PublicationContact} from '../publication'
+import {neverApplied} from './pending-import'
 import {undoReferencesClear} from '../undo-references'
 import type {Run} from '../types'
 import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
@@ -42,6 +43,17 @@ export async function compareImported(request:DoorRequest,targets:DoorTarget[]):
  })
 }
 
+/** Somebody in the file wrote here for the first time since the review, so a person here holds their address now. The
+ * review would make them a second person. A new review of the same file joins the two, or says why it cannot. */
+async function peopleAsReviewed(database:DoorRequest['options']['database'],id:string,destination:string,people:PublicationContact[]){
+ for(const free of identitiesFree(destination,people)){
+  if((await database.prepare(`SELECT (${free.sql}) free`).bind(...free.params??[]).first<{free:number}>())?.free===1)continue
+  const waits=await database.prepare(`SELECT 1 FROM ik_door_plans p WHERE p.id=? AND ${neverApplied}`).bind(id).first()
+  throw new DoorError('native_contact_changed_since_review',409,{planId:id,reason:'Somebody in this file has become a customer here since the review, by writing in or because a person added them. What they wrote is safe in its own ticket, and nothing more of the file came in. '+
+   (waits?'Drop this review with happytohelp.import.discard, giving this planId as id.':'Take what came in out again with happytohelp.import.undo, giving this planId.')+' Then upload the same file again, and review and apply it afresh.'})
+ }
+}
+
 export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:string,grantor=request.options.ownerPrincipalId){
  const {database,destination}=request.options,{installationId,namespace}=request.access
  const row=await database.prepare('SELECT * FROM ik_door_plans WHERE id=? AND installation_id=? AND namespace=? AND complete=1').bind(id,installationId,namespace).first<DoorPlanRow>()
@@ -52,11 +64,13 @@ export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:s
   const snapshot=await loadSnapshot(request,row),effects=snapshot.plan.entries.flatMap(entry=>entry.effects)
   const staff=effects.filter(effect=>effect.targetKind==='staff')
   const role=staff.some(effect=>(effect.value as any).tables.memberships[0].role==='admin')?'admin':'operator'
+  const people=effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(destination,effect.targetId,effect.value))
+  await peopleAsReviewed(database,id,destination,people)
   if(staff.length&&!(await staffGrantAccess(database,destination,grantor))?.[role])throw new DoorError('permission_denied',403)
   return [
    ...(staff.length?[reviewedStaffGrant(destination,grantor,role)]:[]),
    ...categoryPublicationPredicates(destination,effects.filter(effect=>effect.targetKind==='category').map(effect=>publicationCategory(effect.value))),
-   ...publicationPredicates(destination,effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(destination,effect.targetId,effect.value))),
+   ...publicationPredicates(destination,people),
    ...peopleStillHere(destination,peopleGiven(destination,effects))
   ]
  }

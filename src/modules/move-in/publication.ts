@@ -41,8 +41,11 @@ export function peopleStillHere(project:string,ids:string[]):D1Sql[]{
  * A native identity write invalidates the Unicode-normalized index; unknown
  * digests refuse publication until bounded reconciliation runs. */
 export function publicationPredicates(project:string,contacts:PublicationContact[]):D1Sql[]{
- if(!contacts.length)return []
- const predicates:D1Sql[]=[contactKeysClear(project)]
+ return contacts.length?[contactKeysClear(project),...identitiesFree(project,contacts)]:[]
+}
+/** Nobody here but the imported person holds the address or the external id. */
+export function identitiesFree(project:string,contacts:PublicationContact[]):D1Sql[]{
+ const predicates:D1Sql[]=[]
  for(let start=0;start<contacts.length;start+=500)predicates.push({sql:`NOT EXISTS(SELECT 1 FROM json_each(?) candidate WHERE
    EXISTS(SELECT 1 FROM move_in_contact_keys native WHERE native.project_id=? AND native.email_digest=json_extract(candidate.value,'$.email') AND native.contact_id<>json_extract(candidate.value,'$.id'))
    OR EXISTS(SELECT 1 FROM contacts native WHERE native.project_id=? AND native.external_id=json_extract(candidate.value,'$.external') AND native.id<>json_extract(candidate.value,'$.id')))`,params:[JSON.stringify(contacts.slice(start,start+500)),project,project]})

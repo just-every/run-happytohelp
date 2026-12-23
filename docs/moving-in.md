@@ -473,6 +473,11 @@ pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
   `refusedEarlier`. The very same file only gets its old review again
   (`alreadyApplied`), so send the refused records in another one. Access for a staff
   member is never granted by such a repeat: undo that file and apply a corrected one.
+- When somebody in the file writes here for the first time between the review and the
+  import, `happytohelp.import.apply` answers `native_contact_changed_since_review` and
+  brings in nothing more. Their message is safe in its own ticket. `reason` says whether
+  to drop the review or take back what came in. Then upload the same file again: the
+  new review sees that person here.
 - `whatToDo` gives, for each reason in the review, the step or tool that helps.
 - `tickets` in a later review says what is new on each ticket: how many `replies` and
   `notes`, and its `status`. `differs` names the fields that are otherwise in Zendesk.

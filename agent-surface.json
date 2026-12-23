@@ -1656,7 +1656,7 @@
                   "items": {
                     "type": "object"
                   },
-                  "description": "Present when a reply on this ticket was marked with ask_owner, or held by HappyToHelp because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
                 },
                 "facts": {
                   "type": "array",
@@ -6632,6 +6632,976 @@
       }
     },
     {
+      "name": "happytohelp.outside_desk.answer",
+      "scope": "happytohelp.outside_desk.answer",
+      "readOnly": false,
+      "classes": [
+        "external",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+          },
+          "last_message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "last_message_id from happytohelp.outside_desk.read, read just before. If anybody wrote in public since, nothing is written."
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "The words the customer receives."
+          },
+          "rests_on": {
+            "type": "object",
+            "description": "What these words rest on. The owner sees it, the customer never does. Leave both lists empty when nothing earlier fits: that is said too.",
+            "properties": {
+              "answers": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "maxItems": 5,
+                "uniqueItems": true,
+                "description": "Ticket numbers from happytohelp.outside_desk.earlier, asked for this ticket."
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxItems": 5,
+                "uniqueItems": true,
+                "description": "Ids of rules from happytohelp.outside_desk.list."
+              }
+            },
+            "required": [
+              "answers",
+              "rules"
+            ],
+            "additionalProperties": false
+          },
+          "ask_owner": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Only for a reply that needs the owner's own yes: it gives or promises something, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. A reply with money set to decides waits without this too, and your reason helps the owner to decide. Leave it out for every other reply. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
+          },
+          "money": {
+            "type": "string",
+            "enum": [
+              "none",
+              "decides"
+            ],
+            "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. A sum that no published help article names asks the owner whatever you say. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
+          }
+        },
+        "required": [
+          "id",
+          "last_message_id",
+          "content",
+          "rests_on"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "number": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "written",
+                  "unconfirmed"
+                ]
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "url",
+              "state",
+              "next"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "answer",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.draft",
+      "scope": "happytohelp.outside_desk.draft",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+          },
+          "last_message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "last_message_id from happytohelp.outside_desk.read, read just before. If anybody wrote in public since, nothing is written."
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "Only the words you suggest for the customer, ready to send."
+          },
+          "rests_on": {
+            "type": "object",
+            "description": "What these words rest on. The owner sees it, the customer never does. Leave both lists empty when nothing earlier fits: that is said too.",
+            "properties": {
+              "answers": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "maxItems": 5,
+                "uniqueItems": true,
+                "description": "Ticket numbers from happytohelp.outside_desk.earlier, asked for this ticket."
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "maxItems": 5,
+                "uniqueItems": true,
+                "description": "Ids of rules from happytohelp.outside_desk.list."
+              }
+            },
+            "required": [
+              "answers",
+              "rules"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "last_message_id",
+          "content",
+          "rests_on"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "number": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "written",
+                  "unconfirmed"
+                ]
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "url",
+              "state",
+              "next"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "draft",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.earlier",
+      "scope": "happytohelp.outside_desk.earlier",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40
+            },
+            "minItems": 1,
+            "maxItems": 6,
+            "description": "Single words from the question, the most telling first, such as [\"refund\",\"shipping\"]. Fewer words find more. No names of people."
+          }
+        },
+        "required": [
+          "id",
+          "words"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "answer": {
+                  "type": "string"
+                },
+                "answered_at": {
+                  "type": "integer"
+                },
+                "answered_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "answered_at as an ISO time in UTC. Absent when answered_at is null."
+                }
+              },
+              "required": [
+                "number",
+                "url",
+                "subject",
+                "question",
+                "answer",
+                "answered_at"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "answers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.learn",
+      "scope": "happytohelp.outside_desk.learn",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "description": "General, without names or details of this customer, such as “Offer an exchange before a refund”."
+          }
+        },
+        "required": [
+          "id",
+          "rule"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "ticket": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "rule": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "ticket",
+              "rule"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "rule",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.list",
+      "scope": "happytohelp.outside_desk.list",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "desk": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "looked_at": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "looked_at_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "looked_at as an ISO time in UTC. Absent when looked_at is null."
+          },
+          "look_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open_there": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "answers_as": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "number": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "customer_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "waiting_since": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "waiting_since_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "waiting_since as an ISO time in UTC. Absent when waiting_since is null."
+                },
+                "last_words": {
+                  "type": "string"
+                },
+                "has_draft": {
+                  "type": "boolean",
+                  "description": "Your note on the last message is there already."
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "url",
+                "subject",
+                "customer_name",
+                "waiting_since",
+                "last_words",
+                "has_draft"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "from": {
+                  "enum": [
+                    "owner",
+                    "correction"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "rule",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Follow these in every draft and answer."
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "number": {
+                  "type": "string"
+                },
+                "you_wrote": {
+                  "type": "string"
+                },
+                "person_sent": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "number",
+                "you_wrote",
+                "person_sent"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Drafts a person changed before sending. If one teaches something general, keep it with happytohelp.outside_desk.learn."
+          },
+          "owner_answers": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "What became of answers of yours that waited for the owner, newest first. Take back one that no longer fits with happytohelp.outside_desk.withdraw."
+          }
+        },
+        "required": [
+          "connected",
+          "desk",
+          "state",
+          "looked_at",
+          "look_error",
+          "open_there",
+          "answers_as",
+          "waiting",
+          "rules",
+          "corrections",
+          "owner_answers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.read",
+      "scope": "happytohelp.outside_desk.read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "number": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "waiting",
+                  "answered",
+                  "finished"
+                ]
+              },
+              "customer_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "customer_email": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null without the happytohelp.people.read scope."
+              },
+              "last_message_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass it on with a draft or an answer."
+              },
+              "older_messages": {
+                "type": "boolean",
+                "description": "There are older ones that are not shown."
+              },
+              "messages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "enum": [
+                        "customer",
+                        "company"
+                      ]
+                    },
+                    "author": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "public": {
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "integer"
+                    },
+                    "at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "at as an ISO time in UTC. Absent when at is null."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "from",
+                    "author",
+                    "public",
+                    "text",
+                    "at"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "url",
+              "subject",
+              "state",
+              "customer_name",
+              "customer_email",
+              "last_message_id",
+              "older_messages",
+              "messages"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "ticket"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.report",
+      "scope": "happytohelp.outside_desk.report",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "desk": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "connected_at": {
+            "type": "integer"
+          },
+          "connected_at_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "connected_at as an ISO time in UTC. Absent when connected_at is null."
+          },
+          "waiting_now": {
+            "type": "object",
+            "properties": {
+              "tickets": {
+                "type": "integer"
+              },
+              "oldest_since": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "oldest_since_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "oldest_since as an ISO time in UTC. Absent when oldest_since is null."
+              }
+            },
+            "required": [
+              "tickets",
+              "oldest_since"
+            ],
+            "additionalProperties": false
+          },
+          "open_there": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "drafts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "answers_sent": {
+            "type": "integer"
+          },
+          "first_answer": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "tickets": {
+                    "type": "integer"
+                  },
+                  "median_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "since": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "tickets": {
+                    "type": "integer"
+                  },
+                  "median_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "required": [
+              "before",
+              "since"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "desk",
+          "account",
+          "connected_at",
+          "waiting_now",
+          "open_there",
+          "drafts",
+          "answers_sent",
+          "first_answer"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.outside_desk.withdraw",
+      "scope": "happytohelp.outside_desk.answer",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+          },
+          "approval_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The waiting request."
+          }
+        },
+        "required": [
+          "id",
+          "approval_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "withdrawn": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "approval_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "approval_id"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "withdrawn",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.outside.list",
       "scope": "events:read",
       "readOnly": true,
@@ -7618,7 +8588,7 @@
           },
           "not_compared": {
             "type": "array",
-            "maxItems": 16,
+            "maxItems": 17,
             "description": "What this cannot show.",
             "items": {
               "type": "string"
@@ -9963,6 +10933,241 @@
       ]
     },
     {
+      "id": "desk-list",
+      "tool": "happytohelp.outside_desk.list",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "desk-read",
+      "tool": "happytohelp.outside_desk.read",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/answer/id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "desk-earlier",
+      "tool": "happytohelp.outside_desk.earlier",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/answer/id"
+        },
+        "words": [
+          "shipping"
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
+      "id": "desk-learn",
+      "tool": "happytohelp.outside_desk.learn",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/corrected/id"
+        },
+        "rule": "Offer an exchange before a refund."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "outside_ticket",
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/corrected/id"
+        }
+      }
+    },
+    {
+      "id": "desk-draft",
+      "tool": "happytohelp.outside_desk.draft",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/answer/id"
+        },
+        "last_message_id": {
+          "$from": "desk-read",
+          "pointer": "/ticket/last_message_id"
+        },
+        "content": "Your synthetic order ships within two business days.",
+        "rests_on": {
+          "answers": [
+            {
+              "$from": "desk-earlier",
+              "pointer": "/answers/0/number"
+            }
+          ],
+          "rules": [
+            {
+              "$from": "desk-learn",
+              "pointer": "/rule/id"
+            }
+          ]
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "outside_ticket",
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/answer/id"
+        }
+      }
+    },
+    {
+      "id": "desk-answer",
+      "tool": "happytohelp.outside_desk.answer",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/answer/id"
+        },
+        "last_message_id": {
+          "$from": "desk-read",
+          "pointer": "/ticket/last_message_id"
+        },
+        "content": "Your synthetic order 321-54-6789 ships within two business days.",
+        "rests_on": {
+          "answers": [],
+          "rules": []
+        },
+        "money": "none"
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "counterparty": "known",
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ],
+      "target": {
+        "kind": "outside_ticket",
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/answer/id"
+        }
+      }
+    },
+    {
+      "id": "desk-withdraw",
+      "tool": "happytohelp.outside_desk.withdraw",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/held/id"
+        },
+        "approval_id": {
+          "$fixture": "outside",
+          "pointer": "/held/approval_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "outside_ticket",
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/held/id"
+        }
+      }
+    },
+    {
+      "id": "desk-report",
+      "tool": "happytohelp.outside_desk.report",
+      "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
+          }
+        }
+      ]
+    },
+    {
       "id": "prepare-next-draft",
       "tool": "happytohelp.drafts.prepare",
       "client": "draft",
@@ -10208,6 +11413,9 @@
         },
         "EMAIL_FROM": {
           "module": "tests/helpers/agent-door/mail-from-binding.mjs"
+        },
+        "INTEGRATION_ENCRYPTION_KEY": {
+          "module": "tests/helpers/agent-door/integration-key-binding.mjs"
         }
       },
       "initializer": "tests/helpers/agent-door/initialize-owner.mjs"
@@ -10227,6 +11435,12 @@
     },
     "fixtures": {
       "module": "tests/helpers/agent-door/draft-phase-fixtures.mjs"
+    },
+    "network": {
+      "module": "tests/helpers/agent-door/outside-desk-network.mjs",
+      "origins": [
+        "https://synthetic-321-54-6789.zendesk.com"
+      ]
     },
     "journey": "tests/helpers/agent-door/native-journey.mjs"
   },

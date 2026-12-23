@@ -76,6 +76,14 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.operations.read` | `happytohelp.operations.read` | Read | standard |
 | `happytohelp.opt_outs.bring` | `happytohelp.opt_outs.bring` | Write | standard |
 | `happytohelp.opt_outs.changes` | `happytohelp.people.read` | Read | standard |
+| `happytohelp.outside_desk.answer` | `happytohelp.outside_desk.answer` | Write | external, sensitive |
+| `happytohelp.outside_desk.draft` | `happytohelp.outside_desk.draft` | Write | standard |
+| `happytohelp.outside_desk.earlier` | `happytohelp.outside_desk.earlier` | Read | standard, sensitive |
+| `happytohelp.outside_desk.learn` | `happytohelp.outside_desk.learn` | Write | standard |
+| `happytohelp.outside_desk.list` | `happytohelp.outside_desk.list` | Read | standard, sensitive |
+| `happytohelp.outside_desk.read` | `happytohelp.outside_desk.read` | Read | standard, sensitive |
+| `happytohelp.outside_desk.report` | `happytohelp.outside_desk.report` | Read | standard, sensitive |
+| `happytohelp.outside_desk.withdraw` | `happytohelp.outside_desk.answer` | Write | standard |
 | `happytohelp.outside.list` | `events:read` | Read | standard |
 | `happytohelp.people.do_not_write` | `happytohelp.people.do_not_write` | Write | standard |
 | `happytohelp.people.read` | `happytohelp.people.read` | Read | standard |

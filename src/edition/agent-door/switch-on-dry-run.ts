@@ -16,7 +16,7 @@ const day=86400000,most=12
 const order=['better_old','wrong','nobody_can_tell','different','better_new','better_same','well'] as const
 const better={well:'same',different:null,wrong:'old'} as const
 const happened={answered_here:'Answered by the team',answered_outside:'Answered in another place',not_answered:'Nobody answered',unknown:'No answer is known here'} as const
-const sides={reply:'Would have replied',act:'Would have done something without replying',hold:'Would have waited for the owner',none:'Would have left it alone'} as const
+const sides={reply:'Would have replied',act:'Would have done something without replying',hold:'Would have handed it to a person',none:'Would have left it alone'} as const
 const today:Record<string,string>={
  allowed:'',allowed_with_review:'A person looks at each reply after it has gone out.',
  first_reply_asks:'The first reply waits for the owner. The count of replies that go out without a yes is for the time after it.',
@@ -62,12 +62,12 @@ export function dryRunTool(env:Env):ToolDefinition{
   const found=new Map(pages.flatMap(({view,turns})=>turns.map(turn=>[turn.message_id,{view,turn}] as const)).reverse()),shown=pages.flatMap(({turns})=>turns.map(turn=>turn.message_id))
   const examples=[...new Set(shown)].slice(0,most).map(id=>{
    const {view,turn}=found.get(id)!,{verdict,better:served,why}=turn.compared!,at=new Date(turn.created_at).toISOString()
-   return {at,title:`Customer message of ${at.slice(0,16).replace('T',' ')} (UTC)`,old:happened[turn.actual.state as keyof typeof happened],new:sides[turn.manager!.would as keyof typeof sides],
+   return {at,title:`Customer message of ${at.slice(0,16).replace('T',' ')} (UTC)`,old:happened[turn.actual.state as keyof typeof happened],new:turn.manager!.would==='hold'&&turn.manager!.reply?'Would have written an answer that waits for the owner':sides[turn.manager!.would as keyof typeof sides],
     better:served==='unknown'?null:served as 'old'|'new'|'same'|null??better[verdict as keyof typeof better],note:`${served==='unknown'?'Nobody can tell: ':''}${why}`.slice(0,500),url:`${url}&view=${view}#turn-${encodeURIComponent(turn.message_id)}`}
   })
   const wording=`${compared} of your manager’s answers could be compared with the old one: ${totals.well} as good, ${totals.different} different and ${totals.wrong} wrong.`
   return redacted({basis:'replay' as const,period:{from:new Date(now-days*day).toISOString(),to:new Date(now).toISOString()},ran_at:new Date(now).toISOString(),cases:looked,
-   headline:!looked?'Nothing is recorded for this period yet.':judged?`Of ${plural(looked,'customer message')} looked at, the old service served ${older} better, for ${open_ended} nobody can tell, HappyToHelp would have served ${newer} better, and both serve ${same} as well as each other.${looked>judged?` ${looked-judged} are not judged yet.`:''}${compared?` By the words alone, ${wording}`:''}`
+   headline:!looked?'Nothing is recorded for this period yet.':judged?`Of ${plural(looked,'customer message')} looked at, the old service served ${older} better, for ${open_ended} nobody can tell, HappyToHelp would have served ${newer} better, and both serve ${same} as well as each other.${looked>judged?` ${looked-judged} are not judged yet.`:''}${itself.messages?' Mail the old service had set aside as spam is not among them.':''}${compared?` By the words alone, ${wording}`:''}`
     :!compared?`Of ${plural(totals.turns,'customer message')}, ${looked} were looked at and none is compared yet.`
     :`Of ${plural(looked,'customer message')} looked at, ${compared} could be compared with the old answer: ${totals.well} as good, ${totals.different} different and ${totals.wrong} wrong.`,
    measures,examples,

@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "f9efe3f56ab15d9937f0bc20e807ce1197eb8d867d75dd977d26e2c3cac6c1a7",
+      "sha256": "a7990f0deed5af0200944bfcf4479e27e4626b53a0ffebbbb7802e604551ef67",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5117,7 +5117,7 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on-dry-run.ts": {
-      "sha256": "6a4e53c102a60cb052b5be81e7e00e8ddaff38852a498b690a1aba9a878093d8",
+      "sha256": "d5f33b629d124bfac2fa94bd52c0d6718f2c220508d286382cbc85dfafecc286",
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
@@ -11421,7 +11421,7 @@
       "executable": false
     },
     "src/modules/switch-on/handling/words.ts": {
-      "sha256": "e7c7ea91d1a655d31a9f9fadc4885ec8b9779153068328e7723e277cf6a95891",
+      "sha256": "2254672bdec3b06cfb415d36a860e74d9797574aa7d9ba0e975ce13c09e0b931",
       "executable": false
     },
     "src/modules/switch-on/known.ts": {
@@ -15581,15 +15581,15 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnPage.jsx": {
-      "sha256": "3b071611d54187b75e2eee301926a791dc5d6b64935be43d744f1b2060ce60fb",
+      "sha256": "74a903f8badfebd1bf2beef3ba3489d7da68922f675280e0bf637e273fd5f9df",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnSummary.jsx": {
-      "sha256": "261263d6c7258e27ebec33e53611b054fbc6c6b687dafd1728ec452895c834a9",
+      "sha256": "d04da8514bece1ae23a20f915d5a692e98246e65cc7a3f40902d58903b82cac4",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnTurn.jsx": {
-      "sha256": "ebd419ab9d648c3cd91370ec2fad3cd57868656404937e6e1d8659b0abae33f4",
+      "sha256": "43d7c3d688c848810f1257eaa8a42d33ff9accdf15bddc356996331b6eb4dd65",
       "executable": false
     },
     "src/ui/native/pages/terminal-prompts.js": {
@@ -18365,7 +18365,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "a5e8e4f87b8dfe24b0a861cf86dcedd6a7b9d53685eb65e56095c901690e2bc0",
+      "sha256": "26bc69eea4c0731b84260aa2873f58bc196e15b0367096b5c6c34027086a3e0b",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

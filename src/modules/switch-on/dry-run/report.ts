@@ -1,6 +1,8 @@
 import {businessReplyChannel} from '../../integrations/notification-recipients'
 import type {Better,Case,Reason} from './cases'
 import {duration} from './duration'
+import type {FilingRules} from './filing-rules'
+import {lands,notes,type AutomaticMail} from './filing-words'
 
 export interface Measure {label:string;old:string|number|null;new:string|number|null;better:Better|null}
 /** What the live reply path answers today: the state of the owner's permission and whether mail leaves at all. */
@@ -9,10 +11,11 @@ export interface Report {basis:'replay'|'side_by_side';period:{from:string;to:st
  headline:string;measures:Measure[];not_compared:string[];live:Live}
 
 const mayGo=new Set(['allowed','allowed_with_review'])
-export type Leaves='by_itself'|'after_first_yes'|'waits'|'handed_over'|'no_reply'
+export type Leaves='by_itself'|'after_first_yes'|'waits'|'handed_over'|'no_reply'|'unseen'
 /** Whether this reply would go out by itself under the permission the reply tool itself answers to.
  * A message the manager gives to a person is no answer that waits for a yes: somebody has to do the work. */
-export function leaves(item:Pick<Case,'would'|'channel'|'ask_owner'>,live:Live):Leaves{
+export function leaves(item:Pick<Case,'would'|'channel'|'ask_owner'|'unseen'>,live:Live):Leaves{
+ if(item.unseen)return 'unseen'
  if(item.would==='hold')return 'handed_over'
  if(item.would!=='reply')return 'no_reply'
  // A reply that gives something away waits for its own yes under every permission (edition/agent-door/ask-owner.ts).
@@ -40,7 +43,30 @@ const permission:Record<string,string>={
  each_reply_asks:'Your policy asks for your yes on every reply, so every reply counts as waiting for you.',
 }
 
-export function report(cases:readonly Case[],notRecorded:number,about:{from:string;to:string;timezone:string;now:number;live:Live}):Report{
+type Settings=Pick<FilingRules,'undecided'|'routed'>
+/** What HappyToHelp itself would have done with the messages, and what of it the export or the settings leave open. */
+function filed(cases:readonly Case[],{undecided,routed}:Settings):{unseen:number;measures:Measure[];open:string[]}{
+ const events=[...new Map(cases.flatMap(item=>item.filing&&!['already_here','outside_period'].includes(item.reason??'')?[[item.filing.id,item] as const]:[])).values()]
+ if(!events.length)return {unseen:0,measures:[],open:[]}
+ const all=events.map(item=>item.filing!),mails=(kind:AutomaticMail)=>all.flatMap(filing=>filing.mail).filter(mail=>mail.kind===kind).length
+ const unseen=events.filter(item=>item.unseen).length,unsure=all.filter(filing=>filing.lands==='cannot_tell').length,aside=all.filter(filing=>filing.lands==='held'||filing.lands==='refused').length
+ const warned=events.filter(({old,filing})=>filing!.warned_at&&(old.at===null||filing!.warned_at<old.at)).length,bare=events.filter(item=>item.channel==='email'&&!item.has_headers).length,unset=events.filter(item=>item.old.state==='answered'&&!item.has_states&&!item.unseen).length
+ return {unseen,measures:[
+  {label:'Messages shown to nobody: set aside or refused',old:null,new:aside,better:null},
+  {label:'Automatic mails to customers',old:null,new:`${plural(mails('received'),'receipt')}, ${plural(mails('solved'),'solved notice')}, ${plural(mails('reminder'),'reminder')}`,better:null},
+  ...(warned?[{label:'Messages your team would have been warned about before they were answered',old:null,new:warned,better:null}]:[]),
+ ],open:[
+  unsure?`For ${plural(unsure,'message')} nobody can tell where HappyToHelp would have put ${unsure===1?'it':'them'}. The case says why.`:'',
+  bare?`${bare} of ${plural(events.filter(item=>item.channel==='email').length,'email')} came without mail headers, so nobody can tell whether HappyToHelp would have set them aside as spam or taken them for mail from a program.`:'',
+  unset?`For ${plural(unset,'answered message')} nobody said what the ticket was set to afterwards, so the solved notice, the reminders and later messages to those tickets may differ.`:'',
+  warned?'Whether a warning would have brought an answer sooner, nobody can tell.':'',
+  routed?'New tickets are given to your people by rule. When nobody is free, HappyToHelp mails the team at once. Who was free on those days nobody can tell, so those mails are not counted.':'',
+  undecided?`${plural(undecided,'published rule')} of yours can also mail customers under conditions these messages do not show. Those mails are not counted.`:'',
+  mails('received')+mails('solved')+mails('reminder')?'The automatic mails say the same words to every customer, in the language you wrote them in.':'',
+ ]}
+}
+
+export function report(cases:readonly Case[],notRecorded:number,about:{from:string;to:string;timezone:string;now:number;live:Live;rules:Settings}):Report{
  const {live}=about,fair=cases.filter(item=>!item.reason),messages=cases.length+notRecorded
  const count=(better:Better)=>fair.filter(item=>item.better===better).length
  const same=count('same'),newer=count('new'),older=count('old'),open=count('unknown'),goes=fair.filter(item=>leaves(item,live)==='by_itself')
@@ -49,7 +75,7 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
  const both=fair.filter(item=>item.ran_at!==null&&oldSeconds(item)!==null),waited=fair.flatMap(item=>oldSeconds(item)??[])
  const written=fair.flatMap(item=>item.ran_at===null&&item.would==='reply'&&item.seconds!==null?[item.seconds]:[])
  const known=cases.filter(item=>item.old.state!=='unknown'&&!['repeated','already_here','outside_period'].includes(item.reason??''))
- const sideBySide=!!fair.length&&fair.every(item=>item.ran_at!==null)
+ const sideBySide=!!fair.length&&fair.every(item=>item.ran_at!==null),own=filed(cases,about.rules),here=cases.filter(item=>!item.filing).length
  const measures:Measure[]=fair.length?[
   {label:'Had the better answer',old:older,new:newer,better:older===newer?'same':older>newer?'old':'new'},
   {label:'Answers as good as each other',old:same,new:same,better:'same'},
@@ -66,13 +92,16 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
   measures.push({label:`Typical wait for the answer, ${plural(both.length,'message')}`,old:duration(before),new:duration(after),better:before===after?'same':before<after?'old':'new'})
  }else if(waited.length)measures.push({label:`Typical wait for the answer, ${plural(waited.length,'message')}`,old:duration(median(waited)),new:null,better:null})
  // On the new side these are the manager's alone. A holding line beside a handover answers nothing.
- if(known.length)measures.push({label:`Answered in words, of ${known.length}: by your people then, by your manager alone here`,old:known.filter(item=>item.old.text!==null).length,new:known.filter(item=>item.reply&&(item.would==='reply'||item.ran_at!==null)).length,better:null})
+ if(known.length)measures.push({label:`Answered in words, of ${known.length}: by your people then, by your manager alone here`,old:known.filter(item=>item.old.text!==null).length,new:known.filter(item=>!item.unseen&&item.reply&&(item.would==='reply'||item.ran_at!==null)).length,better:null})
 
+ measures.push(...own.measures)
  const tally=new Map<Reason|'not_recorded',number>(notRecorded?[['not_recorded',notRecorded]]:[])
  for(const {reason} of cases)if(reason)tally.set(reason,(tally.get(reason)??0)+1)
  const left=messages-fair.length
  const not_compared=[
   left?`${left} of ${plural(messages,'message')} ${left===1?'was':'were'} no fair comparison: ${[...tally].map(([reason,number])=>`${number} ${reasons[reason]}`).join(', ')}.`:'',
+  ...own.open,
+  here?`For ${plural(here,'message')} already in HappyToHelp this does not say where they would have gone or which automatic mails would have left.`:'',
   ...(fair.length?[
    permission[live.replies]??(mayGo.has(live.replies)?'':'Your policy does not let your manager send replies today, so no reply counts as going out by itself.'),
    live.mail?'':'Outbound email is off in HappyToHelp today, so none of these replies could really have been emailed.',
@@ -83,14 +112,19 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
  ].filter(Boolean)
  const headline=!messages?'There were no customer messages in this period, so there is nothing to compare.'
   :!fair.length?`None of the ${plural(messages,'customer message')} could be compared fairly.`
-  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: your manager’s answer was as good in ${same}, better in ${newer} and worse in ${older}${open?`, nobody can tell in ${open}`:''}, and it would have answered ${goes.length+later+waits} itself${later?', once you had said yes to a first reply':waits?`, ${waits} of them only after your yes`:''}, and handed ${handed} to a person.`
+  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: your manager’s answer was as good in ${same}, better in ${newer} and worse in ${older}${open?`, nobody can tell in ${open}`:''}, and it would have answered ${goes.length+later+waits} itself${later?', once you had said yes to a first reply':waits?`, ${waits} of them only after your yes`:''}, and handed ${handed} to a person.${own.unseen?` ${own.unseen} that your old service answered, HappyToHelp would have shown to nobody.`:''}`
  return {basis:sideBySide?'side_by_side':'replay',period:{from:about.from,to:about.to},timezone:about.timezone,ran_at:new Date(about.now).toISOString(),
   cases:fair.length,looked_through:messages,headline,measures,not_compared,live}
 }
 
 const clip=(text:string,length:number)=>text.length>length?text.slice(0,length-1).trimEnd()+'…':text
+/** Where one message goes and what leaves by itself, for the agent. The owner's page says the same with its own headings. */
+export const messages=(cases:readonly Case[])=>[...new Map(cases.flatMap(({filing})=>filing?[[filing.id,filing] as const]:[])).values()].map(({warned_at,mail,notes:codes,...filing})=>({...filing,
+ mail:mail.map(({kind,at})=>({kind,at:new Date(at).toISOString()})),...(warned_at?{team_warned_at:new Date(warned_at).toISOString()}:{}),...(codes.length?{why:codes.map(code=>notes[code]).join(' ')}:{})})).reverse()
 /** The manager's side in words, also where it would have sent none. */
-export function newWords({would,reply,action,needs}:Pick<Case,'would'|'reply'|'action'|'needs'>){
+export function newWords({would,reply,action,needs,unseen,filing}:Pick<Case,'would'|'reply'|'action'|'needs'|'unseen'|'filing'>){
+ // Nobody reads an answer to a message nobody saw.
+ if(unseen&&filing)return `${lands[filing.lands]}. ${filing.notes.map(code=>notes[code]).join(' ')}`
  if(reply&&would==='reply')return reply
  const why=action||needs
  return (would==='act'?'Done without a reply':would==='hold'?'Handed to a person':'Left alone')+(why?`: ${why}`:'')+(reply?`\n\nIts line to the customer meanwhile: ${reply}`:'')

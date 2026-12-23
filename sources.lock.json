@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "0b9940756c0e42e998e69c758e70282d1058ca73f77aa93cb5920861dce7445c",
+      "sha256": "b420a79592042b0659adc8421d22246160ac65c6d225b57bb70e245b76e525d5",
       "executable": false
     },
     "AGENTS.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "05f3873db424c6a20d9a509fe23d9b607031d2fba27b869f34156984d9f775d8",
+      "sha256": "baa035611c57a6549c754b7a0e894d94026e994be3473d1689f514d5ffb52b33",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5069,7 +5069,7 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on-dry-run.ts": {
-      "sha256": "c2f4b765e32de2d77e980cb8d9c502456e2d2137e312b54948292d07c613face",
+      "sha256": "53af4612d12a9010a7b7d784e11ba84f177631a141c2e27813b071db3d8632c6",
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
@@ -7853,7 +7853,7 @@
       "executable": false
     },
     "src/modules/integrations/email-classification.ts": {
-      "sha256": "59e4f62e5bfe64e799519f00930710a777a8ee05201f66ec31c14a760416be62",
+      "sha256": "b464da064a40ab1d0db020f2ea0299567180f69196617d1360d28b8c7ced0795",
       "executable": false
     },
     "src/modules/integrations/email-command-options.ts": {
@@ -7985,7 +7985,7 @@
       "executable": false
     },
     "src/modules/integrations/inbound-service.ts": {
-      "sha256": "5d689ab790186e8eec6603607aaf845e73419df821a05d6720e376f1b0d4769c",
+      "sha256": "ae8388cfedf0cac9c3ed7068d998e217df0f7edb87b642d07b9d187e4e016a05",
       "executable": false
     },
     "src/modules/integrations/inbound.ts": {
@@ -11261,7 +11261,7 @@
       "executable": false
     },
     "src/modules/switch-on/dry-run/cases.ts": {
-      "sha256": "8a24a8fa494b834d1210216cc8c3f09961e8d2ae256cc52e1109d0f41bc22eec",
+      "sha256": "00d1121f743ba5bd4f30e65569942d06afb7d2d754f18b4b46d290c58800de52",
       "executable": false
     },
     "src/modules/switch-on/dry-run/duration.ts": {
@@ -11269,11 +11269,11 @@
       "executable": false
     },
     "src/modules/switch-on/dry-run/report.ts": {
-      "sha256": "d5f0777e971d9cc074bdf4766c650673f3802a7b046ae880b3ab5c61056634ef",
+      "sha256": "672ace5e755cc78a90636c3389c71dfaa233976ff8f2443f4ec425c81137dffe",
       "executable": false
     },
     "src/modules/switch-on/dry-run/store.ts": {
-      "sha256": "d7c351a4f8372f8a442495cde33b199c08a7b6ca76771032071167fbf11ceae5",
+      "sha256": "da865d6fe21952abad7bb700ab87d72fa95974649529b64bfff8b7f698830f8a",
       "executable": false
     },
     "src/modules/switch-on/read.ts": {
@@ -12253,7 +12253,7 @@
       "executable": false
     },
     "src/modules/workflows/rule-time.ts": {
-      "sha256": "99f43c5bf2a87d6c902a610f05157773edd14b4596d92a0e39ec9f89a8d8f1b9",
+      "sha256": "7a9f40f232d5d0271b63c29aa0f0addb6ab483b35fc5c21adc316fe7ef3e6516",
       "executable": false
     },
     "src/modules/workflows/rule-validation.ts": {
@@ -15393,7 +15393,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/dry-run-words.js": {
-      "sha256": "4c51ee452342b819dc2ac841b4e695b87bee81c0fad769e92b5bdde8a280a6e7",
+      "sha256": "09378a00b34e4121017864bc2eef5b06543ad93cf4a7b1fff1a2bc92af23f096",
       "executable": false
     },
     "src/ui/native/pages/switch-on/dry-run.css": {
@@ -15401,7 +15401,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunCase.jsx": {
-      "sha256": "0166ab82898aed3ad9c920fddaaab2e3df64d8da64f36d51c0a33ac89b19b2dc",
+      "sha256": "e4303731d621a9de426e96e7ddec12fef61ce75ea01fe13c74866458d86bd2e7",
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunList.jsx": {
@@ -15409,7 +15409,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunPage.jsx": {
-      "sha256": "4cee307f0c385b242f00955ed59f0c812ee05a300a9f02a118797d87f30cfa14",
+      "sha256": "f6fc462852b1cf5e0919a21cb89f4fb9e68b7b549b677daa2146a927f8ad7f90",
       "executable": false
     },
     "src/ui/native/pages/switch-on/switch-on.css": {
@@ -18189,7 +18189,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "d3b645a68463bc058054160b9f8ea7e6d2a98969c81956f2840f6781c0f116e0",
+      "sha256": "df85663bb88564c83de82f37f7dcf6d3d0078ce2cf3943d5e1f618a758762163",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

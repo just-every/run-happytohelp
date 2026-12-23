@@ -17,6 +17,7 @@ const views = [
     ['after_first_yes', 'Would have gone out after your first yes', item => !item.reason && item.leaves === 'after_first_yes'],
     ['waits', 'Would have waited for your yes', item => !item.reason && item.leaves === 'waits'],
     ['handed_over', 'Handed to a person', item => !item.reason && item.leaves === 'handed_over'],
+    ['unseen', 'Shown to nobody', item => ['held', 'refused'].includes(item.filing?.lands)],
     ['left', 'Not compared', item => item.reason],
 ];
 const side = {old: 'Your old service', new: 'HappyToHelp'};

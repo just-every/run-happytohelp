@@ -21,6 +21,8 @@ export type EvidenceHeader=typeof EVIDENCE_HEADERS[number]
  * or aligned SPF); the envelope sender is delivery metadata, never identity. */
 export interface EmailEvidence {mail_from?:string;reply_candidate?:string;envelope_from:string;header_from:string|null;subject:string|null;headers:Partial<Record<EvidenceHeader,string>>;sender_verified?:boolean;mailbox_baseline?:boolean;grant?:{recipient:string;token_hash:string}}
 export interface EmailClassification {automatic:boolean;reasons:string[]}
+/** Mail the provider marked as spam is kept for review and opens no ticket. */
+export const markedSpam=(evidence?:EmailEvidence)=>evidence?.headers['x-spam-flag']==='YES'||Number(evidence?.headers['x-spam-score']||0)>=5
 /** SQL for a receipt whose sender earns nothing HappyToHelp writes on its own. */
 export const unansweredMailSql=(receipt:string)=>`(${receipt}.automatic=1 OR json_valid(${receipt}.evidence_json) AND json_array_length(${receipt}.evidence_json,'$.reasons')>0)`
 export type HeaderEntry={key:unknown;value:unknown}

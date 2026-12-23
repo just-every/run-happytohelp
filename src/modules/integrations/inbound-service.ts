@@ -16,7 +16,7 @@ import {issuedReplyGrant,replyGrant} from './email-reply-address'
 import {deliveryReport,deliveryFailureStatements,isReportPart} from './delivery-report'
 import {inboundAuthority,emailContact,answeredEmailConversation,nameContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
 import {mailboxAddress} from '../../platform/mailbox'
-import {automaticAnswer,classifyInboundEmail,evidenceJson,type EmailEvidence} from './email-classification'
+import {automaticAnswer,classifyInboundEmail,evidenceJson,markedSpam,type EmailEvidence} from './email-classification'
 import {CLOSED_TICKET_FINAL,ClosedTicketRefusal,isMemberAddress} from './closed-ticket-mail'
 import {suspendEmail,senderRule} from './suspended-store'
 import {resolveEmailThreadCandidates,emailThreadingStatements} from './email-threading'
@@ -133,7 +133,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   // in Suspended, and no reply is sent to anybody until an operator chooses.
   const rule=await senderRule(env,project.project_id,from)
   const blocked=await env.DB.prepare("SELECT 1 FROM contacts WHERE project_id=? AND lower(email)=? AND (coalesce(json_extract(metadata_json,'$.is_blocked'),0)=1 OR coalesce(json_extract(metadata_json,'$.is_erased'),0)=1 OR coalesce(json_extract(metadata_json,'$.is_deleted'),0)=1)").bind(project.project_id,from).first()
-  const spam=input.evidence?.headers['x-spam-flag']==='YES'||Number(input.evidence?.headers['x-spam-score']||0)>=5
+  const spam=markedSpam(input.evidence)
   const isolated=!trusted
   const selfLoop=from===target.mailbox||from===project.from_address
   const addressedConversation=addressed?await env.DB.prepare('SELECT * FROM conversations WHERE id=? AND project_id=?').bind(addressed,project.project_id).first<any>():null

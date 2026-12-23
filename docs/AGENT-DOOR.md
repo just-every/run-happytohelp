@@ -1056,10 +1056,34 @@ the workspace's reports. A sponsor limited to some brands is refused.
   waits for the owner under every permission. No ticket or customer is created.
   An event whose ticket was imported is not counted twice.
 
+HappyToHelp also says what it does with each event itself, by the rules it runs
+live and today's settings: whether it opens a ticket, joins one, is set aside,
+refused or taken for a second copy, which mails leave to the customer by
+themselves, and when the team is first warned that it waits. This stands in the
+answer under `messages`, one entry for each event. Nothing is opened for it. It
+can only be as right as what you give, so give for every message customers sent,
+also a thank-you, an automatic reply and what the old service filed as spam:
+
+- `customer`: the whole text as it came, with the quoted mail in it.
+- `from` and `cc`: the addresses. New mail joins an open ticket of its sender,
+  and a reply from an address that is not in the ticket is set aside.
+- `headers`, `message_id` and `has_file`, when the old service kept them.
+  Headers decide what is spam and what a program wrote.
+- `follows`: the closed ticket this message continues, by its old id.
+- `states`: what the people set the ticket to after this message and before the
+  next, such as `solved` or `pending`. It decides the solved notice, reminders
+  and where the next message goes.
+- `no_more_mail`: the customer asks, in any language, not to be written to.
+
+Messages that are already here are not filed again. When you want to know that
+of them too, give them as `events` as well; they are not counted twice.
+A message the old service answered and HappyToHelp would show to nobody counts
+as `old`, whatever you judged of the words.
+
 One run takes at most 366 days, 500 recorded messages and 500 events.
 
 The answer has `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`,
-`examples`, `not_compared` and `url`. `cases` counts only fair comparisons, and
+`examples`, `messages`, `not_compared` and `url`. `cases` counts only fair comparisons, and
 `not_compared` says why the others are left out. Examples where the old service
 did better come first. The reply permission in force when you call decides
 which replies would have gone out by themselves. A message you `hold` is handed

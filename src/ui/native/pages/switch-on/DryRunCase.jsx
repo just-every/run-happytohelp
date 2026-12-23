@@ -1,10 +1,18 @@
 import React from 'react';
 import {Link} from '@tanstack/react-router';
 import {duration} from '../../../../modules/switch-on/dry-run/duration';
+import {automaticMail, lands, notes} from '../../../../modules/switch-on/dry-run/filing-words';
 import {Words} from './SwitchOnTurn';
 import {judgements, reasons, wouldLeave} from './dry-run-words';
 
 const when = at => new Date(at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
+
+/** What HappyToHelp itself does with the message, before anybody answers. */
+function Filed({filing}) {
+    return <div className="switch-on-note"><p>{lands[filing.lands]}.{filing.notes.map(code => ` ${notes[code]}`)}</p>
+        {filing.mail.length > 0 && <p>Mails that leave by themselves: {filing.mail.map(({kind, at}) => `“${automaticMail[kind]}” (${when(at)})`).join(', ')}.</p>}
+        {filing.warned_at && <p>Your team is warned that it waits too long: {when(filing.warned_at)}.</p>}</div>;
+}
 
 /** One message of the old service: what was really sent beside what HappyToHelp would have done. */
 export default function DryRunCase({projectId, item}) {
@@ -26,7 +34,9 @@ export default function DryRunCase({projectId, item}) {
                     : <p className="switch-on-state">{old.state === 'not_answered' ? 'Nobody answered' : 'We don’t know'}</p>}
             </section>
             <section><h3>{item.ran_at === null ? 'HappyToHelp would have' : 'HappyToHelp also sent'}</h3>
+                {item.filing && <Filed filing={item.filing}/>}
                 {item.ran_at === null && <p className="switch-on-state">{wouldLeave[leaves]}</p>}
+                {item.unseen && <p className="switch-on-note">What your manager had prepared for it:</p>}
                 {item.new_seconds !== null && <p className="switch-on-note">{item.ran_at === null ? `Written in ${duration(item.new_seconds)}` : `Answered after ${duration(item.new_seconds)}`}</p>}
                 {item.action && <p>{item.action}</p>}
                 {item.reply && leaves === 'handed_over' && <p className="switch-on-note">Its line to the customer meanwhile:</p>}

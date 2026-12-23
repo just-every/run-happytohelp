@@ -5783,7 +5783,7 @@
                   "type": "string",
                   "maxLength": 10000,
                   "minLength": 1,
-                  "description": "What the customer wrote."
+                  "description": "What the customer wrote, whole and as it came, with any quoted mail in it."
                 },
                 "old": {
                   "type": [
@@ -5869,6 +5869,94 @@
                   "minLength": 1,
                   "maxLength": 300,
                   "description": "Only for a reply that needs the owner's own yes: it gives or promises a refund, credit, discount or price, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Leave it out for every other reply, and where the company's own rules already let you give this. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
+                },
+                "from": {
+                  "type": "string",
+                  "maxLength": 320,
+                  "description": "The customer’s own address. HappyToHelp puts new mail into an open ticket of the same address, and sets a reply aside when its address is not in the ticket."
+                },
+                "cc": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 320
+                  },
+                  "description": "Addresses in copy, which may answer in the ticket too."
+                },
+                "message_id": {
+                  "type": "string",
+                  "maxLength": 998,
+                  "description": "The Message-ID of the mail, when the old service kept it. The same one twice is one mail."
+                },
+                "headers": {
+                  "type": "array",
+                  "maxItems": 40,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "value": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The mail’s own headers, when the old service kept them, such as Auto-Submitted, Precedence, List-Id, X-Spam-Flag and X-Spam-Score. They decide what is set aside as spam or taken for mail from a program. Never make one up."
+                },
+                "has_file": {
+                  "type": "boolean",
+                  "description": "True when a file came with it. A mail without words but with a file is kept."
+                },
+                "follows": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The closed ticket this one continues, when the old service says so."
+                },
+                "no_more_mail": {
+                  "type": "boolean",
+                  "description": "True when the customer asks, in any language, not to be written to again."
+                },
+                "states": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "open",
+                          "pending",
+                          "on_hold",
+                          "solved",
+                          "closed"
+                        ]
+                      },
+                      "at": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?(Z|[+-]\\d{2}:\\d{2})$",
+                        "examples": [
+                          "2026-03-08T09:30:00+01:00"
+                        ],
+                        "description": "When, with the UTC offset."
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "What the old service’s people set the ticket to after this message and before the next one. pending: waiting for the customer. Leave out what the old service did by itself and what a merge did. It decides the solved notice, the reminders and where a later message goes."
                 }
               },
               "required": [
@@ -6013,9 +6101,73 @@
               "additionalProperties": false
             }
           },
+          "messages": {
+            "type": "array",
+            "maxItems": 500,
+            "description": "What HappyToHelp itself does with each of your events, by its live rules and today’s settings, with the old service’s people answering when they did. Judge with it: call once without judgements, read this, then judge.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "lands": {
+                  "enum": [
+                    "new",
+                    "joined",
+                    "held",
+                    "refused",
+                    "duplicate",
+                    "cannot_tell"
+                  ],
+                  "description": "joined: the ticket that the message in with opened. held: set aside for review, nobody is told. refused: not kept."
+                },
+                "with": {
+                  "type": "string"
+                },
+                "mail": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "received",
+                          "solved",
+                          "reminder"
+                        ]
+                      },
+                      "at": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "at"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "Mails that leave to the customer by themselves, beside any answer."
+                },
+                "team_warned_at": {
+                  "type": "string",
+                  "description": "When your team would first be warned that it waits too long."
+                },
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "lands",
+                "mail"
+              ],
+              "additionalProperties": false
+            }
+          },
           "not_compared": {
             "type": "array",
-            "maxItems": 6,
+            "maxItems": 16,
             "items": {
               "type": "string"
             }
@@ -6033,6 +6185,7 @@
           "headline",
           "measures",
           "examples",
+          "messages",
           "not_compared",
           "url"
         ],

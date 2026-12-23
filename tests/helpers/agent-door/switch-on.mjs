@@ -121,6 +121,14 @@ export async function switchOnJourney(){
   assert.deepEqual([asks.leaves,asks.channel,asks.ask_owner],['waits','widget','It gives a refund.'],'a reply that gives something away waits, and the owner reads why')
   assert.equal((await app.request(runPath,{token:burst.token})).status,403)
 
+  // What HappyToHelp itself does with a message counts, whatever the manager wrote: mail it shows to nobody is an answer lost.
+  const mail=(id,minutes,more)=>({...old,id,conversation:id,at:new Date(Date.now()-minutes*60000).toISOString(),title:'Synthetic '+id,customer:'A synthetic question about '+id+'?',from:'asker@example.test',headers:[],old:{text:'Yes.'},better:'same',...more})
+  const filed=await record(dryRun,{...period,events:[mail('m-1',50,{old:{text:'Yes.',at:new Date(Date.now()-20*60000).toISOString()},states:[{status:'solved',at:new Date(Date.now()-20*60000).toISOString()}]}),mail('m-2',40),
+   mail('m-3',30,{conversation:'m-1',customer:'On Monday, Synthetic Help <help@example.test> wrote:\n> Which colour?\n\nBlue, please.'}),mail('m-4',15,{from:'other@example.test',headers:[{name:'X-Spam-Flag',value:'YES'}]})]})
+  assert.deepEqual(filed.messages?.map(item=>[item.id,item.lands,item.with??null,item.mail.map(({kind})=>kind)]),[['m-1','new',null,['received']],['m-2','joined','m-1',['solved']],['m-3','refused',null,[]],['m-4','held',null,[]]],JSON.stringify(filed))
+  assert.match(filed.headline,/worse in 2.* 2 that your old service answered, HappyToHelp would have shown to nobody\.$/)
+  assert.deepEqual((await native(`${base}/runs/${new URL(filed.url).searchParams.get('run')}`)).cases.filter(item=>item.filing).map(item=>[item.key,item.better,item.leaves]),[['m-4','old','unseen'],['m-3','old','unseen'],['m-2','same','waits'],['m-1','same','waits']])
+
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)
   const other=await app.seedWorkspace('elsewhere')

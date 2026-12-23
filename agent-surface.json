@@ -6080,7 +6080,7 @@
             "items": {
               "type": "object"
             },
-            "description": "actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed."
+            "description": "before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed."
           },
           "next_page": {
             "type": [

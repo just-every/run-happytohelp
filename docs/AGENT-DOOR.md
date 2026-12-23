@@ -1046,7 +1046,8 @@ conversation read and draft scopes, and work with sending off.
    use the `id` of the message it answered. If you do not know, record nothing:
    the page says so.
 5. When you have finished recording, `happytohelp.switch_on.read` with
-   `{"view":"to_compare"}` returns your answers beside the real ones. Record each
+   `{"view":"to_compare"}` returns your answers beside the real ones, with `before`, what your team had last
+   told that customer. Record each
    with `happytohelp.switch_on.compare`: `verdict` is `well`, `different` or
    `wrong`, and `why` is one sentence for the owner. An answer you would have held
    is not compared. HappyToHelp marks by itself an answer that speaks of money in a

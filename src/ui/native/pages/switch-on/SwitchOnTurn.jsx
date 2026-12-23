@@ -15,7 +15,8 @@ export default function SwitchOnTurn({projectId, turn, onMark}) {
         <header><Link to={`/projects/${projectId}/conversations/${turn.conversation_id}`}>{turn.subject || 'Open conversation'}</Link><time dateTime={new Date(turn.created_at).toISOString()}>{when(turn.created_at)}</time></header>
         {compared && <p className={`switch-on-verdict is-${compared.verdict}`}><strong>{verdicts[compared.verdict]}</strong> {compared.why}{compared.money && <span className="switch-on-money-mark">Says something about money that your team didn’t</span>}</p>}
         <div className="switch-on-sides">
-            <section><h3>The customer wrote</h3><Words text={turn.customer}/></section>
+            <section><h3>The customer wrote</h3><Words text={turn.customer}/>
+                {turn.before && <details><summary className="switch-on-link">What your team had told them before</summary><Words text={turn.before} quoted/></details>}</section>
             <section><h3>Your manager would have</h3>
                 {manager ? <><p className={`switch-on-state is-${manager.would}`}>{would[manager.would]}</p>
                     {manager.action && <p>{manager.action}</p>}

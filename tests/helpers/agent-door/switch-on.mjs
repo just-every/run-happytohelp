@@ -134,6 +134,10 @@ export async function switchOnJourney(){
   const without=await native(base+'?view=not_looked')
   assert.deepEqual([without.turns.length,without.totals.left_out,without.totals.none],[2,1,0])
 
+  // Whoever judges an answer sees what the customer had already been told.
+  await app.ok(`/api/conversations/${answered.id}/messages`,{token:answered.token,body:{localId:randomUUID(),content:'And who brings it?',expectedRevision:answered.revision+1}})
+  assert.deepEqual((await native(base+'?view=not_looked')).turns.filter(row=>row.conversation_id===answered.id).map(row=>[row.customer,row.before]),[['And who brings it?',reply]])
+
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)
   const other=await app.seedWorkspace('elsewhere')

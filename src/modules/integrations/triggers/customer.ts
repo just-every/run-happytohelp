@@ -27,6 +27,8 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  if(!event.template&&event.event==='request_received'){
   const first=await env.DB.prepare("SELECT id FROM messages WHERE conversation_id=? AND project_id=? AND actor_role='contact' ORDER BY revision,id LIMIT 1").bind(ticket.id,event.projectId).first<{id:string}>()
   if(first?.id!==event.eventId)return {state:'not_new_request'}
+  // Mail that was already in the Inbox when live mail was turned on or backfilled is old news to its sender.
+  if(await env.DB.prepare("SELECT 1 FROM customer_turns WHERE message_id=? AND project_id=? AND origin='mailbox_history'").bind(first.id,event.projectId).first())return {state:'not_new_request'}
  }
  // Their latest words asking for no more mail stop the receipt and solved notices before anybody marks them.
  if(!event.template){

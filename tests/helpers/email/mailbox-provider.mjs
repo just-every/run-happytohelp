@@ -11,12 +11,12 @@ const b64=value=>Buffer.from(value).toString('base64url')
 const mime=(provider,address,id)=>`From: Customer <customer@example.com>\r\nTo: ${address}\r\nSubject: Shipment arrives damaged\r\nMessage-ID: <${id}@example.com>\r\nAuthentication-Results: ${provider==='gmail'?'mx.google.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com':'spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass action=none header.from=example.com; compauth=pass reason=100'}\r\nContent-Type: text/plain\r\n\r\nPlease replace the damaged shipment.`
 
 export async function mailboxProviderJourney(){
- const sent=[],notices=[],authorization=[],failures={gmail:false,microsoft:false},accounts=new Map(),polls=[]
- let noticeFailure=false
+ const sent=[],notices=[],receipts=[],authorization=[],failures={gmail:false,microsoft:false},accounts=new Map(),polls=[]
+ let noticeFailure=false,later=false
  const addresses={gmail:'gmail.support@example.test',microsoft:'m365.support@example.test'}
  const app=await startApp({captureQueue:true,bindings:{APP_ORIGIN:'https://app.example',INBOUND_EMAIL_TOKEN:'gateway-fixture',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'installation-fixture',EMAIL_FROM:'support@example.test',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),GOOGLE_MAIL_CLIENT_ID:'google-client-fixture',GOOGLE_MAIL_CLIENT_SECRET:'google-secret-fixture',MICROSOFT_MAIL_CLIENT_ID:'microsoft-client-fixture',MICROSOFT_MAIL_CLIENT_SECRET:'microsoft-secret-fixture'},outbound:async request=>{
   const url=new URL(request.url),provider=url.hostname.includes('google')?'gmail':'microsoft',base='https://gmail.googleapis.com/gmail/v1/users/me'
-  if(url.hostname==='api.resend.com'){const body=await request.json();if(body.subject.startsWith('Not delivered:')){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}return Response.json({id:crypto.randomUUID()})}
+  if(url.hostname==='api.resend.com'){const body=await request.json();if(body.subject.startsWith('Not delivered:')){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/^Request \S+ received$/.test(body.subject))receipts.push(body);return Response.json({id:crypto.randomUUID()})}
   if(url.pathname.endsWith('/token')){const body=new URLSearchParams(await request.text());authorization.push(body);assert.ok(body.get('code_verifier')||body.get('grant_type')==='refresh_token');const account=accounts.get(body.get('code'));return Response.json({access_token:account?.code||provider+'-access-fixture',refresh_token:provider+'-refresh-fixture',expires_in:3600,token_type:'Bearer',scope:provider==='gmail'?'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.settings.basic':'Mail.Read Mail.Send User.Read'})}
   const account=accounts.get(request.headers.get('authorization')?.replace(/^Bearer /,''))
   if(account){
@@ -41,7 +41,8 @@ export async function mailboxProviderJourney(){
   if(url.pathname.endsWith('/$value'))return new Response(mime('microsoft',addresses.microsoft,'graph-first'),{headers:{'Content-Type':'message/rfc822'}})
   if(url.href.startsWith(base+'/messages?'))return Response.json({messages:[{id:'18f-message-001',threadId:'18f-thread-001'}],resultSizeEstimate:1})
   if(url.pathname.endsWith('/messages/18f-message-001'))return Response.json({id:'18f-message-001',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'452',raw:b64(mime('gmail',addresses.gmail,'gmail-first'))})
-  if(url.pathname.endsWith('/history'))return Response.json({history:[],historyId:'452'})
+  if(url.pathname.endsWith('/messages/18f-message-002'))return Response.json({id:'18f-message-002',threadId:'18f-thread-002',labelIds:['INBOX'],historyId:'453',raw:b64(mime('gmail',addresses.gmail,'gmail-second').replace('<customer@example.com>','<second.customer@example.com>'))})
+  if(url.pathname.endsWith('/history'))return Response.json(later?{history:[{id:'453',messagesAdded:[{message:{id:'18f-message-002',labelIds:['INBOX']}}]}],historyId:'453'}:{history:[],historyId:'452'})
   if(url.hostname==='cloudflare-dns.com')return Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})
   throw new Error('Unexpected provider edge '+url)
  }})
@@ -64,6 +65,11 @@ export async function mailboxProviderJourney(){
    const message=await app.first('SELECT m.*,c.mailbox_id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.mailbox_id=?',row.id)
    assert.ok(message,provider+' provider-authenticated mail becomes a ticket: '+JSON.stringify(await app.sql('SELECT state,error,conversation_id FROM inbound_emails')));assert.match(message.content,/damaged shipment/)
    assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,0,'cursor redelivery creates no second message')
+   await app.drainJobs()
+   if(provider==='gmail'){
+    later=true;assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,1)
+    await app.until(async()=>{await app.drainJobs();await app.scheduled();return receipts.length},{message:'new mail is acknowledged'})
+   }
    const ticket=await app.ok(`/api/dashboard/projects/${workspace.projectId}/tickets`,{token,body:{kind:'email',localId:provider+'-operator-ticket',requesterEmail:'new.customer@example.com',subject:'Replacement shipment',content:'Your replacement ships today.',mailboxId:row.id,cc:['finance@example.com'],bcc:['archive@example.com']}})
    await app.until(()=>sent.some(wire=>wire.provider===provider),{message:provider+' send'})
    const wire=sent.find(wire=>wire.provider===provider);assert.match(wire.raw,/Cc: <finance@example.com>/i);assert.match(wire.raw,/Bcc: <archive@example.com>/i)
@@ -85,5 +91,7 @@ export async function mailboxProviderJourney(){
    assert.equal((await app.first('SELECT credential_cipher FROM mailbox_connections WHERE id=?',row.id)).credential_cipher,null)
   }
   assert.ok(authorization.length>0)
+  await app.drainJobs();await app.scheduled();await app.drainJobs()
+  assert.deepEqual(receipts.flatMap(body=>body.to),['second.customer@example.com'],'mail that was in the Inbox before live mail is not acknowledged')
  }finally{await app.close()}
 }

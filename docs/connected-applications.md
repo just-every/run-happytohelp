@@ -48,9 +48,9 @@ workspace owner does steps 1, 2 and 4 in a browser; the agent does the rest.
    | **Exact callback URL** | `http://127.0.0.1:8765/callback` |
    | **Allow loopback development** | on |
 
-   Nothing has to run at that address. It is where the browser goes after you approve.
-   The workspace ID the agent needs next is in the page's address
-   (`/projects/<workspace ID>/…`).
+   HappyToHelp may ask for your password again. Nothing has to run at that address: it
+   is where the browser goes after you approve. The workspace ID the agent needs next is
+   in this page's own address, after `account_id=`.
 
 3. **The agent makes the approval link.** With its own two values on the first line:
 
@@ -101,8 +101,13 @@ workspace owner does steps 1, 2 and 4 in a browser; the agent does the rest.
    customer had written again. Every answer is described under
    [Installer-issued specialist drafts](AGENT-DOOR.md#installer-issued-specialist-drafts).
 
-7. **Read it and send it.** Open the conversation in **Inbox**. The draft is in the
-   reply box: change it if you like and press **Send**.
+7. **Read it and send it.** Open the conversation in **Inbox**; a new question is under
+   **Unassigned**. The draft is in the reply box: change it if you like and press **Send**.
+
+This covers what your agent writes. Two things can still reach a visitor without you: the
+[away message](away.md), if you use one, and HappyToHelp's own assistant, once the
+installation has a key from an AI provider and **AI replies** under **Settings → AI →
+Responder defaults** says **Send automatically**.
 
 HappyToHelp does not start your agent when a customer writes. Have the agent repeat the
 first call on a timer.

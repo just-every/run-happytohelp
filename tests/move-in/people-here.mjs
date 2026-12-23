@@ -59,9 +59,11 @@ export async function typedAddressJourney(){
   await app.db.prepare("INSERT INTO contacts(id,project_id,name,email,metadata_json,created_at) VALUES(?,?,'Visitor',?,'{\"email_unproven\":1}',?)").bind(visitor,owner.projectId,email,at).run()
   await app.db.prepare("INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at) VALUES(?,?,?,?,'open','open','Chat','normal',1,?,?,?)").bind(conversation,owner.projectId,visitor,visitor,message,at,at).run()
   await app.db.prepare("INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES(?,?,?,?,?,'contact','Hello',1,?)").bind(message,owner.projectId,conversation,randomUUID(),visitor,at).run()
-  const copy=desk.copies(bea,'Chat','happytohelp:'+conversation,[{by:bea,text:'Hello',at}]);desk.writes(copy,staff,'How can we help?');const own=desk.opens(bea,'My bank account','The number is 0000')
+  const copy=desk.copies(bea,'Chat','happytohelp:'+conversation,[{by:bea,text:'Hello',at}]);desk.writes(copy,staff,'How can we help?');desk.writes(copy,bea,'With my kettle');const own=desk.opens(bea,'My bank account','The number is 0000')
   const done=await f.upload(desk.file([copy,own]));assert.equal(done.job?.state,'completed',JSON.stringify(done))
   assert.deepEqual(done.plan.rejected.map(row=>`${row.kind}/${row.sourceId} ${row.reason}`),[`ticket/${own} native_contact_email_conflict`])
-  assert.deepEqual((await app.sql('SELECT content FROM messages WHERE project_id=? AND actor_role<>\'system\' ORDER BY revision',owner.projectId)).map(row=>row.content),['Hello','How can we help?'])
+  const said=async()=>(await app.sql('SELECT content FROM messages WHERE project_id=? AND actor_role<>\'system\' ORDER BY revision',owner.projectId)).map(row=>row.content),words=['Hello','How can we help?','With my kettle'];assert.deepEqual(await said(),words)
+  // The same tickets in a later file: the status of the copy is the one it had, and nothing comes twice.
+  const later=await f.upload(desk.file([own,copy]));assert.deepEqual([later.job?.state,later.plan.rejected],['completed',[]]);assert.deepEqual(await said(),words)
  }finally{await app.close()}
 }

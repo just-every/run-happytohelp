@@ -48,6 +48,17 @@ export async function providerRefusalJourney(){
   await app.configure({});await app.scheduled()
   for(const id of [first,second,replaced,unwanted,lost,never])assert.deepEqual(await delivery(id),{state:'sending',error:waiting})
   assert.deepEqual(await delivery(never+':copy'),{state:'uncertain',error:unknown})
+  // A scheduled reply waits like any other and says so. One that began to wait before an update, in the words of then, goes on.
+  const plan=async(who,body)=>{
+   const ticket=await write(who),head=await app.first('SELECT revision,last_message_id FROM conversations WHERE id=?',ticket),url='/api/management/projects/p/workflow-schedules'
+   const {id}=(await app.ok(url,{token,body:{kind:'reply',conversation_id:ticket,due_at:Date.now()+HOUR,timezone:'UTC',body,owner_id:'op',expected_revision:head.revision,expected_last_message_id:head.last_message_id}})).data
+   await app.sql('UPDATE workflow_schedules SET due_at=1 WHERE id=?',id)
+   return async()=>{const {state,reason}=(await app.ok(`${url}?conversation_id=${ticket}`,{token})).data.find(row=>row.id===id);return [state,reason]}
+  }
+  const planned=await plan('fay','Planned answer.'),older=await plan('gus','Answer planned before.'),waits=['sending','The email with this reply has not left yet. It will be sent again automatically']
+  await app.scheduled();await app.drainJobs()
+  assert.deepEqual([await planned(),await older()],[waits,waits])
+  await app.sql("UPDATE workflow_schedules SET reason='Mail delivery is waiting for sending authority to be restored' WHERE body='Answer planned before.'")
 
   // The provider still refuses: another try a minute later, then fewer.
   await later(MINUTE+1000);assert.equal(tries('First answer.').length,2)
@@ -62,6 +73,8 @@ export async function providerRefusalJourney(){
    assert.deepEqual(await delivery(id),{state:'sent',error:null},content)
    assert.equal(new Set(tries(content).map(entry=>entry.headers['idempotency-key'])).size,1,'every try is the same command')
   }
+  assert.deepEqual([await planned(),await older()],[['sent',null],['sent',null]])
+  for(const content of ['Planned answer.','Answer planned before.'])assert.equal([...taken.values()].filter(sent=>sent.includes(content)).length,1,content)
   const arrived=[...taken.values()].filter(content=>/First|Second/.test(content)).map(content=>JSON.parse(content).text.match(/First|Second/)[0])
   assert.deepEqual(arrived,['First','Second'],'answers arrive in the order they were written')
   assert.deepEqual([(await delivery(replaced)).state,(await delivery(unwanted)).state],['failed','failed'])

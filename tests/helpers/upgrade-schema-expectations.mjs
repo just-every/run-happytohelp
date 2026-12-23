@@ -184,6 +184,14 @@ END`;
 // Expected additions/replacements are explicit, independent of the migration
 // files under test. Let SQLite serialize ALTER/RENAME without ignoring schema.
 const tableChanges = [
+  {migration: '377_switch_on_verdicts.sql', table: 'switch_on_turns', sql: [
+    "verdict TEXT CHECK(verdict IN ('well','different','wrong'))",
+    "verdict_why TEXT NOT NULL DEFAULT ''",
+    'verdict_of INTEGER',
+    'money INTEGER NOT NULL DEFAULT 0 CHECK(money IN (0,1))',
+    'rewritten INTEGER NOT NULL DEFAULT 0 CHECK(rewritten IN (0,1))',
+    'left_out INTEGER NOT NULL DEFAULT 0 CHECK(left_out IN (0,1))',
+  ].map(column => `ALTER TABLE switch_on_turns ADD COLUMN ${column};`).join('\n')},
   {migration: '369_procedure_rollout_choices.sql', table: 'procedure_releases', sql: [
     'extended_limit INTEGER CHECK(extended_limit > 100)',
     "on_reopen TEXT NOT NULL DEFAULT 'continue' CHECK(on_reopen IN ('continue','stop'))",

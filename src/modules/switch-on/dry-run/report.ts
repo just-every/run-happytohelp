@@ -45,7 +45,8 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
  const same=count('same'),newer=count('new'),older=count('old'),open=count('unknown'),goes=fair.filter(item=>leaves(item,live)==='by_itself')
  const leaving=(how:Leaves)=>fair.filter(item=>leaves(item,live)===how).length
  const later=leaving('after_first_yes'),waits=leaving('waits'),handed=leaving('handed_over'),silent=leaving('no_reply')
- const timed=(fair.some(item=>item.ran_at!==null)?fair:goes).filter(item=>newSeconds(item)!==null&&oldSeconds(item)!==null)
+ const both=fair.filter(item=>item.ran_at!==null&&oldSeconds(item)!==null),waited=fair.flatMap(item=>oldSeconds(item)??[])
+ const written=fair.flatMap(item=>item.ran_at===null&&item.would==='reply'&&item.seconds!==null?[item.seconds]:[])
  const known=cases.filter(item=>item.old.state!=='unknown'&&!['repeated','already_here','outside_period'].includes(item.reason??''))
  const sideBySide=!!fair.length&&fair.every(item=>item.ran_at!==null)
  const measures:Measure[]=fair.length?[
@@ -58,10 +59,11 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
   {label:'Handed to a person, who has to answer or act',old:null,new:handed,better:null},
   {label:'No reply from your manager, and nobody asked',old:null,new:silent,better:null},
  ]:[]
- if(timed.length){
-  const before=median(timed.map(item=>oldSeconds(item)!)),after=median(timed.map(item=>newSeconds(item)!))
-  measures.push({label:`Typical time to the answer, ${plural(timed.length,'message')}`,old:duration(before),new:duration(after),better:before===after?'same':before<after?'old':'new'})
- }
+ // A wait is compared only where both really answered. The time a replayed answer took to write is no wait.
+ if(both.length){
+  const before=median(both.map(item=>oldSeconds(item)!)),after=median(both.map(item=>newSeconds(item)!))
+  measures.push({label:`Typical wait for the answer, ${plural(both.length,'message')}`,old:duration(before),new:duration(after),better:before===after?'same':before<after?'old':'new'})
+ }else if(waited.length)measures.push({label:`Typical wait for the answer, ${plural(waited.length,'message')}`,old:duration(median(waited)),new:null,better:null})
  // On the new side these are the manager's alone. A holding line beside a handover answers nothing.
  if(known.length)measures.push({label:`Answered in words, of ${known.length}: by your people then, by your manager alone here`,old:known.filter(item=>item.old.text!==null).length,new:known.filter(item=>item.reply&&(item.would==='reply'||item.ran_at!==null)).length,better:null})
 
@@ -74,7 +76,7 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
    permission[live.replies]??(mayGo.has(live.replies)?'':'Your policy does not let your manager send replies today, so no reply counts as going out by itself.'),
    live.mail?'':'Outbound email is off in HappyToHelp today, so none of these replies could really have been emailed.',
    'Your manager judged its own answers, and HappyToHelp cannot tell whether it had read the old answer first. Read the pairs yourself.',
-   sideBySide?'':'The new times are what your manager says it needed to write each reply. How long it takes to notice a message is not in them, and a reply that waits also takes as long as you do.',
+   sideBySide?'':`How long customers would have waited here cannot be shown.${written.length?` Your manager says it needed typically ${duration(median(written))} to write a reply, but not how soon it would have noticed the message.`:''} What waits for you or a person takes as long as they do.`,
    'What customers would have written back to a different answer cannot be shown, nor what your manager would have known on that day.',
   ]:[]),
  ].filter(Boolean)

@@ -104,6 +104,9 @@ export async function switchOnJourney(){
   assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better]).sort()],['replay',4,[['Is the synthetic lamp in stock?','old'],['Please ring me','unknown'],['Left alone','same'],[turn(answered).subject||'Where is my parcel?','same']].sort()],JSON.stringify(run))
   assert.deepEqual([run.examples[0].better,run.examples.find(item=>item.better==='unknown').old],['old','Done without writing: Rang the customer.'])
   assert.match(run.headline,/worse in 1, nobody can tell in 1/)
+  // The minute a reply took to write is never set against a customer's wait.
+  assert.deepEqual(run.measures.filter(item=>/wait for the answer/.test(item.label)).map(item=>[item.new,item.better]),[[null,null]],JSON.stringify(run.measures))
+  assert.ok(run.not_compared.some(line=>/How long customers would have waited here cannot be shown.*1 min to write/.test(line)),JSON.stringify(run.not_compared))
   // What is handed to a person is no answer, and the owner's permission today decides the rest.
   assert.deepEqual(run.measures.filter(item=>/yes|person|nobody asked/i.test(item.label)).map(item=>item.new),[2,1,1],JSON.stringify(run.measures))
   assert.match(run.headline,/answered 2 itself.* and handed 1 to a person\.$/)

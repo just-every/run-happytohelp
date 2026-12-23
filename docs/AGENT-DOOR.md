@@ -1061,7 +1061,8 @@ The answer has `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`,
 `not_compared` says why the others are left out. Examples where the old service
 did better come first. The reply permission in force when you call decides
 which replies would have gone out by themselves. A message you `hold` is handed
-to a person and never counts as answered, also with a line to the customer.
+to a person and never counts as answered, also with a line to the customer. The
+`seconds` a reply took to write are told as that, never as a customer's wait.
 `basis` is `side_by_side` only
 when both services really answered every message compared.
 

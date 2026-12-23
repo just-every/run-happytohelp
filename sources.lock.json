@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "78405b778f43589c18515d10ad8699effc80008c30145aa6862afe596565d99e",
+      "sha256": "499897177e3fdb547eab0230b6b532be3f31f37a3750920b247b5a5e968cf5a7",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -11269,7 +11269,7 @@
       "executable": false
     },
     "src/modules/switch-on/dry-run/report.ts": {
-      "sha256": "265af93c933b6ace9e41eabbef4db84917f39efd5c202ad95cf104dff493bd1c",
+      "sha256": "52146ca14ea4287889cc506884deaec20126e2386cbecb3f1af26bde526175a9",
       "executable": false
     },
     "src/modules/switch-on/dry-run/store.ts": {
@@ -18189,7 +18189,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "526914c95166f9000a5561035c844c53189b054040cca0c527bcee5fd9c3cd9a",
+      "sha256": "0b4d1acce4844990002b32da7c95202eb059134f46460b4d0315c26a58e2bc3c",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

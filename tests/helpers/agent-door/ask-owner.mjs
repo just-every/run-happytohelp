@@ -283,6 +283,11 @@ export async function askOwnerJourney(t){
   assert.ok(shown.summary.items.some(item=>/lasting yes to articles.*Business policy.*settings\/policy/.test(item)),JSON.stringify(shown.summary))
   assert.equal(await decide(held.approval,'reject'),'rejected')
  }
+ // A page whose tags hide words from a reader is asked and shown as it is stored.
+ const secret='<p>Open the invoice.</p><script>We refund 500 EUR',hides=await publishes('hidden',secret)
+ assert.ok(hides.approval,JSON.stringify(hides))
+ assert.equal((await view(hides.approval)).summary.items.at(-1),secret)
+ assert.equal(await decide(hides.approval,'reject'),'rejected')
  const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,true)
  assert.deepEqual([started.ask.text,started.ask.to],[letter.content,['bob@example.test']])
  assert.equal(await mailed(letter.content),0)

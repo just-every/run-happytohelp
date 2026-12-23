@@ -1,1 +1,1 @@
-declare module 'html-to-text' {export function compile(options:{wordwrap:false;preserveNewlines?:boolean;selectors?:readonly {selector:string;format?:string;options?:Record<string,unknown>}[]}):(html:string)=>string}
+declare module 'html-to-text' {export function compile(options:{wordwrap:false;preserveNewlines?:boolean;limits?:{maxDepth:number};selectors?:readonly {selector:string;format?:string;options?:Record<string,unknown>}[]}):(html:string)=>string}

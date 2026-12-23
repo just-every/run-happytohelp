@@ -199,7 +199,9 @@ separate act that can mail.
   ancestors. Publication preserves those collections and exposes the saved
   article through the help center. A draft written in HTML reaches the owner as
   plain text, on Today and on the approval page: paragraphs and list steps on
-  lines of their own, each link with its address, and comments or scripts named.
+  lines of their own, each link with its address. A draft that would lose a word
+  this way, such as one with a script or a tag without its end, is shown and read
+  for money exactly as it is stored.
   The call keeps the SHA-256 of the stored draft, and the yes publishes exactly that
   draft. Write articles in Markdown: the help center shows HTML tags to
   visitors as text, and the request says so.
@@ -359,7 +361,8 @@ class for the public, lets it run and has no limit:
 
 The request tells the owner so, with the address of the policy, and you get the rule in
 `how_to_allow_articles`. It frees articles only: no reply and no message you start. A rule with a
-limit frees no article, because a price or a refund rule is no single sum. A policy that was
+limit frees no article, because a price or a refund rule is no single sum, and a `money` rule for
+the public that asks or blocks, also one from a limit on, keeps every such article asked. A policy that was
 reviewed as a whole takes no added rule, and the request says that instead.
 
 **A rule for small sums.** The company's policy can let small sums go. Only a rule that names

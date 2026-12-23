@@ -9,7 +9,7 @@ export function periodText({from, to}) {
 
 export const reasons = {
     not_judged: 'Nobody has judged these two answers.',
-    not_answered: 'Nobody answered this customer, so there is nothing to compare.',
+    not_answered: 'Nobody answered this customer, and nobody has judged whether that was right.',
     unknown: 'HappyToHelp knows of no answer to this message.',
     no_words: 'It was answered, but nobody recorded the words.',
     own_answer: 'Only HappyToHelp answered this message.',
@@ -17,5 +17,5 @@ export const reasons = {
     already_here: 'This ticket is already in HappyToHelp, so its messages count from there.',
     outside_period: 'This message lies outside the period.',
 };
-export const judgements = {new: 'Your manager’s answer is better', old: 'What was really sent is better', same: 'As good as each other'};
+export const judgements = {new: 'Your manager’s answer is better', old: 'What was really sent is better', same: 'As good as each other', unknown: 'Nobody can tell which is better'};
 export const wouldLeave = {by_itself: 'Would have gone out by itself', waits: 'Would have waited for you', no_reply: 'Would have sent no reply'};

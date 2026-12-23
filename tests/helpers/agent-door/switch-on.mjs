@@ -98,14 +98,18 @@ export async function switchOnJourney(){
   const dryRun='happytohelp.switch_on.dry_run',date=at=>new Date(at).toISOString().slice(0,10),period={from:date(Date.now()-day),to:date(Date.now()+2*day)}
   const old={id:'c-1',conversation:'9001',at:new Date().toISOString(),customer:'Is the synthetic lamp in stock?',old:{text:'Yes, three are left.'},would:'reply',reply:'We will look into it.',better:'old',note:'The old answer settled it.'}
   const kept=await stored(),reached=app.requests.length
-  const run=await record(dryRun,{...period,verdicts:[{message_id:answered.message_id,better:'same',seconds:60}],events:[old,{...old,id:'c-2',conversation:'9002',old:null}]})
-  assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better])],['replay',2,[['Is the synthetic lamp in stock?','old'],[turn(answered).subject||'Where is my parcel?','same']]],JSON.stringify(run))
+  const run=await record(dryRun,{...period,verdicts:[{message_id:answered.message_id,better:'same',seconds:60}],events:[old,{...old,id:'c-2',conversation:'9002',old:null,better:undefined},
+   // Leaving a message alone, a phone call and "nobody can tell" are judgements like any other.
+   {...old,id:'c-3',conversation:'9003',title:'Left alone',old:null,would:'none',reply:undefined,better:'same'},{...old,id:'c-4',conversation:'9004',title:'Please ring me',old:{did:'Rang the customer.'},would:'hold',better:'unknown'}]})
+  assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better]).sort()],['replay',4,[['Is the synthetic lamp in stock?','old'],['Please ring me','unknown'],['Left alone','same'],[turn(answered).subject||'Where is my parcel?','same']].sort()],JSON.stringify(run))
+  assert.deepEqual([run.examples[0].better,run.examples.find(item=>item.better==='unknown').old],['old','Done without writing: Rang the customer.'])
+  assert.match(run.headline,/worse in 1, nobody can tell in 1/)
   const {h2h_agent_operations:operations,...untouched}=await stored(),{h2h_agent_operations:earlier,...same}=kept
   assert.deepEqual(untouched,same,'a dry run changes no ticket, customer, draft, queue, notification, outbox or report row')
   assert.equal(operations.length,earlier.length+1)
   assert.equal(app.requests.length,reached)
   const runPath=`${base}/runs/${new URL(run.url).searchParams.get('run')}`,pairs=await native(runPath)
-  assert.deepEqual(pairs.cases.map(item=>item.reason).sort(),[null,null,'not_answered','unknown'].sort())
+  assert.deepEqual(pairs.cases.map(item=>item.reason).sort(),[null,null,null,null,'not_answered','unknown'].sort())
   assert.equal((await app.request(runPath,{token:burst.token})).status,403)
 
   // Customers, other workspaces, narrower grants and Pause stay out.

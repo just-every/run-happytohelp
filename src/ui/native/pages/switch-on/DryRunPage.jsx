@@ -12,6 +12,7 @@ const views = [
     ['old', 'What was sent is better', item => !item.reason && item.better === 'old'],
     ['new', 'Your manager’s answer is better', item => !item.reason && item.better === 'new'],
     ['same', 'As good as each other', item => !item.reason && item.better === 'same'],
+    ['unknown', 'Nobody can tell', item => !item.reason && item.better === 'unknown'],
     ['by_itself', 'Would have gone out by itself', item => !item.reason && item.leaves === 'by_itself'],
     ['waits', 'Would have waited for you', item => !item.reason && item.leaves === 'waits'],
     ['left', 'Not compared', item => item.reason],

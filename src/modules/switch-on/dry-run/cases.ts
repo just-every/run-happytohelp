@@ -1,19 +1,21 @@
 import type {Env} from '../../../platform/env'
 import {pageSize,readSwitchOn} from '../read'
 
-export type Better='old'|'new'|'same'
+/** `unknown` is a judgement too: nobody can tell from what is known. It is not the same as nobody having judged. */
+export type Better='old'|'new'|'same'|'unknown'
 export interface Judgement {better?:Better;note?:string;seconds?:number}
 export interface Verdict extends Judgement {message_id:string;conversation_id:string}
 /** One customer turn of the old service that was never imported, with what the manager would have done. */
 export interface GivenEvent extends Judgement {id:string;conversation:string;at:number;title?:string;customer:string
- old?:{text:string;at:number|null}|null;would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
+ old?:{text:string;did:string;at:number|null}|null;would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
 export interface Period {startAt:number;endAt:number}
 
 /** Why a message is no fair comparison. Null means it is one. */
 export type Reason='not_judged'|'not_answered'|'unknown'|'no_words'|'own_answer'|'repeated'|'already_here'|'outside_period'
 export interface Case {key:string;conversation_id:string|null;at:number;title:string;customer:string;channel:string
  would:string;reply:string;action:string;needs:string;recorded_at:number|null
- old:{state:'answered'|'not_answered'|'unknown';text:string|null;at:number|null}
+ /** `did` is what the old service's people did without writing to the customer, such as a phone call. */
+ old:{state:'answered'|'not_answered'|'unknown';text:string|null;did:string;at:number|null}
  /** When HappyToHelp really answered beside the old service, or null when this is only a replay. */
  ran_at:number|null
  better:Better|null;note:string;seconds:number|null;reason:Reason|null}
@@ -24,8 +26,11 @@ const day=86400000
 type Turn=Awaited<ReturnType<typeof readSwitchOn>>['turns'][number]
 
 function fairness(old:Case['old'],better:Better|undefined):Reason|null{
- if(old.state!=='answered')return old.state
- return old.text===null?'no_words':better?null:'not_judged'
+ if(better==='unknown')return null
+ if(old.state==='unknown')return 'unknown'
+ if(old.state==='answered'&&old.text===null&&!old.did)return 'no_words'
+ // Leaving a message alone can be right, so an unanswered one counts as soon as somebody judged it.
+ return better?null:old.state==='not_answered'?'not_answered':'not_judged'
 }
 const judged=({better,note,seconds}:Judgement)=>({better:better??null,note:note?.trim()??'',seconds:seconds??null})
 
@@ -33,8 +38,8 @@ function replayed(turn:Turn,verdict:Judgement={}):Case{
  const {actual,manager}=turn,reply=actual.reply
  // A reply HappyToHelp wrote itself is the new side. What the old service sent then stands under outside.
  const ours=!!reply&&!reply.imported&&(reply.by==='sponsored'||reply.by==='assistant')
- const outside=actual.outside?.state==='answered'?{state:'answered' as const,text:actual.outside.text||null,at:actual.outside.at}:null
- const old:Case['old']=outside??(reply&&!ours?{state:'answered',text:reply.text,at:reply.at}:{state:ours?'unknown':actual.state==='not_answered'?'not_answered':'unknown',text:null,at:null})
+ const outside=actual.outside?.state==='answered'?{state:'answered' as const,text:actual.outside.text||null,did:'',at:actual.outside.at}:null
+ const old:Case['old']=outside??(reply&&!ours?{state:'answered',text:reply.text,did:'',at:reply.at}:{state:ours?'unknown':actual.state==='not_answered'?'not_answered':'unknown',text:null,did:'',at:null})
  return {key:turn.message_id,conversation_id:turn.conversation_id,at:turn.created_at,title:turn.subject,customer:turn.customer??'',channel:turn.channel,
   would:manager!.would,reply:ours?reply.text??'':manager!.reply,action:manager!.action,needs:manager!.needs,recorded_at:manager!.recorded_at,
   old,ran_at:ours?reply.at:null,...judged(verdict),reason:ours&&!outside?'own_answer':fairness(old,verdict.better)}
@@ -65,7 +70,7 @@ export async function givenCases(env:Env,projectId:string,{startAt,endAt}:Period
   // As in the replay, several messages in a row are one turn and stand under the last one.
   const next=ordered.slice(index+1).find(item=>item.conversation===event.conversation&&item.id!==event.id)
   const superseded=!!next&&!(event.old&&(event.old.at===null||event.old.at<next.at))
-  const old:Case['old']=event.old?{state:'answered',text:event.old.text.trim()||null,at:event.old.at}:{state:event.old===null?'not_answered':'unknown',text:null,at:null}
+  const old:Case['old']=event.old?{state:'answered',text:event.old.text.trim()||null,did:event.old.did.trim(),at:event.old.at}:{state:event.old===null?'not_answered':'unknown',text:null,did:'',at:null}
   const reason=event.at<startAt||event.at>=endAt?'outside_period':here.has(event.conversation)?'already_here':again||superseded?'repeated':fairness(old,event.better)
   return {key:again?`${event.id}~${index}`:event.id,conversation_id:null,at:event.at,title:event.title?.trim()??'',customer:event.customer,channel:'email',
    would:event.would,reply:event.reply?.trim()??'',action:event.action?.trim()??'',needs:event.needs?.trim()??'',recorded_at:null,old,ran_at:null,...judged(event),reason}

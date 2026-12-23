@@ -36,13 +36,14 @@ const permission:Record<string,string>={
 export function report(cases:readonly Case[],notRecorded:number,about:{from:string;to:string;timezone:string;now:number;live:Live}):Report{
  const {live}=about,fair=cases.filter(item=>!item.reason),messages=cases.length+notRecorded
  const count=(better:Better)=>fair.filter(item=>item.better===better).length
- const same=count('same'),newer=count('new'),older=count('old'),goes=fair.filter(item=>leaves(item,live)==='by_itself'),waits=fair.filter(item=>leaves(item,live)==='waits')
+ const same=count('same'),newer=count('new'),older=count('old'),open=count('unknown'),goes=fair.filter(item=>leaves(item,live)==='by_itself'),waits=fair.filter(item=>leaves(item,live)==='waits')
  const timed=(fair.some(item=>item.ran_at!==null)?fair:goes).filter(item=>newSeconds(item)!==null&&oldSeconds(item)!==null)
  const known=cases.filter(item=>item.old.state!=='unknown'&&!['repeated','already_here','outside_period'].includes(item.reason??''))
  const sideBySide=!!fair.length&&fair.every(item=>item.ran_at!==null)
  const measures:Measure[]=fair.length?[
   {label:'Had the better answer',old:older,new:newer,better:older===newer?'same':older>newer?'old':'new'},
   {label:'Answers as good as each other',old:same,new:same,better:'same'},
+  ...(open?[{label:'Nobody can tell which is better',old:open,new:open,better:null}]:[]),
   {label:'Would go out without waiting for you',old:null,new:goes.length,better:null},
   {label:'Would wait for you',old:null,new:waits.length,better:null},
   {label:'Would get no reply',old:null,new:fair.length-goes.length-waits.length,better:null},
@@ -68,7 +69,7 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
  ].filter(Boolean)
  const headline=!messages?'There were no customer messages in this period, so there is nothing to compare.'
   :!fair.length?`None of the ${plural(messages,'customer message')} could be compared fairly.`
-  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: your manager’s answer was as good in ${same}, better in ${newer} and worse in ${older}, and ${goes.length} would have gone out without waiting for you.`
+  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: your manager’s answer was as good in ${same}, better in ${newer} and worse in ${older}${open?`, nobody can tell in ${open}`:''}, and${goes.length} would have gone out without waiting for you.`
  return {basis:sideBySide?'side_by_side':'replay',period:{from:about.from,to:about.to},timezone:about.timezone,ran_at:new Date(about.now).toISOString(),
   cases:fair.length,looked_through:messages,headline,measures,not_compared,live}
 }
@@ -83,8 +84,8 @@ export function newWords({would,reply,action,needs}:Pick<Case,'would'|'reply'|'a
 /** Up to 12 pairs. The ones where the old service did better come first and take at least half when there are that many. */
 export function examples(cases:readonly Case[],url:(item:Case)=>string){
  const of=(better:Better)=>cases.filter(item=>!item.reason&&item.better===better)
- const worst=of('old'),rest=[...of('new').slice(0,3),...of('same').slice(0,3)],shown=worst.slice(0,12-rest.length)
- const more=[...of('new').slice(3),...of('same').slice(3)].slice(0,12-shown.length-rest.length)
+ const worst=of('old'),rest=[...of('unknown').slice(0,2),...of('new').slice(0,2),...of('same').slice(0,2)],shown=worst.slice(0,12-rest.length)
+ const more=[...of('unknown').slice(2),...of('new').slice(2),...of('same').slice(2)].slice(0,12-shown.length-rest.length)
  return [...shown,...rest,...more].map(item=>({at:new Date(item.at).toISOString(),title:clip(item.title||item.customer.trim().replace(/\s+/g,' ')||'Customer message',120),
-  old:item.old.text&&clip(item.old.text,1000),new:clip(newWords(item),1000),better:item.better,...(item.note?{note:clip(item.note,500)}:{}),url:url(item)}))
+  old:clip([item.old.did&&`Done without writing: ${item.old.did}`,item.old.text].filter(Boolean).join('\n\n'),1000)||null,new:clip(newWords(item),1000),better:item.better,...(item.note?{note:clip(item.note,500)}:{}),url:url(item)}))
 }

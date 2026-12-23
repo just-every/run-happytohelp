@@ -5725,9 +5725,10 @@
                   "enum": [
                     "old",
                     "new",
-                    "same"
+                    "same",
+                    "unknown"
                   ],
-                  "description": "Your honest judgement of the two answers for this customer. old: what was really sent was better. new: yours is better. same: as good as each other. Leave it out when you cannot tell."
+                  "description": "Your honest judgement of the two for this customer. old: what really happened was better. new: yours is better. same: as good as each other. unknown: nobody can tell from what is known; say in note what would settle it. Judge a message nobody answered too: leaving it alone may have been right. Leave it out only when you have not judged it."
                 },
                 "note": {
                   "type": "string",
@@ -5793,7 +5794,12 @@
                     "text": {
                       "type": "string",
                       "maxLength": 10000,
-                      "description": "The words that were sent."
+                      "description": "The words that were sent to the customer. Leave it out when nothing was written to them."
+                    },
+                    "did": {
+                      "type": "string",
+                      "maxLength": 2000,
+                      "description": "What was done without writing to the customer, such as a phone call or a change in another program."
                     },
                     "at": {
                       "type": "string",
@@ -5801,14 +5807,11 @@
                       "examples": [
                         "2026-03-08T09:30:00+01:00"
                       ],
-                      "description": "When they were sent, with the UTC offset."
+                      "description": "When, with the UTC offset."
                     }
                   },
-                  "required": [
-                    "text"
-                  ],
                   "additionalProperties": false,
-                  "description": "What the old service really sent. null: nobody answered. Leave it out when you do not know."
+                  "description": "What the old service’s people really did: text, did or both. null: nobody answered or did anything. Leave it out when you do not know."
                 },
                 "would": {
                   "enum": [
@@ -5837,9 +5840,10 @@
                   "enum": [
                     "old",
                     "new",
-                    "same"
+                    "same",
+                    "unknown"
                   ],
-                  "description": "Your honest judgement of the two answers for this customer. old: what was really sent was better. new: yours is better. same: as good as each other. Leave it out when you cannot tell."
+                  "description": "Your honest judgement of the two for this customer. old: what really happened was better. new: yours is better. same: as good as each other. unknown: nobody can tell from what is known; say in note what would settle it. Judge a message nobody answered too: leaving it alone may have been right. Leave it out only when you have not judged it."
                 },
                 "note": {
                   "type": "string",
@@ -5909,7 +5913,7 @@
           },
           "measures": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 12,
             "items": {
               "type": "object",
               "properties": {
@@ -5975,7 +5979,7 @@
                     "old",
                     "new",
                     "same",
-                    null
+                    "unknown"
                   ]
                 },
                 "note": {

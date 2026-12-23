@@ -1043,13 +1043,16 @@ the workspace's reports. A sponsor limited to some brands is refused.
 - For messages already here, for example after an import, record your side with
   steps 2 and 3 above, before you read the old answer. Then compare the two and
   pass your judgement of each under `verdicts`: `message_id`, `better` (`old`,
-  `new` or `same`), and if you have them a `note` and the `seconds` you
-  measured while writing the answer.
+  `new`, `same`, or `unknown` when nobody can tell), and if you have them a
+  `note` and the `seconds` you measured while writing the answer.
 - Messages that are not here go under `events`. Each has the old service's own
-  `id` and `conversation`, `at`, what the `customer` wrote, what was sent as
-  `old` (`null` when nobody answered, left out when you do not know), and your
-  side in the words of `propose`, with the same judgement fields. No ticket or
-  customer is created. An event whose ticket was imported is not counted twice.
+  `id` and `conversation`, `at`, what the `customer` wrote, what happened as
+  `old`, and your side in the words of `propose`, with the same judgement
+  fields. `old` has the `text` that was sent, or what its people `did` without
+  writing, such as a phone call in a private note. It is `null` when nobody
+  answered and left out when you do not know. Judge a message nobody answered
+  too: leaving it alone may have been right. No ticket or customer is created.
+  An event whose ticket was imported is not counted twice.
 
 One run takes at most 366 days, 500 recorded messages and 500 events.
 

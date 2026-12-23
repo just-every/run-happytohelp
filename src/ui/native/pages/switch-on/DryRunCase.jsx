@@ -19,9 +19,10 @@ export default function DryRunCase({projectId, item}) {
         </div>
         <div className="switch-on-sides">
             <section><h3>The customer wrote</h3><Words text={item.customer}/></section>
-            <section><h3>What was really sent</h3>
-                {old.state === 'answered' ? <>{item.old_seconds !== null && <p className="switch-on-state">Answered after {duration(item.old_seconds)}</p>}
-                    {old.text ? <Words text={old.text} quoted/> : <p className="switch-on-note">The words are not recorded.</p>}</>
+            <section><h3>What really happened</h3>
+                {old.state === 'answered' ? <>{item.old_seconds !== null && <p className="switch-on-state">{old.text ? 'Answered' : 'Done'} after {duration(item.old_seconds)}</p>}
+                    {old.did && <p>{old.did}</p>}
+                    {old.text ? <Words text={old.text} quoted/> : !old.did && <p className="switch-on-note">The words are not recorded.</p>}</>
                     : <p className="switch-on-state">{old.state === 'not_answered' ? 'Nobody answered' : 'We don’t know'}</p>}
             </section>
             <section><h3>{item.ran_at === null ? 'HappyToHelp would have' : 'HappyToHelp also sent'}</h3>

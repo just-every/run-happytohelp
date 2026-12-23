@@ -1080,17 +1080,37 @@ of them too, give them as `events` as well; they are not counted twice.
 A message the old service answered and HappyToHelp would show to nobody counts
 as `old`, whatever you judged of the words.
 
+Judge in two calls. First give every message without `better`, and read
+`messages`, `measures` and `not_compared`. Then judge each one and call again
+with the same events. `better` is about the two services as a whole for that
+customer and the people who help them, not about the words alone:
+
+- The same people would work in HappyToHelp. A message you `hold` reaches them
+  as it did before, so it is not worse for that, when they also know the answer.
+- `old`: the customer or the people would be worse off here. A message gets
+  lost, something is closed that still waits, or a mail leaves that is untrue
+  or not wanted.
+- `new`: something that went wrong then, or cost work, would not have happened
+  here.
+- `same`: neither. A receipt or a solved notice alone changes nothing, unless
+  the customer asked for no mail or the notice is untrue.
+- `unknown`: it hangs on what nobody can know, such as whether a reminder would
+  have brought the customer's answer, or a warning the team's, sooner.
+
+Write in `note` what decided it. Tell the owner first where the old service did
+better, then what nobody can tell, and only then the rest.
+
 One run takes at most 366 days, 500 recorded messages and 500 events.
 
 The answer has `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`,
-`examples`, `messages`, `not_compared` and `url`. `cases` counts only fair comparisons, and
-`not_compared` says why the others are left out. Examples where the old service
-did better come first. The reply permission in force when you call decides
-which replies would have gone out by themselves. A message you `hold` is handed
-to a person and never counts as answered, also with a line to the customer. The
-`seconds` a reply took to write are told as that, never as a customer's wait.
-`basis` is `side_by_side` only
-when both services really answered every message compared.
+`examples`, `messages`, `not_compared` and `url`. `cases` counts only fair
+comparisons, and `not_compared` says why the others are left out. Examples
+where the old service did better come first. The reply permission in force when
+you call decides which replies would have gone out by themselves. A message you
+`hold` is handed to a person and never counts as answered, also with a line to
+the customer. The `seconds` a reply took to write are told as that, never as a
+customer's wait. `basis` is `side_by_side` only when both services really
+answered every message compared.
 
 `url` opens the comparison for the owner under **Reports → Before you switch
 on**, with every pair. HappyToHelp does not judge the answers itself and cannot

@@ -5728,7 +5728,7 @@
                     "same",
                     "unknown"
                   ],
-                  "description": "Your honest judgement of the two for this customer. old: what really happened was better. new: yours is better. same: as good as each other. unknown: nobody can tell from what is known; say in note what would settle it. Judge a message nobody answered too: leaving it alone may have been right. Leave it out only when you have not judged it."
+                  "description": "Your honest judgement of the two services as a whole for this customer and the people who help them, not of the words alone: where the message goes, which mails leave by themselves, and the answer. Under HappyToHelp the same people answer with the same knowledge, so a message you hand to them is not worse for that, and better words of yours alone are no better service. old: what really happened was better. new: HappyToHelp would have been better. same: no difference that matters to them. unknown: it hangs on something nobody can know, such as whether a warning or a reminder would have brought an answer sooner; say in note what. Judge a message nobody answered too: leaving it alone may have been right. Leave it out only when you have not judged it."
                 },
                 "note": {
                   "type": "string",
@@ -5843,7 +5843,7 @@
                     "same",
                     "unknown"
                   ],
-                  "description": "Your honest judgement of the two for this customer. old: what really happened was better. new: yours is better. same: as good as each other. unknown: nobody can tell from what is known; say in note what would settle it. Judge a message nobody answered too: leaving it alone may have been right. Leave it out only when you have not judged it."
+                  "description": "Your honest judgement of the two services as a whole for this customer and the people who help them, not of the words alone: where the message goes, which mails leave by themselves, and the answer. Under HappyToHelp the same people answer with the same knowledge, so a message you hand to them is not worse for that, and better words of yours alone are no better service. old: what really happened was better. new: HappyToHelp would have been better. same: no difference that matters to them. unknown: it hangs on something nobody can know, such as whether a warning or a reminder would have brought an answer sooner; say in note what. Judge a message nobody answered too: leaving it alone may have been right. Leave it out only when you have not judged it."
                 },
                 "note": {
                   "type": "string",

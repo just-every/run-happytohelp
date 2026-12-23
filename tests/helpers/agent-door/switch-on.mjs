@@ -110,7 +110,7 @@ export async function switchOnJourney(){
   assert.ok(run.not_compared.some(line=>/How long customers would have waited here cannot be shown.*1 min to write/.test(line)),JSON.stringify(run.not_compared))
   // What is handed to a person is no answer, and the owner's permission today decides the rest.
   assert.deepEqual(run.measures.filter(item=>/yes|person|nobody asked/i.test(item.label)).map(item=>item.new),[3,1,1],JSON.stringify(run.measures))
-  assert.match(run.headline,/answered 3 itself.* and handed 1 to a person\.$/)
+  assert.match(run.headline,/^Of \d+ customer messages, 5 could be compared fairly: HappyToHelp was worse in 1.*answered 3 itself.* and handed 1 to a person\.$/)
   const {h2h_agent_operations:operations,...untouched}=await stored(),{h2h_agent_operations:earlier,...same}=kept
   assert.deepEqual(untouched,same,'a dry run changes no ticket, customer, draft, queue, notification, outbox or report row')
   assert.equal(operations.length,earlier.length+1)

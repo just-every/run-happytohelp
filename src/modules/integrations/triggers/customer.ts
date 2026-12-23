@@ -63,6 +63,9 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  if(!proof.results.length)return stop()
  const {recipients,state:audience}=notificationRecipients(contacts.results,undefined,undefined,contact=>customerNoticeAddress(contact,ticket.channel==='widget'?ticket.contact_id:undefined))
  if(!recipients.length)return {state:audience}
+ // A ticket that came in through a connected mailbox takes the customer's answer there, as teammates' replies do.
+ const connected=ticket.mailbox_id?await env.DB.prepare("SELECT address FROM mailbox_connections WHERE id=? AND project_id=? AND status='connected'").bind(ticket.mailbox_id,event.projectId).first<{address:string}>():null
+ const receivedAt=connected?.address||settings?.inbound_address
  const context=await notificationTemplateContext(env,ticket,{expectedReplyTime:event.expectedReplyTime??trigger.expected_reply_time,actorId:event.actorId,customer:true})
  let inputs:EmailInput[]
  try{
@@ -72,7 +75,7 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
    if(expected.text!==text||expected.subject!==subject||recipients.length!==expected.recipients.length||
     recipients.some((person,index)=>person.id!==expected.recipients[index].id||person.email!==expected.recipients[index].email))return {state:'cancelled'}
   }
-  inputs=await Promise.all(recipients.map(async(recipient,index)=>({[publicationMail]:publication?{...publication,contactId:recipient.id,destination:'notice'}:undefined,[legacyWorkflowNotice]:event[legacyWorkflowNotice],...(event.delegated?{[delegatedNoticeMail]:event.delegated}:{}),projectId:event.projectId,to:recipient.email,subject,text,headers:loopSuppressionHeaders({}),replyTo:settings?.inbound_address?await recipientReplyAddress(env,settings.inbound_address,event.projectId,ticket.id,recipient.email):undefined,idempotencyKey:index===0?id:`${id}:contact:${recipient.id}`})))
+  inputs=await Promise.all(recipients.map(async(recipient,index)=>({[publicationMail]:publication?{...publication,contactId:recipient.id,destination:'notice'}:undefined,[legacyWorkflowNotice]:event[legacyWorkflowNotice],...(event.delegated?{[delegatedNoticeMail]:event.delegated}:{}),projectId:event.projectId,to:recipient.email,subject,text,headers:loopSuppressionHeaders({}),replyTo:receivedAt?await recipientReplyAddress(env,receivedAt,event.projectId,ticket.id,recipient.email):undefined,idempotencyKey:index===0?id:`${id}:contact:${recipient.id}`})))
  }catch(error){
   const message=error instanceof Error?error.message:'Invalid notification template'
   await env.DB.prepare("INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,state,outcome_json,created_at) VALUES(?,?,?,?,'template_error',?,?)").bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({error:message}),Date.now()).run()

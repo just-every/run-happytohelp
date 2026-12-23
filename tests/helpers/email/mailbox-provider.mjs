@@ -117,5 +117,6 @@ export async function mailboxProviderJourney(){
   assert.ok(authorization.length>0)
   await app.drainJobs();await app.scheduled();await app.drainJobs()
   assert.deepEqual(receipts.flatMap(body=>body.to),['second.customer@example.com'],'mail that was in the Inbox before live mail is not acknowledged')
+  assert.match(String([receipts[0].reply_to].flat()[0]),new RegExp('^'+addresses.gmail.replace('@','\\+r\\.\\w+@')+'$'),'an answer to an automatic message comes back to the mailbox the customer wrote to')
  }finally{await app.close()}
 }

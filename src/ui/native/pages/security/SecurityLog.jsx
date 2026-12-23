@@ -22,6 +22,7 @@ const LABELS={
  'contact.do_not_write_set':'Person marked: asked not to be written to','contact.do_not_write_removed':'Mark taken back: person can be written to','contact.newsletter_opt_out_set':'Newsletter wish noted from another tool','contact.opt_out_noted':'Wish from another tool noted beside a mark',
  'contact.erased':'Customer erased','audit.exported':'Security log exported','reports.exported':'Report exported','conversation.transcript_sent':'Transcript emailed','project.deleted':'Workspace deleted',
  'widget.address_allowed':'Website address allowed','widget.address_removed':'Website address removed','widget.primary_address_changed':'Main website address changed',
+ 'agent.money_asked':'Manager asked to look at the money once more','agent.money_said':'What your manager said about money',
  'availability.presence_changed':'Away when nobody is online changed',
  'import.started':'Import started','import.apply':'Import applied','import.resume':'Import resumed','import.undo':'Import undone','import.discard':'Import review discarded',
  'conversation.assigned':'Conversation assigned','conversation.unassigned':'Conversation unassigned','conversation.resolved':'Conversation resolved','conversation.reopened':'Conversation reopened',
@@ -42,7 +43,10 @@ const describe=row=>{
  const [resource,method]=row.action.split('.');
  return RESOURCES[resource]?`${RESOURCES[resource]} ${{post:'created',patch:'updated',put:'saved',delete:'removed'}[method]||human(method)}`:'Workspace activity recorded';
 };
-const explain=row=>{const detail=row.detail||{};return [row.action.startsWith('widget.') && detail.address,REASONS[detail.reason],typeof detail.removed==='number'&&`${detail.removed} removed, ${detail.keptUnderHold??0} kept under hold`].filter(Boolean).join(' · ')};
+const MONEY={none:'it decides nothing about money',decides:'it gives, promises, refuses or changes money',nothing:'nothing yet'};
+/** What the manager said about a message or an article, both answers where it was asked twice, and who let it go. */
+const money=({said,first,rule,approved})=>[MONEY[first]&&`Asked twice. First answer: ${MONEY[first]}`,MONEY[said]&&`${MONEY[first]?'Second':'Its'} answer: ${MONEY[said]}`,rule&&`Your policy rule ${rule} let it go`,approved&&'A person said yes to it'].filter(Boolean).join('. ');
+const explain=row=>{const detail=row.detail||{};return [row.action.startsWith('agent.money_') && money(detail),row.action.startsWith('widget.') && detail.address,REASONS[detail.reason],typeof detail.removed==='number'&&`${detail.removed} removed, ${detail.keptUnderHold??0} kept under hold`].filter(Boolean).join(' · ')};
 
 
 /** Settings → Security log: the workspace's append-only record, its export, retention and legal holds. */

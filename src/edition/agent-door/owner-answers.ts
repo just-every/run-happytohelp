@@ -21,7 +21,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_scheduled'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'|'withdrawn'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held by HappyToHelp because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -90,9 +90,9 @@ const next:Readonly<Record<Answer,(asked:Asked)=>string>>={
   if(code==='reply_already_sent')return said+'Nothing more is needed.'
   // A refusal that names its own way on, such as a person who asked not to be written to.
   if(typeof fields?.next==='string')return `${said}${fields.next} Do not ask him the same again.`
-  return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out. HappyToHelp asks him about it again when its words are about money.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
+  return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out. When its words decide about money, say so in money: he is asked about it again.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
  },
- no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. HappyToHelp asks him about that one too when it refuses money in so many words. Set ask_owner again only for something different.',
+ no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. An answer that refuses money decides about money, so say that in money and he is asked about that one too. Set ask_owner again only for something different.',
  no_answer:()=>'He did not answer, and the request has run out or its words can no longer be sent. Nothing was sent. If it still matters, read the ticket as it is now and ask again with a reply that fits it and a new idempotency_key.',
  withdrawn:()=>withdrawnNext,
 }

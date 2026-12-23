@@ -7,7 +7,7 @@ import {plain} from './text'
 const recent=30
 /** What was last said on this ticket. The customer still asks for money when they did so after the last reply that spoke of giving it:
  * "let me check" settles nothing. */
-async function ticketWords(env:Env,projectId:string,conversationId:string):Promise<TicketWords>{
+export async function ticketWords(env:Env,projectId:string,conversationId:string):Promise<TicketWords>{
  const {results}=await env.DB.prepare(`SELECT content,actor_role FROM messages WHERE project_id=? AND conversation_id=? AND erased_at IS NULL AND content IS NOT NULL ORDER BY revision DESC LIMIT ${recent}`)
   .bind(projectId,conversationId).all<{content:string;actor_role:string}>()
  const settled=results.findIndex(row=>row.actor_role!=='contact'&&speaksOfGiving(row.content)),open=settled<0?results:results.slice(0,settled)

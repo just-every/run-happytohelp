@@ -1,24 +1,32 @@
 import type {Env} from '../../platform/env'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
-import {moneyIn} from '../../modules/conversations/money/ticket'
+import {shownMoney} from '../../modules/conversations/money/shown'
 import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
-import {asksOwner} from './ask-owner'
+import {addsPerson,asksOwner} from './ask-owner'
+import {firstAnswer,lookAgain,type Judged} from './money-look'
 import {invalidArgument} from './refusals'
 import {ruleForSmallSums} from './money-rule'
 
-const says='decides: these words give, promise, refuse or change money, or name a price that is not published, also when they only say "Yes, that is done" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they repeat a price from a published help article or say that a payment arrived'
-export const moneyInput={money:{type:'string',enum:['none','decides'],description:`What these words do about money. Needed whenever they go out without the owner reading them first, so set it on every call. ${says}.`}} as const
+const says='decides: these words give, promise, refuse or change money, also when they only say "Yes, that is done" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived'
+export const moneyInput={money:{type:'string',enum:['none','decides'],description:`What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. ${says}. A sum that no published help article names asks the owner whatever you say. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer.`}} as const
 
-/** The tool's own decision about money, made once, as the call first arrives. What it adds is saved with the call: a hold as
- * `ask_owner`, so that it waits and is answered like a reply the manager marked, or the owner's own rule that lets it go. The manager
- * can send neither: a mark of its own is text. Words that show money are held whatever the manager says they do. */
+/** Whose answer decides about money, settled once as the call first arrives and saved with it. The manager says what its words do. A sum
+ * the company has published nowhere goes by the company's own policy instead: a hold stands as `ask_owner` and waits like a reply the
+ * manager marked, and the owner's rule for small sums as `money_rule`. The manager can send neither: a mark of its own is text. Words
+ * that only look like money hold nothing. They make the tool ask the manager once more. */
 export async function decideMoney(env:Env,tool:string,args:Record<string,unknown>,ctx:ToolContext,projectId:string,words:string|null):Promise<Record<string,unknown>>{
- if(asksOwner(tool,args)||words===null)return args
- const {reading}=await moneyIn(env,projectId,tool===REPLY_TOOL?String(args.id):null,words)
- if(!reading.gives)return args.money==='decides'?{...args,ask_owner:{why:'your manager says that it gives, promises, refuses or changes money'}}:args
+ if(words===null)return args
+ const ticket=tool===REPLY_TOOL?String(args.id):null
+ const judged:Judged={projectId,tool,target:ticket===null?null:{type:'conversation',id:ticket},words:ticket===null?[words,args.people??null]:[words]}
+ if(asksOwner(tool,args))return {...args,...await firstAnswer(env,ctx,judged)}
+ const {reading,sum}=await shownMoney(env,projectId,ticket,words)
  // What waits for later is not counted yet, so his rule for small sums cannot weigh it.
- const rule=tool===REPLY_TOOL&&reading.counted&&args.send_at===undefined?await ruleForSmallSums(env,ctx,projectId,String(args.id),reading.amounts):null
- return rule?{...args,money_rule:rule}:{...args,ask_owner:{why:reading.why}}
+ const rule=ticket!==null&&reading.gives&&reading.counted&&args.send_at===undefined?await ruleForSmallSums(env,ctx,projectId,ticket,reading.amounts):null
+ if(rule)return {...args,money_rule:rule}
+ if(args.money==='decides')return {...args,...await firstAnswer(env,ctx,judged),ask_owner:{why:sum??'your manager says that it gives, promises, refuses or changes money'}}
+ if(sum)return {...args,ask_owner:{why:sum}}
+ // The owner reads every first message to a new person before it goes.
+ return reading.gives&&!addsPerson(tool,args)?{...args,...await lookAgain(env,ctx,judged,args,reading)}:args
 }
 /** Words can promise money in a way no list knows. So a message that no person reads first goes out only when its manager has said
  * that it does nothing about money. */

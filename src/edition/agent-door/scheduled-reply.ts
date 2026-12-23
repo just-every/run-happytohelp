@@ -62,6 +62,8 @@ export interface ScheduledPlan {
  conversation:{id:string;contact_id:string;mailbox_id:string|null;channel:string;subject:string}
  at:{revision:number;last_message_id:string|null};sendAt:number;content:string
  readers:ReplyReader[];recipientDigest:string;recipientIds:string[];subjectDigest:string;tells:string[]
+ /** The record of what the manager said about money, written only if the reply is really scheduled. */
+ money(guard:{sql:string;params:unknown[]}):D1PreparedStatement[]
 }
 export async function scheduleReply(env:Env,actor:Actor,authority:NativeAgentAuthority,plan:ScheduledPlan){
  const {conversation,at,readers}=plan,{sql,params,ctx,operationId}=authority[nativeAgentAuthority]
@@ -70,13 +72,14 @@ export async function scheduleReply(env:Env,actor:Actor,authority:NativeAgentAut
  if(ticket.revision!==at.revision||ticket.last_message_id!==at.last_message_id)throw new ToolRefusal('revision_conflict')
  if(ticket.status_category==='solved')throw new ToolRefusal('ticket_solved',undefined,{reason:'send_at: the ticket is solved, and a solved ticket holds no reply for later. Send the reply now, which opens the ticket again, or set another status first'})
  const audience=replyReadersGuard(readers),access:ScheduledAccess={origin:ctx.origin,consent:ctx.consent,clientId:ctx.clientId,scopes:ctx.scopes,grant:ctx.grant,operationId:ctx.operationId,standing:ctx.standing?.standing??null}
+ const scheduled={sql:'EXISTS(SELECT 1 FROM workflow_schedules WHERE id=?)',params:[operationId]}
  const statements=await scheduleStatements(env,actor,ticket,{kind:'reply',due_at:plan.sendAt,timezone:await zoneOf(env,actor.projectId),body:plan.content,owner_id:actor.id,dependency_id:null},{id:operationId,now:workflowNow(env),
   guard:{sql:`${sql} AND EXISTS(SELECT 1 FROM conversations held WHERE held.id=? AND held.contact_id=? AND coalesce(held.requester_id,held.contact_id)=held.contact_id AND held.mailbox_id IS ? AND held.channel=? AND held.subject IS ?)
    AND ${audience.sql} AND NOT EXISTS(SELECT 1 FROM workflow_schedules other WHERE other.conversation_id=? AND other.kind='reply' AND other.state IN ('pending','sending'))`,
    params:[...params,conversation.id,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,...replyReadersParams(conversation.id,actor.projectId),audience.value,conversation.id]},
-  receipt:[agentOperation(env,authority,SCHEDULED_REPLY,conversation.id,{sql:'EXISTS(SELECT 1 FROM workflow_schedules WHERE id=?)',params:[operationId]},
+  receipt:[agentOperation(env,authority,SCHEDULED_REPLY,conversation.id,scheduled,
    {notification_recipient_digest:plan.recipientDigest,notification_recipient_ids:plan.recipientIds,notification_subject_digest:plan.subjectDigest,
-    readers:audience.value,mailbox_id:conversation.mailbox_id??'',tells:plan.tells,access:JSON.stringify(access)})]})
+    readers:audience.value,mailbox_id:conversation.mailbox_id??'',tells:plan.tells,access:JSON.stringify(access)}),...plan.money(scheduled)]})
  const assertions=authorityAssertions(env,authority),results=await env.DB.batch(assertions.concat(statements))
  if(!results[assertions.length].meta.changes)throw new ToolRefusal('revision_conflict')
  return scheduledView(operationId,conversation.id,plan.sendAt,'Nothing has been sent yet. It goes out by itself at that time. Do not send it again. Read the ticket afterwards: ticket.scheduled_replies says whether it was sent and, if not, why.')

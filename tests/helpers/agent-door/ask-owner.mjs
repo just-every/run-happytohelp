@@ -34,11 +34,14 @@ export async function shop(t){
  const mailed=async text=>{await settle();return app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body)).filter(item=>item.text?.includes(text)).length}
  const write=async name=>(await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
   body:{from:name+'@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Order of '+name,text:'Can you help me with my order?'}})).conversationId
- const args=async(id,content,ask_owner)=>{
+ const args=async(id,content,ask_owner,money='none')=>{
   const {ticket}=(await call(read,{id})).content
-  return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID(),...(ask_owner&&{ask_owner})}
+  return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money,idempotency_key:randomUUID(),...(ask_owner&&{ask_owner})}
  }
- return {f,app,owner,context,call,person,view,answer,decide,mailed,write,args,...businessToday(app,context)}
+ /** What the owner can read afterwards: each question and each answer about money, oldest first. */
+ const moneyLog=async()=>(await app.db.prepare("SELECT action,outcome,target_id,detail_json FROM audit_events WHERE action LIKE 'agent.money_%' ORDER BY rowid").all()).results
+  .map(({detail_json,...row})=>({...row,...JSON.parse(detail_json)}))
+ return {moneyLog,f,app,owner,context,call,person,view,answer,decide,mailed,write,args,...businessToday(app,context)}
 }
 
 /** The owner's Business reads one request with its own signed pull, as each look at his Today does. */
@@ -61,7 +64,7 @@ export function businessToday(app,context){
 
 /** A reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else. */
 export async function askOwnerJourney(t){
- const {f,app,owner,call,person,view,answer,decide,mailed,write,args,today,shows}=await shop(t)
+ const {f,app,owner,call,person,view,answer,decide,mailed,write,args,today,shows,moneyLog}=await shop(t)
  // Any held call says once how the owner hears of it, and asks him once: the same call read again passes on the same request.
  // A write is known again by its key, a read by the state its answer gave.
  const repeat=(name,value,held)=>call(name,value,undefined,undefined,value.idempotency_key?undefined:held.state)
@@ -133,7 +136,7 @@ export async function askOwnerJourney(t){
  assert.deepEqual([first.ask.text,first.ask.subject,first.ask.to[0]],[plainFirst.content,'Order of bob','bob@example.test'])
  const ordinary=await view(first.approval)
  assert.equal(ordinary.yes,'standing')
- assert.match(ordinary.standing.words,/still asks you about each reply that gives, refuses or changes money/)
+ assert.match(ordinary.standing.words,/still asked about each reply that your manager says gives, promises, refuses or changes money, and about each sum/)
  // It ends on a day he sees before he says yes, and may change.
  const {until,until_choices:days}=ordinary.standing,askPage=(await person('/agents/approvals/'+first.approval)).data
  assert.ok(days.length>1&&days.every(day=>day>new Date().toISOString().slice(0,10)&&askPage.includes(`<option value="${day}"${day===until?' selected':''}>`)),askPage)
@@ -146,9 +149,9 @@ export async function askOwnerJourney(t){
  assert.deepEqual([grant.until,grant.ended],[days[0],false])
  assert.equal(await permission(),'allowed')
 
- // Under the lasting yes a refund still waits for its own yes, whether the manager marks it or not. Both send once.
+ // Under the lasting yes an unpublished sum still waits for its own yes, whatever the manager says and whether it marks it or not. Both send once.
  const cat=await write('cat'),plain=await args(cat,'We refund 34 pounds today.'),stopped=await call(reply,plain)
- assert.match(stopped.words.covers,/^HappyToHelp holds this reply for the owner because it speaks of “refund”/)
+ assert.match(stopped.words.covers,/^HappyToHelp holds this reply for the owner because it names 34 GBP, which is not in your published help articles/)
  assert.equal((await call(reply,plain)).approval,stopped.approval)
  assert.equal((await call(reply,{...plain,idempotency_key:randomUUID()})).error.code,'already_asked')
  assert.ok((await shows(stopped.request,'pending')).lines[0].startsWith('HappyToHelp holds this reply'))
@@ -161,6 +164,31 @@ export async function askOwnerJourney(t){
  assert.equal(await mailed(plain.content),1)
  const free=await call(reply,await args(await write('cas'),'Your parcel left the depot.'))
  assert.equal(free.receipt.standing_approval,grant.id)
+
+ // A word for money holds nothing. It makes the tool ask the manager once more, with the sentence, and its second answer decides.
+ const ela=await write('ela'),button=await args(ela,'You can do that yourself. Open the payment and press Refund.'),doubted=await call(reply,button)
+ assert.deepEqual([doubted.error.code,doubted.error.sentence,doubted.approval],['money_look_again','Open the payment and press Refund.',undefined])
+ assert.match(doubted.error.reason,/^Nothing was sent.*“Open the payment and press Refund\.”.*speaks of “refund”, and you said none/)
+ assert.match(doubted.error.next,/same words and a new idempotency_key.*none.*decides/)
+ assert.equal((await call(reply,button)).error.code,'money_look_again','the same call gets the same question')
+ assert.equal(await mailed(button.content),0)
+ const again={...button,idempotency_key:randomUUID()},{money:_unsaid,...silent}=again
+ assert.deepEqual([(await call(reply,silent)).error.code,(await call(reply,{...silent,idempotency_key:randomUUID()})).error.arguments[0].argument],['invalid_arguments','money'])
+ const second=await call(reply,{...again,idempotency_key:randomUUID()})
+ assert.equal(second.receipt?.standing_approval,grant.id,JSON.stringify(second))
+ assert.equal(await mailed(button.content),1)
+ // Other words are another question. When the manager now says that they decide, the owner is asked and reads both answers.
+ const promise=await args(ela,'We refund the whole month to your card.')
+ assert.equal((await call(reply,promise)).error.code,'money_look_again')
+ const told=await call(reply,{...promise,money:'decides',idempotency_key:randomUUID()})
+ assert.match(told.words.covers,/because your manager says that it gives, promises, refuses or changes money\./)
+ assert.ok((await shows(told.request,'pending')).lines.some(line=>/look at the money once more. First it said that it decides nothing about money, then that it gives/.test(line)))
+ assert.equal(await decide(told.approval),'executed')
+ // The security log keeps the questions and the answers, so that he sees afterwards why a reply went out.
+ assert.deepEqual((await moneyLog()).filter(row=>row.target_id===ela).map(({action,outcome,said,first,approved})=>[action,outcome,said,first,approved]),
+  [['agent.money_asked','refused','none',undefined,undefined],['agent.money_said','succeeded','none','none',false],
+   ['agent.money_asked','refused','none',undefined,undefined],['agent.money_said','succeeded','decides','none',true]])
+
  const dan=await write('dan'),marked=await args(dan,'We refund 35 pounds today.',reason),held=await call(reply,marked)
  assert.ok(held.approval,JSON.stringify(held))
  assert.equal((await call(reply,marked)).approval,held.approval,'a repeat asks nothing new')
@@ -328,11 +356,13 @@ export async function askOwnerJourney(t){
   assert.equal(await mailed(words),1)
   assert.deepEqual(await standing(),[])
  }
- // Neither can a rule for customer messages let money through on a message the manager starts.
+ // Neither can a rule for customer messages let a message go that the manager starts and says gives money.
  await own({do:'autonomous',max_per_day:20,seed:'happytohelp'})
  const opening={people:['gus-0@example.test'],subject:'Your order',money:'none',idempotency_key:randomUUID()}
  assert.ok((await call(start,{...opening,content:'Your parcel left today.'})).content?.started.length)
- const credit=await call(start,{...opening,idempotency_key:randomUUID(),content:'You get a voucher from us.'})
+ const voucher={...opening,content:'You get a voucher from us.'}
+ assert.equal((await call(start,{...voucher,idempotency_key:randomUUID()})).error.sentence,voucher.content)
+ const credit=await call(start,{...voucher,money:'decides',idempotency_key:randomUUID()})
  assert.match(credit.words.covers,/holds this message/)
  assert.equal((await shows(credit.request,'pending')).text,'You get a voucher from us.')
  assert.equal(await decide(credit.approval),'executed')
@@ -343,8 +373,18 @@ export async function askOwnerJourney(t){
  await f.advanceRevision(small)
  const oda=await write('oda'),part=await call(reply,await args(oda,'We refund £12 today.'))
  assert.ok(part.content?.message.id,JSON.stringify(part))
- for(const words of ['We refund another £12 today.','You get 10% off your next order.','We refund £5 and next month is free.','We cannot refund £5.','We refund 5 euros today.'])
+ assert.deepEqual((await moneyLog()).filter(row=>row.target_id===oda).map(({said,rule,approved})=>[said,rule,approved]),[['none','small-money',false]])
+ for(const words of ['We refund another £12 today.','We refund £5 and next month is free.','We cannot refund £5.','We refund 5 euros today.'])
   assert.ok((await call(reply,await args(oda,words))).approval,words)
+ assert.ok((await call(reply,await args(oda,'You get 10% off your next order.','','decides'))).approval)
+ // A sum that the customer wrote is only repeated, so the manager's second answer lets it go, unless the sentence gives it.
+ const ian=await write('ian')
+ await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+  body:{from:'ian@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Re: Order',text:'My order shows £48.50. What is in it?',conversationId:ian}})
+ const listed=await args(ian,'Your order of £48.50 holds two books.')
+ assert.match((await call(reply,listed)).error.reason,/names 48\.5 GBP/)
+ assert.ok((await call(reply,{...listed,idempotency_key:randomUUID()})).content?.message.id)
+ assert.match((await call(reply,await args(ian,'We refund the £48.50.'))).words.covers,/names 48\.5 GBP/)
  // A rule with a limit frees no article about money, for a price is no single sum. His rule for the public does, and frees no reply.
  const prices=rule=>{const policy=autonomousPolicy();policy.rules.push({id:'article-prices',class:'money',do:'autonomous',counterparty:'public',...rule});return f.advanceRevision(policy)}
  await prices({max:{amount:1000,currency:'EUR'}})
@@ -356,14 +396,14 @@ export async function askOwnerJourney(t){
  assert.equal(await decide(priced.approval),'executed')
  const freed=await publishes('duo-price','The Duo plan costs €17 a month.')
  assert.equal(freed.content?.article.status,'published',JSON.stringify(freed))
- assert.match((await call(reply,await args(oda,'We refund €12 today.'))).words.covers,/holds this reply/)
+ assert.match((await call(reply,await args(oda,'We refund €12 today.','','decides'))).words.covers,/holds this reply/)
  for(const row of await standing())await person('/agents/api/standing/'+row.id+'/take-back',{})
  // A currency without a sum is no money while the reply only says where to press. Beside a number, or given to the customer, it is.
  await own({do:'autonomous'})
  const press=await call(reply,await args(oda,'Yes, a client in Canada can be billed in Canadian dollars. Press the currency and pick CAD.'))
  assert.ok(press.content?.message.id,JSON.stringify(press))
- for(const words of ['That is thirty dollars.','We will send you the dollars tomorrow.'])
-  assert.match((await call(reply,await args(oda,words))).words.covers,/because it names a currency\./)
+ assert.match((await call(reply,await args(oda,'That is thirty dollars.'))).words.covers,/because it names a sum in words/)
+ assert.match((await call(reply,await args(oda,'We will send you the dollars tomorrow.'))).error.reason,/because it names a currency, and you said none/)
  // His policy may ask him each time. One that blocks replies ends the request.
  await own({do:'approval',approver:['role:owner'],wait:'P1D'})
  const each=await call(reply,await args(await write('ivy'),'We refund 39 pounds today.',reason))
@@ -514,9 +554,10 @@ export async function keptAnswerJourney(t){
  const {money:_said,...unclear}=await args(pat,'It will be with you on Monday.'),{error:unsaid}=await call(reply,unclear)
  assert.deepEqual([unsaid.code,unsaid.arguments[0].argument],['invalid_arguments','money'])
  assert.ok((await call(reply,{...unclear,money:'decides',idempotency_key:randomUUID()})).approval)
- assert.ok((await call(reply,await args(pat,'Yes, that is done.'))).approval,'a yes to somebody who asked for money')
+ const agreed=await call(reply,await args(pat,'Yes, that is done.'))
+ assert.match(agreed.error.reason,/“Yes, that is done\.”.*it answers a customer who asked for money/)
  assert.ok((await call(reply,await args(pat,'Which order is it?'))).content.message.id)
- assert.match((await call(reply,await args(pat,'We refund it today.'))).words.covers,/holds this reply/)
+ assert.match((await call(reply,await args(pat,'We refund it today.','','decides'))).words.covers,/holds this reply/)
 
  // His no takes no searching: the queue names the ticket, also after 'I have asked' took it out of the rows. A yes that was
  // sent is not named. It is found on the ticket and by the same call too, also after the customer wrote again.

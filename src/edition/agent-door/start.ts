@@ -15,6 +15,7 @@ import {START_TOOL} from '../../platform/agent-message-tools'
 import {askOwnerItems,requireOwnerYes,requireYesToPerson} from './ask-owner'
 import {START_ONCE} from './customer-kinds'
 import {moneyInput,requireMoneySaid} from './money-hold'
+import {moneySaid,twiceItems} from './money-look'
 import type {ExternalAction} from './external-tools'
 import {tellStatements} from '../../modules/customers/facts/write'
 import {tellsInput} from './facts-shape'
@@ -89,7 +90,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
     counterparty:person?'new':'known',measure:recipients.length,content:[subject,content,...(person?[person.name,person.known_from]:[])],
     summary:{...(recipients.length===1?{target:{id:first.id,name:first.name}}:{}),
      recipients:recipients.map(person=>person.email),
-     items:[...askOwnerItems(START_TOOL,args),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
+     items:[...askOwnerItems(START_TOOL,args),...twiceItems(args),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
       ...(person?[first.added?`${first.name} <${first.email}> has never written here. Your yes adds this person and sends this one message. It allows no other`
        :`Your manager asked for ${person.name.trim()} as a new person. Somebody with this address is already here, so nobody is added`,
        `How the company knows this person, in your manager’s words: ${person.known_from.trim()}`]:[]),
@@ -112,7 +113,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    for(const person of state.recipients){
     // The call's own receipt may already be used, so nobody after an unknown first message is tried.
     if(unconfirmed&&!started.length){skipped.push(skip(person.person,'not_sent',person.id));continue}
-    const first=!started.length,start=()=>startOne(actor,person,String(args.content),authority,state,first)
+    const first=!started.length,start=()=>startOne(actor,person,args,authority,state,first)
     try{
      // A lost answer is asked for once more. The same identities find what was committed. A refusal
      // of the second try says nothing about the first, so the outcome stays unknown.
@@ -133,8 +134,8 @@ export function startAction(env:Env):ExternalAction<Preparation>{
 
  /** The path a teammate's New ticket takes: reserve the ticket, then admit its first message. Both
   * identities come from this call, so repeating it finds the same ticket and message. */
- async function startOne(actor:Actor,person:Recipient,content:string,shared:NativeAgentAuthority,{subject,mailbox,told}:Preparation,first:boolean):Promise<{started:Started;job:Job|null}>{
-  const capability=shared[nativeAgentAuthority],{ctx}=capability
+ async function startOne(actor:Actor,person:Recipient,args:Record<string,unknown>,shared:NativeAgentAuthority,{subject,mailbox,told}:Preparation,first:boolean):Promise<{started:Started;job:Job|null}>{
+  const capability=shared[nativeAgentAuthority],{ctx}=capability,content=String(args.content)
   // The first receipt carries the call's own operation. operations.read finds the others from it.
   const operationId=first?capability.operationId:crypto.randomUUID()
   const authority:NativeAgentAuthority={[nativeAgentAuthority]:{...capability,operationId}}
@@ -152,7 +153,9 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
    [messageCommit]:messageId=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',conversationId,
     {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
-    {message_id:messageId,notification_recipient_digest:digest,notification_recipient_ids:[person.id],notification_subject_digest:subjectDigest}),...tellStatements(env,actor.projectId,told.filter(fact=>fact.customer===person.id),messageId)]})
+    {message_id:messageId,notification_recipient_digest:digest,notification_recipient_ids:[person.id],notification_subject_digest:subjectDigest}),...tellStatements(env,actor.projectId,told.filter(fact=>fact.customer===person.id),messageId),
+    // One call says it once, for everyone it writes to.
+    ...(first?moneySaid(env,ctx,args,{projectId:actor.projectId,tool:START_TOOL,target:{type:'conversation',id:conversationId}},{sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]}):[])]})
   if(!result.accepted)throw new ToolRefusal(result.reason??'admission_denied')
   const id=String(result.message.id)
   const outbox=await env.DB.prepare('SELECT id FROM conversation_outbox WHERE project_id=? AND conversation_id=? AND message_id=? AND delivered_at IS NULL').bind(actor.projectId,conversationId,id).first<{id:number}>()

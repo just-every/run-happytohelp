@@ -16,6 +16,7 @@ import type {ExternalAction} from './external-tools'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {askOwnerInput,askOwnerItems,markToAsk,requireOwnerYes} from './ask-owner'
 import {moneyInput,requireMoneySaid} from './money-hold'
+import {moneySaid,twiceItems} from './money-look'
 import {askedBefore,stillWaits,type TicketState} from './owner-answers'
 import {markedNote} from './do-not-write'
 import {tellStatements} from '../../modules/customers/facts/write'
@@ -138,7 +139,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[...askOwnerItems(REPLY_TOOL,args),...await sendTimeItems(env,actor.projectId,sendAt),fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
+     items:[...askOwnerItems(REPLY_TOOL,args),...twiceItems(args),...await sendTimeItems(env,actor.projectId,sendAt),fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
       ...followUp?['Opens a new follow-up ticket. The closed ticket stays closed.']:[],...audience,...(marked?[markedNote]:[]),
       ...(typed.results.length?['The requester’s address was typed into that tool and has not been confirmed. It may belong to somebody else.']:[]),
       ...told.map(fact=>fact.words),
@@ -157,7 +158,8 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    requireMoneySaid(args,ctx)
    const at=shown??written(args)
    // A yes that came after the time sends the words now.
-   if(sendAt!==null&&sendAt>workflowNow(env))return {scheduled:{...await scheduleReply(env,actor,authority,{conversation,at,sendAt,content:String(args.content),readers,recipientDigest,recipientIds,subjectDigest,tells:(args.tells??[]) as string[]}),...(marked?{do_not_write:markedNote}:{})}}
+   if(sendAt!==null&&sendAt>workflowNow(env))return {scheduled:{...await scheduleReply(env,actor,authority,{conversation,at,sendAt,content:String(args.content),readers,recipientDigest,recipientIds,subjectDigest,tells:(args.tells??[]) as string[],
+    money:guard=>moneySaid(env,ctx,args,{projectId:actor.projectId,tool:REPLY_TOOL,target:{type:'conversation',id:conversation.id}},guard)}),...(marked?{do_not_write:markedNote}:{})}}
    const audience=replyReadersGuard(readers,followUp)
    const result=await sendConversationMessage(env,actor,conversation,{
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:at.revision,
@@ -169,7 +171,8 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
     [messageCommit]:(messageId,ticketId)=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',ticketId,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
-     {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest}),...tellStatements(env,actor.projectId,told,messageId)],
+     {message_id:messageId,notification_recipient_digest:recipientDigest,notification_recipient_ids:recipientIds,notification_subject_digest:subjectDigest}),...tellStatements(env,actor.projectId,told,messageId),
+     ...moneySaid(env,ctx,args,{projectId:actor.projectId,tool:REPLY_TOOL,target:{type:'conversation',id:ticketId}},{sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]})],
    })
    if(!result.accepted)throw new ToolRefusal(result.reason==='conversation_changed'?'revision_conflict':result.reason??'admission_denied')
    const {id,revision,conversation_id}=result.message

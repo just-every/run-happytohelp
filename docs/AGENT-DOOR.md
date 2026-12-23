@@ -241,7 +241,7 @@ first. A limit or a review in an `external` rule decides instead of the first as
 A rule for all classes (`*`), or no rule, keeps the first ask, also when it has a limit or asks
 for a review. After the yes, that limit still counts and each later send still gets
 that review. An approval rule, a block, Stop, a reply marked `ask_owner` and a message about
-money decide as before.
+money that you judged `decides` or that names a new sum decide as before.
 
 **Plain replies without a tap for each.** The owner's one yes to the first reply already
 does this, for replies only. A rule in Business policy does it without even that yes:
@@ -285,7 +285,7 @@ instead](#replies-that-need-the-owners-own-yes).
 The owner does not hear by himself that a call waits. Whenever he alone can answer it, the
 answer to the held call carries `business_request`, in
 `_meta["com.runeditrun/business-request"]` and in the text. That goes for a reply marked
-`ask_owner`, every message or article that HappyToHelp holds because of money, the first
+`ask_owner`, every message or article held because of money, the first
 reply, the first article, every conversation the agent starts, the first ticket change that
 sends a workflow notice, the first Zendesk pull, and every call or resource read that a rule
 of the company's own policy holds.
@@ -308,28 +308,37 @@ to answer, when the agent works for somebody else, or under policy catalogue 2.
 
 ### Money needs the owner's own yes
 
-HappyToHelp itself holds each reply and each message you start that gives,
-promises, refuses or changes money, or that names a price which is not in a published help
-article. It also holds each help article that states something about money, as
-[the next part](#help-articles-that-state-something-about-money) says. It waits for the owner's own yes to those words, also while a lasting yes is in
-force and under a policy that lets customer messages go. You are told why in one sentence. The
-request behaves as one you marked with `ask_owner`, as the next section says.
+You judge each reply and each message you start, and say in `money` what its words do:
 
-It decides in two ways:
+- `decides`: they give, promise, refuse or change money, also when they only say "Yes, that is
+  done" to somebody who asked for money. They wait for the owner's own yes to those words, also
+  while a lasting yes is in force and under a policy that lets customer messages go. The
+  request behaves as one you marked with `ask_owner`, as the next section says.
+- `none`: they do none of that, also when they explain where the refund button is. They go
+  wherever the company's policy lets ordinary replies go.
 
-1. It reads the words, in English, German, French, Spanish, Italian, Dutch, Portuguese,
-   Swedish, Danish, Norwegian, Polish and Finnish. In other languages it knows only the
-   plainest words. A plain yes, no or "it is done" to a customer who asked for money is held
-   too. Text you quote from the customer does not count, and neither does a payment that has
-   arrived, a price in a published article or the address of a link. A currency without a sum
-   counts beside a number in words ("thirty dollars") and where you or the company give it
-   ("we send you the dollars"). "Press the currency and pick CAD" goes out.
-2. You say it. Words can promise money in ways no list knows, such as
-   "Skip March, we start again in April", so a message that nobody reads
-   before it goes out needs `money`. Say `decides` when it does any of the above: the owner
-   is then asked. Say `none` when it does not. Without it nothing is sent and the call is
-   refused with `invalid_arguments`; send it again with `money` and a new `idempotency_key`.
-   Words that show money are held whatever `money` says.
+A message that nobody reads before it goes out needs `money`. Without it nothing is sent and the
+call is refused with `invalid_arguments`. Help articles have [their own
+part](#help-articles-that-state-something-about-money).
+
+**A sum that is new asks the owner whatever you say.** That is a sum, or a sum in words such as
+"thirty dollars", that no published help article names. A sum in a sentence that says a payment
+arrived is not new. Neither is one that the customer wrote on this ticket or that a recorded
+payment of theirs shows, unless the customer waits for an answer about money or the sentence gives something.
+
+**When HappyToHelp asks you once more.** It knows the plain words for money in English, German,
+French, Spanish, Italian, Dutch, Portuguese, Swedish, Danish, Norwegian, Polish and Finnish, and a
+few in other languages. They hold nothing by themselves. When one of them stands in a message you
+called `none`, or you say yes, no or "it is done" to a customer who asked for money, the call is
+refused with `money_look_again`. Nothing is sent, and the answer quotes the sentence. Read it
+again and make the same call with the same words, a new `idempotency_key` and `none` or
+`decides` in `money`. That second answer decides. It counts for these exact words on this ticket,
+so you are asked about them once. Changed words can be asked about again. The same
+`idempotency_key` returns the same question.
+
+**What the owner sees afterwards.** The security log in Settings has an entry for each message
+that went out with what you said about it, and one for each time you were asked, so both answers
+stand there. A request that waits for him names both as well.
 
 #### Help articles that state something about money
 
@@ -390,7 +399,7 @@ writes, schedules or sends from a draft is that person's own yes.
 The owner's yes to an ordinary reply is not a yes to give something away. Set
 `ask_owner` on a `happytohelp.conversations.reply` that goes outside what the company has
 already promised, such as a longer guarantee, a date nobody confirmed or an exception to its
-terms. On a reply about money it is optional, and your reason helps the owner to decide.
+terms. On a reply with `money` set to `decides` it is optional, and your reason helps the owner to decide.
 
 Give the reason in one short sentence of up to 300 characters, for example
 `"ask_owner":"Refunds 34 pounds. The return window ended last week."` The owner reads
@@ -473,7 +482,7 @@ you asked and the reply answers something they wrote, a yes still sends it, and 
 says that too. `ticket_since` holds the same words as `first` and `note`.
 
 Leave the mark out for every other reply: information, status or an answer from published
-terms. HappyToHelp decides by itself only about money. Anything else that goes beyond what
+terms. HappyToHelp itself holds only a new sum. Anything else that goes beyond what
 the company has promised is held only when you mark it, so if you are not sure, set the mark.
 
 - A first request waits 30 days on this installation’s `/agents` page, which
@@ -745,7 +754,7 @@ yes for replies does not cover it.
 
 **One exception:** if the company's policy has a limit or a review of its own for
 `external` work, that rule decides instead. Under a limit, a call inside it sends
-to these people without asking anyone, unless the message is about money. A company that wants to see every first
+to these people without asking anyone, unless it decides about money. A company that wants to see every first
 message sets a review for `external`, or does not give this grant.
 
 A signed `/2` policy must list the surface

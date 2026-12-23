@@ -16,7 +16,7 @@ import {installationTrust} from './trust'
 
 /** What a yes covers, told to the agent that asks. The owner reads `CUSTOMER_KINDS` on the approval itself. */
 const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}>>={
- [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers that are not about money: they are sent without asking, until the end date the owner chooses or until he takes the yes back.',
+ [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers that decide nothing about money: they are sent without asking, until the end date the owner chooses or until he takes the yes back.',
   does_not_cover:markToAsk+' Conversations you start, help articles and workflow notices to customers each ask separately. A limit, a review or an ask in the company\'s policy still applies.'},
  [ARTICLE]:{covers:'This yes publishes this exact draft and also covers later help articles, until the owner takes it back.',
   does_not_cover:'An article that states something about money, such as a price or a refund, still asks each time, unless the company\'s policy has a rule for it. Replies to customers, conversations you start and workflow notices each ask separately.'},
@@ -28,7 +28,7 @@ const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}
   does_not_cover:'Replies to customers have a yes of their own. Uploading and applying your own files follows the company\'s policy.'},
 }
 /** `rules`: the policy's own rules that ask. None ask where only the first reply waits. */
-const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): ${rules.length?'change the rule '+rules.join(', '):'add a rule for the class external'} so that messages to known customers run without asking. No rule can name replies alone: this can also free conversations you start, help articles and workflow notices. A reply about money, or marked with ask_owner, always waits.`
+const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): ${rules.length?'change the rule '+rules.join(', '):'add a rule for the class external'} so that messages to known customers run without asking. No rule can name replies alone: this can also free conversations you start, help articles and workflow notices. A reply that decides about money, or is marked with ask_owner, always waits.`
 
 /** What to pass on so that the owner's Business shows a held call on his Today, or null when he alone cannot answer it. */
 export async function todayRequest(env:Env,options:AgentDoorOptions,approvalId:string){
@@ -56,7 +56,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
   does_not_cover:'It allows no other article. An article that states nothing about money needs only the owner\'s lasting yes to articles, given once on the first of them.',how_to_allow_articles:allowArticles(await articleRuleAt(env,origin)),tell_owner,after_approval:after}
  if(why&&saved.tool!==REPLY_TOOL)return {covers:holdSentence(saved.tool,why)+' This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner,after_approval:after}
  if(asksOwner(saved.tool,saved.args))return {covers:why?holdSentence(saved.tool,why)+' This yes sends this one reply.':'This yes sends this one reply, which you marked with ask_owner.',
-  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the money, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
+  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the sum, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
  const {rt}=runtime(env,origin),howTo=async(rules:string[])=>({how_to_allow_replies:allowReplies(rules,setupUrl(rt,await policyState(rt)))})
  // A reviewed /2 policy is followed only as it was reviewed, so no rule can be added to it.
  if(first)return {...first,tell_owner,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.'),

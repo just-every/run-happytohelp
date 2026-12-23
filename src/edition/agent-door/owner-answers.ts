@@ -16,8 +16,8 @@ import {whyNotSent as whyNotScheduled} from './scheduled-read'
 
 /** Where a ticket stands: what a reply was written to, or what the owner was shown. */
 export interface TicketState {revision:number;last_message_id:string|null}
-/** `scheduled`: what became of the words, where his yes put them on the ticket for later. */
-interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|null}
+/** `scheduled`: what became of the words, where his yes put them on the ticket for later. `mails`: the states of their mail. */
+interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|null;mails?:string|null}
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_scheduled'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'|'withdrawn'
 
@@ -31,7 +31,8 @@ export async function mayRead(env:Env,ctx:Reader,saved:SavedApproval){
 /** The marked replies of one ticket that this caller may read, newest first. An erased one names nobody and is left out. */
 async function markedReplies(env:Env,ctx:Reader,ticketId:string){
  const rows=(await env.DB.prepare(`SELECT ask.*,(SELECT at FROM agent_door_audit WHERE id=json_extract(ask.saved,'$.decision_id')) asked_at,
-  (SELECT json_object('state',state,'reason',reason) FROM workflow_schedules WHERE id=json_extract(ask.result,'$.result.scheduled.id')) scheduled FROM agent_door_approvals ask
+  (SELECT json_object('state',state,'reason',reason) FROM workflow_schedules WHERE id=json_extract(ask.result,'$.result.scheduled.id')) scheduled,
+  (SELECT group_concat(state) FROM email_deliveries WHERE id>='message:'||json_extract(ask.result,'$.result.message.id')||':notification' AND id<'message:'||json_extract(ask.result,'$.result.message.id')||':notification;') mails FROM agent_door_approvals ask
   WHERE json_extract(ask.saved,'$.tool')=? AND json_extract(ask.saved,'$.args.id')=? AND json_type(ask.saved,'$.args.ask_owner') IS NOT NULL
   AND json_extract(ask.saved,'$.tombstone') IS NULL ORDER BY ask.rowid DESC`).bind(REPLY_TOOL,ticketId).all<Marked>()).results
   .map(row=>({row,saved:JSON.parse(row.saved) as SavedApproval,marks:JSON.parse(row.approvals) as ApprovalMark[],result:row.result?JSON.parse(row.result) as CallResult:null}))
@@ -76,11 +77,14 @@ const stopped:Readonly<Record<string,string>>={
 }
 /** Why a reply he said yes to was not sent. */
 const whyNotSent=({row,result,why}:Pick<Asked,'row'|'result'|'why'>)=>row.scheduled?whyNotScheduled(JSON.parse(row.scheduled).reason):why??String(result?.fields?.detail??stopped[result?.code??'']??'the send was stopped').replace(/\.$/,'')
+/** What became of the mail with an approved reply: a refused one waits to be sent again, or ends without leaving. */
+const leaves=({row:{mails}}:Pick<Asked,'row'>)=>mails?.includes('sending')?'waits':mails?.split(',').every(state=>state==='failed')?'never':'left'
+const becameOf=(asked:Asked)=>({left:'He said yes and the reply was sent.',waits:'He said yes and the reply is in the ticket. Its mail has not left yet: email_status of that message says how it stands.',never:'He said yes and the reply is in the ticket, but its mail did not leave: email_status of that message says why.'})[leaves(asked)]
 
 const next:Readonly<Record<Answer,(asked:Asked)=>string>>={
  waiting:()=>'He has not answered yet. Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later. If it no longer fits, withdraw it with '+WITHDRAW_TOOL+' and its approval_id.',
  yes_scheduled:()=>'He said yes to this reply at its time. Do not send it again. ticket.scheduled_replies says how it stands. '+alone,
- yes_sent:()=>'He said yes and the reply was sent. Nothing more is needed for it. '+alone,
+ yes_sent:asked=>becameOf(asked)+(leaves(asked)==='left'?' Nothing more is needed for it. ':leaves(asked)==='waits'?' Do not send it again. ':' Read the ticket as it is now, and write to the customer again only if they still need it. ')+alone,
  yes_not_sent:asked=>{
   const {code,fields}=asked.result??{},said=`He said yes, but these words were not sent: ${whyNotSent(asked)}. `
   if(code==='reply_already_sent')return said+'Nothing more is needed.'
@@ -96,7 +100,7 @@ const leaveAlone='This customer asked not to be written to and has written nothi
 /** What to do now. A customer who wants no more mail is left alone, whatever he answered. */
 async function nextFor(env:Env,asked:Asked,answer:Answer){
  if(!await leftAlone(env,String(asked.saved.args.id)))return next[answer](asked)
- const before={waiting:'He has not answered yet.',yes_sent:'He said yes and the reply was sent.',yes_scheduled:'He said yes to this reply at its time.',yes_not_sent:`He said yes, but these words were not sent: ${whyNotSent(asked)}.`,no:'He said no.',no_answer:'He did not answer, and these words can no longer be sent.',withdrawn:'You withdrew it before he answered.'}[answer]
+ const before={waiting:'He has not answered yet.',yes_sent:becameOf(asked),yes_scheduled:'He said yes to this reply at its time.',yes_not_sent:`He said yes, but these words were not sent: ${whyNotSent(asked)}.`,no:'He said no.',no_answer:'He did not answer, and these words can no longer be sent.',withdrawn:'You withdrew it before he answered.'}[answer]
  return `${before} ${leaveAlone}${asked.row.state==='pending'?` Withdraw the question with ${WITHDRAW_TOOL} and its approval_id.`:''}`
 }
 

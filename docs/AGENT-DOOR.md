@@ -348,7 +348,7 @@ reason, the words, his `answer` and what to do `next`:
 | `answer` | What to do |
 | --- | --- |
 | `waiting` | Nothing. Do not ask again. You may tell the customer that you have asked. |
-| `yes_sent` | It was sent by itself. If `next` says that the customer wrote in between, check that their message is answered too. |
+| `yes_sent` | It was sent by itself. `next` says so when its mail still waits for the mail provider, or did not leave. If `next` says that the customer wrote in between, check that their message is answered too. |
 | `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. |

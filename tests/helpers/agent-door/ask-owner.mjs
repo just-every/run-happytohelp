@@ -447,7 +447,14 @@ export async function keptAnswerJourney(t){
  assert.equal(await mailed(ann.marked.content),1)
  const [sent]=await asked(ann.id)
  assert.deepEqual([sent.answer,sent.words,sent.reason],['yes_sent',ann.marked.content,reason])
- assert.match(sent.next,/customer wrote after you asked/)
+ assert.match(sent.next,/reply was sent.*customer wrote after you asked/)
+ // Its mail can still wait for the provider, or end without leaving. Then the agent is not told that it was sent.
+ const mail=(state,error)=>app.db.prepare('UPDATE email_deliveries SET state=?,error=? WHERE id=?').bind(state,error,`message:${done.content.message.id}:notification`).run()
+ await mail('sending','The mail provider refused this email for now; it will be sent again automatically')
+ assert.match((await asked(ann.id))[0].next,/has not left yet.*Do not send it again/)
+ await mail('failed','The mail provider refused this email for 23 hours; it is not sent again')
+ assert.match((await asked(ann.id))[0].next,/did not leave/)
+ await mail('sent',null)
 
  // Words that show no money go out unread only when the manager has said that they do nothing about it.
  const pat=await write('pat')

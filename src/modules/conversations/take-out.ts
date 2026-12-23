@@ -9,7 +9,7 @@ import {transcriptFilesSql} from './public-files'
 
 /** Conversations as a company takes them to another support service: everything said, when, by whom and whether a
  * customer saw it. What an import brought from elsewhere says so, because the other service may still hold it. */
-export interface TakeOutFilter {after:string;limit:number;since:number}
+export interface TakeOutFilter {after:string;limit:number;since:number;customerWrote:boolean}
 /** A page also ends here, so that a few long conversations do not make an answer nobody can read. One always fits. */
 const pageCharacters=500_000
 
@@ -18,16 +18,18 @@ const automatic='EXISTS(SELECT 1 FROM inbound_emails ie WHERE ie.project_id=m.pr
 /** Somebody chose the status here. An import and an automatic step do not count. */
 const statusChangedSql=`(SELECT max(h.at) FROM ticket_history h WHERE h.project_id=c.project_id AND h.conversation_id=c.id AND h.actor_type<>'system'
  AND json_extract(h.changes_json,'$.status_category.from') IS NOT json_extract(h.changes_json,'$.status_category.to'))`
+const customerWroteSql=`(EXISTS(SELECT 1 FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id=c.id AND m.actor_role='contact' AND m.erased_at IS NULL AND m.created_at>=? AND ${here} AND NOT ${automatic})
+ OR c.ticket_source='email_review' AND c.created_at>=?)`
 const workedHereSql=`(EXISTS(SELECT 1 FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id=c.id AND m.created_at>=? AND ${here})
  OR EXISTS(SELECT 1 FROM conversation_notes n WHERE n.conversation_id=c.id AND n.created_at>=?)
  OR EXISTS(SELECT 1 FROM api_notes n WHERE n.conversation_id=c.id AND n.created_at>=?)
  OR ${statusChangedSql}>=?)`
 
 /** The next conversations worked on here since a time, by id. The caller has checked that this person sees every ticket. */
-export async function conversationsToTake(env:Env,projectId:string,{after,limit,since}:TakeOutFilter){
+export async function conversationsToTake(env:Env,projectId:string,{after,limit,since,customerWrote}:TakeOutFilter){
  const {results}=await env.DB.prepare(`SELECT c.id,(SELECT coalesce(sum(length(m.content)),0) FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id=c.id) size FROM conversations c
-  WHERE c.project_id=? AND c.id>? AND ${contactAvailableSql()} AND ${workedHereSql} ORDER BY c.id LIMIT ?`)
-  .bind(projectId,after,...Array(4).fill(since),limit+1).all<{id:string;size:number}>()
+  WHERE c.project_id=? AND c.id>? AND ${contactAvailableSql()} AND ${customerWrote?customerWroteSql:workedHereSql} ORDER BY c.id LIMIT ?`)
+  .bind(projectId,after,...Array(customerWrote?2:4).fill(since),limit+1).all<{id:string;size:number}>()
  let size=0,count=0
  while(count<Math.min(limit,results.length)&&(!count||size+results[count].size<=pageCharacters))size+=results[count++].size
  return {ids:results.slice(0,count).map(row=>row.id),more:results.length>count}

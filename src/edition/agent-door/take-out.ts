@@ -57,9 +57,9 @@ const conversation=object({id:targetId,mark:{type:'string',description:'Write th
 function exportTool(env:Env):ToolDefinition{
  const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
  const read=async(args:Record<string,unknown>,ctx:ToolContext)=>{
-  const actor=await whole(env,ctx),since=sinceOf(args.since),limit=(args.limit as number|undefined)??usualConversations
-  const search=JSON.stringify(['export',actor.projectId,since]),after=await afterId(search,args.cursor as string|undefined)
-  const {ids,more}=await conversationsToTake(env,actor.projectId,{after,limit,since}),facts=ctx.scopes.includes(readScope)
+  const actor=await whole(env,ctx),since=sinceOf(args.since),customerWrote=args.customer_wrote===true,limit=(args.limit as number|undefined)??usualConversations
+  const search=JSON.stringify(['export',actor.projectId,since,customerWrote]),after=await afterId(search,args.cursor as string|undefined)
+  const {ids,more}=await conversationsToTake(env,actor.projectId,{after,limit,since,customerWrote}),facts=ctx.scopes.includes(readScope)
   const conversations=await Promise.all((await takenConversations(env,actor.projectId,ids)).map(async({contact_id,conversation})=>{
    const {ticket}=await withOwnerAnswers(env,ctx,conversation.id,{ticket:{} as {asked_owner?:object[]}})
    return {...conversation,...ticket,...(facts?{facts:(await customerFacts(env,actor.projectId,contact_id,mostFacts,ctx.now())).facts}:{})}
@@ -69,9 +69,10 @@ function exportTool(env:Env):ToolDefinition{
  }
  return withSupportReadEffects(env,{
   name:'happytohelp.conversations.export',scope,title:'Take conversations out, to keep them or to move to another support service',readOnly:true,untrusted:true,classes:['standard','sensitive'],clauses,
-  description:'Every conversation somebody wrote on, noted on or changed the status of here since a time, whole: all texts with their true dates and authors, private notes, files, what the owner was asked, and what is still open. Without since, from the beginning. held_mail counts mail that waits in Suspended and is in no conversation yet. Changes nothing here. '
+  description:'Every conversation somebody wrote on, noted on or changed the status of here since a time, whole: all texts with their true dates and authors, private notes, files, what the owner was asked, and what is still open. Without since, from the beginning. customer_wrote returns only those where a customer wrote here since then: after a company has gone back to its old service, ask it every working day with the time of the return. held_mail counts mail that waits in Suspended and is in no conversation yet. Changes nothing here. '
    +'Also needs the happytohelp.notes.read and happytohelp.people.read scopes. In a checkout, scripts/export-conversations.mjs saves it all and scripts/return-to-zendesk.mjs copies it to Zendesk without mailing a customer.',
   inputSchema:{type:'object',properties:{since:{type:'string',minLength:10,maxLength:40,description:'A date such as 2026-03-31, or a date and time with a zone.'},
+   customer_wrote:{type:'boolean',description:'true: only conversations where a customer wrote here since then.'},
    limit:{type:'integer',minimum:1,maximum:mostConversations,description:`Conversations a page, ${usualConversations} without it. A page can hold fewer when they are long.`},cursor:pageCursor},required:[],additionalProperties:false},
   outputSchema:{type:'object',properties:{conversations:{type:'array',items:conversation,maxItems:mostConversations},next_cursor:nextCursor,
    left_out:{type:'array',items:{type:'string'},description:'What this answer does not hold, and why. Empty when it is complete.'},held_mail:{type:'object',description:'On the first page, while mail waits in Suspended. Read it with happytohelp.held_mail.list.'}},required:['conversations','next_cursor','left_out'],additionalProperties:false},

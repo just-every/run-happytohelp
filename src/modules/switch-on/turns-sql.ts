@@ -14,12 +14,17 @@ export const views={
  different:"verdict='different'",
  well:"verdict='well'",
  money:'money=1',
+ better_old:"better='old'",
+ better_new:"better='new'",
+ better_same:"better='same'",
+ not_judged:'would IS NOT NULL AND better IS NULL',
  to_compare:"verdict IS NULL AND would IN ('reply','act','none') AND (reply_id IS NOT NULL OR outside_text<>'')",
 } as const
 export type View=keyof typeof views
-/** Everything looked at comes worst first: a wrong promise about money, then what else was wrong, then money that a kinder
- * verdict would hide. What was not compared, such as what waits for the owner, stands before what was answered well. */
-export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN money=1 THEN 2 WHEN verdict='different' THEN 3 WHEN verdict='well' THEN 5 ELSE 4 END,":''}created_at ${view==='not_looked'||view==='left_out'?'':'DESC'},message_id`
+/** Everything looked at comes worst first: a wrong promise about money, then what else was wrong, then where the old service served
+ * better, then money that a kinder verdict would hide. What was not compared, such as what waits for the owner, stands before what
+ * went as well or better. */
+export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN better='old' THEN 2 WHEN money=1 THEN 3 WHEN verdict='different' THEN 4 WHEN verdict='well' OR better IS NOT NULL THEN 6 ELSE 5 END,":''}created_at ${view==='not_looked'||view==='left_out'?'':'DESC'},message_id`
 
 export const person=(message:string)=>`NOT EXISTS(SELECT 1 FROM inbound_emails auto WHERE auto.project_id=${message}.project_id
  AND auto.conversation_id=${message}.conversation_id AND auto.automatic=1 AND (auto.message_id=${message}.id OR auto.local_id=${message}.local_id))`
@@ -29,6 +34,9 @@ export const answered=`r.actor_role IN ('owner','admin','operator','ai') AND ${p
 export const readableTurnSql=(project:string,member:string)=>`c.project_id=${project} AND m.conversation_id=c.id AND m.project_id=c.project_id
  AND m.actor_role='contact' AND m.erased_at IS NULL AND ${ticketScopeSql(member)} AND ${contactAvailableSql()}`
 
+// Which service served better is kept in one object with the reason. A reason recorded without it is plain text.
+const judged=`CASE WHEN json_valid(s.verdict_why) THEN json_type(s.verdict_why,'$.better')='text' ELSE 0 END`
+
 /**
  * Customer turns since ?3 in project ?1 that member ?2 may read. Several messages in a row are one turn, kept at its
  * last message; a recorded message always counts. The reply is the first public one after it here, or after a merge in
@@ -37,7 +45,8 @@ export const readableTurnSql=(project:string,member:string)=>`c.project_id=${pro
  */
 const turns=(among:string)=>`turns AS MATERIALIZED (SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel,
  CASE WHEN s.left_out=1 THEN NULL ELSE s.would END would,s.left_out,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.rewritten,
- CASE WHEN s.verdict_of=s.proposed_at THEN s.verdict END verdict,s.verdict_why,CASE WHEN s.verdict_of=s.proposed_at THEN s.money ELSE 0 END money,s.outside,s.outside_text,s.outside_at,s.outside_by,
+ CASE WHEN s.verdict_of=s.proposed_at THEN s.verdict END verdict,CASE WHEN ${judged} THEN json_extract(s.verdict_why,'$.why') ELSE s.verdict_why END verdict_why,
+ CASE WHEN s.verdict_of=s.proposed_at AND ${judged} THEN json_extract(s.verdict_why,'$.better') END better,CASE WHEN s.verdict_of=s.proposed_at THEN s.money ELSE 0 END money,s.outside,s.outside_text,s.outside_at,s.outside_by,
  coalesce((SELECT r.id FROM messages r WHERE r.conversation_id=m.conversation_id AND r.revision>m.revision AND r.created_at>=m.created_at AND ${answered} ORDER BY r.revision LIMIT 1),
   (SELECT r.id FROM conversation_merges g JOIN conversations t ON t.id=g.target_id AND t.project_id=g.project_id
    JOIN messages r ON r.conversation_id=t.id WHERE g.project_id=c.project_id AND g.source_id=c.id AND g.undone_at IS NULL

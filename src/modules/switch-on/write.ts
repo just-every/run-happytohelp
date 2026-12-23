@@ -4,7 +4,7 @@ import {readableTurnSql} from './turns-sql'
 
 export interface Proposal {/** left_out: the writer is not a customer today, which action explains. */would:'reply'|'act'|'hold'|'none'|'left_out';reply?:string;action?:string;needs?:string}
 export interface Outside {state:'answered'|'not_answered';text?:string;at?:number|null}
-export interface Verdict {verdict:'well'|'different'|'wrong';why:string;money:boolean;/** The recording it is about. */of:number}
+export interface Verdict {/** The two answers. */verdict:'well'|'different'|'wrong'|null;/** The two services as a whole. */better:'old'|'new'|'same'|null;why:string;money:boolean;/** The recording it is about. */of:number}
 interface Turn {projectId:string;userId:string;messageId:string;conversationId?:string}
 const allowed:SqlGuard={sql:'SELECT 1',params:[]}
 // The message, the member's ticket access and the caller's own authority are checked by the write itself.
@@ -21,10 +21,10 @@ export async function recordProposal(env:Env,turn:Turn,{would,reply='',action=''
  return saved.meta.changes>0
 }
 
-/** Keep how the recorded answer compares with the real one. It holds only for the answer that was compared. */
-export async function recordVerdict(env:Env,turn:Turn,{verdict,why,money,of}:Verdict,guard=allowed){
+/** Keep how the recorded answer compares with the real one, and which service served better. It holds only for the answer it was judged with. */
+export async function recordVerdict(env:Env,turn:Turn,{verdict,better,why,money,of}:Verdict,guard=allowed){
  const saved=await env.DB.prepare(`UPDATE switch_on_turns SET verdict=?,verdict_why=?,money=?,verdict_of=? WHERE message_id=? AND proposed_at=? AND EXISTS(SELECT 1 ${target(guard)})`)
-  .bind(verdict,why.trim(),money?1:0,of,turn.messageId,of,...bound(turn,guard)).run()
+  .bind(verdict,better?JSON.stringify({better,why:why.trim()}):why.trim(),money?1:0,of,turn.messageId,of,...bound(turn,guard)).run()
  return saved.meta.changes>0
 }
 

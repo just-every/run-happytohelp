@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict'
 import {mailApp} from './app.mjs'
 
+// With nothing above the quote, the customer's words stand below it or between its lines. A quote nobody marked
+// waits for a person, and mail that is only a quote is refused.
+async function answersBelowTheQuote(m,post){
+ const header='On Tue, Dec 22, 2026 at 9:14 AM Support <support@example.com> wrote:',quote='> Hello Nora,\n>\n> Which size do you need?',answer='Size 42, please.'
+ const outlook='From: Support <support@example.com>\nSent: Tuesday, December 22, 2026 9:14 AM\nTo: Nora\nSubject: Your order'
+ const words=async key=>(await m.admitted(key))?.content
+ for(const [key,text,expected] of [
+  ['gmail',`${header}\n\n${quote}\n\n${answer}`,answer],
+  ['wrapped',`On Tue, Dec 22, 2026 at 9:14 AM Support Team <support+0123456789@example.com>\nwrote:\n\n${quote}\n\n${answer}`,answer],
+  ['between',`${header}\n\n> Which size?\nSize 42.\n> Which colour?\n\nBlue.`,'Size 42.\n\nBlue.'],
+  ['apple',`> On 22 Dec 2026, at 09:14, Support <support@example.com> wrote:\n> \n${quote}\n\n${answer}\n\nSent from my iPhone`,answer],
+  ['outlook',`-----Original Message-----\n${outlook}\n\n${quote}\n\n${answer}\n\n-- \nNora Field`,answer],
+  ['signed-above',`-- \nNora Field\n\n${header}\n\n${quote}\n\n${answer}`,answer],
+  ['above',`${answer}\n\nOn Tue, Dec 22, 2026 at 9:14 AM Support Team\n<support+0123456789@example.com> wrote:\n\n${quote}\n\nOld words.`,answer],
+ ]){const mail=`below-${key}@example.com`,result=await post(mail,text);assert.equal(result.status,201,`${key}: ${await result.text()}`);assert.equal(await words(mail),expected,key)}
+ for(const [key,text] of [['quote',`${header}\n\n${quote}`],['quote-signed',`${header}\n\n${quote}\n\n-- \nNora Field`]])assert.equal((await post(`below-${key}@example.com`,text)).status,400,key)
+ const desk='/api/management/projects/p/suspended',request=(path,body)=>m.app.ok(desk+path,{headers:m.operator,body}),written=await m.count('SELECT count(*) n FROM messages')
+ const unmarked=`${outlook}\n\nWhich size do you need?\n\n${answer}`,brokenLine=`${header}\n\n> We have looked into the order you placed with us on Tuesday and found\nthat the size was missing.`
+ for(const [key,text] of [['broken-line',brokenLine],['unmarked',unmarked]]){
+  await post(`below-${key}@example.com`,text)
+  const {state,error}=await m.claim(`below-${key}@example.com`);assert.deepEqual([state,error],['suspended','quote_unclear'],key)
+ }
+ assert.equal(await m.count('SELECT count(*) n FROM messages'),written,'old words never speak as the customer')
+ // A person who recovers it keeps every word, in the ticket it answers.
+ const held=await m.app.first("SELECT id,candidate_conversation_id ticket FROM suspended_emails WHERE receipt_id='<below-unmarked@example.com>'"),{ticket}=held
+ assert.ok(ticket);assert.equal((await request(`/${held.id}/recover`,{conversationId:ticket})).conversationId,ticket)
+ assert.equal((await words('below-unmarked@example.com')).replaceAll('\r\n','\n'),unmarked)
+}
+
 // SendGrid Inbound Parse: shared-token authentication, attachment bytes, stable Message-ID per mailbox, the
 // header From over VERP and SRS envelopes, forwarded routing, unverified SPF kept apart, and multi-mailbox delivery.
 export async function sendgridInboundJourney(){
@@ -98,6 +127,7 @@ export async function sendgridInboundJourney(){
   assert.equal(finance.status,201)
   const body=await env.DB.prepare('SELECT content,content_raw FROM messages WHERE id=(SELECT message_id FROM inbound_emails WHERE id=?)').bind('<sendgrid-cc@example.com>').first()
   assert.equal(body.content,'Finance can help.');assert.ok(body.content_raw.includes('Please attach the export'))
+  await answersBelowTheQuote(m,(messageId,text)=>post(rawForm({messageId,envelope:{to:[`support+${firstBody.conversationId}@reply.support.example.com`],from:'customer@example.com'},text})))
   // One message to two configured mailboxes reaches each project.
   assert.equal((await post(rawForm({messageId:'sendgrid-many-recipients@example.com',envelope:{to:['support@reply.support.example.com','second@reply.support.example.com'],from:'customer@example.com'}}))).status,201)
   assert.deepEqual((await env.DB.prepare("SELECT project_id FROM inbound_emails WHERE local_id IS NOT NULL AND state='delivered' AND evidence_json LIKE '%sendgrid-many-recipients%' ORDER BY project_id").all()).results.map(row=>row.project_id),['p','q'])

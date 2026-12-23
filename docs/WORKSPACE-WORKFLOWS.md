@@ -125,7 +125,10 @@ Removing a recipient or teammate removes that source of reply authority. If the
 sender cannot be identified as an authorized participant or member of a matched
 thread, the reply goes to Suspended for review.
 
-Visible replies omit conventional quoted history and signatures. **Original email**
+Visible replies omit conventional quoted history and signatures. When nothing stands
+above the quoted mail, the reply is what stands below it or between its `>` lines.
+Mail that repeats earlier mail without marks, with nothing above it, goes to Suspended
+as `quote unclear`, and recovering it keeps the whole text. **Original email**
 retains the original text in the inbox. Replies and emailed transcripts carry rich
 text, inline images and files, up to 8 MiB per file and 20 MiB encoded content. A
 larger or unavailable file is left out and named in the email with a link to open it. **Ticket → Customer → Contact actions →

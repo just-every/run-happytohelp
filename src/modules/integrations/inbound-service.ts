@@ -11,7 +11,7 @@ import {receivingMailbox} from './inbound-receiving'
 import {writableConversationSql} from '../conversation-actions/merge-read'
 import {routingAddresses} from './inbound-sender'
 import {inboundLocalId,legacyInboundLocalId,scopedInboundId} from './inbound-identity'
-import {visibleEmailReply} from './email-reply'
+import {unclearEmailReply,visibleEmailReply} from './email-reply'
 import {issuedReplyGrant,replyGrant} from './email-reply-address'
 import {deliveryReport,deliveryFailureStatements,isReportPart} from './delivery-report'
 import {inboundAuthority,emailContact,answeredEmailConversation,nameContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
@@ -69,6 +69,9 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
  // An over-limit message stays whole in Suspended, rather than admitting a
  // ticket with selected attachments discarded. Recovery cannot bypass limits.
  const attachments=input.attachments||[],overLimit=inboundAttachmentsOverLimit(attachments.map(file=>file.content.byteLength))
+ // Words that nothing sets apart from the quoted mail wait for a person, whose recovery admits the whole text.
+ const unclear=!content&&!attachments.length&&unclearEmailReply(raw)
+ if(unclear)content=raw.trim()
  if(!content.trim()&&!attachments.length)throw new HTTPException(400,{message:'Invalid message content'})
  if(report)content=`${report.text}\n\n${content}`.trim().slice(0,100000)
  const hashes=await Promise.all(attachments.map(async f=>({filename:f.filename,type:f.contentType,hash:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',f.content))).map(x=>x.toString(16).padStart(2,'0')).join('')})))
@@ -146,7 +149,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    if(automatic)return {id:messageId,state:'ignored',conversationId:addressedConversation.id,duplicate:false,automatic}
    throw refusal(addressedConversation)
   }
-  const suspensionReason=overLimit?'message_too_large':rule?.action==='block'||blocked?'blocked_sender':selfLoop?'mail_loop':threadConflict&&!recovering?'conflicting_thread_keys':isolated?(unusable?'unusable_from':input.senderFailed?'authentication_failed':'sender_unproven'):spam&&!report&&!recovering&&rule?.action!=='allow'?'spam':null
+  const suspensionReason=overLimit?'message_too_large':rule?.action==='block'||blocked?'blocked_sender':selfLoop?'mail_loop':threadConflict&&!recovering?'conflicting_thread_keys':isolated?(unusable?'unusable_from':input.senderFailed?'authentication_failed':'sender_unproven'):spam&&!report&&!recovering&&rule?.action!=='allow'?'spam':unclear&&!recovering?'quote_unclear':null
   if(suspensionReason)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:suspensionReason,candidateId:addressed})
   if(addressedConversation&&!isolated&&(trusted||!grant)){
    actor=await emailActor(env,project.project_id,addressedConversation,sender,trusted&&!report,Boolean(held))||(held?await preferredAddressActor(env,project.project_id,addressedConversation,sender):null)

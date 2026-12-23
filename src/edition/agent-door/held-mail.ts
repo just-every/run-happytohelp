@@ -27,6 +27,7 @@ const why:Record<string,string>={
  spam:'The mail service marked it as spam.',
  conflicting_thread_keys:'It names more than one ticket as the one it answers.',
  thread_identity_mismatch:'It answers a ticket its sender does not take part in.',
+ quote_unclear:'It repeats earlier mail without marking it, so nobody can tell the customer’s own words from the old ones. A release keeps the whole text.',
  contact_unavailable:'Its sender has a record here that cannot receive mail now.',
  message_identity_conflict:'It carries the id of an earlier message with different content.',
  closed_ticket_unverified:'It answers a closed ticket, and nothing proved who sent it.',
@@ -84,7 +85,7 @@ export async function heldMailSummary(env:Env,ctx:ToolContext,actor:Actor){
 async function outcome(env:Env,actor:Actor,row:any):Promise<{becomes:'customer_message'|'private_note';ticket:string|null}>{
  if(JSON.parse(row.input_json).api_request)return {becomes:'customer_message',ticket:null}
  const note={becomes:'private_note' as const,ticket:null}
- if(!heldSenderProven(row)||heldOverLimit(row)||!['spam','conflicting_thread_keys','thread_identity_mismatch'].includes(row.reason)||(await senderRule(env,actor.projectId,row.from_address))?.action==='block')return note
+ if(!heldSenderProven(row)||heldOverLimit(row)||!['spam','conflicting_thread_keys','thread_identity_mismatch','quote_unclear'].includes(row.reason)||(await senderRule(env,actor.projectId,row.from_address))?.action==='block')return note
  if(await env.DB.prepare(`SELECT 1 FROM contacts WHERE project_id=?1 AND lower(email)=?2 AND (json_extract(metadata_json,'$.is_blocked')=1 OR json_extract(metadata_json,'$.is_erased')=1 OR json_extract(metadata_json,'$.is_deleted')=1)
   UNION ALL SELECT 1 FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.project_id=?1 AND lower(u.email)=?2`).bind(actor.projectId,row.from_address).first())return note
  const candidate=await env.DB.prepare(`SELECT c.* FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')}`).bind(row.candidate_conversation_id,actor.projectId,actor.id).first<any>()

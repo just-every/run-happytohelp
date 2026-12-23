@@ -678,7 +678,7 @@ the first time. For step 5, `--previous` is the last export that was imported he
   customer who writes "Thanks" twice has written twice.
 - The status follows Zendesk when it changed there after the last change or message here. It
   is not taken as solved while the copy lacks what the customer wrote here last.
-- The person keeps the record they have here.
+- The person keeps the record they have here. The review lists them as `person_already_here`.
 - Tags, priority, subject and assignee changed on the copy are not brought in. Carry them
   over by hand.
 
@@ -691,6 +691,21 @@ private note, or answer the customer in a new ticket:
 | `copy_has_another_requester` | the copy belongs to somebody else in Zendesk now, who must not see this conversation |
 | `conversation_closed_here` | the conversation is closed here and the copy is still open there |
 | `ticket_group_access_unavailable` | the copy is in a private group there |
+
+**People who first wrote here.** Somebody in the Zendesk file may already be a person here who no
+import brought. Their Zendesk tickets come to that person when something proves here that the address
+is theirs: a mail from it that passed its sender check, a sign-in to the portal, or a signed widget.
+Nothing of the person changes, and undo leaves them as they are. Somebody blocked here stays blocked.
+Somebody suspended in Zendesk is noted as `person_suspended_in_zendesk` and not blocked here.
+
+In all other cases the review refuses the person with `native_contact_email_conflict`, and their
+tickets with the same reason or `conversation_contact_rejected`:
+
+- The address was only typed here, for example in the chat. A visitor could type somebody else's
+  address and would then read that person's tickets. Once a mail from the address arrives here, make
+  the file again and upload it: the tickets come in then.
+- Two people here have both proved the address, or it belongs to a member of the workspace. Read those
+  tickets in Zendesk and carry over what matters by hand.
 
 An `external_id` that names no conversation of this workspace belongs to another system. That
 ticket is imported like any other. An ID without the `happytohelp:` mark counts as a mark only

@@ -56,6 +56,8 @@ await test('move in through several packed files, discard an unwanted review wit
  await agentFilesJourney()
  await uploadFollowJourney()
  await returnJourney()
+ const {peopleHereJourney,typedAddressJourney}=await import('../move-in/people-here.mjs')
+ await peopleHereJourney();await typedAddressJourney()
  await thereAndBackJourney()
  await zendeskFollowJourney()
 })

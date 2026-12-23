@@ -7,7 +7,7 @@ import {canonicalJson,sha256,type SourceBundle} from '../import-kit/src/d1/index
 import {buildImportPlan} from '../import-kit/src/plan/index'
 import {importContext} from './context'
 import {nativeStatementCount} from './targets'
-import {publicationContact,type PublicationContact} from './publication'
+import {peopleGiven,publicationContact,type PublicationContact} from './publication'
 import {custodyVersions,type CustodyFile} from './review-custody'
 import {objectKey,updateRun} from './run-store'
 import {STAFF_EVIDENCE_CARRIED} from './staff-review'
@@ -15,14 +15,14 @@ import {LIMITS,MAPPING_REVISION,MAPPING_VERSION,recordKey,RECORD_LIMITS,type Run
 /** The words a report link shows for an imported record: its subject, name or title. */
 function targetLabel(value:any){const t=value?.tables??{},label=t.companies?.[0]?.name||t.move_in_conversations?.[0]?.subject||t.contacts?.[0]?.name||t.contacts?.[0]?.email||t.knowledge_articles?.[0]?.title||t.macros?.[0]?.title||t.knowledge_categories?.[0]?.name||t.workspace_tags?.[0]?.name||t.workflow_rules?.[0]?.name||t.sla_policies?.[0]?.name||t.workflow_calendars?.[0]?.name||t.ticket_groups?.[0]?.name||t.ticket_views?.[0]?.name||t.ticket_fields?.[0]?.name||(t.request_forms?.[0]?JSON.parse(t.request_forms[0].config_json).title:null);return typeof label==='string'&&label.trim()?label.trim().slice(0,120):undefined}
 export interface ChildPlan {ordinal:number;key:string;fingerprint:string;total:number;bytes:number}
-export interface ReviewManifest {version:1;projectId:string;actorId:string;vendor:string;mappingVersion:string;mappingRevision?:number;batches:ChildPlan[];contacts?:PublicationContact[];retainedSources?:SourceClaim[];categories?:PublicationCategory[];staffRole?:'admin'|'operator';original:CustodyFile;artifacts:CustodyFile[];diagnostics:any[];fingerprint:string}
+export interface ReviewManifest {version:1;projectId:string;actorId:string;vendor:string;mappingVersion:string;mappingRevision?:number;batches:ChildPlan[];contacts?:PublicationContact[];people?:string[];retainedSources?:SourceClaim[];categories?:PublicationCategory[];staffRole?:'admin'|'operator';original:CustodyFile;artifacts:CustodyFile[];diagnostics:any[];fingerprint:string}
 export function reviewFingerprint(manifest:Omit<ReviewManifest,'fingerprint'>|ReviewManifest){const {fingerprint:_,...content}=manifest as ReviewManifest;return sha256(canonicalJson(content))}
 /** One review binds all ordered child plans. A child owns a bounded set of
  * source decisions; exact original file custody remains in the reviewed group R2 manifest.
  * Children are planned twice: first for their keys, then for their bodies, written under
  * one authority window, so planning reads do not grow with the number of children. */
 export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:PreparedMapping,duplicates:number){
- const batches:ChildPlan[]=[],contacts:PublicationContact[]=[],categories:PublicationCategory[]=[...(prepared.retainedCategories??[])],decisions:any[]=[],diagnostics=[...source.diagnostics],counts:any={input:0,unique:0,duplicates:0,mapped:0,unmapped:0,rejected:0,effects:0,byKind:{}}
+ const batches:ChildPlan[]=[],contacts:PublicationContact[]=[],people=new Set<string>(),categories:PublicationCategory[]=[...(prepared.retainedCategories??[])],decisions:any[]=[],diagnostics=[...source.diagnostics],counts:any={input:0,unique:0,duplicates:0,mapped:0,unmapped:0,rejected:0,effects:0,byKind:{}}
  let staffRole:ReviewManifest['staffRole']
  // Rejected, retained and already-held records stay out of the kit's journals: a rejection claims
  // no source ID, so a corrected copy of the record can be uploaded and imported later.
@@ -68,6 +68,7 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
   for(const key of Object.keys(counts).filter(key=>key!=='byKind'))counts[key]+=plan.counts[key as keyof typeof plan.counts] as number
   for(const [kind,n] of Object.entries(plan.counts.byKind))counts.byKind[kind]=(counts.byKind[kind]??0)+n
   diagnostics.push(...plan.diagnostics.filter(d=>d.code!=='ORIGINAL_UNAVAILABLE'&&!(d.code==='UNMAPPED'&&d.message===STAFF_EVIDENCE_CARRIED))); decisions.push(...plan.entries.map(e=>({kind:e.source.kind,sourceId:e.source.sourceId,location:e.source.location,rejection:e.rejection,omissions:e.unmapped,targets:e.effects.map(effect=>({kind:effect.targetKind,id:effect.targetId,label:targetLabel(effect.value),history:(effect.value as any).source?.history?{metrics:(effect.value as any).source.history.metrics,audits:(effect.value as any).source.history.audits,events:(effect.value as any).source.history.events.length}:undefined,transcript:effect.targetKind==='conversation'?{comments:(effect.value as any).tables.messages.length,notes:(effect.value as any).tables.move_in_notes.length,status:(effect.value as any).tables.move_in_conversations[0].source_state,fields:((effect.value as any).tables.ticket_field_values??[]).length,tags:((effect.value as any).tables.conversation_tags??[]).length}:undefined,attachments:((effect.value as any).tables.move_in_attachment_bytes??[]).map((a:any)=>({id:a.media_id,filename:(effect.value as any).tables.media.find((m:any)=>m.id===a.media_id)?.filename,sha256:a.sha256,visibility:a.note_id?'private note':'public message'})),status:(effect.value as any).tables.knowledge_articles?.[0]?.status??(effect.value as any).tables.workflow_rules?.[0]?.state??((effect.value as any).tables.sla_policies?.[0]?'inactive':undefined)??((effect.value as any).tables.request_forms?.[0]?'disabled':undefined)??((effect.value as any).tables.workflow_calendars?.[0]?((effect.value as any).tables.workflow_calendars[0].active?'active':'inactive'):undefined)??(effect.value as any).tables.ticket_views?.[0]?.visibility}))})))
+  for(const id of peopleGiven(run.project_id,plan.entries.flatMap(entry=>entry.effects)))people.add(id)
   for(const entry of plan.entries)for(const effect of entry.effects){
    if(effect.targetKind==='contact')contacts.push(publicationContact(run.project_id,effect.targetId,effect.value))
    if(effect.targetKind==='category')categories.push(publicationCategory(effect.value))
@@ -116,7 +117,7 @@ export async function retainReview(env:Env,run:Run,source:SourceBundle,prepared:
   }
  }
  const [original,...artifacts]=await custodyVersions(env,run,[{key:run.object_key,sha256:run.artifact_hash,size:run.bytes},...JSON.parse(run.files_json).map((file:any)=>({key:file.key,sha256:file.sha256,size:file.size}))])
- const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),...(staffRole?{staffRole}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
+ const manifest:ReviewManifest={version:1,projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,mappingVersion:MAPPING_VERSION,mappingRevision:MAPPING_REVISION,batches,contacts,...(people.size?{people:[...people]}:{}),...(prepared.retained?.size?{retainedSources:[...prepared.retained.values()]}:{}),...(categories.length?{categories}:{}),...(staffRole?{staffRole}:{}),original,artifacts,diagnostics:source.diagnostics,fingerprint:''};manifest.fingerprint=reviewFingerprint(manifest)
  const byDecision=new Map(decisions.map(decision=>[`${decision.kind}/${decision.sourceId}`,decision]))
  const key=objectKey(run,`review/${manifest.fingerprint}`),staff=source.records.filter(r=>r.kind==='user'&&(run.vendor==='helpscout'||run.vendor==='zendesk'&&['agent','admin'].includes((r.payload as any).role))).map(r=>{
   const p=r.payload as any

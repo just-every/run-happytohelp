@@ -9,7 +9,7 @@ import {objectKey,updateRun} from './run-store'
 import {RECORD_LIMITS,type Run} from './types'
 import {readReview,verifyGroupCustody,verifyApprovedCustody} from './review-custody'
 import {reconcileContactKeys} from './contact-keys'
-import {publicationPredicates,publicationDatabase,reviewedContacts,checkPublication} from './publication'
+import {peopleStillHere,publicationPredicates,publicationDatabase,reviewedContacts,checkPublication} from './publication'
 import {skipUnstartedUndo} from './partial-undo'
 import {undoProgress} from './undo-progress'
 import {applyStep} from './apply-step'
@@ -42,7 +42,7 @@ export async function advanceBatch(env:Env,run:Run){
  const fence={sql:`EXISTS(SELECT 1 FROM move_in_runs WHERE id=? AND state=? AND artifact_hash=? AND object_key=? AND bytes=? AND json_extract(plan_json,'$.fingerprint')=? AND review_fingerprint=json_extract(plan_json,'$.fingerprint') AND total=?) AND (SELECT json_group_array(json_array(ordinal,plan_key,fingerprint,total)) FROM (SELECT ordinal,plan_key,fingerprint,total FROM move_in_batches WHERE run_id=? ORDER BY ordinal))=? AND EXISTS(SELECT 1 FROM move_in_batches WHERE run_id=? AND ordinal=? AND kit_job_id IS ?)`,params:[run.id,run.state,review.original.sha256,review.original.key,review.original.size,review.fingerprint,review.batches.reduce((n,child)=>n+child.total,0),run.id,JSON.stringify(review.batches.map(child=>[child.ordinal,child.key,child.fingerprint,child.total])),run.id,batch.ordinal,batch.kit_job_id]}
  const categoryPredicates=undo?[]:categoryPublicationPredicates(run.project_id,review.categories??[])
  const retained=undo?[]:retainedSourcePredicates(run.project_id,run.vendor,review.retainedSources??[])
- const publication=undo?[]:publicationPredicates(run.project_id,await reviewedContacts(env,review))
+ const publication=undo?[]:[...publicationPredicates(run.project_id,await reviewedContacts(env,review)),...peopleStillHere(run.project_id,review.people??[])]
  const staff=!undo&&review.staffRole?[reviewedStaffGrant(run.project_id,run.actor_id,review.staffRole)]:[]
  await checkPublication(env.DB,[{predicates:categoryPredicates,error:'native_category_changed_since_review'},{predicates:retained,error:'retained_source_changed_since_review'},{predicates:publication,error:'native_contact_changed_since_review'},{predicates:staff,error:'staff_grant_exceeds_importer'}])
  const predicates=[...publication,...categoryPredicates,...retained,...staff]

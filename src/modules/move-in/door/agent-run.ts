@@ -18,7 +18,7 @@ import {compareImported,protectPlan} from './publication'
 import type {NativeValue} from '../readers/normalise'
 import {recordKey} from '../../import-kit/src/door/inventory'
 import {earlierFiles} from './earlier-files'
-import {OWN_TICKET} from '../own-tickets'
+import {OWN_TICKET,PERSON_HERE} from '../own-tickets'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -143,7 +143,7 @@ async function arrived(request:DoorRequest,snapshot:DoorSnapshot){
 const CARRIED=new Set(['ticket','ticket_comment','ticket_status','conversation','user','customer','organization','macro','view','trigger','automation','article'])
 const refusedEarlier=(snapshot:DoorSnapshot)=>{
  const unchanged=new Set(snapshot.differences.unchanged)
- const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))
+ const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&!record.explanation.split('; ').includes(PERSON_HERE)&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))
  return refused.length?{refusedEarlier:refused}:{}
 }
 

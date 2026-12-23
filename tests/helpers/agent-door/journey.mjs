@@ -36,6 +36,8 @@ export async function agentDoorJourney(){
   const owner=await app.ok('/api/identity/bootstrap',{body:{setupToken:token,email,password:'Disposable-native-owner-892!zz',allowedOrigin:'https://store.example.test',ownerName:'Morgan Support'}})
   const native=(path,options={})=>app.ok(path,{token:owner.token,...options})
   const project=owner.projectId
+  // A new installation paired to a Business starts with the assistant in draft. This owner has chosen automatic replies.
+  await native(`/api/management/projects/${project}/ai`,{method:'PUT',body:{ai_reply_mode:'auto'}})
   const reviewerEmail='quality@example.test',reviewerSub=randomUUID()
   const reviewerResponse=await initializeReviewer({origin,email:reviewerEmail,owner:{cookie:'h2h_session='+owner.token},request:(url,init)=>app.request(new URL(url).pathname,{...init,raw:true})})
   const reviewerCookie=reviewerResponse.headers.getSetCookie().map(value=>value.split(';',1)[0]).join('; ')

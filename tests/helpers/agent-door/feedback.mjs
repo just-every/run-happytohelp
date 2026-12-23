@@ -8,6 +8,8 @@ export async function protectedFeedback({request,origin,owner,allowedOrigin}){
   return response.json()
  }
  const project=await json('/api/identity/projects/'+owner.projectId,{token:owner.token})
+ // A new installation paired to a Business asks for no rating until its owner turns that on.
+ await json(`/api/management/projects/${owner.projectId}/automatic-messages`,{token:owner.token,method:'PUT',body:{id:'chat_rating',on:true}})
  const visitor=await json('/api/identity/widget/session',{originHeader:allowedOrigin,body:{widgetKey:project.widget_key,name:'Synthetic report customer'}})
  const conversation=await json('/api/conversations',{token:visitor.token,body:{projectId:owner.projectId}})
  await json(`/api/dashboard/projects/${owner.projectId}/conversations/${conversation.id}`,{token:owner.token,method:'PUT',body:{ai_id:null,agent_id:owner.userId}})

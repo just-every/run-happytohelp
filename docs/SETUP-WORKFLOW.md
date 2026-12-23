@@ -62,11 +62,16 @@ A new workspace posts an away message in chat, emails "Request received" and
 satisfaction survey is off. **Settings → Workspace → Notifications** shows each one
 under **Automatic messages to customers** with one switch, which stays as set.
 
-They start off when the company asks before messages to customers, and the AI
-assistant then starts in draft: it answers no customer by itself until automatic
-replies are chosen on the AI page. HappyToHelp
-reads that from the company's Business when it is connected, or from the rule set
-under **Agents** without one. An installing agent that knows the rule sooner gives
+They start off in a new installation paired to a Business, whatever the company's rule
+on messages to customers says and whatever the setup answers say. The AI assistant
+then starts in draft: it answers no customer by itself until automatic
+replies are chosen on the AI page. So nothing goes to the first customer by itself, and
+each switch is the owner's to turn on. An installation already at work when it is updated
+keeps what it has, apart from the case below.
+
+Without a Business they start off when the company asks before messages to customers:
+HappyToHelp reads that from the rule set
+under **Agents**. An installing agent that knows the rule sooner gives
 `"AUTOMATIC_MESSAGES": "off"` in the [setup answers](INSTALLER.md#private-setup-answers).
 This decides only how a workspace starts, within its first 30 days: a message
 somebody already turned on or off stays that way.

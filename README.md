@@ -281,7 +281,8 @@ saved choice is retained. When an address is collected, operator replies can the
 installation with email sending configured.
 
 Away messages, received and solved emails and the rating request go to customers by
-themselves, unless your company asks before messages to customers. See and switch
+themselves. In a new installation paired to a Business, or where your company asks before
+messages to customers, they start off until the owner turns them on. See and switch
 each one under **Settings → Workspace → Notifications**
 ([how they start](docs/SETUP-WORKFLOW.md#messages-that-go-out-by-themselves)).
 

@@ -107,6 +107,8 @@ export async function seedRecoveryR4(runtime, {owner, visitor, conversation, med
     await send(`/api/conversations/${created.id}/messages`, {localId: `recovery-${created.id}`, content: text, expectedRevision: 0}, 'POST', true);
     return created.id;
   };
+  // A new installation paired to a Business posts no away message until its owner turns it on.
+  await request(`/api/management/projects/${owner.projectId}/automatic-messages`, {id: 'away_reply', on: true}, 'PUT', true);
   const mergeTarget = await duplicate('Recovery survivor: two reports concern the same replacement.');
   const mergeSource = await duplicate('Recovery duplicate: retain the separate source transcript.');
   await Promise.all([mergeSource, mergeTarget].map(id => waitForAwayReply(request, id)));

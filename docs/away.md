@@ -25,8 +25,8 @@ return.
 - **One away message** in the conversation, posted after their first message.
   It is posted once per conversation, however many messages they send. Turn it
   off or on under **Settings → Workspace → Notifications**, **Automatic messages
-  to customers**. It starts off where your company asks before messages to
-  customers; the notice, the reply time and the email field stay.
+  to customers**. It starts off in a new installation paired to a
+  Business and where your company asks before messages to customers; the notice, the reply time and the email field stay.
 
 Their conversation reaches your inbox like any other. The away message shows
 there with an **automatic** label. When you reply, your answer appears in the

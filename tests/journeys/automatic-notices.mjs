@@ -10,7 +10,7 @@ test('sponsorship requires a live manager, respects approval and ends with withd
  await noticeAuthorityJourney()
  await aiRepliesJourney()
 })
-test('a new installation under a rule to ask first writes to no customer by itself until its owner turns a message on, and otherwise starts as before',quietStartJourney)
+test('a new installation of a Business writes to no customer by itself until its owner turns a message on, and one at work keeps what it has',quietStartJourney)
 
 import {managerJourney} from '../helpers/notify/manager.mjs'
 import {workflowJourney} from '../helpers/notify/workflow.mjs'

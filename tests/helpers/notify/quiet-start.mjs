@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
-import {sponsorBindingFixture} from '../agent-door/sponsor-binding-fixture.mjs'
+import {atWork,sponsorBindingFixture} from '../agent-door/sponsor-binding-fixture.mjs'
 import {resultOf} from '../agent-door/effect-workflow-assertions.mjs'
 import {door} from './automatic.mjs'
 
@@ -81,11 +81,19 @@ export async function quietStartJourney(){
   assert.equal(await d.chat().then(messages=>messages.join().includes(words)),true)
  }finally{await f.app.close()}
 
- // Without the rule nothing changes, and a rule that comes to a workspace already here changes nothing either.
+ // A new installation starts as quiet under a policy that asks nothing, before that policy arrives too. One already at
+ // work keeps what it has, and a rule that comes to it changes nothing either.
  const usual=[],g=await sponsorBindingFixture({withTicket:false,fresh:true,document:autonomousPolicy(),outbound:edge(usual)})
  try{
-  await g.connect();await g.adopt()
-  const d=await desk(g.app,g.owner.token,g.owner.projectId,usual)
+  const d=await desk(g.app,g.owner.token,g.owner.projectId,usual),mode=async()=>(await g.app.first("SELECT json_extract(settings_json,'$.ai_reply_mode') mode FROM project_settings WHERE project_id=?",g.owner.projectId)).mode
+  assert.deepEqual([await d.on(),await d.chat()],[{...all(false),survey:false},[]])
+  await g.connect();await g.adopt();await g.app.tick()
+  assert.deepEqual([await d.on(),(await d.read()).started_off,await mode()],[{...all(false),survey:false},true,'draft'])
+  assert.deepEqual([await d.chat(),await d.mail(),await (await d.solved()).resolved(),usual],[[],{received:0,solved:0},false,[]],'nothing goes to the first customer by itself')
+  await d.turn('away_reply',true);await g.advanceRevision(autonomousPolicy());await g.app.tick()
+  assert.deepEqual([await d.on(),(await d.chat()).length],[{...all(false),away_reply:true,survey:false},1],'what its owner turns on goes')
+
+  await atWork(g.app,'on');await g.advanceRevision(autonomousPolicy());await g.app.tick()
   assert.deepEqual(await d.on(),{...all(true),survey:false})
   assert.equal((await d.chat()).length,1)
   assert.deepEqual(await d.mail(),{received:1,solved:1})
@@ -102,7 +110,7 @@ export async function quietStartJourney(){
  // goes out by itself, turns it off in one step and keeps what he wants. His agent reads and does the same.
  const busy=[],h=await sponsorBindingFixture({withTicket:false,fresh:true,document:autonomousPolicy(),outbound:edge(busy)})
  try{
-  await h.connect();await h.adopt()
+  await atWork(h.app,'on');await h.connect();await h.adopt()
   const d=await desk(h.app,h.owner.token,h.owner.projectId,busy),project_id=h.owner.projectId
   const mode=ai_reply_mode=>d.call(d.manage+'/ai',{method:'PUT',body:{ai_reply_mode}}),answer=turn_off=>d.call(d.manage+'/automatic-messages',{method:'PUT',body:{turn_off}})
   const asked=async()=>{const {asks_first,answered}=await d.read();return asks_first&&!answered}

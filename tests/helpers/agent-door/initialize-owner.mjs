@@ -12,6 +12,8 @@ export default async function({request,origin,email,token,reviewers}){
   if(!response.ok)throw new Error('Native support fixture setup refused')
   return response.json()
  }
+ // A new installation paired to a Business starts with the assistant in draft. This owner has chosen automatic replies.
+ await native(`/api/management/projects/${owner.projectId}/ai`,{ai_reply_mode:'auto'},'PUT')
  const contact=(await native(`/api/management/projects/${owner.projectId}/contacts`,{name:'Avery Buyer',email:'avery@example.test'})).data
  const conversation=await native('/api/conversations',{projectId:owner.projectId,contactId:contact.id})
  await native(`/api/dashboard/projects/${owner.projectId}/conversations/${conversation.id}`,{subject:'Shipping request'},'PUT')

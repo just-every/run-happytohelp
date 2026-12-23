@@ -9,6 +9,13 @@ const standardPolicy = {schema:'rer-agent-policy/1', catalogue:CATALOGUE, rules:
   {id:'other', class:'*', do:'blocked'},
 ], spend:{none:true}}
 
+/** The workspace as an earlier version started it: every message that goes out by itself is on. `start` is the mark v0.4.123 gave a new one. */
+export const atWork = async (app, start) => {
+  await app.db.prepare("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.automatic_messages','$.away_reply_enabled','$.csat_widget_enabled','$.ai_reply_mode')").run()
+  if (start) await app.db.prepare("UPDATE project_settings SET settings_json=json_set(settings_json,'$.automatic_messages',json_object('start',?))").bind(start).run()
+  await app.db.prepare('DELETE FROM notification_triggers').run()
+}
+
 export async function sponsorBindingFixture({document = standardPolicy, business = randomUUID(), sub = randomUUID(),
   outbound, issuer = 'https://business.example.test', origin = 'https://support.example.test',
   email = 'owner@support.example.test', installationId = randomUUID(), policyKeys, migrate = true, withTicket = true, fresh = false, start = startApp} = {}) {
@@ -27,8 +34,8 @@ export async function sponsorBindingFixture({document = standardPolicy, business
   }})
   try {
     const owner = await app.ok('/api/identity/bootstrap', {body:{setupToken, email, password, allowedOrigin:origin}})
-    // The workspace was at work before its Business, unless a test follows a new one: a new one takes its first settings from the policy.
-    if (!fresh) await app.db.prepare("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.automatic_messages')").run()
+    // The workspace was at work before its Business, unless a test follows a new one: a new one starts quiet.
+    if (!fresh) await atWork(app)
     const native = (path, options = {}) => app.ok(path, {token:owner.token, ...options})
     const {widget_key} = await native(`/api/identity/projects/${owner.projectId}`)
     const intake = async content => {

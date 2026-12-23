@@ -1990,7 +1990,8 @@ installer, specialist, local computer and owner-binding grants gain no rights.
    and arguments. A replayed receipt describes the original transition.
    Read again for current state.
 
-A new installation under a rule to ask before customer messages starts with
+A new installation paired to a Business, or under a rule to ask before customer
+messages, starts with
 `request_received` and `ticket_solved` configured off, and with the away message
 and rating request off. The owner turns each on under **Settings → Workspace →
 Notifications**; see [Messages that go out by themselves](SETUP-WORKFLOW.md#messages-that-go-out-by-themselves).
@@ -2123,7 +2124,8 @@ rule ends, auto comes back and new messages are answered again. Older ones are n
   the rule on customer messages changes. A change to another rule does not touch it.
 - Nobody else outweighs the rule. An admin on the AI page, or a call nobody approved,
   is refused with the reason. The owner needs a sign-in here with a password or passkey.
-- A draft or off that somebody chose here stays when the rule ends.
+- A draft or off that somebody chose here stays when the rule ends. So does the draft a
+  new installation paired to a Business starts in.
 - Pause, Stop and detaching change nothing by themselves. Without a Business, or with a
   policy that lets customer messages go, everything stays as it was.
 

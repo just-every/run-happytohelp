@@ -21,12 +21,13 @@ export function ticketReview(snapshot:DoorSnapshot):{tickets?:TicketReview}{
  for(const {source,effects,rejection,unmapped} of snapshot.plan.entries){
   if(unchanged.has(recordKey(source)))continue
   const payload=source.payload as any,value=effects[0]?.value as unknown as NativeValue|undefined
-  if(source.kind==='ticket'&&value)added.push({sourceId:source.sourceId,new:true,messages:value.tables.messages?.length??0,notes:value.tables.move_in_notes?.length??0,status:String(payload.status)})
+  // Intercom and Help Scout call a ticket a conversation, and each service has its own words for a state.
+  if(['ticket','conversation'].includes(source.kind)&&value)added.push({sourceId:source.sourceId,new:true,messages:value.tables.messages?.length??0,notes:value.tables.move_in_notes?.length??0,status:String(value.tables.move_in_conversations?.[0]?.source_state)})
   else if(source.kind==='ticket_comment'){
    if(rejection)(row(payload.ticket_id).refusedComments??=[]).push({sourceId:source.sourceId,reason:rejection})
    else if(value)row(payload.ticket_id)[value.tables.messages?.length?'replies':'notes']++
   }else if(source.kind===TICKET_STATUS){
-   const ticket=row(payload.ticket_id),{before,after}=(value?.source??{}) as {before?:{status_category:string};after?:{status_category:string}},there=sourceCategory('zendesk',String(payload.status))
+   const ticket=row(payload.ticket_id),{before,after}=(value?.source??{}) as {before?:{status_category:string};after?:{status_category:string}},there=sourceCategory(snapshot.namespace,String(payload.status))
    if(before&&after)ticket.status={from:before.status_category,to:after.status_category}
    else if(before&&there&&there!==before.status_category)ticket.status={here:before.status_category,there}
    const reasons=unmapped.map(item=>item.reason),differs=reasons.filter(reason=>reason.startsWith(TICKET_DIFFERS)).map(reason=>reason.slice(TICKET_DIFFERS.length))

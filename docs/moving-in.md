@@ -767,19 +767,96 @@ Workspace, choose **Internal**, and no review by Google is needed. An app for ot
 accounts has to pass Google's review, or its sign-in ends after seven days. That is no
 work for a first hour. Begin with the app password, and change later if you want to.
 
-**Microsoft 365** ended password sign-in to its mailboxes, and this way of reading does
-not support it yet. [Import history only](email.md#import-history-only) reads such a
-mailbox once.
+**A Microsoft 365 mailbox** is read in the same way, but it takes no password and no app
+password. Your company registers an app at Microsoft first. See
+[Microsoft 365](#microsoft-365) below.
 
 **How to take it away.** Open the mailbox in **Settings → Email** and choose
-**Disconnect mailbox**. Reading stops and the password is erased here. Then delete the
-app password at the mail provider, or remove the app in the Google Account. What came
-across stays.
+**Disconnect mailbox**. Reading stops and the password or sign-in is erased here. Then
+delete the app password at the mail provider, remove the app in the Google Account, or
+delete the app at Microsoft. What came across stays.
 
 **An answer from here.** It would leave from HappyToHelp's own address and would not show
 in the mailbox, so the customer could hear twice. Save a draft, and let the person who
 answers send it from the mailbox. When you want to answer in HappyToHelp, choose **Turn on
 live mail**.
+
+### Microsoft 365
+
+HappyToHelp reads a Microsoft 365 mailbox through Microsoft Graph, with a sign-in that can
+read mail and do nothing else. What is read, who waits and what clears it are as described
+above. Only the way to connect it is different.
+
+**No password and no app password.** Microsoft
+[ended password sign-in](https://learn.microsoft.com/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online)
+to Exchange Online mailboxes for every company, and app passwords with it. A company with
+[security defaults](https://learn.microsoft.com/entra/fundamentals/security-defaults) has
+IMAP with a password blocked as well. The road by app password above is therefore closed,
+and only the sign-in at Microsoft is left.
+
+**Your company needs an app registration of its own.** HappyToHelp runs on your own
+installation, so there is no common app to agree to. Somebody with at least the role
+Application Developer makes it once in the
+[Microsoft Entra admin center](https://entra.microsoft.com):
+
+1. Open **Entra ID → App registrations → New registration**. Under **Supported account
+   types**, choose **Multiple Entra ID tenants**. An app for a single tenant does not work
+   here, because HappyToHelp signs in at Microsoft's common address. Choose the platform
+   **Web** and enter the redirect URI
+   `https://support.example.com/api/management/mailboxes/oauth/microsoft/callback`, with
+   your installation's own address.
+2. Under **API permissions → Add a permission → Microsoft Graph → Delegated permissions**,
+   add `Mail.Read`, `User.Read` and `offline_access`. For a shared mailbox add
+   `Mail.Read.Shared`. Leave out `Mail.Send`. HappyToHelp refuses a sign-in that could send, so
+   an app that already sends mail for HappyToHelp cannot serve this as well.
+3. Under **Certificates & secrets**, create a client secret and copy its **Value** at once,
+   since Microsoft shows it only then. It lasts 24 months at most. Note the day, because
+   reading stops when it ends.
+4. Install the application (client) ID as `MICROSOFT_MAIL_CLIENT_ID` and the secret as
+   `MICROSOFT_MAIL_CLIENT_SECRET`, as described in
+   [Installation settings](email.md#installation-settings).
+
+**An administrator usually has to agree.** Microsoft lists `Mail.Read` and
+`Mail.Read.Shared` as permissions that need no administrator. But under
+[Microsoft's own default setting](https://learn.microsoft.com/entra/identity/enterprise-apps/manage-app-consent-policies)
+people cannot agree to an app that reads mail by themselves. A Cloud Application Administrator, or an
+administrator with more rights, opens **API permissions** of the app and chooses
+[Grant admin consent](https://learn.microsoft.com/entra/identity/enterprise-apps/grant-admin-consent).
+Without it, Microsoft tells the person who signs in that approval is needed.
+
+**Then connect it.** Open **Settings → Email → Read a mailbox you still answer from**, and
+choose **Sign in with Microsoft instead** and **Authorize mailbox**. Sign in as the mailbox
+you want to have read. A permission taken back at Microsoft ends the reading, and the
+settings page then says to connect again.
+
+#### A shared mailbox
+
+A shared mailbox has no sign-in of its own. Enter its address under **Shared mailbox
+address**, and sign in as a person who has been given access to it. Give the address
+Microsoft shows as its user name, not one of its other addresses. HappyToHelp then asks
+for `Mail.Read.Shared` and reads that mailbox alone, not the person's own. Reading ends when
+that person loses the access. A shared mailbox can only be read here, so there is no **Turn
+on live mail**.
+
+**Have answers copied into the shared mailbox.** When somebody answers as the shared
+mailbox, Microsoft
+[keeps the answer in that person's own Sent Items](https://learn.microsoft.com/exchange/troubleshoot/user-and-shared-mailboxes/sent-mail-is-not-saved).
+HappyToHelp does not see it there, and goes on listing the customer as waiting. In the
+Microsoft 365 admin center, an administrator opens the shared mailbox and turns on both
+copies under **Sent items**. In Exchange Online PowerShell it is:
+
+```powershell
+Set-Mailbox help@example.com -MessageCopyForSentAsEnabled $True -MessageCopyForSendOnBehalfEnabled $True
+```
+
+#### What to know about the reading
+
+- A message counts as answered when the answer lies in Sent Items. The mark Outlook shows on a
+  message that was replied to is not read.
+- When Microsoft asks HappyToHelp to wait, it waits as long as asked, at most an hour, and
+  goes on by itself.
+- To end it for good, disconnect the mailbox here, and have an administrator delete the app
+  under **Enterprise applications** and **App registrations** in Microsoft Entra.
 
 ### Upload Zendesk files
 

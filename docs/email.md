@@ -438,6 +438,8 @@ Google Workspace administrators may need to trust the app before consent works. 
 
 ### Microsoft 365 setup
 
+To read a mailbox that people still answer from, without sending, follow [Microsoft 365](moving-in.md#microsoft-365) instead. It needs a registration of its own with reading permissions only.
+
 1. Sign in to the [Microsoft Entra admin center](https://entra.microsoft.com/), then open **Identity → Applications → App registrations → New registration**. Name the app for this installation. To support Microsoft 365 and Outlook.com with this connector's `/common` authorization endpoint, choose **Accounts in any organizational directory and personal Microsoft accounts**.
 2. Under **Authentication**, add a **Web** platform with the Microsoft callback from the table as its redirect URI. Use the hosted HTTPS origin, not your widget website. This connector uses a confidential server app; leave public-client and implicit-grant flows disabled.
 3. Under **API permissions**, add **Microsoft Graph → Delegated permissions**: `User.Read`, `Mail.Read` and `Mail.Send`, plus `offline_access` for refresh tokens. The connector acts as the signed-in mailbox user; application permissions and client-credentials mail access are not used.
@@ -445,7 +447,7 @@ Google Workspace administrators may need to trust the app before consent works. 
 5. If the tenant blocks user consent, have its administrator review and grant the delegated permissions under **API permissions**. The account needs an accessible Exchange Online or Outlook mailbox; app registration alone does not create one.
 6. As a workspace owner or admin, open **Settings → Email → Add mailbox → Microsoft 365 / Graph**, enter the sender/brand name and select **Authorize mailbox**. Complete any HappyToHelp security verification and consent as the mailbox account you intend to connect.
 
-Resolve redirect mismatches, expired secrets and tenant consent restrictions in Entra before reconnecting. HappyToHelp requests `offline_access User.Read Mail.Read Mail.Send` and retains an encrypted refresh credential; it does not ask for a tenant ID input or provide an app-only/shared-mailbox grant. Use **Reconnect** with the original mailbox account after restoring access.
+Resolve redirect mismatches, expired secrets and tenant consent restrictions in Entra before reconnecting. HappyToHelp requests `offline_access User.Read Mail.Read Mail.Send` and retains an encrypted refresh credential; it does not ask for a tenant ID input or provide an app-only grant. A shared mailbox can be [read](moving-in.md#a-shared-mailbox), but not answered from here. Use **Reconnect** with the original mailbox account after restoring access.
 
 Authorization expires after ten minutes, works once and is tied to the signed-in administrator and workspace. If configuration is missing, the connection remains unavailable; no simulated connection substitutes for provider consent.
 

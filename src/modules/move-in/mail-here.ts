@@ -13,10 +13,11 @@ interface Here {key:string;id:string;conversation:string;content:string;at:numbe
 const plain=(value:string)=>value.replace(/\s+/g,' ').trim()
 
 /** A new message of a held conversation is already here when the same customer wrote the same words, less than an
- * hour apart, by mail in that same conversation. Each mail here stands for one message there, so a second "Thanks"
+ * hour apart, by mail in that same conversation. Each mail here stands for one message there, its own copy in a ticket
+ * that was taken back to Zendesk too, so a second "Thanks"
  * is not lost, and one whose words differ always comes in. A whole new ticket is never left out for that: it is a
  * conversation of its own there, so the review only names the one here that began with the same mail. */
-export async function settleMailHere(env:Env,run:Run,records:SourceRecord[],prepared:PreparedMapping){
+export async function settleMailHere(env:Env,run:Run,records:SourceRecord[],prepared:PreparedMapping,copies?:ReadonlySet<string>){
  if(run.vendor==='mailbox')return
  const said=records.flatMap((record):Said[]=>{
   const key=recordKey(record),reply=record.kind==='ticket_comment'
@@ -32,7 +33,7 @@ export async function settleMailHere(env:Env,run:Run,records:SourceRecord[],prep
   WHERE EXISTS(SELECT 1 FROM inbound_emails mail WHERE mail.project_id=m.project_id AND mail.message_id=m.id) AND NOT EXISTS(SELECT 1 FROM move_in_message_sources s WHERE s.message_id=m.id)`)
   .bind(run.project_id,JSON.stringify(said.slice(start,start+1000).map(({key,actor,at})=>({key,actor,at})))).all<Here>()).results)
  if(!here.length)return
- const byKey=new Map(said.map(line=>[line.key,line])),taken=new Set<string>(),settled=new Set<string>()
+ const byKey=new Map(said.map(line=>[line.key,line])),taken=new Set(copies),settled=new Set<string>()
  // A mail here keeps its own files, so the line that names a file left there is no difference.
  const same=(line:Said,row:Here)=>{const words=plain(row.content);return line.words.has(words)||row.files>0&&[...line.words].some(value=>value.replace(/ ?File left in (?:Intercom|Freshdesk): .*$/,'')===words)}
  const omit=(key:string,reason:string)=>prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),reason])

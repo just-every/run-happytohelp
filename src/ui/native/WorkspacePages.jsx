@@ -6,9 +6,9 @@ import { useDashboardLocation } from './dashboard-state';
 import { adminTitles } from './pages/AdminRecords';
 import { workspacePageComponents, workspacePageRoute } from './workspace-page-code';
 import { AdminRequired, PageNotFound, ProjectUnavailable } from './pages/WorkspaceNotices';
-const titles={'support-channels':'Support channels',assurance:'Regulated deployment','hubspot-settings':'HubSpot',procedures:'Procedures',companies:'Companies','workflow-settings':'Workflows','ticket-settings':'Tickets','api-settings':'API tokens','webhook-settings':'Webhooks','slack-settings':'Slack','delivery-log':'Delivery log',reports:'Reports','switch-on':'Before you switch on','move-in':'Move in',cutover:'Cutover',edit:'Workspace',settings:'Workspace','business-hours':'Business hours','help-center-settings':'Help center',ais:'AI',datasets:'Knowledge',articles:'Knowledge',categories:'Knowledge',agents:'Team','local-agent':'Local computers','email-settings':'Email',suspended:'Suspended email','widget-settings':'Chat widget',macros:'Saved replies',contacts:'Contacts',plugins:'Plugins',users:'Profile',insights:'Insights','training-runs':'Evaluation runs',security:'Security','security-log':'Security log',roles:'Roles'};
+const titles={'support-channels':'Support channels',assurance:'Regulated deployment','hubspot-settings':'HubSpot',procedures:'Procedures',companies:'Companies','workflow-settings':'Workflows','ticket-settings':'Tickets','api-settings':'API tokens','webhook-settings':'Webhooks','slack-settings':'Slack','delivery-log':'Delivery log',reports:'Reports','switch-on':'Before you switch on','outside-desk':'Your help desk','move-in':'Move in',cutover:'Cutover',edit:'Workspace',settings:'Workspace','business-hours':'Business hours','help-center-settings':'Help center',ais:'AI',datasets:'Knowledge',articles:'Knowledge',categories:'Knowledge',agents:'Team','local-agent':'Local computers','email-settings':'Email',suspended:'Suspended email','widget-settings':'Chat widget',macros:'Saved replies',contacts:'Contacts',plugins:'Plugins',users:'Profile',insights:'Insights','training-runs':'Evaluation runs',security:'Security','security-log':'Security log',roles:'Roles'};
 export default function WorkspacePages({ settings, pages = {} }) {
-    const { ChannelSettings, AssurancePage, Connections, Reports, Companies, MoveIn, Cutover, ActivationPage, SetupTitle, GitHubSettings, ArticleImport,
+    const { ChannelSettings, AssurancePage, Connections, Reports, Companies, OutsideDesk, MoveIn, Cutover, ActivationPage, SetupTitle, GitHubSettings, ArticleImport,
         ProjectsPage, AdminPage, KnowledgePage, ManagementPage, ProjectSettings, WidgetSettingsPage,
         ComputersPage, DelegationSettings, DelegationAuthorize, ProcedureSettings, TrainingRuns, AccountPage, InsightsPage, SwitchOnPage, SecurityPage, SecurityLog, RolesPage, TicketSettings, SuspendedMail, WorkflowSettings } = { ...workspacePageComponents, ...pages };
     const pathname = useDashboardLocation().pathname;
@@ -22,6 +22,7 @@ export default function WorkspacePages({ settings, pages = {} }) {
     else if(section==='reports')page=<Reports projectId={projectId}/>;
     else if(section==='assurance')page=<AssurancePage projectId={projectId} role={settings.projects?.[projectId]?.role}/>;
     else if(section==='companies')page=<Companies projectId={projectId} role={settings.projects?.[projectId]?.role}/>;
+    else if(section==='outside-desk')page=<OutsideDesk projectId={projectId}/>;
     else if(section==='move-in')page=<MoveIn projectId={projectId}/>;
     else if(section==='cutover')page=<Cutover {...{projectId}}/>;
     else if(section==='activation')page=<ActivationPage projectId={projectId} role={settings.projects?.[projectId]?.role}/>;

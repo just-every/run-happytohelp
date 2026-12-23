@@ -10,6 +10,7 @@ export const settingsGroups = [
   {label: 'Help center', path: 'help-center-settings'},
  ]},
  {label: null, destinations: [
+  {label: 'Your help desk', path: 'outside-desk'},
   {label: 'Workspace', path: 'edit', alias: 'settings', within: ['move-in']},
   {label: 'Setup', path: 'activation'},
  ]},

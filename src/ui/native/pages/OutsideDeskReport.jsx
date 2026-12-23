@@ -1,0 +1,32 @@
+import React from 'react';
+import {Section} from './forms';
+import {when} from './OutsideDeskStatus';
+
+const tickets=n=>`${n} ${n===1?'ticket':'tickets'}`;
+const drafts=[
+ ['sent_as_written','sent as written'],['sent_changed','sent with changes'],['thrown_away','not used'],
+ ['overtaken','overtaken, because the customer wrote again first'],['replaced','replaced by a newer draft'],['waiting','still waiting for somebody to act'],
+];
+const span=minutes=>minutes<120?`${minutes} ${minutes===1?'minute':'minutes'}`:minutes<2880?`about ${Math.round(minutes/60)} hours`:`about ${Math.round(minutes/1440)} days`;
+const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measured.median_minutes)} (${tickets(measured.tickets)})`:`not enough yet${measured?` (${tickets(measured.tickets)})`:''}`;
+
+/** Only what the server counted. */
+export default function OutsideDeskReport({desk}){
+ const {report}=desk,{waiting_now:now,first_answer:first}=report;
+ return <Section title="What it did">
+  <ul>
+   <li>Waiting for you now: {tickets(now.tickets)}{now.oldest_since?`, the oldest since ${when(now.oldest_since)}`:''}</li>
+   {typeof report.open_there==='number'&&<li>Open in {desk.desk} at the last look: {tickets(report.open_there)}</li>}
+   <li>Answers sent by your agent: {report.answers_sent}</li>
+   <li>Drafts written: {report.drafts.written}{report.drafts.written>0&&<ul>{drafts.map(([key,label])=><li key={key}>{report.drafts[key]} {label}</li>)}</ul>}</li>
+  </ul>
+  <h3>Time to the first answer</h3>
+  <ul>
+   <li>Before you connected: {waited(first.before)}</li>
+   <li>Since {when(report.connected_at)}: {waited(first.since)}</li>
+  </ul>
+  <p className="settings-note">Half of these tickets got their first answer within this time. The times come from {desk.desk} and count nights and weekends. They do not say why a time changed.</p>
+  <h3>How long text is kept</h3>
+  <p>HappyToHelp deletes the text of a ticket, its drafts and its answers here {desk.keep_days} days after nobody waits for your answer there any more. In {desk.desk} everything stays. The counts and your rules stay here until you disconnect.</p>
+ </Section>;
+}

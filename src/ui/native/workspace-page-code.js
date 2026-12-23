@@ -7,6 +7,7 @@ const pages = {
     Connections: lazyPageCode(() => import('./pages/Connections')),
     Reports: lazyPageCode(() => import('./pages/surveys/ReportsWithSurveys')),
     Companies: lazyPageCode(() => import('./pages/Companies')),
+    OutsideDesk: lazyPageCode(() => import('./pages/OutsideDesk')),
     MoveIn: lazyPageCode(() => import('./pages/MoveIn')),
     Cutover: lazyPageCode(() => import('./pages/cutover/Cutover')),
     ActivationPage: lazyPageCode(() => import('./activation/ActivationPage')),
@@ -56,6 +57,7 @@ export function preloadWorkspacePage(pathname, settings) {
     else if (section === 'reports') name = 'Reports';
     else if (section === 'assurance') name = 'AssurancePage';
     else if (section === 'companies') name = 'Companies';
+    else if (section === 'outside-desk') name = 'OutsideDesk';
     else if (section === 'move-in') name = 'MoveIn';
     else if (section === 'cutover') name = 'Cutover';
     else if (section === 'activation') return Promise.all([pages.ActivationPage.preload(), pages.SetupTitle.preload()]);

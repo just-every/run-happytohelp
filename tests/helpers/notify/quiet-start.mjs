@@ -127,8 +127,9 @@ export async function quietStartJourney(){
  // goes out by itself, turns it off in one step and keeps what he wants. His agent reads and does the same.
  const busy=[],h=await sponsorBindingFixture({withTicket:false,fresh:true,document:autonomousPolicy(),outbound:edge(busy)})
  try{
-  await atWork(h.app,'on');await h.connect();await h.adopt()
+  await atWork(h.app,'on')
   const d=await desk(h.app,h.owner.token,h.owner.projectId,busy),project_id=h.owner.projectId
+  assert.equal((await d.chat()).length,1);await h.connect();await h.adopt()
   const mode=ai_reply_mode=>d.call(d.manage+'/ai',{method:'PUT',body:{ai_reply_mode}}),answer=turn_off=>d.call(d.manage+'/automatic-messages',{method:'PUT',body:{turn_off}})
   const asked=async()=>{const {asks_first,answered}=await d.read();return asks_first&&!answered}
   assert.equal(await asked(),false)

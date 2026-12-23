@@ -6,7 +6,7 @@ import {randomBytes,createHash} from 'node:crypto'
 import {parseJsonc} from '@runeditrun/rer/jsonc'
 import {fileRecords} from '@runeditrun/rer/modules/portability/files'
 import {createRuntime} from '../emitted-runtime.mjs'
-import {archiveSnapshot} from '../rer-archive.mjs'
+import {archiveSnapshot,archiveStorage} from '../rer-archive.mjs'
 import {run} from '../rer-command.mjs'
 import {suppliedFreshdesk,publicBytes,privateBytes} from '../../move-in/supplied-attachments.mjs'
 import {stopAndCheckpoint} from '../conversation-checkpoint.mjs'
@@ -150,8 +150,8 @@ export async function erasureOutcomes(){
   for(const name of ['before','after'])await cp(join(root,`exports/${name}.rer`),join(destination,`exports/${name}.rer`))
   const refusal=await run(destination,['import','--input','exports/before.rer','--journal','exports/after.rer','--yes'],4)
   assert.ok(refusal.events.some(event=>event.event==='error'&&event.code==='restore_refused'&&/erasure_epoch/.test(event.message)),'stale restore reports a public refusal')
-  const empty=await archiveSnapshot(destination)
-  assert.deepEqual(empty.rows.contacts,[]);assert.deepEqual(empty.objects,[],'refused restore writes no private files')
+  const written=await archiveStorage(destination,async({DB,FILES})=>[(await DB.prepare("SELECT name FROM sqlite_master WHERE name NOT LIKE '_cf_%' AND name NOT LIKE 'sqlite_%'").all()).results,(await FILES.list()).objects])
+  assert.deepEqual(written,[[],[]],'a refused restore writes no table, row or file')
   await run(destination,['import','--input','exports/after.rer','--yes'])
   const restored=await archiveSnapshot(destination)
   const origins=rows=>rows.ticket_contact_origins.map(JSON.parse)

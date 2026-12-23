@@ -40,6 +40,15 @@ export async function providerRefusalJourney(){
   provider='down';const eve=await write('eve'),never=await answer(eve,'Answer that never leaves.')
   for(const id of [first,second,replaced,unwanted,lost,never])assert.deepEqual(await delivery(id),{state:'sending',error:waiting})
 
+  // Back to the previous version for a while: its upkeep retires every waiting mail as of unknown outcome. After the
+  // update they wait again. A mail whose outcome really is unknown stays so.
+  const unknown='the worker stopped during a send; check the provider before resending'
+  await app.sql("UPDATE email_deliveries SET state='uncertain',error=? WHERE state='sending'",unknown)
+  await app.sql("INSERT INTO email_deliveries(id,project_id,recipient,subject,intent_hash,state,provider_id,error,created_at,updated_at) SELECT id||':copy',project_id,recipient,subject,intent_hash,state,'trying:refused',error,created_at,updated_at FROM email_deliveries WHERE id=?",never)
+  await app.configure({});await app.scheduled()
+  for(const id of [first,second,replaced,unwanted,lost,never])assert.deepEqual(await delivery(id),{state:'sending',error:waiting})
+  assert.deepEqual(await delivery(never+':copy'),{state:'uncertain',error:unknown})
+
   // The provider still refuses: another try a minute later, then fewer.
   await later(MINUTE+1000);assert.equal(tries('First answer.').length,2)
   await later(MINUTE+2000);assert.equal(tries('First answer.').length,2)

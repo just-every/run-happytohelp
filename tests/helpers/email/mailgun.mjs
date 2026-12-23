@@ -134,7 +134,7 @@ export async function mailgunJourney(){
    const identity=wires.at(-1).body.get('h:Message-ID'),commandAttempts=()=>wires.filter(wire=>wire.body.get('h:Message-ID')===identity).length
    assert.ok(identity);assert.equal(commandAttempts(),1)
    const rows=await app.sql('SELECT state,provider_id,error FROM email_deliveries WHERE id=?','message:'+failed.message.id+':notification')
-   assert.equal(rows[0].state,expected);assert.equal(rows[0].provider_id,null)
+   assert.equal(rows[0].state,expected);assert.equal(rows[0].provider_id,mode==='rate-limited'?'refused':null)
    assert.ok(!JSON.stringify(rows).includes(configured.MAILGUN_SENDING_KEY))
    responseMode='accepted'
    await reply('synthetic-mailgun-'+mode,'A distinct later answer '+mode);await app.drainJobs()

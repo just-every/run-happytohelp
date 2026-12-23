@@ -80,16 +80,18 @@ export const lostSendingSql=(now:string)=>`${stoppedSql(now)} AND (held.error IS
 export const sendingDueSql=(now:string)=>`SELECT 1 FROM email_deliveries held WHERE ${stoppedSql(now)} AND held.error IS NOT '${providerMailHeld}' OR ${heldMailDueSql(now)}`
 const heldMailDueSql=(now:string)=>`held.state='sending' AND held.updated_at<=${now}-60000 AND held.error='${providerMailHeld}' AND ${dueSql}<=${now}`
 
-let resumed=false
+const pageOfOutbox=100,pagesOfOutbox=20
+let looked=0
 /** HappyToHelp before 0.4.124 does not know this wait: a company that went back to it finds the waiting mail retired
  * as of unknown outcome, though the provider's refusal is on record. After the update such mail waits again, and goes
- * out or ends by the same rules. A new version starts a new process, so each process looks once. */
+ * out or ends by the same rules. A new version starts a new process, so each process looks through the newest messages
+ * once, a page with each pass. */
 export async function resumeRetiredHolds(env:Env){
- if(resumed)return
+ if(looked>=pagesOfOutbox)return
  await env.DB.prepare(`UPDATE email_deliveries SET state='sending',error='${providerMailHeld}' WHERE state='uncertain' AND error=? AND ${waitedSql('provider_id')} AND id IN (
-  SELECT d.id FROM (SELECT message_id FROM conversation_outbox ORDER BY id DESC LIMIT 2000) o
-  JOIN email_deliveries d ON d.id>='message:'||o.message_id||':notification' AND d.id<'message:'||o.message_id||':notification;')`).bind(abandonedNotificationReason).run()
- resumed=true
+  SELECT d.id FROM (SELECT message_id FROM (SELECT max(id) newest FROM conversation_outbox) CROSS JOIN conversation_outbox WHERE id>newest-? AND id<=newest-?) o
+  JOIN email_deliveries d ON d.id>='message:'||o.message_id||':notification' AND d.id<'message:'||o.message_id||':notification;')`).bind(abandonedNotificationReason,(looked+1)*pageOfOutbox,looked*pageOfOutbox).run()
+ looked++
 }
 
 /** Returns the messages whose held mail is due to the conversation outbox, whose replay sends it. */

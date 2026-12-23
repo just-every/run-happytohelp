@@ -14,6 +14,7 @@ import {rerMail} from '../modules/integrations/rer-mail-contract'
 import {abandonedControlSql} from '../modules/integrations/rer-mailbox-control'
 import {sendingDueSql} from '../modules/integrations/provider-mail-hold'
 import {notSentWaitsSql} from '../modules/integrations/answer-not-sent'
+import {heldMailNoticeDueSql} from '../modules/integrations/held-mail-notice'
 
 const now='?6'
 const intents=`JOIN native_integration_events e ON e.id=i.event_id AND e.project_id=i.project_id
@@ -86,6 +87,7 @@ const queries=maintenanceDueSql(now).map(minuteWork)
 
 // Whether unread mail may go yet is its own statement: inside the discovery query it would pass
 // D1's limit of 100 tables. It runs only when nothing else is due and a message is not yet grouped.
+// So is whether held mail is still to be announced, asked with one of the housekeeping groups.
 const unreadDueSql=`SELECT 1 FROM operator_notification_activity a JOIN conversations c ON c.id=a.conversation_id AND c.project_id=a.project_id
  WHERE a.batch_id IS NULL AND c.updated_at<=?1-60000 AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=c.id AND m.created_at>?1-60000) AND ${activityReadySql('?1')} LIMIT 1`
 
@@ -96,6 +98,7 @@ export async function scheduledWork(env:Env,at:number,workflowAt:number,minute:n
   ...workflowDueBindings(workflowAt),at,new Date(at-240000).toISOString(),
   Number(emailConfigured(env)),Number(rerMail(env)),Number(ses),Number(surveySigningConfigured(env)),
  ).first<{work:0|1|'all'|'time';counters:number;unbatched:number}>())!
+ if(!due.work&&minute%queries.length===1&&emailConfigured(env)&&await env.DB.prepare(heldMailNoticeDueSql('?1')).bind(at).first())due.work=1
  if(!due.work&&due.unbatched&&await env.DB.prepare(unreadDueSql).bind(at).first())due.work=1
  return due
 }

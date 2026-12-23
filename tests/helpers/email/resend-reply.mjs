@@ -69,7 +69,7 @@ export async function resendReplyJourney(){
   await post(bounce);await post(bounce)
   const outcome=await state()
   assert.equal(outcome.state,'sent')
-  assert.deepEqual(outcome.delivery,{state:'bounced',updatedAt:now,delivered:0,bounced:1,unconfirmed:0})
+  assert.deepEqual(outcome.delivery,{state:'bounced',updatedAt:now,updatedAtIso:new Date(now).toISOString(),delivered:0,bounced:1,unconfirmed:0})
   // The bounce belongs to the requester's own accepted copy.
   assert.deepEqual([outcome.requester_copy.audience,outcome.requester_copy.copy,outcome.requester_copy.accepted],['included',{state:'sent',primary:true,route:'canonical',delivery:'bounced'},true])
   assert.doesNotMatch(JSON.stringify(outcome),/@/)
@@ -97,7 +97,7 @@ export async function resendReplyJourney(){
   await app.drainJobs();await app.scheduled()
   const marked=await read(),away=marked.messages.at(-1)
   assert.deepEqual([marked.ticket.status_category,away.content,away.customer_turn.origin],['solved','Away until Monday','automatic_email'])
-  assert.deepEqual((await listed({automatic_mail:true})).automatic_mail,{message_id:away.id,created_at:away.created_at,kind:'automatic_reply'})
+  assert.deepEqual((await listed({automatic_mail:true})).automatic_mail,{message_id:away.id,created_at:away.created_at,created_at_iso:new Date(away.created_at).toISOString(),kind:'automatic_reply'})
   assert.equal((await listed({})).excerpt,'followup','the excerpt stays the customer\'s own last words')
   assert.equal(wires.length,quiet,'nothing answers a machine')
 

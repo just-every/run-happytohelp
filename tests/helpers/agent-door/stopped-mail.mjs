@@ -8,6 +8,9 @@ import {validateSchema} from '../../../src/vendor/agent-base/modules/agent-door/
 
 const list='happytohelp.conversations.list',read='happytohelp.conversations.read',version='2026-07-28'
 const stopped={mail_stopped:'requester_changed'},restart='queue_restart_required'
+/** What the exact read says of a listed stop, each time written out as well. */
+export const stopOf=({stopped_at,requester_changed_at})=>({reason:'requester_changed',stopped_at,stopped_at_iso:new Date(stopped_at).toISOString(),
+ requester_changed_at,requester_changed_at_iso:new Date(requester_changed_at).toISOString()})
 
 // A manager finds published replies whose email stopped after a requester
 // change, even when nobody wrote back, and reads each one exactly. Native staff
@@ -251,7 +254,7 @@ export async function stoppedMailJourney(){
   const reply=await ok(read,exact)
   assert.deepEqual(reply.messages.map(m=>[m.id,m.revision,m.content,m.actor_role,m.author.kind]),[[quietOne,2,'Your refund is on its way','owner','staff']])
   assert.equal(reply.messages[0].email_status.state,'recipient_changed')
-  assert.deepEqual(reply.messages[0].mail_stopped,{reason:'requester_changed',stopped_at:row.stopped_replies[1].stopped_at,requester_changed_at:row.stopped_replies[1].requester_changed_at})
+  assert.deepEqual(reply.messages[0].mail_stopped,stopOf(row.stopped_replies[1]))
   assert.equal(reply.ticket.requester_id,first)
   assert.deepEqual([reply.attachments,reply.activity,reply.jobs],[[],[],[]])
   assert.doesNotMatch(JSON.stringify(reply),/@|original_requester|second note|Where is my order/)
@@ -268,7 +271,7 @@ export async function stoppedMailJourney(){
    const listed=found.find(r=>r.id===id).stopped_replies.find(r=>r.message_id===message)
    const [m]=signed(read,await ok(read,{id,stopped_message_id:message})).messages
    assert.ok(validateSchema(copySchema,m.email_status.requester_copy),JSON.stringify(m.email_status.requester_copy))
-   assert.deepEqual(m.mail_stopped,{reason:'requester_changed',stopped_at:listed.stopped_at,requester_changed_at:listed.requester_changed_at})
+   assert.deepEqual(m.mail_stopped,stopOf(listed))
    return m
   }
   const opener=async id=>(await ok(read,{id})).messages.find(m=>m.revision===1).author.ref

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {stopOf} from './stopped-mail.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {answer,interrupt} from '../email/publication.mjs'
 import {validateSchema} from '../../../src/vendor/agent-base/modules/agent-door/json-schema.ts'
@@ -131,7 +132,7 @@ export async function stoppedPagesJourney(){
   assert.deepEqual(await walk(deep),all)
   for(const item of all.items){
    const [m]=(await ok(read,{id:deep,stopped_message_id:item.message_id})).messages
-   assert.deepEqual([m.id,m.revision,m.mail_stopped],[item.message_id,item.message_revision,{reason:'requester_changed',stopped_at:item.stopped_at,requester_changed_at:item.requester_changed_at}])
+   assert.deepEqual([m.id,m.revision,m.mail_stopped],[item.message_id,item.message_revision,stopOf(item)])
    assert.equal(m.email_status.state,'recipient_changed')
   }
   const oldest=(await ok(read,{id:deep,stopped_message_id:replies[0]})).messages[0]

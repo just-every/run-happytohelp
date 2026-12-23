@@ -32,7 +32,8 @@ export async function agentDoorTicketScope({app,native,call,rpc,context,owner,me
  const resource=(id,token,project=p)=>rpc('resources/read',{uri:`happytohelp://projects/${project}/conversations/${id}/context`},token)
  const packet=(id,token)=>app.ok(X+'/'+id,{token})
  const reportArgs={start:'2026-03-08',end:'2026-03-09'},reportPath=D+'/reports?period=custom&start=2026-03-08&end=2026-03-09'
- const report=async token=>{const {campaigns,...ordinary}=await app.ok(reportPath,{token});return ordinary}
+ // The agent gets the native report, and its two times written out as well.
+ const report=async token=>{const {campaigns,range,...ordinary}=await app.ok(reportPath,{token});return {...ordinary,range:{...range,startAtIso:reportArgs.start+'T00:00:00.000Z',endAtIso:reportArgs.end+'T00:00:00.000Z'}}}
  const resourcePacket=r=>{assert.equal(r.data.error,undefined,JSON.stringify(r.data));return JSON.parse(r.data.result.contents[0].text)}
  probe('P1','none','read actor propagation only; no new concurrency guarantee')
  probe('P2','none','erasure and retention untouched')

@@ -62,7 +62,7 @@ async function main(){
    await writeFile(join(folder,'files',encodeURIComponent(file.id)),bytes,{mode:0o600});state.files++
   }
   await appendFile(lines,page.conversations.map(row=>JSON.stringify(row)+'\n').join(''),{mode:0o600})
-  Object.assign(state,{conversations:state.conversations+page.conversations.length,next_cursor:page.next_cursor,complete:page.next_cursor===null,left_out:page.left_out,...(page.held_mail?{held_mail:page.held_mail}:{})})
+  Object.assign(state,{conversations:state.conversations+page.conversations.length,next_cursor:page.next_cursor,complete:page.next_cursor===null,left_out:page.left_out,...(page.held_mail?{held_mail:page.held_mail}:{}),...(page.waiting_mail?{waiting_mail:page.waiting_mail}:{})})
   await save()
  }
  console.log(JSON.stringify({folder,...state},null,2))

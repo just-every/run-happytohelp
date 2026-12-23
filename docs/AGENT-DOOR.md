@@ -1258,6 +1258,7 @@ since then. A company that went back asks that every working day, because
 | `came_from` | the product and ticket number it was imported from, or null when it began here |
 | `messages` | everything said, oldest first: `written_at` is the true time, `private` is true for the team's own notes, `author` says who wrote, and whether it was a customer, a teammate, an agent, an AI reply or a machine |
 | `brought_from` | on a message an import brought here: the product and the message's ID there, null for a private note that came with its whole ticket. That product holds it already |
+| `mail` | only on an answer whose email has not left for everybody. `waiting`: it is tried again until `tried_until`, and `copies_left` of its readers have it already. `not_sent`: none left, and it is not tried again. `unknown`: nobody knows whether it left. Do not hand on such an answer as sent |
 | `files` | name, type and size of each attachment. `happytohelp.conversations.export_file` gives the bytes, 512 KiB a call |
 | `status`, `status_changed_here_at`, `solved_at` | how it stands here, and when somebody last chose that |
 | `requester`, `also_in_it` | who asked, whether anything proves that the address is theirs, and who else is in it |
@@ -1265,7 +1266,8 @@ since then. A company that went back asks that every working day, because
 | `facts` | payments, parcels and promises other tools recorded for this customer, only with the `happytohelp.facts.list` scope. Without it, `left_out` says so |
 
 `held_mail` on the first page counts mail that waits in Suspended and is in no conversation
-yet. Conversations of a person who was erased are not in the answer, and neither are erased
+yet. `waiting_mail` there counts the answers of the whole workspace that the mail service has
+not taken yet, and says until when they are tried. Conversations of a person who was erased are not in the answer, and neither are erased
 messages' words. Text that looks like a password or key is blanked, as in every read. A page
 with protected content carries the sensitive class, so a policy that asks about it asks here
 too. `native_evidence_changed` means that somebody wrote while the page was read: call again.

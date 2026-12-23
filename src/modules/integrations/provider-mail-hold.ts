@@ -27,7 +27,7 @@ export class ProviderMailRefused extends Error {
 export const providerRefusedForNow=(provider:string|null,status:number)=>status===429||provider==='resend'&&status>=500
 
 /** An hour less than the provider keeps its key. */
-const tryAgainMs=23*60*60*1000
+export const tryAgainMs=23*60*60*1000
 const settleMs=2*60*1000
 const gaveUp='The mail provider refused this email for 23 hours; it is not sent again'
 const answeredSince='Not sent again: the customer has had a later answer in this ticket'

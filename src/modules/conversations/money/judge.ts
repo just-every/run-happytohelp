@@ -1,4 +1,5 @@
 import {amounts,namesCurrency,said,same,withoutAmounts,type Amount} from './amounts'
+import {standsForMoney} from './currency'
 import {plain,sentences,withoutQuotes} from './text'
 import {answersNow,changesPrice,givesIn,givesOnlySums,languagesOf,tellsOfPayment} from './words'
 
@@ -20,8 +21,8 @@ export function readMoney(reply:string,ticket:TicketWords={customer:[],asks:fals
   if(word)return {gives:true,why:`it speaks of ${quoted(word)}`,amounts:named,
    counted:countable(part)&&parts.every(other=>other===part||!givesIn(other)&&!changesPrice(other,reading)&&!amounts(other).length)}
   const here=amounts(part),unknown=here.find(one=>!published.some(price=>same(price,one)))
-  if((unknown||!here.length&&namesCurrency(part))&&!tellsOfPayment(part))
-   return {gives:true,counted:false,amounts:named,why:unknown?`it names ${said(unknown)}, which is not in your published help articles`:'it names a sum of money'}
+  if((unknown||!here.length&&standsForMoney(part,reading))&&!tellsOfPayment(part))
+   return {gives:true,counted:false,amounts:named,why:unknown?`it names ${said(unknown)}, which is not in your published help articles`:'it names a currency'}
  }
  if(ticket.asks&&parts.some(answersNow))return {gives:true,counted:false,amounts:named,why:'it answers a customer who asked for money'}
  return {gives:false}

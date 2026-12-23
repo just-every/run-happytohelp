@@ -353,6 +353,12 @@ export async function askOwnerJourney(t){
  assert.equal(freed.content?.article.status,'published',JSON.stringify(freed))
  assert.match((await call(reply,await args(oda,'We refund €12 today.'))).words.covers,/holds this reply/)
  for(const row of await standing())await person('/agents/api/standing/'+row.id+'/take-back',{})
+ // A currency without a sum is no money while the reply only says where to press. Beside a number, or given to the customer, it is.
+ await own({do:'autonomous'})
+ const press=await call(reply,await args(oda,'Yes, a client in Canada can be billed in Canadian dollars. Press the currency and pick CAD.'))
+ assert.ok(press.content?.message.id,JSON.stringify(press))
+ for(const words of ['That is thirty dollars.','We will send you the dollars tomorrow.'])
+  assert.match((await call(reply,await args(oda,words))).words.covers,/because it names a currency\./)
  // His policy may ask him each time. One that blocks replies ends the request.
  await own({do:'approval',approver:['role:owner'],wait:'P1D'})
  const each=await call(reply,await args(await write('ivy'),'We refund 39 pounds today.',reason))

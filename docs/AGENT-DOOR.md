@@ -319,7 +319,9 @@ It decides in two ways:
    Swedish, Danish, Norwegian, Polish and Finnish. In other languages it knows only the
    plainest words. A plain yes, no or "it is done" to a customer who asked for money is held
    too. Text you quote from the customer does not count, and neither does a payment that has
-   arrived, a price in a published article or the address of a link.
+   arrived, a price in a published article or the address of a link. A currency without a sum
+   counts beside a number in words ("thirty dollars") and where you or the company give it
+   ("we send you the dollars"). "Press the currency and pick CAD" goes out.
 2. You say it. Words can promise money in ways no list knows, such as
    "Skip March, we start again in April", so a message that nobody reads
    before it goes out needs `money`. Say `decides` when it does any of the above: the owner

@@ -1,5 +1,6 @@
-import {amounts,namesCurrency,said,same,type Amount} from './amounts'
-import {articleLanguages,measured,numbers,type ArticleLanguage} from './article-words'
+import {amounts,said,same,type Amount} from './amounts'
+import {articleLanguages,measured,type ArticleLanguage} from './article-words'
+import {spelledSum} from './currency'
 import {plain} from './text'
 import {answersNow,foreign,languagesOf,withoutRules,type Reading} from './words'
 
@@ -12,7 +13,7 @@ const at=(words:string,flags='u',close='')=>new RegExp(`${start}(?:${words})${cl
 const frames=new Map(Object.entries(articleLanguages).map(([language,one])=>[language,{
  papers:at(one.papers,'gu',end),does:new RegExp(`(?<![\\p{L}\\p{N}])(?:${one.does})`,'u'),theirs:at(one.theirs,'u',end),names:at(one.names,'gu',end),
  ours:at(one.ours),money:at(one.money),tells:at(one.tells,'u',end),owed:at(one.owed),moves:at(one.moves)} satisfies Record<keyof ArticleLanguage,RegExp>]))
-const spelled=at(numbers,'gu'),exact=at(measured)
+const exact=at(measured)
 
 /** A line broken at the margin goes on in the next one: that one starts small, or this one is long. A list, a heading, a table row and
  * an empty line begin anew. */
@@ -28,11 +29,6 @@ const written=(text:string)=>lines(text).flatMap(line=>line.replace(/^\s*(?:(?:[
  .map(part=>part.replace(/\s+/g,' ').trim()).filter(part=>/[\p{L}\p{N}]/u.test(part))
 const folded=(sentence:string)=>plain(sentence).replace(/\]\([^)\s]*\)|\((?:\/|#)[^)\s]*\)/g,' ').replace(/[*_`#|[\]\\]+/g,' ').replace(/\s+/g,' ').trim()
 
-/** "Thirty euros" is a sum; "choose euros or dollars" is none. */
-const spelledSum=(sentence:string)=>[...sentence.matchAll(spelled)].some(match=>{
- const next=sentence.slice(match.index!+match[0].length).split(/[\s-]+/).filter(Boolean).slice(0,2).join(' ')
- return namesCurrency(next)
-})
 const single=(text:string)=>text.replace(/ {2,}/g,' ')
 /** A heading or the cells of a table row: a few words that say nothing about what they name. */
 const labels=(sentence:string)=>sentence.split('|').every(cell=>cell.trim().split(/\s+/).length<=6&&!/[.!?:]$/.test(cell.trim()))

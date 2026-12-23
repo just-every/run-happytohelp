@@ -9985,11 +9985,11 @@
       "executable": false
     },
     "src/modules/move-in/door/agent-discard.ts": {
-      "sha256": "b060a3c41271231cd6aaccc5301f05b1ae02df8e52dd575a680ca39d2d383837",
+      "sha256": "a7678d25132aa6de3e96a410430083b54429a2ef69405eb19bdd6b3d83f900d9",
       "executable": false
     },
     "src/modules/move-in/door/agent-run.ts": {
-      "sha256": "bf534b80c151ee8f73ab834d3a380c329e39578c989a94521c8c43850260b02d",
+      "sha256": "718695aff16062f012e21cbf98f48a18e7217000faea33dc5e44f48f41c3658f",
       "executable": false
     },
     "src/modules/move-in/door/agent-upload.ts": {
@@ -10054,6 +10054,10 @@
     },
     "src/modules/move-in/door/index.ts": {
       "sha256": "a6d6e392fedf93ba9ea96446624959c6992c19e3ee46fa8be33fa41088f87270",
+      "executable": false
+    },
+    "src/modules/move-in/door/pending-import.ts": {
+      "sha256": "d4ec52f33d7dca401d42925454c87e02c100eabed7b2bc6a705c63ecffb25d13",
       "executable": false
     },
     "src/modules/move-in/door/prepared-sql.ts": {
@@ -20165,7 +20169,7 @@
       "executable": false
     },
     "tests/move-in/agent-files-journey.mjs": {
-      "sha256": "7906d755328027c0773193dca88b93fdfe6413efef5eb7b2529ae52e689d9374",
+      "sha256": "f6e4fac45bef15e7adf511cdd56c0ec97983a43e523d81e9f22d9c672d7b510c",
       "executable": false
     },
     "tests/move-in/apply-fences.mjs": {

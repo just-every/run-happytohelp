@@ -31,18 +31,18 @@ export async function agentFilesJourney(){
   await app.ok('/api/rer/business-settings',{body:{settings:await signJws(pair.privateKey,'current','rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installation,business:context.business,email,owner_id:sub,jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})}})
   await app.ok('/api/rer/agent-policy',{body:{policy:(await policyEnvelope(context,autonomousPolicy())).policy}})
   const token=await accessToken(context)
-  const call=async(name,args={})=>{
-   const {data}=await app.call('/mcp',{token,headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:randomUUID()}}}})
+  const call=async(name,args={},as=token)=>{
+   const {data}=await app.call('/mcp',{token:as,headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:randomUUID()}}}})
    const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
    return refused?{refused}:data.result.structuredContent
   }
   const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),CHUNK=65536
-  const upload=async bytes=>{
+  const upload=async(bytes,as)=>{
    const totalChunks=Math.ceil(bytes.length/CHUNK);let uploadId
-   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor:'zendesk',...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')}))}
+   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor:'zendesk',...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')},as))}
    return uploadId
   }
-  const review=async bytes=>call('import.plan',{vendor:'zendesk',uploadId:await upload(bytes)})
+  const review=async(bytes,as)=>call('import.plan',{vendor:'zendesk',uploadId:await upload(bytes,as)},as)
   const apply=async plan=>{let result;do result=await call('import.apply',{vendor:'zendesk',planId:plan.planId,reviewedFingerprint:plan.fingerprint});while(!result.refused&&result.job.state!=='completed');return result}
   const move=async folder=>{const plans=[];for(const {file} of JSON.parse(await readFile(join(folder,'report.json'),'utf8')).batches){const plan=await review(await readFile(join(folder,file)));assert.deepEqual([plan.refused,plan.rejected],[undefined,[]],file);assert.equal((await apply(plan)).job?.state,'completed',file);plans.push(plan)}return plans}
 
@@ -64,7 +64,12 @@ export async function agentFilesJourney(){
   const orphan=ticket(8,'open',[[99,'Whose is this?']],99),refusing=await review(Buffer.from(lines([orphan,person(20,'Spare One')])))
   assert.deepEqual(refusing.rejected.map(row=>row.sourceId),['8']);await apply(refusing)
   const resent=await review(Buffer.from(lines([orphan,person(21,'Spare Two')])))
-  assert.deepEqual(resent.refusedEarlier.map(({kind,sourceId})=>[kind,sourceId]),[['ticket','8']]);assert.equal((await call('import.discard',{vendor:'zendesk',id:resent.planId})).refused,undefined)
+  assert.deepEqual(resent.refusedEarlier.map(({kind,sourceId})=>[kind,sourceId]),[['ticket','8']])
+  // While that review waits, no other can start. The refusal names it, and says to its own agent that discard drops it.
+  const spare=Buffer.from(lines([person(22,'Spare Three')])),mine=(await review(spare)).refused,theirs=(await review(Buffer.from(lines([person(23,'Spare Four')])),await accessToken({...context,agentId:randomUUID(),consent:randomUUID()}))).refused
+  for(const refused of [mine,theirs])assert.deepEqual([refused.code,refused.planId],['namespace_has_pending_import',resent.planId],JSON.stringify(refused))
+  assert.ok(mine.reason.includes(`Your review ${resent.planId}`)&&mine.reason.includes('drop it with happytohelp.import.discard'));assert.match(theirs.reason,/Another agent or connection made it/)
+  assert.equal((await call('import.discard',{vendor:'zendesk',id:mine.planId})).refused,undefined);const free=await review(spare);assert.equal(free.refused,undefined);assert.equal((await call('import.discard',{vendor:'zendesk',id:free.planId})).refused,undefined)
   assert.equal((await call('import.undo',{vendor:'zendesk',planId:refusing.planId})).job?.state,'undone')
 
   // A refused file says what and where, never the value.

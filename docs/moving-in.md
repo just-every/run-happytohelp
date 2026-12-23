@@ -1167,7 +1167,10 @@ and `happytohelp.import.undo` handle review and import. `happytohelp.import.revi
 approved: the agent's own never-applied plans and the acting person's Ready uploads
 under **Your imports**. `happytohelp.import.discard` removes one by its ID under
 the Business's destructive-action policy. It deletes that review's private source
-files unless another plan still uses them. The tools
+files unless another plan still uses them. One source takes one import at a time: while a
+review waits, `happytohelp.import.plan` refuses another file with
+`namespace_has_pending_import`. The refusal names the review in the way as `planId`, and
+`reason` says whether this agent can drop it with `happytohelp.import.discard`. The tools
 operate in the Business-linked workspace and enforce its current policy at
 commit. A policy configured to require a review still applies. An autonomous
 move uses the reviewed fingerprint under the company’s standing authority.

@@ -6,6 +6,7 @@ import type {DoorRequest} from '../../import-kit/src/door/index'
 import type {Run} from '../types'
 import {discardableUpload,discardReview,type DiscardWriter} from '../discard'
 import {agentImportAccess,agentImportRequest,agentUploadPrefix} from './agent-run'
+import {neverApplied} from './pending-import'
 import type {DoorVendor} from './source'
 
 /** Reviews nobody approved, which discard removes without writing to the workspace:
@@ -14,9 +15,7 @@ import type {DoorVendor} from './source'
 export async function agentReviews(env:Env,ctx:ToolContext,vendor:DoorVendor){
  const {actor,claim}=await agentImportAccess(env,ctx),prefix=agentUploadPrefix(ctx,claim.installationId,vendor)
  const plans=(await env.DB.prepare(`SELECT p.id,u.name FROM ik_door_plans p JOIN ik_door_uploads u ON u.installation_id=p.installation_id AND u.namespace=p.namespace AND u.bundle_sha256=p.bundle_sha256
-  WHERE p.installation_id=? AND p.namespace=? AND substr(u.id,1,length(?))=? AND p.complete=1 AND p.job_id IS NULL
-  AND NOT EXISTS(SELECT 1 FROM ik_jobs j WHERE j.operation_key='door:'||p.id) AND NOT EXISTS(SELECT 1 FROM ik_door_approvals a WHERE a.plan_id=p.id)
-  AND NOT EXISTS(SELECT 1 FROM ik_door_apply_failures f WHERE f.plan_id=p.id) ORDER BY p.rowid LIMIT 100`).bind(claim.installationId,vendor,prefix,prefix).all<{id:string;name:string}>()).results
+  WHERE p.installation_id=? AND p.namespace=? AND substr(u.id,1,length(?))=? AND p.complete=1 AND ${neverApplied} ORDER BY p.rowid LIMIT 100`).bind(claim.installationId,vendor,prefix,prefix).all<{id:string;name:string}>()).results
  const runs=(await env.DB.prepare(`SELECT id,filename,state,created_at,json_extract(plan_json,'$.counts') counts FROM move_in_runs WHERE project_id=? AND actor_id=? AND vendor=? AND state IN ('ready','discarding') AND ${discardableUpload} ORDER BY created_at LIMIT 100`).bind(actor.projectId,actor.id,vendor).all<{id:string;filename:string;state:string;created_at:number;counts:string|null}>()).results
  return {reviews:[
   ...plans.map(plan=>({kind:'plan',id:plan.id,name:plan.name})),

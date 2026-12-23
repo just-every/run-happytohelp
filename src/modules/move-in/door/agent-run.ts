@@ -18,6 +18,7 @@ import {compareImported,protectPlan} from './publication'
 import type {NativeValue} from '../readers/normalise'
 import {recordKey} from '../../import-kit/src/door/inventory'
 import {earlierFiles} from './earlier-files'
+import {explainPending} from './pending-import'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -190,7 +191,10 @@ export async function reviewedAgentImportMeasure(env:Env,ctx:ToolContext,vendor:
 export async function runAgentImport(env:Env,ctx:ToolContext,vendor:DoorVendor,action:AgentImportAction,input:Record<string,string>){
  await assertAgentImportTarget(env,ctx,vendor,action,input.planId??input.uploadId)
  const admitted=await agentImportRequest(env,ctx,vendor,action,input.uploadId)
- return executeImport(admitted,ctx,action,input,'agent:'+sha256(JSON.stringify([ctx.person.id,ctx.agent.id,ctx.clientId,input.planId,input.reviewedFingerprint])))
+ return executeImport(admitted,ctx,action,input,'agent:'+sha256(JSON.stringify([ctx.person.id,ctx.agent.id,ctx.clientId,input.planId,input.reviewedFingerprint]))).catch(async error=>{
+  if(error instanceof ToolRefusal&&error.code==='namespace_has_pending_import')throw await explainPending(admitted.request,agentUploadPrefix(ctx,admitted.request.access.installationId,vendor),error)
+  throw error
+ })
 }
 
 /** Run one kit action. Apply binds its reviewed fingerprint to this lane's approval record. */

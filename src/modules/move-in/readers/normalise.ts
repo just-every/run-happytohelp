@@ -95,9 +95,9 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
    }else if(vendor==='zendesk'&&record.kind==='user'||vendor==='intercom'&&record.kind==='contact'){
     if(vendor==='zendesk'){text(p.name,'contact_name_required',500);time(p.created_at,'iso')}
     if(vendor==='intercom'&&p.name!=null&&typeof p.name!=='string')throw new Error('contact_name_invalid')
-    // A Zendesk customer with no usable email (a chat visitor, say) is a contact with no
-    // email, matched by external id; it can never be mailed. The source value stays in custody.
-    const address=email(p.email);if(!address&&vendor!=='zendesk')throw new Error('contact_email_missing_or_invalid')
+    // A customer with no usable email (a chat visitor, say) is a contact with no email, matched
+    // by external id; it can never be mailed. The source value stays in custody.
+    const address=email(p.email);if(!address&&vendor!=='zendesk'&&p.email!=null&&p.email!=='')throw new Error('contact_email_missing_or_invalid')
     if(!address)omissions.push(typeof p.email==='string'&&p.email.trim()?'contact_email_invalid_imported_without_email':'contact_imported_without_email')
     kind='contact';target=id(kind,record.sourceId);tables.contacts=[{id:target,project_id:projectId,name:vendor==='zendesk'?text(p.name,'contact_name_required',500):typeof p.name==='string'?p.name:address,email:address,external_id:`import:${vendor}:${record.sourceId}`,created_at:time(p.created_at,vendor==='zendesk'?'iso':'unix'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(tags(record))],...(vendor==='zendesk'?zendeskContactProfile(p,omissions):{})})}]
     tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]
@@ -114,9 +114,9 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     const contactSource=vendor==='zendesk'?(missingRequester?null:sourceId(p.requester_id,vendor)):(()=>{if(p.contacts?.type!=='contact.list'||!Array.isArray(p.contacts.contacts)||p.contacts.contacts.length!==1)throw new Error('exactly_one_conversation_contact_required');return sourceId(p.contacts.contacts[0]?.id,vendor)})()
     const contact=records.get(`${vendor==='zendesk'?'user':'contact'}/${contactSource}`)
     // A Zendesk requester is a customer (with or without an email) or a staff member,
-    // who comes across as an inert contact of their own. Intercom requires an email.
+    // who comes across as an inert contact of their own. A rejected contact rejects its conversations.
     const requesterRole=(contact?.payload as any)?.role
-    if(!missingRequester&&(!contact||(vendor==='zendesk'?requesterRole!=='end-user'&&!staffRole(requesterRole):!email((contact.payload as any)?.email))))throw new Error('conversation_contact_unavailable')
+    if(!missingRequester&&(!contact||vendor==='zendesk'&&requesterRole!=='end-user'&&!staffRole(requesterRole)))throw new Error('conversation_contact_unavailable')
     if(missingRequester)omissions.push('requester_absent_system_contact')
     if(vendor==='zendesk'&&staffRole(requesterRole))omissions.push('staff_requester_imported_as_inert_contact')
     const state=vendor==='zendesk'?p.status:p.state;if(!(vendor==='zendesk'?['new','open','pending','hold','solved','closed']:['open','closed','snoozed']).includes(state))throw new Error('conversation_state_unsupported')

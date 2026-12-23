@@ -61,6 +61,8 @@ export const protectedText=(text:string)=>/\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}
 export function readClasses(record:unknown):ClassAndFacts[]{
  return protectedText(JSON.stringify(record))?[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[{class:'standard',facts:{measure:1}}]
 }
+/** The subject of a mail that opened a matter of its own yet joined this ticket. A reply's subject says nothing new. */
+const ownSubject=(mail:string|null,ticket:string|null)=>mail&&!/^\s*(?:re|aw|sv|vs|fwd?|wg|tr)\s*:|\[H2H:/i.test(mail)&&mail.trim()!==ticket?.trim()?{mail_subject:mail.trim()}:{}
 /** `history:false` leaves out the change history, which is most of a quiet ticket, and gives its count. */
 export async function conversationRead(env:Env,who:Who,id:string,{history=true}={}){
  const actor=await actorFor(env,who)
@@ -76,17 +78,19 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
    SELECT 1 FROM contacts ct WHERE ct.project_id=m.project_id AND ct.id=m.actor_id AND ${realContactSql('ct')} AND ${livePortalContact()}))
    THEN m.actor_id END actor_id,m.actor_role,m.revision,m.created_at,m.erased_at,${operatorTurnSql},
   CASE WHEN m.actor_role NOT IN ('contact','system') AND m.erased_at IS NULL THEN ${agentMessageMailSql} END recorded_mail,
+  CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL THEN (SELECT CASE WHEN json_valid(i.evidence_json) THEN substr(json_extract(i.evidence_json,'$.subject'),1,500) END
+   FROM inbound_emails i WHERE i.project_id=m.project_id AND i.message_id=m.id LIMIT 1) END own_subject,
   op.agent_name,op.sponsor_name,op.approvers_json FROM messages m
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'
   LEFT JOIN h2h_agent_operations op ON ${sponsoredOperationSql} AND m.erased_at IS NULL
   WHERE m.project_id=? AND m.conversation_id=? ORDER BY m.revision DESC LIMIT 1000`).bind(actor.projectId,id).all<{
-   actor_role:string;turn_json:string|null;author_json:string|null;recorded_mail:string|null;erased_at:number|null;agent_name:string|null;sponsor_name:string|null;approvers_json:string|null
+   actor_role:string;turn_json:string|null;author_json:string|null;recorded_mail:string|null;own_subject:string|null;erased_at:number|null;agent_name:string|null;sponsor_name:string|null;approvers_json:string|null
   }>()
  const media=await env.DB.prepare(`${transcriptFilesSql} AND f.project_id=? AND f.conversation_id=?`).bind(actor.projectId,id).all()
  const operations=await env.DB.prepare('SELECT tool,agent_name,sponsor_name,approvers_json,at FROM h2h_agent_operations WHERE project_id=? AND target_id=? ORDER BY at LIMIT 200').bind(actor.projectId,id).all()
  const jobs=await env.DB.prepare('SELECT id,mode,status FROM local_jobs WHERE project_id=? AND conversation_id=? ORDER BY created_at DESC LIMIT 100').bind(actor.projectId,id).all()
- return redacted({ticket,jobs:jobs.results,messages:messages.results.reverse().map(({recorded_mail,agent_name,sponsor_name,approvers_json,...message})=>({
-  ...withTurn(message),
+ return redacted({ticket,jobs:jobs.results,messages:messages.results.reverse().map(({recorded_mail,own_subject,agent_name,sponsor_name,approvers_json,...message})=>({
+  ...withTurn(message),...ownSubject(own_subject,ticket.subject),
   // Missing staff evidence can be a removed membership or a source placeholder.
   ...(!message.author_json&&message.actor_role!=='contact'?{actor_id:null}:{}),
   ...(recorded_mail||agent_name&&!message.erased_at?{email_status:replyMailStatus(recorded_mail)}:{}),...(agent_name?{prepared_by:{agent:agent_name,sponsor:sponsor_name,approvers:JSON.parse(approvers_json!)}}:{}),

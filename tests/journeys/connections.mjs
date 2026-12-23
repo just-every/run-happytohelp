@@ -1,3 +1,6 @@
+import './customer-turns.mjs'
+import './automatic-notices.mjs'
+import './agent-publication.mjs'
 import {feedbackJourney} from '../helpers/feedback/journeys.mjs'
 import test from 'node:test'
 import {connectionsJourney} from '../connections/api.mjs'

@@ -9,6 +9,15 @@ import {sanitize} from './zendesk-source/sanitize'
 // The live pull and the split script clean links out of what they bring, and Zendesk gives a comment both with and
 // without its markup. None of that is somebody changing the words.
 const words=(value:unknown)=>typeof value==='string'?String(sanitize(value,{redacted:0})).replace(/\s+/g,' ').trim():null
+/** A comment that a pull brought in earlier may hold a reference where it repeats a help article. The words around it decide. */
+const reads=(here:string,there:string|null)=>{
+ if(there===null||here===there)return here===there
+ const [start,...rest]=here.split(/⟦k:[a-f0-9]{32}⟧/),end=rest.pop()
+ if(end===undefined||!there.startsWith(start)||!there.endsWith(end))return false
+ let at=start.length
+ for(const part of rest){const found=there.indexOf(part,at);if(found<0)return false;at=found+part.length}
+ return at<=there.length-end.length
+}
 
 /** Which of these comments, by the ID of their message or note here, now read otherwise in Zendesk or are shown to
  * other people there. One that is not here, or was erased here, is not among them. */
@@ -17,8 +26,8 @@ export async function rewrittenComments(db:D1Database,project:string,comments:{i
  for(let start=0;start<ids.length;start+=500){
   const rows=(await db.prepare('SELECT n.id,n.content,1 open FROM json_each(?2) wanted CROSS JOIN messages n ON n.id=wanted.value AND n.project_id=?1 AND n.erased_at IS NULL UNION ALL SELECT n.id,n.content,0 open FROM json_each(?2) wanted CROSS JOIN move_in_notes n ON n.id=wanted.value AND n.project_id=?1').bind(project,JSON.stringify(ids.slice(start,start+500))).all<{id:string;content:string;open:number}>()).results
   for(const {id,content,open} of rows){
-   const {plain_body,body,public:shown}=given.get(id),here=words(content)
-   if(typeof shown==='boolean'&&shown!==!!open||![plain_body,body].some(value=>words(value)===here))changed.add(id)
+   const {plain_body,body,public:shown}=given.get(id),here=words(content)!
+   if(typeof shown==='boolean'&&shown!==!!open||![plain_body,body].some(value=>reads(here,words(value))))changed.add(id)
   }
  }
  return changed

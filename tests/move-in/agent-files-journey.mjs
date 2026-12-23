@@ -133,6 +133,20 @@ export async function agentFilesJourney(){
   const undo=async(plan,vendor)=>{let result;do result=await call('import.undo',{vendor,planId:plan.planId});while(!result.refused&&result.job.state!=='undone');return result}
   for(const vendor of ['intercom','freshdesk'])await conversationsWentOn(vendor,{app,owner,call,apply,undo,review})
 
+  // An answer in the words of the company's own help article, published here before the move: from its agent, in a
+  // later file and on the Move in page it comes in word for word.
+  const article='To return a parcel, open your order, choose Return and print the label. We pay the postage within thirty days.',page=`/api/move-in/projects/${owner.projectId}/imports`
+  const stands=async id=>(await app.sql('SELECT m.content,1 open FROM messages m JOIN move_in_conversations d ON d.conversation_id=m.conversation_id WHERE d.source_id=?1 UNION ALL SELECT n.content,0 FROM move_in_notes n JOIN move_in_conversations d ON d.conversation_id=n.conversation_id WHERE d.source_id=?1 ORDER BY open DESC',id)).map(row=>[row.content.trim(),row.open])
+  const brings=async rows=>{const plan=await review(Buffer.from(lines(rows)));assert.deepEqual([plan.refused,plan.rejected],[undefined,[]]);assert.equal((await apply(plan)).job?.state,'completed');return plan}
+  await app.ok(`/api/knowledge/${owner.projectId}/articles`,{token:owner.token,body:{title:'Returning a parcel',content:article,status:'published'}})
+  const repeats=[[40,'How do I return it?'],[40,article],[40,article,false]],told=[['How do I return it?',1],[article,1],[article,0]]
+  await brings([person(40,'Paula Synthetic'),ticket(60,'solved',repeats,40)]);assert.deepEqual(await stands('60'),told)
+  await brings([person(40,'Paula Synthetic'),ticket(60,'solved',[...repeats,[40,article]],40)]);assert.deepEqual(await stands('60'),[...told.slice(0,2),[article,1],told[2]])
+  const settle=async()=>{for(let jobs;(jobs=await app.takeJobs()).length;)await app.runJobs(jobs.filter(job=>job.type==='move-in'))}
+  const {data:given}=await app.ok(page+'?vendor=zendesk',{method:'POST',token:owner.token,raw:true,headers:{'X-Import-Filename':'page.jsonl','X-Import-Schema':'2.16','Content-Type':'application/octet-stream'},body:lines([person(41,'Paul Synthetic'),ticket(61,'solved',repeats.map(([,...said])=>[41,...said]),41)])})
+  await settle();await app.ok(`${page}/${given.id}/apply`,{token:owner.token,body:{fingerprint:(await app.ok(`${page}/${given.id}`,{token:owner.token})).data.plan.fingerprint}});await settle()
+  const {data:onPage}=await app.ok(`${page}/${given.id}`,{token:owner.token});assert.deepEqual([onPage.state,onPage.error],['completed',null]);assert.deepEqual(await stands('61'),told)
+
   // The database gives up on a preview, and on noting that it failed. The same call is told to wait, then runs.
   const file={vendor:'zendesk',uploadId:await upload(Buffer.from(lines([person(10,'Synthetic Customer'),ticket(5,'open',[[10,'Is it on its way?']])])))},key=randomUUID()
   const cut={'x-test-fault':'d1-overloaded','x-test-statement':'INSERT INTO ik_door_plans|UPDATE agent_door_calls'}

@@ -1563,7 +1563,9 @@ reach the workspace. Read it first. `mail_arrival` says whether customer mail re
 HappyToHelp at all: `arriving`, `last_received_at`, and the `next_step` with `who` can
 do it. An empty, unfiltered `happytohelp.conversations.list` carries the same answer.
 Settings that look ready are not proof: until a first message arrives it says that the
-company's public address may still have to be forwarded. `replies` says whether an
+company's public address may still have to be forwarded. When mail of the last 24 hours was
+held back because its sender check failed, which a forward can cause, it says that too:
+such mail arrives but makes no ticket. `replies` says whether an
 ordinary reply needs a yes now, under the policy in force, what one yes covers and what
 the owner can change. `email.inbound_address` is the address they write to;
 `email.is_enabled` is the owner's switch; `email.receiving` says whether that address

@@ -1337,7 +1337,7 @@
           },
           "mail_arrival": {
             "type": "object",
-            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.",
+            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.",
             "properties": {
               "arriving": {
                 "type": "boolean"
@@ -4166,7 +4166,7 @@
         "properties": {
           "mail_arrival": {
             "type": "object",
-            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. next_step and who say what is missing and who can do it.",
+            "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.",
             "properties": {
               "arriving": {
                 "type": "boolean"

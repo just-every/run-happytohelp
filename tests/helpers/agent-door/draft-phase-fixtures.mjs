@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto'
 import supportFixtures from './support-phase-fixtures.mjs'
 import {connectDraftClient} from './draft-client.mjs'
 import {legacyPhaseFixture} from './legacy-phase-fixtures.mjs'
+import {outsideDeskFixture} from './outside-desk-phase-fixtures.mjs'
 
 const reply='You can change the delivery address in Orders, then Edit address, until the order ships.'
 
@@ -35,5 +36,6 @@ export default async function(input){
   VALUES(?,?,?,?,?,?,?,?,?)`).bind(id,project,pair.conversation_id,randomUUID(),actor,role,content,revision,at).run()
  await db.prepare("INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,proposed_at) VALUES(?,?,?,'reply','It leaves on Monday morning.',?)").bind(pair.message_id,project,pair.conversation_id,at).run()
  const legacyPackage=await legacyPhaseFixture(input,project)
- return {...fixtures,values:{...fixtures.values,legacyPackage,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply},switchOn:past,switchOnPair:pair},clients:{...fixtures.clients,draft,specialist}}
+ const outside=await outsideDeskFixture(input,project)
+ return {...fixtures,values:{...fixtures.values,legacyPackage,outside,specialist:{wake_key:wake.wake_key,conversation_id:ticket,reply},switchOn:past,switchOnPair:pair},clients:{...fixtures.clients,draft,specialist}}
 }

@@ -22,8 +22,9 @@ try{
  const support=JSON.parse(await readFile('tests/helpers/agent-door/support-surface-journey.json','utf8'))
  const external=JSON.parse(await readFile('tests/helpers/agent-door/external-surface-journey.json','utf8'))
  const moveIn=JSON.parse(await readFile('tests/helpers/agent-door/import-surface-journey.json','utf8'))
+ const outside=JSON.parse(await readFile('tests/helpers/agent-door/outside-desk-surface-journey.json','utf8'))
  const history=JSON.parse(await readFile('tests/helpers/agent-door/catchup-surface-journey.json','utf8'))
- journey.journey=[...journey.journey,...support.journey,...external.journey,...moveIn.journey,
+ journey.journey=[...journey.journey,...support.journey,...external.journey,...moveIn.journey,...outside.journey,
   {id:'prepare-next-draft',tool:'happytohelp.drafts.prepare',client:'draft',args:{},
    eventWitness:{type:'draft.prepared',resourceScope:'happytohelp.operations.read'},
    expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'support-content'}}]},
@@ -42,7 +43,8 @@ try{
   // After the comparison, whose sentence it repeats.
   {id:'switch-on-dry-run',tool:'happytohelp.switch_on.dry_run',args:{days:90},expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]}]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
- for(const [name,file] of [['EMAIL_API_KEY','mail-key'],['EMAIL_FROM','mail-from']])journey.verification.owner.bindings[name]={module:`tests/helpers/agent-door/${file}-binding.mjs`}
+ for(const [name,file] of [['EMAIL_API_KEY','mail-key'],['EMAIL_FROM','mail-from'],['INTEGRATION_ENCRYPTION_KEY','integration-key']])journey.verification.owner.bindings[name]={module:`tests/helpers/agent-door/${file}-binding.mjs`}
+ journey.verification.network=outside.network
  journey.verification.fixtures={module:'tests/helpers/agent-door/draft-phase-fixtures.mjs'}
  journey.verification.journey='tests/helpers/agent-door/native-journey.mjs'
  // Staff grants cannot exceed the sponsor's native invitation permissions.

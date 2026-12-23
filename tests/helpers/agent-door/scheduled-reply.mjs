@@ -32,7 +32,7 @@ export async function scheduledReplyJourney(t){
  const second=await call(reply,await later(ann,'Other words for later.'))
  assert.deepEqual([second.error.code,second.error.scheduled_id],['scheduled_reply_waits',waits.id])
  assert.deepEqual(await listed('waiting'),[ann])
- assert.deepEqual((await call(list)).content.conversations.find(row=>row.id===ann).scheduled_reply,{id:waits.id,send_at:Date.parse(first.send_at),by:'agent'})
+ assert.deepEqual((await call(list)).content.conversations.find(row=>row.id===ann).scheduled_reply,{id:waits.id,send_at:Date.parse(first.send_at),send_at_iso:first.send_at,by:'agent'})
  assert.equal(await mailed(first.content),0)
  // A teammate sees whose it is, and may cancel it but not reword what the owner said yes to.
  const [shown]=(await workflows(ann)).data.schedules

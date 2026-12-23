@@ -44,7 +44,7 @@ export async function switchOnJourney(){
 
   const waiting=await call(page,{view:'not_looked'})
   assert.deepEqual(waiting.turns.map(turn=>turn.message_id).sort(),[answered,burst,quiet].map(turn=>turn.message_id).sort())
-  assert.ok(waiting.turns.every(turn=>Object.keys(turn).sort().join()==='conversation_id,created_at,message_id'),'the queue gives away no later words')
+  assert.ok(waiting.turns.every(turn=>Object.keys(turn).sort().join()==='conversation_id,created_at,created_at_iso,message_id'),'the queue gives away no later words')
   const reads=await f.bearer([read,draft,'happytohelp.articles.read'])
   const then=await call(page,{message_id:answered.message_id},reads)
   assert.deepEqual(then.turn.messages.map(message=>message.content),['Where is my parcel?'],'the answer that followed stays out')

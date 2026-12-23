@@ -58,5 +58,14 @@ export async function heldMailNoticeJourney(){
   assert.deepEqual(await told(13*day),[],'the warning comes once')
   assert.equal(await held(),7);assert.equal(await count('SELECT count(*) n FROM messages'),1,'telling releases nothing')
   await told(14*day+4*hour);assert.equal(await held(),0)
+
+  // Once somebody lets held mail in, those who were mailed that it waits are not mailed again that it came.
+  await email(message({id:'empty@shop.example',to:'inbound@example.com',from:'zoe@shop.example',subject:'',text:''}),{from:'zoe@shop.example',to:'inbound@example.com',direct:true})
+  await app.sql('UPDATE suspended_emails SET created_at=created_at+?,expires_at=expires_at+?',14*day+5*hour,14*day+5*hour)
+  assert.deepEqual(people(await told(14*day+6*hour)),['boss@example.com','op@example.com'])
+  const {id}=await app.first("SELECT id FROM suspended_emails WHERE reason='message_empty'")
+  const {data:released}=await app.call(`/api/management/projects/p/suspended/${id}/recover`,{token:'operator-token',body:{}})
+  assert.ok(await app.first("SELECT 1 FROM messages WHERE conversation_id=? AND actor_role='contact'",released.conversationId),JSON.stringify(released))
+  assert.deepEqual([await told(14*day+8*hour),await told(14*day+20*hour)],[[],[]])
  }finally{await close()}
 }

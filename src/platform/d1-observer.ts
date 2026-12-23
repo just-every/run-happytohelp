@@ -59,3 +59,14 @@ export function observeD1(db:D1Database,retry:(error:unknown,select:boolean)=>Pr
 
 /** A D1 error's kind (D1_ERROR, D1_EXEC_ERROR, ...) or the error's name: never its message, which can carry SQL or values. */
 export const d1ErrorKind=(error:unknown)=>error instanceof Error?/^D1_[A-Z_]+:/.exec(error.message)?.[0].slice(0,-1)??error.name:typeof error
+
+/** What D1 said, for a log: its own words, without what it repeats from the statement. It quotes a bound value or a
+ * piece of SQL, and names an unknown column as typed, so those give way to "…". Any other error gives nothing. */
+export function d1ErrorMessage(error:unknown){
+ if(!(error instanceof Error)||!/^D1_[A-Z_]+:/.test(error.message))return undefined
+ return error.message
+  .replace(/(?<!\w)["'`](?:.*["'`]|.*$)/s,'…')
+  .replace(/(no such column: )\S+/g,'$1…')
+  .replace(/\S*@\S*/g,'…')
+  .replace(/\s+/g,' ').slice(0,300)
+}

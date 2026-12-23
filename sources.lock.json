@@ -4733,7 +4733,7 @@
       "executable": false
     },
     "src/edition/agent-door/busy.ts": {
-      "sha256": "413f8c26a9f9766cfe8a8a9ad563c1e96099fd0648ce6c888d3491a83edb159c",
+      "sha256": "f97781f395b4d5129144da946d3843cb3013c753d4a482aa3e30d22ca418c684",
       "executable": false
     },
     "src/edition/agent-door/catchup.ts": {
@@ -12533,7 +12533,7 @@
       "executable": false
     },
     "src/platform/d1-observer.ts": {
-      "sha256": "3b6f9b6499f5700ecccc3598d933a8c594cb2b90dc2268ae88002de3ebaffe96",
+      "sha256": "4d260bece6436047f6fc5d7f42fddcd36d85ec1b044b417968c1bea972c3cc96",
       "executable": false
     },
     "src/platform/d1-overload.ts": {

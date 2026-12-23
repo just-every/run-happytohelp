@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import {d1TemporarilyUnavailable,overloadRetryAfter} from '../../platform/d1-overload'
-import {d1ErrorKind,observeD1} from '../../platform/d1-observer'
+import {d1ErrorKind,d1ErrorMessage,observeD1} from '../../platform/d1-observer'
 import {rpcError} from '../../vendor/agent-base/modules/agent-door/wire'
 import {NATIVE_APPROVAL_READ_TOOL} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
 import {happyTools} from './tools'
@@ -94,7 +94,8 @@ export async function answerDoorOverloads(request:Request,env:Env,dispatch:(requ
   return response
  }
  const door=await classify(),refusal=observed.failures.find(error=>d1TemporarilyUnavailable(error,door.read))
- const fields={...door.fields,status:response.status,kind:d1ErrorKind(refusal??observed.failures[0]),unavailable:refusal!==undefined,waits:waited}
+ const failure=refusal??observed.failures[0]
+ const fields={...door.fields,status:response.status,kind:d1ErrorKind(failure),message:d1ErrorMessage(failure),unavailable:refusal!==undefined,waits:waited}
  if(!door.read||(!observed.uncertain&&refusal===undefined)||await answered(response)){console.error('Agent door request failed',fields);return response}
  await response.body?.cancel()
  console.warn('Agent door read unavailable',{...fields,mayHaveWritten:observed.mayHaveWritten})

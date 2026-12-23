@@ -379,6 +379,8 @@ A local trial cannot receive or send email. Use the website chat to try conversa
 
 Mail in needs a domain you own: Cloudflare Email Routing (or SendGrid Inbound Parse) on that domain, routed to the Worker. A `workers.dev` address alone cannot receive mail, so no reply address is issued there. Decide this before you deploy.
 
+With Cloudflare Email Routing, also turn on **Enable subaddressing** (plus addressing) in its settings. A customer's answer comes to `support+r.…@` your domain, and without it Cloudflare drops that answer unless a catch-all rule takes it.
+
 To use email, the installation owner needs a hosted HappyToHelp installation and a real mailbox or a receiving address on a domain they control. Choose one path:
 
 - **A mailbox at Google or Microsoft:** register an OAuth app and install its credentials using the steps below, then authorize the mailbox in **Settings → Email → Add mailbox**.

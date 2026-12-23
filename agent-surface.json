@@ -6164,7 +6164,7 @@
           },
           "measures": {
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 16,
             "items": {
               "type": "object",
               "properties": {
@@ -6255,7 +6255,7 @@
           },
           "not_compared": {
             "type": "array",
-            "maxItems": 6,
+            "maxItems": 16,
             "description": "What this cannot show.",
             "items": {
               "type": "string"
@@ -6525,7 +6525,11 @@
             "items": {
               "type": "object"
             },
-            "description": "before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed."
+            "description": "before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed. happytohelp is what HappyToHelp itself would have done with an imported message, by its live rules and today’s settings: lands (new, joined, held, refused, duplicate or cannot_tell) with a sentence in says, with (the first message of the ticket it goes into, or the other copy), notes, told (who in the team hears of it and when) and mail (what the customer gets: received, answer, solved or reminder; at is null when the import does not say when). It is null for a message HappyToHelp took in itself."
+          },
+          "happytohelp": {
+            "type": "object",
+            "description": "What HappyToHelp itself would have done with the imported messages of the whole period: totals, and limits, which name what nobody can tell from an import."
           },
           "next_page": {
             "type": [

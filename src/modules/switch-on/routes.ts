@@ -3,6 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Actor,AppEnv} from '../../platform/env'
 import {scope} from '../management/common'
 import {requireReportPermission} from '../reports/permission'
+import {withHandling} from './handling/index'
 import {readSwitchOn} from './read'
 import {proposalSources} from './sources'
 import {readSwitchedOn} from './switched-on'
@@ -21,7 +22,8 @@ switchOn.get('/projects/:projectId/switch-on',async c=>{
  await requireReportPermission(c,actor,'reports.view')
  const view=c.req.query('view')??'looked'
  if(!Object.hasOwn(views,view))throw new HTTPException(400,{message:'Unknown view'})
- return c.json(await readSwitchOn(c.env,actor.projectId,actor.id,{days:whole(c.req.query('days'),14,90),view:view as View,page:whole(c.req.query('page'),1,10000)}))
+ const now=Date.now(),report=await readSwitchOn(c.env,actor.projectId,actor.id,{days:whole(c.req.query('days'),14,90),view:view as View,page:whole(c.req.query('page'),1,10000)},now)
+ return c.json(await withHandling(c.env,actor.projectId,actor.id,report,now))
 })
 /** What would leave if sending were on, by the policy in force. */
 switchOn.get('/projects/:projectId/switch-on/on',async c=>{

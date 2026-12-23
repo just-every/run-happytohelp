@@ -156,6 +156,29 @@ export async function switchOnJourney(){
   await app.ok(`/api/conversations/${answered.id}/messages`,{token:answered.token,body:{localId:randomUUID(),content:'And who brings it?',expectedRevision:answered.revision+1}})
   assert.deepEqual((await native(base+'?view=not_looked')).turns.filter(row=>row.conversation_id===answered.id).map(row=>[row.customer,row.before]),[['And who brings it?',reply]])
 
+  // What HappyToHelp itself would have done with imported mail stands beside each message, for the owner and for the agent alike.
+  const start=Date.now()-5*day,minute=60000,old=async(id,subject,events)=>{
+   await app.sql("INSERT INTO conversations(id,project_id,contact_id,requester_id,channel,status_id,status_category,subject,revision,last_message_id,created_at,updated_at,resolved_at) VALUES(?,?,'old-robin','old-robin','email','solved','solved',?,?,?,?,?,?)",id,owner.projectId,subject,events.length,`${id}-${events.length}`,start,start+9*60*minute,start+9*60*minute)
+   for(const [index,[after,who,content]] of events.entries())await app.sql('INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES(?,?,?,?,?,?,?,?,?)',`${id}-${index+1}`,owner.projectId,id,`import:${id}-${index}`,who??'import:zendesk:9',who?'contact':'operator',content,index+1,start+after*minute)
+   await app.sql("INSERT INTO move_in_conversations(conversation_id,project_id,vendor,source_id,subject,source_state,source_channel) VALUES(?,?,'zendesk',?,?,'solved','email')",id,owner.projectId,id,subject)
+  }
+  for(const [id,name] of [['old-robin','Robin'],['old-sasha','Sasha']])await app.sql('INSERT INTO contacts(id,project_id,name,email,external_id,created_at) VALUES(?,?,?,?,?,?)',id,owner.projectId,name,`${name.toLowerCase()}@customer.example`,`import:zendesk:${id}`,start)
+  await old('old-colour','Frame colour',[[0,'old-robin','Which colours do the frames come in?'],[60,null,'Blue and green.']])
+  await old('old-parcel','Stop my parcel',[[20,'old-robin','Please stop the parcel, the address is wrong.'],[300,null,'It is stopped.'],[400,'old-sasha','Send it to me instead.'],[460,null,'Done.']])
+  const untouched=await stored(),reached2=app.requests.length,itself=await native(base+'?view=not_looked'),mine=id=>itself.turns.find(row=>row.message_id===id).happytohelp
+  assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>[mine(id).lands,mine(id).with?.message_id??null]),[['new',null],['joined','old-colour-1'],['held',null]])
+  assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>mine(id).mail.map(mail=>mail.kind)),[['received','answer'],['solved','answer'],[]],'the answer about the colour says that the parcel is solved')
+  assert.ok(mine('old-parcel-1').notes.some(note=>note.includes('while this one still waits')))
+  assert.deepEqual(mine('old-parcel-3').told.map(told=>told.why),['held'])
+  assert.equal(itself.turns.find(row=>row.conversation_id===quiet.id).happytohelp,null,'a message that came in here has its own ticket to show')
+  assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[3,1,1,1])
+  assert.ok((await call(page,{view:'not_looked'})).turns.every(turn=>!('happytohelp' in turn)),'the queue does not give it away')
+  await record(propose,{id:'old-parcel',message_id:'old-parcel-1',would:'hold',needs:need})
+  assert.deepEqual((await call(page,{})).turns.find(row=>row.message_id==='old-parcel-1').happytohelp,mine('old-parcel-1'))
+  assert.equal((await call(dryRun,{days:14},await f.bearer([read]))).measures.find(item=>item.label.startsWith('Solved with that other')).new,'1')
+  assert.deepEqual(await stored(),untouched,'working it out changes no ticket, queue, notification or message')
+  assert.equal(app.requests.length,reached2)
+
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)
   const other=await app.seedWorkspace('elsewhere')
@@ -175,6 +198,6 @@ export async function switchOnJourney(){
   // Erasing the customer removes what was recorded about them.
   const {contact_id}=await app.first('SELECT contact_id FROM conversations WHERE id=?',burst.id)
   await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
-  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id].sort())
+  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id,'old-parcel-1'].sort())
  }finally{await app.close()}
 }

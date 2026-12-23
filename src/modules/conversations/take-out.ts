@@ -63,7 +63,7 @@ const headSql=`SELECT c.id,c.contact_id,c.subject,c.status_category status,(SELE
 // Who wrote a message or note: the source's own author for one that was brought in, the agent and its sponsor for one an agent sent.
 const linesSql=`SELECT m.conversation_id,m.id,0 private,m.created_at at,CASE WHEN m.erased_at IS NULL THEN m.content END text,m.actor_role role,u.name user_name,u.email user_email,
   CASE WHEN m.actor_role='contact' THEN ${personSql('m.actor_id')} END person,
-  (SELECT json_object('product',coalesce((SELECT o.vendor FROM move_in_origins o WHERE o.project_id=m.project_id AND o.target_kind='message' AND o.target_id=m.id),(SELECT d.vendor FROM move_in_conversations d WHERE d.conversation_id=m.conversation_id)),'id',s.source_id,'author',json(s.author_json)) FROM move_in_message_sources s WHERE s.message_id=m.id) source,
+  (SELECT json_object('product',coalesce((SELECT o.vendor FROM move_in_origins o WHERE o.project_id=m.project_id AND o.target_kind='reply' AND o.target_id=m.id),(SELECT d.vendor FROM move_in_conversations d WHERE d.conversation_id=m.conversation_id)),'id',s.source_id,'author',json(s.author_json)) FROM move_in_message_sources s WHERE s.message_id=m.id) source,
   op.agent_name,op.sponsor_name,${automatic} automatic,CASE WHEN m.actor_role NOT IN ('contact','system') AND ${here} THEN ${answerMailSql('m.id')} END mail,m.revision place
   FROM json_each(?2) w CROSS JOIN conversations c ON c.id=w.value AND c.project_id=?1 CROSS JOIN messages m ON m.conversation_id=c.id AND m.project_id=c.project_id
   LEFT JOIN users u ON u.id=m.actor_id AND m.actor_role IN ('owner','admin','operator')

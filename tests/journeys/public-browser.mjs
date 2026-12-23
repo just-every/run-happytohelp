@@ -39,6 +39,13 @@ test('a lead publishes two approved help hosts, scoped reviewed translations and
    assert.match(await page.locator('#customer-request').getAttribute('data-after-reading'),/^[a-f0-9-]{36}$/)
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'request form fits the viewport')
    for(const width of [1440,390]){await page.setViewportSize({width,height:900});await page.screenshot({path:shot(`request-template-${width}.png`),fullPage:true})}
+   // Sent before signing in: the page says what to do, and nothing sounds broken. Once sent, the filled-in form is gone.
+   const result=page.locator('#request-result');await page.getByLabel(/^Subject/).fill('Lamp');await page.getByLabel(/^Message/).fill('It flickers.')
+   await page.locator('#customer-request button[type=submit]').click();await result.getByRole('link',{name:'Verify your email, then return here to submit.'}).waitFor()
+   assert.match(await result.innerText(),/^Your request has not been sent yet\./)
+   await page.route('**/submissions',route=>route.fulfill({status:201,json:{ticket:{id:'synthetic-request'}}}))
+   await page.locator('#customer-request button[type=submit]').click();await result.getByText('Your request was sent.').waitFor()
+   assert.equal(await page.locator('#customer-request').isVisible(),false,'a sent form cannot be sent again by mistake')
   }finally{await context.close()}
   await portalBrowser({browser,shot})
   await busyFormBrowser({browser,shot})

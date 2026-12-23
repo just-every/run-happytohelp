@@ -56,9 +56,11 @@
   try{
    const response=await fetch(form.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:v.subject,message:v.message,fields,localId:command,turnstileToken:form.elements.namedItem('cf-turnstile-response')?.value,locale:model.locale,knowledgeRead:form.elements.namedItem('knowledgeRead')?.value,afterReading:form.dataset.afterReading||undefined})});
    const data=await response.json();if(!response.ok){
-    refused=true;refusedField=model.fields.find(f=>f.id===data.field);result.textContent=data.error||'Your request could not be sent.';
+    // Without the anonymous check, a visitor sends by signing in: say that, not that something is broken.
+    const signinFirst=data.code==='verification_unavailable'&&form.dataset.verified!=='1';
+    refused=true;refusedField=model.fields.find(f=>f.id===data.field);result.textContent=signinFirst?'Your request has not been sent yet.':data.error||'Your request could not be sent.';
     if(data.field){const f=model.fields.find(f=>f.id===data.field);if(f){const el=control(f),err=form.querySelector(`#${CSS.escape(`request-${f.id}-error`)}`);if(f.type==='account'&&data.code==='invalid_account')el.value='';el.setAttribute('aria-invalid','true');err.textContent=data.error;err.hidden=false;update();}}
-    if(response.status===428){const a=document.createElement('a');a.href=form.dataset.signin;a.target='_blank';a.rel='noopener';a.textContent=' Verify your email, then return here to submit.';result.append(a);}
+    if(response.status===428||signinFirst){const a=document.createElement('a');a.href=form.dataset.signin;a.target='_blank';a.rel='noopener';a.textContent=' Verify your email, then return here to submit.';result.append(a);}
     focusRefusal();await refreshAccounts();if(window.turnstile)window.turnstile.reset();return;
    }
    sessionStorage.removeItem(key);const ticket=data.ticket||data;const a=document.createElement('a');a.href=`/portal/${encodeURIComponent(model.projectId)}/requests/${encodeURIComponent(ticket.id)}`;a.textContent='View your request';result.append(document.createTextNode('Your request was sent. '),a);form.hidden=true;result.focus();

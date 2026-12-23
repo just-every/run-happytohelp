@@ -6417,7 +6417,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/page-style.ts": {
-          "sha256": "9f2a3113ae5b5c9cec019de72112ecaada1a80c77e88de57312855ccbb159934",
+          "sha256": "f375294f65c1a38b1a112421f4827bd1130cdc23e46475481a3adf5aa2dde9a1",
           "mode": "100644"
         }
       }

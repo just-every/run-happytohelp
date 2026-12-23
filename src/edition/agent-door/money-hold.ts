@@ -6,7 +6,7 @@ import {asksOwner} from './ask-owner'
 import {invalidArgument} from './refusals'
 import {ruleForSmallSums} from './money-rule'
 
-const says='decides: these words give, promise, refuse or change money, or name a price that is not published, also when they only say "Yes, that is done" to somebody who asked for money. The owner is then asked. none: they do none of that'
+const says='decides: these words give, promise, refuse or change money, or name a price that is not published, also when they only say "Yes, that is done" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they repeat a price from a published help article or say that a payment arrived'
 export const moneyInput={money:{type:'string',enum:['none','decides'],description:`What these words do about money. Needed whenever they go out without the owner reading them first, so set it on every call. ${says}.`}} as const
 
 /** The tool's own decision about money, made once, as the call first arrives. What it adds is saved with the call: a hold as

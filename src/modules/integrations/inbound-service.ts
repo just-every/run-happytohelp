@@ -31,9 +31,10 @@ import {suspendRefusedEmail} from './refused-email'
  * envelope sender, which nobody authenticated as an author.
  * `fromName` is the display name the sender wrote beside `from`. It names a contact that
  * has no name yet and is not part of the delivery identity.
+ * `headerTo` is the header To of an ingress that routes by other addresses, so `to` does not hold it.
  * `replyTo` is a reply target only. `evidence` is what the ingress retained for automatic-mail classification. It
  * is not part of the delivery identity, so a redelivery keeps its first classification. */
-export interface IncomingEmail {messageId:string;to:string|readonly string[];from:string;text:string;conversationId?:string;cc?:string[];replyTo?:string;senderAuthenticated?:boolean;senderFailed?:boolean;fromUnusable?:boolean;fromName?:string;evidence?:EmailEvidence;attachments?:{filename:string;contentType:string;content:ArrayBuffer}[]}
+export interface IncomingEmail {messageId:string;to:string|readonly string[];from:string;text:string;conversationId?:string;cc?:string[];headerTo?:string[];replyTo?:string;senderAuthenticated?:boolean;senderFailed?:boolean;fromUnusable?:boolean;fromName?:string;evidence?:EmailEvidence;attachments?:{filename:string;contentType:string;content:ArrayBuffer}[]}
 // A receipt still `processing` this long after it was written belongs to an attempt
 // that ended without admitting (a crashed or killed Worker). The retry reclaims it;
 // the claim token fences admission, so even a live slow attempt cannot admit twice.
@@ -203,9 +204,11 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   // mail never makes a thread eligible for that mailbox's later fresh mail.
   const claimMailbox=project.mailbox_id?(messageId:string)=>[env.DB.prepare('UPDATE conversations SET mailbox_id=?1 WHERE project_id=?2 AND mailbox_id IS NULL AND id IN (?3,(SELECT conversation_id FROM messages WHERE id=?4)) AND EXISTS(SELECT 1 FROM messages WHERE id=?4)').bind(project.mailbox_id,project.project_id,conversation.id,messageId)]:undefined
   const failure=report?.deliveryId
+  // A teammate's own mail already went to the people it names in To and Cc: they get no second copy of the answer from here.
+  const named=automatic||actor.role==='contact'?[]:[...new Set([...to,...(input.cc||[]),...(input.headerTo||[])].map(value=>emailAddress(value)).filter((value):value is string=>Boolean(value)&&value!==from&&value!==project.from_address&&inboundTarget(value)?.mailbox!==target.mailbox))]
   const preference=await replyPreference(env,project.project_id,actor,{authenticated,automatic:quiet,workspace,recordId,claimToken,evidence:prior?.local_id?prior.evidence_json:evidence})
   const result=await admitMessage(env,{[customerTurn]:{origin:'email',receiptId:recordId,claimToken,sender,releasedAt:recovering?recovery?.releasedAt:undefined},
-   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...preference?.(id)??[],...failure?deliveryFailureStatements(env,failure,recordId,id):[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(automatic?{automatic}:{}),...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(held?{grant:held}:{})}})
+   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...preference?.(id)??[],...named.length?[copiedStatement(env,named,recordId,claimToken,id)]:[],...failure?deliveryFailureStatements(env,failure,recordId,id):[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(automatic?{automatic}:{}),...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(held?{grant:held}:{})}})
   // Closed between routing and admission: a temporary failure, so the retry opens the new ticket.
   if(result.reason==='ticket_closed_followup_required')throw new HTTPException(503,{message:'The addressed ticket was closed; retry later'})
   if(!result.accepted)throw new Error(result.reason)
@@ -213,6 +216,15 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   await env.DB.batch(emailThreadingStatements(env,{projectId:project.project_id,conversationId:result.followupConversationId??conversation.id,keys:[{kind:'message_id',value:messageId,source:'native',sourceRef:String(result.message!.id)}],createdAt:Date.now()}))
   return {id:messageId,state:'delivered',conversationId:result.followupConversationId??conversation.id,duplicate:false,automatic,message:result.message,actor}
  }catch(error){await env.DB.prepare("UPDATE inbound_emails SET state='failed',error=? WHERE id=? AND state='processing' AND claim_token=?").bind(String(error).slice(0,1000),recordId,claimToken).run();throw error}
+}
+/** Keep which of the ticket's people a teammate's mail was itself addressed to, by contact and never by address.
+ * notifyMessage leaves them out. Runs after the mail's Cc people have joined. */
+function copiedStatement(env:Env,named:readonly string[],recordId:string,claimToken:string,messageId:string){
+ return env.DB.prepare(`UPDATE inbound_emails SET evidence_json=json_set(coalesce(evidence_json,'{}'),'$.copied',json((SELECT json_group_array(ct.id)
+   FROM messages m JOIN conversations c ON c.id=m.conversation_id
+   JOIN contacts ct ON ct.id IN (SELECT c.contact_id UNION ALL SELECT cp.contact_id FROM conversation_participants cp WHERE cp.conversation_id=c.id)
+   WHERE m.id=?1 AND (lower(ct.email) IN (SELECT value FROM json_each(?2)) OR lower(json_extract(ct.metadata_json,'$.provided_email')) IN (SELECT value FROM json_each(?2))))))
+  WHERE id=?3 AND claim_token=?4 AND EXISTS(SELECT 1 FROM messages WHERE id=?1)`).bind(messageId,JSON.stringify(named),recordId,claimToken)
 }
 /** A fresh conversation for an unmatched migration reply, checkpointed for retries. */
 async function migrationReplyConversation(env:Env,projectId:string,contactId:string,recordId:string,claimToken:string,retryId?:string|null){

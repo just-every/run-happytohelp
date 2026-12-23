@@ -70,6 +70,15 @@ export async function completeEmailJourney(){
 
   await suspendedMailReview(m,id)
 
+  // A teammate answers from their own mailbox. Whoever that mail names already has it, and everybody else on the ticket
+  // gets it from here once.
+  for(const [key,named,rest] of [['own-mailbox',['requester@example.com'],['cc@example.com']],['support-only',[],['cc@example.com','requester@example.com']]]){
+   const before=mail.sent.length,words='Written outside: '+key
+   assert.equal(await m.email(message({id:key+'@example.com',from:'op@example.com',to:[...named,'inbound@example.com'].join(', '),subject:'Re: order',headers:'In-Reply-To: <customer-file@example.com>\r\n',text:words}),{from:'op@example.com',to:'inbound@example.com'}),undefined)
+   const written=await m.admitted(key+'@example.com');assert.equal(written.conversation_id,id);await m.replay(written)
+   assert.deepEqual(mail.sent.slice(before).filter(entry=>entry.body.text?.includes(words)).flatMap(entry=>recipients(entry.body)).sort(),rest,key)
+  }
+
   // Selected public evidence goes to a partner once. The authenticated reply is
   // private; neither the customer's transcript nor their mail receives it.
   assert.equal((await app.call(ticket+'/partner-forwards/preview',{headers:operator,body:{recipient:'partner@example.net',message_ids:[(await app.first('SELECT id FROM conversation_notes WHERE conversation_id=?',id)).id]}})).status,400)

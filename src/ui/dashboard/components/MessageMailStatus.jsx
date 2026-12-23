@@ -13,6 +13,7 @@ const labels = {
  disabled: 'Email not sent · workspace email is disabled',
  no_recipient: 'Email not sent · no eligible recipient',
  do_not_write: 'Email not sent · this person asked not to be written to',
+ sent_directly: 'Email not sent again · it went straight to the customer',
  sender_address: 'Email not sent · the visitor’s address matches the reply sender’s',
  not_recorded: 'No email attempt recorded',
 };

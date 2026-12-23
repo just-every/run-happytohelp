@@ -15,6 +15,8 @@ import {actorFor,articleRead,contextRead,conversationRead,jobRead,operationRead,
 import {readConversationReport} from '../../modules/reports/read'
 import {addDays,reportRange} from '../../modules/reports/calendar'
 import {mutateTicket} from '../../modules/tickets/mutate'
+import {solving} from '../../modules/tickets/fields'
+import {unansweredItem,unansweredQuestions,UnansweredQuestionsError} from '../../modules/conversations/unanswered'
 import {findTag,ticketTag} from '../../modules/tickets/tags'
 import {setNoReplyNeeded} from '../../modules/conversations/no-reply-needed'
 import {privateNotes} from '../../modules/collaboration/note-read'
@@ -171,6 +173,8 @@ export function happyTools(env:Env):ToolDefinition[]{
    bind?.(authority)
    let result:any
    try{result=await effect(args,ctx,actor,authority)}catch(error){
+    // Ids, not the customer's own words: the agent reads the messages themselves.
+    if(error instanceof UnansweredQuestionsError)throw new ToolRefusal('invalid_arguments',undefined,{reason:`These customer messages may not have a reply of their own: ${error.questions.slice(0,10).map(question=>question.id??'one on a merged ticket you may not open').join(', ')}. Read them on the ticket and answer what still waits. When each is answered, or needs no answer, call again with leave_unanswered true.`})
     if(error instanceof HTTPException){
      const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
      // The ticket's own revision can be right and the slot still taken: an earlier draft stays after a colleague sends it.
@@ -206,6 +210,8 @@ export function happyTools(env:Env):ToolDefinition[]{
     const status=await env.DB.prepare('SELECT name,category FROM ticket_statuses WHERE project_id=? AND id=? AND active=1').bind(ticket.project_id,args.status_id).first<{name:string;category:string}>()
     if(!status)throw await unknownStatus(ticket.project_id)
     items.push('Set status to '+status.name+(status.category==='closed'?' (closed tickets are final and cannot be changed again)':''))
+    const questions=args.leave_unanswered===true&&solving(ticket.status_category,status.category)?await unansweredQuestions(env,ticket.project_id,ticket.id,{viewer:ctx.person.id}):[]
+    if(questions.length)items.push(unansweredItem(questions))
    }else if(name==='conversations.spam'){
     items.push('Block the sender: their later mail is held for review and they get no notices, on every ticket','Set the ticket to Solved')
    }else if(name==='conversations.assign'){
@@ -240,7 +246,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    for(const name of a.add_tags??[])tags_add.push((await ticketTag(env,actor,a.id,name,native,a.version)).id)
    return {ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,...(a.subject===undefined?{}:{subject:a.subject}),...(a.priority===undefined?{}:{priority:a.priority}),...(a.add_tags||a.remove_tags?{tags_add,tags_remove}:{})},native)}
   }),
-  mutation('conversations.status','Set a support ticket status, including closing it',['CONVERSATION-001','QUEUE-001'],schema({id:conversationId,version:{type:'integer',minimum:0},status_id:{type:'string',minLength:1,maxLength:200}}),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,status_id:a.status_id},{...authority,source:'api'})}),' Solving can email the customer. For spam use happytohelp.conversations.spam.'),
+  mutation('conversations.status','Set a support ticket status, including closing it',['CONVERSATION-001','QUEUE-001'],schema({id:conversationId,version:{type:'integer',minimum:0},status_id:{type:'string',minLength:1,maxLength:200},leave_unanswered:{type:'boolean',description:'true solves although customer messages on this ticket may have no reply of their own. Only after a refusal named them and you read them.'}},['id','version','status_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,status_id:a.status_id,...(a.leave_unanswered===undefined?{}:{leave_unanswered:a.leave_unanswered})},{...authority,source:'api'})}),' Solving can email the customer. A ticket can hold several questions: solving is refused once with the messages that may still wait. For spam use happytohelp.conversations.spam.'),
   // The app has no spam status: a teammate blocks the contact, which stops every notice to them, then solves the ticket.
   mutation('conversations.spam','Close a ticket as spam and block its sender',['CONVERSATION-001','QUEUE-001'],schema({id:conversationId,version:{type:'integer',minimum:0}}),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,status_id:await spamStatus(env,actor.projectId)},{...authority,source:'api',[blockRequester]:true})}),' Sends the sender nothing. Their later mail is held for review. A teammate undoes it with Unblock on the contact and by reopening the ticket.'),
   mutation('conversations.assign','Assign a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:conversationId,version:{type:'integer',minimum:0},user_id:{type:['string','null']}},['id','version','user_id']),'conversations.manage',async(a,_ctx,actor,authority)=>({ticket:await mutateTicket(env,actor,a.id,{expected_ticket_version:a.version,agent_id:a.user_id},{...authority,source:'api'})}),' Find user_id with happytohelp.teammates.list.'),

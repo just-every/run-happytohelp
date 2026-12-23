@@ -63,5 +63,5 @@ export function conversationApi(app:Hono<ApiEnv>){
   c.executionCtx.waitUntil(Promise.all([publishResolution(c.env,a.projectId,current.id),...[current.id,`project:${a.projectId}`].map(key=>c.env.CONVERSATIONS.get(c.env.CONVERSATIONS.idFromName(key)).fetch('https://conversation.internal/broadcast',{method:'POST'}))]))
   return c.json({data:iso(result.message),duplicate:result.duplicate})
  })
- app.post('/conversations/:id/resolve',requireScope('conversations:write'),async c=>{await conversation(c);await jsonBody(c);const a=c.get('authority');return c.json({data:await transitionConversation(c.env,{id:'api:'+a.tokenId,projectId:a.projectId,role:'operator'},c.req.param('id'),{resolved:true},undefined,a)})})
+ app.post('/conversations/:id/resolve',requireScope('conversations:write'),async c=>{await conversation(c);const {leave_unanswered}=await jsonBody(c),a=c.get('authority');return c.json({data:await transitionConversation(c.env,{id:'api:'+a.tokenId,projectId:a.projectId,role:'operator'},c.req.param('id'),{resolved:true,...(leave_unanswered===undefined?{}:{leave_unanswered})},undefined,a)})})
 }

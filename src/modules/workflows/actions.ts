@@ -1,8 +1,9 @@
 import type {Env} from '../../platform/env'
 import {HTTPException} from 'hono/http-exception'
 import {availableTicketSql,invalid,fieldAllowed} from '../tickets/model'
-import {validateFieldValue} from '../tickets/fields'
+import {solving,validateFieldValue} from '../tickets/fields'
 import {publishActivity} from '../conversations/activity'
+import {joinedMatterSql,unansweredQuestions} from '../conversations/unanswered'
 import {publishResolution} from '../outcomes/state'
 import {assignmentHistoryStatement} from '../outcomes/assignment-history'
 import {workflowNow} from './clock'
@@ -19,7 +20,7 @@ export async function applyWorkflowActions(env:Env,input:WorkflowActionInput){
  if(previous)return {state:'complete' as const,replayed:true}
  const actions=checkedActions(input.actions)
  if(actions.some(a=>a.type==='notify'||a.type==='route'||a.type==='webhook'))invalid('Notification, webhook and routing actions use their durable executors')
- const current=await env.DB.prepare(`SELECT c.*,(SELECT ai_id FROM conversation_ai WHERE conversation_id=c.id) current_ai_id FROM conversations c WHERE c.project_id=? AND c.id=? AND ${availableTicketSql()}`).bind(projectId,conversationId).first<any>()
+ const current=await env.DB.prepare(`SELECT c.*,(SELECT ai_id FROM conversation_ai WHERE conversation_id=c.id) current_ai_id,${joinedMatterSql('c')} joined_matter FROM conversations c WHERE c.project_id=? AND c.id=? AND ${availableTicketSql()}`).bind(projectId,conversationId).first<any>()
  if(!current||current.status_category==='closed')return {state:'stale' as const}
  if(input.expectedVersion!==undefined&&input.expectedVersion!==current.ticket_version||input.expectedRevision!==undefined&&input.expectedRevision!==current.revision||input.expectedLastMessageId!==undefined&&input.expectedLastMessageId!==current.last_message_id)return {state:'stale' as const}
  const next={...current},predicates:string[]=[],params:unknown[]=[],fieldValues:Record<string,unknown>={},fieldBefore:Record<string,unknown>={},tagsAdd=new Set<string>(),tagsRemove=new Set<string>(),notes:string[]=[]
@@ -37,6 +38,8 @@ export async function applyWorkflowActions(env:Env,input:WorkflowActionInput){
   case 'fields':for(const [fieldId,value] of Object.entries(a.values)){const f=fields.get(fieldId);if(!f)invalid('Unknown workflow field');if(!fieldAllowed(f,fieldAuthority!.access)||!fieldAllowed(f,fieldAuthority!.access,true))throw new HTTPException(403,{message:'Workflow publisher cannot write this field'});fieldBefore[fieldId]=f.value_json===null?null:JSON.parse(f.value_json);fieldValues[fieldId]=validateFieldValue(f,value)}break
   case 'note':notes.push(a.content);break
  }}
+ // No person sees a rule solve. A ticket that still holds an unanswered question goes back to the team instead.
+ if(current.joined_matter&&solving(current.status_category,next.status_category)&&(await unansweredQuestions(env,projectId,conversationId)).length)next.status_id=next.status_category='open'
  if(['solved','closed'].includes(next.status_category)){
   const required=(await env.DB.prepare('SELECT f.*,v.value_json FROM ticket_fields f LEFT JOIN ticket_field_values v ON v.project_id=f.project_id AND v.field_id=f.id AND v.conversation_id=? WHERE f.project_id=? AND f.required=1').bind(conversationId,projectId).all<any>()).results
   for(const f of required){validateFieldValue(f,f.id in fieldValues?fieldValues[f.id]:f.value_json===null?null:JSON.parse(f.value_json))}

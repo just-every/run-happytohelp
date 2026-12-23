@@ -8,16 +8,20 @@ import {ticketAuthority,availableTicketSql,invalid,object,priorities,type Ticket
 import {validateFieldChanges,requiredToSolve,solving} from './fields'
 import {audit} from '../audit/record'
 import {writableConversationSql} from '../conversation-actions/merge-read'
-export interface TicketChange {expected_version?:number;expected_ticket_version?:number;expected_revision?:number;expected_last_message_id?:string|null;expected_updated_at?:number;status_id?:string;subject?:string;priority?:string;channel?:string;brand_id?:string;group_id?:string|null;requester_id?:string;submitter_id?:string;submitter_type?:string;fields?:Record<string,unknown>;agent_id?:string|null;assigned_to?:string|null;ai_id?:string|null;tags_add?:string[];tags_remove?:string[];add_tags?:string[];remove_tags?:string[]}
-export async function prepareTicketChange(env:Env,actor:Actor,id:string,input:TicketChange,authority:TicketAuthority){
+import {joinedMatterSql,unansweredQuestions,UnansweredQuestionsError} from '../conversations/unanswered'
+import {blockRequester} from './spam'
+export interface TicketChange {/** Solve although unansweredQuestions names some: the solver saw them. */leave_unanswered?:boolean;expected_version?:number;expected_ticket_version?:number;expected_revision?:number;expected_last_message_id?:string|null;expected_updated_at?:number;status_id?:string;subject?:string;priority?:string;channel?:string;brand_id?:string;group_id?:string|null;requester_id?:string;submitter_id?:string;submitter_type?:string;fields?:Record<string,unknown>;agent_id?:string|null;assigned_to?:string|null;ai_id?:string|null;tags_add?:string[];tags_remove?:string[];add_tags?:string[];remove_tags?:string[]}
+export async function prepareTicketChange(env:Env,actor:Actor,id:string,input:TicketChange,authority:TicketAuthority,replying=false){
  const change={...object(input)} as TicketChange,guard=await ticketAuthority(env,actor,authority,'conversations.manage',id)
- const allowed=['expected_version','expected_ticket_version','expected_revision','expected_last_message_id','expected_updated_at','status_id','subject','priority','channel','brand_id','group_id','requester_id','submitter_id','submitter_type','fields','agent_id','assigned_to','ai_id','tags_add','tags_remove','add_tags','remove_tags']
+ const allowed=['expected_version','expected_ticket_version','expected_revision','expected_last_message_id','expected_updated_at','status_id','subject','priority','channel','brand_id','group_id','requester_id','submitter_id','submitter_type','fields','agent_id','assigned_to','ai_id','tags_add','tags_remove','add_tags','remove_tags','leave_unanswered']
  if(Object.keys(change).some(k=>!allowed.includes(k)))invalid('Unknown ticket change')
+ const leave=change.leave_unanswered;delete change.leave_unanswered
+ if(leave!==undefined&&typeof leave!=='boolean')invalid('leave_unanswered must be true or false')
  if(change.assigned_to!==undefined){if(change.agent_id!==undefined&&change.agent_id!==change.assigned_to)invalid('Conflicting assignee');change.agent_id=change.assigned_to;delete change.assigned_to}
  change.tags_add=change.tags_add??change.add_tags;change.tags_remove=change.tags_remove??change.remove_tags;delete change.add_tags;delete change.remove_tags
  if(change.expected_version!==undefined){if(change.expected_ticket_version!==undefined&&change.expected_version!==change.expected_ticket_version)invalid('Conflicting versions');change.expected_ticket_version=change.expected_version;delete change.expected_version}
  // Mutation state is the stored row (including its no-requester ID), never getTicket's public null projection.
- const current=batchTicket(env,id)??await env.DB.prepare(`SELECT c.*,(SELECT ai_id FROM conversation_ai WHERE conversation_id=c.id) current_ai_id FROM conversations c WHERE c.project_id=? AND c.id=? AND ${availableTicketSql()} AND EXISTS(${guard.sql})`).bind(actor.projectId,id,...guard.params).first<any>();if(!current)throw new HTTPException(404)
+ const current=batchTicket(env,id)??await env.DB.prepare(`SELECT c.*,(SELECT ai_id FROM conversation_ai WHERE conversation_id=c.id) current_ai_id,${joinedMatterSql('c')} joined_matter FROM conversations c WHERE c.project_id=? AND c.id=? AND ${availableTicketSql()} AND EXISTS(${guard.sql})`).bind(actor.projectId,id,...guard.params).first<any>();if(!current)throw new HTTPException(404)
  for(const key of ['expected_revision','expected_ticket_version','expected_updated_at'] as const)if(change[key]!==undefined){if(!Number.isSafeInteger(change[key])||change[key]!<0)invalid('Invalid expected frontier');const column=key.slice(9);if(current[column]!==change[key])throw new HTTPException(409,{message:'Ticket changed. Reload before applying changes.'})}
  if(change.expected_last_message_id!==undefined&&change.expected_last_message_id!==current.last_message_id)throw new HTTPException(409,{message:'Ticket message frontier changed'})
  if(current.status_category==='closed')throw new HTTPException(409,{message:'Closed tickets are final'})
@@ -45,6 +49,11 @@ export async function prepareTicketChange(env:Env,actor:Actor,id:string,input:Ti
  try{fields=validateFieldChanges(definitions,values,object(change.fields??{}),guard.access)}catch(error){if(error instanceof HTTPException&&error.status===403)await audit(env,{projectId:actor.projectId,category:'access',action:'ticket.field_permission_denied',outcome:'refused',actor:{type:authority.tokenAuthority?'api':'user',id:authority.tokenAuthority?.tokenId??actor.id},source:authority.source??(authority.tokenAuthority?'api':'dashboard'),target:{type:'conversation',id}});throw error}
  const accountGuards=await validateAccountMembership(env,actor.projectId,next.requester_id??next.contact_id,definitions,Object.fromEntries(Object.entries(fields).filter(([id,value])=>value!==values[id])))
  for(const accountGuard of accountGuards){predicates.push(accountGuard.sql);params.push(...accountGuard.args)}
+ // Spam is no question. Anything else that solves two matters at once first names the one without a reply.
+ if(current.joined_matter&&!leave&&!authority[blockRequester]&&solving(current.status_category,next.status_category)){
+  const questions=await unansweredQuestions(env,actor.projectId,id,{replying,viewer:authority.tokenAuthority?null:actor.id})
+  if(questions.length)throw new UnansweredQuestionsError(questions)
+ }
  if(solving(current.status_category,next.status_category))for(const field of requiredToSolve(definitions,values,fields,guard.access)){predicates.push('EXISTS(SELECT 1 FROM ticket_field_values WHERE project_id=c.project_id AND conversation_id=c.id AND field_id=?)');params.push(field)}
  predicates.push('(SELECT count(*) FROM ticket_fields WHERE project_id=c.project_id)=?');params.push(definitions.length)
  predicates.push("NOT EXISTS(SELECT 1 FROM json_each(?) ref WHERE NOT EXISTS(SELECT 1 FROM ticket_fields f WHERE f.project_id=c.project_id AND f.id=json_extract(ref.value,'$[0]') AND f.updated_at=json_extract(ref.value,'$[1]')))");params.push(JSON.stringify(definitions.map(f=>[f.id,f.updated_at])))

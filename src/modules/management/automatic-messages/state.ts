@@ -41,7 +41,7 @@ export async function readAutomaticMessages(env:Env,projectId:string,rule:string
  const messages=automaticMessageIds.map(id=>({id,...state[id]})),held=heldMessages(settings.automatic_notices),choice=choiceOf(settings,rule)
  const byRule=settings.automatic_messages?.business_rule,stillOff=automaticMessageIds.filter(id=>byRule?.off.includes(id)&&!state[id].on)
  const workflow=workflows.results.some(row=>customerNoticeKind(row.kind as never))&&settings.workflow_notices?.held!==true
- return {started_off:settings.automatic_messages?.start==='off',held,messages,
+ return {started_off:settings.automatic_messages?.start==='off',started_by_rule:['company_rule','business_rule'].includes(settings.automatic_messages?.because),held,messages,
   // What an update turned off because the company already asked before customer messages, and nobody turned on again since.
   turned_off_by_rule:stillOff.length?{at:byRule.at as number,messages:stillOff}:null,
   // Those without a switch of their own here: AI answers and offers of help, and emails a workflow sends the customer.

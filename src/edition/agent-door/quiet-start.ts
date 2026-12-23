@@ -8,7 +8,8 @@ import {turnedOff} from '../../modules/management/automatic-messages/state'
 import {saveSettings} from '../../modules/management/settings-save'
 
 /** A company that asks before customer messages gets a new installation that sends none by itself. The rule is the one
- * its Business signed, or on an installation without a Business the one its owner set under Agents. */
+ * its Business signed, or on an installation without a Business the one its owner set under Agents. A new installation
+ * paired to a Business starts so whatever the rule says. */
 export async function startUnderCompanyRule(env:Env):Promise<void>{
  const row=await env.DB.prepare('SELECT s.envelope,s.local_document,b.project_id FROM agent_door_state s JOIN h2h_business_project b ON b.singleton=1 WHERE s.id=1')
   .first<{envelope:string|null;local_document:string|null;project_id:string}>()
@@ -19,7 +20,11 @@ export async function startUnderCompanyRule(env:Env):Promise<void>{
   if(policy?.iss!==env.RER_OWNER_CLAIM_ISSUER||policy?.sub!==env.RER_OWNER_CLAIM_INSTALLATION_ID)return
   document=policy.document
  }else if(row.local_document)document=JSON.parse(row.local_document)
- if(document&&customerRule(document))await env.DB.batch(quietStart(env,row.project_id,env.RER_OWNER_CLAIM_ISSUER?'business_rule':'company_rule'))
+ if(!document)return
+ if(customerRule(document))await env.DB.batch(quietStart(env,row.project_id,env.RER_OWNER_CLAIM_ISSUER?'business_rule':'company_rule'))
+ // `rer deploy` creates the workspace before its Business can pair it, so a new installation is seen here first: nobody has written yet.
+ else if(env.RER_OWNER_CLAIM_ISSUER&&env.RER_DEMO!=='1'&&!await env.DB.prepare('SELECT 1 FROM conversations WHERE project_id=? LIMIT 1').bind(row.project_id).first())
+  await env.DB.batch(quietStart(env,row.project_id,'new_business'))
 }
 
 /** The company's rule as it reaches this workspace. `standing`: it may have been here before this version, so the

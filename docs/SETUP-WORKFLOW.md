@@ -66,8 +66,15 @@ They start off in a new installation paired to a Business, whatever the company'
 on messages to customers says and whatever the setup answers say. The AI assistant
 then starts in draft: it answers no customer by itself until automatic
 replies are chosen on the AI page. So nothing goes to the first customer by itself, and
-each switch is the owner's to turn on. An installation already at work when it is updated
-keeps what it has, apart from the case below.
+each switch is the owner's to turn on. What an owner has already turned on or off himself
+stays. An installation already at work when it is updated keeps what it has, apart from the
+case below.
+
+A first deploy makes the workspace before its Business can pair it. The messages go off when
+the pairing brings the company's rule, unless a customer has written by then: that customer
+gets them, and the workspace keeps them on. To leave no such gap, give
+`"AUTOMATIC_MESSAGES": "off"` in the [setup answers](INSTALLER.md#private-setup-answers) of a
+first deploy that is paired later.
 
 Without a Business they start off when the company asks before messages to customers:
 HappyToHelp reads that from the rule set

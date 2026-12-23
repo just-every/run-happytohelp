@@ -109,6 +109,20 @@ export async function quietStartJourney(){
   assert.deepEqual(await d.on(),{...all(false),ticket_solved:true,survey:false},'what a person chose stays')
  }finally{await g.app.close()}
 
+ // `rer deploy` makes the workspace before its Business can pair it, so the first policy finds a new desk with all on.
+ const first=[],n=await sponsorBindingFixture({withTicket:false,fresh:true,document:autonomousPolicy(),outbound:edge(first)})
+ try{
+  await atWork(n.app,'on')
+  const d=await desk(n.app,n.owner.token,n.owner.projectId,first)
+  await d.turn('ticket_solved',true);assert.deepEqual(await d.on(),{...all(true),survey:false})
+  await n.connect();await n.adopt();await n.app.tick()
+  const {started_off,started_by_rule}=await d.read()
+  assert.deepEqual([await d.on(),started_off,started_by_rule],[{...all(false),ticket_solved:true,survey:false},true,false],'only what its owner chose stays on')
+  assert.deepEqual([await d.chat(),(await d.mail()).received],[[],0])
+  await d.turn('chat_rating',true);await n.advanceRevision(autonomousPolicy());await n.app.tick()
+  assert.deepEqual(await d.on(),{...all(false),ticket_solved:true,chat_rating:true,survey:false},'a later policy turns nothing off again')
+ }finally{await n.app.close()}
+
  // A workspace at work chooses to be asked first later. Nothing changes behind its owner's back. He is shown what still
  // goes out by itself, turns it off in one step and keeps what he wants. His agent reads and does the same.
  const busy=[],h=await sponsorBindingFixture({withTicket:false,fresh:true,document:autonomousPolicy(),outbound:edge(busy)})

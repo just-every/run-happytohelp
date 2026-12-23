@@ -24,8 +24,8 @@ export function quietStart(env:Env,projectId:string,reason:'setup'|'new_business
    SELECT ?,?,?,?,0,?,?,?,? WHERE ${fresh.sql} AND NOT EXISTS(SELECT 1 FROM notification_triggers WHERE project_id=? AND event=?)`)
    .bind(projectId,row.event,row.channel,row.brand_id,row.subject,row.body,row.expected_reply_time,now,...fresh.params,projectId,row.event)),
   auditStatement(env.DB,{projectId,category:'data',action:'automatic_messages.started_off',actor:{type:'system'},source:'system',target:{type:'project',id:projectId},detail:{reason}},now,fresh),
-  env.DB.prepare(`UPDATE project_settings SET settings_json=json_set(json_insert(settings_json,'$.away_reply_enabled',json('false'),'$.csat_widget_enabled',json('false')${reason==='business_rule'?'':",'$.ai_reply_mode','draft'"}),'$.automatic_messages.start','off'),updated_at=? WHERE project_id=? AND ${fresh.sql}`)
-   .bind(now,projectId,...fresh.params),
+  env.DB.prepare(`UPDATE project_settings SET settings_json=json_set(json_insert(settings_json,'$.away_reply_enabled',json('false'),'$.csat_widget_enabled',json('false')${reason==='business_rule'?'':",'$.ai_reply_mode','draft'"}),'$.automatic_messages.start','off','$.automatic_messages.because',?),updated_at=? WHERE project_id=? AND ${fresh.sql}`)
+   .bind(reason,now,projectId,...fresh.params),
  ]
 }
 

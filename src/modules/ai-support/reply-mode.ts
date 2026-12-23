@@ -24,7 +24,9 @@ export function replyModeBecause(settings:any):string{
  const mode=replyMode(settings),rule=settings?.ai_reply_rule as {rule:BusinessRule;held:boolean}|undefined
  const asks=rule?.rule==='blocked'?'your Business does not allow customer messages':'your Business asks before customer messages'
  if(mode==='auto')return rule?`Automatic, because that was chosen here, although ${asks}.`:'Automatic, because no rule asks before customer messages.'
- return `${mode==='draft'?'Draft':'Off'}, because ${rule?.held?asks:'that was chosen here'}.`
+ // A quiet start writes the mode without the time of a choice.
+ const started=mode==='draft'&&settings.automatic_messages?.start==='off'&&!settings.ai_reply_mode_since
+ return `${mode==='draft'?'Draft':'Off'}, because ${rule?.held?asks:started?'this workspace started that way':'that was chosen here'}.`
 }
 
 /** The effective mode of the project named by the SQL expression, read inside the guarded statement. */

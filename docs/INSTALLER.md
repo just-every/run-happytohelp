@@ -90,7 +90,7 @@ The following answers are optional.
 | `PRIMARY_COLOR` | a colour is chosen for you; change it in Widget settings |
 | `OWNER_NAME` | taken from the first part of the owner email |
 | `WELCOME_MESSAGE` | the default chat greeting is used |
-| `AUTOMATIC_MESSAGES` | `on`: away messages, received and solved emails, the rating request and, with an AI key, the assistant's answers go out by themselves. `off` starts with none of them, and so does every new installation paired to a Business |
+| `AUTOMATIC_MESSAGES` | `on`: away messages, received and solved emails, the rating request and, with an AI key, the assistant's answers go out by themselves. `off` starts with none of them. A new installation paired to a Business turns them off when it is paired, so give `off` where the first deploy comes before the pairing |
 | `OWNER_PASSWORD` | a private local password is generated. An owner who supplies their own password can still use it |
 | `AI_PROVIDER` | `later`: no AI key is stored and no provider is contacted |
 

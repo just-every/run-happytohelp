@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import type {SourceBundle,SourceRecord} from '../import-kit/src/types'
 import {contactAvailableSql} from '../conversations/contact-privacy'
+import {peopleHere} from './own-people'
 import {nativeId,sourceRecord} from './readers/common'
 import {TICKET_STATUS,customerAt,ticketStatusRecord} from './ticket-status'
 import {recordKey,type PreparedMapping,type Run} from './types'
@@ -9,7 +10,7 @@ import {recordKey,type PreparedMapping,type Run} from './types'
  * was made from in `external_id`, as `happytohelp:<conversation id>`. When the company moves here again, that
  * copy is this workspace's own conversation: it is left out and listed, and only what was written in Zendesk
  * since comes in, onto the conversation held here. */
-export const OWN_TICKET='own_ticket',OWN_MESSAGE='own_message'
+export const OWN_TICKET='own_ticket',OWN_MESSAGE='own_message',PERSON_HERE='person_already_here'
 const mark=/^happytohelp[:/-]/i
 /** The conversation an external id may name. An id without the mark counts only when it is as long as ours are,
  * and either way it must be found in this workspace: anybody else's id leaves an ordinary ticket. */
@@ -32,7 +33,7 @@ export interface OwnTickets {
  bundle:SourceBundle
  /** Zendesk ticket to the conversation it is a copy of. */
  conversations:Map<string,string>
- /** Zendesk person to the person here whose conversation the copy is. */
+ /** Zendesk person to the person here: somebody who is proven to be the same (own-people.ts), or whose conversation the copy is. */
  contacts:Map<string,string>
  /** Tickets that lack what the customer wrote here last: Zendesk cannot say that nobody waits. */
  behind:Set<string>
@@ -75,13 +76,14 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
  const replies=bundle.records.filter(record=>record.kind==='ticket_comment'),comments=[...replies.map(record=>record.payload as any),...tickets.filter(record=>own.has(recordKey(record))).flatMap(record=>(record.payload as any).comments??[])]
  const names=comments.flatMap(comment=>copied(comment)??[]),named=new Set(names.length?(await ask<{id:string}>(namedSql,names)).map(row=>row.id):[])
  const isCopy=(comment:any)=>{const id=copied(comment);return id!==undefined&&named.has(id)}
- if(!own.size&&!named.size)return
+ const people=bundle.records.filter(record=>record.kind==='user'&&!conflicts.has(recordKey(record))),contacts=await peopleHere(env,run,people)
+ if(!own.size&&!named.size&&!contacts.size)return
  const lines=own.size?await ask<Line>(linesSql,[...own.values()].flatMap(held=>[held.wanted,held.id])):[]
- const users=new Map(bundle.records.filter(record=>record.kind==='user'&&!conflicts.has(recordKey(record))).map(record=>[record.sourceId,record.payload as any]))
+ const users=new Map(people.map(record=>[record.sourceId,record.payload as any]))
  const contactId=(user:string)=>nativeId(project,'zendesk','contact',user)
  const imported=new Set(own.size?(await ask<{id:string}>('SELECT c.id FROM json_each(?2) w CROSS JOIN contacts c ON c.id=w.value AND c.project_id=?1',[...users.keys()].map(contactId))).map(row=>row.id):[])
  const publicGroups=new Set(bundle.records.filter(record=>record.kind==='group'&&!conflicts.has(recordKey(record))&&(record.payload as any)?.is_public===true).map(record=>record.sourceId))
- const conversations=new Map<string,string>(),contacts=new Map<string,string>(),behind=new Set<string>(),refused=new Map<string,string>(),notes:{record:SourceRecord;reasons:string[]}[]=[]
+ const conversations=new Map<string,string>(),unproven=new Set<string>(),behind=new Set<string>(),refused=new Map<string,string>(),notes:{record:SourceRecord;reasons:string[]}[]=[]
  const from=(origin:SourceRecord,kind:string,id:string,payload:any)=>sourceRecord('zendesk',kind,id,payload,origin.location.artifact,origin.artifactHash,origin.location.row??1,origin.location.pointer)
  const given=new Set(bundle.records.map(recordKey))
  const records=bundle.records.flatMap(record=>{
@@ -96,7 +98,7 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
    if(contactId(id)===held.contact||markedId(person?.external_id)===held.contact)return true
    return person?.role==='end-user'&&held.email!==null&&typeof person.email==='string'&&person.email.trim().toLowerCase()===held.email
   }
-  for(const user of new Set([ticket.requester_id,...said.map(comment=>comment?.author_id)].map(String)))if(users.get(user)?.role==='end-user'&&!imported.has(contactId(user))&&samePerson(user))contacts.set(user,held.contact)
+  for(const user of new Set([ticket.requester_id,...said.map(comment=>comment?.author_id)].map(String)))if(users.get(user)?.role==='end-user'&&!imported.has(contactId(user))&&!contacts.has(user)&&samePerson(user)){contacts.set(user,held.contact);unproven.add(user)}
   // The import into Zendesk keeps each message's time to the second. A comment with the time and the visibility of
   // a message held here is that message; every message here stands for one comment, so a second "Thanks" is not lost.
   const waiting=lines.filter(line=>line.conversation===held.id||line.conversation===held.wanted)
@@ -121,7 +123,14 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
  return {bundle:{...bundle,records},conversations,contacts,behind,finish(prepared,all){
   for(const [key,reason] of refused){prepared.rejections.set(key,reason)}
   // The person stays exactly as this workspace has them, so undo takes nothing of theirs.
-  for(const user of contacts.keys()){const key='user/'+user;if(prepared.rejections.has(key))continue;prepared.effects.set(key,[]);prepared.omissions.set(key,['person_already_here'])}
+  for(const user of contacts.keys()){const key='user/'+user,person=users.get(user);if(prepared.rejections.has(key))continue;prepared.effects.set(key,[]);prepared.omissions.set(key,[PERSON_HERE,...(person?.suspended===true||person?.active===false?['person_suspended_in_zendesk']:[])])}
+  // An address nobody proved is enough to go on with the conversation that was copied, as an answer by mail is. It is
+  // not enough to hand that visitor the other tickets of whoever has the address in Zendesk.
+  if(unproven.size)for(const record of all){
+   const {requester_id,comments,author_id,ticket_id}=record.payload as any
+   const theirs=record.kind==='ticket'?[requester_id,...(Array.isArray(comments)?comments:[]).map(comment=>comment?.author_id)]:record.kind==='ticket_comment'&&!conversations.has(String(ticket_id))?[author_id]:[]
+   if(theirs.some(user=>unproven.has(String(user)))&&!prepared.rejections.has(recordKey(record)))prepared.rejections.set(recordKey(record),'native_contact_email_conflict')
+  }
   for(const {record,reasons} of notes){all.push(record);prepared.effects.set(recordKey(record),[]);prepared.omissions.set(recordKey(record),reasons)}
  }}
 }

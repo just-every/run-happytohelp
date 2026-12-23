@@ -100,7 +100,8 @@ function guard(row:TargetRow|null,destination:string,kind:string,id:string):D1Sq
  // same import do not change it; undoReferencesClear protects deletion.
  if(row&&kind==='form'){clauses.push('NOT EXISTS(SELECT 1 FROM request_form_submissions WHERE project_id=? AND form_id=?)');bindings.push(destination,id)}
  if(row&&kind==='sla_policy'){clauses.push('NOT EXISTS(SELECT 1 FROM ticket_sla_state WHERE project_id=? AND policy_id=?)');bindings.push(destination,id)}
- if(row){clauses.push('EXISTS(SELECT 1 FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=? AND revision=? AND source_json=?)');bindings.push(destination,kind,id,row.revision,JSON.stringify((row.value as unknown as NativeValue).source))}
+ // Somebody who first wrote here has no import behind them. Erasing them compares the same way.
+ if(row&&!(kind==='contact'&&row.revision==='native')){clauses.push('EXISTS(SELECT 1 FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=? AND revision=? AND source_json=?)');bindings.push(destination,kind,id,row.revision,JSON.stringify((row.value as unknown as NativeValue).source))}
  else {clauses.push('NOT EXISTS(SELECT 1 FROM move_in_origins WHERE project_id=? AND target_kind=? AND target_id=?)');bindings.push(destination,kind,id)}
  return {sql:`(${clauses.join(' AND ')})`,params:bindings}
 }

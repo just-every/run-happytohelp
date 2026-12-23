@@ -1,6 +1,9 @@
 import {planFingerprint} from '../import-kit/src/plan/index'
 import type {D1Sql,ImportPlan} from '../import-kit/src/d1/index'
 import type {Env} from '../../platform/env'
+import {contactWritableSql} from '../../platform/contact-state'
+import {noRequesterId} from '../customers/no-requester'
+import type {TargetEffect} from '../import-kit/src/types'
 import type {ReviewManifest} from './plans'
 import {LIMITS,RECORD_LIMITS} from './types'
 import {contactKeysClear,emailKey} from './contact-keys'
@@ -18,6 +21,21 @@ export async function reviewedContacts(env:Env,review:ReviewManifest){
  const contacts:PublicationContact[]=[]
  for(const child of review.batches){const object=await env.FILES.get(child.key);if(!object||object.size!==child.bytes||object.size>RECORD_LIMITS.planBytes)throw new Error('reviewed_plan_changed');const plan=await object.json<ImportPlan>();if(planFingerprint(plan)!==child.fingerprint||plan.fingerprint!==child.fingerprint||plan.entries.length!==child.total||plan.destination!==review.projectId||plan.namespace!==review.vendor)throw new Error('reviewed_plan_changed');for(const entry of plan.entries)for(const effect of entry.effects)if(effect.targetKind==='contact')contacts.push(publicationContact(review.projectId,effect.targetId,effect.value))}
  return contacts
+}
+/** People who were here before the import and are given a conversation or a message by it. */
+export function peopleGiven(project:string,effects:Iterable<TargetEffect>):string[]{
+ const ids=new Set<string>()
+ for(const {targetKind,value} of effects){
+  if(targetKind!=='conversation'&&targetKind!=='reply')continue
+  const tables=(value as any).tables
+  for(const row of tables.conversations??[])for(const id of [row.contact_id,row.requester_id])if(id&&!id.startsWith('mi_')&&id!==noRequesterId(project))ids.add(id)
+  for(const row of tables.messages??[])if(row.actor_role==='contact'&&row.actor_id&&!row.actor_id.startsWith('mi_')&&row.actor_id!==noRequesterId(project))ids.add(row.actor_id)
+ }
+ return [...ids]
+}
+/** Somebody erased after the review gets nothing back. */
+export function peopleStillHere(project:string,ids:string[]):D1Sql[]{
+ return ids.length?[{sql:`NOT EXISTS(SELECT 1 FROM json_each(?) given WHERE NOT EXISTS(SELECT 1 FROM contacts p WHERE p.id=given.value AND p.project_id=? AND ${contactWritableSql('p')}))`,params:[JSON.stringify(ids),project]}]:[]
 }
 /** Every predicate fits a separate statement even at the largest accepted input.
  * A native identity write invalidates the Unicode-normalized index; unknown

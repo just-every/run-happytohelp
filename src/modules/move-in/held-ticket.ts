@@ -12,10 +12,10 @@ export async function ticketNews(db:D1Database,project:string,tickets:{id:string
  const comments=new Map(tickets.map(({id,ticket})=>[id,(Array.isArray(ticket.comments)?ticket.comments:[]) as any[]]))
  const target=(id:string,comment:any)=>nativeId(project,'zendesk','message',`${id}:${comment?.id}`)
  const present=await presentReplies(db,project,[...comments].flatMap(([id,list])=>list.map(comment=>target(id,comment))))
- const states=await heldStates(db,project,tickets.map(({id})=>id))
+ const held=await heldTickets(db,project,tickets.map(({id})=>id))
  return new Map(tickets.map(({id,ticket}):[string,TicketNews]=>[id,{
   replies:comments.get(id)!.filter(comment=>!present.has(target(id,comment))).sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||Number(a.id)-Number(b.id)).map(comment=>({...comment,ticket_id:ticket.id})),
-  status:ticketStatusRecord(ticket.id,ticket.status,ticket.updated_at,customerAt(ticket)),source_state:states.get(id)??null}]))
+  status:ticketStatusRecord(ticket.id,ticket.status,ticket.updated_at,customerAt(ticket)),source_state:held.get(id)?.source_state??null}]))
 }
 /** Which of these messages and private notes are here already. */
 export async function presentReplies(db:D1Database,project:string,wanted:string[]){
@@ -23,20 +23,24 @@ export async function presentReplies(db:D1Database,project:string,wanted:string[
  for(let start=0;start<wanted.length;start+=5000)for(const row of (await db.prepare('SELECT n.id FROM json_each(?2) wanted CROSS JOIN messages n ON n.id=wanted.value AND n.project_id=?1 UNION SELECT n.id FROM json_each(?2) wanted CROSS JOIN move_in_notes n ON n.id=wanted.value AND n.project_id=?1').bind(project,JSON.stringify(wanted.slice(start,start+5000))).all<{id:string}>()).results)present.add(row.id)
  return present
 }
-/** The last known status, in the desk they came from, of each of these tickets that an import holds here. */
-export async function heldStates(db:D1Database,project:string,ids:string[],vendor:Vendor='zendesk'){
+/** Each of these tickets that an import holds here: its last known status in the desk it came from, and the Zendesk group it had when it came in. */
+export interface HeldTicket {source_state:string;group_id:string|null}
+export async function heldTickets(db:D1Database,project:string,ids:string[],vendor:Vendor='zendesk'){
  const targets=new Map(ids.map(id=>[nativeId(project,vendor,'conversation',id),id]))
- return new Map((await db.prepare("SELECT o.target_id id,desk.source_state FROM json_each(?2) wanted CROSS JOIN move_in_origins o ON o.project_id=?1 AND o.target_kind='conversation' AND o.target_id=wanted.value CROSS JOIN move_in_conversations desk ON desk.conversation_id=o.target_id AND desk.project_id=?1").bind(project,JSON.stringify([...targets.keys()])).all<{id:string;source_state:string}>()).results.map(row=>[targets.get(row.id)!,row.source_state]))
+ return new Map((await db.prepare("SELECT o.target_id id,desk.source_state,json_extract(o.source_json,'$.ownership.groupId') group_id FROM json_each(?2) wanted CROSS JOIN move_in_origins o ON o.project_id=?1 AND o.target_kind='conversation' AND o.target_id=wanted.value CROSS JOIN move_in_conversations desk ON desk.conversation_id=o.target_id AND desk.project_id=?1").bind(project,JSON.stringify([...targets.keys()])).all<HeldTicket&{id:string}>()).results.map(row=>[targets.get(row.id)!,row]))
 }
 
 /** A later file may carry a ticket whole again, as an export or the API gives it. One that changed since its import
  * is read as its news, so an agent uploads what changed without working out what is already here. Unchanged
  * tickets, and any the group rule would refuse, are left for the ordinary review. */
 export async function readHeldTickets(env:Env,project:string,records:SourceRecord[],conflicts:ReadonlySet<string>,earlier:EarlierFiles|undefined):Promise<{records:SourceRecord[];deleted:SourceRecord[]}>{
- const publicGroups=new Set(records.filter(r=>r.kind==='group'&&!conflicts.has(recordKey(r))&&(r.payload as any)?.is_public===true).map(r=>r.sourceId))
- const gone=(r:SourceRecord)=>(r.payload as any)?.status==='deleted',changed=records.filter(r=>r.kind==='ticket'&&!conflicts.has(recordKey(r))&&earlier?.claim(r)?.source_hash!==r.payloadHash&&(gone(r)||(r.payload as any).group_id==null||publicGroups.has(String((r.payload as any).group_id))))
- const known=changed.length?await heldStates(env.DB,project,changed.map(r=>r.sourceId)):new Map<string,string>()
- const news=known.size?await ticketNews(env.DB,project,changed.filter(r=>known.has(r.sourceId)).map(r=>({id:r.sourceId,ticket:r.payload}))):new Map<string,TicketNews>()
+ const groups=new Map(records.filter(r=>r.kind==='group').map(r=>[r.sourceId,!conflicts.has(recordKey(r))&&(r.payload as any)?.is_public===true]))
+ const gone=(r:SourceRecord)=>(r.payload as any)?.status==='deleted',changed=records.filter(r=>r.kind==='ticket'&&!conflicts.has(recordKey(r))&&earlier?.claim(r)?.source_hash!==r.payloadHash)
+ const held=changed.length?await heldTickets(env.DB,project,changed.map(r=>r.sourceId)):new Map<string,HeldTicket>()
+ // A ticket came in only while its group was public. A file that says nothing of that same group takes nothing back.
+ const open=(r:SourceRecord)=>{const group=(r.payload as any).group_id;return gone(r)||group==null||(groups.get(String(group))??held.get(r.sourceId)!.group_id===String(group))}
+ const read=changed.filter(r=>held.has(r.sourceId)&&open(r))
+ const news=read.length?await ticketNews(env.DB,project,read.map(r=>({id:r.sourceId,ticket:r.payload}))):new Map<string,TicketNews>()
  const from=(origin:SourceRecord,kind:string,payload:any)=>sourceRecord('zendesk',kind,String(payload.id),payload,origin.location.artifact,origin.artifactHash,origin.location.row??1,origin.location.pointer)
  const given=new Set(records.map(recordKey)),told=new Set([...news.keys(),...records.filter(r=>r.kind===TICKET_STATUS).map(r=>String((r.payload as any)?.ticket_id))])
  const deleted:SourceRecord[]=[]
@@ -44,7 +48,7 @@ export async function readHeldTickets(env:Env,project:string,records:SourceRecor
   const ticket=record.kind==='ticket'?news.get(record.sourceId):undefined
   if(!ticket){
    // Never here and deleted there, now or in a file imported before this older one: nobody waits on it.
-   if(record.kind!=='ticket'||known.has(record.sourceId)||conflicts.has(recordKey(record)))return [record]
+   if(record.kind!=='ticket'||held.has(record.sourceId)||conflicts.has(recordKey(record)))return [record]
    const at=Date.parse((record.payload as any)?.updated_at),since=gone(record)?at:earlier?.deletedAt(record.sourceId)
    if(since===undefined||!(at<=since))return [record]
    deleted.push(noteDeleted(record,since));return []

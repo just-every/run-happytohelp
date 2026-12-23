@@ -108,6 +108,8 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
    if(claim&&claim!==record.payloadHash&&run.vendor==='intercom'&&record.kind==='conversation'&&!prepared.rejections.has(key)&&sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===sha256(canonicalJson(prepared.effects.get(key)??[]))){prepared.known.add(key);kept.add(key);continue}
    // Later files bring what a held conversation says since. One that is not whole is refused for what is wrong with it.
    if(claim&&claim!==record.payloadHash&&earlier&&(run.vendor==='intercom'||run.vendor==='freshdesk')&&prepared.rejections.has(key))continue
+   // A ticket this file could not read for want of its group says that: the line of the group is what brings its news in.
+   if(claim&&claim!==record.payloadHash&&run.source==='agent-file'&&prepared.rejections.get(key)==='ticket_group_access_unavailable')continue
    if(claim&&claim!==record.payloadHash){if(emptyClaim&&!mapped&&!prepared.rejections.has(key))prepared.known.add(key);else prepared.rejections.set(key,'source_changed_conflict');continue}
    for(const effect of prepared.effects.get(key)??[]){
     const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`)

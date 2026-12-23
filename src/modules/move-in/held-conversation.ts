@@ -5,7 +5,7 @@ import {freshdeskState} from './readers/freshdesk-mapping'
 import {spoken} from './readers/reply'
 import {recordKey} from './types'
 import type {EarlierFiles} from './door/earlier-files'
-import {heldStates,presentReplies} from './held-ticket'
+import {heldTickets,presentReplies,type HeldTicket} from './held-ticket'
 import {newestStates} from './status-order'
 import {sourceCategory} from './ticket-state'
 import {TICKET_STATUS,ticketStatusRecord} from './ticket-status'
@@ -41,17 +41,17 @@ export async function readHeldConversations(env:Env,project:string,desk:HeldDesk
  const kind=desk==='intercom'?'conversation':'ticket',same:SourceRecord[]=[]
  const changed=new Map(records.filter(record=>record.kind===kind&&!conflicts.has(recordKey(record))&&earlier?.claim(record)?.source_hash!==record.payloadHash)
   .flatMap(record=>{const now=said(desk,record.payload);return now?[[record.sourceId,now] as const]:[]}))
- const states=changed.size?await heldStates(env.DB,project,[...changed.keys()],desk):new Map<string,string>()
- if(!states.size)return {records,same}
+ const held=changed.size?await heldTickets(env.DB,project,[...changed.keys()],desk):new Map<string,HeldTicket>()
+ if(!held.size)return {records,same}
  const conversation=(id:string)=>nativeId(project,desk,'conversation',id),target=(id:string,part:string)=>nativeId(project,desk,'message',`${id}:${part}`)
- const present=await presentReplies(env.DB,project,[...states.keys()].flatMap(id=>changed.get(id)!.parts.map(part=>target(id,part.id))))
- const newest=await newestStates(env.DB,project,[...states.keys()].map(conversation))
+ const present=await presentReplies(env.DB,project,[...held.keys()].flatMap(id=>changed.get(id)!.parts.map(part=>target(id,part.id))))
+ const newest=await newestStates(env.DB,project,[...held.keys()].map(conversation))
  const from=(origin:SourceRecord,kind:string,id:string,payload:any)=>sourceRecord(desk,kind,id,payload,origin.location.artifact,origin.artifactHash,origin.location.row??1,origin.location.pointer)
  return {same,records:records.flatMap(record=>{
-  const now=record.kind===kind&&states.has(record.sourceId)?changed.get(record.sourceId):undefined
+  const now=record.kind===kind&&held.has(record.sourceId)?changed.get(record.sourceId):undefined
   if(!now)return [record]
   const news=now.parts.filter(part=>!present.has(target(record.sourceId,part.id))).sort((a,b)=>a.at-b.at)
-  if(!news.length&&states.get(record.sourceId)===now.state&&now.at<=(newest.get(conversation(record.sourceId))??0)){
+  if(!news.length&&held.get(record.sourceId)!.source_state===now.state&&now.at<=(newest.get(conversation(record.sourceId))??0)){
    same.push(from(record,`${kind}_unchanged_there`,record.sourceId,{id:record.sourceId,copy:record.payloadHash}));return []
   }
   const iso=(at:number)=>new Date(at).toISOString(),status=ticketStatusRecord((record.payload as any).id,now.state,iso(now.at),now.asked===undefined?undefined:iso(now.asked))

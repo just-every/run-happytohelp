@@ -3,6 +3,7 @@ import {lostSendingSql,returnHeldMail} from './provider-mail-hold'
 import {cronConsumer,inCron} from '../../platform/cron-budget'
 import type {Env} from '../../platform/env'
 import {expireSuspendedEmails} from './suspended-store'
+import {announceHeldMail} from './held-mail-notice'
 import {syncConnectedMailboxes} from './mailboxes'
 import {receiveMailboxMessage} from './mailbox-ingress'
 import {MAILGUN_CLAIM_RETENTION_MS} from './mailgun-window'
@@ -18,5 +19,6 @@ export async function maintainEmail(env:Env){
  await returnHeldMail(env,now).run()
  await env.DB.prepare('DELETE FROM mailgun_inbound_tokens WHERE received_at<?').bind(now-MAILGUN_CLAIM_RETENTION_MS).run()
  await expireSuspendedEmails(inCron(env)?cronConsumer(env,6):env)
+ await announceHeldMail(env)
  await syncConnectedMailboxes(env,message=>receiveMailboxMessage(env,message))
 }

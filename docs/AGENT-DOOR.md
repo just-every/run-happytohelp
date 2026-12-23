@@ -1804,8 +1804,9 @@ To undo a change, set the earlier mode again.
 ## Find held mail and release it into a ticket
 
 Mail that fails its sender check, carries too much or matches a rule waits in
-Suspended. A forward that breaks DKIM or DMARC lands there too. It makes no ticket,
-wakes nobody and is deleted after 14 days.
+Suspended. A forward that breaks DKIM or DMARC lands there too. It makes no ticket
+and wakes no agent. Teammates who may review it get one email about it and one more
+two days before it is deleted, after 14 days.
 
 | Tool and scope | What it does | Policy class |
 | --- | --- | --- |

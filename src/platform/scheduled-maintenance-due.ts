@@ -1,5 +1,6 @@
 import {auditDueSql} from '../modules/audit/retention-due'
 import {MAILGUN_CLAIM_RETENTION_MS} from '../modules/integrations/mailgun-window'
+import {heldMailNoticeDueSql} from '../modules/integrations/held-mail-notice'
 
 const dbNow="CAST(unixepoch('subsec')*1000 AS INTEGER)"
 
@@ -16,6 +17,7 @@ export const maintenanceDueSql=(now:string)=>[
   WHEN EXISTS(SELECT 1 FROM api_upload_disposals) THEN 1
   WHEN EXISTS(SELECT 1 FROM mailgun_inbound_tokens WHERE received_at<${now}-${MAILGUN_CLAIM_RETENTION_MS}) THEN 1
   WHEN EXISTS(SELECT 1 FROM suspended_emails WHERE expires_at<=${now}) THEN 1
+  WHEN (?8 AND EXISTS(SELECT 1 FROM suspended_emails) AND EXISTS(${heldMailNoticeDueSql(now)})) THEN 1
   WHEN (?9 AND EXISTS(SELECT 1 FROM rer_mail_raw_objects r JOIN rer_mail_ingress i ON i.delivery_id=r.delivery_id
    WHERE (i.state='complete' AND i.updated_at<${now}-60000) OR i.updated_at<${now}-604800000)) THEN 1
   WHEN EXISTS(SELECT 1 FROM legacy_mail_s3_receipts WHERE raw_key IS NOT NULL AND updated_at<${now}-60000 AND (state IN ('complete','held') OR updated_at<${now}-604800000)) THEN 1`,

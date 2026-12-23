@@ -4,6 +4,7 @@ import {publicationUpgrade} from '../helpers/email/publication-upgrade.mjs'
 import {requesterCopies} from '../helpers/email/requester-copies.mjs'
 import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {providerRefusalJourney} from '../helpers/email/provider-refusal.mjs'
+import {heldMailNoticeJourney} from '../helpers/email/held-mail-notice.mjs'
 import {heldMailJourney} from '../helpers/agent-door/held-mail.mjs'
 import {mailboxFollowJourney,mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import test from 'node:test'
@@ -47,6 +48,10 @@ test('read-only mailbox history uses reviewed inert imports, deduplicates select
 
 test('an answer the mail provider refuses for now is sent once when it takes mail again, never after a newer answer or an opt-out, and the owner hears of one that never leaves',async()=>{
  await providerRefusalJourney()
+})
+
+test('held mail is told once to those who may review it and once more before it is deleted, and stays held',async()=>{
+ await heldMailNoticeJourney()
 })
 
 test('Resend reports delivery and a delayed bounce on one agent answer, then a customer reply reopens it once, and an agent turns held mail into one ticket that never claims an unproven sender',async()=>{

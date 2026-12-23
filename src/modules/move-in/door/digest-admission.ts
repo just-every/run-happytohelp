@@ -32,7 +32,7 @@ export type DigestDoor=Awaited<ReturnType<typeof digestDoor>>
 export const unauthenticated=(rt:DigestDoor['rt'],envelope:UploadEnvelope|undefined,refuse:(code:string,status:number)=>Response)=>
  envelope?rpcError(null,-32001,'Unauthorized',401,undefined,challenge(rt)):refuse('unauthenticated',401)
 
-export interface Decision {error?:{data?:{code?:string}};result?:{requestState?:string;structuredContent?:{authorized?:boolean;admittedFingerprint?:string};_meta?:{'com.runeditrun/error'?:{code?:string;approval?:unknown}}}}
+export interface Decision {error?:{data?:{code?:string}};result?:{requestState?:string;structuredContent?:{authorized?:boolean;admittedFingerprint?:string};_meta?:{'com.runeditrun/error'?:{code?:string;reason?:unknown;approval?:unknown}}}}
 
 /** One policy decision on digest-only arguments. Keeps the client's negotiated
  * MCP wire; a raw request carries its approval retry as X-Import-Request-State. */
@@ -52,5 +52,5 @@ export async function admitDigest(request:Request,door:DigestDoor,envelope:Uploa
 export async function refusedAdmission({rpc,decision}:{rpc:Response;decision:Decision},envelope:UploadEnvelope|undefined){
  if(envelope)return rpc
  const refused=decision.result?._meta?.['com.runeditrun/error']
- return Response.json({error:refused?.code??decision.error?.data?.code??'upload_refused',...(refused?.approval?{approval:refused.approval,requestState:decision.result?.requestState}:{})},{status:rpc.ok?403:rpc.status,headers:{'Cache-Control':'no-store'}})
+ return Response.json({error:refused?.code??decision.error?.data?.code??'upload_refused',...(refused?.reason?{reason:refused.reason}:{}),...(refused?.approval?{approval:refused.approval,requestState:decision.result?.requestState}:{})},{status:rpc.ok?403:rpc.status,headers:{'Cache-Control':'no-store'}})
 }

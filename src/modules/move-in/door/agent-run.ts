@@ -12,7 +12,7 @@ import type {D1Sql} from '../../import-kit/src/d1/types'
 import {sha256} from '../../import-kit/src/provenance/identity'
 import {comparedTargets,nativeTargetsFor} from '../targets'
 import {LIMITS,MAPPING_VERSION,RECORD_LIMITS} from '../types'
-import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource,type ClaimDestination} from './authority'
+import {claimConfiguration,claimTrust,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource,type ClaimDestination} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
 import {compareImported,protectPlan} from './publication'
 import {contactKeysClear,fillContactKeys} from '../contact-keys'
@@ -26,13 +26,25 @@ export const agentImportScope='happytohelp.import'
 export const agentUploadPrefix=(ctx:ToolContext,installationId:string,vendor:DoorVendor)=>
  'agent-'+sha256(JSON.stringify([installationId,vendor,ctx.person.id,ctx.agent.id,ctx.clientId]))+'-'
 
+/** Why agent imports are closed, and who can open them. The caller already holds the import permission here. */
+function importsClosed(why:'switch'|'link'|'owner',projectId:string){
+ const reason={
+  switch:'Agent imports are not allowed on this installation. Ask the owner to allow them. Whoever deploys HappyToHelp then sets RER_IMPORT_DOOR to on and deploys again.',
+  link:'Agent imports work only in the workspace the owner claimed through Business, and this one is not linked that way. Ask the owner to connect it in Business.',
+  owner:`Agent imports are turned off for this workspace. Only its owner can turn them on again, signed in here, with POST /api/move-in/projects/${projectId}/business-imports and {"enabled":true}. That needs no new deploy.`,
+ }[why]
+ return new ToolRefusal('not_found',undefined,{reason:reason+' Until then an owner or admin can bring the same export in under Move in.'})
+}
+
 export async function agentImportAccess(env:Env,ctx:ToolContext){
  if(ctx.door!=='mcp'||!ctx.consent||!ctx.scopes.includes(agentImportScope))throw new ToolRefusal('insufficient_scope')
  const actor=await actorFor(env,ctx,'data.import')
  if(actor.role!=='owner'&&actor.role!=='admin')throw new ToolRefusal('permission_denied')
- const claim=claimConfiguration(env,ctx.origin),binding=claim&&await claimedDestination(env,claim)
- if(!claim||!binding||binding.project_id!==actor.projectId)throw new ToolRefusal('not_found')
- if(!await env.DB.prepare('SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1').bind(claim.installationId).first())throw new ToolRefusal('not_found')
+ const claim=claimConfiguration(env,ctx.origin)
+ if(!claim)throw importsClosed(claimTrust(env,ctx.origin)?'switch':'link',actor.projectId)
+ const binding=await claimedDestination(env,claim)
+ if(!binding||binding.project_id!==actor.projectId)throw importsClosed('link',actor.projectId)
+ if(!await env.DB.prepare('SELECT 1 FROM ik_door_settings WHERE installation_id=? AND enabled=1').bind(claim.installationId).first())throw importsClosed('owner',actor.projectId)
  return {actor,claim,binding}
 }
 

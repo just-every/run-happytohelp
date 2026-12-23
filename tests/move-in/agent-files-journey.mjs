@@ -108,6 +108,14 @@ export async function agentFilesJourney(){
   await app.sql('UPDATE agent_door_calls SET created_at=created_at-120000 WHERE key=?',key)
   const again=await call('import.plan',file,{key});assert.deepEqual([again.refused,again.rejected],[undefined,[]]);assert.equal((await call('import.plan',file,{key})).planId,again.planId)
   assert.equal((await call('import.discard',{vendor:'zendesk',id:again.planId})).refused,undefined)
+
+  // Closed imports say who can open them.
+  await app.ok(`/api/move-in/projects/${owner.projectId}/business-imports`,{token:owner.token,body:{enabled:false}})
+  const byOwner=(await call('import.plan',file)).refused;assert.equal(byOwner.code,'not_found');assert.match(byOwner.reason,/Only its owner can turn them on again/)
+  await app.configure({RER_IMPORT_DOOR:'off'})
+  const bySwitch=(await call('import.plan',file)).refused;assert.equal(bySwitch.code,'not_found');assert.match(bySwitch.reason,/Ask the owner to allow them.*RER_IMPORT_DOOR/)
+  const extra=Buffer.from(lines([person(30,'Third Customer')])),part={bundleSha256:sha(extra),totalBytes:extra.length,totalChunks:1,index:0,chunkSha256:sha(extra),base64:extra.toString('base64')}
+  const staged=await app.call('/api/rer/agent-import/uploads',{token,headers:{'X-Import-Vendor':'zendesk'},body:{name:'batch.ndjson',...part}});assert.deepEqual(staged.data,{error:'not_found',reason:bySwitch.reason})
   assert.equal(app.requests.length,0,'a move sends nothing')
  }finally{await app.close();await rm(dir,{recursive:true,force:true})}
 }

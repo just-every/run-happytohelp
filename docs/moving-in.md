@@ -1160,6 +1160,9 @@ Business imports without an extra owner task. The claim's original live workspac
 is bound on the server. Ordinary self-host leaves the variable unset; hosting
 mode and a self-attested claim alone supply no authority. A genuinely linked,
 claimed self-host installation needs the same Business-authorized trust and flag.
+While imports are closed, every import tool answers `not_found` with a `reason`. It says
+whether the installation does not allow them, the workspace is not linked to Business or
+the owner turned them off, and what opens them again.
 The Business agent uses bearer-only file staging at
 `POST /api/rer/agent-import/uploads` or `happytohelp.import.upload`. The installed MCP tools
 `happytohelp.import.plan`, `happytohelp.import.apply`, `happytohelp.import.status`

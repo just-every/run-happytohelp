@@ -103,6 +103,11 @@ export async function api001Outcomes(){
   const before=(await h.db.prepare('SELECT * FROM contacts WHERE id=?').bind(contact.id).first());assert.equal((await call('update_contact',{id:contact.id,name:'Forbidden'})).result.isError,true)
   assert.deepEqual(await h.db.prepare('SELECT * FROM contacts WHERE id=?').bind(contact.id).first(),before)
   const missing=await call('get_conversation',{id},foreign.token);assert.match(missing.result.content[0].text,/not_found/)
+  // A token is nobody's own yes: its reply says what it does about money, and words that give money wait for a person.
+  const tokenReply=async(content,money)=>(await call('reply',{id,localId:'mcp-'+money+content.length,content,expectedRevision:(await h.db.prepare('SELECT revision FROM conversations WHERE id=?').bind(id).first()).revision,...(money&&{money})},token)).result
+  assert.match((await tokenReply('We look at it today.')).content[0].text,/Nothing was sent. Say in money/)
+  for(const [content,money] of [['We refund you today.','none'],['Skip March, we start again in April.','decides']])assert.match((await tokenReply(content,money)).content[0].text,/owner_yes_required/)
+  assert.equal((await tokenReply('We look at it today.','none')).isError,false)
   await h.db.prepare("INSERT INTO api_notes(id,conversation_id,user_id,name,content,created_at) VALUES('private-mcp',?,?,'API actor',?,?)").bind(id,full.data.id,'MCP private note sentinel',Date.now()).run()
   assert.ok(!(await call('list_messages',{id})).result.content[0].text.includes('MCP private note sentinel'))
   await h.call(root+'/tokens/'+read.data.id,{method:'DELETE'});assert.equal((await h.raw('/api/v1/mcp',{token:read.token,...rpc('tools/list')})).status,401)

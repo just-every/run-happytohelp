@@ -2,6 +2,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
 import {agentOperation,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {appearanceSettings} from '../../modules/management/appearance-settings'
+import {moneyIn} from '../../modules/conversations/money/ticket'
 import {starterTool,type StarterWrite} from './starter-help'
 
 /** The workspace's public face, written through the same validation as Settings → Appearance:
@@ -13,7 +14,7 @@ const input={brand_name:text(300),welcome_message:text(1000),support_phone:text(
 
 const settingsUpdate:StarterWrite={
  name:'settings.update',title:'Update the workspace brand and public support details',
- description:'Set the brand name, brand colour (#RRGGBB), chat welcome message and public support phone, address, hours, email or website through the same checks as Settings. Send only the fields to change; an empty string resets a field. It sends nothing and changes no mail, availability or security setting.',
+ description:'Set the brand name, brand colour (#RRGGBB), chat welcome message and public support phone, address, hours, email or website through the same checks as Settings. Send only the fields to change; an empty string resets a field. It sends nothing and changes no mail, availability or security setting. A welcome message about money is refused: a person sets it in Settings.',
  kind:'settings',clauses:['IDENTITY-001','ACCESS-001'],
  input,required:[],
  output:{settings:{type:'object',properties:{updated:{type:'array',items:{type:'string'}}},required:['updated'],additionalProperties:false}},
@@ -21,6 +22,9 @@ const settingsUpdate:StarterWrite={
  async write(env:Env,actor,args,authority:NativeAgentAuthority){
   const patch=appearanceSettings(Object.fromEntries(Object.entries(args).filter(([key])=>key in input)))
   if(!Object.keys(patch).length)throw new HTTPException(400,{message:'Send at least one setting'})
+  // Every visitor reads the welcome, and nobody reads it first.
+  const welcome=typeof patch.welcome_message==='string'?(await moneyIn(env,actor.projectId,null,patch.welcome_message)).reading:null
+  if(welcome?.gives)throw new HTTPException(400,{message:`welcome_message: words that give, refuse or change no money, and name no price that is not published. Nothing was saved, because ${welcome.why}. A person can set this one in Settings`})
   const {sql,params,operationId}=authority[nativeAgentAuthority]
   const row=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>()
   const snapshot=row?.settings_json??'{}',old=JSON.parse(snapshot)

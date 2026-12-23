@@ -80,7 +80,7 @@ export async function agentStepsJourney({app,call,rpc,context,owner,memberCall,c
  for(const [key,value] of Object.entries(patch))assert.equal(readBack[key],value)
  assert.equal((await app.first('SELECT tool,target_type FROM h2h_agent_operations WHERE id=?',saved.result.operation)).target_type,'settings')
  assert.equal((await call('happytohelp.operations.read',{id:saved.result.operation})).outcome,'done')
- for(const bad of [{support_email:'not an address'},{primary_color:'green'},{}])assert.equal((await call(update,{...bad,idempotency_key:randomUUID()})).code,'invalid_arguments',JSON.stringify(bad))
+ for(const bad of [{support_email:'not an address'},{primary_color:'green'},{welcome_message:'Hello! 20% off for you today.'},{}])assert.equal((await call(update,{...bad,idempotency_key:randomUUID()})).code,'invalid_arguments',JSON.stringify(bad))
  assert.equal((await memberCall(update,{support_hours:'Member must not set this',idempotency_key:randomUUID()})).outcome,'refused','native Settings authority applies to the sponsor')
  const settingsDenied=await rpc('tools/call',{name:update,arguments:{support_hours:'Read-only',idempotency_key:randomUUID()}},readOnly)
  assert.equal(settingsDenied.status,403);assert.equal(settingsDenied.data.error.data.code,'insufficient_scope')

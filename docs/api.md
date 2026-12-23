@@ -65,6 +65,15 @@ localId and identical command when checking an uncertain request; a conflicting
 command returns 409. Replies use native admission and delivery. API automation
 has unknown outcome provenance and cannot assert a human or assisted source.
 
+A token is nobody's own yes, so a reply over the API cannot give, promise, refuse or change
+money, or name a price that is not in a published help article. Such a reply returns 409
+`owner_yes_required` with the reason, and nothing is sent. Send it from the inbox, or let the
+company's agent send it, which asks the owner. On a ticket where the customer asked for money,
+a reply that shows none returns 409 `money_unstated` until you send it again with
+`"money":"none"`. HappyToHelp reads the plain ways of saying it, in twelve languages, and
+cannot see every indirect one, so send `"money":"decides"` when your own code knows that a
+reply does any of this. A repeated request for a reply that was already sent answers as before.
+
 ```sh
 curl --silent --show-error --config - --request POST "$H2H_URL/api/v1/conversations/$CONVERSATION_ID/messages" --data "{\"localId\":\"docs-reply-1\",\"content\":\"We have received your request.\",\"expectedRevision\":$REVISION}" <<EOF_CURL
 header = "Authorization: Bearer $H2H_TOKEN"
@@ -674,7 +683,7 @@ It returns the negotiated `2025-03-26` protocol and no CORS permissions. Native
 sessions and provider credentials cannot authenticate it. `tools/list` includes
 only tools the credential's scopes permit. Tools list/read conversations,
 messages, contacts and articles, create/update contacts, draft articles, reply
-and resolve. Calls delegate to the native guarded routes: tenant reach, private
+and resolve. `reply` needs `money`, `none` or `decides`, as described for replies above. Calls delegate to the native guarded routes: tenant reach, private
 note exclusion, erasure, quotas, usage audits and revocation stay enforced.
 A refused tool returns `result.isError: true` and the native error inside text
 content; invalid/revoked bearer credentials and exhausted quotas retain HTTP

@@ -215,8 +215,9 @@ It decides in two ways:
    Swedish, Danish, Norwegian, Polish and Finnish. In other languages it knows only the
    plainest words. A plain yes, no or "it is done" to a customer who asked for money is held
    too. Text you quote from the customer does not count, and neither does a payment that has
-   arrived or a price in a published article.
-2. You say it. Words can promise money in ways no list knows, so a message that nobody reads
+   arrived, a price in a published article or the address of a link.
+2. You say it. Words can promise money in ways no list knows, such as
+   "Skip March, we start again in April", so a message that nobody reads
    before it goes out needs `money`. Say `decides` when it does any of the above: the owner
    is then asked. Say `none` when it does not. Without it nothing is sent and the call is
    refused with `invalid_arguments`; send it again with `money` and a new `idempotency_key`.
@@ -344,11 +345,8 @@ you asked and the reply answers something they wrote, a yes still sends it, and 
 says that too. `ticket_since` holds the same words as `first` and `note`.
 
 Leave the mark out for every other reply: information, status or an answer from published
-terms.
-
-HappyToHelp does not read the words to decide this. An unmarked reply that promises money
-goes out like any other while replies are allowed, and the owner's page says so. If you are
-not sure, set the mark.
+terms. HappyToHelp decides by itself only about money. Anything else that goes beyond what
+the company has promised is held only when you mark it, so if you are not sure, set the mark.
 
 - A first request waits 30 days on this installation’s `/agents` page, which
   shows when it closes. It outlasts the agent’s bearer, so the owner can answer

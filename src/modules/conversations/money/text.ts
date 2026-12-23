@@ -1,5 +1,8 @@
-/** One spelling for every way of writing the same word: no accents, no markup inside a word, no invisible characters. */
-export const plain=(text:string)=>text.normalize('NFKC').replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,'').replace(/(?<=\p{L})(?:\*\*|__|\*|_|`)(?=\p{L})/gu,'')
+// An address is not something the company says. One that hands out a discount by itself is.
+const address=/(?:https?:\/\/|www\.)[!-~]*[\w/=]|(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}|(?<![\w.-])[\w-]{1,63}(?:\.[\w-]{1,63}){0,4}\.[a-z]{2,24}\/(?:[!-~]*[\w/=])?/gi
+const withoutAddresses=(text:string)=>text.replace(address,found=>/\/discount\/\w|[?&](?:discount|coupon|promo|voucher)\w{0,12}=\w/i.test(found)?' discount ':' ')
+/** One spelling for every way of writing the same word: no accents, no markup inside a word, no invisible characters, no links. */
+export const plain=(text:string)=>withoutAddresses(text.normalize('NFKC').replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,'')).replace(/(?<=\p{L})(?:\*\*|__|\*|_|`)(?=\p{L})/gu,'')
  .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC')
  .replace(/ß/g,'ss').replace(/ł/g,'l').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/œ/g,'oe').replace(/ı/g,'i').replace(/[’‘`´]/g,"'").replace(/[^\S\n]+/g,' ')
 

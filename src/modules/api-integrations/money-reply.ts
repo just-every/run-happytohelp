@@ -7,8 +7,9 @@ const ways='Send it from the inbox, or let the company\'s agent send it, which a
  * is answered as before. */
 export async function requireNoMoney(env:Env,projectId:string,conversationId:string,body:{localId:string;content:string;money?:unknown}){
  const {reading,asks}=await moneyIn(env,projectId,conversationId,body.content)
- if(!reading.gives&&(!asks||body.money==='none'))return
+ const decides=reading.gives?reading.why:body.money==='decides'?'the call says that it gives, promises, refuses or changes money':null
+ if(!decides&&(!asks||body.money==='none'))return
  if(await env.DB.prepare('SELECT 1 FROM messages WHERE project_id=? AND conversation_id=? AND local_id=?').bind(projectId,conversationId,body.localId).first())return
- if(reading.gives)throw new ApiError(409,'owner_yes_required',`Nothing was sent, because ${reading.why}. A reply about money needs a person's yes. ${ways}`)
+ if(decides)throw new ApiError(409,'owner_yes_required',`Nothing was sent, because ${decides}. A reply about money needs a person's yes. ${ways}`)
  throw new ApiError(409,'money_unstated',`Nothing was sent, because the customer asked about money on this ticket. If these words give, promise, refuse and change no money, send them again with "money":"none". Otherwise a person has to say yes. ${ways}`)
 }

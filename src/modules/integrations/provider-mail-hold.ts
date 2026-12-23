@@ -4,7 +4,7 @@ import {ticketScopeSql} from '../access/ticket-scope'
 import {auditStatement,type AuditEvent} from '../audit/record'
 import {doNotWriteAtSql} from '../customers/do-not-write'
 import {selectedEmailProvider} from './email-config'
-import {abandonedNotificationMs} from './email-send-window'
+import {abandonedNotificationMs,abandonedNotificationReason} from './email-send-window'
 import {rerMailHeld} from './rer-mail-hold'
 import type {Env} from '../../platform/env'
 import type {EmailInput} from './email'
@@ -39,9 +39,12 @@ export const heldMailReasonsSql=[providerMailHeld,gaveUp,answeredSince,withdrawn
 const consentRefused='Requester unavailable or email notices disabled'
 const knowledgeChanged='Knowledge access changed; edit and resend for the current recipients'
 
-/** Only the account that may have taken a mail knows its key. A held mail names that account here, as a digest,
- * in the column that later holds the provider's own id. */
+/** What the provider did with a held mail stands in the column that later holds the provider's own id. Only the account
+ * that may have taken a mail knows its key, so that account is named, as a digest. While a try runs, TRYING stands
+ * before it: a try that never ended has an unknown outcome, a mail that waited between tries has not. */
 const account=async(env:Env)=>'tried:'+(await hashToken(`${selectedEmailProvider(env)} ${env.EMAIL_API_KEY??''}`)).slice(0,32)
+const NOTHING_TAKEN='refused',TRYING='trying:'
+const waitedSql=(id:string)=>`(${id}='${NOTHING_TAKEN}' OR substr(${id},1,6)='tried:')`
 
 /** The message a notification belongs to, from its delivery id. */
 const messageOf=(id:string)=>`substr(${id},9,instr(${id},':notification')-9)`
@@ -62,7 +65,8 @@ const waitsSql=`EXISTS(SELECT 1 FROM messages m WHERE m.id=${messageOf('held.id'
  OR EXISTS(SELECT 1 FROM messages later LEFT JOIN email_deliveries x ON ${mail('later.id')} WHERE ${later} AND (x.state='sending' AND x.error IS NULL OR x.id IS NULL AND later.created_at>?-${settleMs}))))`
 
 export async function holdProviderMail(env:Env,input:Pick<EmailInput,'idempotencyKey'>,{taken}:{taken:boolean}){
- await env.DB.prepare("UPDATE email_deliveries SET error=?,provider_id=coalesce(?,provider_id),updated_at=? WHERE id=? AND state='sending' AND error IS NULL").bind(providerMailHeld,taken?await account(env):null,Date.now(),input.idempotencyKey).run()
+ // An earlier try that the provider may have taken stays the one that counts.
+ await env.DB.prepare(`UPDATE email_deliveries SET error=?,provider_id=coalesce(?,CASE WHEN substr(provider_id,1,${TRYING.length})='${TRYING}' THEN substr(provider_id,${TRYING.length+1}) END,'${NOTHING_TAKEN}'),updated_at=? WHERE id=? AND state='sending' AND error IS NULL`).bind(providerMailHeld,taken?await account(env):null,Date.now(),input.idempotencyKey).run()
 }
 
 const stoppedSql=(now:string)=>`held.state='sending' AND (+held.id GLOB 'message:*:notification' OR +held.id GLOB 'message:*:notification:*') AND held.updated_at<${now}-${abandonedNotificationMs} AND held.error IS NOT '${rerMailHeld}'`
@@ -72,6 +76,18 @@ export const lostSendingSql=(now:string)=>`${stoppedSql(now)} AND (held.error IS
 /** Whether the scheduled mail pass has anything to end or to send again; one table, for the minute's discovery. */
 export const sendingDueSql=(now:string)=>`SELECT 1 FROM email_deliveries held WHERE ${stoppedSql(now)} AND held.error IS NOT '${providerMailHeld}' OR ${heldMailDueSql(now)}`
 const heldMailDueSql=(now:string)=>`held.state='sending' AND held.updated_at<=${now}-60000 AND held.error='${providerMailHeld}' AND ${dueSql}<=${now}`
+
+let resumed=false
+/** HappyToHelp before 0.4.124 does not know this wait: a company that went back to it finds the waiting mail retired
+ * as of unknown outcome, though the provider's refusal is on record. After the update such mail waits again, and goes
+ * out or ends by the same rules. A new version starts a new process, so each process looks once. */
+export async function resumeRetiredHolds(env:Env){
+ if(resumed)return
+ await env.DB.prepare(`UPDATE email_deliveries SET state='sending',error=? WHERE state='uncertain' AND error=? AND ${waitedSql('provider_id')} AND id IN (
+  SELECT d.id FROM (SELECT message_id FROM conversation_outbox ORDER BY id DESC LIMIT 2000) o
+  JOIN email_deliveries d ON d.id>='message:'||o.message_id||':notification' AND d.id<'message:'||o.message_id||':notification;')`).bind(providerMailHeld,abandonedNotificationReason).run()
+ resumed=true
+}
 
 /** Returns the messages whose held mail is due to the conversation outbox, whose replay sends it. */
 export function returnHeldMail(env:Env,now:number){
@@ -112,10 +128,10 @@ export async function openProviderHolds(env:Env,deliveryId:string){
   FROM email_deliveries held WHERE held.id>=? AND held.id<? AND held.state='sending' AND held.error=?`)
   .bind(now,now,now,now,deliveryId,deliveryId+';',providerMailHeld).all<Held&{provider_id:string|null;ends:string|null;due:number}>()).results
  if(!held.length)return false
- const current=held.some(row=>row.provider_id)?await account(env):null
+ const tried=(row:{provider_id:string|null})=>row.provider_id?.startsWith('tried:'),current=held.some(tried)?await account(env):null
  let open=false
  for(const row of held){
-  const ends=row.ends??(row.provider_id&&row.provider_id!==current?providerChanged:null)
+  const ends=row.ends??(tried(row)&&row.provider_id!==current?providerChanged:null)
   if(ends)await endProviderHold(env,row,ends)
   else if(row.due)open=true
  }
@@ -126,8 +142,8 @@ export async function openProviderHolds(env:Env,deliveryId:string){
  * this leaves an unknown outcome that nothing sends again. */
 export async function claimProviderHold(env:Env,input:EmailInput){
  const now=Date.now(),guard=await mailClaimSql(env,input)
- const may=`held.id=? AND held.recipient=? AND held.state='sending' AND held.error=? AND (held.provider_id IS NULL OR held.provider_id=?) AND ${dueSql}<=? AND ${endsSql} IS NULL AND NOT ${waitsSql}`,params=[input.idempotencyKey,input.to,providerMailHeld,await account(env),now,now,now,now]
- const claimed=await env.DB.prepare(`${guard.prefix}UPDATE email_deliveries AS held SET error=NULL,updated_at=? WHERE ${may} AND ${guard.sql} RETURNING created_at`).bind(...guard.params,now,...params).first<{created_at:number}>()
+ const may=`held.id=? AND held.recipient=? AND held.state='sending' AND held.error=? AND held.provider_id IN ('${NOTHING_TAKEN}',?) AND ${dueSql}<=? AND ${endsSql} IS NULL AND NOT ${waitsSql}`,params=[input.idempotencyKey,input.to,providerMailHeld,await account(env),now,now,now,now]
+ const claimed=await env.DB.prepare(`${guard.prefix}UPDATE email_deliveries AS held SET error=NULL,provider_id='${TRYING}'||provider_id,updated_at=? WHERE ${may} AND ${guard.sql} RETURNING created_at`).bind(...guard.params,now,...params).first<{created_at:number}>()
  if(claimed)return claimed.created_at
  const refused=await env.DB.prepare(`SELECT held.id,held.project_id,held.updated_at FROM email_deliveries held WHERE ${may}`).bind(...params).first<Held>()
  if(refused)await endProviderHold(env,refused,knowledgeChanged)
@@ -137,7 +153,7 @@ export async function claimProviderHold(env:Env,input:EmailInput){
 /** After another try: a mail that is no longer held needs no account, and one that ended without leaving is told. */
 export async function settleProviderTry(env:Env,deliveryId:string){
  await env.DB.batch([
-  env.DB.prepare("UPDATE email_deliveries SET provider_id=NULL WHERE id=? AND state<>'sending' AND substr(provider_id,1,6)='tried:'").bind(deliveryId),
+  env.DB.prepare(`UPDATE email_deliveries SET provider_id=NULL WHERE id=? AND state<>'sending' AND substr(provider_id,1,${TRYING.length})='${TRYING}'`).bind(deliveryId),
   tellNotSent(env,deliveryId),
  ])
 }

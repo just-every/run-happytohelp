@@ -58,7 +58,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     if(chunk.done)break;cursor=chunk.next
    }while(true)
    // Shared collision and ownership passes use only the server-bound workspace.
-   const run={project_id:projectId,actor_id:ownerId,vendor} as Run
+   const run={project_id:projectId,actor_id:ownerId,vendor,source:'agent-file'} as Run
    // The kit counts repeats. Map one representative per ID so an identical
    // repeated user cannot look like two owners of the same mailbox.
    const unique=new Map<string,SourceRecord>(),duplicates:SourceRecord[]=[],conflicts=new Set<string>()

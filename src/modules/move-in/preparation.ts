@@ -28,11 +28,15 @@ const rejectedClaim=sha256(canonicalJson([]))
 // A later import keeps what an earlier one holds: a person, company or field that changed there since (a
 // sign-in at Zendesk is enough) is left as imported, and new tickets and replies link to it. Refusing it would refuse them too.
 export const keepsChanged=(kind:string)=>['user','contact','organization','ticket_field',STAFF_REQUESTER].includes(kind)
+/** Why an agent's file brings nothing for a record: another import holds it, unchanged or as it was then. */
+export const ALREADY_HERE='already_here',KEPT_AS_IMPORTED='source_changed_kept_as_imported'
 // Every read of a followed mailbox names its people again.
 const followsPerson=(run:Run,kind:string)=>run.vendor==='mailbox'&&kind==='contact'&&!!mailboxOf(run.session_hash)
-const keptAsImported=(run:Run,kind:string,laterFile:boolean)=>followsPerson(run,kind)||(run.source==='zendesk-pull'?kind==='ticket'||keepsChanged(kind):laterFile&&keepsChanged(kind))
+// The live pull and an agent's file read a company again while it still answers in the other service, whichever import came first.
+const readsAgain=(run:Run,kind:string)=>(run.source==='zendesk-pull'||run.source==='agent-file')&&keepsChanged(kind)
+const keptAsImported=(run:Run,kind:string)=>followsPerson(run,kind)||readsAgain(run,kind)||run.source==='zendesk-pull'&&kind==='ticket'
 // So is one that is the same there and was edited here: its tickets and replies still belong to it.
-const carriesOn=(run:Run,kind:string)=>followsPerson(run,kind)||run.source==='zendesk-pull'&&['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
+const carriesOn=(run:Run,kind:string)=>followsPerson(run,kind)||readsAgain(run,kind)
 // The record that holds a ticket's requester: the person, or for staff their inert contact.
 const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,`${STAFF_REQUESTER}/${id}`]:[`contact/${id}`]
 // A usable address only: a person with none, or a malformed one, shares nobody's address.
@@ -99,7 +103,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
     prepared.retained??=new Map();prepared.retained.set(key,sameLegacy)
     prepared.known.add(key);kept.add(key);continue
    }
-   if(claim&&claim!==record.payloadHash&&keptAsImported(run,record.kind,!!earlier)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
+   if(claim&&claim!==record.payloadHash&&keptAsImported(run,record.kind)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),KEPT_AS_IMPORTED]);continue}
    // Intercom signs a new link to the same file in every copy. A conversation that would come in just as it did has not changed.
    if(claim&&claim!==record.payloadHash&&run.vendor==='intercom'&&record.kind==='conversation'&&!prepared.rejections.has(key)&&sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===sha256(canonicalJson(prepared.effects.get(key)??[]))){prepared.known.add(key);kept.add(key);continue}
    // Later files bring what a held conversation says since. One that is not whole is refused for what is wrong with it.
@@ -140,6 +144,9 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
     if(differs&&existing&&(earlier?.claim(record)?.source_hash===record.payloadHash||claim===record.payloadHash&&carriesOn(run,record.kind))){prepared.known.add(key);kept.add(key)}
     else if(differs)prepared.rejections.set(key,'native_target_conflict')
    }
+   // The kit knows what earlier files brought in, not what a pull or an upload on the Move in page did. That import
+   // goes on holding the record, so this file only uses it.
+   if(run.source==='agent-file'&&claim===record.payloadHash&&mapped&&!prepared.rejections.has(key)&&!earlier?.claim(record)){prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),ALREADY_HERE])}
   }
  }
  if(run.vendor==='zendesk'){

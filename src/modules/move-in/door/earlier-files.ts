@@ -1,7 +1,7 @@
 import {canonicalJson,sha256} from '../../import-kit/src/provenance/identity'
 import type {DoorSnapshot} from '../../import-kit/src/door/types'
 import type {Json,SourceRecord} from '../../import-kit/src/types'
-import {keepsChanged} from '../preparation'
+import {KEPT_AS_IMPORTED,keepsChanged} from '../preparation'
 import {sourceRecord} from '../readers/common'
 import {STAFF_REQUESTER} from '../readers/staff-requesters'
 import {MAPPING_VERSION,recordKey,type PreparedMapping,type SourceClaim} from '../types'
@@ -44,7 +44,7 @@ export function earlierFiles(snapshot:DoorSnapshot,jobId:string):EarlierFiles{
     // The person, company or field stays as imported. The kit hears only that it changed, never the new value.
     if(record.kind===STAFF_REQUESTER)return []
     const kind=record.kind+CHANGED
-    prepared.omissions.set(`${kind}/${record.sourceId}`,['source_changed_kept_as_imported'])
+    prepared.omissions.set(`${kind}/${record.sourceId}`,[KEPT_AS_IMPORTED])
     return [{...record,kind,payload:{id:record.sourceId,changed:record.payloadHash}}]
    }
    // The kit never reads refused bytes again. What stood in the way may have come since, so a record that can come

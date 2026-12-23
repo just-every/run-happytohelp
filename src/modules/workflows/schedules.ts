@@ -15,7 +15,7 @@ import {boundedDatabase} from '../../platform/d1-budget'
 import {liveScheduleTicketSql,wakeDueSnoozes} from './schedules-snoozes'
 import {openRerMailHold} from '../integrations/rer-mail-hold'
 import {mailHeld,mailHoldOpen} from '../integrations/mail-holds'
-import {scheduledMailHeld,scheduledMailFailed,scheduledMailUncertain,scheduledMailOutcome} from './schedule-mail'
+import {scheduleHeld,scheduleNotHeld,scheduledMailHeld,scheduledMailFailed,scheduledMailUncertain,scheduledMailOutcome} from './schedule-mail'
 const liveScheduleSql=`EXISTS(SELECT 1 FROM workflow_schedules ws JOIN memberships wm ON wm.project_id=ws.project_id AND wm.user_id=ws.sender_id WHERE ws.id=? AND ws.conversation_id=c.id AND ws.state='sending' AND ws.expected_revision=c.revision AND ws.expected_last_message_id IS c.last_message_id AND ws.expected_assignee IS c.assigned_to AND ws.expected_group_id IS c.group_id AND ${ticketScopeSql('wm.user_id','c','c.group_id',false)} AND wm.role=ws.sender_role AND (SELECT role_key FROM member_roles WHERE project_id=wm.project_id AND user_id=wm.user_id) IS ws.sender_role_key AND (SELECT pr.updated_at FROM member_roles mr JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=wm.project_id AND mr.user_id=wm.user_id) IS ws.sender_role_updated_at AND EXISTS(SELECT 1 FROM memberships owner WHERE owner.project_id=ws.project_id AND owner.user_id=ws.owner_id))`
 // A reply scheduled after the mark is a deliberate answer. One scheduled before it is not sent.
 const askedSince='The requester has since asked not to be written to'
@@ -75,8 +75,8 @@ export async function runWorkflowSchedules(env:Env,now=workflowNow(env),spent?:S
  // A held reply waits only while its message has an open hold; once none is, a stopped
  // resend's schedule settles from its deliveries (schedule-mail.ts).
  await env.DB.batch([
-  env.DB.prepare(`UPDATE workflow_schedules SET updated_at=?,version=version+1,${scheduledMailOutcome} WHERE state='sending' AND attempted_at<=? AND reason=? AND NOT ${mailHoldOpen('workflow_schedules.message_id')}`).bind(now,now-120000,scheduledMailHeld),
-  env.DB.prepare("UPDATE workflow_schedules SET state='uncertain',reason='The worker stopped during a send. Check the transcript and delivery before composing a new reply.',updated_at=?,version=version+1 WHERE state='sending' AND attempted_at<=? AND reason IS NOT ?").bind(now,now-120000,scheduledMailHeld),
+  env.DB.prepare(`UPDATE workflow_schedules SET updated_at=?,version=version+1,${scheduledMailOutcome} WHERE state='sending' AND attempted_at<=? AND ${scheduleHeld} AND NOT ${mailHoldOpen('workflow_schedules.message_id')}`).bind(now,now-120000),
+  env.DB.prepare(`UPDATE workflow_schedules SET state='uncertain',reason='The worker stopped during a send. Check the transcript and delivery before composing a new reply.',updated_at=?,version=version+1 WHERE state='sending' AND attempted_at<=? AND ${scheduleNotHeld}`).bind(now,now-120000),
  ])
  const refresh=new Set<string>()
  let processed=await wakeDueSnoozes(env,now,spent)

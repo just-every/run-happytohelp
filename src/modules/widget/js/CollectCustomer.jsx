@@ -15,9 +15,11 @@ import { tooltip } from '../../tooltip/tooltip';
 
 export default function CollectCustomer({ needsNotifyEmail, away = false, setShowCollector, localContact, contact, sendContact }) {
     const context = useContext(AppContext);
-    const { getCurrentAgent } = useContext(ConnectContext);
+    const { getCurrentAgent, conversationSettings } = useContext(ConnectContext);
     const currentAgent = getCurrentAgent();
     const emailRequired = (context.settings.collect.require_email || needsNotifyEmail) && !contact.email;
+    // With no mail sender the reply only appears in this chat, so the field promises nothing more.
+    const emailPrompt = conversationSettings.mailMode === 'unavailable' ? "Your email" : "Your email, so we can reply";
 
     const [name, setName] = useState(contact.name || localContact.provided_name);
     const [email, setEmail] = useState(contact.email || localContact.provided_email);
@@ -81,7 +83,7 @@ export default function CollectCustomer({ needsNotifyEmail, away = false, setSho
             <div key="collect-email"
                  className={"happytohelp-send-message-row" + (emailIcon ? " happytohelp-has-icon" : "") + (errorEmail && contact.email ? " happytohelp-send-message-row-error" + (shake ? " happytohelp-shake" : "") : "")}>
                 {emailIcon}
-                <input type="email" name="email" aria-label={emailRequired ? "Your email, so we can reply" : context.text.collect.placeholder_email} defaultValue={contact.email || localContact.provided_email}
+                <input type="email" name="email" aria-label={emailRequired ? emailPrompt : context.text.collect.placeholder_email} defaultValue={contact.email || localContact.provided_email}
                        autoComplete="email" onChange={e => setEmail(e.target.value)} onFocus={handleFocus}
                        onBlur={handleSubmit} placeholder={context.text.collect.placeholder_email}/>
             </div>
@@ -89,7 +91,7 @@ export default function CollectCustomer({ needsNotifyEmail, away = false, setSho
         if(needsNotifyEmail) {
             content.push(
                 <div key="collect-notify-email" className="happytohelp-send-message-row happytohelp-collect-notify-email">
-                    { emailRequired ? "Your email, so we can reply" : away ? context.text.away.email_prompt : context.text.prompt.email_prompt.replace("{agent_name}", (currentAgent?.first_name ?? currentAgent?.name) || "someone") }
+                    { emailRequired ? emailPrompt : away ? context.text.away.email_prompt : context.text.prompt.email_prompt.replace("{agent_name}", (currentAgent?.first_name ?? currentAgent?.name) || "someone") }
                 </div>
             );
         }
@@ -98,7 +100,7 @@ export default function CollectCustomer({ needsNotifyEmail, away = false, setSho
     return (
         <form className="happytohelp-collect-customer" onSubmit={handleSubmit}>
             {!needsNotifyEmail && <div className="happytohelp-collect-customer-prompt">
-                { emailRequired ? "Your email, so we can reply" : context.text.prompt.edit_contact }
+                { emailRequired ? emailPrompt : context.text.prompt.edit_contact }
             </div> }
             { !needsNotifyEmail && !emailRequired && <button type="button" className="happytohelp-collect-customer-close" { ...tooltip('Close contact details') } onClick={() => setShowCollector(false)}><FontAwesomeIcon icon={falTimes} aria-hidden="true" /></button> }
             {content}

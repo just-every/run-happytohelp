@@ -37,9 +37,10 @@ export async function receiveMailboxMessage(env:Env,message:MailboxIncoming){
  const author=from||envelope||'unknown@invalid.example'
  const verdict=mailboxAuthentication(env,message.provider,parsed.headers,from,envelope||'')
  const evidence=emailEvidence({envelopeFrom:envelope||'',headerFrom:from,subject:parsed.subject,headers:parsed.headers})
- if(!message.incremental)evidence.mailbox_baseline=true
  // When it was written, so that an answer from before it is not taken for its answer (office-answers.ts).
  const written=Date.parse(parsed.date??'');if(written>0)evidence.written=Math.min(written,Date.now())
+ // Old mail that somebody puts back into the Inbox is as old as what the first sync finds.
+ if(!message.incremental||written>0&&await env.DB.prepare('SELECT 1 FROM mailbox_connections WHERE id=? AND created_at>?').bind(message.mailboxId,written+86400000).first())evidence.mailbox_baseline=true
  const addresses=(entries:any[]|undefined):string[]=>(entries||[]).flatMap(entry=>entry.group?addresses(entry.group):entry.address?[entry.address]:[])
  const rawId=parsed.messageId||`<mailbox.${await hashToken(message.mailboxId+':'+message.providerMessageId)}@happytohelp.invalid>`
  const input:IncomingEmail={messageId:rawId.length>200?await hashToken(rawId):rawId,from:author,to:[message.address,...addresses(parsed.to)],cc:addresses(parsed.cc),replyTo:addresses(parsed.replyTo)[0],text:plainEmail(parsed.text||'',parsed.html||'').trim()||parsed.subject||'(Empty email)',senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!from,fromName:headerFromName(parsed.headers),evidence,attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))}

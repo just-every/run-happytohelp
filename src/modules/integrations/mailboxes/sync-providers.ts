@@ -42,11 +42,13 @@ export async function gmailPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:
   found=await gmailExchanges(headers,(result.messages||[]).reverse(),admit);page=result.nextPageToken
   next=page?{...cursor,page}:{kind:'gmail-history',historyId:cursor.baseline,sent:1}
  }else{
+  // Mail arrives in the Inbox, or is put there later: a filter had archived it, or it was no junk after all.
   // A page token belongs to the question it was given for. Earlier versions asked for the Inbox alone.
   const pageToken=cursor.sent&&cursor.page
-  const params=new URLSearchParams({startHistoryId:cursor.historyId,historyTypes:'messageAdded',maxResults:'100',...(pageToken?{pageToken}:{})})
+  const params=new URLSearchParams({startHistoryId:cursor.historyId,maxResults:'100',...(pageToken?{pageToken}:{})})
+  for(const kind of ['messageAdded','labelAdded'])params.append('historyTypes',kind)
   const result=await providerJson(`${gmail}/history?${params}`,{headers}).catch(error=>{if(error instanceof MailboxProviderError&&error.status===404)throw new BackfillRequired('Gmail history expired');throw error})
-  found=(result.history||[]).flatMap((h:any)=>(h.messagesAdded||[]).flatMap((a:any)=>a.message?.id?gmailPlace(a.message)??[]:[]))
+  found=(result.history||[]).flatMap((h:any)=>[...(h.messagesAdded||[]),...(h.labelsAdded||[]).filter((a:any)=>a.labelIds?.includes('INBOX'))].flatMap((a:any)=>a.message?.id?gmailPlace(a.message)??[]:[]))
   page=result.nextPageToken
   if(typeof result.historyId!=='string')throw new Error('Gmail omitted history cursor')
   next=page?{...cursor,page,sent:1}:{kind:'gmail-history',historyId:result.historyId,sent:1}

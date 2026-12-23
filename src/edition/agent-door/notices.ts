@@ -6,18 +6,18 @@ import {inspectNotices,noticeLimits} from '../../modules/integrations/triggers/i
 import {changeNoticeControl,type NoticeFamily} from '../../modules/integrations/triggers/control'
 import {actorFor} from './read'
 import {aiRepliesSchema,readAiReplies} from './ai-replies'
-import {stillSent,stillSentSchema} from './still-sent'
+import {automaticMessages,automaticMessagesSchema} from './automatic-messages'
 import {targetId} from './input'
 
 export const noticeClauses=['NOTIFY-001','ACCESS-001']
 const flag={type:'boolean'}
 export const noticeReport={
  type:'object',additionalProperties:false,
- required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits','ai_replies','chat'],
+ required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits','ai_replies','automatic_messages','chat'],
  properties:{
   chat:{type:'object',additionalProperties:false,required:['covered','away_reply','chat_rating'],description:'The away message and the rating request in chat, under the same hold as events.',
    properties:{covered:{...flag,description:'False when the hold in force was placed before it could cover these two.'},...Object.fromEntries(['away_reply','chat_rating'].map(id=>[id,{type:'object',additionalProperties:false,required:['configured','effective'],properties:{configured:flag,effective:flag}}]))}},
-  goes_out_by_itself:stillSentSchema,ai_replies:aiRepliesSchema,project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
+  automatic_messages:automaticMessagesSchema,ai_replies:aiRepliesSchema,project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
   owned:flag,can_restore:{...flag,description:'This caller holds the matching restore scope and hold. Policy must still allow execution.'},
   workflow:{type:'object'},survey:{type:'object'},mail:{type:'object'},activity:{type:'object'},limits:{type:'array',items:{type:'string'}},
   events:{type:'array',items:{type:'object',additionalProperties:false,required:['event','stored','effective','claims','summary'],
@@ -40,8 +40,8 @@ export async function readNotices(env:Env,ctx:ToolContext){
   const state=family==='automatic'?notices:notices[family]
   state.can_restore=state.owned&&ctx.scopes.includes(toolName(family,'restore'))
  }
- const [ai_replies,goes_out_by_itself]=await Promise.all([readAiReplies(env,actor.projectId),stillSent(env,actor.projectId)])
- return {notices:{...notices,ai_replies,goes_out_by_itself}}
+ const [ai_replies,automatic_messages]=await Promise.all([readAiReplies(env,actor.projectId),automaticMessages(env,actor.projectId)])
+ return {notices:{...notices,ai_replies,automatic_messages}}
 }
 
 const toolName=(family:NoticeFamily,action:string)=>'happytohelp.notices.'+(family==='automatic'?'':family+'.')+action

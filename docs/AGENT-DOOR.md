@@ -1997,13 +1997,22 @@ Notifications**; see [Messages that go out by themselves](SETUP-WORKFLOW.md#mess
 An agent can ask to turn the away message on with
 [`happytohelp.away_message.set`](#set-the-away-message).
 
-`goes_out_by_itself` in `happytohelp.notices.read` and `happytohelp.ai_replies.read`
-names **every** message that customers still get without a person or an agent sending
-it, and in `turn_off` what stops it: the away message, the received and solved emails,
-the rating request, the survey, workflow emails, AI answers and offers of help. A
-message you hold is not listed. An empty list means none goes. A rule to ask before
-customer messages holds what agents send. It does not hold these, so read the list
-whenever an owner says that every message waits for his yes.
+`automatic_messages` in `happytohelp.notices.read` and `happytohelp.ai_replies.read`
+lists **every** message HappyToHelp can send a customer without a person or an agent
+sending it: the away message, the received and solved emails, the rating request, the
+survey, workflow emails, AI answers and offers of help. `on` says whether it goes to
+customers now, `held` whether a hold stops it, and `turn_off` what stops it. None goes
+when every `on` is false. A rule to ask before customer messages holds what agents
+send. It does not hold these, so read the list whenever an owner says that every
+message waits for his yes. What a customer asks for there and then, such as a sign-in
+link or the answer to HELP by SMS, is not in it.
+
+To turn some off for good, call `happytohelp.automatic_messages.off` with `project_id`,
+`messages`, for example `["chat_rating"]`, and a fresh `idempotency_key`. It takes the
+away message, both emails, the rating request and the survey, and leaves the AI mode
+and every hold as they are. The answer is the list as it then stands. It needs its own
+name as a scope, `settings.manage` and the owner or admin role, and is `standard`, as it
+only makes the business quieter. A person turns one on again in Settings.
 
 Use the same procedure separately for each family. Each write takes the
 top-level `project_id`, the indicated value as `revision` and its own fresh
@@ -2086,11 +2095,11 @@ quiet AI at once and asks before AI may write again.
    the audit, and AI work the new mode refuses is cancelled.
 3. A mode that is set already is refused with `already_set`, and an old `revision`
    with `revision_conflict`. Read again in both cases.
-4. Draft and off stop AI only. Show the owner `goes_out_by_itself` and ask which of
-   those messages to keep. Name the others in `turn_off`, for example
+4. Draft and off stop AI only. Show the owner what is on in `automatic_messages` and ask
+   which of those messages to keep. Name the others in `turn_off`, for example
    `["away_reply","request_received","ticket_solved"]`, on the draft or off call. They
    go off in the same step, for good, as their switches in Settings do. A hold ends
-   with its restore; this does not. The answer lists what is left. With `turn_off` the
+   with its restore; this does not. The answer shows what is still on. With `turn_off` the
    call also works when the mode is set already. What you do not name stays on, and
    the owner still sees it on his AI page.
 
@@ -2121,10 +2130,11 @@ rule ends, auto comes back and new messages are answered again. Older ones are n
 An installation that is updated or linked while such a rule already stands follows it
 within a minute. Receipts, solved notices, surveys and workflow notices are not the
 assistant: their holds are above. Where the standing rule asks before customer messages,
-the update also turns off the away message and the rating request in chat, once, except
-one that the owner had turned on himself. **Notifications** says so. A rule that
-arrives after the update turns neither off: the owner is asked, and until he answers, a
-visitor who writes while the team is away still gets the workspace's away message.
+the update also turns off, once, the away message, `request_received`, `ticket_solved`,
+the rating request in chat and the survey, except one that the owner had turned on with
+its switch. A rule set under **Agents** without a Business does the same. **Notifications**
+says so. A rule that arrives after the update turns none off: the owner is asked, and
+until he answers they still go out. Workflow emails stay as published in both cases.
 
 ## Find held mail and release it into a ticket
 

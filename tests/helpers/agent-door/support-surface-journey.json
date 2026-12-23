@@ -384,6 +384,27 @@
       ]
     },
     {
+      "id": "automatic-messages-off",
+      "tool": "happytohelp.automatic_messages.off",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "messages": [
+          "chat_rating"
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "away-message-off",
       "tool": "happytohelp.away_message.set",
       "args": {

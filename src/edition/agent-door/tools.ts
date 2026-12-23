@@ -59,6 +59,7 @@ import {unschedule} from './unschedule'
 import {takeOutTools} from './take-out'
 import {aiReplyTools} from './ai-replies'
 import {awayMessageTools} from './away-message'
+import {automaticMessagesOff} from './automatic-messages-off'
 import {heldMailSchema,heldMailTools} from './held-mail'
 import {ownerAnswersSchema} from './owner-waiting'
 import {olderWaitingSchema} from './older-waiting'
@@ -128,7 +129,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer and what to do next. A reply scheduled with send_at shows under ticket.scheduled_replies, and so does what became of it. ticket.draft_waiting says that an unsent draft is saved, which your reply would delete. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
-  read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing, claims, the AI reply mode, which no hold covers, and every message that still goes to customers by itself with what stops it',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),
+  read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing, claims, the AI reply mode, which no hold covers, and every message HappyToHelp can send a customer by itself, on or off, with what stops it',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),
   ...(['automatic','workflow','survey'] as const).flatMap(family=>[noticeWrite(env,'hold',family),noticeWrite(env,'restore',family)]),
   read('settings.read','Read nonsecret native workspace Settings',['IDENTITY-001'],schema({project_id:{...string,description:'Optional. The linked workspace, as project_id on a ticket from happytohelp.conversations.read. Any other is not_found.'}},[]),(a,c)=>projectSettings(env,c,a.project_id)),
   read('drafts.read','Read your native reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:conversationId}),(a,c)=>ownDraft(env,c,a.id)),
@@ -259,5 +260,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.unschedule','Take back a reply you scheduled',['CONVERSATION-001'],schema({id:conversationId,scheduled_id:{...string,description:'id of your waiting reply, from ticket.scheduled_replies in happytohelp.conversations.read or from the scheduled result.'}}),'conversations.reply',(a,ctx,actor,authority)=>unschedule(env,ctx,actor,a,authority),' Only a reply you scheduled with send_at that still waits. Nothing is sent and the customer is not told.','happytohelp.conversations.reply'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:conversationId,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...awayMessageTools(env),...heldMailTools(env),...takeOutTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].map(toolWithTimes).sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...awayMessageTools(env),automaticMessagesOff(env),...heldMailTools(env),...takeOutTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].map(toolWithTimes).sort((a,b)=>a.name.localeCompare(b.name))
 }

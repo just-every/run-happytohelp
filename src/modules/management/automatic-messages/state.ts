@@ -42,16 +42,16 @@ export async function readAutomaticMessages(env:Env,projectId:string,rule:string
  const byRule=settings.automatic_messages?.business_rule,stillOff=automaticMessageIds.filter(id=>byRule?.off.includes(id)&&!state[id].on)
  const workflow=workflows.results.some(row=>customerNoticeKind(row.kind as never))&&settings.workflow_notices?.held!==true
  return {started_off:settings.automatic_messages?.start==='off',held,messages,
-  // What an update turned off because the Business already asked before customer messages, and nobody turned on again since.
+  // What an update turned off because the company already asked before customer messages, and nobody turned on again since.
   turned_off_by_rule:stillOff.length?{at:byRule.at as number,messages:stillOff}:null,
   // Those without a switch of their own here: AI answers and offers of help, and emails a workflow sends the customer.
   others:{ai_replies:replyMode(settings)==='auto',proactive_help:proactiveHelpOn(settings),workflow_emails:workflow},
-  survey_held:settings.survey_notices?.held===true,
+  survey_held:settings.survey_notices?.held===true,workflow_held:settings.workflow_notices?.held===true,
   asks_first:choice!==null,answered:choice===null||settings.automatic_messages?.answered===choice}
 }
 
 /** Turns these messages off for good, as their switches do, inside the settings write the guard belongs to.
- * No `actorId`: the Business's rule did it, and no person. */
+ * No `actorId`: the company's rule did it, and no person. */
 export function turnedOff(env:Env,input:{projectId:string;actorId:string|null;source:AuditSource},ids:readonly AutomaticMessage[]){
  const now=Date.now()
  return {

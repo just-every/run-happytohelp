@@ -11,7 +11,7 @@ import {targetId} from './input'
 import {withSupportReadEffects} from './read-effects'
 import {committedReceipt,writeAuthority} from './write-guard'
 import type {AutomaticMessage} from '../../modules/management/automatic-messages/state'
-import {stillSent,stillSentSchema,turnOffInput} from './still-sent'
+import {automaticMessages,automaticMessagesSchema,turnOffInput} from './automatic-messages'
 
 const clauses=['AI-001','ACCESS-001'],readName='happytohelp.ai_replies.read'
 const means:Record<AiReplyMode,string>={
@@ -51,13 +51,13 @@ function readTool(env:Env):ToolDefinition{
  const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
  const read=async(ctx:ToolContext)=>{
   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
-  const {projectId}=await actorFor(env,ctx),[ai_replies,goes_out_by_itself]=await Promise.all([readAiReplies(env,projectId),stillSent(env,projectId)])
-  return {ai_replies,goes_out_by_itself}
+  const {projectId}=await actorFor(env,ctx),[ai_replies,automatic_messages]=await Promise.all([readAiReplies(env,projectId),automaticMessages(env,projectId)])
+  return {ai_replies,automatic_messages}
  }
  return withSupportReadEffects(env,{name:readName,scope:readName,title:'Read whether AI answers customers by itself',
-  description:'Says the mode in force (auto, draft or off), since when, why, and what it means for customers, and names every message that still goes to customers by itself. Read it before customer mail is pointed at HappyToHelp: a new workspace starts in auto, and the notice holds do not stop AI.',
+  description:'Says the mode in force (auto, draft or off), since when, why, and what it means for customers, and lists every message HappyToHelp can send a customer by itself, on or off. Read it before customer mail is pointed at HappyToHelp: a new workspace starts in auto, and the notice holds do not stop AI.',
   readOnly:true,classes:['standard'],clauses,inputSchema:{type:'object',properties:{},required:[],additionalProperties:false},
-  outputSchema:{type:'object',properties:{ai_replies:aiRepliesSchema,goes_out_by_itself:stillSentSchema},required:['ai_replies','goes_out_by_itself'],additionalProperties:false},
+  outputSchema:{type:'object',properties:{ai_replies:aiRepliesSchema,automatic_messages:automaticMessagesSchema},required:['ai_replies','automatic_messages'],additionalProperties:false},
   async classify(args,ctx){prepared.set(args,{person:ctx.person.id,record:await read(ctx)});return [{class:'standard',facts:{measure:1}}]},
   async run(args,ctx){
    const saved=prepared.get(args),current=await read(ctx)
@@ -80,8 +80,8 @@ function modeTool(env:Env,mode:AiReplyMode):ToolDefinition{
   return actor
  }
  const answer=async(projectId:string,receipt:{since:string},operation:string)=>{
-  const [now,goes_out_by_itself]=await Promise.all([readAiReplies(env,projectId),stillSent(env,projectId)]),since=receipt.since?Number(receipt.since):null
-  return {project_id:projectId,mode,since,revision:`${mode}:${since??0}`,assistant_ready:now.assistant_ready,meaning:effects,goes_out_by_itself,operation}
+  const [now,automatic_messages]=await Promise.all([readAiReplies(env,projectId),automaticMessages(env,projectId)]),since=receipt.since?Number(receipt.since):null
+  return {project_id:projectId,mode,since,revision:`${mode}:${since??0}`,assistant_ready:now.assistant_ready,meaning:effects,automatic_messages,operation}
  }
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:{sql:string;values:(string|number|null)[]})=>{
   const actor=await current(args,ctx),authority=await writeAuthority(env,actor,ctx,name,'settings.manage',fence),{sql,params,operationId}=authority[nativeAgentAuthority]
@@ -99,10 +99,10 @@ function modeTool(env:Env,mode:AiReplyMode):ToolDefinition{
   return {result:await answer(actor.projectId,{since:String(saved.ai_reply_mode_since??'')},operationId),resources:[{uri,name:'Native operation'}]}
  }
  return {name,scope:name,title:titles[mode],
-  description:`${effects.join(' ')} Use project_id and revision from ${readName}. The same change as Settings → AI, by the owner or an admin.${louder?'':' It stops AI only. The away message, the received and solved emails, the rating request and the survey go on unless turn_off names them; goes_out_by_itself says what is left.'}`,
+  description:`${effects.join(' ')} Use project_id and revision from ${readName}. The same change as Settings → AI, by the owner or an admin.${louder?'':' It stops AI only. The away message, the received and solved emails, the rating request and the survey go on unless turn_off names them; automatic_messages says what is on.'}`,
   readOnly:false,classes:[louder?'external':'standard'],clauses,
   inputSchema:{type:'object',properties:{project_id:targetId,revision:targetId,...(louder?{}:{turn_off:turnOffInput})},required:['project_id','revision'],additionalProperties:false},
-  outputSchema:{...aiRepliesSchema,properties:{...aiRepliesSchema.properties,mode:{const:mode},goes_out_by_itself:stillSentSchema,operation:targetId},required:[...aiRepliesSchema.required,'operation']},
+  outputSchema:{...aiRepliesSchema,properties:{...aiRepliesSchema.properties,mode:{const:mode},automatic_messages:automaticMessagesSchema,operation:targetId},required:[...aiRepliesSchema.required,'operation']},
   async classify(args,ctx){await manager(env,ctx,args.project_id);return [louder?{class:'external',facts:{measure:1,counterparty:'public'}}:{class:'standard',facts:{measure:1}}]},
   async summary(args,ctx){const actor=await current(args,ctx);return {target:{id:actor.projectId,name:'AI replies to customers'},items:[titles[mode],...effects,...(chosen(args).length?['Turn off for good: '+chosen(args).join(', ')]:[])]}},
   run:execute,

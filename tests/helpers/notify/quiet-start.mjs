@@ -116,13 +116,19 @@ export async function quietStartJourney(){
   await d.turn('away_reply',true)
 
   const quiet='happytohelp.ai_replies.draft',read='happytohelp.ai_replies.read',{call,done,inspect}=await door(h,[read,quiet,'happytohelp.notices.read'])
-  const still=async()=>(await done(read)).goes_out_by_itself.map(row=>row.message)
+  const on=rows=>rows.filter(row=>row.on).map(row=>row.message),still=async()=>on((await done(read)).automatic_messages)
+  assert.deepEqual((await done(read)).automatic_messages.map(row=>row.message),['away_reply','request_received','ticket_solved','chat_rating','survey','workflow_emails','ai_replies','proactive_help'],'one reading shows each, on or off')
   assert.deepEqual(await still(),['away_reply','ticket_solved','ai_replies'])
+  // The rating request goes off there without a change of the AI mode.
+  const off='happytohelp.automatic_messages.off',switcher=await door(h,[off])
+  await d.turn('chat_rating',true);assert.deepEqual(await still(),['away_reply','ticket_solved','chat_rating','ai_replies'])
+  assert.deepEqual(on((await switcher.done(off,{project_id,messages:['chat_rating'],idempotency_key:randomUUID()})).automatic_messages),['away_reply','ticket_solved','ai_replies'])
+  assert.equal(await (await d.solved()).resolved(),false)
   const args=async more=>({project_id,revision:(await done(read)).ai_replies.revision,idempotency_key:randomUUID(),...more})
   const partly=await args({turn_off:['ticket_solved']}),drafted=await done(quiet,partly)
-  assert.deepEqual([drafted.mode,drafted.goes_out_by_itself.map(row=>row.message)],['draft',['away_reply']],'the agent is told what is left')
-  assert.match(drafted.goes_out_by_itself[0].turn_off,/away_message\.set/)
-  assert.deepEqual((await inspect()).goes_out_by_itself,drafted.goes_out_by_itself)
+  assert.deepEqual([drafted.mode,on(drafted.automatic_messages)],['draft',['away_reply']],'the agent is told what is left')
+  assert.match(drafted.automatic_messages[0].turn_off,/automatic_messages\.off/)
+  assert.deepEqual((await inspect()).automatic_messages,drafted.automatic_messages)
   assert.equal(await asked(),true,'the owner still sees what his agent left on')
   assert.equal((await call(quiet,await args({turn_off:['welcome']}))).data.result?.isError??true,true)
   await done(quiet,await args({turn_off:['away_reply']}))
@@ -134,15 +140,18 @@ export async function quietStartJourney(){
   assert.deepEqual([await asked(),(await d.on()).request_received],[true,true])
   await answer([]);assert.deepEqual([await asked(),(await d.on()).request_received],[false,true],'kept on purpose')
 
-  // The store as v0.4.123 left it under that rule. Its owner had chosen, so an update turns the two in chat off, once,
-  // and says so. What he turns on again stays on.
+  // The store as v0.4.123 left it under that rule, where only 'Request received' was turned on by its owner. He had
+  // chosen, so an update gives it the quiet of a new one, once, and says so. What he turns on again stays on.
   const settings=change=>h.app.db.prepare(`UPDATE project_settings SET settings_json=${change} WHERE project_id=?`).bind(project_id).run()
   await settings("json_remove(settings_json,'$.automatic_messages.business_rule','$.away_reply_enabled','$.csat_widget_enabled')")
+  await h.app.db.prepare("DELETE FROM notification_triggers WHERE project_id=? AND event='ticket_solved'").bind(project_id).run()
+  await h.app.db.prepare('INSERT INTO csat_settings(project_id,enabled,scale,delay_minutes,expires_days,locale,enabled_at,updated_at) VALUES(?,1,\'thumbs\',0,14,\'en\',1,1) ON CONFLICT(project_id) DO UPDATE SET enabled=1').bind(project_id).run()
+  assert.deepEqual(await d.on(),{...all(true),survey:true})
   await h.app.tick()
-  assert.deepEqual([await d.on(),(await d.read()).turned_off_by_rule.messages],[{...all(false),request_received:true,survey:false},['away_reply','chat_rating']])
-  assert.deepEqual(await d.chat(),[])
+  assert.deepEqual([await d.on(),(await d.read()).turned_off_by_rule.messages],[{...all(false),request_received:true,survey:false},['away_reply','ticket_solved','chat_rating','survey']])
+  assert.deepEqual(await d.chat(),[]);assert.deepEqual(await d.mail(),{received:1,solved:0})
   await d.turn('away_reply',true);await d.turn('chat_rating',true);await h.app.tick();await h.advanceRevision(askFirst());await h.app.tick()
-  assert.deepEqual([await d.on(),(await d.read()).turned_off_by_rule],[{...all(true),ticket_solved:false,survey:false},null])
+  assert.deepEqual([await d.on(),(await d.read()).turned_off_by_rule.messages],[{...all(true),ticket_solved:false,survey:false},['ticket_solved','survey']])
   assert.equal((await d.chat()).length,1)
   // Turned on under the rule before the update: that is his word too.
   await settings("json_remove(settings_json,'$.automatic_messages.business_rule')");await h.app.tick()
@@ -151,7 +160,7 @@ export async function quietStartJourney(){
   // His agent holds all four at once and reads which ones. A hold from before covers the two emails only, as it did.
   const hold='happytohelp.notices.hold',restore='happytohelp.notices.restore',holder=await door(h,[hold,restore,'happytohelp.notices.read'])
   const change=async tool=>holder.done(tool,{project_id,revision:(await holder.inspect()).revision,idempotency_key:randomUUID()})
-  const seen=async()=>{const {chat,goes_out_by_itself}=await holder.inspect();return [chat.covered,chat.away_reply.effective,chat.chat_rating.effective,goes_out_by_itself.map(row=>row.message)]}
+  const seen=async()=>{const {chat,automatic_messages}=await holder.inspect();return [chat.covered,chat.away_reply.effective,chat.chat_rating.effective,on(automatic_messages)]}
   const asksRating=async()=>{const {resolved}=await d.solved();return resolved()}
   assert.deepEqual(await seen(),[true,true,true,['away_reply','request_received','chat_rating']])
   const open=await d.solved();assert.equal(await open.resolved(),true)
@@ -171,5 +180,16 @@ export async function quietStartJourney(){
   const {messages}=(await app.ok(`/api/management/projects/${owner.projectId}/automatic-messages`,{token:owner.token})).data
   assert.ok(messages.every(message=>!message.on))
   assert.equal((await app.first('SELECT json_extract(settings_json,\'$.ai_reply_mode\') mode FROM project_settings WHERE project_id=?',owner.projectId)).mode,'draft','nor does the assistant answer once it has a key')
+  // One that was at work under its owner's own rule before the update gets the same quiet. A rule set after it only asks.
+  const call=(path,options={})=>app.ok(path,{token:owner.token,...options}),state=async()=>(await call(`/api/management/projects/${owner.projectId}/automatic-messages`)).data
+  const on=async()=>(await state()).messages.filter(message=>message.on).map(message=>message.id)
+  const earlier=()=>app.db.batch([app.db.prepare('UPDATE projects SET created_at=0'),app.db.prepare('DELETE FROM notification_triggers'),app.db.prepare("UPDATE project_settings SET settings_json='{}'")])
+  await earlier();await app.db.prepare('INSERT INTO agent_door_state(id,local_document,local_revision) VALUES(1,?,1) ON CONFLICT(id) DO UPDATE SET local_document=excluded.local_document').bind(JSON.stringify(askFirst())).run()
+  await app.tick();assert.deepEqual([await on(),(await state()).turned_off_by_rule.messages],[[],Object.keys(all(false))])
+  await earlier();await app.db.prepare('UPDATE agent_door_state SET local_document=?').bind(JSON.stringify(autonomousPolicy())).run();await app.tick()
+  const person={headers:{Origin:origin,Cookie:'h2h_session='+owner.token}},{revision}=await app.ok('/agents/api/policy',person)
+  await app.ok('/agents/api/policy',{...person,method:'PUT',body:{revision,document:askFirst()}});await app.tick()
+  const {asks_first,answered,turned_off_by_rule}=await state()
+  assert.deepEqual([await on(),asks_first,answered,turned_off_by_rule],[Object.keys(all(true)),true,false,null])
  }finally{await app.close()}
 }

@@ -69,8 +69,7 @@ reads that from the company's Business when it is connected, or from the rule se
 under **Agents** without one. An installing agent that knows the rule sooner gives
 `"AUTOMATIC_MESSAGES": "off"` in the [setup answers](INSTALLER.md#private-setup-answers).
 This decides only how a workspace starts, within its first 30 days: a message
-somebody already turned on or off stays that way, and an earlier installation
-keeps its settings.
+somebody already turned on or off stays that way.
 
 When you choose to be asked first later, nothing goes off by itself. That is so when
 you set **AI replies** to **Draft for my team**, and when your company's rule comes to a
@@ -80,12 +79,15 @@ ones to keep first. The question stays until you answer it, and comes back only 
 such a choice is made again. Emails that a workflow you published sends are named
 there too. You change those in the workflow.
 
-One case is settled by the update itself. Where a connected Business already asks before
-messages to customers when HappyToHelp is updated, its owner has chosen. The away message
-and the rating request in chat then go off once, as the AI assistant went to draft.
-**Notifications** says which ones, when and why. Turn either on again with its switch: it
-stays on, and no later update turns it off. One that the owner had turned on himself
-before stays on too, and so does everything in a workspace without the rule.
+A company that already asks before messages to customers when HappyToHelp is updated has
+chosen before. It gets the same quiet as a new one, whether the rule comes from its
+Business or was set under **Agents**. Within a minute the away message, the "Request
+received" and "Request solved" emails, the rating request in chat and the survey go off,
+once. **Notifications** says which ones, when and why. The words you wrote for an email
+are kept. Turn each one on again with its switch: it stays on, and no later update turns
+it off. One that the owner had turned on with its switch before stays on too, and so does
+everything in a workspace without the rule. Setting **AI replies** to **Draft for my
+team** is no such rule: after an update you are asked about it as above.
 
 ## After setup
 

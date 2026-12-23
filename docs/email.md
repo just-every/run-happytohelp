@@ -89,7 +89,8 @@ an active hold with a second one. A native owner can explicitly release the
 displayed hold, including after a sponsoring manager loses access.
 
 Each event starts **on** without a saved default. A new installation whose
-company asks before messages to customers starts with both saved as off. One
+company asks before messages to customers starts with both saved as off, and so
+does [one whose company already asked before an update](SETUP-WORKFLOW.md#messages-that-go-out-by-themselves). One
 switch each under **Automatic messages to customers**, on the same page, turns
 an event on or off for every channel. A matching channel and brand
 wins, then channel alone, then brand alone, then the saved all-channel,

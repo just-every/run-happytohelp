@@ -88,6 +88,50 @@
               "type": "string"
             }
           },
+          "automatic_messages": {
+            "type": "array",
+            "description": "Every message HappyToHelp can send a customer by itself, on or off. A rule to ask before customer messages holds what agents send, not these. What a customer asks for there and then, such as a sign-in link or the answer to HELP by SMS, is not listed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "message",
+                "on",
+                "held",
+                "what",
+                "turn_off"
+              ],
+              "properties": {
+                "message": {
+                  "enum": [
+                    "away_reply",
+                    "request_received",
+                    "ticket_solved",
+                    "chat_rating",
+                    "survey",
+                    "workflow_emails",
+                    "ai_replies",
+                    "proactive_help"
+                  ]
+                },
+                "on": {
+                  "type": "boolean",
+                  "description": "Whether it goes to customers now."
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether a notice hold stops it for now. A hold on the survey stops its emails only."
+                },
+                "what": {
+                  "type": "string"
+                },
+                "turn_off": {
+                  "type": "string",
+                  "description": "What stops it at this door. A person can also do it in Settings."
+                }
+              }
+            }
+          },
           "operation": {
             "type": "string",
             "minLength": 1,
@@ -119,6 +163,21 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "turn_off": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "away_reply",
+                "request_received",
+                "ticket_solved",
+                "chat_rating",
+                "survey"
+              ]
+            },
+            "description": "Messages from automatic_messages to turn off for good. Ask the owner which to keep. What you leave out stays as it is."
           }
         },
         "required": [
@@ -181,6 +240,50 @@
               "type": "string"
             }
           },
+          "automatic_messages": {
+            "type": "array",
+            "description": "Every message HappyToHelp can send a customer by itself, on or off. A rule to ask before customer messages holds what agents send, not these. What a customer asks for there and then, such as a sign-in link or the answer to HELP by SMS, is not listed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "message",
+                "on",
+                "held",
+                "what",
+                "turn_off"
+              ],
+              "properties": {
+                "message": {
+                  "enum": [
+                    "away_reply",
+                    "request_received",
+                    "ticket_solved",
+                    "chat_rating",
+                    "survey",
+                    "workflow_emails",
+                    "ai_replies",
+                    "proactive_help"
+                  ]
+                },
+                "on": {
+                  "type": "boolean",
+                  "description": "Whether it goes to customers now."
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether a notice hold stops it for now. A hold on the survey stops its emails only."
+                },
+                "what": {
+                  "type": "string"
+                },
+                "turn_off": {
+                  "type": "string",
+                  "description": "What stops it at this door. A person can also do it in Settings."
+                }
+              }
+            }
+          },
           "operation": {
             "type": "string",
             "minLength": 1,
@@ -212,6 +315,21 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "turn_off": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "away_reply",
+                "request_received",
+                "ticket_solved",
+                "chat_rating",
+                "survey"
+              ]
+            },
+            "description": "Messages from automatic_messages to turn off for good. Ask the owner which to keep. What you leave out stays as it is."
           }
         },
         "required": [
@@ -272,6 +390,50 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "automatic_messages": {
+            "type": "array",
+            "description": "Every message HappyToHelp can send a customer by itself, on or off. A rule to ask before customer messages holds what agents send, not these. What a customer asks for there and then, such as a sign-in link or the answer to HELP by SMS, is not listed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "message",
+                "on",
+                "held",
+                "what",
+                "turn_off"
+              ],
+              "properties": {
+                "message": {
+                  "enum": [
+                    "away_reply",
+                    "request_received",
+                    "ticket_solved",
+                    "chat_rating",
+                    "survey",
+                    "workflow_emails",
+                    "ai_replies",
+                    "proactive_help"
+                  ]
+                },
+                "on": {
+                  "type": "boolean",
+                  "description": "Whether it goes to customers now."
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether a notice hold stops it for now. A hold on the survey stops its emails only."
+                },
+                "what": {
+                  "type": "string"
+                },
+                "turn_off": {
+                  "type": "string",
+                  "description": "What stops it at this door. A person can also do it in Settings."
+                }
+              }
             }
           },
           "operation": {
@@ -360,10 +522,55 @@
                 }
               }
             }
+          },
+          "automatic_messages": {
+            "type": "array",
+            "description": "Every message HappyToHelp can send a customer by itself, on or off. A rule to ask before customer messages holds what agents send, not these. What a customer asks for there and then, such as a sign-in link or the answer to HELP by SMS, is not listed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "message",
+                "on",
+                "held",
+                "what",
+                "turn_off"
+              ],
+              "properties": {
+                "message": {
+                  "enum": [
+                    "away_reply",
+                    "request_received",
+                    "ticket_solved",
+                    "chat_rating",
+                    "survey",
+                    "workflow_emails",
+                    "ai_replies",
+                    "proactive_help"
+                  ]
+                },
+                "on": {
+                  "type": "boolean",
+                  "description": "Whether it goes to customers now."
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether a notice hold stops it for now. A hold on the survey stops its emails only."
+                },
+                "what": {
+                  "type": "string"
+                },
+                "turn_off": {
+                  "type": "string",
+                  "description": "What stops it at this door. A person can also do it in Settings."
+                }
+              }
+            }
           }
         },
         "required": [
-          "ai_replies"
+          "ai_replies",
+          "automatic_messages"
         ],
         "additionalProperties": false
       }
@@ -721,6 +928,114 @@
         },
         "required": [
           "article",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.automatic_messages.off",
+      "scope": "happytohelp.automatic_messages.off",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "NOTIFY-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "messages": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "away_reply",
+                "request_received",
+                "ticket_solved",
+                "chat_rating",
+                "survey"
+              ]
+            },
+            "description": "Messages from automatic_messages to turn off for good. Ask the owner which to keep. What you leave out stays as it is.",
+            "minItems": 1
+          }
+        },
+        "required": [
+          "project_id",
+          "messages"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "automatic_messages": {
+            "type": "array",
+            "description": "Every message HappyToHelp can send a customer by itself, on or off. A rule to ask before customer messages holds what agents send, not these. What a customer asks for there and then, such as a sign-in link or the answer to HELP by SMS, is not listed.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "message",
+                "on",
+                "held",
+                "what",
+                "turn_off"
+              ],
+              "properties": {
+                "message": {
+                  "enum": [
+                    "away_reply",
+                    "request_received",
+                    "ticket_solved",
+                    "chat_rating",
+                    "survey",
+                    "workflow_emails",
+                    "ai_replies",
+                    "proactive_help"
+                  ]
+                },
+                "on": {
+                  "type": "boolean",
+                  "description": "Whether it goes to customers now."
+                },
+                "held": {
+                  "type": "boolean",
+                  "description": "Whether a notice hold stops it for now. A hold on the survey stops its emails only."
+                },
+                "what": {
+                  "type": "string"
+                },
+                "turn_off": {
+                  "type": "string",
+                  "description": "What stops it at this door. A person can also do it in Settings."
+                }
+              }
+            }
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "automatic_messages",
           "operation"
         ],
         "additionalProperties": false
@@ -5367,9 +5682,103 @@
               "workflow",
               "survey",
               "limits",
-              "ai_replies"
+              "ai_replies",
+              "automatic_messages",
+              "chat"
             ],
             "properties": {
+              "chat": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "covered",
+                  "away_reply",
+                  "chat_rating"
+                ],
+                "description": "The away message and the rating request in chat, under the same hold as events.",
+                "properties": {
+                  "covered": {
+                    "type": "boolean",
+                    "description": "False when the hold in force was placed before it could cover these two."
+                  },
+                  "away_reply": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "configured",
+                      "effective"
+                    ],
+                    "properties": {
+                      "configured": {
+                        "type": "boolean"
+                      },
+                      "effective": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "chat_rating": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "configured",
+                      "effective"
+                    ],
+                    "properties": {
+                      "configured": {
+                        "type": "boolean"
+                      },
+                      "effective": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              },
+              "automatic_messages": {
+                "type": "array",
+                "description": "Every message HappyToHelp can send a customer by itself, on or off. A rule to ask before customer messages holds what agents send, not these. What a customer asks for there and then, such as a sign-in link or the answer to HELP by SMS, is not listed.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "message",
+                    "on",
+                    "held",
+                    "what",
+                    "turn_off"
+                  ],
+                  "properties": {
+                    "message": {
+                      "enum": [
+                        "away_reply",
+                        "request_received",
+                        "ticket_solved",
+                        "chat_rating",
+                        "survey",
+                        "workflow_emails",
+                        "ai_replies",
+                        "proactive_help"
+                      ]
+                    },
+                    "on": {
+                      "type": "boolean",
+                      "description": "Whether it goes to customers now."
+                    },
+                    "held": {
+                      "type": "boolean",
+                      "description": "Whether a notice hold stops it for now. A hold on the survey stops its emails only."
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "turn_off": {
+                      "type": "string",
+                      "description": "What stops it at this door. A person can also do it in Settings."
+                    }
+                  }
+                }
+              },
               "ai_replies": {
                 "type": "object",
                 "additionalProperties": false,
@@ -8463,6 +8872,27 @@
       "id": "ai-replies-read",
       "tool": "happytohelp.ai_replies.read",
       "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "automatic-messages-off",
+      "tool": "happytohelp.automatic_messages.off",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "messages": [
+          "chat_rating"
+        ]
+      },
       "expect": [
         {
           "class": "standard",

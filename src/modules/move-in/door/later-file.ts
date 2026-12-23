@@ -73,7 +73,8 @@ export async function planLaterFile(request:DoorRequest,uploadId:string){
   })
   for(const [key,old] of prior)if(!seen.has(key)){
    differences.gone.push(key)
-   records.push({...old,explanation:'Absent from source snapshot; retained in the seed. No deletion proposed.'})
+   // Why nothing of it came in stays known, for the file that names it again.
+   records.push({...old,explanation:!old.targets.length&&old.explanation||'Absent from source snapshot; retained in the seed. No deletion proposed.'})
   }
   const snapshot:DoorSnapshot={id,namespace:access.namespace,bundleSha256:upload.bundle_sha256,kitNamespace,previous:previous.id,records,sourceCount:seen.size,plan,differences,standingApproval:null}
   await refuseErased(request,upload,plan)

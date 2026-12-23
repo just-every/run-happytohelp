@@ -33,9 +33,11 @@ export async function peopleHereJourney(){
   assert.deepEqual((await everybody()).filter(row=>then.some(old=>old.id===row.id)),then,'nobody here changed: Kit keeps the name and is not suspended, Max stays blocked')
   const after=await counts();assert.deepEqual([after.conversations-before.conversations,after.contacts-before.contacts],[3,1])
   // The same records in a later file: it says who is still refused, and Kit is not among them.
-  const again=await upload([...opened].reverse());assert.deepEqual(await counts(),after);assert.ok(!JSON.stringify(again.plan.refusedEarlier??[]).includes(`"${kit}"`));assert.ok(JSON.stringify(again.plan.refusedEarlier).includes(`"${bea}"`))
+  const again=await upload([...opened].reverse()),still=plan=>plan.refusedEarlier.filter(row=>row.sourceId!==String(staff)).map(row=>`${row.kind}/${row.sourceId} ${row.reason}`).sort();assert.deepEqual(await counts(),after);assert.deepEqual(still(again.plan),no)
+  // A file between that names neither of them changes nothing about that, and the reason stays the one that helps.
+  const between=await upload([opened[3]]),whole=await upload([opened[3],...opened.filter(id=>id!==opened[3])]);assert.deepEqual(await counts(),after);assert.deepEqual(still(whole.plan),no)
   // Undo, last file first, takes back what the files brought, and nobody.
-  for(const {plan} of [again,first])assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone');assert.deepEqual([await counts(),await everybody()],[before,then])
+  for(const {plan} of [whole,between,again,first])assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone');assert.deepEqual([await counts(),await everybody()],[before,then])
   // Bea writes a mail herself. That proves the address, and her ticket comes in like the others.
   await mail(address(bea),'It is me','I also wrote in the old place');const proven=await upload(opened);assert.deepEqual(refused(proven.plan),no.filter(row=>row.includes(String(owns))||row.includes(String(opened[4]))))
   assert.notEqual((await owners())[opened[1]],undefined)

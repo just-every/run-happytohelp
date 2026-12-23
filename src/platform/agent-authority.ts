@@ -2,7 +2,7 @@ import type {Actor,Env} from './env'
 import type {ToolContext} from '../vendor/agent-base/modules/agent-door/index.ts'
 import {ToolRefusal} from '../vendor/agent-base/modules/agent-door/index.ts'
 import {canonical} from '../vendor/agent-base/modules/agent-door/policy/document.ts'
-import {memberAccess} from '../modules/access/gate'
+import {accessSql,readAccess,type AccessRow} from '../modules/access/gate'
 import type {SqlGuard} from './integration-authority'
 import type {Permission} from '../modules/access/catalogue'
 import {workspaceFactorMetSql} from '../modules/identity/two-factor/workspace-policy'
@@ -25,27 +25,34 @@ export function agentOperation(env:Env,authority:NativeAgentAuthority,type:strin
 /** Preserve membership, role and policy snapshots when reading or writing native records. */
 export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'|'grant'|'ownerSponsorGuard'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
  const sponsor=ctx.ownerSponsorGuard
- const access=await memberAccess(env.DB,actor.projectId,actor.id)
+ const signed=policy==='signed-business'||!!sponsor
+ // The door writes this audit under the operation ID before it releases admission. A held call keeps that ID, and its
+ // approved run adds the audit of the policy it was decided under again. The latest one that is no replay is this run's.
+ // One call to the database: Workers Free allows fifty in a request.
+ const [member,assigned,doorState,settings,decided]=await env.DB.batch([env.DB.prepare(accessSql()).bind(actor.projectId,actor.id),
+  env.DB.prepare('SELECT mr.role_key,pr.updated_at FROM member_roles mr LEFT JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=? AND mr.user_id=?').bind(actor.projectId,actor.id),
+  env.DB.prepare('SELECT envelope,local_document,local_revision FROM agent_door_state WHERE id=1 AND local_paused=0'),
+  env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId),
+  ...(signed?[env.DB.prepare(`SELECT json_extract(row,'$.revision') revision,json_extract(evidence,'$.document') document
+   FROM agent_door_audit WHERE agent=? AND json_extract(row,'$.operation_id')=? AND json_extract(row,'$.outcome')<>'replayed' AND json_extract(row,'$.tool')=?
+   AND json_extract(row,'$.sponsor.id')=? AND json_extract(row,'$.consent')=? ORDER BY sequence DESC LIMIT 1`).bind(ctx.agent.id,ctx.operationId,tool,actor.id,ctx.consent)]:[])])
+ const access=readAccess(member!.results[0] as AccessRow|undefined)
  if(!access?.permissions.has(permission))throw new ToolRefusal('permission_denied')
- const role=await env.DB.prepare('SELECT mr.role_key,pr.updated_at FROM member_roles mr LEFT JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=? AND mr.user_id=?').bind(actor.projectId,actor.id).first<any>()
- const state=await env.DB.prepare('SELECT envelope,local_document,local_revision FROM agent_door_state WHERE id=1 AND local_paused=0').first<any>()
+ const role=assigned!.results[0] as any
+ const state=doorState!.results[0] as any
  if(!state)throw new ToolRefusal('agents_paused')
  const envelope=state.envelope?JSON.parse(state.envelope):null
  if(envelope?.paused)throw new ToolRefusal('agents_paused')
  if(envelope?.exp&&envelope.exp*1000<=Date.now())throw new ToolRefusal('policy_unavailable')
  if(envelope?.revoked?.agents?.includes(ctx.agent.id)||ctx.consent&&envelope?.revoked?.consents?.includes(ctx.consent))throw new ToolRefusal('consent_revoked')
- if(policy==='signed-business'||sponsor){
-  // The door writes this audit under the operation ID before it releases admission. A held call keeps that ID, and its
-  // approved run adds the audit of the policy it was decided under again. The latest one that is no replay is this run's.
-  const decision=await env.DB.prepare(`SELECT json_extract(row,'$.revision') revision,json_extract(evidence,'$.document') document
-   FROM agent_door_audit WHERE agent=? AND json_extract(row,'$.operation_id')=? AND json_extract(row,'$.outcome')<>'replayed' AND json_extract(row,'$.tool')=?
-   AND json_extract(row,'$.sponsor.id')=? AND json_extract(row,'$.consent')=? ORDER BY sequence DESC LIMIT 1`).bind(ctx.agent.id,ctx.operationId,tool,actor.id,ctx.consent).first<{revision:number;document:string|null}>()
+ if(signed){
+  const decision=decided!.results[0] as {revision:number;document:string|null}|undefined
   const predecessor=ctx.grant?.catalogue==='rer-agent-classes/1'&&envelope?.catalogue==='rer-agent-classes/2'
    ?envelope.effect_adoption?.predecessor:undefined
   const document=predecessor?.document??envelope?.document
   if(!document||!decision?.document||envelope.revision!==decision.revision||canonical(document)!==canonical(JSON.parse(decision.document)))throw new ToolRefusal('policy_changed')
  }
- const projectSettings=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(actor.projectId).first<{settings_json:string}>()
+ const projectSettings=settings!.results[0] as {settings_json:string}|undefined
  const sql=`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND m.role=?
  AND (SELECT role_key FROM member_roles WHERE project_id=m.project_id AND user_id=m.user_id) IS ?
  AND (SELECT pr.updated_at FROM member_roles mr JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=m.project_id AND mr.user_id=m.user_id) IS ?

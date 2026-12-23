@@ -18,7 +18,7 @@ import {specialistWriteTool} from '../delegation/specialist-job'
 import {noRequesterId} from '../../modules/customers/no-requester'
 import type {Env,Actor} from '../../platform/env'
 import {ToolRefusal,type Principal,type ClassAndFacts,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
-import {memberAccess} from '../../modules/access/gate'
+import {memberAccess,type MemberAccess} from '../../modules/access/gate'
 import {readMacro} from '../../modules/macros/store'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {getTicket} from '../../modules/tickets/model'
@@ -33,16 +33,15 @@ import {articleCanonicalUrl,safePublicUrl} from '../../modules/knowledge/public-
 import {selectedTarget} from './local-credentials.ts'
 import type {Permission} from '../../modules/access/catalogue'
 export type Who=Pick<Principal,'person'|'clientId'>&Pick<ToolContext,'ownerSponsorGuard'>&{scopes:readonly string[]}
-export async function actorFor(env:Env,who:Who,permission?:Permission):Promise<Actor>{
+export const actorFor=async(env:Env,who:Who,permission?:Permission):Promise<Actor>=>(await accessFor(env,who,permission)).actor
+export async function accessFor(env:Env,who:Who,permission?:Permission):Promise<{actor:Actor;access:MemberAccess}>{
  const guard=isInstallerGrant(who.clientId)?installerPersonGuard(env,who.person.id):who.ownerSponsorGuard
  const native=await nativeProjectPerson(env,who.person.id,true,guard)
  if(!native)throw new ToolRefusal('sponsor_unavailable')
- const {person,projectId}=native
- const access=await memberAccess(env.DB,projectId,person.id)
- if(!access||permission&&!access.permissions.has(permission)&&!(permission==='knowledge.read'&&access.permissions.has('knowledge.edit')))throw new ToolRefusal('not_found')
- const member=await env.DB.prepare('SELECT role FROM memberships WHERE project_id=? AND user_id=?').bind(projectId,person.id).first<{role:Actor['role']}>()
- if(!member||who.ownerSponsorGuard&&member.role!=='owner')throw new ToolRefusal('not_found')
- return {id:person.id,projectId,role:member.role}
+ const {person,projectId,role,access}=native
+ if(permission&&!access.permissions.has(permission)&&!(permission==='knowledge.read'&&access.permissions.has('knowledge.edit')))throw new ToolRefusal('not_found')
+ if(who.ownerSponsorGuard&&role!=='owner')throw new ToolRefusal('not_found')
+ return {actor:{id:person.id,projectId,role},access}
 }
 /** Redact recognizable credential material even when it was pasted into customer text. */
 export function redacted<T>(input:T):T{

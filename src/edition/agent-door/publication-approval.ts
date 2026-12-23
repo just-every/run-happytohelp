@@ -20,16 +20,17 @@ import {markPublication} from './publication-standing'
 // principal, policy, summary, plan and tool checks in executeApproval.
 export async function approvePublication(options:AgentDoorOptions,request:Request,id:string){
  const {db,people}=options
+ const read=()=>db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
+ // Another kind is Base's, which asks who this is itself. Asking here too would cost each yes three calls to the database.
+ const row=await read()
+ if(!row)return null
+ const saved:SavedApproval=JSON.parse(row.saved)
+ const once=!!saved.standing&&standsOnce(saved.standing.surface)
+ if(!saved.standing||!once&&saved.standing.surface!==ARTICLE)return null
  if(request.headers.has('authorization'))return error('person_session_required',403)
  const person=await people.session(request)
  if(!person?.active)return error('unauthenticated',401)
  if(request.headers.get('origin')!==options.origin)return error('origin_refused',403)
- const read=()=>db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
- const row=await read()
- if(!row)return error('not_found',404)
- const saved:SavedApproval=JSON.parse(row.saved)
- const once=!!saved.standing&&standsOnce(saved.standing.surface)
- if(!saved.standing||!once&&saved.standing.surface!==ARTICLE)return null
  const rt:Runtime={options,tools:registry(options),now:options.now??Date.now}
  if(!await canReadApproval(rt,person,saved))return error('forbidden',403)
  if('tombstone' in saved)return error('subject_erased',409)

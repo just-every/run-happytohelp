@@ -12,8 +12,11 @@ import {afterReads} from '../../platform/read-effects'
 export interface MemberAccess {key:string;name:string;base:'owner'|'admin'|'operator'|'collaborator';permissions:Set<Permission>;custom:boolean;knowledgeArticleIds:string[]|null;ticketScope:TicketScope}
 
 /** A member's effective role in one workspace: built-in, the collaborator role, or a custom role over a base. */
-export async function memberAccess(db:D1Database,projectId:string,userId:string):Promise<MemberAccess|null>{
- const row=await db.prepare('SELECT m.role,mr.role_key,pr.name,pr.base,pr.permissions_json,pr.knowledge_article_ids,pr.ticket_scope_json FROM memberships m LEFT JOIN member_roles mr ON mr.project_id=m.project_id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.project_id=m.project_id AND pr.id=mr.role_key WHERE m.project_id=? AND m.user_id=?').bind(projectId,userId).first<{role:'owner'|'admin'|'operator';role_key:string|null;name:string|null;base:'admin'|'operator'|'collaborator'|null;permissions_json:string|null;knowledge_article_ids:string|null;ticket_scope_json:string|null}>()
+export const memberAccess=async(db:D1Database,projectId:string,userId:string)=>readAccess(await db.prepare(accessSql()).bind(projectId,userId).first<AccessRow>())
+/** For a caller that asks for more in the same call to the database. `project`: SQL for the workspace. */
+export const accessSql=(project='?')=>`SELECT m.role,mr.role_key,pr.name,pr.base,pr.permissions_json,pr.knowledge_article_ids,pr.ticket_scope_json FROM memberships m LEFT JOIN member_roles mr ON mr.project_id=m.project_id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.project_id=m.project_id AND pr.id=mr.role_key WHERE m.project_id=${project} AND m.user_id=?`
+export interface AccessRow {role:'owner'|'admin'|'operator';role_key:string|null;name:string|null;base:'admin'|'operator'|'collaborator'|null;permissions_json:string|null;knowledge_article_ids:string|null;ticket_scope_json:string|null}
+export function readAccess(row:AccessRow|null|undefined):MemberAccess|null{
  if(!row)return null
  if(row.role_key==='collaborator'&&row.role==='operator')return {key:'collaborator',name:ROLE_LABELS.collaborator,base:'collaborator',permissions:new Set(BASE_PERMISSIONS.collaborator),custom:false,knowledgeArticleIds:null,ticketScope:null}
  if(row.base&&row.name&&row.role!=='owner'){

@@ -2,7 +2,7 @@ import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {Actor,AppEnv,Env} from '../../platform/env'
 import {requireActor} from '../../platform/auth'
-import {memberAccess} from '../../modules/access/gate'
+import {accessSql,readAccess,type AccessRow} from '../../modules/access/gate'
 import {policyRoles} from '../../modules/identity/two-factor/state'
 import type {PeopleAdapter,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {sponsorNativeOwner} from './owner-claim-status'
@@ -12,6 +12,11 @@ import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
+/** The link and the Business that owns the store, in one call to the database: Workers Free allows fifty in a request. */
+async function linkAndOwner(env:Env,where=''){
+ const [link,owner]=await env.DB.batch([env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1'),env.DB.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1'+where)])
+ return {link:link!.results[0] as LinkedProject|undefined,owner:owner!.results[0] as {owner_id:string|null}|undefined}
+}
 const nativeCredential=`EXISTS(SELECT 1 FROM credentials credential WHERE credential.user_id=u.id)
  OR EXISTS(SELECT 1 FROM sessions session JOIN session_factors proof ON proof.token_hash=session.token_hash
  WHERE session.actor_id=u.id AND session.revoked_at IS NULL AND session.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))`
@@ -22,17 +27,18 @@ const ownKey=`EXISTS(SELECT 1 FROM agent_door_installer_grants held WHERE held.s
  AND held.revoked_at IS NULL AND held.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) AND held.kid=${accessVersion})`
 
 async function projectPerson(env:Env,id:string,admission:string,params:(string|number)[]){
- const row=await env.DB.prepare(`SELECT u.id,u.email,u.name,m.role,p.id project_id,ps.settings_json,
+ const [found,member]=await env.DB.batch([env.DB.prepare(`SELECT u.id,u.email,u.name,m.role,p.id project_id,ps.settings_json,
  (${admission}) admitted,
  EXISTS(SELECT 1 FROM user_factors f WHERE f.user_id=u.id AND f.confirmed_at IS NOT NULL) has_factor
  FROM h2h_business_project b JOIN users u ON u.id=? JOIN memberships m ON m.project_id=b.project_id AND m.user_id=u.id JOIN projects p ON p.id=m.project_id
- LEFT JOIN project_settings ps ON ps.project_id=p.id WHERE b.singleton=1 AND json_extract(COALESCE(ps.settings_json,'{}'),'$.deleted_at') IS NULL AND json_extract(COALESCE(ps.settings_json,'{}'),'$.suspended_at') IS NULL`).bind(...params,id).first<{id:string;email:string;name:string;role:Actor['role'];project_id:string;settings_json:string|null;has_factor:number;admitted:number}>()
+ LEFT JOIN project_settings ps ON ps.project_id=p.id WHERE b.singleton=1 AND json_extract(COALESCE(ps.settings_json,'{}'),'$.deleted_at') IS NULL AND json_extract(COALESCE(ps.settings_json,'{}'),'$.suspended_at') IS NULL`).bind(...params,id),env.DB.prepare(accessSql('(SELECT project_id FROM h2h_business_project WHERE singleton=1)')).bind(id)])
+ const row=found!.results[0] as {id:string;email:string;name:string;role:Actor['role'];project_id:string;settings_json:string|null;has_factor:number;admitted:number}|undefined
  if(!row||!row.admitted)return null
- const access=await memberAccess(env.DB,row.project_id,row.id)
+ const access=readAccess(member!.results[0] as AccessRow|undefined)
  if(!access)return null
  const settings=JSON.parse(row.settings_json??'{}')
  if(policyRoles(settings.two_factor_roles).includes(access.base)&&!row.has_factor)return null
- return {person:{id:row.id,email:row.email,name:row.name,role:access.key,active:true},projectId:row.project_id}
+ return {person:{id:row.id,email:row.email,name:row.name,role:access.key,active:true},projectId:row.project_id,role:row.role,access}
 }
 export function nativeProjectPerson(env:Env,id:string,allowBusinessOwner=true,sponsor?:ToolContext['ownerSponsorGuard']){
  // Sponsor-bound work always needs the live proof, even for a password-backed owner.
@@ -135,10 +141,8 @@ export function happyPeople(env:Env):PeopleAdapter {
    return state?.stopped!==0
   },
   async sponsor({sub}){
-   const link=await linkedProject(env)
-   if(!link)return null
-   const owner=await env.DB.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1').first<{owner_id:string|null}>()
-   if(!owner)return null
+   const {link,owner}=await linkAndOwner(env)
+   if(!link||!owner)return null
    if(owner.owner_id===sub)return read(link.owner_user_id)
    const rows=await env.DB.prepare("SELECT operator_id FROM bs_team WHERE business_id=? AND state<>'conflict'").bind(sub).all<{operator_id:string|null}>()
    return rows.results.length===1&&rows.results[0].operator_id?read(rows.results[0].operator_id):null
@@ -146,7 +150,7 @@ export function happyPeople(env:Env):PeopleAdapter {
   session:request=>sessionPerson(env,request),
   businessRole:person=>person.role==='owner'?'owner':person.role==='admin'?'editor':null,
   async businessMember(person){
-   const link=await linkedProject(env),state=await env.DB.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1 AND stopped=0').first<{owner_id:string|null}>()
+   const {link,owner:state}=await linkAndOwner(env,' AND stopped=0')
    if(!link||!state||!await read(person.id))return null
    if(link.owner_user_id===person.id&&state.owner_id)return {id:state.owner_id,role:'owner'}
    const rows=await env.DB.prepare("SELECT business_id,business_role FROM bs_team WHERE operator_id=? AND state IN ('active','invited') AND business_id IS NOT NULL").bind(person.id).all<{business_id:string;business_role:string}>()

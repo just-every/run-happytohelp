@@ -1098,7 +1098,8 @@ is told and what happens next, also as fields under `com.happytohelp/approval` i
 follow the approval that was opened: the owner's first yes to replies covers later
 replies, while a company policy that asks each time covers one call. An approved reply
 is sent by itself. Calling again with the same words, before the customer writes again,
-returns the reply already sent with `already_sent` and sends nothing. A repeat marks
+returns that reply with `already_sent` and sends nothing. `email_status` in it says
+whether the mail has gone or still waits for the mail provider. A repeat marks
 no fact as told: if it names `tells` that are still untold, `already_sent` says so. A
 reply whose email failed or bounced is not a repeat and can be sent again.
 

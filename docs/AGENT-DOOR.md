@@ -1255,7 +1255,7 @@ out, because it shows how earlier messages were answered. It is `null` for a mes
 
 `told` lists who in the team hears of it and when, late warnings included. `mail` lists what the customer
 gets: `received`, `answer`, `solved` and `reminder`. `notes` are full sentences, for example that the
-answer to one matter solves the shared ticket while the other matter still waits. `happytohelp.limits` beside
+answer to one matter solves the shared ticket while the other matter still waits, or before the team was done with it. `happytohelp.limits` beside
 the totals names what nobody can tell from an import. Pass those on with your result.
 
 The tickets of this account exist only while the call runs. It opens, joins, mails and warns nothing.

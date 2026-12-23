@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a7990f0deed5af0200944bfcf4479e27e4626b53a0ffebbbb7802e604551ef67",
+      "sha256": "302a3725fcabcf2146c4ef8ce8a3159f81b0180eafc21a8f029c3e197c64ba0f",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5117,7 +5117,7 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on-dry-run.ts": {
-      "sha256": "d5f33b629d124bfac2fa94bd52c0d6718f2c220508d286382cbc85dfafecc286",
+      "sha256": "4e81ac1faa8ef4ccd5aefc57cb5789a1212c8d105f873561bb47fb7f8699a6dd",
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
@@ -11405,7 +11405,7 @@
       "executable": false
     },
     "src/modules/switch-on/handling/index.ts": {
-      "sha256": "3971b17dbf8ef5f16724744e83dde095af191ebfd5f2561d5c826eadc7324dd0",
+      "sha256": "6d59a2f5c1c42ac20f0aad29b248c4d1f25145e2ab18e3a2626f9db25540ce40",
       "executable": false
     },
     "src/modules/switch-on/handling/replay.ts": {
@@ -11417,11 +11417,11 @@
       "executable": false
     },
     "src/modules/switch-on/handling/ticket.ts": {
-      "sha256": "bfe5bef5e473f444af913893e5504183fe2a3cce70ac2be653e11e5b36aea4c1",
+      "sha256": "adba594bcf0b682bd84645859b99d74aad2c5b62dc7d2917878fc1cc4af9ed2f",
       "executable": false
     },
     "src/modules/switch-on/handling/words.ts": {
-      "sha256": "2254672bdec3b06cfb415d36a860e74d9797574aa7d9ba0e975ce13c09e0b931",
+      "sha256": "c396cb99294b2b0df8e6f5a8690a2e1584e3f2f5236bcf866a5f32a824921b62",
       "executable": false
     },
     "src/modules/switch-on/known.ts": {
@@ -15585,7 +15585,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnSummary.jsx": {
-      "sha256": "d04da8514bece1ae23a20f915d5a692e98246e65cc7a3f40902d58903b82cac4",
+      "sha256": "0219fa3224b1cbd641562a71f144c87ec9033f62ea3d7b69390dd722744e352d",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnTurn.jsx": {
@@ -18365,7 +18365,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "26bc69eea4c0731b84260aa2873f58bc196e15b0367096b5c6c34027086a3e0b",
+      "sha256": "c63a4b55be65da3d2709f3f5da8c479a5ba42a24e3ab4ef65e3328b938fe0729",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

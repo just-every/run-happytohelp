@@ -35,6 +35,8 @@ export class ReplayTicket{
  private received=false;private toldSolved=false;private latest='';private last:Handling
  private ran=new Set<string>()
  private waiting=new Map<string,{said:Said;handling:Handling}>()
+ /** The last message of each conversation of the old service that ended up here. */
+ private matters=new Map<string,{id:string;handling:Handling}>()
  private sla:{policy:SlaPolicy;calendar:WorkflowCalendar;state:SlaState}|null=null
  constructor(private rules:HandlingRules,readonly first:Said,readonly channel:'email'|'widget',readonly address:string|null,handling:Handling){
   this.people=new Set(address?[address]:[])
@@ -61,7 +63,7 @@ export class ReplayTicket{
  }
  customer(said:Said,words:string,handling:Handling){
   this.last=handling;this.latest=words;this.updated=this.lastCustomer=said.at;this.ran.clear();this.unsure=false
-  this.from.add(said.conversation_id);this.waiting.set(said.message_id,{said,handling})
+  this.from.add(said.conversation_id);this.waiting.set(said.message_id,{said,handling});this.matters.set(said.conversation_id,{id:said.message_id,handling})
   if(this.status!=='new'&&this.status!=='open'){this.status='open';this.changed=said.at;this.solvedAt=null}
   this.clock(said.at,'customer_reply')
   if(!this.received&&this.notice('request_received'))this.mail('received',said.at)
@@ -87,6 +89,7 @@ export class ReplayTicket{
   this.solvedAt=at
   if(!this.toldSolved&&this.notice('ticket_solved')){this.toldSolved=true;this.mail('solved',known?at:null)}
   for(const {said,handling} of this.waiting.values())if(later(said.conversation_id)&&!handling.notes.includes('solved_early'))handling.notes.push('solved_early')
+  for(const [conversation,{id,handling}] of this.matters)if(!this.waiting.has(id)&&later(conversation)&&!handling.notes.includes('solved_unfinished'))handling.notes.push('solved_unfinished')
  }
  private act({id,definition}:Timed,due:number){
   this.ran.add(id)

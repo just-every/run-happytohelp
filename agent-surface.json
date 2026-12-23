@@ -5480,7 +5480,7 @@
           },
           "replies": {
             "type": "object",
-            "description": "Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change."
+            "description": "Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change. mentions_of_money says whether every mention of money is held, and how the owner changes that."
           },
           "email": {
             "type": "object",

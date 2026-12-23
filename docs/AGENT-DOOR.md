@@ -381,9 +381,27 @@ the `money` class, lets it run and has a limit counts:
 
 A reply then goes out without asking when it gives exactly one sum, in that currency, and
 the sums that went to this customer without asking in the last 30 days stay inside the limit
-with it. So a sum split over several replies counts as one. A no, a percentage, a free month
-and anything without an exact sum are still asked. The customer send itself follows the same
-rules as any other reply. A rule for all classes or for customer messages lets no money go.
+with it. So a sum split over several replies counts as one. For a no, a percentage, a free month
+and anything without an exact sum your answer in `money` decides as before. The customer send
+itself follows the same rules as any other reply. A rule for all classes or for customer messages
+lets no money go.
+
+**A rule that holds every mention of money.** Off until the company adds it to its policy. It is
+for an owner who wants to read everything about money before it goes out, whatever you say in
+`money`:
+
+```json
+{"id":"money-words","class":"money","do":"approval","seed":"happytohelp","approver":["role:owner"],"wait":"P30D"}
+```
+
+It holds each of your replies, messages and articles that names a sum or a currency, or something
+like a refund, a credit, a discount or something free, also when they only explain where the
+refund button is. Each one waits for the owner's own yes, and the request names the rule. An away
+message or a welcome message with such words is left to a person in Settings. With
+`"counterparty":"known"` the rule holds replies and messages only, with `"counterparty":"public"`
+articles and greetings only. A limit in it changes nothing, because a mention has no size. A rule for
+`money` that names neither HappyToHelp nor these readers is about payments and holds no words.
+`replies.mentions_of_money` in `happytohelp.integrations.read` says whether such a rule is in force.
 
 Replies by the built-in AI and by a connected computer have nobody to ask. When their words
 are about money, or the customer asked for money and no published article answers it, a

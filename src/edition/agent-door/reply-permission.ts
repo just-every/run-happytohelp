@@ -8,7 +8,7 @@ import {activeStanding,effectStanding,standingApplies} from '../../vendor/agent-
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
 import {allowArticles} from './article-hold'
-import {articleRuleAt} from './money-rule'
+import {moneyRuleAt} from './money-rule'
 import {addsPerson,asksOwner,holdSentence,markToAsk,toolHold} from './ask-owner'
 import {happyPeople} from './people'
 import {FOLLOW} from '../../modules/move-in/follow-authority'
@@ -53,7 +53,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  const why=asksOwner(saved.tool,saved.args)?toolHold(saved.args):null
  if(addsPerson(saved.tool,saved.args))return {covers:(why?holdSentence(saved.tool,why)+' ':'')+'This yes adds this one person and sends them this text once.',does_not_cover:'Every other person you ask for asks again.',tell_owner,after_approval:after}
  if(why&&saved.tool==='happytohelp.articles.publish')return {covers:holdSentence(saved.tool,why)+' This yes publishes this one article.',
-  does_not_cover:'It allows no other article. An article that decides nothing about money and names no unpublished sum needs only the owner\'s lasting yes to articles, given once on the first of them.',how_to_allow_articles:allowArticles(await articleRuleAt(env,origin)),tell_owner,after_approval:after}
+  does_not_cover:'It allows no other article. An article that decides nothing about money and names no unpublished sum needs only the owner\'s lasting yes to articles, given once on the first of them.',how_to_allow_articles:allowArticles(await moneyRuleAt(env,origin)),tell_owner,after_approval:after}
  if(why&&saved.tool!==REPLY_TOOL)return {covers:holdSentence(saved.tool,why)+' This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner,after_approval:after}
  if(asksOwner(saved.tool,saved.args))return {covers:why?holdSentence(saved.tool,why)+' This yes sends this one reply.':'This yes sends this one reply, which you marked with ask_owner.',
   does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the sum, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
@@ -96,4 +96,4 @@ export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'age
   default:return {state:'not_set',explanation:'The company\'s policy does not say yet whether you may send replies. The owner answers that in Business policy.',how_to_allow_replies:`The owner sets it at ${url}.`}
  }
 }
-export const replyPermissionSchema={type:'object',description:'Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change.'}
+export const replyPermissionSchema={type:'object',description:'Whether an ordinary reply to a customer needs a yes now, from the policy in force: state is allowed, first_reply_asks, each_reply_asks, allowed_with_review, blocked or not_set. explanation and does_not_cover say what one yes covers and what it does not. how_to_allow_replies says what the owner can change. mentions_of_money says whether every mention of money is held, and how the owner changes that.'}

@@ -421,6 +421,19 @@ export async function askOwnerJourney(t){
  assert.ok(press.content?.message.id,JSON.stringify(press))
  assert.match((await call(reply,await args(oda,'That is thirty dollars.'))).words.covers,/because it names a sum in words/)
  assert.match((await call(reply,await args(oda,'We will send you the dollars tomorrow.'))).error.reason,/because it names a currency, and you said none/)
+ // A company can have every mention of money held, whatever its manager says. That is off until a rule of its policy says so for these
+ // replies: a rule for money as a whole is about payments, and one for the public is about articles.
+ const mentions=async()=>(await call(integrations)).content.replies.mentions_of_money,pressRefund='Open the payment and press Refund.'
+ assert.match(await mentions(),/holds nothing by itself.*settings\/policy.*"id":"money-words","class":"money","do":"approval","seed":"happytohelp"/)
+ const every=rule=>{const policy=autonomousPolicy();policy.rules.push({id:'own-rule',class:'external',do:'autonomous'},{id:'money-words',class:'money',do:'approval',approver:['role:owner'],wait:'P30D',...rule});return f.advanceRevision(policy)}
+ for(const [rule,replies,article] of [[{seed:'happytohelp'},true,true],[{counterparty:'known'},true,false],[{counterparty:'public'},false,true],[{agent:'somebody-else',seed:'happytohelp'},false,false]]){
+  await every(rule)
+  const said=await call(reply,await args(oda,pressRefund+' '+JSON.stringify(rule))),paged=await publishes('press-'+randomUUID().slice(0,8),pressRefund)
+  assert.equal(/policy rule money-words holds every mention of money/.test(said.words?.covers),replies,JSON.stringify([rule,said]))
+  assert.equal(/policy rule money-words holds every mention of money/.test(paged.words?.covers),article,JSON.stringify([rule,paged]))
+  assert.equal(/^The company's policy rule money-words holds each reply/.test(await mentions()),replies)
+  assert.ok((await call(reply,await args(oda,`Your parcel left today (${JSON.stringify(rule)}).`))).content?.message.id,'words without money go')
+ }
  // His policy may ask him each time. One that blocks replies ends the request.
  await own({do:'approval',approver:['role:owner'],wait:'P1D'})
  const each=await call(reply,await args(await write('ivy'),'We refund 39 pounds today.',reason))

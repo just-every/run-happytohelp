@@ -8,7 +8,7 @@ import {publishedPrices,ticketWords} from './ticket'
 import {changesPrice,givesIn,languagesOf,tellsOfPayment} from './words'
 
 /** What the words of a manager show about money. The manager judges what they do; this only says where to look, and which sum is new.
- * `sum`: why a sum counts as new, or null. `mentions`: money is named in any way at all. */
+ * `sum`: why a sum counts as new, or null. `mentions`: they speak of money in any way these lists know. */
 export interface ShownMoney {reading:MoneyReading;sum:string|null;mentions:boolean}
 
 /** A sum the company has said nowhere yet. One that a payment shows, or that the customer wrote, is only repeated, unless its sentence
@@ -38,5 +38,6 @@ export async function shownMoney(env:Env,projectId:string,conversationId:string|
  // A customer who waits for an answer about money named the sum they want, so repeating it can be a yes. The reading still shows a
  // repeated sum, because it can be given in words no list knows.
  const known=[...payments,...(ticket.asks?[]:ticket.customer.flatMap(wrote=>amounts(plain(wrote))))]
- return {reading:readMoney(words,ticket,published),sum:newSum(words,ticket.customer,published,known),mentions:mentionsMoney(words)}
+ const reading=readMoney(words,ticket,published)
+ return {reading,sum:newSum(words,ticket.customer,published,known),mentions:reading.gives||mentionsMoney(words)}
 }

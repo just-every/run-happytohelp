@@ -4,6 +4,7 @@ import type {Amount} from '../../modules/conversations/money/amounts'
 import {readMoney} from '../../modules/conversations/money/judge'
 import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {decidePolicy} from '../../vendor/agent-base/modules/agent-door/audit'
+import {scopeMatches} from '../../vendor/agent-base/modules/agent-door/policy/decide'
 import {scopeFields,type Rule} from '../../vendor/agent-base/modules/agent-door/policy/document'
 import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {runtime} from './reply-permission'
@@ -53,8 +54,26 @@ export async function ruleForArticles(env:Env,ctx:ToolContext):Promise<MoneyRule
  const rule=rules.find(item=>item.id===decision.classes[0]?.rule)
  return decision.result==='autonomous'&&rule&&letsArticlesGo(rule)?{id:rule.id,revision}:null
 }
+/** The rule for a company that wants every mention of money held. Without it no mention holds anything. `counterparty` narrows it: known
+ * for replies and messages to customers, public for articles and greetings. */
+const mentionRule={id:'money-words',class:'money',do:'approval',seed:'happytohelp',approver:['role:owner'],wait:'P30D'} as const
+/** The owner's own rule that holds every mention of money: it names money, asks or blocks, and is written for this product or for these
+ * readers. A rule for money as a whole is about payments and says nothing about words. A mention has no size, so a limit changes nothing. */
+export async function ruleForMentions(env:Env,ctx:Pick<ToolContext,'origin'|'agent'>,to:'known'|'public'):Promise<string|null>{
+ const {rt}=runtime(env,ctx.origin),{seed}=rt.options,{document}=await policyState(rt)
+ return document?.rules.find(rule=>rule.class==='money'&&(rule.do==='approval'||rule.do==='blocked')&&(rule.seed===seed||rule.counterparty===to)
+  &&scopeMatches(rule,{seed,specialist:ctx.agent.specialist??null,agent:ctx.agent.id},{measure:0,counterparty:to}))?.id??null
+}
+export const mentionWhy=(rule:string)=>`the company's policy rule ${rule} holds every mention of money`
+/** What a mention of money does today, and how the owner changes that. */
+export async function mentionWords(env:Env,ctx:Pick<ToolContext,'origin'|'agent'>){
+ const [rule,at]=await Promise.all([ruleForMentions(env,ctx,'known'),moneyRuleAt(env,ctx.origin)])
+ if(rule)return `The company's policy rule ${rule} holds each reply and message that mentions money for the owner's own yes, whatever you say in money. A sum, a currency and a word such as refund or discount all count.${at?` The owner changes that in Business policy (${at}).`:''}`
+ return 'A mention of money holds nothing by itself. Your answer in money decides, and a sum that no published help article names asks the owner.'
+  +(at?` An owner who wants to read every mention of money first can add this rule in Business policy (${at}): ${JSON.stringify(mentionRule)}. It then holds each reply, message and article of yours that names a sum, a currency or something like a refund. With "counterparty":"known" it holds replies and messages only.`:'')
+}
 /** Where the owner adds such a rule, or null under a policy that was reviewed as a whole and takes none. */
-export async function articleRuleAt(env:Env,origin:string){
+export async function moneyRuleAt(env:Env,origin:string){
  const {rt}=runtime(env,origin),state=await policyState(rt)
  return state.effectAdoption?null:setupUrl(rt,state)
 }

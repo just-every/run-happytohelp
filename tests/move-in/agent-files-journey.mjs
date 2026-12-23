@@ -96,7 +96,7 @@ export async function agentFilesJourney(){
   const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
 
   // A company that lived in Intercom: its agent sends the API's own answers through the same door.
-  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[['close','admin','<p>Goodbye</p>'],['open','user','<p>It broke again</p>'],['close','admin',null]]),talker('visitor',null),talk(2,'visitor',[]),talk(3,'ada',[],{body:null,attachments:[{type:'upload',name:'error.png',url:'https://files.example.test/error.png',content_type:'image/png',filesize:4}]})]
+  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[['close','admin','<p>Goodbye</p>'],['open','user','<p>It broke again</p>'],['close','admin',null]]),talker('visitor',null),talk(2,'visitor',[],{attachments:[{type:'upload',name:'plan.pdf',url:'https://files.example.test/plan.pdf',content_type:'application/pdf',filesize:4}]}),talk(3,'ada',[],{body:null,attachments:[{type:'upload',name:'error.png',url:'https://files.example.test/error.png',content_type:'image/png',filesize:4}]})]
   const chats=await review(Buffer.from(lines(intercom)),'intercom');assert.deepEqual([chats.refused,chats.rejected],[undefined,[]])
   assert.equal((await apply(chats,'intercom')).job?.state,'completed')
   const {arrived}=await call('import.status',{vendor:'intercom',planId:chats.planId});assert.equal(arrived.same,arrived.records)
@@ -104,10 +104,11 @@ export async function agentFilesJourney(){
   const chatted=await talks();assert.deepEqual(Object.keys(chatted).sort(),['1','2','3'],'a visitor who never left an address came along too')
   assert.equal(chatted[1].excerpt,'It broke again','what a customer wrote to reopen a conversation came along');assert.equal(arrived.public_messages,5)
   assert.equal(chatted[3].excerpt,'File left in Intercom: error.png','a message that was only a file names it')
+  assert.match(chatted[2].excerpt,/^Synthetic question 2\s+File left in Intercom: plan\.pdf$/,'a message with words names the file that stayed behind too')
   // As the plan tool says: a conversation that went on in Intercom is refused by name, and what is here stays.
   const wentOn=await review(Buffer.from(lines([talk(2,'visitor',[['comment','user','<p>Anybody there?</p>']])])),'intercom')
   assert.deepEqual(wentOn.rejected.map(({sourceId,reason})=>[sourceId,reason]),[['2','source_changed_conflict']])
-  assert.equal((await talks())[2].excerpt,'Synthetic question 2')
+  assert.equal((await talks())[2].excerpt,chatted[2].excerpt)
   assert.equal(app.requests.length,0,'a move sends nothing')
  }finally{await app.close();await rm(dir,{recursive:true,force:true})}
 }

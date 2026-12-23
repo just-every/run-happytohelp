@@ -84,9 +84,10 @@ export async function mailboxAnswersJourney(only){
     office.put({id:'kim-3',from:'Kim <kim@berg.example>',answers:'kim-2',text:'Monday is fine.',at:Date.now()-1000})
     // Only the answer is due by its own pause.
     await app.db.prepare("UPDATE mailbox_message_attempts SET reason=json_set(reason,'$.next',CASE provider_message_id WHEN 'kim-2' THEN 0 ELSE ? END) WHERE provider_message_id LIKE 'kim-%'").bind(Date.now()+600000).run()
-    kim.failure=answer.failure=null
+    kim.failure=answer.failure=null;office.sent.length=0
     await desk.settle()
     assert.deepEqual((await one('kim@berg.example')).told,[['customer','My gate came in green.'],['team','We collect it on Monday.'],['customer','Monday is fine.']],provider+' no answer is lost')
+    assert.deepEqual(office.sent,[],provider+' nobody is told "Request received" after an answer')
    }
 
    // Asked, answered and asked again between two looks.

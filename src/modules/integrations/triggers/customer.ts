@@ -29,6 +29,9 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  if(!event.template&&event.event==='request_received'){
   const first=await env.DB.prepare("SELECT id FROM messages WHERE conversation_id=? AND project_id=? AND actor_role='contact' ORDER BY revision,id LIMIT 1").bind(ticket.id,event.projectId).first<{id:string}>()
   if(first?.id!==event.eventId)return {state:'not_new_request'}
+  // Somebody already wrote to the customer from a mail program: in the mailbox itself, or with the office in copy.
+  if(await env.DB.prepare(`SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id JOIN inbound_emails i ON i.project_id=m.project_id AND i.local_id=m.local_id WHERE m.conversation_id=? AND m.project_id=? AND m.actor_role='operator'
+   AND (json_extract(i.evidence_json,'$.sent')=1 OR c.contact_id IN (SELECT value FROM json_each(i.evidence_json,'$.copied'))) LIMIT 1`).bind(ticket.id,event.projectId).first())return {state:'not_new_request'}
   // Mail that was already in the Inbox when live mail was turned on or backfilled is old news to its sender.
   if(await env.DB.prepare("SELECT 1 FROM customer_turns WHERE message_id=? AND project_id=? AND origin='mailbox_history'").bind(first.id,event.projectId).first())return {state:'not_new_request'}
  }

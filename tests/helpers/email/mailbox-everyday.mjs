@@ -18,6 +18,7 @@ export async function teammateMailJourney(){
   // The client's answer comes back to that ticket.
   office.put({id:'pia-1',from:'Pia <pia@north.example>',answers:'olga-1',text:'Monday is fine.'})
   await desk.read();assert.deepEqual((await desk.told(pia[0].id)).at(-1),['customer','Monday is fine.']);assert.equal((await desk.tickets('pia@north.example')).length,2)
+  await desk.settle();assert.deepEqual(office.sent,[],'an answer to a teammate is no new request')
   // Who writes to the office alone, or to a colleague, asks the office something.
   office.put({id:'olga-4',from:olga,to:`office@gable.example, sam@example.test`,cc:'boss@gable.example',subject:'My badge',text:'My badge is broken.'})
   await desk.read();const [own]=await desk.tickets(olga.match(/<(.+)>/)[1]);assert.deepEqual(await desk.told(own.id),[['customer','My badge is broken.']])

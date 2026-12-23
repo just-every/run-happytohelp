@@ -237,10 +237,11 @@ and anything without an exact sum are still asked. The customer send itself foll
 rules as any other reply. A rule for all classes or for customer messages lets no money go.
 
 Replies by the built-in AI and by a connected computer have nobody to ask. When their words
-are about money, or the customer asked for money and no published article answers it, a person
-gets the conversation instead. A reply over the API needs a person as well, as
-[the API guide](api.md) says. A reply that a person writes, schedules or sends from a draft is
-that person's own yes.
+are about money, or the customer asked for money and no published article answers it, a
+person gets the conversation instead. The built-in AI may repeat what a published article it
+cites says for everybody, but not tell a customer that anything is decided or done. A reply
+over the API needs a person as well, as [the API guide](api.md) says. A reply that a person
+writes, schedules or sends from a draft is that person's own yes.
 
 ### Replies that need the owner's own yes
 

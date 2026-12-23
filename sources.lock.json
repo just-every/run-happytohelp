@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "14869456ba7cb2d4b68ef32ac4a6018c7f6762d7915e5df2723c7187ce9beec3",
+      "sha256": "50ce41c8318d16d381fd7a13de1f60fc8cb8c6ac1c7f552348fe46d6427e186e",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5489,7 +5489,7 @@
       "executable": false
     },
     "src/modules/ai-support/generation-provider.ts": {
-      "sha256": "85ecbea8a38c93127d8e66edb3a56184260a636144b700e0b85602de0db31f52",
+      "sha256": "7722a552e2d269c6e7eb32d71dcd9d97a5deafe193c4706f6764697a26ef0c99",
       "executable": false
     },
     "src/modules/ai-support/generation-queue.ts": {
@@ -6237,7 +6237,7 @@
       "executable": false
     },
     "src/modules/conversations/money/automatic.ts": {
-      "sha256": "09aa1d5611fdcc71d1ded7dbd100420640897017fde0133158dbb2f0ccb301b8",
+      "sha256": "ebbe365ba84ea781b9cd2221c2609014d4ac7d0619b515351a89eeb684f4cd1e",
       "executable": false
     },
     "src/modules/conversations/money/judge.ts": {
@@ -6245,7 +6245,7 @@
       "executable": false
     },
     "src/modules/conversations/money/text.ts": {
-      "sha256": "b78a9cbb21f9727c75fae9a38d84741cabfb8df1d2c5ffa4c8e5e1dcc274f22b",
+      "sha256": "974139b4037f52db24bc684985be99af56deeb04d9147d8026b198e28a1968b1",
       "executable": false
     },
     "src/modules/conversations/money/ticket.ts": {
@@ -19737,7 +19737,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "a2b3c9ef54764243af41d9385214c616fe4f481bedab78e105d2b2ac4510d13a",
+      "sha256": "f559ff56ac411c0c274d37de190711c04c499a985d3a6b540e74546402e143ba",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

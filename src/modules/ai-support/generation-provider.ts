@@ -117,7 +117,7 @@ export async function executeGenerationProvider(
     || context.review.required(result?.response ?? '', context.packet.evidence.private_notes)
     || (guard !== undefined && !await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.args).first())
     // Only a person gives, refuses or changes money. The assistant may repeat what a help article it cites says for everybody.
-    || !!await aPersonAnswers(env, row.project_id, row.conversation_id, result?.response ?? '', context.selectedCitations.length > 0);
+    || !!await aPersonAnswers(env, row.project_id, row.conversation_id, result?.response ?? '', context.selectedCitations);
   if (requiresHumanReview) {
     await checkCurrent();
     await executionTools(env,row,[handoffTool(env,row,effects)],checkCurrent)[0].function('human');

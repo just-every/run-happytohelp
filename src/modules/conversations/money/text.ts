@@ -9,7 +9,8 @@ export const plain=(text:string)=>withoutAddresses(text.normalize('NFKC').replac
 /** Sentences, so that a word is read beside its own neighbours. A dot inside a number ends none. */
 export const sentences=(text:string)=>text.split(/(?<=[!?。！？])|(?<=\.)(?=\s|$)|\n+/).map(part=>part.trim()).filter(Boolean)
 
-const squeezed=(text:string)=>plain(text).replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+/** Only its words, for comparing. */
+export const squeezed=(text:string)=>plain(text).replace(/[^\p{L}\p{N}]+/gu,' ').trim()
 /** The reply without what it repeats from the customer. Only words the customer really wrote on this ticket are left out: marking
  * a line as a quote changes nothing by itself. */
 export function withoutQuotes(reply:string,customer:readonly string[]){

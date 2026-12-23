@@ -59,12 +59,22 @@ export function gatewayHeaderEntries(value:unknown):HeaderEntry[]{
 }
 
 /** Autoresponders prefix the original subject; customers write the same words inline. */
-export const AUTOMATIC_SUBJECT=/^\s*(?:(?:re|fwd?|aw|wg)\s*:\s*)*(?:automatic reply|auto-?reply|out of (?:the )?office|undeliverable|delivery status(?: notification)?|delivery failure|mail delivery failed|returned mail)\s*(?:[:\-–—(\[]|$)/i
+export const AUTOMATIC_SUBJECT=/^\s*(?:(?:re|fwd?|aw|wg)\s*:\s*)*(?:automatic reply|auto-?reply|out of (?:the )?office)\s*(?:[:\-–—(\[]|$)/i
+/** How delivery reports begin. A customer writes "Delivery status" or "Returned mail: parcel 12" too, so these words and
+ * those of NOTICE_SUBJECT say nothing on their own, only on mail that `sentByProgram` finds. */
+const REPORT_SUBJECT=/^\s*(?:(?:re|fwd?|aw|wg)\s*:\s*)*(?:undeliverable|delivery status(?: notification)?|delivery failure|mail delivery failed|returned mail)\s*(?:[:\-–—(\[]|$)/i
 
 /** Mailboxes that only programs write from, and the fixed subjects of receipts and payment notices. A forwarded or
- * answered one comes from a person, and so may the same words inside a longer subject. */
+ * answered one comes from a person. */
 const NOTICE_SENDER=/^(?:receipts?|e-?receipts?|invoices?|statements?|notifications?|notify|alerts?|auto-?confirm|payment-?notifications?|billing-?notifications?)(?:\+.*)?$/
 const NOTICE_SUBJECT=/^\s*(?:(?:your\s+)?(?:e-?)?(?:receipt|invoice|statement)\s+from\s|(?:payment|order)\s+(?:receipt|received|confirmation)\s*(?:[:#(\-–—]|$))/i
+
+/** A program sends in its author's name from an address of its own, where bounces return. A person's mail program sends
+ * from the author's own address, which a forward may rewrite (SRS, Gmail's `+caf_`). */
+function sentByProgram(evidence:EmailEvidence){
+ const address=(value:string)=>emailAddress(value)||value.trim().toLowerCase(),author=address(evidence.header_from??'')
+ return [evidence.envelope_from,evidence.headers['return-path']].some(value=>value!==undefined&&address(value)!==author&&!/(?:^|\+)srs[01]?[=+-]|\+caf_=/i.test(value))
+}
 
 function senderReasons(value:string|null,reasons:Set<string>){
  const address=value?emailAddress(value)||value.trim().toLowerCase():''
@@ -84,9 +94,10 @@ export function classifyInboundEmail(evidence:EmailEvidence):EmailClassification
  if(autoreply!==undefined&&autoreply!=='no')reasons.add('x-autoreply')
  senderReasons(evidence.envelope_from,reasons)
  senderReasons(evidence.header_from,reasons)
- if(evidence.subject!==null&&AUTOMATIC_SUBJECT.test(evidence.subject))reasons.add('subject')
+ const subject=evidence.subject??'',program=sentByProgram(evidence)
+ if(AUTOMATIC_SUBJECT.test(subject)||program&&REPORT_SUBJECT.test(subject))reasons.add('subject')
  // Only the author's own address: a person's mail can pass through a provider's notification envelope.
- if(NOTICE_SENDER.test((evidence.header_from&&emailAddress(evidence.header_from)||'').split('@',1)[0])||evidence.subject!==null&&NOTICE_SUBJECT.test(evidence.subject))reasons.add('receipt-or-notice')
+ if(NOTICE_SENDER.test((evidence.header_from&&emailAddress(evidence.header_from)||'').split('@',1)[0])||program&&NOTICE_SUBJECT.test(subject))reasons.add('receipt-or-notice')
  // A null return path (`MAIL FROM:<>`) is how delivery reports and RFC 3834 auto-replies arrive.
  if(evidence.envelope_from===''||evidence.envelope_from==='<>'||header('return-path')==='<>')reasons.add('null-sender')
  // Lists and bulk senders add X-Auto-Response-Suppress to people's mail too.

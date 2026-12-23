@@ -11,6 +11,7 @@ export async function providerRefusalJourney(){
  // As Resend: a key it knows returns its first result, the same key with other content is refused.
  mail.respond=({headers,body})=>{
   const key=headers['idempotency-key'],content=JSON.stringify(body)
+  if(body.text.includes('A third'))return new Response(null,{status:502})
   if(provider==='down'||typeof provider==='function'&&provider(body))return Response.json({name:'daily_quota_exceeded'},{status:429})
   if(taken.has(key)&&taken.get(key)!==content)return Response.json({name:'invalid_idempotent_request'},{status:409})
   const again=taken.has(key);taken.set(key,content)
@@ -93,7 +94,8 @@ export async function providerRefusalJourney(){
   // waits too, and then one mail names every answer.
   provider=body=>body.text.includes('never leaves')||recipients(body).includes('boss@example.com')
   await later(24*HOUR);const last=tries('never leaves').length
-  assert.deepEqual([(await delivery(never)).state,(await delivery(also)).state,(await delivery(third)).state],['failed','failed','failed'])
+  assert.deepEqual([(await delivery(never)).state,(await delivery(also)).state,(await delivery(third)).state],['failed','failed','uncertain'])
+  assert.match((await delivery(third)).error,/may have taken/,'a 502 never said that nothing was taken')
   assert.equal(owner().length,1);assert.equal(tries('did not take').length,2,'a refused mail to the owner is not tried again within the hour')
   provider='up'
   await later(26*HOUR);assert.equal(tries('never leaves').length,last)

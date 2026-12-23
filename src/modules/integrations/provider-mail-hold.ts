@@ -33,8 +33,10 @@ const gaveUp='The mail provider refused this email for 23 hours; it is not sent 
 const answeredSince='Not sent again: the customer has had a later answer in this ticket'
 const withdrawn='Not sent again: the message was removed'
 const providerChanged='The mail provider was changed after it may have taken this email; check there before sending it again'
+const maybeTaken='The mail provider gave no clear answer for 23 hours and may have taken this email; check there before sending it again'
+const unclear=[providerChanged,maybeTaken]
 /** The reasons an answer shows whose mail waits here or ended here. */
-export const heldMailReasonsSql=[providerMailHeld,gaveUp,answeredSince,withdrawn,providerChanged].map(reason=>`'${reason}'`).join(',')
+export const heldMailReasonsSql=[providerMailHeld,gaveUp,maybeTaken,answeredSince,withdrawn,providerChanged].map(reason=>`'${reason}'`).join(',')
 // The wording the ticket already shows for a customer who may not be written to.
 const consentRefused='Requester unavailable or email notices disabled'
 const knowledgeChanged='Knowledge access changed; edit and resend for the current recipients'
@@ -112,7 +114,7 @@ export async function endProviderHold(env:Env,row:Held,reason:string,event:Pick<
  const now=Date.now(),open={sql:"EXISTS(SELECT 1 FROM email_deliveries WHERE id=? AND state='sending' AND error=? AND updated_at=?)",params:[row.id,providerMailHeld,row.updated_at]}
  await env.DB.batch([
   auditStatement(env.DB,{...event,projectId:row.project_id,category:'integration',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:row.id}},now,open),
-  env.DB.prepare("UPDATE email_deliveries SET state=?,error=?,provider_id=NULL,updated_at=? WHERE id=? AND state='sending' AND error=? AND updated_at=?").bind(reason===providerChanged?'uncertain':'failed',reason,now,row.id,providerMailHeld,row.updated_at),
+  env.DB.prepare("UPDATE email_deliveries SET state=?,error=?,provider_id=NULL,updated_at=? WHERE id=? AND state='sending' AND error=? AND updated_at=?").bind(unclear.includes(reason)?'uncertain':'failed',reason,now,row.id,providerMailHeld,row.updated_at),
   tellNotSent(env,row.id,now),
  ])
 }
@@ -130,7 +132,7 @@ export async function openProviderHolds(env:Env,deliveryId:string){
  const tried=(row:{provider_id:string|null})=>row.provider_id?.startsWith('tried:'),current=held.some(tried)?await account(env):null
  let open=false
  for(const row of held){
-  const ends=row.ends??(tried(row)&&row.provider_id!==current?providerChanged:null)
+  const ends=row.ends===gaveUp&&tried(row)?maybeTaken:row.ends??(tried(row)&&row.provider_id!==current?providerChanged:null)
   if(ends)await endProviderHold(env,row,ends)
   else if(row.due)open=true
  }

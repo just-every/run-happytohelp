@@ -27,7 +27,7 @@ const lines=(text:string)=>text.split('\n').reduce<string[]>((all,line,index,eve
 /** The sentences as they were written, so that the hold can show one. */
 const written=(text:string)=>lines(text).flatMap(line=>line.replace(/^\s*(?:(?:[-*+•>]|#+|\d+[.)])\s+)+/,'').split(/(?<=[.!?][)"”»*_]{0,3})(?=\s)|(?<=[。！？])/))
  .map(part=>part.replace(/\s+/g,' ').trim()).filter(part=>/[\p{L}\p{N}]/u.test(part))
-const folded=(sentence:string)=>plain(sentence).replace(/\]\([^)\s]*\)|\((?:\/|#)[^)\s]*\)/g,' ').replace(/[*_`#|[\]\\]+/g,' ').replace(/\s+/g,' ').trim()
+const folded=(sentence:string)=>plain(sentence).replace(/\]\([^()\s]*\)|\((?:\/|#)[^()\s]*\)/g,' ').replace(/[*_`#|[\]\\]+/g,' ').replace(/\s+/g,' ').trim()
 
 const single=(text:string)=>text.replace(/ {2,}/g,' ')
 /** A heading or the cells of a table row: a few words that say nothing about what they name. */
@@ -43,10 +43,12 @@ function statesMoney(sentence:string,reading:Reading,label:boolean,question:bool
   if(ours&&!theirs&&/\d ?%/.test(text))return true
   if(!theirs&&(one.price.test(text)||frame.money.test(text))&&!works&&(ours||frame.tells.test(text)&&!label&&!onPaper))return true
   if(ours)return one.gives.test(text)||one.price.test(text)&&one.change.test(text)
-  if(!one.gives.test(text)||theirs||label&&!one.gives.test(text.replace(frame.names,' ')))return false
+  if(!one.gives.test(text)||theirs||label&&!exact.test(text)&&!one.gives.test(text.replace(frame.names,' ')))return false
   return exact.test(text)?!onPaper||!works:!works&&!onPaper
  })
 }
+/** The short answer below a question: "Absolutely." */
+const agrees=(sentence:string)=>answersNow(sentence)||/^(?:absolutely|certainly|definitely|sure|always|never)\b/.test(sentence)
 const everyLanguage=languagesOf('')
 /** An article is read in its own language. Only a sentence that is clearly in another one is read in that as well. */
 function readIn(sentence:string,article:Reading){
@@ -67,7 +69,7 @@ export function readArticle(parts:readonly string[],published:readonly Amount[]=
   const words=folded(sentence),sums=amounts(words),fresh=sums.find(one=>!published.some(price=>same(price,one)))
   const unread=!languagesOf(words).length||/[^\p{Script=Latin}\P{L}]/u.test(words)
   // A question states nothing by itself. The yes or no after it does.
-  const question=/[?？][)"”»*_]*$/.test(sentence)&&!answersNow(folded(sentences[index+1]??''))
+  const question=/[?？][)"”»*_]*$/.test(sentence)&&!agrees(folded(sentences[index+1]??''))
   const states=!!fresh||!sums.length&&spelledSum(words)||statesMoney(words,readIn(words,article),labels(sentence),question)||unread&&foreign.test(words)
   if(states)return {states:true,why:(fresh?`it names ${said(fresh)}, which is not in your published help articles,`:'it states something about money')+` in the sentence ${quoted(sentence)}`}
  }

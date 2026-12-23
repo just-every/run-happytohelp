@@ -9,7 +9,7 @@ const vague='few|couple(?: of)?|some|several|half|dozens?(?: of)?|hundreds of|th
 const quantities=new RegExp(`${start}(?:${numbers}|(?:${vague})${end})`,'gu')
 /** "Thirty euros" or "a few dollars" is a sum; "choose euros or dollars" is none. */
 export const spelledSum=(sentence:string)=>[...sentence.matchAll(quantities)].some(match=>
- namesCurrency(sentence.slice(match.index!+match[0].length).split(/[\s-]+/).filter(Boolean).slice(0,2).join(' ')))
+ namesCurrency(sentence.slice(match.index!+match[0].length,match.index!+match[0].length+80).split(/[\s-]+/).filter(Boolean).slice(0,2).join(' ')))
 
 /** Who writes, and what the reader is told to get: "I'll send you the euros", "you will get dollars". */
 const persons:Readonly<Record<keyof typeof articleLanguages,string>>={

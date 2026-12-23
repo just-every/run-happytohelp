@@ -1060,7 +1060,9 @@ The answer has `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`,
 `examples`, `not_compared` and `url`. `cases` counts only fair comparisons, and
 `not_compared` says why the others are left out. Examples where the old service
 did better come first. The reply permission in force when you call decides
-which replies would have gone out by themselves. `basis` is `side_by_side` only
+which replies would have gone out by themselves. A message you `hold` is handed
+to a person and never counts as answered, also with a line to the customer.
+`basis` is `side_by_side` only
 when both services really answered every message compared.
 
 `url` opens the comparison for the owner under **Reports → Before you switch

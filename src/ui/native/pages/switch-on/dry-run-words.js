@@ -18,4 +18,4 @@ export const reasons = {
     outside_period: 'This message lies outside the period.',
 };
 export const judgements = {new: 'Your manager’s answer is better', old: 'What was really sent is better', same: 'As good as each other', unknown: 'Nobody can tell which is better'};
-export const wouldLeave = {by_itself: 'Would have gone out by itself', waits: 'Would have waited for you', no_reply: 'Would have sent no reply'};
+export const wouldLeave = {by_itself: 'Would have gone out by itself', after_first_yes: 'Would have gone out by itself, once you had said yes to a first reply', waits: 'Would have waited for your yes', handed_over: 'Would have handed this to a person', no_reply: 'Would have sent no reply'};

@@ -104,6 +104,9 @@ export async function switchOnJourney(){
   assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better]).sort()],['replay',4,[['Is the synthetic lamp in stock?','old'],['Please ring me','unknown'],['Left alone','same'],[turn(answered).subject||'Where is my parcel?','same']].sort()],JSON.stringify(run))
   assert.deepEqual([run.examples[0].better,run.examples.find(item=>item.better==='unknown').old],['old','Done without writing: Rang the customer.'])
   assert.match(run.headline,/worse in 1, nobody can tell in 1/)
+  // What is handed to a person is no answer, and the owner's permission today decides the rest.
+  assert.deepEqual(run.measures.filter(item=>/yes|person|nobody asked/i.test(item.label)).map(item=>item.new),[2,1,1],JSON.stringify(run.measures))
+  assert.match(run.headline,/answered 2 itself.* and handed 1 to a person\.$/)
   const {h2h_agent_operations:operations,...untouched}=await stored(),{h2h_agent_operations:earlier,...same}=kept
   assert.deepEqual(untouched,same,'a dry run changes no ticket, customer, draft, queue, notification, outbox or report row')
   assert.equal(operations.length,earlier.length+1)

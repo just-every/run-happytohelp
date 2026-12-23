@@ -29,6 +29,7 @@ export default function DryRunCase({projectId, item}) {
                 {item.ran_at === null && <p className="switch-on-state">{wouldLeave[leaves]}</p>}
                 {item.new_seconds !== null && <p className="switch-on-note">{item.ran_at === null ? `Written in ${duration(item.new_seconds)}` : `Answered after ${duration(item.new_seconds)}`}</p>}
                 {item.action && <p>{item.action}</p>}
+                {item.reply && leaves === 'handed_over' && <p className="switch-on-note">Its line to the customer meanwhile:</p>}
                 {item.reply && <Words text={item.reply} quoted/>}
                 {item.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {item.needs}</p>}
             </section>

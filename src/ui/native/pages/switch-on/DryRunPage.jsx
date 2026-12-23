@@ -14,7 +14,9 @@ const views = [
     ['same', 'As good as each other', item => !item.reason && item.better === 'same'],
     ['unknown', 'Nobody can tell', item => !item.reason && item.better === 'unknown'],
     ['by_itself', 'Would have gone out by itself', item => !item.reason && item.leaves === 'by_itself'],
-    ['waits', 'Would have waited for you', item => !item.reason && item.leaves === 'waits'],
+    ['after_first_yes', 'Would have gone out after your first yes', item => !item.reason && item.leaves === 'after_first_yes'],
+    ['waits', 'Would have waited for your yes', item => !item.reason && item.leaves === 'waits'],
+    ['handed_over', 'Handed to a person', item => !item.reason && item.leaves === 'handed_over'],
     ['left', 'Not compared', item => item.reason],
 ];
 const side = {old: 'Your old service', new: 'HappyToHelp'};

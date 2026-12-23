@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "ea3eecd686063807b5a7e503930a66fe9e472665acd9c9df503a70db2d0e3041",
+      "sha256": "78405b778f43589c18515d10ad8699effc80008c30145aa6862afe596565d99e",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -11269,7 +11269,7 @@
       "executable": false
     },
     "src/modules/switch-on/dry-run/report.ts": {
-      "sha256": "a58fc3a3032805c23c6d6dc709db2df95f4d70428f21f38806fb0e699410ce7a",
+      "sha256": "265af93c933b6ace9e41eabbef4db84917f39efd5c202ad95cf104dff493bd1c",
       "executable": false
     },
     "src/modules/switch-on/dry-run/store.ts": {
@@ -15393,7 +15393,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/dry-run-words.js": {
-      "sha256": "38ae40208f79a4b5c9fa2635789316b0282e0ebd8cf5b6d9e6d942f69daa385a",
+      "sha256": "4c51ee452342b819dc2ac841b4e695b87bee81c0fad769e92b5bdde8a280a6e7",
       "executable": false
     },
     "src/ui/native/pages/switch-on/dry-run.css": {
@@ -15401,7 +15401,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunCase.jsx": {
-      "sha256": "8ef73e53d4b9f2009b99cc717d0885c41a6f146ea9e0ee682426603188302445",
+      "sha256": "bcf480f1f4ab6ce06f6fe1e6293abf444a666ea06c407a02e7d63ed6e89ae375",
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunList.jsx": {
@@ -15409,7 +15409,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunPage.jsx": {
-      "sha256": "108e9974260bcc7c3240f40dd2185023b6a945127082023146f972f2698bf747",
+      "sha256": "4cee307f0c385b242f00955ed59f0c812ee05a300a9f02a118797d87f30cfa14",
       "executable": false
     },
     "src/ui/native/pages/switch-on/switch-on.css": {
@@ -18189,7 +18189,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "2659d6fe51f0daff155d611107eb93a65e458d184b0a9149870eb03c418611de",
+      "sha256": "526914c95166f9000a5561035c844c53189b054040cca0c527bcee5fd9c3cd9a",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

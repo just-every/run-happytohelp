@@ -9,9 +9,15 @@ export interface Report {basis:'replay'|'side_by_side';period:{from:string;to:st
  headline:string;measures:Measure[];not_compared:string[];live:Live}
 
 const mayGo=new Set(['allowed','allowed_with_review'])
-export type Leaves='by_itself'|'waits'|'no_reply'
-/** Whether this reply would go out by itself under the permission the reply tool itself answers to. */
-export const leaves=(item:Pick<Case,'would'|'channel'>,live:Live):Leaves=>item.would==='reply'?mayGo.has(live.replies)&&businessReplyChannel(item.channel)?'by_itself':'waits':item.would==='hold'?'waits':'no_reply'
+export type Leaves='by_itself'|'after_first_yes'|'waits'|'handed_over'|'no_reply'
+/** Whether this reply would go out by itself under the permission the reply tool itself answers to.
+ * A message the manager gives to a person is no answer that waits for a yes: somebody has to do the work. */
+export function leaves(item:Pick<Case,'would'|'channel'>,live:Live):Leaves{
+ if(item.would==='hold')return 'handed_over'
+ if(item.would!=='reply')return 'no_reply'
+ if(!businessReplyChannel(item.channel))return 'waits'
+ return mayGo.has(live.replies)?'by_itself':live.replies==='first_reply_asks'?'after_first_yes':'waits'
+}
 
 const reasons:Record<Reason|'not_recorded',string>={
  not_recorded:'not looked at by your manager',not_judged:'not judged',not_answered:'never answered',
@@ -29,14 +35,16 @@ export const oldSeconds=(item:Case)=>item.old.at===null||item.old.at<item.at?nul
 
 const permission:Record<string,string>={
  allowed:'If your policy limits how many replies go out in a day, a busy day would have held some of these; that is not worked out here.',
- first_reply_asks:'You have not yet said yes to a first reply, so every reply counts as waiting for you. After that yes, ordinary replies go out by themselves.',
+ first_reply_asks:'You have not yet said yes to a first reply, so today every reply would wait for you. After that yes, ordinary replies go out by themselves.',
  each_reply_asks:'Your policy asks for your yes on every reply, so every reply counts as waiting for you.',
 }
 
 export function report(cases:readonly Case[],notRecorded:number,about:{from:string;to:string;timezone:string;now:number;live:Live}):Report{
  const {live}=about,fair=cases.filter(item=>!item.reason),messages=cases.length+notRecorded
  const count=(better:Better)=>fair.filter(item=>item.better===better).length
- const same=count('same'),newer=count('new'),older=count('old'),open=count('unknown'),goes=fair.filter(item=>leaves(item,live)==='by_itself'),waits=fair.filter(item=>leaves(item,live)==='waits')
+ const same=count('same'),newer=count('new'),older=count('old'),open=count('unknown'),goes=fair.filter(item=>leaves(item,live)==='by_itself')
+ const leaving=(how:Leaves)=>fair.filter(item=>leaves(item,live)===how).length
+ const later=leaving('after_first_yes'),waits=leaving('waits'),handed=leaving('handed_over'),silent=leaving('no_reply')
  const timed=(fair.some(item=>item.ran_at!==null)?fair:goes).filter(item=>newSeconds(item)!==null&&oldSeconds(item)!==null)
  const known=cases.filter(item=>item.old.state!=='unknown'&&!['repeated','already_here','outside_period'].includes(item.reason??''))
  const sideBySide=!!fair.length&&fair.every(item=>item.ran_at!==null)
@@ -44,15 +52,18 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
   {label:'Had the better answer',old:older,new:newer,better:older===newer?'same':older>newer?'old':'new'},
   {label:'Answers as good as each other',old:same,new:same,better:'same'},
   ...(open?[{label:'Nobody can tell which is better',old:open,new:open,better:null}]:[]),
-  {label:'Would go out without waiting for you',old:null,new:goes.length,better:null},
-  {label:'Would wait for you',old:null,new:waits.length,better:null},
-  {label:'Would get no reply',old:null,new:fair.length-goes.length-waits.length,better:null},
+  later?{label:'Your manager’s replies that go out by themselves once you have said yes to a first one',old:null,new:later,better:null}
+   :{label:'Your manager’s replies that go out by themselves',old:null,new:goes.length,better:null},
+  ...(waits?[{label:'Your manager’s replies that wait for your yes',old:null,new:waits,better:null}]:[]),
+  {label:'Handed to a person, who has to answer or act',old:null,new:handed,better:null},
+  {label:'No reply from your manager, and nobody asked',old:null,new:silent,better:null},
  ]:[]
  if(timed.length){
   const before=median(timed.map(item=>oldSeconds(item)!)),after=median(timed.map(item=>newSeconds(item)!))
   measures.push({label:`Typical time to the answer, ${plural(timed.length,'message')}`,old:duration(before),new:duration(after),better:before===after?'same':before<after?'old':'new'})
  }
- if(known.length)measures.push({label:`Messages with an answer, sent or ready for your yes, of ${known.length}`,old:known.filter(item=>item.old.state==='answered').length,new:known.filter(item=>item.reply).length,better:null})
+ // On the new side these are the manager's alone. A holding line beside a handover answers nothing.
+ if(known.length)measures.push({label:`Answered in words, of ${known.length}: by your people then, by your manager alone here`,old:known.filter(item=>item.old.text!==null).length,new:known.filter(item=>item.reply&&(item.would==='reply'||item.ran_at!==null)).length,better:null})
 
  const tally=new Map<Reason|'not_recorded',number>(notRecorded?[['not_recorded',notRecorded]]:[])
  for(const {reason} of cases)if(reason)tally.set(reason,(tally.get(reason)??0)+1)
@@ -69,7 +80,7 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
  ].filter(Boolean)
  const headline=!messages?'There were no customer messages in this period, so there is nothing to compare.'
   :!fair.length?`None of the ${plural(messages,'customer message')} could be compared fairly.`
-  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: your manager’s answer was as good in ${same}, better in ${newer} and worse in ${older}${open?`, nobody can tell in ${open}`:''}, and${goes.length} would have gone out without waiting for you.`
+  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: your manager’s answer was as good in ${same}, better in ${newer} and worse in ${older}${open?`, nobody can tell in ${open}`:''}, and it would have answered ${goes.length+later+waits} itself${later?', once you had said yes to a first reply':waits?`, ${waits} of them only after your yes`:''}, and handed ${handed} to a person.`
  return {basis:sideBySide?'side_by_side':'replay',period:{from:about.from,to:about.to},timezone:about.timezone,ran_at:new Date(about.now).toISOString(),
   cases:fair.length,looked_through:messages,headline,measures,not_compared,live}
 }
@@ -77,9 +88,9 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
 const clip=(text:string,length:number)=>text.length>length?text.slice(0,length-1).trimEnd()+'…':text
 /** The manager's side in words, also where it would have sent none. */
 export function newWords({would,reply,action,needs}:Pick<Case,'would'|'reply'|'action'|'needs'>){
- if(reply)return reply
+ if(reply&&would==='reply')return reply
  const why=action||needs
- return (would==='act'?'Done without a reply':would==='hold'?'Waited for you':'Left alone')+(why?`: ${why}`:'')
+ return (would==='act'?'Done without a reply':would==='hold'?'Handed to a person':'Left alone')+(why?`: ${why}`:'')+(reply?`\n\nIts line to the customer meanwhile: ${reply}`:'')
 }
 /** Up to 12 pairs. The ones where the old service did better come first and take at least half when there are that many. */
 export function examples(cases:readonly Case[],url:(item:Case)=>string){

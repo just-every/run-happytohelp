@@ -37,6 +37,8 @@ export async function peopleHereJourney(){
   // A file between that names neither of them changes nothing about that, and the reason stays the one that helps.
   const between=await upload([opened[3]]),whole=await upload([opened[3],...opened.filter(id=>id!==opened[3])]);assert.deepEqual(await counts(),after);assert.deepEqual(still(whole.plan),no)
   // Undo, last file first, takes back what the files brought, and nobody.
+  // Ordinary setting up is no edit of what a file brought in, so the way back stays open.
+  await app.ok(`/api/management/projects/${owner.projectId}/settings`,{method:'PUT',token:owner.token,body:{name:'Renamed after moving in'}})
   for(const {plan} of [whole,between,again,first])assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone');assert.deepEqual([await counts(),await everybody()],[before,then])
   // Bea writes a mail herself. That proves the address, and her ticket comes in like the others.
   await mail(address(bea),'It is me','I also wrote in the old place');const proven=await upload(opened);assert.deepEqual(refused(proven.plan),no.filter(row=>row.includes(String(owns))||row.includes(String(opened[4]))))

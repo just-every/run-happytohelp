@@ -84,15 +84,20 @@ function where(t:Table,{project,id}:Ref=bound){
 }
 function params(t:Table,destination:string,id:string){return t.direct?[destination,id]:t.nativeOnly?[id,destination]:t.name==='move_in_message_sources'?[destination,destination,id]:['knowledge_article_categories','knowledge_translations','macro_heads'].includes(t.name)?[id,destination]:[destination,id]}
 const realPolicyColumns=new Set(['first_response_minutes','next_response_minutes','resolution_minutes','approaching_minutes','unattended_minutes'])
+/** How often the assistant's view of a person went stale. Any settings change, a renamed workspace or a published help
+ * article moves it for everybody, so it says nothing about whether somebody edited what a file brought in. */
+const countsForAssistant=(t:Table,column:string)=>t.name==='context_subjects'&&column==='revision'
+const held=(t:Table,row:Record<string,any>,column:string)=>countsForAssistant(t,column)?0:column==='publication_version'?`${row.source_incarnation}:${row.source_revision}`:row[column]??null
 function readColumn(t:Table,column:string){
  if(t.name==='conversations'&&['priority','submitter_id','submitter_type'].includes(column))return "CASE WHEN EXISTS(SELECT 1 FROM move_in_origins owned WHERE owned.project_id=native.project_id AND owned.target_id=native.id AND owned.target_kind='conversation' AND json_extract(owned.source_json,'$.ticket_fields')=1) THEN native."+column+" ELSE NULL END"
+ if(countsForAssistant(t,column))return '0'
  return t.name==='sla_policies'&&realPolicyColumns.has(column)?`CASE WHEN ${column}=CAST(${column} AS INTEGER) THEN CAST(${column} AS INTEGER) ELSE ${column} END`:column
 }
 function select(t:Table,ref:Ref=bound){const columns=t.columns.map(c=>readColumn(t,c));return `(SELECT COALESCE(json_group_array(json_array(${columns.join(',')})),'[]') FROM (SELECT * FROM ${t.name} WHERE ${where(t,ref)} ORDER BY ${t.order}) AS native)`}
 function priorityShape(kind:string,value:NativeValue){if(kind==='conversation'&&value.source.ticket_fields!==1)for(const row of value.tables.conversations??[]){delete row.priority;delete row.submitter_id;delete row.submitter_type}return value}
 
 function orderKey(t:Table,row:Record<string,any>){return t.name==='email_threading_keys'?`${row.key_kind}:${row.key_value}`:String(row[t.order])}
-function expected(t:Table,value:NativeValue){return JSON.stringify([...(value.tables[t.name]??[])].sort((a,b)=>orderKey(t,a)<orderKey(t,b)?-1:orderKey(t,a)>orderKey(t,b)?1:0).map(row=>t.columns.map(column=>column==='publication_version'?`${row.source_incarnation}:${row.source_revision}`:row[column]??null)))}
+function expected(t:Table,value:NativeValue){return JSON.stringify([...(value.tables[t.name]??[])].sort((a,b)=>orderKey(t,a)<orderKey(t,b)?-1:orderKey(t,a)>orderKey(t,b)?1:0).map(row=>t.columns.map(column=>held(t,row,column))))}
 function guard(row:TargetRow|null,destination:string,kind:string,id:string):D1Sql {
  const defs=definitions(kind),clauses:string[]=[],bindings:any[]=[]
  for(const t of defs){if(!row&&kind==='contact'&&t.name==='contacts'){clauses.push(`(${select(t)}=? OR EXISTS(SELECT 1 FROM contacts WHERE project_id=? AND id=? AND name IS NULL AND email IS NULL AND external_id IS NULL AND is_verified=0 AND json_extract(metadata_json,'$.is_erased')=1))`);bindings.push(...params(t,destination,id),'[]',destination,id)}else{clauses.push(`${select(t)}=?`);bindings.push(...params(t,destination,id),row?expected(t,row.value as unknown as NativeValue):'[]')}}
@@ -121,7 +126,7 @@ export function completeNativeValue(kind:string,value:NativeValue):NativeValue {
   value.tables.macro_versions??=[{macro_id:m.id,project_id:m.project_id,version:1,title:m.title,content:m.content,actions_json:'{}',scope_json:'{"visibility":"shared","roles":[],"groups":[],"brands":[]}',created_by:m.created_by,created_at:m.updated_at}]
  }
 
- for(const t of definitions(kind))value.tables[t.name]=(value.tables[t.name]??[]).map(row=>Object.fromEntries(t.columns.map(column=>[column,column==='publication_version'?`${row.source_incarnation}:${row.source_revision}`:row[column]??null]))).sort((a,b)=>orderKey(t,a)<orderKey(t,b)?-1:orderKey(t,a)>orderKey(t,b)?1:0)
+ for(const t of definitions(kind))value.tables[t.name]=(value.tables[t.name]??[]).map(row=>Object.fromEntries(t.columns.map(column=>[column,held(t,row,column)]))).sort((a,b)=>orderKey(t,a)<orderKey(t,b)?-1:orderKey(t,a)>orderKey(t,b)?1:0)
  // An absent relationship has no new semantic content. Preserve the canonical
  // value of earlier contact imports so their existing repeat/undo custody holds.
  if(kind==='article'&&!value.tables.knowledge_translations.length)delete value.tables.knowledge_translations

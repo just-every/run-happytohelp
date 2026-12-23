@@ -168,7 +168,9 @@ export function happyTools(env:Env):ToolDefinition[]{
    try{result=await effect(args,ctx,actor,authority)}catch(error){
     if(error instanceof HTTPException){
      const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
-     if(codes[error.status])throw new ToolRefusal(codes[error.status],undefined,error.status===400&&error.message?{reason:error.message}:undefined)
+     // The ticket's own revision can be right and the slot still taken: an earlier draft stays after a colleague sends it.
+     const reason=error.status===409&&name==='conversations.draft'?'The ticket changed, or a draft of yours is still there. Read happytohelp.drafts.read and pass its usage_id as draft_id.':error.status===400?error.message:''
+     if(codes[error.status])throw new ToolRefusal(codes[error.status],undefined,reason?{reason}:undefined)
     }
     throw error
    }

@@ -118,6 +118,7 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  assert.equal((await memberCall(newNames[4],memberArgs)).outcome,'done')
  assert.equal((await native(C(erased.ticket.id)+'/macro-draft')).data.content,firstArgs.content)
  assert.equal((await call(newNames[4],args(erased.ticket,'Stale null replacement'))).code,'revision_conflict')
+ assert.match(JSON.stringify((await rpc('tools/call',{name:newNames[4],arguments:args(erased.ticket,'Stale null replacement')})).data),/a draft of yours is still there\. Read happytohelp\.drafts\.read and pass its usage_id/,'the refusal says how to replace the earlier draft')
  assert.equal((await call(newNames[4],{...firstArgs,content:'Different retry'})).code,'idempotency_conflict')
  const edited=await call(newNames[4],args(erased.ticket,'Synthetic updated personal draft',draft.usage_id));assert.equal(edited.outcome,'done')
  assert.equal((await call(newNames[4],args(erased.ticket,'Stale prior version',draft.usage_id))).code,'revision_conflict')

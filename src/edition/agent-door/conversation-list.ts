@@ -16,6 +16,7 @@ import {otherDeskSql,otherDeskView,waitsSince} from '../../modules/move-in/other
 import {heldMailSummary} from './held-mail'
 import {ownerAnswerSummary} from './owner-waiting'
 import {olderWaitingSummary} from './older-waiting'
+import {followedMailboxesSummary} from './followed-mailboxes'
 
 type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;oldest_first?:boolean;automatic_mail?:boolean;moved_in?:boolean;source_ticket_id?:string;mail_stopped?:MailStopFilter;problem_id?:string;cursor?:string;limit?:number;stopped_replies_cursor?:string}
 
@@ -79,7 +80,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  // An empty queue can mean that nobody wrote, or that no customer mail arrives here at all.
  const looksAll=!conversations.length&&cursor===undefined&&!ctx.clientId?.startsWith('edition:')&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id].every(value=>value===undefined)
  const mail={...(looksAll?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
-  ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?await olderWaitingSummary(env,actor,since):{}}:{})}
+  ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
  return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,...row})=>({
   ...row,automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?await excerptOf(env,ctx,latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
  }))),next_cursor,...mail})

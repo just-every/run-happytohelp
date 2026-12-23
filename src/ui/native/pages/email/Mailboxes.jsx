@@ -5,14 +5,17 @@ import {useConfirmation} from '../ConfirmDialog';
 import MailboxEditor from './MailboxEditor';
 import MailboxHistory from './MailboxHistory';
 import MailboxDetails from './MailboxDetails';
+import MailboxFollow from './MailboxFollow';
 import {jsonBody,mailboxPath,readMail} from './mail-api';
 import './email.css';
 
 export default function Mailboxes({projectId,role}) {
+ // Coming back from Google or Microsoft: the mailbox that was connected, or that nothing was.
+ const [returned]=useState(()=>new URLSearchParams(window.location.search).get('mailbox'));
  const [result,setResult]=useState(null),[agents,setAgents]=useState([]),[selected,setSelected]=useState(null),[editor,setEditor]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const {ask,dialog}=useConfirmation(), path=mailboxPath(projectId), allowed=['owner','admin'].includes(role), alive=useRef(true);
  const load=useCallback(async()=>{const response=await readMail(path);if(alive.current)setResult(response);},[path]);
- useEffect(()=>{alive.current=true;setResult(null);setError('');setSelected(null);setEditor(null);if(allowed){load().catch(failure=>setError(failure.message));readMail(`/api/management/projects/${encodeURIComponent(projectId)}/agents`).then(response=>{if(alive.current)setAgents(response.data.filter(agent=>agent.id&&!agent.pending));}).catch(failure=>{if(alive.current)setError(failure.message);});}return()=>{alive.current=false;};},[load,allowed,projectId]);
+ useEffect(()=>{alive.current=true;setResult(null);setError('');setNotice(returned==='cancelled'?'Access was not given, so nothing was connected.':returned?'Mailbox connected.':'');setSelected(returned);setEditor(null);if(allowed){load().catch(failure=>setError(failure.message));readMail(`/api/management/projects/${encodeURIComponent(projectId)}/agents`).then(response=>{if(alive.current)setAgents(response.data.filter(agent=>agent.id&&!agent.pending));}).catch(failure=>{if(alive.current)setError(failure.message);});}return()=>{alive.current=false;};},[load,allowed,projectId,returned]);
  const act=async(suffix,init,message)=>{
   if(busy)return null;setBusy(true);setError('');setNotice('');
   try{const response=await readMail(path+suffix,init);if(alive.current){setNotice(message);await load();}return response;}
@@ -29,15 +32,16 @@ export default function Mailboxes({projectId,role}) {
  return <Section title="Mailboxes" description="Connect shared support addresses, choose sender names and signatures, and manage receiving history.">
   <div className="email-workspace" aria-busy={busy} onKeyDown={event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT')event.preventDefault();}}>
    {error&&<p role="alert" className="alert alert-danger">{error}</p>}{notice&&<p role="status" className="alert alert-info">{notice}</p>}
-   <div className="email-actions"><button type="button" className="btn btn-primary" onClick={()=>setEditor('create')} disabled={busy}>Add mailbox</button><button type="button" className="btn btn-white" disabled={busy} onClick={()=>load().catch(failure=>setError(failure.message))}>Refresh</button><Link to={`/projects/${projectId}/suspended`}>Suspended mail</Link></div>
+   <div className="email-actions"><button type="button" className="btn btn-primary" onClick={()=>setEditor('create')} disabled={busy}>Add mailbox</button><button type="button" className="btn btn-white" onClick={()=>setEditor('read')} disabled={busy}>Read a mailbox you still answer from</button><button type="button" className="btn btn-white" disabled={busy} onClick={()=>load().catch(failure=>setError(failure.message))}>Refresh</button><Link to={`/projects/${projectId}/suspended`}>Suspended mail</Link></div>
    {!result&&!error&&<p role="status">Loading mailboxes…</p>}
-   {result?.data.length===0&&<div className="settings-empty"><p>No connected mailboxes yet.</p>Forward an address on your domain or connect Google, Microsoft or IMAP.</div>}
+   {result?.data.length===0&&<div className="settings-empty"><p>No connected mailboxes yet.</p>Forward an address on your domain or connect Google, Microsoft or IMAP. Still answering somewhere else? Have that mailbox read, and nothing is sent from here.</div>}
    {result?.data.map(mailbox=><div className="email-mailbox" key={mailbox.id}>
-    <div className="email-mailbox-heading"><button type="button" className="btn btn-link email-mailbox-title" aria-expanded={selected===mailbox.id} onClick={()=>{setSelected(selected===mailbox.id?null:mailbox.id);setEditor(null);}}><strong>{mailbox.display_name||mailbox.address}</strong><span>{mailbox.address}</span></button><span className="h2h-chip h2h-chip--muted">{mailbox.provider==='microsoft'?'Microsoft Graph':mailbox.provider} · {mailbox.mode==='history'?'Import history only':mailbox.status?.replaceAll('_',' ')}</span></div>
+    <div className="email-mailbox-heading"><button type="button" className="btn btn-link email-mailbox-title" aria-expanded={selected===mailbox.id} onClick={()=>{setSelected(selected===mailbox.id?null:mailbox.id);setEditor(null);}}><strong>{mailbox.display_name||mailbox.address}</strong><span>{mailbox.address}</span></button><span className="h2h-chip h2h-chip--muted">{mailbox.provider==='microsoft'?'Microsoft Graph':mailbox.provider} · {mailbox.mode==='history'?'Import history only':mailbox.mode==='follow'&&mailbox.status==='connected'?'Read only':mailbox.status?.replaceAll('_',' ')}</span></div>
     {selected===mailbox.id&&mailbox.mode==='history'&&<MailboxHistory mailbox={mailbox} projectId={projectId} act={act} busy={busy} onReconnect={reconnect} onDisconnect={disconnect} onLive={turnOnLive}/>}
-    {selected===mailbox.id&&mailbox.mode!=='history'&&<MailboxDetails key={mailbox.id} mailbox={mailbox} agents={agents} act={act} busy={busy} onReconnect={reconnect} onDisconnect={disconnect}/>}
+    {selected===mailbox.id&&mailbox.mode==='follow'&&<MailboxFollow mailbox={mailbox} projectId={projectId} act={act} busy={busy} onReconnect={reconnect} onDisconnect={disconnect} onLive={turnOnLive}/>}
+    {selected===mailbox.id&&mailbox.mode==='live'&&<MailboxDetails key={mailbox.id} mailbox={mailbox} agents={agents} act={act} busy={busy} onReconnect={reconnect} onDisconnect={disconnect}/>}
    </div>)}
-   {editor&&<MailboxEditor key={editor.id||'create'} act={act} oauth={result?.oauth} socketHosts={result?.socketHosts} socketPorts={result?.socketPorts} busy={busy} reconnect={editor==='create'?null:editor} onDone={()=>setEditor(null)}/>}
+   {editor&&<MailboxEditor key={editor.id||editor} readOnly={editor==='read'} act={act} oauth={result?.oauth} socketHosts={result?.socketHosts} socketPorts={result?.socketPorts} busy={busy} reconnect={typeof editor==='string'?null:editor} onDone={saved=>{setEditor(null);if(saved?.mode==='follow')setSelected(saved.id);}}/>}
    {dialog}
   </div>
  </Section>;

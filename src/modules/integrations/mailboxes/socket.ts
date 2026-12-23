@@ -2,6 +2,7 @@ import {notificationSendSignal} from '../email-send-window'
 import type {connect} from 'cloudflare:sockets'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../../platform/env'
+import {publicHost} from '../../identity/workspace-defaults'
 import {base64,MIME_LIMIT,MailboxResponseTooLarge} from './http'
 import type {ImapCredential} from './types'
 type Socket=ReturnType<typeof connect>
@@ -55,6 +56,10 @@ export class MailSocket {
  async close(){clearTimeout(this.timer);this.signal?.removeEventListener('abort',this.abort);await this.socket.close().catch(()=>{})}
 }
 export const quote=(value:string)=>{if(/[\r\n\0]/.test(value)||value.length>2048)throw new HTTPException(400,{message:'Invalid mailbox credential'});return '"'+value.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"'}
+/** The server's own answer to a command it refused. */
+export class ImapRejection extends Error {
+ constructor(readonly answer:string){super('IMAP command rejected')}
+}
 export class ImapSession {
  private counter=0
  wire:MailSocket
@@ -64,15 +69,23 @@ export class ImapSession {
   const lines:string[]=[],literals:Uint8Array[]=[]
   for(let i=0;i<10000;i++){
    const line=await this.wire.line();lines.push(line)
-   if(line.startsWith(`${tag} `)){if(!line.startsWith(`${tag} OK`))throw new Error('IMAP command rejected');return {lines,literals}}
+   if(line.startsWith(`${tag} `)){if(!line.startsWith(`${tag} OK`))throw new ImapRejection(line);return {lines,literals}}
    if(line.startsWith('* BYE'))throw new Error('IMAP session ended')
    const literal=line.match(/\{(\d+)\}$/);if(literal)literals.push(await this.wire.literal(Number(literal[1])))
   }
   throw new Error('IMAP response exceeds line limit')
  }
 }
-export async function openImap(env:Env,credential:ImapCredential,folder?:string){
- const wire=await MailSocket.open(validateSocketHost(env,credential.imapHost),validateSocketPort(env,credential.imapPort,993)),session=new ImapSession(wire)
+/** A mailbox that is only read may be on any public mail server, so an owner can connect it without changing the
+ * installation. The port stays among the installation's TLS ports. */
+export function validateReadingHost(env:Env,value:unknown){
+ const host=typeof value==='string'&&value.length<=253?publicHost('https://'+value.trim()):null
+ if(host&&host===(value as string).trim().toLowerCase())return host
+ if(typeof value!=='string'||!socketHosts(env).includes(value.toLowerCase()))throw new HTTPException(400,{message:'Enter the name of the mail server as your provider gives it, for example imap.example.com'})
+ return validateSocketHost(env,value)
+}
+export async function openImap(env:Env,credential:ImapCredential,folder?:string,reading=false){
+ const wire=await MailSocket.open((reading?validateReadingHost:validateSocketHost)(env,credential.imapHost),validateSocketPort(env,credential.imapPort,993)),session=new ImapSession(wire)
  try{
   const greeting=await wire.line();if(!greeting.startsWith('* OK'))throw new Error('IMAP greeting rejected')
   await session.command(`LOGIN ${quote(credential.username)} ${quote(credential.password)}`)

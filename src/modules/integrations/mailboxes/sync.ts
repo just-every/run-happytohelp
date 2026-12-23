@@ -7,6 +7,7 @@ import {MailboxProviderError,MailboxResponseTooLarge} from './http'
 import {gmailPage,graphPage,imapPage,BackfillRequired,type Cursor} from './sync-providers'
 import type {MailboxReceiver,MailboxSyncOptions} from './types'
 import {auditStatement} from '../../audit/record'
+import {LOOK_AGAIN_MS,followMailbox} from './follow/sync'
 
 const FAILURE_BACKOFF_MS=5*60000
 const permanentMessageError=(error:unknown):error is HTTPException=>error instanceof HTTPException&&[400,409,413,422].includes(error.status)
@@ -106,19 +107,19 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
 }
 export async function syncConnectedMailboxes(env:Env,receive:MailboxReceiver,options:{limit?:number}={}){
  const limit=Math.max(1,Math.min(20,Math.floor(options.limit||4)))
- const eligible=`FROM mailbox_connections m WHERE m.status='connected' AND m.provider<>'forwarding' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')<>'history' AND (m.sync_lock_until IS NULL OR m.sync_lock_until<?)
+ const eligible=`FROM mailbox_connections m WHERE m.status='connected' AND m.provider<>'forwarding' AND (coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' OR json_extract(m.cursor_json,'$.mode')='follow' AND (coalesce(m.last_sync_at,0)<=? OR json_extract(m.cursor_json,'$.whole') IS NOT 1 OR json_extract(m.cursor_json,'$.batch') IS NOT NULL)) AND (m.sync_lock_until IS NULL OR m.sync_lock_until<?)
  AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=m.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`
- const now=Date.now()
- if(!await env.DB.prepare('SELECT 1 '+eligible+' LIMIT 1').bind(now).first())return []
- const [healthy,retries]=await env.DB.batch<{project_id:string;id:string}>([
-  env.DB.prepare(`SELECT m.project_id,m.id ${eligible} AND m.error_code IS NULL ORDER BY coalesce(m.last_sync_at,0),m.id LIMIT ?`).bind(now,limit),
-  env.DB.prepare(`SELECT m.project_id,m.id ${eligible} AND m.error_code IS NOT NULL AND m.updated_at<=? ORDER BY m.updated_at+?,m.id LIMIT ?`).bind(now,now-FAILURE_BACKOFF_MS,FAILURE_BACKOFF_MS,limit),
+ const now=Date.now(),looked=now-LOOK_AGAIN_MS
+ if(!await env.DB.prepare('SELECT 1 '+eligible+' LIMIT 1').bind(looked,now).first())return []
+ const [healthy,retries]=await env.DB.batch<{project_id:string;id:string;follow:number|null}>([
+  env.DB.prepare(`SELECT m.project_id,m.id,json_extract(m.cursor_json,'$.mode')='follow' follow ${eligible} AND m.error_code IS NULL ORDER BY coalesce(m.last_sync_at,0),m.id LIMIT ?`).bind(looked,now,limit),
+  env.DB.prepare(`SELECT m.project_id,m.id,json_extract(m.cursor_json,'$.mode')='follow' follow ${eligible} AND m.error_code IS NOT NULL AND m.updated_at<=? ORDER BY m.updated_at+?,m.id LIMIT ?`).bind(looked,now,now-FAILURE_BACKOFF_MS,FAILURE_BACKOFF_MS,limit),
  ])
  // Reserve a slot for the oldest due retry. Healthy inboxes keep the other slots;
  // unused healthy slots go to due retries. Neither group can starve the other.
  const rows=healthy.results.slice(0,retries.results.length?limit-1:limit)
  rows.push(...retries.results.slice(0,limit-rows.length))
  const results=[]
- for(const row of rows)try{if(!cronRoom(env,25))break;results.push({mailboxId:row.id,...await syncMailbox(env,row.project_id,row.id,receive)})}catch{results.push({mailboxId:row.id,error:'sync_failed'})}
+ for(const row of rows)try{if(!cronRoom(env,row.follow?60:25))break;results.push({mailboxId:row.id,...await (row.follow?followMailbox(env,row.project_id,row.id):syncMailbox(env,row.project_id,row.id,receive))})}catch{results.push({mailboxId:row.id,error:'sync_failed'})}
  return results
 }

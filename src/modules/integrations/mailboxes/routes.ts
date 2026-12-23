@@ -1,5 +1,5 @@
 import {mailboxHistoryRoutes} from './history-routes'
-import {mailboxMode,requestedMode} from './mode'
+import {mailboxMode,requestedMode,type MailboxMode} from './mode'
 import {openImap} from './socket'
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
@@ -10,7 +10,9 @@ import {auditStatement,requestSource} from '../../audit/record'
 import {address,assertAddressAvailable,getMailbox,publicMailbox,saveConnection} from './store'
 import {mailboxOAuthRoutes,beginOAuth,callbackUrl} from './oauth-routes'
 import {oauthConfig} from './oauth-provider'
-import {socketHosts,socketPorts,validateSocketHost,validateSocketPort,verifyImap} from './socket'
+import {socketHosts,socketPorts,validateReadingHost,validateSocketHost,validateSocketPort,verifyImap} from './socket'
+import {findSentFolder} from './follow/imap'
+import {followMailbox} from './follow/sync'
 import {syncMailbox} from './sync'
 import type {MailboxIncoming,MailboxRow,ImapCredential} from './types'
 
@@ -37,10 +39,10 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
   const actor=await scope(c,true);await requireStepUp(c,actor,'integration.install')
   const body=await c.req.json(),mode=requestedMode(body.mode),credential=imapInput(c.env,body,mode),primary=address(body.address),id=crypto.randomUUID()
   await assertAddressAvailable(c.env,actor.projectId,primary,id)
-  try{await verifyMailbox(c.env,credential,mode)}catch{throw new HTTPException(502,{message:'IMAP or SMTP connection failed; verify TLS hosts and credentials'})}
+  const sentFolder=await verifyMailbox(c.env,credential,mode,body.sentFolder).catch(error=>{if(error instanceof HTTPException)throw error;throw new HTTPException(502,{message:mode==='live'?'IMAP or SMTP connection failed; verify TLS hosts and credentials':'The mail server did not let HappyToHelp in. Check the server name, the username and the password. Many providers need an app password here.'})})
   // Re-read membership after the external credential check.
   await scope(c,true)
-  await saveConnection(c.env,{id,projectId:actor.projectId,provider:'imap',address:primary,displayName:text(body.displayName||'',200),actorId:actor.id,credential,mode,addresses:[{address:primary,canSend:mode==='live'}]})
+  await saveConnection(c.env,{id,projectId:actor.projectId,provider:'imap',address:primary,displayName:text(body.displayName||'',200),actorId:actor.id,credential,mode,sentFolder,addresses:[{address:primary,canSend:mode==='live'}]})
   return c.json({data:await publicMailbox(c.env,await getMailbox(c.env,actor.projectId,id))},201)
  })
  app.post('/projects/:projectId/mailboxes/:mailboxId/reconnect',async c=>{
@@ -50,7 +52,7 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
   const body=await c.req.json().catch(()=>({}))
   if(body.address&&address(body.address)!==row.address)throw new HTTPException(409,{message:'Reconnect the original mailbox address'})
   const mode=mailboxMode(row),credential=row.provider==='imap'?imapInput(c.env,body,mode):undefined
-  if(credential)try{await verifyMailbox(c.env,credential,mode)}catch{throw new HTTPException(502,{message:'IMAP or SMTP reconnect failed'})}
+  if(credential)try{await verifyMailbox(c.env,credential,mode,JSON.parse(row.cursor_json||'{}').sent)}catch{throw new HTTPException(502,{message:'IMAP or SMTP reconnect failed'})}
   await scope(c,true)
   // Reconnection changes credentials, never the configured receiving aliases.
   const retained=(await c.env.DB.prepare('SELECT address FROM mailbox_addresses WHERE mailbox_id=? AND project_id=? ORDER BY address LIMIT 100').bind(row.id,actor.projectId).all<{address:string}>()).results
@@ -61,7 +63,7 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
  app.post('/projects/:projectId/mailboxes/:mailboxId/live',async c=>{
   const actor=await scope(c,true);await requireStepUp(c,actor,'integration.install')
   const row=await getMailbox(c.env,actor.projectId,c.req.param('mailboxId'))
-  if(mailboxMode(row)!=='history')throw new HTTPException(409,{message:'This mailbox already uses live mail'})
+  if(mailboxMode(row)==='live')throw new HTTPException(409,{message:'This mailbox already uses live mail'})
   if(row.sync_lock_until&&row.sync_lock_until>Date.now())throw new HTTPException(409,{message:'Wait for the history read to finish before turning on live mail'})
   if(row.provider==='gmail'||row.provider==='microsoft')return beginOAuth(c,row.provider,row.id,true)
   if(row.provider!=='imap')throw new HTTPException(409)
@@ -95,7 +97,7 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
   if(row.status==='disconnected')throw new HTTPException(409)
   const count=await c.env.DB.prepare('SELECT count(*) AS n FROM mailbox_addresses WHERE mailbox_id=?').bind(row.id).first<{n:number}>();if(count!.n>=100)throw new HTTPException(400)
   await assertAddressAvailable(c.env,actor.projectId,value,row.id)
-  try{await c.env.DB.batch([c.env.DB.prepare('INSERT INTO mailbox_addresses VALUES(?,?,?,?,0)').bind(value,row.id,actor.projectId,row.provider==='imap'?1:0),auditStatement(c.env.DB,{projectId:actor.projectId,category:'integration',action:'mailbox.alias_added',actor:{type:'user',id:actor.id},source:requestSource(c),target:{type:'mailbox',id:row.id}})])}catch{throw new HTTPException(409,{message:'Alias already configured'})}
+  try{await c.env.DB.batch([c.env.DB.prepare('INSERT INTO mailbox_addresses VALUES(?,?,?,?,0)').bind(value,row.id,actor.projectId,row.provider==='imap'&&mailboxMode(row)==='live'?1:0),auditStatement(c.env.DB,{projectId:actor.projectId,category:'integration',action:'mailbox.alias_added',actor:{type:'user',id:actor.id},source:requestSource(c),target:{type:'mailbox',id:row.id}})])}catch{throw new HTTPException(409,{message:'Alias already configured'})}
   return c.json({updated:true})
  })
  app.delete('/projects/:projectId/mailboxes/:mailboxId/aliases/:alias',async c=>{
@@ -118,15 +120,25 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
  })
  for(const action of ['poll','backfill'] as const)app.post(`/projects/:projectId/mailboxes/:mailboxId/${action}`,async c=>{
   const actor=await scope(c,true)
+  if(action==='poll'&&mailboxMode(await getMailbox(c.env,actor.projectId,c.req.param('mailboxId')!))==='follow')return c.json(await followMailbox(c.env,actor.projectId,c.req.param('mailboxId')!))
   if(!receive)throw new HTTPException(503,{message:'Mailbox ingestion is not installed'})
   return c.json(await syncMailbox(c.env,actor.projectId,c.req.param('mailboxId')!,message=>receive(c.env,message),{backfill:action==='backfill',actorId:actor.id}))
  })
  return app
 }
-async function verifyMailbox(env:Env,credential:ImapCredential,mode:'live'|'history'){if(mode==='live')return verifyImap(env,credential);const {session}=await openImap(env,credential);await session.wire.close()}
-function imapInput(env:AppEnv['Bindings'],body:any,mode:'live'|'history'='live'):ImapCredential{
+/** Signs in once. For a mailbox that is followed it also finds the folder of sent mail. */
+async function verifyMailbox(env:Env,credential:ImapCredential,mode:MailboxMode,sent?:unknown){
+ if(mode==='live'){await verifyImap(env,credential);return}
+ const {session}=await openImap(env,credential,undefined,mode==='follow')
+ try{return mode==='follow'?await findSentFolder(session,typeof sent==='string'&&sent.trim()?sent.trim():undefined):undefined}finally{await session.wire.close()}
+}
+function imapInput(env:AppEnv['Bindings'],body:any,mode:MailboxMode='live'):ImapCredential{
  const secret=(value:unknown)=>{if(typeof value!=='string'||!value||value.length>2048||/[\r\n\0]/.test(value))throw new HTTPException(400,{message:'Invalid mailbox credential'});return value}
- if(mode==='history')return {imapHost:validateSocketHost(env,body.imapHost),imapPort:validateSocketPort(env,body.imapPort,993),username:secret(body.username),password:secret(body.password)} as ImapCredential
+ if(mode!=='live'){
+  const imapHost=(mode==='follow'?validateReadingHost:validateSocketHost)(env,body.imapHost),password=secret(body.password)
+  // Google shows an app password in groups, and the gaps between them are copied along.
+  return {imapHost,imapPort:validateSocketPort(env,body.imapPort,993),username:secret(body.username),password:imapHost==='imap.gmail.com'?password.replace(/\s/g,''):password} as ImapCredential
+ }
  return {imapHost:validateSocketHost(env,body.imapHost),smtpHost:validateSocketHost(env,body.smtpHost),imapPort:validateSocketPort(env,body.imapPort,993),smtpPort:validateSocketPort(env,body.smtpPort,465),username:secret(body.username),password:secret(body.password),...(body.smtpUsername?{smtpUsername:secret(body.smtpUsername)}:{}),...(body.smtpPassword?{smtpPassword:secret(body.smtpPassword)}:{})}
 }
 export const mailboxRoutes=createMailboxRoutes()

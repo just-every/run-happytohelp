@@ -438,7 +438,9 @@ Authorization expires after ten minutes, works once and is tied to the signed-in
 
 ## Connect IMAP and SMTP
 
-The installation owner first allows the mailbox servers; a workspace user cannot add arbitrary network hosts from the connection form.
+To read a mailbox that people still answer from, without sending, none of this is needed: see [Work beside a mailbox that is still in use](moving-in.md#work-beside-a-mailbox-that-is-still-in-use).
+
+The installation owner first allows the mailbox servers; a workspace user cannot add arbitrary network hosts for sending and receiving from the connection form. A mailbox that is only read may be on any public mail server, over TLS on an allowed port.
 
 1. Ask your mail provider for its **IMAP over TLS** and **SMTP over TLS** hostnames and ports, and whether an app password is required. The Worker must be able to open outbound TLS sockets to both hosts. IMAP defaults to **993** and SMTP to **465**. Plaintext and STARTTLS, including servers that offer only STARTTLS on port 587, are not supported by this connector.
 2. In the installation's private mode 0600 env file, set `MAILBOX_SOCKET_HOSTS` to both exact hostnames, separated by commas, for example `imap.example.com,smtp.example.com`. Use hostnames only, without URL schemes or ports. Wildcards and numeric IP addresses are refused. Retain any hosts needed by other connected mailboxes when editing this installation-wide list.

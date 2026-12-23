@@ -4,7 +4,7 @@ import {publicationUpgrade} from '../helpers/email/publication-upgrade.mjs'
 import {requesterCopies} from '../helpers/email/requester-copies.mjs'
 import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {heldMailJourney} from '../helpers/agent-door/held-mail.mjs'
-import {mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
+import {mailboxFollowJourney,mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import test from 'node:test'
 import {completeMailOutcomes} from '../helpers/email/complete-mail-outcomes.mjs'
 import {localMailJourney} from '../helpers/email/local-mail.mjs'
@@ -38,7 +38,11 @@ test('a Business\'s HappyToHelp on its conversation mailbox sends a customer an 
  await sponsoredAudience()
 })
 
-test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP',async()=>{await mailboxHistoryJourney()})
+test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP, and a mailbox that people still answer from shows who waits without a change in it',async()=>{
+ await mailboxHistoryJourney()
+ await mailboxFollowJourney('imap')
+ await mailboxFollowJourney('gmail')
+})
 
 test('Resend reports delivery and a delayed bounce on one agent answer, then a customer reply reopens it once, and an agent turns held mail into one ticket that never claims an unproven sender',async()=>{
  await resendReplyJourney()

@@ -702,6 +702,77 @@ stays out until the owner pulls. A new subject, assignee or tag in Zendesk stays
 There is no schedule inside HappyToHelp. The agent's own hourly look is the schedule, so
 nothing runs when nobody looks.
 
+### Work beside a mailbox that is still in use
+
+Many small companies answer customers from Gmail or from a shared mailbox. HappyToHelp
+can read that mailbox while people go on answering in it. Its agent then sees who
+waits and prepares answers. The mailbox stays in charge. Nothing is sent, and nothing
+in it changes: no reply, read mark, label or flag, and the customer hears nothing.
+
+**What the owner does, once.** It takes about five minutes, most of it at the mail
+provider.
+
+1. At the mail provider, create an app password for the mailbox. For Google, turn on
+   2-Step Verification for that account, then open
+   [App passwords](https://myaccount.google.com/apppasswords). In Google Workspace, an
+   admin must allow IMAP and app passwords.
+2. In HappyToHelp, open **Settings → Email** and choose **Read a mailbox you still
+   answer from**. Enter the mailbox address, the mail server (`imap.gmail.com` for
+   Google) and the password, and choose **Start reading**.
+
+No mail server has to be allowed on the installation first, and no sending server is
+asked for or stored. The first messages are here a minute or two later.
+
+**What it reads.** The Inbox and the folder with sent mail, for the last 30 days. It
+first reads who wrote to whom, when and about what. Then it reads the words only of
+conversations that wait and of those already here. Files are named and not copied. It
+opens folders for reading only, and asks for messages in the way that leaves them
+unread.
+
+**Who is waiting.** Somebody waits when their message is the last in its conversation,
+lies in the Inbox, and no mail program marked it as answered. `happytohelp.conversations.list` with
+`{"needs_reply":true,"oldest_first":true}` lists them, and
+`happytohelp.conversations.read` gives the whole exchange. Newsletters, automatic
+answers and notices nobody can reply to are left out. `followed_mailboxes` on the first
+page says when each mailbox was last read, whether the list is complete, and how many
+such messages were left out.
+
+**What clears it.** An answer among the sent mail, from the mailbox itself or from a
+colleague with an address at the same company. So does moving the message out of the
+Inbox, deleting it, or marking it as junk. A customer who writes again waits again, in
+the same ticket. The mailbox is read every five minutes, and **Read now** in
+**Settings → Email** reads it at once.
+
+**Somebody answers outside this mailbox?** An answer sent from another program or
+account that keeps no copy in this mailbox's sent mail cannot be seen here. Move such
+messages out of the Inbox once they are answered.
+
+**What an app password can do.** At most providers an app password opens the whole
+mailbox, and could also send. HappyToHelp uses it for reading alone and knows no
+sending server.
+
+**Gmail with a permission that cannot send.** Google's own sign-in asks for
+`gmail.readonly` and nothing else. It needs a Google app of your own, set up as in
+[Google Gmail setup](email.md#google-gmail-setup) with only that one permission, and then
+**Add mailbox → Google Gmail → Mode → Read only: you keep answering there**. In Google
+Workspace, choose **Internal**, and no review by Google is needed. An app for other Google
+accounts has to pass Google's review, or its sign-in ends after seven days. That is no
+work for a first hour. Begin with the app password, and change later if you want to.
+
+**Microsoft 365** ended password sign-in to its mailboxes, and this way of reading does
+not support it yet. [Import history only](email.md#import-history-only) reads such a
+mailbox once.
+
+**How to take it away.** Open the mailbox in **Settings → Email** and choose
+**Disconnect mailbox**. Reading stops and the password is erased here. Then delete the
+app password at the mail provider, or remove the app in the Google Account. What came
+across stays.
+
+**An answer from here.** It would leave from HappyToHelp's own address and would not show
+in the mailbox, so the customer could hear twice. Save a draft, and let the person who
+answers send it from the mailbox. When you want to answer in HappyToHelp, choose **Turn on
+live mail**.
+
 ### Upload Zendesk files
 
 Use the documented [account JSON export](https://support.zendesk.com/hc/en-us/articles/4408886165402-Exporting-data-to-a-JSON-CSV-or-XML-file), with one singular wrapped object per nonblank line, for example `{"user":{...}}` or `{"ticket":{...}}`. Ticket records must contain the complete comments array; a ticket description is not a substitute. Include the users needed to identify requesters and comment authors. Each comment needs its source ID, original creation timestamp and explicit `public` boolean. Public comments become messages; private comments become private notes.

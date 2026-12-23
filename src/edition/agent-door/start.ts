@@ -38,7 +38,7 @@ const refused=(error:unknown)=>error instanceof ToolRefusal||error instanceof HT
 export function startAction(env:Env):ExternalAction<Preparation>{
  /** The first connected mailbox. None leaves the workspace's own sender. */
  const sendingMailbox=(actor:Actor)=>env.DB.prepare(`SELECT id,address FROM mailbox_connections WHERE project_id=? AND status='connected'
-  AND coalesce(json_extract(cursor_json,'$.mode'),'live')<>'history' AND (provider='forwarding' OR credential_cipher IS NOT NULL) ORDER BY created_at,id LIMIT 1`)
+  AND coalesce(json_extract(cursor_json,'$.mode'),'live')='live' AND (provider='forwarding' OR credential_cipher IS NOT NULL) ORDER BY created_at,id LIMIT 1`)
   .bind(actor.projectId).first<{id:string;address:string}>()
 
  return {

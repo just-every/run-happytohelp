@@ -15,6 +15,7 @@ import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
 import {settleStatuses} from './ticket-status'
 import {settleStaffReview} from './staff-review'
+import {mailboxOf} from './mailbox-follow-authority'
 import type {EarlierFiles} from './door/earlier-files'
 import {legacyPackingMatches} from './legacy-packing'
 import {recordKey,type Run,type SourceClaim} from './types'
@@ -25,9 +26,11 @@ const rejectedClaim=sha256(canonicalJson([]))
 // A later import keeps what an earlier one holds: a person, company or field that changed in Zendesk since (a
 // sign-in there is enough) is left as imported, and new tickets and replies link to it. Refusing it would refuse them too.
 export const keepsChanged=(kind:string)=>['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
-const keptAsImported=(run:Run,kind:string,laterFile:boolean)=>run.source==='zendesk-pull'?kind==='ticket'||keepsChanged(kind):laterFile&&run.vendor==='zendesk'&&keepsChanged(kind)
+// Every read of a followed mailbox names its people again.
+const followsPerson=(run:Run,kind:string)=>kind==='contact'&&!!mailboxOf(run.session_hash)
+const keptAsImported=(run:Run,kind:string,laterFile:boolean)=>followsPerson(run,kind)||(run.source==='zendesk-pull'?kind==='ticket'||keepsChanged(kind):laterFile&&run.vendor==='zendesk'&&keepsChanged(kind))
 // So is one that is the same there and was edited here: its tickets and replies still belong to it.
-const carriesOn=(run:Run,kind:string)=>run.source==='zendesk-pull'&&['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
+const carriesOn=(run:Run,kind:string)=>followsPerson(run,kind)||run.source==='zendesk-pull'&&['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
 // The record that holds a ticket's requester: the person, or for staff their inert contact.
 const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,`${STAFF_REQUESTER}/${id}`]:[`contact/${id}`]
 // A usable address only: a person with none, or a malformed one, shares nobody's address.
@@ -175,6 +178,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket_form'){const ids=(record.payload as any).ticket_field_ids;if(Array.isArray(ids)&&ids.some((id:any)=>prepared.rejections.has('ticket_field/'+id)))prepared.rejections.set(recordKey(record),'form_field_unavailable')}
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket'){const values=(prepared.effects.get(recordKey(record))?.[0]?.value as any)?.tables?.ticket_field_values??[];if(values.some((value:any)=>source.records.some(field=>field.kind==='ticket_field'&&(prepared.effects.get(recordKey(field))?.[0]?.targetId===value.field_id)&&prepared.rejections.has(recordKey(field)))))prepared.rejections.set(recordKey(record),'ticket_custom_field_definition_conflict')}
  for(const record of source.records)if(run.vendor==='mailbox'&&record.kind==='conversation'&&((record.payload as any).messages||[]).some((m:any)=>prepared.rejections.has(`contact/${m.sender_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict')
+ for(const record of source.records)if(run.vendor==='mailbox'&&record.kind==='ticket_comment'&&prepared.rejections.has(`contact/${(record.payload as any).sender_id}`))prepared.rejections.set(recordKey(record),'comment_author_conflict')
  if(run.vendor==='helpscout'){const usableAncestry=retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById);for(const record of source.records){const p=record.payload as any,dependencies=record.kind==='category'?[`collection/${p.collectionId}`]:record.kind==='article'?[`collection/${p.collectionId}`,...(Array.isArray(p.categories)?p.categories.map((id:any)=>`category/${id}`):[])]:[];if(dependencies.some(key=>prepared.rejections.has(key)&&!usableAncestry.has(key)))prepared.rejections.set(recordKey(record),'article_ancestry_incomplete_or_conflicting')}}
  retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById)
  settleStaffReview(source,prepared)

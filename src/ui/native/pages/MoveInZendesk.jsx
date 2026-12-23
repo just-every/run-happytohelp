@@ -29,7 +29,7 @@ export default function MoveInZendesk({projectId,onOpenRun}){
  const redirect=`${window.location.origin}/api/move-in/zendesk/callback`;
  return <div className="sh-steps mt-3" data-zendesk-connection={connection.state}><Feedback error={error}/>{notice&&<p role="status">{notice}</p>}
   {!connection.connected?<>
-   <p>Bring your Zendesk conversations over. Whoever manages your Zendesk account does one step; send it to them.</p>
+   <p>Bring your Zendesk conversations over. Whoever manages your Zendesk account does one step, in about five minutes. If that is you, open the details below. Otherwise send them the steps.</p>
    <p>You can keep answering in Zendesk. HappyToHelp only reads it: nothing is sent, and nothing there changes. Disconnect ends the access at any time.</p>
    {connection.state==='reconnect'&&<p role="alert">Reconnect Zendesk: its sign-in expired or was refused.</p>}
    <DeveloperHandoff what="Your Zendesk account manager creates a connection for this move." unlocks="Then you can connect the account and review your history." subject="Prepare our Zendesk move to HappyToHelp"

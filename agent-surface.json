@@ -1177,7 +1177,7 @@
                 },
                 "other_desk": {
                   "type": "object",
-                  "description": "Only on a ticket brought in from another product. The customer may still be served there, and an answer from here does not show there: read note before you draft. source and source_ticket_id name the ticket there. status is its status there at the last import. written_at is when the latest public message was written there, Unix milliseconds, null when it was written here. status_note says so when somebody here has given the ticket another status.",
+                  "description": "Only on a ticket brought in from another product. The customer may still be served there, and an answer from here does not show there: read note before you draft. source and source_ticket_id name the ticket there; a mailbox has no ticket number. status is its status there at the last import. written_at is when the latest public message was written there, Unix milliseconds, null when it was written here. status_note says so when somebody here has given the ticket another status.",
                   "properties": {
                     "source": {
                       "type": "string"
@@ -1203,7 +1203,6 @@
                   },
                   "required": [
                     "source",
-                    "source_ticket_id",
                     "status",
                     "written_at",
                     "note"
@@ -1462,6 +1461,49 @@
             ],
             "additionalProperties": false,
             "description": "Only with needs_reply, on its first page: how many more tickets are open in the desk the business still uses, whose customer wrote last there too long ago for this list."
+          },
+          "followed_mailboxes": {
+            "type": "array",
+            "description": "Only with needs_reply, on its first page: the mailboxes the business still answers from and HappyToHelp only reads. left_out counts mail from programs, such as newsletters and automatic notices, that is not in the list.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "up_to_date",
+                    "reading",
+                    "not_reached",
+                    "sign_in_ended",
+                    "disconnected"
+                  ]
+                },
+                "last_read_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "Unix milliseconds."
+                },
+                "left_out": {
+                  "type": "integer"
+                },
+                "meaning": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "address",
+                "state",
+                "last_read_at",
+                "left_out",
+                "meaning"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

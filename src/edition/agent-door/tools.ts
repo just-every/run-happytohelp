@@ -52,6 +52,7 @@ import {aiReplyTools} from './ai-replies'
 import {heldMailSchema,heldMailTools} from './held-mail'
 import {ownerAnswersSchema} from './owner-waiting'
 import {olderWaitingSchema} from './older-waiting'
+import {followedMailboxesSchema} from './followed-mailboxes'
 import {doNotWriteMarkSql,doNotWriteView} from '../../modules/customers/do-not-write'
 const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
@@ -68,8 +69,8 @@ const readOutputs:Record<string,Record<string,unknown>>={
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
 }
 const output=(properties:Record<string,unknown>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-// Returned only when they apply: mail_arrival with an empty unfiltered queue, held_mail on a first page while mail waits in Suspended, owner_answers on a needs_reply first page while an answer of the owner's is not acted on, older_waiting there while older tickets are still open in the other desk, the requester to a grant that may read customer identities.
-const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema,held_mail:heldMailSchema,owner_answers:ownerAnswersSchema,older_waiting:olderWaitingSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
+// Returned only when they apply: mail_arrival with an empty unfiltered queue, held_mail on a first page while mail waits in Suspended, owner_answers on a needs_reply first page while an answer of the owner's is not acted on, older_waiting there while older tickets are still open in the other desk, followed_mailboxes there while a mailbox is only read, the requester to a grant that may read customer identities.
+const optionalOutputs:Record<string,Record<string,unknown>>={'conversations.list':{mail_arrival:mailArrivalSchema,held_mail:heldMailSchema,owner_answers:ownerAnswersSchema,older_waiting:olderWaitingSchema,followed_mailboxes:followedMailboxesSchema},'context.read':{requester:record,requester_email:{...record,description:'The requester’s address, whether it is verified and by what.'}}}
 const tagNames={type:'array',items:{type:'string',minLength:1,maxLength:80},maxItems:20,uniqueItems:true}
 export const notTools=[{clauses:['NATIVE-001','IDENTITY-002'],reason:'installation' as const},{clauses:['DELEGATION-001','PUSH-001'],reason:'connector' as const}]
 /** One day when `end` is omitted. The native range refusal is an answer, not a failure. */

@@ -2,7 +2,7 @@ import type {NativeValue} from './readers/normalise'
 
 /** A deleted Zendesk ticket (marking one as spam deletes it too) is finished there, and nobody waits in it. */
 const states:Record<string,Record<string,string>>={
- mailbox:{closed:'closed'},
+ mailbox:{closed:'closed',open:'open',solved:'solved'},
  zendesk:{new:'new',open:'open',pending:'pending',hold:'on_hold',solved:'solved',closed:'closed',deleted:'solved'},
  freshdesk:{open:'open',pending:'pending',resolved:'solved',closed:'closed',spam:'solved'},
  helpscout:{active:'open',pending:'pending',closed:'solved',spam:'solved'},

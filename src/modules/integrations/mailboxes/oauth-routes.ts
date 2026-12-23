@@ -24,7 +24,9 @@ export async function beginOAuth(c:Context<AppEnv>,provider:OAuthProvider,mailbo
  const body=await c.req.json().catch(()=>({})),state=base64url(crypto.getRandomValues(new Uint8Array(32))),verifier=base64url(crypto.getRandomValues(new Uint8Array(48)))
  const challenge=base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))),redirect=callbackUrl(c,provider)
  const existing=mailboxId?await getMailbox(c.env,actor.projectId,mailboxId):null
- const mode=turnOnLive?'live':existing?mailboxMode(existing):requestedMode(body.mode),config=assertOAuthConfig(c.env,provider,mode)
+ const mode=turnOnLive?'live':existing?mailboxMode(existing):requestedMode(body.mode)
+ if(mode==='follow'&&provider!=='gmail')throw new HTTPException(400,{message:'Read only works for Gmail and for a mailbox with an IMAP server'})
+ const config=assertOAuthConfig(c.env,provider,mode)
  if(existing&&existing.provider!==provider)throw new HTTPException(400)
  const epoch=await c.env.DB.prepare('SELECT revision FROM integration_authority_epoch WHERE id=1').first<{revision:number}>()
  const hash=await hashToken(state)
@@ -58,7 +60,7 @@ mailboxOAuthRoutes.get('/mailboxes/oauth/:provider/callback',async c=>{
   if(!claim.meta.changes)throw new HTTPException(409)
   return row
  })
- if(c.req.query('error'))return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/settings?mailbox=cancelled`)
+ if(c.req.query('error'))return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/email-settings?mailbox=cancelled`)
  const code=c.req.query('code');if(!code||code.length>8192)throw new HTTPException(400)
  const {credential,identity,mode}=await oncePerRequest(c.req.raw,'mailbox-callback-exchange',async()=>{
   const stored=await decryptToken(c.env,`${row.project_id}:oauth:${state}`,row.verifier_cipher)
@@ -75,6 +77,7 @@ mailboxOAuthRoutes.get('/mailboxes/oauth/:provider/callback',async c=>{
  // The exchange can take seconds. Fence membership revocation during that work.
  const live=await c.env.DB.prepare(`SELECT 1 FROM memberships WHERE project_id=? AND user_id=? AND role IN ('owner','admin') AND ?=(SELECT revision FROM integration_authority_epoch WHERE id=1)`).bind(row.project_id,actor.id,row.authority_revision).first()
  if(!live)throw new HTTPException(403)
- await saveConnection(c.env,{id:row.mailbox_id||crypto.randomUUID(),projectId:row.project_id,provider,address:identity.address,displayName:row.display_name,actorId:actor.id,credential,addresses,mode,expectedVersion:row.mailbox_version??undefined,authorityRevision:row.authority_revision})
- return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/settings?mailbox=connected`)
+ const id=row.mailbox_id||crypto.randomUUID()
+ await saveConnection(c.env,{id,projectId:row.project_id,provider,address:identity.address,displayName:row.display_name,actorId:actor.id,credential,addresses,mode,expectedVersion:row.mailbox_version??undefined,authorityRevision:row.authority_revision})
+ return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/email-settings?mailbox=${encodeURIComponent(id)}`)
 })

@@ -25,7 +25,8 @@ const LOOK_BACK=30*86400000
 /** From when a message in another product counts as somebody waiting, as SQL on the row `desk`. It is one answer for a
  * whole list, read once before it. */
 export async function waitsSince(env:Env):Promise<string>{
- const {results}=await env.DB.prepare(`SELECT value vendor,${began('value')} at,value='zendesk' AND EXISTS(SELECT 1 FROM move_in_zendesk_pulls WHERE session_hash>='follow:' AND session_hash<'follow;') followed FROM json_each(?)`)
+ const {results}=await env.DB.prepare(`SELECT value vendor,${began('value')} at,CASE value WHEN 'zendesk' THEN EXISTS(SELECT 1 FROM move_in_zendesk_pulls WHERE session_hash>='follow:' AND session_hash<'follow;')
+  WHEN 'mailbox' THEN EXISTS(SELECT 1 FROM mailbox_connections WHERE json_extract(cursor_json,'$.mode')='follow') ELSE 0 END followed FROM json_each(?)`)
   .bind(JSON.stringify(Object.keys(names))).all<{vendor:string;at:number|null;followed:number}>()
  const known=results.filter(row=>row.at!==null).map(row=>`WHEN '${row.vendor}' THEN ${Number(row.at)-(row.followed?LOOK_BACK:0)}`)
  return known.length?`CASE desk.vendor ${known.join(' ')} END`:'NULL'
@@ -59,14 +60,20 @@ export const otherDeskSql=`(SELECT json_object('source',desk.vendor,'source_tick
   FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system' ORDER BY m.revision DESC,m.id DESC LIMIT 1))
  FROM move_in_conversations desk WHERE desk.conversation_id=c.id AND desk.project_id=c.project_id AND desk.source_id<>'')`
 
-export interface OtherDesk {source:string;source_ticket_id:string;status:string;written_at:number|null}
-const names:Record<string,string>={zendesk:'Zendesk',helpscout:'Help Scout',intercom:'Intercom',freshdesk:'Freshdesk'}
+export interface OtherDesk {source:string;source_ticket_id?:string;status:string;written_at:number|null}
+const names:Record<string,string>={zendesk:'Zendesk',helpscout:'Help Scout',intercom:'Intercom',freshdesk:'Freshdesk',mailbox:'the mailbox'}
 
 /** What somebody must know before answering a ticket that another desk may be answering too. */
 export function otherDeskView(json:string|null|undefined,here:string){
  const desk=json?JSON.parse(json) as OtherDesk:null
- if(!desk||desk.source==='mailbox')return undefined
+ // History read from a mailbox once is closed. Only a mailbox that is followed says whether somebody waits there.
+ if(!desk||desk.source==='mailbox'&&desk.status==='closed')return undefined
  const name=names[desk.source]??desk.source,there=sourceCategory(desk.source,desk.status)
+ if(desk.source==='mailbox'){
+  const {source_ticket_id:_,...mail}=desk
+  return {...mail,...(there&&there!==here?{status_note:`In the mailbox it is ${desk.status==='open'?'waiting for an answer':'answered or out of the inbox'}. Here it is ${here}, because it was changed here.`}:{}),
+   note:'This customer wrote to a mailbox that people still answer from, and HappyToHelp only reads it. Save a draft, and let the person who answers send it from the mailbox. Once their answer is among its sent mail, this ticket stops waiting. An answer sent from HappyToHelp would come from another address and not show in the mailbox, so the customer could hear twice.'}
+ }
  return {...desk,
   ...(desk.status==='unavailable'?{status_note:`The last import could not read this ticket in ${name}, so what was written there since is not here.`}
    :there&&there!==here?{status_note:`${name} says ${desk.status}. Here it is ${here}, because it was changed here.`}:{}),

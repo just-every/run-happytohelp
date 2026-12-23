@@ -18,22 +18,26 @@ const forward=(address:string):Step=>({
  next_step:`In the mailbox customers write to today, turn on forwarding to ${address}, or give customers that address. Then have a message sent to the public address from outside and list the tickets again.`,
  who:'Whoever runs that mailbox, usually the owner. Ask them, unless you hold its settings yourself.'})
 const connectedOnly:Step={next_step:'A mailbox is connected in Settings, Email. Have a message sent to it from outside, wait a few minutes and list the tickets again. If nothing arrives, check that customers write to that mailbox and that its connection shows no error.',who:admin+'.'}
+/** While the business answers somewhere else, reading there comes before any change to its mail. */
+const orRead=(step:Step,last:number|null):Step=>last===null?{...step,next_step:`${step.next_step} While people still answer customers in Zendesk or in their own mailbox, HappyToHelp can first read that and send nothing: happytohelp.import.zendesk.pull says how for Zendesk, and Settings, Email, Read a mailbox you still answer from is the way for a mailbox.`}:step
 
 /** Whether customer mail reaches this workspace at all, and the next step while it does not. Ready settings alone
  * prove nothing: the public address may never have been pointed here. Only a received message does. */
 export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  const row=await env.DB.prepare(`SELECT (SELECT e.inbound_address FROM email_settings e WHERE e.project_id=?1) address,
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
-  EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')<>'history') connected,
+  EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
+  (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.mode')='follow') followed,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
-  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;last:number|null}>()
+  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null}>()
  const last=row?.last??null,seen={last_received_at:last}
+ if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
  // Mail that arrived shows the domain takes it, so only an address that never received needs the lookup.
  const state=known??await receivingState(env,row?.address,last===null?resolveMx:async()=>['received'])
  if(row?.address&&!row.enabled&&!row.connected)return {arriving:false,...seen,explanation:'Email is switched off for this workspace, so customer mail is not taken in.',next_step:'Switch email on in Settings, Email.',who:admin+'.'}
  if(!row?.connected&&state.reason!=='ready')
-  return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...steps[state.reason]}
- if(last===null)return {arriving:false,...seen,explanation:'HappyToHelp is ready to receive, but no customer mail has ever arrived here. An empty list does not mean that nobody wrote.',...(state.ready&&state.address?forward(state.address):connectedOnly)}
+  return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...orRead(steps[state.reason],last)}
+ if(last===null)return {arriving:false,...seen,explanation:'HappyToHelp is ready to receive, but no customer mail has ever arrived here. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
  return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
 }
 const words={type:['string','null']}

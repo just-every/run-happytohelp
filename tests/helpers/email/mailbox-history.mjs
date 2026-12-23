@@ -1,7 +1,9 @@
 import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 import {startApp,sha} from '../../journeys/kit/app.mjs'
 import {fakeTlsConnect} from './imap-smtp.mjs'
+import {followInstallation} from '../../move-in/follow-installation.mjs'
 
 export async function mailboxHistoryJourney({browserProof}={}){
  const results=[]
@@ -148,5 +150,111 @@ export async function mailboxHistoryJourney({browserProof}={}){
    }
   }
   if(process.env.H2H_HISTORY_RECEIPT)await writeFile(process.env.H2H_HISTORY_RECEIPT,JSON.stringify({providers:results,mailboxMethods:[...new Set(requests.filter(r=>!r.path.endsWith('/token')&&r.path!=='/socket').map(r=>r.method))],imapCommands:[...new Set(commands)].filter(c=>c!=='LOGIN')},null,2)+'\n')
+ }finally{await app.close()}
+}
+
+export const mailEdge=`export const connect=${fakeTlsConnect.toString()}`
+/** An invented mailbox that people answer from, over IMAP and over the Gmail API, with everything it was ever asked. */
+export function playedMailbox({address='help@desk.example',password='app-password',sent='Sent Items'}={}){
+ const mails=[],asked=[],changes=[],sessions=new Map(),kept={password,scopes:null};let next=0
+ const month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],two=n=>String(n).padStart(2,'0')
+ const internal=at=>{const d=new Date(at);return `${two(d.getUTCDate())}-${month[d.getUTCMonth()]}-${d.getUTCFullYear()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} +0000`}
+ const put=(folder,{from,to=address,subject,text='',at=Date.now(),answers,headers={},body,labels=[]})=>{
+  const uid=++next,id=`<m${uid}@${from.split('@').at(-1).replace('>','')}>`,all={From:from,To:to,Subject:subject,Date:new Date(at).toUTCString(),'Message-ID':id,...(answers?{'In-Reply-To':answers.id,References:[...answers.references,answers.id].join(' ')}:{}),'MIME-Version':'1.0','Content-Type':'text/plain; charset=utf-8',...headers}
+  const head=Object.entries(all).filter(([,value])=>value!==undefined).map(([name,value])=>`${name}: ${value}\r\n`).join(''),mail={uid,id,folder,at,head,raw:Buffer.from(head+'\r\n'+(body??text+'\r\n')),text,references:answers?[...answers.references,answers.id]:[],thread:answers?.thread??'t'+uid,flags:new Set(),labels:folder===sent?['SENT']:['INBOX','UNREAD',...labels]}
+  mails.push(mail);changes.push(mail.thread);return mail
+ }
+ const at=folder=>mails.filter(mail=>mail.folder===folder),since=text=>{const [d,m,y]=text.split('-');return Date.UTC(Number(y),month.indexOf(m),Number(d))}
+ const imap=line=>{
+  const [,tag,command]=line.match(/^(A\d+) (.*)\r\n$/s)??[];assert.ok(tag,'one command on one line')
+  const ok=(lines=[])=>Buffer.concat([...lines.map(item=>typeof item==='string'?Buffer.from(item+'\r\n'):item),Buffer.from(`${tag} OK done\r\n`)])
+  if(command.startsWith('LOGIN ')){asked.push('LOGIN');return command===`LOGIN "${address}" "${kept.password}"`?ok():Buffer.from(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`)}
+  asked.push(command);let match
+  if(command==='LIST "" "*"')return ok(['* LIST (\\HasNoChildren) "/" INBOX','* LIST (\\HasNoChildren) "/" Archive',`* LIST (\\HasNoChildren) "/" "${sent}"`])
+  if(match=command.match(/^EXAMINE (?:"(.+)"|(.+))$/)){this_.folder=match[1]??match[2];return ok([`* ${at(this_.folder).length} EXISTS`,'* OK [UIDVALIDITY 9] stable',`* OK [UIDNEXT ${next+1}] next`])}
+  const here=at(this_.folder)
+  if(match=command.match(/^UID SEARCH (ANSWERED )?SINCE (\S+)$/))return ok(['* SEARCH '+here.filter(mail=>mail.at>=since(match[2])&&(!match[1]||mail.flags.has('Answered'))).map(mail=>mail.uid).join(' ')])
+  if(match=command.match(/^UID SEARCH HEADER MESSAGE-ID "(.+)"$/))return ok(['* SEARCH '+here.filter(mail=>mail.id===match[1]).map(mail=>mail.uid).join(' ')])
+  if(match=command.match(/^UID FETCH ([\d,]+) \(UID INTERNALDATE BODY\.PEEK\[HEADER\.FIELDS \(([A-Z -]+)\)\]\)$/)){const wanted=new Set(match[2].toLowerCase().split(' '));return ok(match[1].split(',').flatMap(uid=>here.filter(mail=>mail.uid===Number(uid))).map((mail,i)=>{const bytes=Buffer.from(mail.head.split('\r\n').filter(line=>wanted.has(line.split(':')[0].toLowerCase())).join('\r\n')+'\r\n\r\n');return Buffer.concat([Buffer.from(`* ${i+1} FETCH (UID ${mail.uid} INTERNALDATE "${internal(mail.at)}" BODY[HEADER.FIELDS (${match[2]})] {${bytes.length}}\r\n`),bytes,Buffer.from(')\r\n')])}))}
+  if(match=command.match(/^UID FETCH ([\d,]+) \(UID BODY\.PEEK\[\]<0\.(\d+)>\)$/))return ok(match[1].split(',').flatMap(uid=>here.filter(mail=>mail.uid===Number(uid))).map((mail,i)=>{const bytes=mail.raw.subarray(0,Number(match[2]));return Buffer.concat([Buffer.from(`* ${i+1} FETCH (UID ${mail.uid} BODY[]<0> {${bytes.length}}\r\n`),bytes,Buffer.from(')\r\n')])}))
+  return Buffer.from(`${tag} BAD not a command that only reads\r\n`)
+ }
+ let this_
+ const threads=()=>[...new Set(mails.filter(mail=>mail.labels.length).map(mail=>mail.thread))],message=(mail,format)=>({id:'g'+mail.uid,threadId:mail.thread,labelIds:mail.labels,internalDate:String(mail.at),payload:{mimeType:'text/plain',headers:mail.head.trim().split('\r\n').map(line=>({name:line.slice(0,line.indexOf(':')),value:line.slice(line.indexOf(':')+2)})),...(format==='full'?{body:{data:Buffer.from(mail.text).toString('base64url')}}:{})}})
+ const google=async(request,url)=>{
+  asked.push(`${request.method} ${url.pathname.replace('/gmail/v1/users/me','')}`)
+  if(url.pathname==='/token'){const scope=new URLSearchParams(await request.text()).get('scope');return Response.json({access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,scope:scope??kept.scopes})}
+  if(request.method!=='GET')return new Response(null,{status:403})
+  const path=url.pathname.replace('/gmail/v1/users/me',''),q=url.searchParams
+  if(path==='/profile')return Response.json({emailAddress:address,historyId:String(1000+changes.length)})
+  if(path==='/threads')return Response.json({threads:threads().filter(id=>mails.some(mail=>mail.thread===id&&mail.labels.includes(q.get('labelIds'))&&mail.at/1000>=Number(q.get('q').slice(6)))).map(id=>({id}))})
+  if(path==='/history'){const from=Number(q.get('startHistoryId'))-1000;return Response.json({historyId:String(1000+changes.length),...(changes.length>from?{history:changes.slice(from).map((threadId,i)=>({id:String(1001+from+i),messages:[{id:'x',threadId}]}))}:{})})}
+  let match
+  if(match=path.match(/^\/threads\/(.+)$/)){const all=mails.filter(mail=>mail.thread===match[1]);return all.length?Response.json({messages:all.map(mail=>message(mail,'metadata'))}):new Response(null,{status:404})}
+  if(match=path.match(/^\/messages\/g(\d+)$/))return Response.json(message(mails.find(mail=>mail.uid===Number(match[1])),'full'))
+  return new Response(null,{status:404})
+ }
+ return {address,asked,mails,
+  arrives:mail=>put('INBOX',mail),
+  /** A person answers in the mail program: the answer lies among the sent mail. */
+  answers:(mail,text,{from=address,...more}={})=>put(sent,{from,to:'customer@else.example',subject:'Re: ',text,answers:mail,...more}),
+  flag:(mail,flag)=>{mail.flags.add(flag);changes.push(mail.thread)},
+  archives:mail=>{mail.folder='Archive';mail.labels=['ARCHIVED'];changes.push(mail.thread)},
+  changesPassword:()=>{kept.password=randomUUID()},
+  async answersRequest(request){
+   const url=new URL(request.url)
+   if(url.hostname!=='synthetic-mail-edge.example'){if(url.searchParams.get('scope'))kept.scopes=url.searchParams.get('scope');return google(request,url)}
+   const body=await request.json()
+   if(body.open){asked.push(`CONNECT ${body.address.hostname}:${body.address.port}`);sessions.set(body.id,{});return new Response('* OK ready\r\n')}
+   this_=sessions.get(body.id);return new Response(imap(Buffer.from(body.data).toString()))
+  }}
+}
+/** The first days beside a mailbox that people go on answering from: who waits is listed, and the mailbox is only read. */
+export async function mailboxFollowJourney(provider){
+ const hour=3600_000,day=24*hour,ago=ms=>Date.now()-ms,box=playedMailbox({sent:provider==='gmail'?'[Gmail]/Sent Mail':'Gesendet'})
+ const old=box.arrives({from:'Ola <ola@else.example>',subject:'Two seats',text:'Can I add two seats?',at:ago(40*day)});box.answers(old,'Yes, under Billing.',{at:ago(39*day)})
+ const first=box.arrives({from:'Tess <tess@else.example>',subject:'Export stops',text:'The export stops at row 500.',at:ago(9*day)}),asked=box.answers(first,'Which browser is it?',{at:ago(8*day)}),again=box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'Firefox.',at:ago(7*day),answers:asked})
+ const hugo=box.arrives({from:'=?utf-8?q?Hugo_M=C3=BCller?= <hugo@third.example>',subject:'Invoice',text:'Please send it again.',at:ago(hour)})
+ const done=box.arrives({from:'Dora <dora@else.example>',subject:'Thanks',text:'How do I sign in?',at:ago(3*day)});box.answers(done,'With the link.',{from:'kim@desk.example',at:ago(2*day)})
+ const phone=box.arrives({from:'Pia <pia@else.example>',subject:'Call me',text:'Please call.',at:ago(2*day)});if(provider==='imap')box.flag(phone,'Answered');else box.answers(phone,'We called.',{at:ago(day)})
+ box.arrives({from:'News <news@letters.example>',subject:'Our news',text:'Buy.',at:ago(hour),headers:{'List-Unsubscribe':'<https://letters.example/u>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}})
+ box.arrives({from:'Away <away@else.example>',subject:'Out of office',text:'Back on Monday.',at:ago(hour),headers:{'Auto-Submitted':'auto-replied'}})
+ const f=await followInstallation({socketModule:mailEdge,bindings:{GOOGLE_MAIL_CLIENT_ID:'synthetic',GOOGLE_MAIL_CLIENT_SECRET:'synthetic'},outbound:request=>box.answersRequest(request)}),{app,call}=f,token=f.owner.token,boxes=`/api/management/projects/${f.owner.projectId}/mailboxes`
+ const look=async()=>{const {id}=(await app.ok(boxes,{token})).data[0];await app.ok(`${boxes}/${id}/poll`,{token,body:{}});await f.settle();const last=await app.ok(`${boxes}/${id}/poll`,{token,body:{}});await f.settle();return last}
+ const list=async()=>{const page=await call('conversations.list',{needs_reply:true,oldest_first:true});assert.equal(page.refused,undefined,JSON.stringify(page));return {...page,names:page.conversations.map(row=>row.subject)}}
+ try{
+  if(provider==='gmail'){
+   const auth=new URL((await app.ok(boxes+'/connect',{token,body:{provider,mode:'follow'}})).url);assert.equal(auth.searchParams.get('scope'),'https://www.googleapis.com/auth/gmail.readonly')
+   await app.call(`/api/management/mailboxes/oauth/gmail/callback?state=${auth.searchParams.get('state')}&code=synthetic`,{token,status:302})
+  }else{
+   // No server has to be allowed first: this road opens no way to send.
+   const body={mode:'follow',address:box.address,username:box.address,imapHost:'imap.example.com',password:'app-password'}
+   assert.equal((await app.call(boxes+'/imap',{token,body:{...body,password:'wrong'}})).status,502)
+   assert.equal((await app.call(boxes+'/imap',{token,body:{...body,imapHost:'localhost'}})).status,400)
+   await app.ok(boxes+'/imap',{token,body})
+  }
+  const [connected]=(await app.ok(boxes,{token})).data;assert.equal(connected.mode,'follow');assert.equal(connected.addresses.some(row=>row.can_send),false)
+  assert.equal((await list()).followed_mailboxes[0].state,'reading')
+  // The scheduled minute reads it, without anybody asking.
+  await app.scheduled();await f.settle();await app.scheduled();await f.settle()
+  const page=await list();assert.deepEqual(page.names,['Export stops','Invoice']);assert.deepEqual([page.followed_mailboxes[0].state,page.followed_mailboxes[0].left_out],['up_to_date',2])
+  const [tess,invoice]=page.conversations;assert.equal(tess.other_desk.source,'mailbox');assert.ok(Math.abs(tess.waiting_since-again.at)<1000);assert.equal(invoice.requester.name,'Hugo Müller')
+  assert.deepEqual((await call('conversations.read',{id:tess.id})).messages.map(message=>message.content),['The export stops at row 500.','Which browser is it?','Firefox.'])
+  const draft={id:tess.id,content:'Please try Firefox 140.',draft_id:null,revision:tess.revision,last_message_id:tess.last_message_id};assert.equal((await call('conversations.draft',draft)).refused,undefined)
+  const sending=await call('conversations.reply',{id:tess.id,content:'Hello',revision:tess.revision,last_message_id:tess.last_message_id});assert.ok(sending.refused,JSON.stringify(sending))
+  // A person answers there, and another conversation is put away without an answer.
+  box.answers(again,'It is fixed.');box.archives(hugo);const zoe=box.arrives({from:'Zoe <zoe@else.example>',subject:'New here',text:'Do you have an API?',at:ago(60_000)})
+  await look();assert.deepEqual((await list()).names,['New here'])
+  box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'It stops again.',answers:again});await look()
+  const back=await list();assert.deepEqual(back.names,['New here','Export stops']);assert.equal(back.conversations[1].id,tess.id,'the same person goes on in the same ticket')
+  const runs=async()=>(await app.first("SELECT count(*) n FROM move_in_runs WHERE vendor='mailbox'")).n,before=await runs();await look();assert.equal(await runs(),before,'a look with nothing new leaves nothing behind')
+  if(provider==='imap'){
+   box.changesPassword();box.answers(zoe,'Yes.');assert.equal((await app.call(`${boxes}/${connected.id}/poll`,{token,body:{}})).status,502);assert.equal((await list()).followed_mailboxes[0].state,'sign_in_ended')
+  }
+  await app.ok(`${boxes}/${connected.id}`,{token,method:'DELETE'});const count=box.asked.length;await app.scheduled();await f.settle();assert.equal(box.asked.length,count,'nothing is read after Disconnect');assert.equal((await list()).followed_mailboxes[0].state,'disconnected')
+  // What the mailbox itself was asked is the proof that nothing there changed.
+  const only=provider==='gmail'?/^(GET \/(profile|threads|history|messages)|POST \/token$)/:/^(CONNECT imap\.example\.com:993|LOGIN|LIST|EXAMINE|UID SEARCH|UID FETCH [\d,]+ \(UID (INTERNALDATE )?BODY\.PEEK)/
+  assert.deepEqual(box.asked.filter(line=>!only.test(line)),[]);assert.deepEqual(app.requests.filter(({url})=>!/^https:\/\/(synthetic-mail-edge\.example|oauth2\.googleapis\.com|gmail\.googleapis\.com)\//.test(url)),[],'nothing left for anywhere else')
+  for(const table of ['email_deliveries','conversation_outbox','workflow_events','operator_notifications','ai_generations'])assert.equal((await app.first(`SELECT count(*) n FROM ${table}`)).n,0,table)
  }finally{await app.close()}
 }

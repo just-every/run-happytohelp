@@ -747,6 +747,14 @@ read `happytohelp.import.zendesk.status`. The first pull waits for one yes from 
 and later ones run without asking.
 See [Work beside a Zendesk that is still in use](moving-in.md#work-beside-a-zendesk-that-is-still-in-use).
 
+A business may also answer from Gmail or a shared mailbox that HappyToHelp only reads.
+Whoever waits there is in this list without any call: the mailbox is read every five
+minutes. The first page names each such mailbox in `followed_mailboxes`, with `state`,
+`last_read_at` and how much automatic mail was left out. Unless `state` is `up_to_date`,
+the list may miss a message or an answer given there. The owner connects it in
+**Settings → Email**.
+See [Work beside a mailbox that is still in use](moving-in.md#work-beside-a-mailbox-that-is-still-in-use).
+
 1. Keep each page's `conversations`. If `next_cursor` is null, the visible
    matches are exhausted for that read, even when the page is full.
 2. Otherwise pass its value as `cursor` with the same filters and limit on the

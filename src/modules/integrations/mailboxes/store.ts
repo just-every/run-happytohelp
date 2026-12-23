@@ -1,4 +1,4 @@
-import {mailboxMode} from './mode'
+import {mailboxMode,type MailboxMode} from './mode'
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../../platform/env'
 import {encryptToken,decryptToken} from '../secrets'
@@ -31,7 +31,7 @@ export async function assertAddressAvailable(env:Env,projectId:string,value:stri
  AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=e.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`).bind(value,projectId).first()
  if(other||legacy)throw new HTTPException(409,{message:'Address already belongs to an active mailbox'})
 }
-export async function saveConnection(env:Env,input:{id:string;projectId:string;provider:MailboxProvider;address:string;displayName:string;actorId:string;credential?:unknown;addresses:MailboxAddress[];expectedVersion?:number;authorityRevision?:number;mode?:'live'|'history'}){
+export async function saveConnection(env:Env,input:{id:string;projectId:string;provider:MailboxProvider;address:string;displayName:string;actorId:string;credential?:unknown;addresses:MailboxAddress[];expectedVersion?:number;authorityRevision?:number;mode?:MailboxMode;sentFolder?:string}){
  const primary=address(input.address),addresses=[...new Map(input.addresses.map(a=>[address(a.address),a])).values()]
  if(!addresses.some(a=>address(a.address)===primary))throw new HTTPException(400)
  if(addresses.length>100)throw new HTTPException(400,{message:'Too many mailbox aliases'})
@@ -44,7 +44,7 @@ export async function saveConnection(env:Env,input:{id:string;projectId:string;p
    AND (? IS NULL OR ?=(SELECT revision FROM integration_authority_epoch WHERE id=1))
    ON CONFLICT(id) DO UPDATE SET credential_cipher=excluded.credential_cipher,credential_version=mailbox_connections.credential_version+1,status='connected',cursor_json=CASE WHEN ? IS NULL OR coalesce(json_extract(mailbox_connections.cursor_json,'$.mode'),'live')=? THEN mailbox_connections.cursor_json ELSE excluded.cursor_json END,error_code=NULL,updated_at=excluded.updated_at,mutation_token=excluded.mutation_token,connected_by=excluded.connected_by
    WHERE mailbox_connections.project_id=excluded.project_id AND mailbox_connections.provider=excluded.provider AND mailbox_connections.address=excluded.address AND (? IS NULL OR mailbox_connections.credential_version=?)`)
-   .bind(input.id,input.projectId,input.provider,primary,input.displayName,cipher,input.actorId,now,now,mutation,input.mode==='history'?JSON.stringify({mode:'history'}):null,input.projectId,input.projectId,input.actorId,input.authorityRevision??null,input.authorityRevision??null,input.mode??null,input.mode??null,input.expectedVersion??null,input.expectedVersion??null),
+   .bind(input.id,input.projectId,input.provider,primary,input.displayName,cipher,input.actorId,now,now,mutation,input.mode&&input.mode!=='live'?JSON.stringify({mode:input.mode,...(input.sentFolder?{sent:input.sentFolder}:{})}):null,input.projectId,input.projectId,input.actorId,input.authorityRevision??null,input.authorityRevision??null,input.mode??null,input.mode??null,input.expectedVersion??null,input.expectedVersion??null),
   env.DB.prepare('DELETE FROM mailbox_addresses WHERE mailbox_id=? AND project_id=? AND EXISTS(SELECT 1 FROM mailbox_connections WHERE id=? AND mutation_token=?)').bind(input.id,input.projectId,input.id,mutation),
   ...addresses.map(a=>env.DB.prepare(`INSERT INTO mailbox_addresses(address,mailbox_id,project_id,can_send,is_primary)
    SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM mailbox_connections WHERE id=? AND project_id=? AND status='connected' AND mutation_token=?)`)
@@ -67,5 +67,6 @@ export async function publicMailbox(env:Env,row:MailboxRow){
    ORDER BY m.created_at DESC,CASE d.state WHEN 'uncertain' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,d.updated_at DESC LIMIT 1`)
    .bind(row.project_id,row.id).first<{state:string}>(),
  ])
- return {mode:mailboxMode(row),id:row.id,provider:row.provider,address:row.address,display_name:row.display_name,sender_address:row.sender_address||row.address,status:row.status,last_sync_at:row.last_sync_at,error_code:row.error_code||(delivery?.state==='failed'?'Mailbox provider rejected delivery':delivery?.state==='uncertain'?'Mailbox delivery outcome unknown; reconcile before retrying':null),cursor:row.cursor_json?JSON.parse(row.cursor_json):null,addresses:aliases.results.map((a:any)=>({...a,can_send:Boolean(a.can_send),is_primary:Boolean(a.is_primary)})),signatures:signatures.results}
+ const mode=mailboxMode(row),cursor=row.cursor_json?JSON.parse(row.cursor_json):null
+ return {mode,id:row.id,provider:row.provider,address:row.address,display_name:row.display_name,sender_address:row.sender_address||row.address,status:row.status,last_sync_at:row.last_sync_at,error_code:row.error_code||(delivery?.state==='failed'?'Mailbox provider rejected delivery':delivery?.state==='uncertain'?'Mailbox delivery outcome unknown; reconcile before retrying':null),cursor:mode==='follow'?{sent:cursor.sent??null,left_out:cursor.left_out??0,reading:cursor.whole!==true||!!cursor.batch}:cursor,addresses:aliases.results.map((a:any)=>({...a,can_send:Boolean(a.can_send),is_primary:Boolean(a.is_primary)})),signatures:signatures.results}
 }

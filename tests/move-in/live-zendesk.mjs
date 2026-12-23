@@ -18,6 +18,8 @@ export function liveZendesk({pageSize=100}={}){
  const get=id=>{const entry=tickets.get(id);assert.ok(entry,'known ticket');return entry}
  const desk={
   requests,users,tickets,
+  /** A fresh token that may read everything, for the half that takes writes. */
+  get access(){const token=randomUUID();access.add(token);return token},
   customer:name=>person(name),agent:name=>person(name,'agent'),
   /** A customer opens a ticket, now or at an old date. */
   opens(requester,subject,text,{at,status='new'}={}){
@@ -79,8 +81,8 @@ export function liveZendesk({pageSize=100}={}){
    if(many){const wanted=new Set(url.searchParams.get('ids').split(',').map(Number));return json({[many[1]]:many[1]==='users'?[...users.values()].map(({record})=>record).filter(({id})=>wanted.has(id)):[]})}
    return json({error:'InvalidEndpoint'},404)
   },
-  /** The same ticket and its people as lines of an upload file, as an agent with its own API access writes them. */
-  file:(ids)=>{const people=new Set(ids.flatMap(id=>[get(id).record.requester_id,...get(id).comments.map(row=>row.author_id)]));return Buffer.from([...[...people].map(id=>({user:users.get(id).record})),...ids.map(id=>({ticket:{...get(id).record,comments:get(id).comments}}))].map(row=>JSON.stringify(row)).join('\n')+'\n')},
+  /** The same ticket and its people as lines of an upload file, as an agent with its own API access writes them: without download links. */
+  file:(ids)=>{const people=new Set(ids.flatMap(id=>[get(id).record.requester_id,...get(id).comments.map(row=>row.author_id)]));return Buffer.from([...[...people].map(id=>({user:users.get(id).record})),...ids.map(id=>({ticket:{...get(id).record,comments:get(id).comments.map(row=>({...row,attachments:row.attachments.map(({content_url,...file})=>file)}))}}))].map(row=>JSON.stringify(row)).join('\n')+'\n')},
  }
  return desk
 }

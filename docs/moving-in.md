@@ -507,10 +507,12 @@ read them.
 - tickets in private groups, which are refused until the owner has set who sees them;
 - the blocklist and wanted suspended tickets, by hand. Neither has an import.
 
-**8. Going back, and switching off.** Applying the same files again changes nothing. Undo
-takes files out in reverse order, last file first, and refuses with
-`native_edit_conflict` where somebody has worked on a record since, so later work is
-never lost. Zendesk can be switched off when the last catch-up brings no new ticket or
+**8. Going back, and switching off.** Within the first days, undo is enough. Applying the
+same files again changes nothing. Undo takes files out in reverse order, last file first, and
+refuses with `native_edit_conflict` where somebody has worked on a record since, so later work
+is never lost. Once customers have been answered here, the company takes its conversations with
+it instead: follow [Go back to Zendesk](#go-back-to-zendesk). That is possible as long as the
+Zendesk account is open. Zendesk can be switched off when the last catch-up brings no new ticket or
 reply, every open number in `export.not_solved` is found here or on the owner's list,
 nothing has reached the old address directly for two weeks, and the owner holds the
 exports and files. Until then keep the account and answer nothing there.
@@ -625,9 +627,77 @@ Limits and pace:
 - **Disconnect** removes the stored sign-in and asks Zendesk to revoke it, reporting Zendesk's answer. If Zendesk does not revoke it, remove the OAuth client in Admin Center.
 - Hosted pulls need the Workers Paid plan's D1 budget, as every import does.
 
+### Go back to Zendesk
+
+A company can change its mind as long as its Zendesk account is open. Its agent, here called the
+manager, does the work. Only the owner can say yes to it, change the mail host, pay refunds,
+check the Zendesk plan and cancel an account.
+
+**1. Say what it means, and ask the owner once.**
+
+- Every conversation held here goes over, with private notes, files and true dates. Those that
+  began here get new ticket numbers in Zendesk.
+- What was written here on a ticket that came from Zendesk is added to that ticket as private
+  notes. Zendesk dates such a note on the day of the copy, so the true date and the author stand
+  in its first line. A ticket Zendesk has closed takes no more, so it goes on in a new one.
+- No customer gets a mail about the copy.
+- Tags and priority go over with new tickets. Changes to them on tickets Zendesk already has,
+  help articles, saved replies and settings do not. Carry those over by hand.
+- For some weeks, late answers from customers still arrive here. Somebody looks every working day.
+
+The owner also gives an administrator's API token for Zendesk in a private file, and checks that
+the Zendesk plan still has a seat for everybody who will answer there. The manager needs the scopes
+named under [Take conversations out](AGENT-DOOR.md#take-conversations-out).
+
+**2. Copy the conversations.** The first command saves them here on disk, the second shows what
+would happen in Zendesk and changes nothing, and the third copies them.
+
+```sh
+node scripts/export-conversations.mjs FOLDER
+node scripts/return-to-zendesk.mjs FOLDER
+node scripts/return-to-zendesk.mjs --send FOLDER
+```
+
+Set `H2H_AGENT_ORIGIN` and `H2H_AGENT_TOKEN_FILE` as for the move, `ZENDESK_ORIGIN` to
+`https://YOUR-ACCOUNT.zendesk.com` and `ZENDESK_TOKEN_FILE` to a private file that contains
+`email/token:API_TOKEN`. The script uses Zendesk's ticket import, which mails nobody. A
+trigger or automation that is on in Zendesk could still mail a customer about a new ticket. The
+second command lists such rules under `switch_off_first`. Switch them off, note which ones, and go
+on. While one is on, the third command makes no new ticket and solves none.
+
+Read `failed` and `held_mail` in the answer. Release or drop held mail first, as
+[Find held mail](AGENT-DOOR.md#find-held-mail-and-release-it-into-a-ticket) says. The second and
+third command can run again at any time: each copy names its conversation in `external_id` and each
+note its message, so nothing goes over twice. What is still open, such as a promise with its date or
+a yes of the owner's that was not sent, is in one private note on the ticket. `returned.ndjson` in
+the folder lists the ticket number of each conversation.
+
+**3. The owner points the support address back to Zendesk** at the mail host, as it was before the
+move. Note the time. Then the manager sends one test mail to the address and looks for it in
+Zendesk.
+
+**4. Change over the automatic mails, and answer only in Zendesk.** Hold the receipts, solved
+notices, workflow mails and surveys here, with
+[the notice holds](AGENT-DOOR.md#control-automatic-customer-notices), and set AI replies to off.
+Switch on again in Zendesk the rules from step 2, and no others. Then run the commands of step 2
+once more with a new folder, for what customers wrote here while you copied. From now on nobody
+answers here.
+
+**5. Look here every working day.** Late answers arrive here for weeks.
+
+**6. Cancel HappyToHelp** only when nobody has written here for two weeks. The owner does that, and
+keeps the folders from step 2.
+
+`scripts/return-to-zendesk.mjs` is written from Zendesk's public API documentation and tested against
+an invented Zendesk, `tests/move-in/zendesk-writes.mjs`. It checks each new ticket at once and stops at
+the first one whose dates or privacy Zendesk did not keep.
+
+For another service than Zendesk, step 2 is the first command and that service's own import. Put
+`mark` into the copy's external ID, and send nothing to customers.
+
 ### Move here again after going back
 
-A company that went back to Zendesk took its HappyToHelp conversations with it as copies.
+A company that went back to Zendesk as above took its HappyToHelp conversations with it as copies.
 Each copy names its conversation in the ticket's `external_id`, as
 `happytohelp:<conversation ID>`. When the company moves here again, use the same steps as
 the first time. For step 5, `--previous` is the last export that was imported here.
@@ -639,7 +709,8 @@ the first time. For step 5, `--previous` is the last export that was imported he
   as private notes, with its true time and author. A comment counts as a copy when a message
   here has the same time, to the second, and the same visibility, or when it is a private
   note whose first line names the message here as `[happytohelp:message/<message ID>]`. Such a
-  note on a ticket that came from Zendesk is listed as `own_message`. The words are never compared, so a
+  note on a ticket that came from Zendesk is listed as `own_message`. The notes that carry files or
+  say what was still open are copies too. The words are never compared, so a
   customer who writes "Thanks" twice has written twice.
 - The status follows Zendesk when it changed there after the last change or message here. It
   is not taken as solved while the copy lacks what the customer wrote here last.

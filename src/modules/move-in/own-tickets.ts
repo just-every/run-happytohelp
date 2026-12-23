@@ -19,8 +19,12 @@ export function markedId(value:unknown):string|undefined{
  return id&&id.length<=300&&(mark.test(value.trim())||id.length>=20)?id:undefined
 }
 /** A message copied into a ticket Zendesk still had open is a private note that names the message in its first line.
- * Only staff write private notes, so a customer cannot hide words of their own behind the name. */
-const copied=(comment:any)=>comment?.public===false?/^[^\n]{0,600}\[happytohelp:message\/([^\]\s]{1,300})\]/.exec(String(comment.plain_body??comment.body??'').trimStart())?.[1]:undefined
+ * A note with its files names it as `files/<id>`, and the note that says what was still open names the conversation. Only staff write private notes, so a customer
+ * cannot hide words of their own behind the name. */
+const copied=(comment:any)=>comment?.public===false?/^[^\n]{0,600}\[happytohelp:(?:message|files|conversation)\/([^\]\s]{1,300})\]/.exec(String(comment.plain_body??comment.body??'').trimStart())?.[1]:undefined
+
+/** The message itself, not another note about it. */
+const stands=(comment:any)=>/^[^\n]{0,600}\[happytohelp:message\//.test(String(comment.plain_body??comment.body??'').trimStart())
 
 interface Held {wanted:string;id:string;status:string;contact:string;email:string|null;available:number}
 interface Line {id:string;conversation:string;at:number;public:number;role:string|null}
@@ -57,7 +61,8 @@ const linesSql=`SELECT m.id,m.conversation_id conversation,m.created_at at,1 pub
 const namedSql=`SELECT m.id FROM json_each(?2) w CROSS JOIN messages m ON m.id=w.value AND m.project_id=?1
  UNION SELECT n.id FROM json_each(?2) w CROSS JOIN conversation_notes n ON n.id=w.value CROSS JOIN conversations c ON c.id=n.conversation_id AND c.project_id=?1
  UNION SELECT n.id FROM json_each(?2) w CROSS JOIN api_notes n ON n.id=w.value CROSS JOIN conversations c ON c.id=n.conversation_id AND c.project_id=?1
- UNION SELECT n.id FROM json_each(?2) w CROSS JOIN move_in_notes n ON n.id=w.value AND n.project_id=?1`
+ UNION SELECT n.id FROM json_each(?2) w CROSS JOIN move_in_notes n ON n.id=w.value AND n.project_id=?1
+ UNION SELECT c.id FROM json_each(?2) w CROSS JOIN conversations c ON c.id=w.value AND c.project_id=?1`
 
 /** Takes this workspace's own conversations out of a Zendesk file and leaves what is new on them. */
 export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:ReadonlySet<string>):Promise<OwnTickets|undefined>{
@@ -97,7 +102,7 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
   const waiting=lines.filter(line=>line.conversation===held.id||line.conversation===held.wanted)
   const take=(index:number)=>index>=0&&waiting.splice(index,1).length>0
   const rest=said.filter(comment=>!take(waiting.findIndex(line=>line.id===nativeId(project,'zendesk','message',`${record.sourceId}:${comment?.id}`))))
-   .filter(comment=>{const id=copied(comment);return id===undefined||!named.has(id)||(take(waiting.findIndex(line=>line.id===id)),false)})
+   .filter(comment=>{const id=copied(comment);return id===undefined||!named.has(id)||(stands(comment)&&take(waiting.findIndex(line=>line.id===id)),false)})
    .filter(comment=>{
     const at=Date.parse(comment?.created_at),near=waiting.map((line,index)=>({index,apart:Math.abs(Math.floor(line.at/1000)*1000-at),public:!!line.public})).filter(line=>line.apart<=1000&&line.public===(comment?.public!==false)).sort((a,b)=>a.apart-b.apart)[0]
     return !near||!take(near.index)

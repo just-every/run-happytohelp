@@ -12,8 +12,9 @@ export async function afterId(search:string,cursor?:string){
  if(cursor===undefined)return ''
  return cursor[16]==='.'&&cursor.length>17&&cursor.slice(0,16)===await digest(search)?cursor.slice(17):restart()
 }
+export const idCursor=async(search:string,id:string)=>await digest(search)+'.'+id
 /** Rows carry one look-ahead record, read through the same access as the page. */
 export async function idPage<T extends {id:string}>(search:string,rows:T[]){
  const page=rows.slice(0,pageSize)
- return {page,next_cursor:rows.length>pageSize?await digest(search)+'.'+page[pageSize-1].id:null}
+ return {page,next_cursor:rows.length>pageSize?await idCursor(search,page[pageSize-1].id):null}
 }

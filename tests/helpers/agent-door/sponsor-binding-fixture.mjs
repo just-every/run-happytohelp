@@ -30,7 +30,7 @@ export async function sponsorBindingFixture({document = standardPolicy, business
     RER_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_ISSUER:issuer, RER_OWNER_CLAIM_APP_ORIGIN:origin,
     RER_OWNER_CLAIM_INSTALLATION_ID:installationId, RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(policyKeys ?? publicKeys),
     RER_BUSINESS_TRUST:JSON.stringify({v:1, issuer, audience:origin, subject:installationId, email, keys:policyKeys ?? publicKeys}),
-    RER_IMPORT_DOOR:'off', INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),
+    RER_IMPORT_DOOR:'off', SESSION_SECRET:randomBytes(32).toString('hex'), INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64'),
   }})
   try {
     const owner = await app.ok('/api/identity/bootstrap', {body:{setupToken, email, password, allowedOrigin:origin}})

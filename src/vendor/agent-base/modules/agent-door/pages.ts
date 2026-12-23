@@ -11,6 +11,8 @@ import { reviewDoor, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
 import { pageScript, pageStyle } from './page-style.ts'
 import { installerGrants } from './installer-grants.ts'
+import { businessRunning } from './business-state.ts'
+import { personProven } from './person-proof.ts'
 import { actionName, activityOutcome, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
 
 type Approval = ReturnType<typeof approvalView>
@@ -33,6 +35,11 @@ const time = (value: string | number) => {
 const lastDay = (value: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
 const zone = '<p class="meta" data-time-zone>Times are UTC.</p>'
 const action = (url: string, label: string, attributes = '', fields = '') => `<form action="${escape(url)}" method="post" data-json-action>${fields}<button type="submit" ${attributes}>${escape(label)}</button></form>`
+/** In place of the buttons of a session that reads and does not decide. A Business that stopped has no Open to give. */
+const askForProof = async (rt: Runtime) => {
+  const open = !!rt.options.trust && await businessRunning(rt.options.people)
+  return `<div class="notice" data-person-proof><p>You can read this here. You cannot answer yet, because this sign-in does not prove that it is you. ${open ? `Open ${escape(rt.options.name)} from your Business: that shows it is you. Or sign` : 'Sign'} out and sign in again with your password or an emailed link.</p>${open ? `<a class="button" href="${escape(rt.options.trust!.issuer)}">Go to your Business</a>` : ''}</div>`
+}
 const empty = (text: string) => `<p class="muted">${escape(text)}</p>`
 const uriOf = (summary: ApprovalDisplaySummary | undefined) => summary && 'uri' in summary ? summary.uri : undefined
 const list = (items: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(items)
@@ -105,10 +112,10 @@ function setup(rt: Runtime, state: PolicyState, owner: boolean): string {
   return `<section aria-labelledby="policy-title">${content}</section>`
 }
 
-function reviewFeed(rt: Runtime, items: Review[]): string {
+function reviewFeed(rt: Runtime, items: Review[], proven: boolean): string {
   const visible = items.filter(item => item.state === 'open' || item.state === 'flagged')
   if (!visible.length) return ''
-  return `<section aria-labelledby="reviews-title"><h2 id="reviews-title">To review</h2><ul class="stack">${visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div></li>`).join('')}</ul></section>`
+  return `<section aria-labelledby="reviews-title"><h2 id="reviews-title">To review</h2><ul class="stack">${visible.map(item => `<li data-review-id="${escape(item.id)}" data-review-state="${escape(item.state)}"><p class="row-title">${escape(actionName(rt, item.tool, uriOf(item.summary)))}${item.state === 'flagged' ? ' <span class="tag">Flagged</span>' : ''}</p><p class="meta">${escape(attribution(item))} · ${escape(item.classes.map(factsSentence).join('; '))}</p>${actionSummary(item.summary)}${proven ? `<div class="actions">${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/reviewed`, 'Mark reviewed', 'data-review-action="reviewed"')}${action(`/agents/api/reviews/${encodeURIComponent(item.id)}/flag`, 'Flag', 'class="secondary" data-review-action="flag"')}${item.undo.available ? action(`/agents/api/reviews/${encodeURIComponent(item.id)}/undo`, 'Undo', 'class="secondary" data-review-action="undo"') : ''}</div>` : ''}</li>`).join('')}</ul></section>`
 }
 
 function approvalFeed(rt: Runtime, items: Approval[]): string {
@@ -150,12 +157,14 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   if (!approvalResponse.ok || !reviewResponse.ok) return shell(rt, 'Agents', '<h1>Agents</h1><p>Agent work could not load. Reload to try again.</p>', 503, true)
   const approvals = await approvalResponse.json() as { approvals: Approval[] }
   const reviews = await reviewResponse.json() as { reviews: Review[] }
+  const proven = await personProven(rt, request)
   const paused = state.paused || state.localPaused, complete = publicState(rt, state).policy.complete
   const policy = canAudit ? setup(rt, state, role === 'owner') : ''
-  let content = `<div class="heading"><div><h1>Agents</h1><p data-agents-state>${paused ? 'Agents are paused.' : 'Agents are on.'}</p>${state.paused ? '<p>Paused in Business.</p>' : ''}</div>${role === 'owner' ? `<div class="actions">${action('/agents/api/pause', state.localPaused ? 'Resume agents' : 'Pause agents', 'data-agents-pause', `<input type="hidden" name="paused" value="${!state.localPaused}">`)}</div>` : ''}</div>`
+  let content = `<div class="heading"><div><h1>Agents</h1><p data-agents-state>${paused ? 'Agents are paused.' : 'Agents are on.'}</p>${state.paused ? '<p>Paused in Business.</p>' : ''}</div>${role === 'owner' && (proven || !state.localPaused) ? `<div class="actions">${action('/agents/api/pause', state.localPaused ? 'Resume agents' : 'Pause agents', 'data-agents-pause', `<input type="hidden" name="paused" value="${!state.localPaused}">`)}</div>` : ''}</div>`
   if (canAudit && await pendingRetirement(rt.options.db, state.document)) content += `<p data-policy-retirement>${escape(retirementNotice)} <a href="${escape(rt.options.trust ? setupUrl(rt, state) : '#policy-title')}">${rt.options.trust ? 'Manage policy in Business' : 'Edit policy'}</a></p>`
   if (!complete) content += policy
-  content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
+  if (!proven) content += await askForProof(rt)
+  content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews, proven) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
   content += await standingList(rt, request, person)
   if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
   if (counts) content += countTable(counts.results, weekStart)
@@ -190,7 +199,8 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   if (approval.standing?.words && approval.state === 'pending') content += `<p data-approval-standing>${escape(approval.standing.words)}</p>`
   const ends = approval.state === 'pending' ? approval.standing : undefined
   const until = ends?.until_choices ? `<div class="field"><label for="until">Your yes to later ones ends after</label><select id="until" name="until">${ends.until_choices.map(value => `<option value="${escape(value)}"${value === ends.until ? ' selected' : ''}>${escape(lastDay(value))}</option>`).join('')}</select><p class="meta">After that day the next one asks you again. Nothing that waits is lost.</p></div>` : ''
-  if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect + until)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
+  if (approval.state === 'pending' && waiting && !await personProven(rt, request)) content += await askForProof(rt)
+  else if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect + until)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
   content += `<details><summary>Details</summary><dl class="fields"><div><dt>Policy</dt><dd>${rules.length ? escape(rules.join('; ')) : 'No rule was recorded.'}</dd></div><div><dt>Who decides</dt><dd>${escape(await approverNames(rt, approval.approvers))}</dd></div><div><dt>Policy version</dt><dd>${escape(approval.revision ?? 'Not set')}</dd></div><div class="id"><dt>Action</dt><dd>${escape(approval.tool)}</dd></div></dl></details></section>`
   return shell(rt, name, content + zone)
 }

@@ -139,7 +139,9 @@ const worker={
 }
 
 // x-test-ahead: this many milliseconds later, for app.ahead in app.mjs.
-export default {...worker,fetch:(request:Request,env:Env,context:ExecutionContext)=>
+// x-test-navigation: this host, in a browser's own navigation. The dispatch from Node sends its loopback host and its fetch's Sec-Fetch headers.
+const atEdge=(request:Request)=>{const host=request.headers.get('x-test-navigation');if(!host)return request;const headers=new Headers(request.headers);headers.set('host',host);headers.set('sec-fetch-mode','navigate');headers.set('sec-fetch-dest','document');return new Request(request,{headers})}
+export default {...worker,fetch:(received:Request,env:Env,context:ExecutionContext,request=atEdge(received))=>
  laterRequest(env,Number(request.headers.get('x-test-ahead')??0),DB=>metered(request,{...env,DB},context))}
 async function metered(request:Request,env:Env,context:ExecutionContext){
  if(!request.headers.has('x-test-meter-d1'))return worker.fetch(request,env,context)

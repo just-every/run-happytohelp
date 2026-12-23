@@ -2,9 +2,11 @@ import type {Env} from '../../platform/env'
 import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
 import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {approvalNow,canReadApproval,type approvalView} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {businessRunning} from '../../vendor/agent-base/modules/agent-door/business-state'
 import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {json} from '../../vendor/agent-base/modules/agent-door/errors'
 import {agentPage} from '../../vendor/agent-base/modules/agent-door/pages'
+import {openProof} from '../../modules/identity/business-open.mjs'
 import {emailMode} from '../../modules/integrations/email-provider'
 import {signinMailMode} from '../../modules/identity/magic-link'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
@@ -16,8 +18,10 @@ import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people
 
 const requestPath=/^\/agents\/(?:api\/)?approvals\/([^/]+)$/
 
-async function wayIn(env:Env,person:Person):Promise<WayIn>{
- if(await signinMailReaches(env,person.email))return {kind:'mail',email:person.email}
+async function wayIn(env:Env,options:Runtime['options'],person:Person):Promise<WayIn>{
+ const email=await signinMailReaches(env,person.email)?person.email:null
+ if(options.trust&&await openProof(env)?.available())return {kind:'business',url:options.trust.issuer,email}
+ if(email)return {kind:'mail',email}
  return {kind:emailMode(env)==='local'?'local':'off'}
 }
 
@@ -40,10 +44,12 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  const owner=await unprovenOwner(env,request)
  if(!owner){
   if((await nativeSessionState(env,request)).owes)return signedOutPage({kind:'owes'},path)
-  return signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote'},path)
+  return signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote',
+   business:rt.options.trust&&await businessRunning(rt.options.people)?rt.options.trust.issuer:null},path)
  }
- const way=await wayIn(env,owner.person),{hosted,held,open}=await waitingFor(env,rt,request,owner.person)
- if(path==='/agents')return ownerAgentsPage(rt,way,held,open,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[])
+ const way=await wayIn(env,rt.options,owner.person),{hosted,held,open}=await waitingFor(env,rt,request,owner.person)
+ if(path==='/agents')return ownerAgentsPage(rt,way,held,open,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
+  (state=>state.paused||state.localPaused)(await policyState(rt)))
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
  return item?withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length+open.length)
 }
@@ -53,8 +59,8 @@ export async function sayWhatWaits(env:Env,options:AgentDoorOptions,request:Requ
  const owner=await unprovenOwner(env,request)
  if(!owner)return refused
  const rt:Runtime={options:options as Runtime['options'],tools:options.tools,now:options.now??Date.now}
- const way=await wayIn(env,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
- const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'one_time_link',
+ const way=await wayIn(env,rt.options,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
+ const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'one_time_link',
   message:`${held.length?waits(held.length)+'. ':''}${whyNot(way,'answer')}`,url:options.origin+(requestPath.test(path)?path.replace('/api/','/'):'/agents')}
  if(request.method==='GET'){
   if(path==='/agents/api/approvals')return json({approvals:[...held,...installer],sign_in})

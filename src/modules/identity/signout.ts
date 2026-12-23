@@ -3,6 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {AppEnv} from '../../platform/env'
 import {requireActor} from '../../platform/auth'
 import {auditStatement,requestSource} from '../audit/record'
+import {clearedOpenCookie} from './business-open.mjs'
 import {clearSessionCookie} from './session'
 
 /** Revoke only the credential authenticated by requireActor, with its audit row. */
@@ -14,6 +15,7 @@ export async function endSession(c:Context<AppEnv>){
  ])
  c.header('Cache-Control','no-store')
  c.header('Set-Cookie',clearSessionCookie(c.req.url))
+ c.header('Set-Cookie',clearedOpenCookie,{append:true})
 }
 
 export const signout=new Hono<AppEnv>()

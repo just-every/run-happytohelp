@@ -150,11 +150,17 @@ An installation deployed with outbound email off cannot email a sign-in link or 
 
 Open the request’s address or `/agents`. If you are signed out, choose **Email me a
 sign-in link** or **Use your password**. Either way you come back to the request. If you
-are signed in but the page says that this sign-in does not prove that it is you, choose
-**Email me a sign-in link** there. The link goes to the address on your account, works
+are signed in but the page says that this sign-in does not prove that it is you, open
+HappyToHelp from your Business and come back: that needs no email and no password here.
+Without a Business, choose **Email me a sign-in link** there. The link goes to the address on your account, works
 once and lasts 15 minutes. Holding automatic customer mail does not hold it. Where no
 mail can leave, the page says so and points to the one-time link above. A link from
-`rer signin` opens your inbox, but does not prove that it is you.
+`rer signin` opens your inbox, but does not prove that it is you. In such a session you
+can read what waits and pause your agents, and nothing else about them.
+
+Opening HappyToHelp from the Business counts for that browser and that sign-in only. It
+ends when you sign out, after a day, and at once when the Business is unlinked or
+names another owner. If your account has a second factor, you still enter it.
 
 ## Owner recovery
 

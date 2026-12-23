@@ -8,6 +8,7 @@ import { reviewDoor } from './reviews.ts'
 import { standingDoor } from './standing-wire.ts'
 import { auditPage } from './audit.ts'
 import { installerGrants, revokeInstallerGrants } from './installer-grants.ts'
+import { unproven } from './person-proof.ts'
 
 export async function personDoor(rt: Runtime, request: Request): Promise<Response> {
   if (request.headers.has('authorization')) return error('person_session_required', 403)
@@ -27,6 +28,9 @@ export async function personDoor(rt: Runtime, request: Request): Promise<Respons
     let body: { paused?: unknown }
     try { body = await request.json() } catch { return error('invalid_arguments') }
     if (typeof body?.paused !== 'boolean') return error('invalid_arguments')
+    // Pausing only takes away. Letting agents go on is a decision.
+    const refused = body.paused ? null : await unproven(rt, request)
+    if (refused) return refused
     await rt.options.db.prepare('INSERT INTO agent_door_state(id,local_paused) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET local_paused=excluded.local_paused').bind(body.paused ? 1 : 0).run()
     const state = await policyState(rt)
     return json({ paused: { business: state.paused, local: state.localPaused } })
@@ -63,6 +67,6 @@ export async function personDoor(rt: Runtime, request: Request): Promise<Respons
     return standingDoor(rt, request, person, id, standing[2])
   }
   const review = /^\/agents\/api\/reviews(?:\/([^/]+)(?:\/(reviewed|flag|undo))?)?$/.exec(path)
-  if (review) return reviewDoor(rt, request, person, review[1], review[2])
+  if (review) return review[2] && await unproven(rt, request) || reviewDoor(rt, request, person, review[1], review[2])
   return error('not_found', 404)
 }

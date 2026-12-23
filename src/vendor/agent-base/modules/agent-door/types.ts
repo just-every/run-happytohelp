@@ -20,6 +20,8 @@ export interface PeopleAdapter {
   sponsor(claims: { sub: string }): Promise<Person | null>
   person(id: string): Promise<Person | null>
   session(request: Request): Promise<Person | null>
+  /** Whether this session shows that its person is there; when it does not, it reads and never decides. See ADOPTING.md. */
+  provesPerson?(request: Request): Promise<boolean>
   businessRole?(person: Person): 'owner' | 'editor' | null
   businessMember?(person: Person): Promise<{ id: string; role: 'owner' | 'editor' | null } | null>
   /** Reads the durable Business stop state; see README.md, Wire and authority, for the stop contract.

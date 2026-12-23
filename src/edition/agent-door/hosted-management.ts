@@ -1,11 +1,22 @@
 import type {Env} from '../../platform/env'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
+import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
-import {hostedManagementSession} from './people'
+import {hostedManagementSession,unprovenOwner} from './people'
 import {hostedGrantInventory,revokeHostedAgent} from './hosted-management-grants'
+
+/** An owner whose sign-in does not prove that it is him may stop agents, never let them go on. Everyone else uses the door. */
+async function pauseUnproven(env:Env,request:Request,options:AgentDoorOptions){
+ const body=await (request.clone() as Request).json().catch(()=>null) as {paused?:unknown}|null
+ if(body?.paused!==true||!await unprovenOwner(env,request)||await openedFromBusiness(env,request))return null
+ if(request.headers.get('Origin')!==options.origin)return error('origin_refused',403)
+ await options.db.prepare('INSERT INTO agent_door_state(id,local_paused) VALUES(1,1) ON CONFLICT(id) DO UPDATE SET local_paused=1').run()
+ return json({paused:{local:true}})
+}
 
 export async function handleHostedManagement(env:Env,request:Request,options:AgentDoorOptions){
  const path=new URL(request.url).pathname
+ if(request.method==='POST'&&path==='/agents/api/pause')return pauseUnproven(env,request,options)
  const revoke=request.method==='POST'&&/^\/agents\/api\/agents\/(installer(?:%3a|:)[a-z0-9._-]+)\/revoke$/i.exec(path)
  const agents=request.method==='GET'&&path==='/agents/api/agents'
  if(!(revoke||agents)||!options.installer||!options.trust)return null

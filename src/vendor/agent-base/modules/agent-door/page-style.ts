@@ -48,7 +48,8 @@ const messages = {
   policy_document_invalid: 'The policy document is invalid.',
   undo_unavailable: 'This action cannot be undone.',
   undo_evidence_changed: 'The saved note changed or was removed. It cannot be undone from this review.',
-  review_closed: 'This review is already closed.'
+  review_closed: 'This review is already closed.',
+  person_proof_required: 'Nothing was changed, because this sign-in does not prove that it is you. Reload to see how to answer.'
 };
 // A page shown again after an answer that was not used says so once.
 if (history.state && messages[history.state.unused]) {

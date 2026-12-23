@@ -6,11 +6,12 @@ import type {hostedGrantInventory} from './hosted-management-grants'
 
 type Grants=Awaited<ReturnType<typeof hostedGrantInventory>>['grants']
 type Approval=ReturnType<typeof approvalView>
-/** The one way in from here: a link by mail, the second step still owed, or how to get in where no mail leaves. */
+/** The way in from here: an Open from the running Business, a link by mail, or how to get in where no mail leaves. */
 export type WayIn=
+ |{kind:'business';url:string;email:string|null}
  |{kind:'mail';email:string}
  |{kind:'off'|'local'}
-export type Visitor={kind:'signed-out';mail:boolean}|{kind:'owes'}
+export type Visitor={kind:'signed-out';mail:boolean;business:string|null}|{kind:'owes'}
 
 const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>entities[c]!)
@@ -59,12 +60,14 @@ function shell(title:string,content:string){
 /** Why this session cannot do it, and one button that gets the owner in and back to this address. */
 export function whyNot(way:WayIn,action:string){
  const why=`You cannot ${action} yet, because this sign-in does not prove that it is you.`
+ if(way.kind==='business')return `${why} Open HappyToHelp from your Business: that shows it is you, and no email is needed.${way.email?` Or we email a sign-in link to ${way.email}.`:''} Then come back to this page.`
  if(way.kind==='mail')return `${why} We email a sign-in link to ${way.email}. It brings you back here.`
  if(way.kind==='local')return `${why} This local copy sends no email. Open the address that rer dev printed: it signs you in as the owner. Then come back to this page.`
  return `${why} HappyToHelp cannot email you a sign-in link, because outbound email is off here. If you installed it yourself, run “node scripts/hosted-signin.mjs” in the folder it was deployed from. If somebody else did, ask that person for a one-time sign-in link. Open the link in this browser and come back to this page.`
 }
 function wayIn(way:WayIn,action:string){
- const press=way.kind==='mail'?`<button type="button" data-email-link="${escape(way.email)}">Email me a sign-in link</button>`:
+ const mail=(email:string)=>`<button type="button" data-email-link="${escape(email)}">Email me a sign-in link</button>`
+ const press=way.kind==='business'?button(way.url,'Go to your Business')+(way.email?mail(way.email):''):way.kind==='mail'?mail(way.email):
   way.kind==='local'?button('/login?returnTo=%2Fagents','Open sign-in'):button('/docs/account-security#signing-in-when-the-installation-sends-no-email','How to get a sign-in link')
  return `<p data-way-in="${way.kind}">${escape(whyNot(way,action))}</p><div class="actions">${press}</div>`
 }
@@ -95,13 +98,15 @@ const row=(rt:Runtime,item:Approval)=>`<li><a class="row-title" href="/agents/ap
 export const waits=(count:number)=>count===1?'1 request waits for your answer':`${count} requests wait for your answer`
 
 /** /agents for an owner whose session does not decide: `held` needs the way in, `open` he can answer here. */
-export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],open:Approval[],grants:Grants){
+export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],open:Approval[],grants:Grants,paused:boolean){
+ // Pausing only takes away, so it needs no proof. Letting agents go on does.
+ const pause=`<p data-agents-state>${paused?'Agents are paused.':'Agents are on.'}</p>${paused?'':'<form method="post" action="/agents/api/pause" data-json-action><input type="hidden" name="paused" value="true"><button type="submit" class="secondary" data-agents-pause>Pause agents</button></form>'}`
  const waiting=`<section aria-labelledby="approvals-title"><h2 id="approvals-title" data-waiting="${held.length}">${held.length?waits(held.length):open.length?'Everything else':'Nothing waits for your answer'}</h2>
   ${wayIn(way,held.length?'answer':'change standing approvals or agent settings')}</section>
   ${held.length?`<section aria-labelledby="approvals-title"><ul class="stack">${held.map(item=>row(rt,item)).join('')}</ul></section>`:''}`
  const here=open.length?`<section aria-labelledby="open-title"><h2 id="open-title">Waiting for approval</h2><ul class="stack">${open.map(item=>row(rt,item)).join('')}</ul></section>`:''
  const inventory=grants.length?`<section aria-labelledby="grants-title"><h2 id="grants-title">Agent grants</h2><ul class="stack">${grantRows(grants)}</ul></section>`:''
- return shell('Agents',`<h1>Agents</h1>${held.length?waiting+here:here+waiting}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
+ return shell('Agents',`<h1>Agents</h1>${pause}${held.length?waiting+here:here+waiting}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
 }
 
 /** One request on its own address, readable and without a yes or no. */
@@ -123,5 +128,5 @@ export function signedOutPage(visitor:Visitor,path:string){
  const back='?returnTo='+encodeURIComponent(path),what=path.startsWith('/agents/approvals/')?'to see this request and answer it':'to see agent work'
  if(visitor.kind==='owes')return shell('Agents',`<h1>Agents</h1><p>Finish signing in ${what}.</p>${button('/two-factor'+back,'Finish signing in')}`)
  return shell('Agents',`<h1>Agents</h1><p>Sign in ${what}.</p><div class="actions">${visitor.mail?
-  button('/login/magic'+back,'Email me a sign-in link')+button('/login'+back,'Use your password',true):button('/login'+back,'Sign in')}</div>`)
+  button('/login/magic'+back,'Email me a sign-in link')+button('/login'+back,'Use your password',true):button('/login'+back,'Sign in')}</div>${visitor.business?`<p>If you own this workspace, open HappyToHelp from <a href="${escape(visitor.business)}">your Business</a>, then come back to this page.</p>`:''}`)
 }

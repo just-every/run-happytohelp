@@ -12,6 +12,7 @@ import type { ClassAndFacts, CallResult, CompanyPolicyDecision, Person, PolicySt
 import { appendEvents } from './events.ts'
 import { error, json } from './errors.ts'
 import { matchingRefs, preparedBy, businessRole } from './people.ts'
+import { unproven } from './person-proof.ts'
 import { admitYes, EFFECT_CHANGED, executeApproval, policyGuard, type ShownYes } from './approval-execution.ts'
 import { chosenEnd, endChoices } from './standing-end.ts'
 import { activeStanding, grantStatements, sameApprover, standingYes, yesEffect, yesUnder, type StandingKind } from './standing.ts'
@@ -167,6 +168,8 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const refs = await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)
   if (!refs.length) return error('forbidden', 403)
   if (row.state !== 'pending') return json({ approval: approvalView(rt, row) })
+  const unshown = await unproven(rt, request)
+  if (unshown) return unshown
   const answer = (lease?: string, state?: PolicyState) => answerApproval(rt, person, row, saved, refs, body, lease, state)
   return action === 'approve' ? admitYes(rt, answer) : answer()
 }

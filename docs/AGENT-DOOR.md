@@ -409,13 +409,16 @@ the company has promised is held only when you mark it, so if you are not sure, 
   after the agent’s session has ended. Requests opened before 0.4.111 keep the
   time they were given.
 - Only a sign-in that proves the owner can answer: a link mailed to his address,
-  his password, a second factor or account recovery, and also the one-time link from
+  his password, a second factor or account recovery, **Open HappyToHelp** pressed in
+  his running Business, which signs that it was him, and also the one-time link from
   `node scripts/hosted-signin.mjs`. That script needs the Cloudflare credentials that
   deployed the installation, so whoever holds them can answer as the owner: keep them
   from the agent that asks. In a session opened by the
-  first claim, `rer signin` or **Open HappyToHelp** in Business he sees each request
-  and one button that mails the link, which returns to that request. Whoever holds
-  the deployment can open such a session, so it never decides.
+  first claim or `rer signin` he sees each request and the way in: his Business
+  where one runs, else a button that mails the link, which returns to that request.
+  Whoever holds the deployment can open such a session, so it never decides, also
+  when the account has a password. It can pause agents and take a yes back, but not
+  let agents go on. A refused answer is 403 `person_proof_required`.
   `GET /agents/api/approvals` then lists what waits with a `sign_in` object, whose
   code is `owner_sign_in_required`. Other reads and answers keep their 401 and carry
   the same object. Nobody else is told that anything waits.

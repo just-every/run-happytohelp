@@ -8,6 +8,7 @@ import type {PeopleAdapter,ToolContext} from '../../vendor/agent-base/modules/ag
 import {sponsorNativeOwner} from './owner-claim-status'
 import {installerApprovalGrant} from './hosted-approvals'
 import {claimedInstallation} from './trust'
+import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
@@ -82,7 +83,7 @@ export async function hostedManagementSession(env:Env,request:Request){
  if(!owner)return null
  const actor=await nativeSession(env,request)
  if(actor?.role!=='owner')return null
- if(await projectPerson(env,actor.id,nativeCredential,[]))return null
+ if(await projectPerson(env,actor.id,nativeCredential,[])||await openedFromBusiness(env,request))return null
  const linked=await projectPerson(env,actor.id,owner.sql,owner.params)
  return linked?.projectId===actor.projectId&&linked.person.role==='owner'?linked:null
 }
@@ -96,12 +97,22 @@ export async function unprovenOwner(env:Env,request:Request){
  return linked?.projectId===actor.projectId&&linked.person.role==='owner'?linked:null
 }
 
+/** Whether this very session showed its person: a password, a mailed link or a second factor, or the owner's signed Open
+ * from the Business. The claim and `rer signin` show only that somebody holds the deployment. */
+export async function provesPerson(env:Env,request:Request){
+ const security=(await nativeSession(env,request))?.security
+ if(!security)return false
+ return security.installation||security.factorMethod!==null&&security.factorMethod!=='installation'||await openedFromBusiness(env,request)
+}
+
 async function sessionPerson(env:Env,request:Request){
  const actor=await nativeSession(env,request)
  if(!actor)return null
  // Individual installer decisions use this cookie's own workspace factor.
  const owner=actor.role==='owner'?sessionOwnerAdmission(env,request):null
- const admission=owner?`${nativeCredential} OR ${owner.sql}`:nativeCredential
+ // An owner who has just opened HappyToHelp from the Business needs no password here.
+ const opened=actor.role==='owner'&&await openedFromBusiness(env,request)?"(m.role='owner' AND b.owner_user_id=u.id)":'0'
+ const admission=`${nativeCredential} OR ${opened}${owner?` OR ${owner.sql}`:''}`
  const linked=await projectPerson(env,actor.id,admission,owner?.params??[])
  return linked?.projectId===actor.projectId?linked.person:null
 }

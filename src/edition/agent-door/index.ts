@@ -26,7 +26,7 @@ import {isAgentPath,ownerSponsorPath} from './path'
 import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
 import {namesPersonBeingErased} from './named-people'
-import {happyPeople,nativePerson} from './people.ts'
+import {happyPeople,nativePerson,provesPerson} from './people.ts'
 import {happySettings} from './settings.ts'
 import {handleHostedManagement} from './hosted-management'
 import {presentAgents,sayWhatWaits} from './owner-door'
@@ -37,10 +37,12 @@ import {healImportDoor} from '../../modules/move-in/door/authority'
 import {handleAgentMcpUpload} from '../../modules/move-in/door/agent-upload'
 import {ownerClaimStatus,sponsorNativeOwner} from './owner-claim-status'
 export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):AgentDoorOptions{
- const people=happyPeople(env)
+ const people=happyPeople(env),trust=installationTrust(env,origin)
+ // Whoever holds the deployment can open a session of the owner. Without a Business there is no Open to ask for.
+ if(trust)people.provesPerson=request=>provesPerson(env,request)
  if(installerIdentity)people.person=id=>installerPerson(env,id)
  const tools=happyTools(env)
- return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust:installationTrust(env,origin),people,tools,resources:happyResources(env),notTools,
+ return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust,people,tools,resources:happyResources(env),notTools,
   requireLocalPolicy:true,receiverQualification:receiverDeployment(env),
   // Every tool whose first call of a kind waits for the owner, so that his Business can read each such request.
   nativeApprovalRead:tools.filter(tool=>tool.standing).map(tool=>tool.name),

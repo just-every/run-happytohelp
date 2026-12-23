@@ -105,6 +105,7 @@ export async function ownerSigninJourney(){
 
   // A successor erasing the former owner also retires that member's grants.
   const retired=await mint()
+  await db.prepare("INSERT INTO oa_business_opens(id,token_hash,operator_id,operator_version,created_at,expires_at,issuer_origin,tool_origin) SELECT 'open','unused',id,version,?,?,'https://business.test',? FROM oa_operators WHERE id=?").bind(now,now+60000,origin,claim.userId).run()
   await db.batch([
    db.prepare("INSERT INTO memberships(project_id,user_id,role) VALUES(?,?,'owner')").bind(claim.projectId,other.users.owner),
    db.prepare("UPDATE memberships SET role='operator' WHERE project_id=? AND user_id=?").bind(claim.projectId,claim.userId),
@@ -114,5 +115,6 @@ export async function ownerSigninJourney(){
   const erased=await app.call(`/api/management/projects/${claim.projectId}/agents/${claim.userId}/erase`,{body:{},token:successor.token})
   assert.equal(erased.status,200)
   assert.equal(await app.first('SELECT 1 FROM oa_owner_signins WHERE token_hash=?',await ownerSigninDigest(retired)),null)
+  assert.equal(await app.first('SELECT 1 FROM oa_business_opens'),null)
  }finally{await app.close()}
 }

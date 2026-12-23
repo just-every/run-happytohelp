@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import test from 'node:test'
 import {firstAskWaitJourney} from '../helpers/agent-door/first-ask-wait.mjs'
-import {unprovenOwnerJourney} from '../helpers/agent-door/owner-door.mjs'
+import {firstYesFromBusinessJourney,unprovenOwnerJourney} from '../helpers/agent-door/owner-door.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 import {autonomousPolicy, policyEnvelope, seconds, signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -101,7 +101,7 @@ test('a changed draft cannot authorize another article or supersede another owne
 })
 
 test('an exact first publication stands once, with native and public readback, even weeks after the ask',async t=>{
- const {app,owner,person,article,mcp,draft,ask,active}=await setup(t)
+ const {f,app,owner,person,article,mcp,draft,ask,active}=await setup(t)
  const first=await draft('first'),opened=await ask(first)
  const waiting=await draft('other'),second=await ask(waiting)
  const legacy=await first.call({'MCP-Protocol-Version':'2025-11-25'})
@@ -155,7 +155,9 @@ test('an exact first publication stands once, with native and public readback, e
  assert.equal((await opened.answer()).data.approval.state,'executed')
  assert.deepEqual(await active(),[])
  assert.equal((await person('/agents/api/standing/'+grant.id)).data.standing.code,undefined)
- await ask(await draft('after-withdrawal'))
+ const last=await draft('after-withdrawal')
+ await firstYesFromBusinessJourney({f,person,opened:await ask(last)})
+ assert.equal((await last.page()).data.content,last.body.content)
  await firstAskWaitJourney(t)
 })
 

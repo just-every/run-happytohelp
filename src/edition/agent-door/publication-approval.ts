@@ -9,6 +9,7 @@ import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 import {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
 import {appendEvents} from '../../vendor/agent-base/modules/agent-door/events'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
+import {unproven} from '../../vendor/agent-base/modules/agent-door/person-proof'
 import {START_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,standsOnce} from './customer-kinds'
 import {markPublication} from './publication-standing'
@@ -43,6 +44,8 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  const [ref]=await matchingRefs(rt,person,saved.principal.person.id,saved.approvers)
  if(!ref)return error('forbidden',403)
  if(row.state!=='pending')return json({approval:approvalView(rt,row)})
+ const unshown=await unproven(rt,request)
+ if(unshown)return unshown
  const member=await people.businessMember?.(person)
  if(member?.role!=='owner'||(ref!=='role:owner'&&ref!=='person:'+member.id))return error('forbidden',403)
  const bound=saved.evidence.effect

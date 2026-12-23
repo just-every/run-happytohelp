@@ -16,6 +16,17 @@ for the original owner and workspace at their current identity revision. The
 native session follows the workspace's two-factor policy. Ordinary sign-in is
 at `/login`, also reachable from the Business's `/signin` link.
 
+**Open HappyToHelp** in the Business writes one row in `oa_business_opens` and posts
+its token to `/auth/business-open`, with a statement signed by the key this
+installation trusts. That page posts on to `/auth/owner-signin`, which starts the
+owner's native session and spends the row, once and within a minute. No mail is
+involved. The browser keeps the statement in `__Host-business-open-proof`, sealed with
+`SESSION_SECRET` to that session; no table holds it. Every decision about an agent's
+request checks it again, with the Business link, its owner and the key as they are
+then. An Open without a statement signs in and proves nothing more. `HEAD` with
+`RER-Business-Open: 1` says that this version takes an Open, and
+`RER-Business-Open-Signed: 1` that a signed one counts now.
+
 Hosted `rer signin --as operator` uses the Base member confirmation page at
 `/auth/confirm`. First confirmation creates an operator in the original
 workspace and opens the Inbox. The native membership and identity epoch govern

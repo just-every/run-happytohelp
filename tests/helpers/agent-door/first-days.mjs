@@ -23,7 +23,7 @@ export async function firstDaysJourney(t){
  }
  const call=async(name,args={})=>{
   const result=await rpc('tools/call',{name,arguments:args},name),meta=result._meta
-  return {content:result.structuredContent,error:meta['com.runeditrun/error'],approval:meta['com.runeditrun/approval']?.id,words:meta['com.happytohelp/approval'],text:result.content?.[0]?.text}
+  return {content:result.structuredContent,error:meta['com.runeditrun/error'],approval:meta['com.runeditrun/approval']?.id,words:meta['com.happytohelp/approval'],unused:meta['com.happytohelp/arguments_not_used'],text:result.content?.[0]?.text}
  }
  const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
  const decide=async(id,verb='approve')=>{
@@ -75,6 +75,11 @@ export async function firstDaysJourney(t){
   assert.deepEqual((await call(list,{needs_reply:true})).content.mail_arrival,arriving?undefined:said)
  }
  await app.db.prepare("DELETE FROM mailbox_connections WHERE id='stopped-box'").run()
+
+ // An argument the tool does not know is named, so nobody takes the whole list for a narrower one.
+ const wide=await call(list,{needs_reply:true,requester_email:'ann@example.test'})
+ assert.equal(wide.error,undefined);assert.deepEqual(wide.unused.names,['requester_email']);assert.ok(wide.unused.accepted.includes('email'))
+ assert.equal((await call(list,{needs_reply:true})).unused,undefined)
 
  // A refused call names the argument and what is accepted, and repeats nothing it was given.
  const secret='sk-synthetic-secret'

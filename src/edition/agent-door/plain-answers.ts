@@ -12,7 +12,7 @@ interface Rpc {id?:unknown;method?:string;params?:{name?:unknown;arguments?:unkn
 interface Result {resultType?:string;instructions?:string;isError?:boolean;content?:{type:string;text?:string}[];structuredContent?:unknown
  inputRequests?:{approval?:{params?:{message?:string}}};_meta?:Fields}
 
-const requestKey='com.runeditrun/business-request',errorKey='com.runeditrun/error',approvalKey='com.runeditrun/approval',wordsKey='com.happytohelp/approval'
+const requestKey='com.runeditrun/business-request',errorKey='com.runeditrun/error',approvalKey='com.runeditrun/approval',wordsKey='com.happytohelp/approval',unusedKey='com.happytohelp/arguments_not_used'
 const start='Start with happytohelp.integrations.read: mail_arrival says whether customer mail reaches HappyToHelp and what is missing, and replies says whether a reply needs a yes and what one yes covers. Then happytohelp.conversations.list with needs_reply shows who waits. A held reply is sent by itself once it is approved. The owner does not hear by himself that a call is held: the answer says how you tell him, once. A business_request in it puts the call on his Today. What you asked the owner with ask_owner, and his yes or no, stands on the ticket: ticket.asked_owner in happytohelp.conversations.read, and with needs_reply the list names under owner_answers the answered tickets you have not acted on.'
 /** Refusals the shared door gives without words, and what to do about each. */
 const reasons:Readonly<Record<string,Fields>>={
@@ -75,6 +75,13 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   Object.assign(result,{isError:false,structuredContent:sent,content:[{type:'text',text:JSON.stringify(sent)}]})
   return Response.json(body,response)
  }
+ const unused=error||!Array.isArray(result.content)?null:notUsed(options,rpc)
+ if(unused){
+  // A filter that does nothing would pass for a full answer to the narrower question.
+  result._meta={...result._meta,[unusedKey]:unused}
+  result.content!.push({type:'text',text:JSON.stringify({arguments_not_used:unused})})
+  return Response.json(body,response)
+ }
  if(!error||Object.keys(error).length>1)return response
  const added=error.code==='invalid_arguments'?explained(options,rpc):error.code==='call_in_progress'&&rpc.params?.name===PLAN_TOOL?planStillRunning:Object.hasOwn(reasons,error.code??'')?reasons[error.code!]:null
  if(!added)return response
@@ -89,4 +96,11 @@ function explained(options:AgentDoorOptions,{params={}}:Rpc){
  const tool=registry(options).find(tool=>tool.name===params.name)
  if(!tool)return null
  return explainArguments(tool,params.arguments)??(params.requestState===undefined?null:{reason:'requestState: does not belong to this call. Repeat the exact call it was given for, or leave it out'})
+}
+/** Arguments the tool does not know. The call ran without them. */
+function notUsed(options:AgentDoorOptions,{params={}}:Rpc){
+ const tool=registry(options).find(tool=>tool.name===params.name),given=params.arguments
+ if(!tool||!given||typeof given!=='object')return null
+ const accepted=Object.keys(tool.inputSchema.properties??{}),names=Object.keys(given).filter(name=>!accepted.includes(name)&&/^[a-z][a-z_]{0,39}$/i.test(name)).slice(0,10)
+ return names.length?{names,reason:'This tool does not know these arguments, and the answer was made without them.',accepted}:null
 }

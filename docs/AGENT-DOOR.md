@@ -1081,6 +1081,10 @@ returns the reply already sent with `already_sent` and sends nothing. A repeat m
 no fact as told: if it names `tells` that are still untold, `already_sent` says so. A
 reply whose email failed or bounced is not a repeat and can be sent again.
 
+An answer made without an argument the tool does not know names it in
+`arguments_not_used`, with the arguments it accepts: a second text, and
+`_meta["com.happytohelp/arguments_not_used"]`.
+
 A refusal for `invalid_arguments` names each argument, what is accepted and an example
 where the form is not obvious, in `reason` and `arguments`. It never repeats the value
 that was given.

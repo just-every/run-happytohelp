@@ -8,6 +8,7 @@ import type {SqlGuard} from '../../platform/integration-authority'
 import type {Principal,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {linkedProject,nativePerson} from './people.ts'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index.ts'
+import {grantInstallation} from './trust'
 import {installerDraftAccess,installerGrantAccess,installerJobScopes,isInstallerGrant} from './installer'
 import {isSpecialistGrant,specialistIdentityScope,specialistJob,specialistScopes,specialistTarget} from '../delegation/specialist-job'
 import {memberAccess} from '../../modules/access/gate'
@@ -20,14 +21,15 @@ export const grantScopes=(scopes:string[])=>scopes.flatMap(scope=>({
  'knowledge.article.publish':['happytohelp.articles.publish'],
 }[scope]??[]))
 export async function currentGrant(env:Env,id:string){
- if(typeof env.RER_INSTALLATION_ID!=='string')return null
- const grant=await env.DB.prepare(activeGrantSql+' AND g.id=?').bind(Date.now(),env.RER_INSTALLATION_ID,id).first<Grant>()
+ const installation=grantInstallation(env)
+ if(!installation)return null
+ const grant=await env.DB.prepare(activeGrantSql+' AND g.id=?').bind(Date.now(),installation,id).first<Grant>()
  return grant&&await nativePerson(env,grant.principal_id,false)?grant:null
 }
 export async function localCredential(env:Env,request:Request){
- const authorization=request.headers.get('authorization')
- if(!authorization?.startsWith('Bearer ')||request.headers.has('cookie')||typeof env.RER_INSTALLATION_ID!=='string')return null
- const grant=await env.DB.prepare(activeGrantSql+' AND g.token_hash=?').bind(Date.now(),env.RER_INSTALLATION_ID,await hashToken(authorization.slice(7))).first<Grant>(),link=await linkedProject(env)
+ const authorization=request.headers.get('authorization'),installation=grantInstallation(env)
+ if(!authorization?.startsWith('Bearer ')||request.headers.has('cookie')||!installation)return null
+ const grant=await env.DB.prepare(activeGrantSql+' AND g.token_hash=?').bind(Date.now(),installation,await hashToken(authorization.slice(7))).first<Grant>(),link=await linkedProject(env)
  // A signed Business binding cannot provide native proof for a connected application.
  if(!grant||grant.project_id!==link?.project_id||!await nativePerson(env,grant.principal_id,false))return null
  const scopes:string[]=JSON.parse(grant.scopes)
@@ -79,8 +81,9 @@ async function jobGrant(env:Env,ctx:JobContext,projectId:string,job:NativeJob):P
   if(!access)throw new ToolRefusal('insufficient_scope')
   return access
  }
+ const installation=grantInstallation(env)
  if(ctx.door!=='mcp'||ctx.consent||!job.tools.every(tool=>ctx.scopes.includes(tool))||!ctx.clientId?.startsWith('edition:')||
-    !ctx.agent.id.startsWith('edition:')||!env.RER_INSTALLATION_ID)throw new ToolRefusal('insufficient_scope')
+    !ctx.agent.id.startsWith('edition:')||!installation)throw new ToolRefusal('insufficient_scope')
  const sql=`SELECT 1 WHERE EXISTS(${activeGrantSql}
   AND g.id=? AND g.project_id=? AND g.principal_id=? AND g.client_id=? AND g.token_hash IS NOT NULL
   AND json(g.scopes)=json_array(?) AND json(g.targets)=json_array(?)
@@ -91,7 +94,7 @@ async function jobGrant(env:Env,ctx:JobContext,projectId:string,job:NativeJob):P
        OR EXISTS(SELECT 1 FROM sessions s JOIN session_factors f ON f.token_hash=s.token_hash
                  WHERE s.actor_id=g.principal_id AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))))`
  const grantId=ctx.clientId.slice(8)
- const params=[Date.now(),env.RER_INSTALLATION_ID,grantId,projectId,ctx.person.id,ctx.agent.id.slice(8),job.scope,job.target(projectId)]
+ const params=[Date.now(),installation,grantId,projectId,ctx.person.id,ctx.agent.id.slice(8),job.scope,job.target(projectId)]
  if(!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('insufficient_scope')
  return {sql,params,grantId}
 }

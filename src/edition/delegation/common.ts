@@ -1,3 +1,4 @@
+import {grantInstallation} from '../agent-door/trust'
 import {draftJobScope} from './draft-job'
 import {specialistIdentityScope} from './specialist-job'
 import {requireTicketScope} from '../../modules/access/ticket-scope'
@@ -14,7 +15,7 @@ export function canonical(value:unknown):string {if(value===null||typeof value==
 export const digest=(value:unknown)=>hashToken(canonical(value))
 export function strict(value:any,keys:string[]){if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!keys.includes(k))||keys.some(k=>!(k in value)))fail('INVALID_REQUEST');return value}
 export function text(value:unknown,max=500){if(typeof value!=='string'||!value||value.length>max)fail('INVALID_REQUEST');return value}
-export function installation(env:Env){if(typeof env.RER_INSTALLATION_ID!=='string'||!env.RER_INSTALLATION_ID)fail('UNAVAILABLE',503);return env.RER_INSTALLATION_ID}
+export function installation(env:Env){return grantInstallation(env)??fail('UNAVAILABLE',503)}
 export function sameOrigin(c:Context<AppEnv>){if(c.req.header('Origin')!==new URL(c.req.url).origin)fail('SCOPE_DENIED',403)}
 export function targetParts(target:string,projectId:string){const match=/^projects\/([^/]+)\/(articles|conversations)\/([^/]+)(?:\/messages\/(\d+)-(\d+))?$/.exec(target);if(!match||match[1]!==projectId||match[4]&&match[2]!=='conversations'||match[4]&&(Number(match[4])<1||Number(match[5])<Number(match[4])||Number(match[5])-Number(match[4])>1000))fail('SCOPE_DENIED',403);return {kind:match[2],id:match[3],from:match[4]?Number(match[4]):null,to:match[5]?Number(match[5]):null}}
 export type Grant={id:string;client_id:string;project_id:string;principal_id:string;scopes:string;targets:string;expires_at:number;role:string;name:string}

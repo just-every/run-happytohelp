@@ -2,6 +2,8 @@
 
 # HappyToHelp agent tools
 
+These tools are for an agent that works for a Run Edit Run Business, which is by invitation for now. Without one, your own agent can still read waiting questions and leave replies for you to send: see [Let your own agent draft replies](connected-applications.md#let-your-own-agent-draft-replies).
+
 Connect through the shared MCP endpoint at `/mcp`. Grant the scopes for the tools the agent needs. Business policy decides which calls run, stay pending for a person, or are refused.
 
 Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR.md) for the reply and publication workflow and [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) for the full input and output schemas.

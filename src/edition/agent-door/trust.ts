@@ -8,6 +8,13 @@ export function claimedInstallation(env:Env):string|null{
  return typeof id==='string'&&id&&(!env.RER_INSTALLATION_ID||env.RER_INSTALLATION_ID===id)?id:null
 }
 
+/** The installation that natively approved grants belong to. Managed hosting names it; an ordinary
+ * `rer deploy` has no such name, so its own address stands in. Moving to another address ends its grants. */
+export function grantInstallation(env:Env):string|null{
+ if(typeof env.RER_INSTALLATION_ID==='string'&&env.RER_INSTALLATION_ID)return env.RER_INSTALLATION_ID
+ return typeof env.APP_ORIGIN==='string'&&URL.canParse(env.APP_ORIGIN)?new URL(env.APP_ORIGIN).origin:null
+}
+
 export function isManagedInstallation(env:Env):boolean{
  return Boolean(env.RER_INSTALLATION_ID&&claimedInstallation(env))
 }

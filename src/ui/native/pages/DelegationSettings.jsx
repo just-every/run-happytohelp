@@ -27,8 +27,8 @@ function Grants({ grants, onRevoke, busy }) {
 function About({ projectId, workspaceName }) {
     return <div className="sh-steps mb-4 delegation-about">
         <p><b>What a connected application is</b></p>
-        <p>Another app you run that may read some of this workspace, but only after a person here approves it. Today that app is <b>Slate</b>, the open-source team wiki made alongside HappyToHelp (<a href="https://github.com/just-every/run-slate" target="_blank" rel="noreferrer">github.com/just-every/run-slate</a>). Connected, a specialist can start an investigation from a conversation (“Investigate with Slate” in its side panel), Slate reads that conversation and your help articles, and it can correct an outdated article. Customer replies stay in HappyToHelp; Slate never answers a customer.</p>
-        <p>You do not need this to use HappyToHelp. Add one only if you run Slate.</p>
+        <p>Another app or agent you run that may read some of this workspace, but only after a person here approves it. <b>Your own agent</b> can draft replies for you to send: <a href="/docs/connected-applications#let-your-own-agent-draft-replies">set up your agent</a>. The other is <b>Slate</b>, the open-source team wiki made alongside HappyToHelp (<a href="https://github.com/just-every/run-slate" target="_blank" rel="noreferrer">github.com/just-every/run-slate</a>). Connected, a specialist can start an investigation from a conversation (“Investigate with Slate” in its side panel), Slate reads that conversation and your help articles, and it can correct an outdated article. Customer replies stay in HappyToHelp; Slate never answers a customer.</p>
+        <p>You do not need this to use HappyToHelp. The steps below are for Slate.</p>
         <ol>
             <li>Open <b>Developer values</b> to copy the Slate settings for <b>{workspaceName}</b>.
                 <details>
@@ -64,7 +64,7 @@ function ClientForm({ projectId, onRegistered }) {
         <div className="form-group"><label className="form-label" htmlFor="client-id">Client identifier</label>
             <input id="client-id" name="id" className="form-control" required maxLength={200} aria-describedby="client-id-help"/>
             <div id="client-id-help" className="form-text">A short name you choose for this application, for example <code>slate</code>. Put the same name in the application’s own settings (for Slate, <code>HAPPYTOHELP_DELEGATION_CLIENT_ID</code>).</div></div>
-        <div className="form-group"><label className="form-label" htmlFor="client-origin">Slate origin</label>
+        <div className="form-group"><label className="form-label" htmlFor="client-origin">Application origin</label>
             <input id="client-origin" name="origin" type="url" className="form-control" required placeholder="https://wiki.example.com" aria-describedby="client-origin-help"/>
             <div id="client-origin-help" className="form-text">The address you open the application at, with nothing after the host: for example <code>https://wiki.example.com</code>, not <code>https://wiki.example.com/app</code>. An address that ends a request’s approval anywhere else is refused.</div></div>
         <div className="form-group"><label className="form-label" htmlFor="client-callback">Exact callback URL</label>

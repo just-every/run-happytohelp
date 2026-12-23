@@ -1,5 +1,11 @@
 # Support agent access
 
+Most of this page is for an agent that works for a **Run Edit Run Business**, which
+signs it in and sets its policy. Business is by invitation for now. Without one, `/mcp`
+answers `401` to every tool here except one job: your own agent can read each waiting
+question and leave a reply for you to send. Set that up with
+[Let your own agent draft replies](connected-applications.md#let-your-own-agent-draft-replies).
+
 HappyToHelp serves one shared MCP endpoint at `/mcp`. It supports protocol
 versions `2026-07-28` and `2025-11-25`. OAuth resource metadata is at
 `/.well-known/oauth-protected-resource/mcp`. `/agents` shows policy, retained
@@ -2170,7 +2176,8 @@ counts in the receipt or in the result you collect with the approval's
 once those words are saved. A person can still edit or discard the unsent draft in
 Inbox.
 
-A registered connected application can hold the same job through native consent
+A registered connected application can hold the same job, without a Business, through
+[native consent](connected-applications.md#let-your-own-agent-draft-replies)
 by requesting the single permission `support.drafts.write` for
 `projects/<workspace-id>/specialist-drafts/next`. The sponsor must have permission
 to reply. Its grant bearer reads the same resource and calls the same two tools.

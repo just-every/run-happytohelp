@@ -2,12 +2,19 @@ import { deny } from '../errors.mjs';
 import { auditDomainRule } from './domain-audit.mjs';
 import { policyActorFence } from '../scheduled/fence.mjs';
 import { providerPinFence, recordProviderPin } from './provider-pin.mjs';
+import { recordOwnerMailbox } from './owner-mailbox.mjs';
 // D1 batches are transactions. All decisions that grant a session or mutate
 // operator authority are repeated inside the same database transaction.
 // RETURNING keys witness each write; D1 meta.changes also counts trigger writes.
 export const operatorColumns = 'id, email, display_name AS displayName, role, status, version, created_at AS createdAt';
+// A new sign-in address waiting for its own mailed link, kept among the step-up challenges with the address as its
+// return_to. It proves that address and nothing else, so it is never a fresh proof of the person.
+export const EMAIL_CONFIRM = 'email:confirm';
 export class AuthStore {
-  constructor(db) { this.db = db; }
+  constructor(db, ownerMailRestoreGenerationSql) {
+    this.db = db;
+    this.ownerMailRestoreGenerationSql = ownerMailRestoreGenerationSql;
+  }
   statement(sql, args = []) { return this.db.prepare(sql).bind(...args); }
   async first(sql, args = []) { return this.statement(sql, args).first(); }
   async run(sql, args = []) { return this.statement(sql, args).run(); }
@@ -25,6 +32,18 @@ export class AuthStore {
     if (pin) session.providerPin = pin;
     const { email, displayName, role, status, version, operatorCreatedAt, ...fields } = session;
     return { ...fields, operator: { id: session.operatorId, email, displayName, role, status, version, createdAt: operatorCreatedAt } };
+  }
+  // Moves only the end of a session that is still live when this runs, and only
+  // later: one that has ended, or whose person changed, stays ended.
+  // A scheduled policy may deactivate people without a recent sign-in, so where
+  // one is installed (and with it last_signin_at) a renewal counts as recent.
+  async renewSession(hash, now, expiresAt, recordUse) {
+    const [renewed] = await this.batch([[`UPDATE oa_sessions SET expires_at=? WHERE token_hash=? AND expires_at<? AND expires_at>? AND revoked_at IS NULL
+      AND kind IN ('native','password') AND EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=oa_sessions.operator_id AND o.status='active' AND o.version=oa_sessions.operator_version)
+      RETURNING expires_at AS expiresAt`, [expiresAt, hash, expiresAt, now]],
+      ...recordUse ? [[`UPDATE oa_operators SET last_signin_at=? WHERE last_signin_at<?
+      AND id=(SELECT operator_id FROM oa_sessions WHERE token_hash=? AND expires_at=? AND revoked_at IS NULL)`, [now, now, hash, expiresAt]]] : []]);
+    return renewed.results[0]?.expiresAt;
   }
   async limits(keys, now, windowMs) {
     const window = Math.floor(now / windowMs);
@@ -58,12 +77,14 @@ export class AuthStore {
       AND a.operator_version=ao.version AND ao.id=? AND ao.version=?
       AND (a.kind!='oidc' OR EXISTS(SELECT 1 FROM oa_provider_sessions p JOIN oa_auth_settings c ON c.singleton=1 AND c.idp_sign_in=1 AND c.generation=p.generation WHERE p.session_id=a.id)))`, args: [...pin.args, actor.hash, now, actor.operator.id, actor.operator.version] };
   }
-  async token(input, actor) {
+  async token(input, actor, ownerOnly = false) {
     let fence = { sql: '1', args: [] };
     if (actor) fence = this.actorFence(actor, input.now);
     // A link's destination was authorized from one read of the operator: bind the
     // insert to that exact address and version, so a link issued across an email
     // change (which revokes earlier links) is never created for the old mailbox.
+    if (ownerOnly) fence = {sql: `id=(SELECT o.id FROM oa_operators o LEFT JOIN oa_bootstrap b ON b.claim_id=o.id
+      WHERE o.role='owner' AND o.status='active' ORDER BY b.claim_id IS NULL,o.created_at,o.id LIMIT 1)`, args: []};
     const destination = input.email === undefined ? { sql: '', args: [] } : { sql: ' AND email=? AND version=?', args: [input.email, input.expectedVersion] };
     const result = await this.first(`INSERT INTO oa_tokens(id,token_hash,kind,operator_id,operator_version,return_to,created_at,expires_at)
       SELECT ?,?,?,id,version,?,?,? FROM oa_operators WHERE id=? AND status='active'${destination.sql} AND ${fence.sql} RETURNING id`,
@@ -120,12 +141,12 @@ export class AuthStore {
     }
   }
   async preview(hash, now) {
-    return this.first(`SELECT t.kind,t.expires_at AS expiresAt,t.return_to AS returnTo,o.email,o.role,t.issuer_id AS issuerId,t.issuer_version AS issuerVersion,
+    return this.first(`SELECT t.kind,t.expires_at AS expiresAt,t.return_to AS returnTo,o.id AS operatorId,o.email,o.role,t.issuer_id AS issuerId,t.issuer_version AS issuerVersion,
       EXISTS(SELECT 1 FROM oa_dev_credentials d WHERE d.credential='oa_tokens' AND d.id=t.id) AS dev FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id
       WHERE t.token_hash=? AND t.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expires_at>? AND t.operator_version=o.version
       AND (o.status='active' OR (o.status='invited' AND t.kind='invite'))`, [hash, now]);
   }
-  async consume(hash, now, session, allowedEmails, issuer, kind = null) {
+  async consume(hash, now, session, allowedEmails, issuer, kind = null, verifiedOwnerEmail) {
     const allow = allowedEmails === undefined ? { sql: '1', args: [] } : { sql: `o.email IN (${allowedEmails.map(() => '?').join(',') || 'NULL'})`, args: allowedEmails };
     // JS evaluated the configured policy on this issuer snapshot. Bind that
     // approval to the invitation and repeat its authority check in the session
@@ -142,6 +163,7 @@ export class AuthStore {
         AND (o.status='active' OR (o.status='invited' AND t.kind='invite')) AND ${allow.sql}
         AND (t.kind='magic' OR (${authority.sql}))`,
       [session.id, session.hash, kind, now, session.expiresAt, hash, now, ...allow.args, ...authority.args]],
+      ...await recordOwnerMailbox(this, session.id, verifiedOwnerEmail),
       // Only the session just admitted by the full token/issuer/allow-list
       // predicate witnesses acceptance. Removing its cancellation guard and
       // activating the operator are atomic with that admission; failures roll
@@ -187,7 +209,7 @@ export class AuthStore {
     return row?.operatorId === operatorId;
   }
   // A provider session exists only while its binding still names the operator.
-  async issueBound({ issuer, subject, sid = null, associated = false, establish = false, expectedGeneration = null, providerPin, operatorId, expectedVersion, session, now }) {
+  async issueBound({ issuer, subject, sid = null, associated = false, establish = false, expectedGeneration = null, providerPin, operatorId, expectedVersion, session, now, verifiedOwnerEmail }) {
     const pin = providerPinFence(providerPin);
     await this.batch([
       ...(establish ? [[`INSERT INTO oa_external_identities(issuer,subject,operator_id)
@@ -204,6 +226,7 @@ export class AuthStore {
         SELECT ?,?,?,?,generation FROM oa_auth_settings WHERE singleton=1 AND idp_sign_in=1
         AND EXISTS(SELECT 1 FROM oa_sessions WHERE id=?)`, [session.id, issuer, subject, sid, session.id]],
       ...recordProviderPin(providerPin, session.id),
+      ...await recordOwnerMailbox(this, session.id, verifiedOwnerEmail),
       [`UPDATE oa_sessions SET revoked_at=? WHERE operator_id=? AND kind='password' AND revoked_at IS NULL AND EXISTS(SELECT 1 FROM oa_sessions WHERE id=?)`,[now,operatorId,session.id]],
     ]);
     return this.session(session.hash, now);
@@ -270,7 +293,7 @@ export class AuthStore {
   async consumeStepUp(hash, actor, now) {
     const fence = this.actorFence(actor, now);
     return this.first(`UPDATE oa_step_up_challenges SET consumed_at=? WHERE token_hash=? AND session_id=? AND operator_id=? AND operator_version=?
-      AND consumed_at IS NULL AND expires_at>? AND ${fence.sql} RETURNING return_to AS returnTo, action`,
+      AND action!='${EMAIL_CONFIRM}' AND consumed_at IS NULL AND expires_at>? AND ${fence.sql} RETURNING return_to AS returnTo, action`,
     [now, hash, actor.id, actor.operator.id, actor.operator.version, now, ...fence.args]);
   }
   // A fresh app-local email-link proof for this session: a completed step-up

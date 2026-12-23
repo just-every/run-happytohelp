@@ -111,7 +111,7 @@ See [Install](docs/INSTALLER.md#private-setup-answers) for scripted setup and
 
 To try the customer flow, [install the widget on a local page](docs/INSTALLER.md#try-the-customer-widget-locally),
 send a visitor message and reply from **Inbox**. Set that page's exact origin in
-**Settings → Widget → Settings**; the app's own origin remains allowed. A visitor's
+**Settings → Chat widget → Settings**; the app's own origin remains allowed. A visitor's
 entered email can receive operator replies even when their identity is labelled
 **Unverified**. Local visitor and teammate mail is suppressed without storage or
 external sending. With a hosted sender,
@@ -264,7 +264,7 @@ sender DNS, inbound mail, model access, spend ceilings, widget origin and an
 authenticated widget visit. Saved settings alone do not complete them. Add the widget through **Settings →
 Widget**, set its exact [website origin](docs/SETUP-WORKFLOW.md#your-website-address),
 publish useful articles and invite teammates through **Settings → Agents**. Fresh installs ask widget visitors
-for an email before sending a message. To turn this off, open **Settings → Widget
+for an email before sending a message. To turn this off, open **Settings → Chat widget
 → Settings → Required contact details** and disable **Require email**. An explicitly
 saved choice is retained. When an address is collected, operator replies can then use it on a hosted
 installation with email sending configured.

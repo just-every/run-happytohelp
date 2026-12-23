@@ -204,7 +204,7 @@ checkout. For an existing installation with a busy port, follow the
 
 Use a real page to send a customer message, then reply from your workspace inbox:
 
-1. In **Settings → Widget → Code**, copy the installation snippet. It already
+1. In **Settings → Chat widget → Code**, copy the installation snippet. It already
    points at this HappyToHelp app and contains the workspace's public widget key.
 2. Create an `index.html` in a separate test folder with a normal HTML document
    and paste the snippet before `</body>`. Serve that folder with your website's
@@ -218,12 +218,12 @@ Use a real page to send a customer message, then reply from your workspace inbox
    python3 -m http.server "$PORT" --bind 127.0.0.1
    ```
 
-3. In **Settings → Widget → Settings**, set **Your website address** to the
+3. In **Settings → Chat widget → Settings**, set **Your website address** to the
    address it printed, such as `http://127.0.0.1:52817`, and save. Use the actual origin if your server differs:
    scheme, hostname and optional port, without a path. `localhost` and `127.0.0.1`
    are different hosts, and different ports are different origins.
    Fresh installs ask widget visitors for an email before sending a message.
-   To turn this off, open **Settings → Widget → Settings → Required contact
+   To turn this off, open **Settings → Chat widget → Settings → Required contact
    details** and disable **Require email**, then save. An explicitly saved choice
    is retained.
 4. Open that address in another browser profile or private window. Open
@@ -440,4 +440,4 @@ Register `https://support.example.com/api/management/github/callback` with your
 GitHub OAuth app if you enable that integration. Browser entry on workers.dev
 redirects to the public address; health and API endpoints remain available for
 rer. Cookies are host-only, so sign in again on the custom hostname. Customer
-website origins remain a separate setting under **Settings → Widget**.
+website origins remain a separate setting under **Settings → Chat widget**.

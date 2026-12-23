@@ -14,7 +14,7 @@ return.
 - **An expected reply time** next to your team's name in the chat header: for
   example, "Away until Monday at 8:00 AM" when a reopening is known.
 - When no reopening is known, the notice, header and away message use your
-  **Human response time** from **Settings → Widget** instead.
+  **Human response time** from **Settings → Chat widget → Texts** instead.
 - **An email field before they write**, with "We'll email our reply to this
   address." A visitor who already gave an email is told you will reply there.
   With **Require email** off, leaving one is optional: the visitor can just
@@ -120,7 +120,7 @@ presence then decide availability.
   resolved by AI, and automations for an operator reply wait for a teammate.
 - The widget asks for an email only when this installation can send email.
 - You can change the away texts, for example to translate them, in
-  **Settings → Widget → Texts**, under **When your team is away**.
+  **Settings → Chat widget → Texts**, under **When your team is away**.
 - New-conversation emails: whoever creates a workspace has **Notify on
   unassigned conversation activity** on, so a team of one hears about every new
   conversation. Each teammate can turn it on or off under **Agents**.

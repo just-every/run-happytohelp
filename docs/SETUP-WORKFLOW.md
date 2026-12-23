@@ -51,7 +51,7 @@ The website hosting the widget is separate from the HappyToHelp app origin.
 Supply an exact HTTP(S) origin: scheme and hostname, with an explicit port when
 needed, but no path, query, credentials or fragment. The widget is admitted on
 the saved website origin and always on the HappyToHelp app's own origin. Configure
-**Your website address** in **Settings → Widget → Settings** or **Code**. Keep the app address
+**Your website address** in **Settings → Chat widget → Settings** or **Code**. Keep the app address
 in the installation snippet. Do not expose an operator token or the server
 verification secret to customer code. See [the local widget walkthrough](INSTALLER.md#try-the-customer-widget-locally).
 

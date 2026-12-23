@@ -37,6 +37,8 @@ export interface OwnTickets {
  contacts:Map<string,string>
  /** Tickets that lack what the customer wrote here last: Zendesk cannot say that nobody waits. */
  behind:Set<string>
+ /** Messages here whose copy stands in the file: each has its counterpart there already. */
+ copied:Set<string>
  finish(prepared:PreparedMapping,records:SourceRecord[]):void
 }
 
@@ -83,7 +85,7 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
  const contactId=(user:string)=>nativeId(project,'zendesk','contact',user)
  const imported=new Set(own.size?(await ask<{id:string}>('SELECT c.id FROM json_each(?2) w CROSS JOIN contacts c ON c.id=w.value AND c.project_id=?1',[...users.keys()].map(contactId))).map(row=>row.id):[])
  const publicGroups=new Set(bundle.records.filter(record=>record.kind==='group'&&!conflicts.has(recordKey(record))&&(record.payload as any)?.is_public===true).map(record=>record.sourceId))
- const conversations=new Map<string,string>(),unproven=new Set<string>(),behind=new Set<string>(),refused=new Map<string,string>(),notes:{record:SourceRecord;reasons:string[]}[]=[]
+ const conversations=new Map<string,string>(),unproven=new Set<string>(),behind=new Set<string>(),copiedHere=new Set<string>(),refused=new Map<string,string>(),notes:{record:SourceRecord;reasons:string[]}[]=[]
  const from=(origin:SourceRecord,kind:string,id:string,payload:any)=>sourceRecord('zendesk',kind,id,payload,origin.location.artifact,origin.artifactHash,origin.location.row??1,origin.location.pointer)
  const given=new Set(bundle.records.map(recordKey))
  const records=bundle.records.flatMap(record=>{
@@ -109,6 +111,7 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
     const at=Date.parse(comment?.created_at),near=waiting.map((line,index)=>({index,apart:Math.abs(Math.floor(line.at/1000)*1000-at),public:!!line.public})).filter(line=>line.apart<=1000&&line.public===(comment?.public!==false)).sort((a,b)=>a.apart-b.apart)[0]
     return !near||!take(near.index)
    })
+  for(const line of lines)if((line.conversation===held.id||line.conversation===held.wanted)&&!waiting.includes(line))copiedHere.add(line.id)
   const last=lines.filter(line=>line.conversation===held.id&&line.public&&line.role!=='system').sort((a,b)=>a.at-b.at).at(-1)
   if(last?.role==='contact'&&waiting.includes(last))behind.add(record.sourceId)
   conversations.set(record.sourceId,held.id)
@@ -120,7 +123,7 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
   note(['copy_of_conversation_here:'+held.id,...(news.length?[(reason?'messages_not_brought_in:':'messages_brought_in:')+news.length]:[])],reason?[]:news.map(reply=>reply.sourceId))
   return [...news,...(reason||typeof ticket.updated_at!=='string'?[]:[from(record,TICKET_STATUS,...status({...ticket,comments:rest}))])]
  })
- return {bundle:{...bundle,records},conversations,contacts,behind,finish(prepared,all){
+ return {bundle:{...bundle,records},conversations,contacts,behind,copied:copiedHere,finish(prepared,all){
   for(const [key,reason] of refused){prepared.rejections.set(key,reason)}
   // The person stays exactly as this workspace has them, so undo takes nothing of theirs.
   for(const user of contacts.keys()){const key='user/'+user,person=users.get(user);if(prepared.rejections.has(key))continue;prepared.effects.set(key,[]);prepared.omissions.set(key,[PERSON_HERE,...(person?.suspended===true||person?.active===false?['person_suspended_in_zendesk']:[])])}

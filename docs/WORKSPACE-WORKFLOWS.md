@@ -3,11 +3,11 @@
 ## Operate multiple brands
 
 Use one workspace per brand. Create each from the Projects list, then set its
-website, widget identity and help-center context URL in Project settings and its
+website, widget identity and help-center context URL in Settings → Workspace and its
 sender, mailboxes and signatures in Email settings. Invite each shared teammate
 to each brand separately; creating a brand never copies memberships. Publish
 routing rules and change availability or collection policies within that brand.
-Use deployment configuration `PUBLIC_HELP_HOSTS` to map each owned help-center hostname to that brand's project ID or public alias; DNS and TLS remain deployment prerequisites. The Project settings context URL alone never installs a host alias.
+Use deployment configuration `PUBLIC_HELP_HOSTS` to map each owned help-center hostname to that brand's project ID or public alias; DNS and TLS remain deployment prerequisites. The Workspace settings context URL alone never installs a host alias.
 Switch workspaces before configuring or answering its tickets. A customer's
 same email in two brands remains two identities; private knowledge and mailbox
 credentials stay with their own workspace. Customer handoffs do not transfer

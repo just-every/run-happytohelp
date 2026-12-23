@@ -86,7 +86,7 @@ The following answers are optional.
 
 | Answer | Left out |
 | --- | --- |
-| `WORKSPACE_NAME` | named from the website or company email domain, otherwise `My workspace`; change it in Project settings |
+| `WORKSPACE_NAME` | named from the website or company email domain, otherwise `My workspace`; change it in **Settings → Workspace** |
 | `PRIMARY_COLOR` | a colour is chosen for you; change it in Widget settings |
 | `OWNER_NAME` | taken from the first part of the owner email |
 | `WELCOME_MESSAGE` | the default chat greeting is used |
@@ -126,7 +126,7 @@ Open `/help` for the public help center or `/contact` to reach the team. The
 original workspace gets its greeting, contact details and opening hours.
 An untouched article library gets published guides from the supplied offers.
 Owners can edit those guides under **Articles**, the greeting under **Appearance**,
-and the public details under **Project settings → General → Help Center**.
+and the public details under **Settings → Workspace → General → Help Center**.
 **Settings → Email** shows the public support email alongside the delivery settings.
 Repeat setup preserves edited or cleared contact details and retired articles.
 Existing owner claims from earlier releases keep their current help center and
@@ -181,7 +181,7 @@ token as a deploy secret. Rer supplies the token to the hosted installation and
 retains an existing secret; older archives still import. A Workers deployment
 hostname does not become your workspace name: a `workers.dev` website defaults
 to **My workspace** regardless of owner email. An explicitly chosen native workspace
-name takes precedence; you can change it in Project settings.
+name takes precedence; you can change it in **Settings → Workspace**.
 
 ## Run a scripted setup
 

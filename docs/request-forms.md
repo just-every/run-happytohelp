@@ -6,7 +6,7 @@ using the same custom ticket fields your team uses in the inbox.
 
 ## Build and publish a form
 
-1. Define the custom fields in **Settings → Tickets**. Supported types are text,
+1. Define the custom fields in **Settings → Advanced → Tickets**. Supported types are text,
    whole number, decimal, date, dropdown, multi-select, checkbox and
    pattern-validated text. Choose bounds, choices and validation there.
 2. Open **Settings → Request forms** and choose **New request form**. Enter the

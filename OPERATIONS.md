@@ -37,7 +37,7 @@ separate checkout for a local development trial.
 For a visitor-to-inbox-to-reply check, follow
 [Try the customer widget locally](docs/INSTALLER.md#try-the-customer-widget-locally).
 The external customer page needs its own exact **Widget website origin** under
-**Settings → Widget → Settings**. The HappyToHelp app origin always remains
+**Settings → Chat widget**. The HappyToHelp app origin always remains
 allowed; saving an external website origin does not change the app or script address.
 
 ## Local data and backups
@@ -543,7 +543,7 @@ works. Sign-in opens **Inbox**.
 On the first deploy, pass the owner's display name with `--owner-name` if the
 checkout has no saved owner name. A `workers.dev` website defaults to **My workspace**.
 An explicitly chosen native workspace name takes precedence. You can set the
-business website and name in Project settings. Running `rer deploy` again preserves the existing owner and workspace.
+business website and name in **Settings → Workspace**. Running `rer deploy` again preserves the existing owner and workspace.
 
 If you intend to send sign-in mail and it fails after the owner was claimed,
 repair the sender using the
@@ -690,7 +690,7 @@ or an admin.
 anyone can create an account and their own workspaces on your installation. It
 is off unless you set it, and it also needs email and `APP_ORIGIN`. An
 installation for your own team doesn't need it: invite teammates from
-**Settings → Agents** instead. If you do turn it on, read the warning in
+**Settings → Team** instead. If you do turn it on, read the warning in
 [Cap daily AI work](#cap-daily-ai-work) first.
 
 ### Notes on individual features
@@ -1070,7 +1070,7 @@ undo can verify original bytes.
 
 ### HappyToHelp export package
 
-In **Settings → Project → Move in**, choose **HappyToHelp (the original service)**. The Business Move in link at `/app/move-in` opens this section in your current workspace, continuing after password sign-in and any required second factor. Without a selected workspace, choose or create one on the existing Projects page, then reopen the Business link.
+In **Settings → Workspace → Move in**, choose **HappyToHelp (the original service)**. The Business Move in link at `/app/move-in` opens this section in your current workspace, continuing after password sign-in and any required second factor. Without a selected workspace, choose or create one on the existing Projects page, then reopen the Business link.
 
 Choose the flat chunked export folder produced by `scripts/export-legacy.mjs`, including `manifest.json`, row chunks, context parts and attachment files. You can choose the same files individually instead. Review the source and destination workspace IDs and manifest fingerprint before uploading. AI usage history (`ai_usages`) is omitted by default and its row count remains visible; required context is always included.
 

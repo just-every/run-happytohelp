@@ -44,7 +44,7 @@ export default function RolesPage({projectId,role}){
      <label className="role-scope-choice"><input type="radio" name="ticket-scope" checked={draft.ticketScope===null} onChange={()=>setDraft({...draft,ticketScope:null})}/> All tickets</label>
      <label className="role-scope-choice"><input type="radio" name="ticket-scope" checked={draft.ticketScope!==null} onChange={()=>setDraft({...draft,ticketScope:{groupIds:[],includeUngrouped:false}})}/> Selected groups</label>
      {draft.ticketScope!==null&&<div className="role-scope-groups">
-      {data.groups.length===0&&<p>No ticket groups yet. Create groups in Settings → Tickets → Groups.</p>}
+      {data.groups.length===0&&<p>No ticket groups yet. Create groups in Settings → Advanced → Tickets → Groups.</p>}
       {data.groups.map(group=><label className="role-scope-choice" key={group.id}><input type="checkbox" checked={draft.ticketScope.groupIds.includes(group.id)} onChange={event=>setDraft({...draft,ticketScope:{...draft.ticketScope,groupIds:event.target.checked?[...draft.ticketScope.groupIds,group.id]:draft.ticketScope.groupIds.filter(id=>id!==group.id)}})}/>{group.name}</label>)}
       <label className="role-scope-choice"><input type="checkbox" checked={draft.ticketScope.includeUngrouped} onChange={event=>setDraft({...draft,ticketScope:{...draft.ticketScope,includeUngrouped:event.target.checked}})}/> Include ungrouped tickets</label>
       {draft.ticketScope.groupIds.length===0&&!draft.ticketScope.includeUngrouped&&<p role="status">No groups selected: this role sees no tickets.</p>}

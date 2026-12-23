@@ -194,6 +194,9 @@ export async function switchOnJourney(){
   const unsure=await call(dryRun,{days:14},await f.bearer([read]))
   assert.deepEqual([unsure.examples[1].better,unsure.examples[1].note],[null,'Nobody can tell: It hangs on how soon somebody looks in Suspended mail.'])
   assert.ok(unsure.headline.includes('the old service served 1 better, for 1 nobody can tell, HappyToHelp would have served 0 better'),unsure.headline)
+  // Handing a message to a person without a word for the customer answers nobody, and waits for no yes.
+  const {handed,waits,by_itself}=await native(base+'/on?days=14'),counted=start=>unsure.measures.find(item=>item.label.startsWith(start)).new
+  assert.deepEqual([handed,counted('Handed to a person'),counted('Answers that wait'),counted('Has an answer')],[2,'2',String(waits),String(waits+by_itself)])
   assert.deepEqual((await call(page,{view:'nobody_can_tell'})).turns.map(row=>row.message_id),['old-parcel-3'])
   assert.deepEqual(await stored(),untouched,'working it out changes no ticket, queue, notification or message')
   assert.equal(app.requests.length,reached2)

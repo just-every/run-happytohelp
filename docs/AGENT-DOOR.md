@@ -1196,7 +1196,7 @@ conversation read and draft scopes, and work with sending off.
    text of that time is not held here, for example because they were imported in a
    newer version. `attachments` counts the files held here: an imported message can
    have had one that was not brought over. `articles` needs the scope `happytohelp.articles.read` in the same call.
-3. `happytohelp.switch_on.propose` records `would` as `reply`, `act`, `hold`,
+3. `happytohelp.switch_on.propose` takes the message's `conversation_id` as `id` and its `message_id`, and records `would` as `reply`, `act`, `hold`,
    `none` or `left_out`, with the exact `reply`, the `action` or reason, and what it `needs`
    from the owner. Use the same words for the same need, because the page
    groups them. Recording a message again replaces your earlier answer, and the
@@ -1294,7 +1294,8 @@ above. It sends nothing and saves nothing, so call it as often as you like.
 
 It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `examples`,
 `not_compared` and `url`. `measures` says how many of your replies would go out without
-a yes under the policy in force, and how many would wait. A reply about money always
+a yes under the policy in force, and how many would wait. A message you `hold` counts as an answer that waits
+only when you wrote its `reply`. Without one it counts as handed to a person, never as answered. A reply about money always
 counts as waiting: HappyToHelp reads the recorded words as it would read the real reply, except
 that it does not apply a rule of the owner's that lets small sums go. Before the owner's first yes to replies, the
 count is for the time after that yes, and `not_compared` says so. `headline` and `examples` start with

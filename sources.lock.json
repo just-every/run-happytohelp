@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "e44f59778981dc14703b7a8e2ba177b47bcadc84b7477e7f9af55d48c9169136",
+      "sha256": "7a49ee2295cf095b2cf726116977ec95cd75cbcbc8c61852543276885ca29ff2",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1829,7 +1829,7 @@
       "executable": false
     },
     "docs/reports.md": {
-      "sha256": "3a79dea3e229f0f6bef6baf72f2718147e17de0f62acf679245fedec53ceb8c2",
+      "sha256": "bf3b0ff52d31d0e2d40a13a3c0ef6c17b023dd16c114715d78bb2f15d9f8e149",
       "executable": false
     },
     "docs/request-forms.md": {
@@ -5117,7 +5117,7 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on-dry-run.ts": {
-      "sha256": "18c59e0e74e6401d2538f51902488b809162879adac2f51e555b9b6cf3dbd876",
+      "sha256": "6a4e53c102a60cb052b5be81e7e00e8ddaff38852a498b690a1aba9a878093d8",
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
@@ -11445,7 +11445,7 @@
       "executable": false
     },
     "src/modules/switch-on/switched-on.ts": {
-      "sha256": "ea21cd600525584b508ab85f9e14f3d3d4fc70b7fb4ae2a392c8c28517d4ff81",
+      "sha256": "579a3be0eefac3e5552c3503e84f5ab388e39f639f5f6cea8cac3dbacfd07c71",
       "executable": false
     },
     "src/modules/switch-on/turns-sql.ts": {
@@ -15577,7 +15577,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchedOn.jsx": {
-      "sha256": "d1d2aedcf1c44780b3743b1f5b7dca7d73f9fa091a402df69adabac1090b8730",
+      "sha256": "a9d77f5661614707799c62c719f234b0145eb1e64cb0cb01156887d6bd208329",
       "executable": false
     },
     "src/ui/native/pages/switch-on/SwitchOnPage.jsx": {
@@ -18365,7 +18365,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "21a5e5627f57c743bdaa8f99147ea7378a82fcc53f78e9923f8832766daccb7e",
+      "sha256": "79da69b0e0f43fd9f6bbb1397a50388449cfc4f27dbf81f2c7a1b4c33a8fe0ae",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

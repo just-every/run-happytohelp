@@ -40,9 +40,10 @@ export function dryRunTool(env:Env):ToolDefinition{
     {label:`Served the customer better, of ${judged} judged`,old:String(older),new:String(newer),better:older>newer?'old' as const:newer>older?'new' as const:'same' as const},
     {label:`Served the customer as well as each other, of ${judged} judged`,old:String(same),new:String(same),better:'same' as const},
     {label:`Nobody can tell who served better, of ${judged} judged`,old:String(open_ended),new:String(open_ended),better:null}]:[],
-   {label:'Got a reply',old:String(totals.here+totals.outside),new:String(totals.reply),better:null},
+   {label:'Has an answer, from the old service or written by the manager',old:String(totals.here+totals.outside),new:String(on.by_itself+on.waits),better:null},
    {label:'Replies that go out without a yes',old:null,new:String(on.by_itself),better:null},
    {label:'Answers that wait for the owner',old:null,new:String(on.waits),better:null},
+   {label:'Handed to a person, with no answer written',old:null,new:String(on.handed),better:null},
    ...compared?[
     {label:`As good as the old answer, of ${compared}`,old:null,new:String(totals.well),better:null},
     {label:`Different from the old answer, of ${compared}`,old:null,new:String(totals.different),better:null},

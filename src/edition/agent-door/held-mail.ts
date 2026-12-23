@@ -56,7 +56,7 @@ const item={id:targetId,claimed_from:{type:['string','null'],description:'The ad
  sender_proven:{type:'boolean'},sender:{type:'string'},came_by:{enum:['email','form']},attachment_count:{type:'integer'}} satisfies Record<string,JsonSchema>
 const object=(properties:Record<string,JsonSchema>,required=Object.keys(properties))=>({type:'object' as const,properties,required,additionalProperties:false})
 export const heldMailSchema={...object({held:{type:'integer'},oldest_at:{type:['integer','null']},next_expires_at:{type:['integer','null']},released_unanswered:{type:'integer'},meaning:{type:'string'}}),
- description:'Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either.'} satisfies JsonSchema
+ description:'Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either, except the team of a ticket that held mail names.'} satisfies JsonSchema
 
 async function reviewer(env:Env,ctx:ToolContext){
  if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')

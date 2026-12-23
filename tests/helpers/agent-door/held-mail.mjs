@@ -40,6 +40,9 @@ export async function heldMailJourney(){
   const file='--b\r\nContent-Type: text/plain\r\n\r\nMy parcel is damaged. See the photo.\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=damage.txt\r\n\r\nphoto\r\n--b--'
   await app.sql("UPDATE conversations SET updated_at=updated_at-1 WHERE id=?",theirs)
   await app.email(message({id:'broken@mail.example.test',to:`help+${theirs}@desk.example.test`,from:'dana@shop.example.test',subject:'Damaged parcel',...forward,type:'multipart/mixed; boundary=b',text:file}),{from:'dana@shop.example.test',to:`help+${theirs}@desk.example.test`,direct:true})
+  // The team of the ticket it points at hears that mail waits, and nothing of what it says.
+  const untold=sent.length;await app.scheduled();const notices=sent.slice(untold)
+  assert.equal(notices.length,1);assert.match(notices[0].text,/waits in Suspended mail/);assert.ok(!notices[0].text.includes('damaged'))
   const noticed=(await queue()).held_mail
   assert.equal(noticed.held,1);assert.ok(noticed.oldest_at>0&&noticed.next_expires_at>noticed.oldest_at)
   const nameless=resultOf(await call(held+'list',{},await f.bearer([held+'list']))).structuredContent.mail[0]

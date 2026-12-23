@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
-import {recipients,replyTo} from './app.mjs'
+import {mailApp,message,recipients,replyTo} from './app.mjs'
 
 // Published workflow decisions use the same proven-address and durable-delivery
 // doors as native triggers. Capture only at the provider edge.
@@ -82,6 +82,43 @@ export async function workflowReceiptNotices(m){
  const customers=Object.values(cases).map(([from])=>from)
  assert.deepEqual(mail.sent.slice(before).flatMap(entry=>recipients(entry.body)).filter(address=>customers.includes(address)),[],'the sender gets no automatic mail')
  for(const rule of [waiting,answered])await request(`/workflow-rules/${rule.id}/pause`,{})
+}
+
+// Mail set aside on a ticket may be the answer it waits for. Its team hears of it once, nothing of the mail is
+// repeated, and no reminder asks the customer again while it waits. Mail that names no ticket stays quiet.
+export async function heldAnswerNotices(){
+ const start=Date.now(),m=await mailApp({bindings:{H2H_LOCAL:'true',H2H_WORKFLOW_NOW:String(start)}}),{app,mail,DB}=m,base='/api/dashboard/projects/p',held='/api/management/projects/p/suspended'
+ try{
+  await DB.batch([DB.prepare("UPDATE memberships SET role='owner' WHERE user_id='op'"),DB.prepare("UPDATE sessions SET role='owner' WHERE actor_id='op'")])
+  const request=(path,body,method)=>app.ok(path,{headers:m.operator,...(body===undefined?{}:{body}),...(method?{method}:{})}),later=async hours=>{await app.configure({H2H_WORKFLOW_NOW:String(start+hours*3600000)});await app.scheduled();await app.scheduled()}
+  const patch=async(id,changes)=>request(`${base}/conversations/${id}/ticket`,{expected_version:(await request(`${base}/conversations/${id}/ticket`)).data.ticket_version,...changes},'PATCH')
+  const nudge='We are waiting for your reply.',{rule}=await request(base+'/workflow-rules',{name:'Pending 48h nudge',kind:'time',position:10,conditions:{all:[{field:'status_category',op:'eq',value:'pending'}],any:[]},time:{field:'pending_at',hours:48},actions:[{type:'notify',kind:'customer_update',message:nudge}]})
+  await request(`${base}/workflow-rules/${rule.id}/publish`,{});await request('/api/management/projects/p/sender-rules',{address:'@blocked.example',action:'block'})
+  const ids={},receive=async(messageId,from,options={})=>{await m.email(message({id:messageId+'@example.com',to:'inbound@example.com',from,subject:'Boots '+messageId,text:'Where are my boots?',...options}),{from,to:'inbound@example.com',direct:true});return m.claim(messageId+'@example.com')}
+  for(const key of ['colleague','spam','machine','quiet']){
+   ids[key]=(await receive(key,key+'@example.com')).conversation_id
+   await patch(ids[key],{status_id:'pending',...(key==='spam'?{}:{assigned_to:'op'})})
+  }
+  await DB.prepare("INSERT INTO user_project_preferences(project_id,user_id,is_notified_on_unassigned_activity) VALUES('p','op',1) ON CONFLICT(project_id,user_id) DO UPDATE SET is_notified_on_unassigned_activity=1").run()
+  await app.scheduled();const before=mail.sent.length
+  const answers=(key,extra='')=>({headers:`${extra}References: <${key}@example.com>\r\n`,text:'It is size 42.'}),spam='X-Spam-Score: 8\r\n'
+  const set=async(...mailing)=>{const {state,error}=await receive(...mailing);assert.equal(state,'suspended');return error}
+  assert.equal(await set('blocked-answer','thief@blocked.example',answers('colleague')),'blocked_sender')
+  assert.equal(await set('colleague-answer','other@example.net',answers('colleague')),'thread_identity_mismatch')
+  for(const index of [1,2,3])await set('more-'+index,`more${index}@example.net`,answers('colleague'))
+  assert.equal(await set('spam-answer','spam@example.com',answers('spam',spam)),'spam')
+  assert.equal(await set('machine-answer','away@example.net',answers('machine','Auto-Submitted: auto-replied\r\n')),'thread_identity_mismatch')
+  assert.equal(await set('stranger','bulk@example.net',{headers:spam,text:'Buy now'}),'spam')
+  await app.scheduled();await app.scheduled()
+  const told=mail.sent.slice(before);assert.deepEqual(told.map(entry=>[recipients(entry.body),entry.body.subject]).sort(),['colleague','spam'].map(key=>[['op@example.com'],`Support ticket #${ids[key].slice(0,8).toUpperCase()}`]).sort(),'one notice for a ticket, however much mail waits on it')
+  for(const entry of told){assert.match(entry.body.text,/waits in Suspended mail/);assert.ok(!/size 42|example\.net/.test(entry.body.text))}
+  const inbox=(await request('/api/management/projects/p/notification-inbox')).data.filter(row=>row.kind==='held_mail')
+  assert.deepEqual(inbox.map(row=>row.conversation_id).sort(),[ids.colleague,ids.spam].sort());assert.ok(inbox.every(row=>/waits in Suspended mail/.test(row.label)))
+  const nudged=()=>mail.sent.filter(entry=>entry.body.text===nudge).flatMap(entry=>recipients(entry.body)).sort()
+  await later(49);await later(50);assert.deepEqual(nudged(),['machine@example.com','quiet@example.com'],'no reminder while a possible answer waits')
+  for(const row of (await request(held)).data)await request(`${held}/${row.id}`,undefined,'DELETE')
+  await later(52);await later(53);assert.deepEqual(nudged(),['colleague@example.com','machine@example.com','quiet@example.com','spam@example.com'],'the reminder follows once nothing waits')
+ }finally{await m.close()}
 }
 
 // The workflow editor's named-group option identifies a group, never a user.

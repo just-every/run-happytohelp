@@ -12,7 +12,7 @@ import {mailboxProviderJourney} from './mailbox-provider.mjs'
 import {imapSmtpJourney} from './imap-smtp.mjs'
 import {rerMailJourney} from './rer-mail.mjs'
 import {notificationTriggersJourney} from '../r4/notifications.mjs'
-import {workflowNotices,workflowReceiptNotices,workflowGroupNotices} from './workflow-notices.mjs'
+import {workflowNotices,workflowReceiptNotices,heldAnswerNotices,workflowGroupNotices} from './workflow-notices.mjs'
 
 // One real mail conversation: verified ingress, safe rich reply, reviewed held
 // mail, private partner work and terminal provider outcomes in the same store.
@@ -111,6 +111,7 @@ export async function completeEmailJourney(){
   assert.equal((await app.first('SELECT count(*) n FROM email_reply_grants WHERE conversation_id=?',id)).n,0)
  }finally{await m.close()}
  // OAuth and TLS mailbox transports admit and send the same support-mail flow.
+ await heldAnswerNotices()
  for(const transport of [mailboxProviderJourney,imapSmtpJourney,rerMailJourney,sendgridInboundJourney,mailgunInboundJourney,unreadableMailJourney,rerMailHoldJourney])await transport()
  await senderDomainJourney()
 }

@@ -6,6 +6,8 @@ import {evaluateTime} from './rule-time'
 import {planRuleRun} from './rule-run'
 import {liveSlaTicketSql} from './sla'
 import type {Spent} from './budget'
+import {customerNoticeKind} from './notify-template'
+import {heldAnswerSql} from '../integrations/held-answer'
 const PAGE=10
 const statusChanged="coalesce((SELECT max(h.at) FROM ticket_history h WHERE h.conversation_id=c.id AND json_extract(h.changes_json,'$.status_id.to')=c.status_id),c.created_at)"
 /** Each anchor as ruleTicket computes it. Business hours never exceed wall-clock hours,
@@ -36,8 +38,11 @@ export async function runTimeRules(env:Env,now:number,spent?:Spent){
   const after=row.cursor_version===row.published_version&&(row.cursor_hour===hour||!row.cursor_complete)?row.cursor_after:''
   // Imported history never enters the journal, so automations never act on it. A ticket
   // that stops matching is reset by the journal event that changed it (runEventRules).
+  // While mail that may be the customer's answer waits in Suspended, a pending ticket is neither nudged nor moved on.
+  const answerHeld=d.actions.some(action=>action.type==='status'||action.type==='notify'&&customerNoticeKind(action.kind))
+   ?` AND NOT (c.status_category='pending' AND c.id IN (SELECT held.candidate_conversation_id FROM suspended_emails held WHERE held.project_id=? AND held.expires_at>? AND ${heldAnswerSql('held')}))`:''
   const prefilter=columnPrefilter(d.conditions),due=anchor?` AND (${anchor})<=?`:'',dueArgs=anchor?[now-d.time!.hours*3600000]:[]
-  const conversations=await env.DB.prepare(`SELECT c.id FROM conversations c WHERE c.project_id=? AND c.id>? AND c.status_category<>'closed' AND ${liveSlaTicketSql()}${prefilter.sql}${due} AND NOT EXISTS(SELECT 1 FROM workflow_time_state ts WHERE ts.rule_id=? AND ts.conversation_id=c.id AND ts.version=? AND ts.eligible=1 AND ts.last_run_at IS NOT NULL) ORDER BY c.id LIMIT ?`).bind(row.project_id,after,...prefilter.params,...dueArgs,row.id,row.published_version,PAGE).all<{id:string}>()
+  const conversations=await env.DB.prepare(`SELECT c.id FROM conversations c WHERE c.project_id=? AND c.id>? AND c.status_category<>'closed' AND ${liveSlaTicketSql()}${prefilter.sql}${due}${answerHeld} AND NOT EXISTS(SELECT 1 FROM workflow_time_state ts WHERE ts.rule_id=? AND ts.conversation_id=c.id AND ts.version=? AND ts.eligible=1 AND ts.last_run_at IS NOT NULL) ORDER BY c.id LIMIT ?`).bind(row.project_id,after,...prefilter.params,...dueArgs,...(answerHeld?[row.project_id,now]:[]),row.id,row.published_version,PAGE).all<{id:string}>()
   let last=after,done=0
   for(const {id} of conversations.results){if(spent?.())break;done++;last=id
    const ticket=await ruleTicket(env,row.project_id,id);if(!ticket)continue

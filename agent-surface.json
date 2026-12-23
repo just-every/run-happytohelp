@@ -1406,7 +1406,7 @@
               "meaning"
             ],
             "additionalProperties": false,
-            "description": "Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either."
+            "description": "Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either, except the team of a ticket that held mail names."
           },
           "owner_answers": {
             "type": "object",

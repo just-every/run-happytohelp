@@ -13,6 +13,7 @@ import {surveySigningConfigured} from '../modules/outcomes/survey-links'
 import {rerMail} from '../modules/integrations/rer-mail-contract'
 import {abandonedControlSql} from '../modules/integrations/rer-mailbox-control'
 import {sendingDueSql} from '../modules/integrations/provider-mail-hold'
+import {notSentWaitsSql} from '../modules/integrations/answer-not-sent'
 
 const now='?6'
 const intents=`JOIN native_integration_events e ON e.id=i.event_id AND e.project_id=i.project_id
@@ -40,7 +41,7 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN EXISTS(${projectJobs}) THEN 1
  WHEN EXISTS(SELECT 1 FROM customer_turns WHERE next_at<=${now}) THEN 1
  WHEN EXISTS(SELECT 1 FROM operator_notifications WHERE state='pending') THEN 1
- WHEN EXISTS(SELECT 1 FROM notification_inbox WHERE state='sending' OR state='pending' OR (?8 AND state='awaiting_provider')) THEN 1
+ WHEN EXISTS(SELECT 1 FROM notification_inbox WHERE state='sending' OR state='pending' AND NOT ${notSentWaitsSql(now)} OR (?8 AND state='awaiting_provider')) THEN 1
  WHEN EXISTS(${reportDueSql(now)}) THEN 1
  WHEN EXISTS(SELECT 1 FROM (
   SELECT i.id,i.project_id,i.event_id,i.destination_id FROM native_integration_intents i WHERE i.prepared_at IS NULL

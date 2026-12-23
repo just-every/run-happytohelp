@@ -22,6 +22,9 @@ export async function heldMailNoticeJourney(){
   const ticket=(await (await gateway({from:'eli@shop.example',to:'inbound@example.com',subject:'A loose hinge',text:'The hinge is loose.',messageId:'<hinge@shop.example>',headers:{}})).json()).conversationId
   await app.sql("UPDATE conversations SET assigned_to='op' WHERE id=?",ticket)
   assert.deepEqual(people(await told(2*minute)),['op@example.com'])
+  // The ticket came in by an import and nobody wrote on it here since. Mail that names it is news all the same.
+  await app.sql("INSERT INTO move_in_conversations(conversation_id,project_id,vendor,source_id,subject,source_state,source_channel) VALUES(?,'p','zendesk','7','A loose hinge','open','email')",ticket)
+  await app.sql("INSERT INTO move_in_message_sources(message_id,project_id,author_json,source_id,time_provenance) SELECT id,'p','{}','7-1','source' FROM messages WHERE conversation_id=?",ticket)
   // Two mails that name the ticket are held. Its assignee is mailed about them as such, once.
   for(const subject of ['The hinge again','And its screws'])await receive('eva',subject,'',`inbound+${ticket}@example.com`)
 

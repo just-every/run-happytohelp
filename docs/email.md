@@ -246,7 +246,7 @@ The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies i
 
 ### When the provider refuses an answer for now
 
-A provider can refuse mail for a while, for example because its quota is used up or it has an outage. HappyToHelp then keeps the answer and sends the same email again: after a minute at first, later every half hour, for up to 23 hours. The message shows that it is still being sent. Do not write the answer again.
+A provider can refuse mail for a while, for example because its quota is used up or it has an outage. HappyToHelp then keeps the answer and sends the same email again: after a minute at first, later every half hour, for up to 23 hours. The message shows that it is still being sent. Do not write the answer again. Owners and admins are told of an answer that did not leave in the end, in their notifications and by email. That email goes at most once an hour and names every ticket whose answer was not told yet, also a ticket that came in by an import. While the provider refuses this email too, it is tried again each hour for three days.
 
 - With Resend this covers HTTP 429 and 5xx. Every try carries the same idempotency key, which Resend keeps for 24 hours, so an email it took the first time is not sent twice.
 - With SendGrid, Mailgun and Cloudflare it covers HTTP 429 only, which says that nothing was taken. They document no such key, so a 5xx stays uncertain: check there before you send it again.

@@ -31,7 +31,7 @@ export async function sponsoredAudience(){
    const from=label+'@buyer.example.test',id=await receive(from,label+'@private.example.test')
    await app.scheduled()
    const {ticket}=await rpc('read',{id})
-   const args={id,revision:ticket.revision,last_message_id:ticket.last_message_id,content:'Update for order '+label,idempotency_key:randomUUID()}
+   const args={id,revision:ticket.revision,last_message_id:ticket.last_message_id,content:'Update for order '+label,money:'none',idempotency_key:randomUUID()}
    return {args,from,id,sent:()=>wires.filter(w=>w.text.includes(args.content)).flatMap(w=>w.to)}
   }
   const first=await ticket('approved'),ask=await rpc('reply',first.args)

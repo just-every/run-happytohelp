@@ -66,7 +66,7 @@ export async function firstAskWaitJourney(t){
  const answerTo=async(name,content)=>{
   const from=name+'@example.test',id=await write(from,'Order for '+name)
   const {ticket}=(await call('happytohelp.conversations.read',{id})).content
-  return {from,...await ask(reply,{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})}
+  return {from,...await ask(reply,{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID()})}
  }
  const guide=async slug=>{
   const body={title:'Guide to '+slug,slug,content:`Open Orders to check ${slug}.`,status:'draft'}

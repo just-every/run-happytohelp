@@ -37,7 +37,7 @@ export async function resendReplyJourney(){
   const read=()=>rpc('read',{id})
   const {ticket}=await read()
   const content='Your parcel is ready for collection.'
-  const args={id,revision:ticket.revision,last_message_id:ticket.last_message_id,content,idempotency_key:randomUUID()}
+  const args={id,revision:ticket.revision,last_message_id:ticket.last_message_id,content,money:'none',idempotency_key:randomUUID()}
   const held=await rpc('reply',args)
   const path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
   const headers={Origin:app.origin,Cookie:'h2h_session='+owner.token}

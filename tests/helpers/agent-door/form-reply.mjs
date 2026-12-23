@@ -20,7 +20,7 @@ export async function formReplyJourney() {
   const sent = text => deliveries.filter(mail => mail.text?.includes(text))
   const args = async (id, content) => {
     const row = await f.readTicket(id)
-    return {id, content, revision:row.revision, last_message_id:row.last_message_id, idempotency_key:randomUUID()}
+    return {id, content, revision:row.revision, last_message_id:row.last_message_id, money:'none', idempotency_key:randomUUID()}
   }
   const reply = async (id, content, extra) => f.mcp(replyTool, {...await args(id, content), ...extra}, bearer)
   const address = async id => {

@@ -55,7 +55,7 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  const [news]=await untold()
  assert.deepEqual([news.fact_id,news.customer.id,news.customer.do_not_write,news.conversation.id],[refunded.fact_id,ana.contact,false,ana.id])
  const words='Your payment has arrived. '+run
- const tell=(fact,content=words)=>({id:fact.conversation.id,revision:fact.conversation.revision,last_message_id:fact.conversation.last_message_id,content,tells:[fact.fact_id]})
+ const tell=(fact,content=words)=>({id:fact.conversation.id,revision:fact.conversation.revision,last_message_id:fact.conversation.last_message_id,content,money:'none',tells:[fact.fact_id]})
  // A draft comes back with where each amount is written down. A wrong one is saved too, beside the record that differs.
  let slot=null
  const drafted=async(content,credential)=>{

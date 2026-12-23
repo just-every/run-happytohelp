@@ -1,0 +1,20 @@
+import type {Env} from '../../platform/env'
+import {hasEnded} from '../../vendor/agent-base/modules/agent-door/standing-end'
+import {ARTICLE} from './customer-kinds'
+
+const day=(value:string)=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}).format(new Date(value))
+/** A lasting yes counts from the moment it is given, also when the reply it was given on could then not be sent. The page and the JSON
+ * of that request say so, because it otherwise reads as if nothing had come of the yes. One for articles counts only once its article is out. */
+export async function withLastingYes(env:Env,id:string,response:Response){
+ if(!response.ok)return response
+ const yes=await env.DB.prepare(`SELECT s.id,json_extract(a.approvals,'$[#-1].until') until FROM agent_door_approvals a JOIN agent_door_standing_approvals s ON s.granted_by_approval=a.id
+  WHERE a.id=? AND a.state='refused' AND s.revoked_at IS NULL AND s.surface<>?`).bind(id,ARTICLE).first<{id:string;until:string|null}>()
+ if(!yes||hasEnded(yes,Date.now()))return response
+ const words=`Nothing was sent, but your yes to later ones counts${yes.until?` until ${day(yes.until)}`:''}: your manager does not ask you again for them.`,url='/agents/standing/'+encodeURIComponent(yes.id)
+ if(!response.headers.get('content-type')?.startsWith('text/html')){
+  const body=await response.json() as {approval?:object}
+  if(body.approval)Object.assign(body.approval,{lasting_yes:{words,url}})
+  return Response.json(body,response)
+ }
+ return new Response((await response.text()).replace('<details><summary>Details',found=>`<p data-lasting-yes>${words} <a href="${url}">See it or take it back</a></p>${found}`),response)
+}

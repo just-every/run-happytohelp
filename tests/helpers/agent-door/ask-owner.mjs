@@ -35,7 +35,7 @@ async function shop(t){
   body:{from:name+'@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Order of '+name,text:'Can you help me with my order?'}})).conversationId
  const args=async(id,content,ask_owner)=>{
   const {ticket}=(await call(read,{id})).content
-  return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID(),...(ask_owner&&{ask_owner})}
+  return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID(),...(ask_owner&&{ask_owner})}
  }
  // The owner's Business reads one request with its own signed pull, as each look at his Today does.
  const today=async(c,{headers={'Rer-Business-Today':'v1'},...claims}={})=>{
@@ -184,6 +184,15 @@ export async function askOwnerJourney(t){
  assert.ok((await person('/agents/standing/'+now.id)).data.includes('data-standing-until=""'))
  assert.equal((await call(reply,await args(await write('nia'),'Your parcel is at the depot today.'))).receipt.standing_approval,now.id)
  await person('/agents/api/standing/'+now.id+'/take-back',{})
+ // A lasting yes counts also when the reply it was given on could not be sent, and the page of that request says so.
+ const uma=await write('uma'),unsent=await call(reply,await args(uma,'Your parcel is at the door, uma.'))
+ await app.db.prepare("UPDATE conversations SET status_category='closed' WHERE id=?").bind(uma).run()
+ assert.equal(await decide(unsent.approval),'refused')
+ const [counts]=await standing()
+ assert.equal(counts.granted_by_approval,unsent.approval)
+ assert.equal((await view(unsent.approval)).lasting_yes.url,'/agents/standing/'+counts.id)
+ assert.match((await person('/agents/approvals/'+unsent.approval)).data,/data-lasting-yes>Nothing was sent, but your yes to later ones counts until \d/)
+ await person('/agents/api/standing/'+counts.id+'/take-back',{})
 
  // His own rule that names customer sends and lets them go is his yes: a first ask already waiting still sends on his
  // yes, for those words only.
@@ -212,7 +221,7 @@ export async function askOwnerJourney(t){
  }
  // Neither can a rule for customer messages let money through on a message the manager starts.
  await own({do:'autonomous',max_per_day:20,seed:'happytohelp'})
- const opening={people:['gus-0@example.test'],subject:'Your order',idempotency_key:randomUUID()}
+ const opening={people:['gus-0@example.test'],subject:'Your order',money:'none',idempotency_key:randomUUID()}
  assert.ok((await call(start,{...opening,content:'Your parcel left today.'})).content?.started.length)
  const credit=await call(start,{...opening,idempotency_key:randomUUID(),content:'You get a voucher from us.'})
  assert.match(credit.words.covers,/holds this message/)
@@ -316,14 +325,15 @@ export async function keptAnswerJourney(t){
  assert.deepEqual([sent.answer,sent.words,sent.reason],['yes_sent',ann.marked.content,reason])
  assert.match(sent.next,/customer wrote after you asked/)
 
- // Where only the ticket is about money, the manager has to say what its words do about it.
+ // Words that show no money go out unread only when the manager has said that they do nothing about it.
  const pat=await write('pat')
  await again(pat,'pat','Can I get my money back?')
- const unclear=await args(pat,'Yes, that is done.'),{error:unsaid}=await call(reply,unclear)
+ const {money:_said,...unclear}=await args(pat,'It will be with you on Monday.'),{error:unsaid}=await call(reply,unclear)
  assert.deepEqual([unsaid.code,unsaid.arguments[0].argument],['invalid_arguments','money'])
- assert.ok((await call(reply,{...unclear,money:'decides'})).approval)
- assert.ok((await call(reply,{...await args(pat,'Which order is it?'),money:'none'})).content.message.id)
- assert.match((await call(reply,{...await args(pat,'We refund it today.'),money:'none'})).words.covers,/holds this reply/)
+ assert.ok((await call(reply,{...unclear,money:'decides',idempotency_key:randomUUID()})).approval)
+ assert.ok((await call(reply,await args(pat,'Yes, that is done.'))).approval,'a yes to somebody who asked for money')
+ assert.ok((await call(reply,await args(pat,'Which order is it?'))).content.message.id)
+ assert.match((await call(reply,await args(pat,'We refund it today.'))).words.covers,/holds this reply/)
 
  // His no takes no searching: the queue names the ticket, also after 'I have asked' took it out of the rows. A yes that was
  // sent is not named. It is found on the ticket and by the same call too, also after the customer wrote again.

@@ -44,7 +44,7 @@ export async function agentAnswersJourney(t){
   return {answer:data.result.structuredContent,approval:data.result._meta['com.runeditrun/approval']?.id}
  }
  const ticket=async id=>(await use('read',{id})).answer.ticket
- const reply=async(id,content='Open Settings and choose Invoices.')=>{const {revision,last_message_id}=await ticket(id);return use('reply',{id,content,revision,last_message_id,idempotency_key:randomUUID()})}
+ const reply=async(id,content='Open Settings and choose Invoices.')=>{const {revision,last_message_id}=await ticket(id);return use('reply',{id,content,revision,last_message_id,money:'none',idempotency_key:randomUUID()})}
  const yes=async approval=>{
   await f.renew();renewed=Date.now()
   const {token}=await app.ok('/api/identity/login',{body:{email,password}}),headers={Origin:app.origin,Cookie:'h2h_session='+token},path='/agents/api/approvals/'+approval

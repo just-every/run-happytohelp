@@ -18,7 +18,7 @@ export async function externalSafetyJourney({app,native,owner,context,rpc,call,a
  }
  const argsFor=async(id,content='We’ll send another update tomorrow.')=>{
   const ticket=await native(`/api/conversations/${id}`)
-  return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()}
+  return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID()}
  }
  const emailTicket=async(label,subject='Shipping update')=>{
   const from=`safety-${label}@example.test`

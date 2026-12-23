@@ -36,7 +36,7 @@ export async function businessMailboxJourney(){
   const conversation=await native('/api/conversations',{body:{projectId:project,contactId:contact.id}})
   const answer=async content=>{
    const ticket=await native(`/api/conversations/${conversation.id}`)
-   const result=await rpc(reply,{id:conversation.id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})
+   const result=await rpc(reply,{id:conversation.id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID()})
    await app.drainJobs();await app.scheduled();await app.drainJobs()
    return result
   }

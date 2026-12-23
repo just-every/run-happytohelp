@@ -37,7 +37,7 @@ export async function businessMailReplyRecovery({app,edge,native,project,rpc}){
   const desk=mode==='transient'
   const command=desk
    ?{localId:key,content,expectedRevision:head.revision,expectedLastMessageId:head.last_message_id,cc,bcc,mediaIds:[upload.id]}
-   :{id,content,revision:head.revision,last_message_id:head.last_message_id,idempotency_key:key}
+   :{id,content,revision:head.revision,last_message_id:head.last_message_id,money:'none',idempotency_key:key}
   const submit=async()=>{
    if(desk)return (await native(path+'/messages',{body:command})).message
    const result=await rpc('happytohelp.conversations.reply',command)

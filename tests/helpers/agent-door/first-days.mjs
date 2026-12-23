@@ -39,7 +39,7 @@ export async function firstDaysJourney(t){
  }
  const answer=async(id,content)=>{
   const {ticket}=(await call(read,{id})).content
-  return call(reply,{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})
+  return call(reply,{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID()})
  }
 
  // The start, before any mail is set up.

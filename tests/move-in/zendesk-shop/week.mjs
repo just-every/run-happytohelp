@@ -27,7 +27,7 @@ const settle=()=>new Promise(done=>setTimeout(done,2500))
 const status=async(row,status_id)=>{const ticket=(await call('conversations.read',{id:row.id})).ticket;return ticket.status_id===status_id?ticket:call('conversations.status',{id:row.id,version:ticket.ticket_version,status_id})}
 const answered=new Map()
 async function reply(row,content,status_id){
- const {ticket}=await call('conversations.read',{id:row.id}),key=randomUUID(),args={id:row.id,content,revision:ticket.revision,last_message_id:ticket.last_message_id}
+ const {ticket}=await call('conversations.read',{id:row.id}),key=randomUUID(),args={id:row.id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none'}
  const sent=await call('conversations.reply',args,key)
  if(sent.refusal?.code==='approval_required'){
   const {approvals}=await owner('/agents/api/approvals'),[ask]=approvals,view=(await owner('/agents/api/approvals/'+ask.id)).approval

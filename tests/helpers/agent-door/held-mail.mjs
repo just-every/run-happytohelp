@@ -98,7 +98,7 @@ export async function heldMailJourney(){
   assert.deepEqual([prompts.length,sent.length],[prompted,out],'neither AI nor a notice answers it')
 
   // The agent answers the claimed address only once a teammate has confirmed it. That takes the ticket off the list.
-  const answer=async()=>call(reply,{id:ticket,content:'We will send a new one.',revision:made.ticket.revision,last_message_id:made.ticket.last_message_id,idempotency_key:randomUUID()})
+  const answer=async()=>call(reply,{id:ticket,content:'We will send a new one.',revision:made.ticket.revision,last_message_id:made.ticket.last_message_id,money:'none',idempotency_key:randomUUID()})
   assert.equal(errorCode(await answer()),'recipient_unavailable','no reply is kept that would reach nobody')
   await native(`${desk}/contacts/${made.ticket.requester.id}`,{method:'PUT',body:{provided_email:'dana@shop.example.test'}})
   await yes(await answer());await app.scheduled()

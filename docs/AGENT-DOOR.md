@@ -107,7 +107,8 @@ separate act that can mail.
   `content`, `revision`, `last_message_id` and `idempotency_key`. Take the
   revision and last message ID from the current transcript. Optional
   `media_ids` refer to up to 20 unattached uploads owned by the sponsor in that
-  conversation. The agent door supports email and widget conversations, and
+  conversation. `money` says what the words do about money, `none` or `decides`; see
+  [Money needs the owner's own yes](#money-needs-the-owners-own-yes). The agent door supports email and widget conversations, and
   requests another tool handed over through `POST /api/v1/conversations`. The
   reply uses the console’s thread, attachment checks and delivery path. Email
   identifies the agent and follows the workspace’s verified and operator-approved
@@ -170,10 +171,22 @@ reply, first article and first ticket change that sends a customer notice each
 wait for the Business owner. The owner sees the exact words. A yes sends them
 once and lets the agent send that kind until the owner takes it back.
 
+A yes to replies also has a last day. The approval page proposes one 90 days ahead, and the
+owner can pick 30 days or a year instead. Up to and including that day (UTC) ordinary replies
+go out without asking. The next reply after it asks again, on the same page, and a yes to
+that one gives a new last day. Nothing that already waits is lost and nothing is sent by the
+end itself. `happytohelp.integrations.read` gives the day as `replies.until`. A yes given
+before last days existed keeps working without one. The owner sees each lasting yes, with its
+last day or `no end date`, on `/agents`, and can take it back there. A lasting yes counts also
+when the reply it was given on could not be sent; the page of that request then says so.
+Over `/agents/api/approvals/{id}/approve`, `until` takes a day as `YYYY-MM-DD`, at most 366
+days ahead. Without it the proposed day counts.
+
 A rule in the company's policy that names customer sends (the `external` class) and
 lets them go is the owner's yes already, for every kind of send, and nothing asks
 first. Only a rule for all classes (`*`), or no rule, keeps the first ask. A limit,
-review or approval rule, a block, Stop and a reply marked `ask_owner` decide as before.
+review or approval rule, a block, Stop, a reply marked `ask_owner` and a message about money
+decide as before.
 
 For the agent, the first `happytohelp.conversations.reply` returns a pending result
 with an approval link, and the customer has received nothing. Protocol versions
@@ -188,14 +201,52 @@ reply afresh. The owner's page then shows what they wrote and says that Approve 
 longer send the reply. A reply marked with `ask_owner` keeps waiting instead, as the next
 section says.
 
+### Money needs the owner's own yes
+
+HappyToHelp itself holds each reply, each message you start and each help article that gives,
+promises, refuses or changes money, or that names a price which is not in a published help
+article. It waits for the owner's own yes to those words, also while a lasting yes is in
+force and under a policy that lets customer messages go. You are told why in one sentence. The
+request behaves as one you marked with `ask_owner`, as the next section says.
+
+It decides in two ways:
+
+1. It reads the words, in English, German, French, Spanish, Italian, Dutch, Portuguese,
+   Swedish, Danish, Norwegian, Polish and Finnish. In other languages it knows only the
+   plainest words. A plain yes, no or "it is done" to a customer who asked for money is held
+   too. Text you quote from the customer does not count, and neither does a payment that has
+   arrived or a price in a published article.
+2. You say it. Words can promise money in ways no list knows, so a message that nobody reads
+   before it goes out needs `money`. Say `decides` when it does any of the above: the owner
+   is then asked. Say `none` when it does not. Without it nothing is sent and the call is
+   refused with `invalid_arguments`; send it again with `money` and a new `idempotency_key`.
+   Words that show money are held whatever `money` says.
+
+**A rule for small sums.** The company's policy can let small sums go. Only a rule that names
+the `money` class, lets it run and has a limit counts:
+
+```json
+{"id":"small-refunds","class":"money","do":"autonomous","max":{"amount":20,"currency":"GBP"}}
+```
+
+A reply then goes out without asking when it gives exactly one sum, in that currency, and
+the sums that went to this customer without asking in the last 30 days stay inside the limit
+with it. So a sum split over several replies counts as one. A no, a percentage, a free month
+and anything without an exact sum are still asked. The customer send itself follows the same
+rules as any other reply. A rule for all classes or for customer messages lets no money go.
+
+Replies by the built-in AI and by a connected computer have nobody to ask. When their words
+are about money, or the customer asked for money and no published article answers it, a person
+gets the conversation instead. A reply over the API needs a person as well, as
+[the API guide](api.md) says. A reply that a person writes, schedules or sends from a draft is
+that person's own yes.
+
 ### Replies that need the owner's own yes
 
 The owner's yes to an ordinary reply is not a yes to give something away. Set
-`ask_owner` on a `happytohelp.conversations.reply` that:
-
-- gives or promises a refund, credit, discount or price, or
-- goes outside what the company has already promised, such as a longer guarantee, a
-  date nobody confirmed or an exception to its terms.
+`ask_owner` on a `happytohelp.conversations.reply` that goes outside what the company has
+already promised, such as a longer guarantee, a date nobody confirmed or an exception to its
+terms. On a reply about money it is optional, and your reason helps the owner to decide.
 
 Give the reason in one short sentence of up to 300 characters, for example
 `"ask_owner":"Refunds 34 pounds. The return window ended last week."` The owner reads
@@ -292,10 +343,8 @@ asked for no more mail and that Approve sends nothing. Where the mark was there 
 you asked and the reply answers something they wrote, a yes still sends it, and the page
 says that too. `ticket_since` holds the same words as `first` and `note`.
 
-Leave the mark out for every other reply: information, status, an answer from published
-terms, or telling a customer about a refund that was already agreed. If the company's own
-rules let you give something, for example refunds up to 20 pounds, a reply inside those
-rules needs no mark.
+Leave the mark out for every other reply: information, status or an answer from published
+terms.
 
 HappyToHelp does not read the words to decide this. An unmarked reply that promises money
 goes out like any other while replies are allowed, and the owner's page says so. If you are
@@ -503,7 +552,7 @@ yes for replies does not cover it.
 
 **One exception:** if the company's policy has a limit or a review of its own for
 `external` work, that rule decides instead. Under a limit, a call inside it sends
-to these people without asking anyone. A company that wants to see every first
+to these people without asking anyone, unless the message is about money. A company that wants to see every first
 message sets a review for `external`, or does not give this grant.
 
 A signed `/2` policy must list the surface

@@ -6,6 +6,7 @@ import {effectOwner} from './effect-owner'
 import {holdForOwner} from './ask-owner'
 import {readMarked} from './marked-read'
 import {withTicketSince,yesToShown} from './owner-answers'
+import {withLastingYes} from './lasting-yes'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
 import {plainAnswer} from './plain-answers'
@@ -89,7 +90,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
  if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  const answered=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
- if(answered&&response)return withTicketSince(env,request,answered,response)
+ if(answered&&response)return withLastingYes(env,answered,await withTicketSince(env,request,answered,response))
  return history&&response?.ok?publicationHistory(env.DB,response):response
 }
 export async function handleAgentRequest(request:Request,env:Env){

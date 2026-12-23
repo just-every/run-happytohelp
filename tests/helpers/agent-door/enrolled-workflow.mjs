@@ -60,7 +60,7 @@ export async function enrollmentJourney() {
     // A token with no claim, or a claim without the class, is refused with a named code.
     const replyTicket = await f.readTicket(customer.id)
     const replyArgs = {id:customer.id, content:'Synthetic customer reply.', revision:replyTicket.revision,
-      last_message_id:replyTicket.last_message_id, idempotency_key:randomUUID()}
+      last_message_id:replyTicket.last_message_id, money:'none', idempotency_key:randomUUID()}
     const customerClaim = await f.mcp(replyTool, replyArgs, reply)
     assert.equal(customerClaim.status, 401, JSON.stringify(customerClaim.data))
     const unenrolled = await f.mcp(replyTool, {...replyArgs, idempotency_key:randomUUID()}, await f.scopedBearer([replyTool]))

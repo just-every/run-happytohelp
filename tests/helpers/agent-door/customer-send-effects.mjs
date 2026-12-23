@@ -25,7 +25,7 @@ export async function customerSendJourney() {
   const settle = async () => { await app.drainJobs(); await app.scheduled() }
   const replyArgs = async (ticket, content) => {
     const row = await f.readTicket(ticket.id)
-    return {id:ticket.id, content, revision:row.revision, last_message_id:row.last_message_id, idempotency_key:randomUUID()}
+    return {id:ticket.id, content, revision:row.revision, last_message_id:row.last_message_id, money:'none', idempotency_key:randomUUID()}
   }
   const article = async slug => {
     const content = 'Open Orders to see the expected ship date for ' + slug + '.'
@@ -147,7 +147,7 @@ export async function customerSendJourney() {
     // Stop holds every send while his standing yes stays for when he resumes.
     const pausedWords = 'We will write again after the pause.'
     const pausedBearer = await f.scopedBearer(scopes, undefined, await f.setEffectPaused(true))
-    const whileStopped = await f.mcp(replyTool, {...await replyArgs(second, pausedWords), money:'none'}, pausedBearer)
+    const whileStopped = await f.mcp(replyTool, await replyArgs(second, pausedWords), pausedBearer)
     await settle()
     assert.equal(sent(pausedWords).length, 0)
     bearer = await f.scopedBearer(scopes, undefined, await f.setEffectPaused(false))
@@ -155,7 +155,7 @@ export async function customerSendJourney() {
 
     // Take-back racing a send: the message commit asserts the standing yes, so nothing is half-sent.
     const racedWords = 'This reply loses the race with the take-back.'
-    const raced = await f.mcp(replyTool, {...await replyArgs(second, racedWords), money:'none'}, bearer, {
+    const raced = await f.mcp(replyTool, await replyArgs(second, racedWords), bearer, {
       'x-test-statement':'INSERT INTO messages',
       'x-test-before-statement':`UPDATE agent_door_standing_approvals SET revoked_at='2026-12-18T00:00:00.000Z',revoked_by='race' WHERE id='${replies}'`,
     })
@@ -165,7 +165,7 @@ export async function customerSendJourney() {
 
     // After the take-back, replies ask again; a rejected one is never sent.
     const thirdWords = 'Your replacement is on its way.'
-    const thirdAsk = await ask(replyTool, {...await replyArgs(second, thirdWords), money:'none'}, thirdWords, [second.from])
+    const thirdAsk = await ask(replyTool, await replyArgs(second, thirdWords), thirdWords, [second.from])
     assert.equal((await answer(thirdAsk, 'reject')).data.approval.state, 'rejected')
     await settle()
     assert.equal(sent(thirdWords).length, 0, 'a rejected reply is never sent')

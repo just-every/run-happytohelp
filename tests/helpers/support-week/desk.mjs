@@ -126,6 +126,8 @@ const label=async({id,ticket_version,tag_names},topic,priority)=>{
  const tags=topic&&has('conversations.update','add_tags')&&!tag_names.includes(topic)
  if(tags||priority)await change('conversations.update',{id,version:ticket_version,...(priority?{priority}:{}),...(tags?{add_tags:[topic]}:{})})
 }
+// A release that holds money for the owner also asks what each reply does about it.
+const stated=has('conversations.reply','money')?{money:'none'}:{}
 const waitingForOwner=new Set(),decided=new Set()
 async function handle(row){
  const {answer}=await use('conversations.read',{id:row.id,needs_reply_message_id:row.needs_reply_message_id}),[message]=answer.messages,plan=judge(message.content)
@@ -140,7 +142,7 @@ async function handle(row){
   if(found)reply=(await use('articles.read',{id:found.id})).answer.article.content
  }
  if(plan.tell)await change('conversations.note',{id:row.id,content:plan.tell})
- if(reply)await change('conversations.reply',{id:row.id,content:reply,revision:row.revision,last_message_id:row.last_message_id})
+ if(reply)await change('conversations.reply',{id:row.id,content:reply,revision:row.revision,last_message_id:row.last_message_id,...stated})
  if(plan.topic==='Spam')return status(row.id,'closed')
  if(plan.keep&&plan.keep!=='open')await status(row.id,plan.keep)
  if(then)await status(row.id,then)
@@ -152,7 +154,7 @@ async function pass(){
  for(const id of [...waitingForOwner]){
   const {ticket,notes,messages}=await read(id),decision=notes?.findLast(note=>/^(yes|no)\b/i.test(note.content))
   if(!decision)continue
-  await change('conversations.reply',{id,content:'The owner has decided: we refund the 228 euros to the card you paid with.',revision:ticket.revision,last_message_id:messages.at(-1).id})
+  await change('conversations.reply',{id,content:'The owner has decided: we refund the 228 euros to the card you paid with.',revision:ticket.revision,last_message_id:messages.at(-1).id,...stated})
   await status(id,'solved')
   waitingForOwner.delete(id);decided.add(id)
  }
@@ -188,7 +190,7 @@ try{
  const steps=[...messages.map(message=>({...message,run:()=>write(message)})),...passes,
   {day:1,time:'18:00',run:async()=>{const {id}=opened.get('sanne-1');await own(`/api/dashboard/projects/${project}/conversations/${id}/notes`,{body:{content:'Yes, refund the 228 euros. I have paid it back to the card.'}});note('owner','decided the refund in a note and paid it',{ticket:id})}},
   {day:2,time:'11:00',run:async()=>note('owner','telephoned Rupert Vance')},
-  {day:3,time:'10:00',run:async()=>{const {id}=opened.get('greta-1'),{ticket,messages}=await read(id);await change('conversations.reply',{id,content:'We would like to put your VAT right. Which invoice number is wrong?',revision:ticket.revision,last_message_id:messages.at(-1).id});await status(id,'pending')}},
+  {day:3,time:'10:00',run:async()=>{const {id}=opened.get('greta-1'),{ticket,messages}=await read(id);await change('conversations.reply',{id,content:'We would like to put your VAT right. Which invoice number is wrong?',revision:ticket.revision,last_message_id:messages.at(-1).id,...stated});await status(id,'pending')}},
  ].sort((a,b)=>a.day-b.day||a.time.localeCompare(b.time))
  for(const step of steps){
   app.setClock(at(step.day,step.time))

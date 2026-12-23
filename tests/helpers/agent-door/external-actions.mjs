@@ -34,7 +34,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
   const from=`fixture-${suffix}@example.test`,messageId=`<fixture-${suffix}@example.test>`
   const {conversationId:id}=await receive({from,messageId,subject:'Order question '+suffix,text:'Could you check my order?'})
   const row=(await call('happytohelp.conversations.read',{id})).result.ticket
-  return {args:{id,revision:row.revision,last_message_id:row.last_message_id,idempotency_key:randomUUID()},from,messageId}
+  return {args:{id,revision:row.revision,last_message_id:row.last_message_id,money:'none',idempotency_key:randomUUID()},from,messageId}
  }
  const draft=async(slug)=>{
   const title='Shipping check '+slug,content='Open Orders to see the expected ship date.'

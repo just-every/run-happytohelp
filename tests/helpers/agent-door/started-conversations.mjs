@@ -20,7 +20,7 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
   const {messages}=done(await call(read,{id}))
   return {id,from,message:messages.at(-1).id,contact:(await native('/api/conversations/'+id)).contact_id}
  }
- const answerArgs=async(id,content)=>{const row=await ticketOf(id);return {id,content,revision:row.revision,last_message_id:row.last_message_id,idempotency_key:randomUUID()}}
+ const answerArgs=async(id,content)=>{const row=await ticketOf(id);return {id,content,revision:row.revision,last_message_id:row.last_message_id,money:'none',idempotency_key:randomUUID()}}
  const to=address=>mail().filter(item=>item.to.includes(address))
 
  // The mark rests on a message the person wrote. A teammate's words or a guess cannot carry it.
@@ -129,14 +129,14 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  assert.equal(carrying('The room is cold.').length,0)
 
  // They write again. A deliberate answer reaches them and carries the mark.
- const again=await receive('alone','One question after all: is my deposit back?')
- const direct=done(await call(reply,await answerArgs(again.id,'Yes, your deposit is back. '+run)))
+ const again=await receive('alone','One question after all: is my towel back?')
+ const direct=done(await call(reply,await answerArgs(again.id,'Yes, your towel is back. '+run)))
  assert.match(direct.message.do_not_write,/asked not to be written to/)
  await settle()
  assert.equal(to(alone.from).length,heard+1)
  // The automatic mail another person gets when their ticket closes is not sent to them.
  const close=async id=>done(await call(status,{id,version:(await ticketOf(id)).ticket_version,status_id:'closed',idempotency_key:randomUUID()}))
- const neighbour=await receive('neighbour','Is my deposit back?')
+ const neighbour=await receive('neighbour','Is my towel back?')
  await settle()
  const before=to(neighbour.from).length
  await close(neighbour.id);await close(again.id)
@@ -144,7 +144,7 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  assert.equal(to(neighbour.from).length,before+1)
  assert.equal(to(alone.from).length,heard+1,'automatic mail leaves them alone')
  // A direct reply on the closed ticket is a deliberate act as well, and carries the mark on its follow-up.
- const followed=done(await call(reply,{...await answerArgs(again.id,'Your deposit arrives on Monday. '+run),follow_up:true}))
+ const followed=done(await call(reply,{...await answerArgs(again.id,'Your towel arrives on Monday. '+run),follow_up:true}))
  assert.match(followed.message.do_not_write,/asked not to be written to/)
  await settle()
  assert.equal(to(alone.from).length,heard+2)

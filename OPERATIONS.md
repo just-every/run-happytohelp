@@ -37,7 +37,7 @@ separate checkout for a local development trial.
 For a visitor-to-inbox-to-reply check, follow
 [Try the customer widget locally](docs/INSTALLER.md#try-the-customer-widget-locally).
 The external customer page needs its own exact **Widget website origin** under
-**Settings → Widget → Settings**. The HappyToHelp app origin always remains
+**Settings → Chat widget**. The HappyToHelp app origin always remains
 allowed; saving an external website origin does not change the app or script address.
 
 ## Local data and backups
@@ -547,7 +547,7 @@ works. Sign-in opens **Inbox**.
 On the first deploy, pass the owner's display name with `--owner-name` if the
 checkout has no saved owner name. A `workers.dev` website defaults to **My workspace**.
 An explicitly chosen native workspace name takes precedence. You can set the
-business website and name in Project settings. Running `rer deploy` again preserves the existing owner and workspace.
+business website and name in **Settings → Workspace**. Running `rer deploy` again preserves the existing owner and workspace.
 
 If you intend to send sign-in mail and it fails after the owner was claimed,
 repair the sender using the

@@ -223,7 +223,7 @@ owner to reach **Inbox**. On the first deploy, pass the owner's display name wit
 `--owner-name` if the checkout has no saved owner name. A Workers
 hostname does not name your business: a `workers.dev` website defaults to
 **My workspace** regardless of owner email. An explicitly chosen native workspace
-name takes precedence; you can change it in Project settings.
+name takes precedence; you can change it in **Settings → Workspace**.
 The hosted deploy needs a real `OWNER_EMAIL`: the owner claims the installation with
 that address. A reserved one has no mailbox, so nobody could sign in with it: the
 local placeholder `owner@run-happytohelp.test`, any `example.com`, `example.net` or
@@ -273,7 +273,7 @@ from **Skipped**. The system runs its own checks while Setup is open, and what i
 confirms is counted ("N of M confirmed", without what you skipped): mail to you,
 sender DNS, inbound mail, model access, spend ceilings, widget origin and an
 authenticated widget visit. Saved settings alone do not complete them. Add the widget through **Settings →
-Widget**, set its exact [website origin](docs/SETUP-WORKFLOW.md#your-website-address),
+Chat widget**, set its exact [website origin](docs/SETUP-WORKFLOW.md#your-website-address),
 publish useful articles and invite teammates through **Settings → Team**. Fresh installs ask widget visitors
 for an email before sending a message. To turn this off, open **Settings → Chat widget
 → Settings → Required contact details** and disable **Require email**. An explicitly

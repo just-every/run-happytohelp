@@ -16,7 +16,7 @@ Every ticket has one of four priorities: **Low**, **Normal**, **High** or **Urge
 
 ## Groups and membership
 
-Groups let a workspace organize operators around a support function. Manage groups and memberships in **Settings → Tickets**. A lead can assign a ticket to a group and, where appropriate, to an individual operator. Group assignment records the destination; it does not promise automatic routing, capacity balancing or round-robin assignment. Membership and ticket access are checked against the current actor and workspace on every operation.
+Groups let a workspace organize operators around a support function. Manage groups and memberships in **Settings → Advanced → Tickets**. A lead can assign a ticket to a group and, where appropriate, to an individual operator. Group assignment records the destination; it does not promise automatic routing, capacity balancing or round-robin assignment. Membership and ticket access are checked against the current actor and workspace on every operation.
 
 ## Saved inbox views
 

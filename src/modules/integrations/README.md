@@ -322,10 +322,16 @@ A message is automatic if any of these are true:
 
 On their own, these marks do not say that nobody is waiting: `List-Id`, `List-Unsubscribe`,
 `Precedence: bulk`, `list` or `junk`, a `no-reply`, `do-not-reply` or `postmaster`
-sender, and a subject that *starts* with a prefix such as `Automatic reply:` or
-`Out of Office:`. The mail reopens its ticket, waits and counts like any customer's.
-To avoid a loop it still gets no AI reply and no automatic customer notice, and its
-CC and Reply-To addresses are not used.
+sender, a sender such as `receipts` or `notifications`, and a subject that *starts*
+with a prefix such as `Automatic reply:` or `Out of Office:`. The mail reopens its
+ticket, waits and counts like any customer's. To avoid a loop it still gets no AI
+reply and no automatic customer notice, and its CC and Reply-To addresses are not used.
+
+A customer may write `Invoice from Quillmoor is wrong` or `Delivery status`. Such words
+are a mark only on mail that a program sent: its return path is not the author's own
+address. An address rewritten by a forward (SRS or Gmail's `+caf_`) does not count. If
+your own JSON gateway passes such mail on, send `envelopeFrom` or a `Return-Path` header,
+or a receipt from an ordinary sender address is taken for a person's mail.
 
 An absence notice without a mark is treated as a person's mail. An agent can mark it
 with `happytohelp.conversations.no_reply_needed`, and take that back.

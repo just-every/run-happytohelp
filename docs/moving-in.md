@@ -675,7 +675,9 @@ holds no other back, and comes in with a later file once what it needs is there.
 
 Send a file only when something changed. Each applied file keeps its own list of every
 record that files brought in before, about half to one megabyte in the database for a
-thousand tickets, more with more people, so that it can be undone. With many tickets, or for months, prefer the connected pull.
+thousand tickets, more with more people, so that it can be undone. With many tickets, or
+for months, prefer the connected pull, and choose it before the first file. A file can
+follow a pull, but a pull refuses the tickets and people that a file brought in.
 
 Applying a file follows the company's policy. Under a policy that lets the agent do
 ordinary work and access changes, no file waits for the owner. A policy that asks about

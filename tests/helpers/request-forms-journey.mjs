@@ -178,6 +178,12 @@ export async function requestFormsJourney(){
   const stopped=await submit('no-more-mail','Please stop emailing me. My parcel never came.')
   await solve(stopped);await app.scheduled()
   assert.equal(toRosa(),mailed,'no receipt and no solved notice')
+  // The same wish in another language, and a customer who misses our mail.
+  await submit('no-more-mail-fr','Merci de votre aide. Ne m’envoyez plus d’e-mails, s’il vous plaît.');await app.scheduled()
+  assert.equal(toRosa(),mailed,'the wish is read in French too')
+  await submit('mail-missing-de','Ich bekomme keine E-Mails mehr von Ihnen. Warum schreiben Sie mir nicht mehr?');await app.scheduled()
+  assert.equal(toRosa(),mailed+1,'a customer who misses our mail gets the receipt')
+  mailed=toRosa()
   const quoting=await submit('quoted-footer','My parcel never came.\n> To stop emailing me, unsubscribe me here.')
   await app.scheduled()
   assert.equal(toRosa(),mailed+1,'quoted words hold nothing back')

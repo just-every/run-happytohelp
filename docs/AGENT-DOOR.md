@@ -702,6 +702,12 @@ nothing since they asked, so news or a fact is never a reason to start writing a
 When it is null, nobody has set the mark. It does not say that nobody asked, so an
 agent that reads such a wish in a message still has to act on it.
 
+Before anybody has marked them, a message that plainly asks for no more mail, such as
+"stop emailing me", gets no automatic receipt, solved notice or AI answer. It waits for the
+team as any message does. The plain wordings are read in English, French, Spanish, German,
+Italian, Portuguese, Dutch, Japanese and Chinese, the languages a request form can be shown
+in. A wish put another way, or in another language, is for whoever reads the message.
+
 ## Keep that wish the same in every tool
 
 A person who tells one tool "never write to me again" means the company. Two tools

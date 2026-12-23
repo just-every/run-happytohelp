@@ -1,22 +1,16 @@
+import {asksInEveryLanguage} from './asks-no-mail-words'
 /** A customer's own words plainly asking for no more mail. Such a message gets no automatic answer before
- * anybody has marked them (do-not-write.ts); recording the mark stays a person's or an agent's act. */
-const asks=[
- /\b(?:stop|quit) (?:e-?mailing|mailing|messaging|contacting|writing to) (?:me|us)\b/,
- /\b(?:stop|quit) sending (?:me |us )?(?:any )?(?:more )?(?:of )?(?:these |your )?(?:e-?mails?|mail|messages)\b/,
- /\b(?:do not|don't|never) (?:e-?mail|mail|message|contact|write to|write) (?:me|us) (?:ever )?(?:again|any ?more)\b/,
- /\b(?:do not|don't|never) send (?:me|us) (?:any(?:thing)?|more|further)(?: more| further)?(?: e-?mails?| mail| messages)?(?: ever)? ?(?:again|any ?more)\b/,
- /\b(?:want|wish|send me|send us|please),? (?:to (?:get|receive) )?no (?:more|further) (?:e-?mails?|mail|messages)\b/,
- /\bno (?:more|further) (?:e-?mails?|mail|messages),? (?:please|thanks|thank you)\b/,
- /\bi (?:do not|don't|no longer) (?:want|wish)(?: to (?:get|receive))?(?: any)?(?: more| further)?(?: of)?(?: your| these)? (?:e-?mails|mail|messages)\b/,
- /\bunsubscribe me\b/,
- /\b(?:remove|take) me (?:from|off) (?:your|the|this) (?:(?:e-?mail|mailing) )?list\b/,
-]
-/** Where quoted earlier mail begins: its footers carry unsubscribe words the customer did not write. */
-const quoted=/^\s*(?:>|on .{0,200}wrote:\s*$|-{2,}\s*(?:original|forwarded) message|from: )/i
+ * anybody has marked them (do-not-write.ts); recording the mark stays a person's or an agent's act.
+ *
+ * Where quoted earlier mail begins, in the same languages: its footers carry unsubscribe words the customer did not write. */
+const quoted=/^\s*(?:>|on .{0,200}wrote: ?$|(?:le|el|am|il|em|op) .{0,200}(?:a ecrit|escribio|schrieb.{0,100}|ha scritto|escreveu|schreef.{0,100}) ?: ?$|.{0,200}(?:のメール|写道|寫道)[:：] ?$|-{2,}\s*(?:original|forwarded|mensaje|message|mensagem|ursprungliche|weitergeleitete|messaggio|oorspronkelijk|doorgestuurd|元の|転送|原始|转发|轉寄)|(?:from|de|von|da|van) ?: |(?:差出人|发件人|寄件者)[:：])/
+
+/** Lower case, with Latin letters without their accents. Kana and characters stay as they are. */
+const plain=(line:string)=>line.toLowerCase().replace(/[’‘]/g,"'").normalize('NFD').replace(/[̀-ͯ]/g,'').normalize('NFC').replace(/\s+/g,' ')
 
 export function asksForNoMoreMail(text:unknown):boolean{
  if(typeof text!=='string')return false
- const lines=text.slice(0,20000).split('\n'),end=lines.findIndex(line=>quoted.test(line))
- const own=(end<0?lines:lines.slice(0,end)).join(' ').toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ')
- return asks.some(pattern=>pattern.test(own))
+ const lines=text.slice(0,20000).split('\n').map(plain),end=lines.findIndex(line=>quoted.test(line))
+ const own=(end<0?lines:lines.slice(0,end)).join(' ').replace(/ +/g,' ').trim()
+ return asksInEveryLanguage.some(pattern=>pattern.test(own))
 }

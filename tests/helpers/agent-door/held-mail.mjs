@@ -48,6 +48,8 @@ export async function heldMailJourney(){
   // Mail that is held arrives, but does not reach the queue: the answer about arrival says so and what mends a forward.
   const arrival=(await done(integrations)).mail_arrival
   assert.equal(arrival.arriving,true);assert.match(arrival.explanation,/held back/);assert.match(arrival.next_step,/held_mail\.list.*forward/s);assert.ok(arrival.who)
+  await post('ezra@shop.example.test','Parcel 13')
+  assert.equal((await done(integrations)).mail_arrival.next_step,null,'a new message that became a ticket ends the warning')
   assert.equal(noticed.held,1);assert.ok(noticed.oldest_at>0&&noticed.next_expires_at>noticed.oldest_at)
   const nameless=resultOf(await call(held+'list',{},await f.bearer([held+'list']))).structuredContent.mail[0]
   assert.deepEqual([nameless.claimed_from,nameless.subject],[null,'Damaged parcel'],'the claimed address needs the grant that names people')

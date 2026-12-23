@@ -2073,7 +2073,7 @@
               },
               "already_sent": {
                 "type": "string",
-                "description": "Present when these words had already gone out, so nothing was sent again. The message is that earlier reply."
+                "description": "Present when an earlier reply already has these words, so nothing was sent again. The message is that earlier reply."
               },
               "email_status": {
                 "type": "object",

@@ -29,7 +29,10 @@ export async function replyAlreadySent(env:Env,actor:Actor,sent:SentReply,tells:
  // Nothing is sent, so nothing is marked. Say so when a fact named here is still news.
  const untold=await untoldAmong(env,actor.projectId,tells)
  const facts=untold?` ${untold===1?'One fact':`${untold} facts`} named in tells ${untold===1?'is':'are'} still marked as not told: this call marked nothing. If that reply already said it, use happytohelp.facts.update with told true. If not, send other words with tells.`:''
+ const mail=await committedReplyMailStatus(env,actor.projectId,sent.id)
+ // While the provider refuses mail for now, the reply waits here and is sent by itself.
+ const words=mail.state==='sending'?'This reply already has these words, and its email is still on its way: email_status says how it stands.':'These words already went to the customer in this reply, and the customer has not written since.'
  return new ToolRefusal('reply_already_sent',undefined,{message:{id:sent.id,conversation_id:sent.conversation_id,revision:sent.revision,effects:'processed',
-  already_sent:'These words already went to the customer in this reply, and the customer has not written since. Nothing was sent again and nothing more needs to be done. To say something more, use other words.'+facts,
-  email_status:await committedReplyMailStatus(env,actor.projectId,sent.id)},operation:sent.operation})
+  already_sent:words+' Nothing was sent again and nothing more needs to be done. To say something more, use other words.'+facts,
+  email_status:mail},operation:sent.operation})
 }

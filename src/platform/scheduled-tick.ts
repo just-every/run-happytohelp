@@ -6,6 +6,7 @@ import {followCompanyRule} from '../edition/agent-door/quiet-start'
 import {scheduledWork} from './scheduled-due'
 import {pruneCounters} from './scheduled-recovery'
 import {requestScheduledPass} from './scheduled-door'
+import {wakeDesks} from '../modules/outside-desk/look'
 
 /** One discovery query decides the minute. Due work runs as one request to a
  * Durable Object (platform/scheduled-door), so the Cron invocation stays a thin
@@ -16,6 +17,7 @@ export async function scheduledTick(event:ScheduledController,env:Env){
  const clock=await workflowEnvironment(env)
  // Before any work that could write to a customer. A failure here must not stop the minute.
  try{await followCompanyRule(clock,true)}catch(error){console.error('Automatic messages could not follow the company rule',error)}
+ try{await wakeDesks(env,now)}catch(error){console.error('The other desk could not be looked at',error)}
  const {work,counters}=await scheduledWork(clock,now,workflowNow(clock),minute)
  if(work){
   await requestScheduledPass(env,{maintenance,workflowScope:work===1?null:work})

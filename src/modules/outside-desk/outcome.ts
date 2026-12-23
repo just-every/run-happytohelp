@@ -1,0 +1,23 @@
+import type {DeskThread} from './contract'
+import type {WriteRow} from './store'
+import {saidAfter} from './thread'
+import {likeness,sameWords} from './words'
+
+export type Outcome='sent_as_written'|'sent_changed'|'thrown_away'|'overtaken'|'replaced'
+/** What became of a draft, read from what was said in public after the message it answers. Null while nobody has done anything.
+ * `sent_changed`: at least half of the words are shared. Then what the person sent is a correction the agent can learn from.
+ * `own`: the public answers HappyToHelp sent itself. One in other words replaced the draft, and nobody corrected anything. */
+export function draftOutcome(thread:DeskThread|null,draft:Pick<WriteRow,'base_id'|'content'>,own:ReadonlySet<string|null>):{outcome:Outcome;sent:string|null}|null{
+ const ended={outcome:'thrown_away' as const,sent:null}
+ if(!thread)return ended
+ const next=saidAfter(thread,draft.base_id)?.[0]
+ if(!next)return thread.ticket.status==='finished'?ended:null
+ if(next.from==='customer')return {outcome:'overtaken',sent:null}
+ if(sameWords(next.text,draft.content??''))return {outcome:'sent_as_written',sent:null}
+ if(own.has(next.id))return {outcome:'replaced',sent:null}
+ return likeness(next.text,draft.content??'')>=.5?{outcome:'sent_changed',sent:next.text}:ended
+}
+export function median(values:readonly number[]){
+ const sorted=[...values].sort((a,b)=>a-b),middle=Math.floor(sorted.length/2)
+ return !sorted.length?null:sorted.length%2?sorted[middle]!:Math.round((sorted[middle-1]!+sorted[middle]!)/2)
+}

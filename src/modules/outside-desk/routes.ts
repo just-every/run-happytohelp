@@ -1,0 +1,150 @@
+import {Hono,type Context} from 'hono'
+import {HTTPException} from 'hono/http-exception'
+import type {AppEnv,Env} from '../../platform/env'
+import {hashToken,requireActor} from '../../platform/auth'
+import {oncePerRequest} from '../../platform/read-effects'
+import {auditStatement,requestSource} from '../audit/record'
+import {decryptToken,encryptToken} from '../integrations/secrets'
+import {importActor} from '../move-in/routes'
+import {CLIENT_ID,SUBDOMAIN} from '../move-in/zendesk-connection/http'
+import {codeChallenge,randomToken} from '../move-in/zendesk-connection/pkce'
+import {DeskError,type Vendor} from './contract'
+import {deskHook} from './hook'
+import {disconnect,KEEP_DAYS} from './keep'
+import {DESK_JOB} from './look'
+import {deskReport} from './report'
+import {activeSql,deskRow,openDesk,sealedGrant,vendorDesk,vendorName,type DeskRow} from './store'
+import {exchangeZendeskCode,ZENDESK_CALLBACK,ZENDESK_SCOPES,zendeskConsentUrl,type TokenGrant} from './zendesk-oauth'
+
+const words:Record<DeskError['code'],string>={desk_unreachable:'The desk did not answer. Try again in a moment.',desk_reconnect:'The desk no longer accepts the connection. Connect it again.',
+ desk_busy:'The desk asked to wait a moment. Try again in a minute.',desk_refused:'The desk refused this. Check that the person who connected may do it there.',desk_too_long:'The ticket is too long to be read at once.'}
+const project='/projects/:projectId'
+export const outsideDeskRoutes=new Hono<AppEnv>()
+outsideDeskRoutes.route('/',deskHook)
+outsideDeskRoutes.onError(error=>{
+ if(error instanceof DeskError)throw new HTTPException(error.code==='desk_reconnect'?409:503,{message:words[error.code]})
+ throw error
+})
+const text=(value:unknown)=>typeof value==='string'?value.trim():''
+const body=async(c:Context<AppEnv>)=>await c.req.json().catch(()=>({})) as Record<string,unknown>
+const recorded=(c:Context<AppEnv>,projectId:string,actorId:string,action:string,detail:Record<string,unknown>={},outcome?:'failed'|'refused')=>
+ auditStatement(c.env.DB,{projectId,category:'integration',action:'outside_desk.'+action,...(outcome?{outcome}:{}),actor:{type:'user',id:actorId},source:requestSource(c),detail})
+async function connected(c:Context<AppEnv>){
+ const actor=await importActor(c),row=await deskRow(c.env,actor.project_id)
+ if(!row)throw new HTTPException(404,{message:'No desk is connected.'})
+ return {actor,row}
+}
+/** One desk at a time. Another account would mix two companies' tickets, so the first is disconnected before. */
+async function requireSame(env:Env,projectId:string,vendor:Vendor,account:string){
+ const row=await deskRow(env,projectId)
+ if(row&&(row.vendor!==vendor||row.account!==account))throw new HTTPException(409,{message:`${vendorName[row.vendor]} (${row.account}) is connected. Disconnect it first.`})
+}
+async function keepDesk(c:Context<AppEnv>,actor:{projectId:string;actorId:string},vendor:Vendor,account:string,clientId:string|null,grant:TokenGrant,lasting:boolean){
+ // The first of these people is the one who connected. The owner can choose another name afterwards.
+ const [own]=await vendorDesk(vendor,account,grant.access_token).people(),now=Date.now(),sealed=await sealedGrant(c.env,actor.projectId,grant,now)
+ await c.env.DB.batch([
+  c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at)
+   VALUES(?,?,?,?,?,'connected',?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET client_id=excluded.client_id,scopes=excluded.scopes,state='connected',access_ciphertext=excluded.access_ciphertext,
+   refresh_ciphertext=excluded.refresh_ciphertext,access_expires_at=excluded.access_expires_at,refresh_expires_at=excluded.refresh_expires_at,generation=outside_desks.generation+1,refreshing_until=NULL,
+   next_look_at=excluded.next_look_at,look_error=NULL,connected_by=excluded.connected_by,updated_at=excluded.updated_at`)
+   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own!.id,own!.name,await hashToken(randomToken()),now,actor.actorId,now,now),
+  recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account})])
+ await c.env.JOBS.send({type:DESK_JOB,id:actor.projectId,projectId:actor.projectId})
+}
+
+outsideDeskRoutes.get(project,async c=>{
+ const actor=await importActor(c),row=await deskRow(c.env,actor.project_id)
+ if(!row)return c.json({connected:false,callback:new URL(ZENDESK_CALLBACK,String(c.env.APP_ORIGIN)).href,scopes:ZENDESK_SCOPES})
+ const {results:rules}=await c.env.DB.prepare('SELECT id,content,source,number,created_at FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(actor.project_id).all()
+ const paused=!await c.env.DB.prepare(`SELECT 1 WHERE ${activeSql('?')}`).bind(actor.project_id).first()
+ return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},
+  looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,report:await deskReport(c.env,row),keep_days:KEEP_DAYS})
+})
+
+outsideDeskRoutes.post(`${project}/zendesk/connect`,async c=>{
+ const actor=await importActor(c),given=await body(c),account=text(given.account).toLowerCase().replace(/^https:\/\//,'').replace(/\.zendesk\.com.*$/,''),clientId=text(given.client_id)
+ if(!SUBDOMAIN.test(account))throw new HTTPException(400,{message:'Enter only the first part of your Zendesk address, for example acme for acme.zendesk.com.'})
+ if(!CLIENT_ID.test(clientId))throw new HTTPException(400,{message:'Enter the Identifier of the OAuth client from Zendesk Admin Center.'})
+ await requireSame(c.env,actor.project_id,'zendesk',account)
+ const state=randomToken(),verifier=randomToken(),uri=new URL(ZENDESK_CALLBACK,String(c.env.APP_ORIGIN)).href
+ await c.env.DB.batch([
+  c.env.DB.prepare('DELETE FROM outside_desk_authorizations WHERE project_id=? AND (actor_id=? OR expires_at<?)').bind(actor.project_id,actor.actor_id,Date.now()),
+  c.env.DB.prepare('INSERT INTO outside_desk_authorizations(state_hash,project_id,actor_id,session_hash,account,client_id,verifier_ciphertext,redirect_uri,expires_at) VALUES(?,?,?,?,?,?,?,?,?)')
+   .bind(await hashToken(state),actor.project_id,actor.actor_id,actor.session_hash,account,clientId,await encryptToken(c.env,actor.project_id,verifier),uri,Date.now()+600000)])
+ return c.json({url:zendeskConsentUrl(account,clientId,uri,state,await codeChallenge(verifier))})
+})
+/** Zendesk returns the browser here. The state works once, in the session and workspace that chose Connect. */
+outsideDeskRoutes.get('/zendesk/callback',async c=>{
+ const state=c.req.query('state')??''
+ const row=await oncePerRequest(c.req.raw,'outside-desk-state',async()=>{
+  const hash=await hashToken(state),row=await c.env.DB.prepare('SELECT * FROM outside_desk_authorizations WHERE state_hash=?').bind(hash).first<any>()
+  if(!row)throw new HTTPException(403,{message:'This Zendesk sign-in is not valid or was already used. Choose Connect again.'})
+  const actor=await requireActor(c),session=c.req.header('Authorization')?.replace(/^Bearer /,'')||c.req.header('Cookie')?.match(/(?:^|;\s*)h2h_session=([^;]+)/)?.[1]
+  const member=await c.env.DB.prepare("SELECT 1 FROM memberships WHERE project_id=? AND user_id=? AND role IN ('owner','admin')").bind(row.project_id,actor.id).first()
+  if(actor.id!==row.actor_id||!session||await hashToken(session)!==row.session_hash||!member)throw new HTTPException(403,{message:'Finish connecting in the same signed-in browser that chose Connect.'})
+  if(!(await c.env.DB.prepare('DELETE FROM outside_desk_authorizations WHERE state_hash=?').bind(hash).run()).meta.changes)throw new HTTPException(409,{message:'This Zendesk sign-in was already used. Choose Connect again.'})
+  return row
+ })
+ const done=(outcome:string)=>c.redirect(`/projects/${encodeURIComponent(row.project_id)}/outside-desk?zendesk=${outcome}`),code=c.req.query('code')
+ if(row.expires_at<Date.now())return done('expired')
+ if(!code)return done(c.req.query('error')?'denied':'failed')
+ const kept=await oncePerRequest(c.req.raw,'outside-desk-grant',async()=>{
+  try{
+   await requireSame(c.env,row.project_id,'zendesk',row.account)
+   const grant=await exchangeZendeskCode(row.account,row.client_id,code,row.redirect_uri,await decryptToken(c.env,row.project_id,row.verifier_ciphertext))
+   await keepDesk(c,{projectId:row.project_id,actorId:row.actor_id},'zendesk',row.account,row.client_id,grant,false)
+   return true
+  }catch(error){
+   if(!(error instanceof DeskError))throw error
+   await recorded(c,row.project_id,row.actor_id,'connected',{reason:error.code,status:error.status??null},'failed').run()
+   return false
+  }
+ })
+ return done(kept?'connected':'failed')
+})
+outsideDeskRoutes.post(`${project}/freshdesk/connect`,async c=>{
+ const actor=await importActor(c),given=await body(c),account=text(given.account).toLowerCase().replace(/^https:\/\//,'').replace(/\.freshdesk\.com.*$/,''),key=text(given.key)
+ if(!SUBDOMAIN.test(account))throw new HTTPException(400,{message:'Enter only the first part of your Freshdesk address, for example acme for acme.freshdesk.com.'})
+ if(!/^[\x21-\x7e]{10,200}$/.test(key))throw new HTTPException(400,{message:'Enter the API key from your Freshdesk profile.'})
+ await requireSame(c.env,actor.project_id,'freshdesk',account)
+ await keepDesk(c,{projectId:actor.project_id,actorId:actor.actor_id},'freshdesk',account,null,{access_token:key},true)
+ return c.json({connected:true})
+})
+
+outsideDeskRoutes.get(`${project}/people`,async c=>{const {row}=await connected(c);return c.json({people:await (await openDesk(c.env,row)).people()})})
+outsideDeskRoutes.put(`${project}/name`,async c=>{
+ const {actor,row}=await connected(c),id=text((await body(c)).id),person=(await (await openDesk(c.env,row)).people()).find(one=>one.id===id)
+ if(!person)throw new HTTPException(400,{message:'Choose one of the people in your desk.'})
+ await c.env.DB.batch([c.env.DB.prepare('UPDATE outside_desks SET author_id=?,author_name=?,updated_at=? WHERE project_id=?').bind(person.id,person.name,Date.now(),actor.project_id),
+  recorded(c,actor.project_id,actor.actor_id,'name_chosen')])
+ return c.json({answers_as:person})
+})
+/** The address is shown this once. Asking again makes a new one and ends the old one. */
+outsideDeskRoutes.post(`${project}/hook`,async c=>{
+ const {actor}=await connected(c),token=randomToken()
+ await c.env.DB.batch([c.env.DB.prepare('UPDATE outside_desks SET hook_hash=?,hook_seen_at=NULL,updated_at=? WHERE project_id=?').bind(await hashToken(token),Date.now(),actor.project_id),
+  recorded(c,actor.project_id,actor.actor_id,'hook_made')])
+ return c.json({address:new URL('/api/outside-desk/hook/'+token,String(c.env.APP_ORIGIN)).href})
+})
+outsideDeskRoutes.post(`${project}/look`,async c=>{
+ const {actor}=await connected(c)
+ await c.env.JOBS.send({type:DESK_JOB,id:actor.project_id,projectId:actor.project_id})
+ return c.json({looking:true},202)
+})
+outsideDeskRoutes.post(`${project}/rules`,async c=>{
+ const {actor}=await connected(c),content=text((await body(c)).content)
+ if(!content||content.length>500)throw new HTTPException(400,{message:'Write the rule in at most 500 characters.'})
+ const added=await c.env.DB.prepare(`INSERT INTO outside_rules(id,project_id,content,source,created_at) SELECT ?,?,?,'owner',? WHERE (SELECT count(*) FROM outside_rules WHERE project_id=?)<100`).bind(crypto.randomUUID(),actor.project_id,content,Date.now(),actor.project_id).run()
+ if(!added.meta.changes)throw new HTTPException(409,{message:'There are 100 rules already. Remove one first.'})
+ return c.json({added:true},201)
+})
+outsideDeskRoutes.delete(`${project}/rules/:id`,async c=>{
+ const {actor}=await connected(c)
+ await c.env.DB.prepare('DELETE FROM outside_rules WHERE project_id=? AND id=?').bind(actor.project_id,c.req.param('id')).run()
+ return c.json({removed:true})
+})
+outsideDeskRoutes.delete(project,async c=>{
+ const {actor,row}=await connected(c) as {actor:Awaited<ReturnType<typeof importActor>>;row:DeskRow},key=await disconnect(c.env,row)
+ await recorded(c,actor.project_id,actor.actor_id,'disconnected',{vendor:row.vendor,account:row.account,key}).run()
+ return c.json({connected:false,key})
+})

@@ -45,6 +45,7 @@ import { applyMessageEffects } from './message-effects'
 import { modelReady } from './modules/management/provisioning/index'
 import { routes as sitePreview,brandMediaRoutes } from './modules/site-preview/routes'
 import {moveInRoutes} from './modules/move-in/routes'
+import {outsideDeskRoutes} from './modules/outside-desk/routes'
 import {tags} from './modules/management/tags'
 import { previewRoutes } from './modules/site-preview/proxy'
 import {AiConfigurationError} from './modules/ai-support/configuration'
@@ -163,6 +164,7 @@ app.route('/api/dashboard',createOutboundTicketRoutes(applyMessageEffects))
 app.route('/api/management',createOutboundTicketRoutes(applyMessageEffects))
 app.route('/api/move-in',packageInRoutes)
 app.route('/api/move-in',moveInRoutes)
+app.route('/api/outside-desk',outsideDeskRoutes)
 app.route('/api/widget',publicWidget)
 app.route('/api/widget',legacyWidget)
 registerLocalComputerRoutes(app,localComputerIntegration)

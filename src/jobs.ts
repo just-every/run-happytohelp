@@ -30,6 +30,8 @@ import {advancePull} from './modules/move-in/zendesk-source/job'
 import {PULL_JOB} from './modules/move-in/zendesk-source/notify'
 import {advanceAttachments} from './modules/move-in/zendesk-attachments/job'
 import {ATTACHMENTS_JOB} from './modules/move-in/zendesk-attachments/store'
+import {DESK_JOB,lookAtDesk} from './modules/outside-desk/look'
+import {FORGET_JOB,forgetDoorCopies} from './modules/outside-desk/keep'
 import {generationEffects} from './edition/ai/generation-effects'
 import {requestContextModel} from './edition/ai/customer-context-provider'
 import {isProjectActive} from './platform/project-status'
@@ -51,6 +53,8 @@ export async function consumeJob(job:Job|LegacyCleanupJob,env:Env) {
  if(!('projectId' in job))return
  if(job.type==='knowledge.upgrade'){await canonicaliseExistingProject(env,job.projectId);await dispatchKnowledgeUpgrades(env);return}
  if(job.type==='rer.mailbox.status'){await refreshRerMailbox(env,job.projectId);return}
+ if(job.type===DESK_JOB){await lookAtDesk(env,job.projectId);return}
+ if(job.type===FORGET_JOB){await forgetDoorCopies(env,job.projectId,(job as {tickets?:string[]}).tickets??[]);return}
  if(job.type==='rer.mailbox'){await processRerMailbox(env,job.projectId);return}
  // Queued before any workspace is known: the receipt names the object, and the reader finds the workspace from its mailbox.
  if(job.type===LEGACY_MAIL_S3_JOB){await processLegacyMailS3(env,job.id);return}

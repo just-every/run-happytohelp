@@ -4,7 +4,8 @@ import {turnAuthority} from './turn-authority'
 
 interface Claim {event_type:string;event_key:string;attempts:number;state:string;binding:string}
 
-async function deliver(env:Env,url:URL,row:Claim){
+/** One report to the Business: its kind and its key. */
+export async function deliverTurn(env:Env,url:URL,row:Pick<Claim,'event_type'|'event_key'>){
  try{
   const response=await fetch(url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(3000),
    headers:{Authorization:`Bearer ${env.MAIL_API_KEY}`,'Content-Type':'application/json'},
@@ -51,7 +52,7 @@ export async function relayCustomerTurns(env:Env,room:()=>boolean){
    .bind(...authority.params,now,now,now+120000,now).first<Claim>()
   if(!row)break
   if(row.state!=='sending')continue
-  const result=await deliver(env,authority.url,row),at=Date.now()
+  const result=await deliverTurn(env,authority.url,row),at=Date.now()
   if(result==='paused'||result==='revoked'){
    await env.DB.prepare('INSERT OR IGNORE INTO customer_turn_blocks VALUES(?,?)').bind(row.binding,result).run()
    break

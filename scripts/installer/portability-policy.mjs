@@ -84,6 +84,8 @@ export const archivePolicy={
   // Installation-bound event keys, pending claims and ticket reservations
   // must never turn a portable copy into a reporting source.
   'customer_turns','customer_ticket_starts','customer_turn_blocks',
+  // Another desk's sealed key, its tickets' text and what waits there belong to this installation.
+  'outside_desks','outside_desk_authorizations','outside_tickets','outside_writes','outside_rules',
   // Publication proofs are installation-local and cannot authorize a restored outbox.
   'notification_publications','notification_address_versions',
   'escalation_attachment_grants',

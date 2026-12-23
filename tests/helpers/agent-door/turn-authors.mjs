@@ -26,7 +26,7 @@ export async function turnAuthors(f){
  const prior=await mail({from:'retained@example.test',text})
  const old={id:prior.conversationId},waiting={...old,needs_reply_message_id:prior.message.id}
  const stored=await app.first('SELECT * FROM messages WHERE id=?',prior.message.id)
- await applyMigrations(app.db,name=>name==='373_ticket_contact_origins.sql')
+ await applyMigrations(app.db,name=>name>='373_ticket_contact_origins.sql')
  assert.deepEqual(await app.first('SELECT * FROM messages WHERE id=?',prior.message.id),stored)
  for(const args of [old,waiting]){
   const result=await rpc(read,args)

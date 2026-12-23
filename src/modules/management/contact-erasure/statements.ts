@@ -18,6 +18,7 @@ import type {Env} from '../../../platform/env'
 import {erasureInboundEvidenceStatements} from './inbound-evidence'
 import {attempts,contextJobs,contextTables,conversations,generations,localJobs,messages,projectConversations,staged,subject,trackedTables,wroteAsAgent} from './scope'
 import {contactDoorErasure} from '../../../edition/agent-door/erasure'
+import {forgetPerson} from '../../outside-desk/keep'
 import {factErasureStatements} from '../../customers/facts/erasure'
 
 export interface ErasureRequest {projectId: string; contactId: string; actorId: string; now: number; emails: string[];csvIdentities?:string[]}
@@ -98,6 +99,7 @@ export async function erasureStatements(env: Env, request: ErasureRequest) {
   const withTime = (sql: string, time: number | string) => env.DB.prepare(sql).bind(projectId, contactId, time)
   return [
     ...await contactDoorErasure(env,projectId,contactId,now,request.emails),
+    ...await forgetPerson(env,projectId,request.emails),
     env.DB.prepare(tombstone).bind(projectId, contactId, actorId, now),
     ...feedbackErasureStatements(env,projectId,contactId),
     ...voiceErasureStatements(env,projectId,contactId),

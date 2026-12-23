@@ -1693,7 +1693,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/entry-locator.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/d1/entry-locator.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/d1/entry-locator.ts": {
+          "sha256": "8882087edfe7d595d3a4660038a990b6ff5633c0fd5a338981bf46fb6738c203",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/import-kit/src/d1/erased-artifacts.ts",
@@ -2169,7 +2178,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/native-set.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/d1/native-set.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/d1/native-set.ts": {
+          "sha256": "8ccd480bfd52c935d30f2632370338d034d7b2a0e09d9df16ad5ddfa7fc8b441",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/import-kit/src/d1/native-staging-admission.ts",
@@ -2701,7 +2719,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/referenced-plans.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/d1/referenced-plans.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/d1/referenced-plans.ts": {
+          "sha256": "ac496d60aac4db49550e8b839134674852671198429c54bd6910b508c8c64641",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/import-kit/src/d1/retained-values.ts",
@@ -3387,7 +3414,16 @@
       },
       "originFiles": [
         "modules/import-kit/src/d1/types.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/d1/types.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/d1/types.ts": {
+          "sha256": "421c0cfc5fd2704f0f3d537311a58aee5a526542d8112464afe2cf9602da63dd",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/import-kit/src/d1/undo-observations.ts",
@@ -3591,7 +3627,36 @@
         "modules/import-kit/src/door/store.ts",
         "modules/import-kit/src/door/types.ts",
         "modules/import-kit/src/door/uploads.ts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/import-kit/src/door/README.md": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
+        "src/modules/import-kit/src/door/inventory.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
+        "src/modules/import-kit/src/door/jobs.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
+        "src/modules/import-kit/src/door/planning.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
+        "src/modules/import-kit/src/door/store.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b"
+      },
+      "acknowledged": {
+        "src/modules/import-kit/src/door/README.md": {
+          "sha256": "7869dba8f7db6bed8fdd65ac2999cc74dd158c9a1631bcacec818e8e75760fd4",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/inventory.ts": {
+          "sha256": "8b3fa40cef84815f01ec2c798884dd6eed99e70e351f0202019f35d1df6535f4",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/jobs.ts": {
+          "sha256": "657f08f19fffb44ccbc97a33839dbd3b5573c4e8308f7b259ffa1d0bd10a4dc2",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/planning.ts": {
+          "sha256": "de591cecac77d0b2368c304981048ecb9abad85596de03624f2a4240ac9e84dc",
+          "mode": "100644"
+        },
+        "src/modules/import-kit/src/door/store.ts": {
+          "sha256": "d6c89000db2dd519c8565b6bea0d4ccd115e694c26e1e331f039e92ec365fbbb",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/import-kit/src/journal/authority.ts",
@@ -9504,6 +9569,7 @@
   "ignore": [
     "docs/licenses/base-MIT.txt",
     "migrations/277_agent_door.sql",
-    "migrations/316_agent_door_relay_privacy.sql"
+    "migrations/316_agent_door_relay_privacy.sql",
+    "src/modules/import-kit/src/door/undo-refusals.ts"
   ]
 }

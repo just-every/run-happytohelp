@@ -78,6 +78,15 @@ export async function agentFilesJourney(){
   assert.equal((await call('import.discard',{vendor:'zendesk',id:mine.planId})).refused,undefined);const free=await review(spare);assert.equal(free.refused,undefined);assert.equal((await call('import.discard',{vendor:'zendesk',id:free.planId})).refused,undefined)
   assert.equal((await call('import.undo',{vendor:'zendesk',planId:refusing.planId})).job?.state,'undone')
 
+  // A file taken back while a newer one stands leaves the newer one whole, and its records can come in again.
+  const spares=async()=>(await app.sql("SELECT email FROM contacts WHERE project_id=? AND email IN ('customer-30@example.test','customer-31@example.test') ORDER BY email",owner.projectId)).map(row=>row.email)
+  const older=await review(Buffer.from(lines([person(30,'Spare Five')])));assert.equal((await apply(older)).job?.state,'completed')
+  const newer=await review(Buffer.from(lines([person(31,'Spare Six')])));assert.equal((await apply(newer)).job?.state,'completed')
+  assert.equal((await call('import.undo',{vendor:'zendesk',planId:older.planId})).job?.state,'undone');assert.deepEqual(await spares(),['customer-31@example.test'])
+  const anew=await review(Buffer.from(lines([person(30,'Spare Five')])));assert.equal(anew.refused,undefined,JSON.stringify(anew.refused));assert.equal((await apply(anew)).job?.state,'completed')
+  assert.equal((await spares()).length,2)
+  for(const {planId} of [anew,newer])assert.equal((await call('import.undo',{vendor:'zendesk',planId})).job?.state,'undone')
+
   // A refused file says what and where, never the value.
   const bad=await review(Buffer.from(lines([person(12,'Third'),{ticket:{...ticket(9,'open',[[12,'Hello']]).ticket,comments:[{id:900,author_id:12,body:'Hello',public:true,created_at:at,attachments:[{id:5,file_name:'a.txt',content_url:'https://files.example.test/a.txt?token=synthetic',size:1}]}]}}])))
   assert.equal(bad.refused.code,'source_raw_reader_failed');assert.equal(bad.refused.details?.line??bad.refused.line,2,JSON.stringify(bad.refused));assert.ok(!JSON.stringify(bad).includes('synthetic'))

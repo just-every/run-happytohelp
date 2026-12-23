@@ -53,9 +53,22 @@ export async function outcomesJourney(){
 export async function availabilityOutcomes(f){
  const {app,w,p,owner,manage,ok,settings,availability,configuration,clock,open,transcript,mail}=f
  await settings({timezone:'America/New_York',default_responder:'human'})
- await ok(manage+'/widget-settings',{text:{ai:{human_response:'Usually within two business hours'}}})
  const weekly={days:[1,2,3,4,5],time_from:'09:00',time_to:'17:00',message:''}
  await availability({is_available:true,is_availability_schedule_enabled:true,availability_schedule:weekly,is_presence_away_enabled:true})
+ // Until the company enters a time, neither the notice, the header nor the away message promises one.
+ await clock('2026-10-27T16:00:00Z')
+ const unsaid=await open({at:'2026-10-27T16:00:00Z'})
+ try{
+  const notice=unsaid.page.locator('.happytohelp-away-notice');await notice.getByText("We're away right now",{exact:true}).waitFor()
+  assert.equal((await unsaid.page.locator('.happytohelp-insight-agent-info').first().textContent()).trim(),'Away')
+  assert.doesNotMatch(await unsaid.page.locator('body').innerText(),/\bhours?\b|Responds/)
+  await unsaid.page.getByRole('textbox',{name:'Your email, so we can reply',exact:true}).fill('unsaid@visitor.example.test')
+  await unsaid.page.locator('textarea[name=content]').fill('When do you answer?');await unsaid.page.locator('button[name=submit]').click()
+  const v=await unsaid.session(),away=await app.until(async()=>(await transcript(v)).messages.find(m=>m.actor_id==='away'),{message:'away reply without a time'})
+  assert.match(away.content,/We'll reply here and by email\.$/)
+ }finally{await unsaid.close()}
+ await clock('2026-10-26T22:00:00Z')
+ await ok(manage+'/widget-settings',{text:{ai:{human_response:'Usually within two business hours'}}})
  // A public operator reply is delivered through the native mail queue. The
  // away acknowledgement remains one system message and never becomes an emailed answer.
  const leaveAndAnswer=async(label,{back=false}={})=>{

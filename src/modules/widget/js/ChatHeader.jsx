@@ -35,7 +35,7 @@ export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded,
     const currentAgent = lastReply?.agent || supportAgent;
     // An away team keeps its configured reply estimate when no reopening time is known.
     const availability = conversationSettings?.availability;
-    const humanResponse = availability?.available === false ? (availability.opensAt ? context.text.away.header_back.replace('{when}', backAt(availability.opensAt)) : `${context.text.away.header} · ${humanResponseTime(context.text)}`) : humanResponseTime(context.text);
+    const humanResponse = availability?.available === false ? (availability.opensAt ? context.text.away.header_back.replace('{when}', backAt(availability.opensAt)) : [context.text.away.header, humanResponseTime(context.text)].filter(Boolean).join(' · ')) : humanResponseTime(context.text);
     const canExpand = conversationSettings && (conversationSettings.ais.length + (conversationSettings.is_human_response_enabled ? 1 : 0)) > 1;
     if(!canExpand && headerExpanded) {
         headerExpanded = false;
@@ -139,7 +139,7 @@ export default function ChatHeader({ setOpen, headerExpanded, setHeaderExpanded,
                         {canExpand && <span className="happytohelp-chat-header-edit-inline">
                             <FontAwesomeIcon icon={faAngleDown}/>
                         </span>}
-                        {!currentAgent.is_ai && <div className="happytohelp-insight-agent-info">{humanResponse}
+                        {!currentAgent.is_ai && humanResponse && <div className="happytohelp-insight-agent-info">{humanResponse}
                         </div>}
                     </span>
                 </div>

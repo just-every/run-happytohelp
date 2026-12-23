@@ -89,7 +89,8 @@ export const defaultText = {
         ai: "AI",
         ai_response: "Responds instantly",
         human: "Human",
-        human_response: "Responds within 24 hours",
+        // Only the company can say how soon it answers: nothing is promised until it does.
+        human_response: "",
     },
     message: {
         placeholder_message: "Send a message...",

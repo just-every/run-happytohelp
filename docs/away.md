@@ -14,7 +14,10 @@ return.
 - **An expected reply time** next to your team's name in the chat header: for
   example, "Away until Monday at 8:00 AM" when a reopening is known.
 - When no reopening is known, the notice, header and away message use your
-  **Human response time** from **Settings → Chat widget → Texts** instead.
+  **Human response time** from **Settings → Chat widget → Texts** instead. It is
+  empty until you enter one, for example "Usually within two business hours", and
+  until then the chat promises no time. The chat header shows it while you are
+  available too.
 - **An email field before they write**, with "We'll email our reply to this
   address." A visitor who already gave an email is told you will reply there.
   With **Require email** off, leaving one is optional: the visitor can just

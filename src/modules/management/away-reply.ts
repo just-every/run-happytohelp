@@ -35,7 +35,7 @@ export async function postAwayReply(env:Env,message:Record<string,unknown>,actor
  const configured=String(state.message||'').trim(),mail=workspaceMailMode(env,row.mail_enabled)==='remote',known=Boolean(row.email||row.provided_email)
  const back=state.opensAt?backAt(state.opensAt,{timeZone:state.timezone,now:sentAt,withZone:true}):''
  const reply=configured||`Thanks for your message. ${publicAppearance(settings,row.name).name} is away right now${back?` and back ${back}`:''}. We'll reply here${mail?known?' and by email':', and by email if you leave your address':''}.`
- const content=back?reply:`${reply} ${humanResponseTime(settings.widget_settings?.text)}`
+ const content=back?reply:[reply,humanResponseTime(settings.widget_settings?.text)].filter(Boolean).join(' ')
  // Stamped on the clock admission used for the message that earned it (a local install may set that clock).
  const id=crypto.randomUUID(),now=workflowNow(env)
  const admitted=await admitMessage(env,{[atomicMessage]:true,projectId:actor.projectId,conversationId:String(message.conversation_id),operatorId:actor.id,messages:[{content}],commit:([normalisedContent])=>[

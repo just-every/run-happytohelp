@@ -56,8 +56,8 @@ the dashboard reports its idle time every 20 seconds, a row counts until it expi
 after the last stream closes) and while its member was active within the lead's idle time. Member removal and workspace
 deletion clear it; archives never carry it. Leads change it through `PUT /projects/:id/availability`, which records each
 change of the setting or idle time in the security log; `GET /projects/:id/presence` lists who is online. The away
-notice, header and reply show the lead's Widget settings → Texts → Human response time (default “Responds within
-24 hours”) when away without a known reopening time, including presence-based away and acceptance switched off. A
+notice, header and reply show the lead's Widget settings → Texts → Human response time (none until the
+company enters one) when away without a known reopening time, including presence-based away and acceptance switched off. A
 calendar reopening remains the expected time when known. The away reply is the workspace speaking: reports, outcomes and automations never count it as a reply (migration 241).
 `tests/journeys/widget.mjs` and `tests/journeys/widget-browser.mjs` cover it.
 

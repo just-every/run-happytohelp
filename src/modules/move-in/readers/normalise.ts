@@ -23,6 +23,8 @@ import {closedAt} from './closed-state'
 import {auditShape,shapeReason,systemAuthor} from './shapes'
 import {TICKET_STATUS} from '../ticket-status'
 import {statusTarget} from '../status-order'
+import {sourceCategory} from '../ticket-state'
+import {leftBehind,replyTables,spoken,wordless} from './reply'
 import {STAFF_REQUESTER,staffRequesters,staffRequesterContact,staffRole} from './staff-requesters'
 import {htmlToMarkdown} from '../../knowledge/importers'
 import { nativeId, object, sourceId, sourceRecord, tagKey, text, time } from './common'
@@ -48,15 +50,14 @@ export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:R
  return {...source,records:sorted}
 }
 const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','mailbox'].includes(kind)?0.75:['schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:kind===TICKET_STATUS?5:4
-/** Intercom puts the words a customer reopened a conversation with, a quick reply they pressed, and the words a
- * teammate closed it with on parts of those types. Without words such a part is only an event. */
-const spoken=(part:any)=>part.part_type==='comment'||['open','close','quick_reply'].includes(part.part_type)&&typeof part.body==='string'&&part.body.trim()!==''
-/** Files stay in Intercom. A message that had one names it; a message that was only a file has no other words. */
-const leftBehind=(part:any)=>{
- const names=array(part.attachments).map(file=>file?.name).filter(name=>typeof name==='string'&&name.trim())
- return names.length?`File left in Intercom: ${names.join(', ')}`:''
+/** What an Intercom message says. Files stay in Intercom: a message that had one names it, and a message that was only
+ * a file has no other words. */
+const intercomWords=async(part:any)=>{
+ const file=leftBehind('Intercom',part.attachments)
+ if(file&&wordless(part.body))return file
+ const raw=text(part.body,'message_body_missing'),words=/<[a-z][^>]*>/i.test(raw)?await htmlToMarkdown(raw):raw
+ return file?`${words}\n\n${file}`:words
 }
-const wordless=(body:unknown)=>body==null||typeof body==='string'&&!body.trim()
 export async function prepareMapping(input:MappingInput):Promise<PreparedMapping> {
  const result=await (input.vendor==='mailbox'?prepareMailbox(input):input.vendor==='helpscout'?prepareHelpScout(input):input.vendor==='freshdesk'?prepareFreshdesk(input):prepareStandard(input))
  mapCompanies(input,result);return result
@@ -128,7 +129,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     const state=vendor==='zendesk'?p.status:p.state;if(!(vendor==='zendesk'?['new','open','pending','hold','solved','closed']:['open','closed','snoozed']).includes(state))throw new Error('conversation_state_unsupported')
     const rows:Record<string,any>[]=[],notes:Record<string,any>[]=[],sources:Record<string,any>[]=[],seen=new Set<string>()
     const add=async(part:any,sid:string,content:unknown,visible:boolean,when:number,person:any,original:unknown,provenance:string)=>{
-     if(seen.has(sid))throw new Error('duplicate_message_id');seen.add(sid);const file=vendor==='intercom'?leftBehind(part):'',only=file!==''&&wordless(content),rawBody=text(only?file:content,'message_body_missing'),words=!only&&vendor==='intercom'&&/<[a-z][^>]*>/i.test(rawBody)?await htmlToMarkdown(rawBody):rawBody,body=file&&!only?`${words}\n\n${file}`:words,messageId=id('message',`${record.sourceId}:${sid}`)
+     if(seen.has(sid))throw new Error('duplicate_message_id');seen.add(sid);const body=vendor==='intercom'?await intercomWords(part):text(content,'message_body_missing'),messageId=id('message',`${record.sourceId}:${sid}`)
      if(!visible){notes.push({id:messageId,project_id:projectId,conversation_id:target,author_json:JSON.stringify(person),content:body,created_at:when,source_time:JSON.stringify(original)});return}
      rows.push({id:messageId,project_id:projectId,conversation_id:target,local_id:`import:${sid}`,actor_id:person.role==='contact'?id('contact',person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,revision:rows.length+1,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'})
      sources.push({message_id:messageId,project_id:projectId,author_json:JSON.stringify(person),source_id:sid,source_time:original===null?null:JSON.stringify(original),time_provenance:provenance})
@@ -163,15 +164,19 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(typeof p.public!=='boolean')throw new Error('comment_visibility_required')
     const body=text(p.plain_body??p.body,'message_body_missing'),when=time(p.created_at,'iso')
     kind='reply';target=id('message',`${ticket}:${record.sourceId}`)
-    if(p.public){
-     tables.messages=[{id:target,project_id:projectId,conversation_id:conversation,local_id:`import:${record.sourceId}`,actor_id:person.role==='contact'?id('contact',person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'}]
-     tables.move_in_message_sources=[{message_id:target,project_id:projectId,author_json:JSON.stringify(person),source_id:record.sourceId,source_time:JSON.stringify(p.created_at),time_provenance:'source'}]
-    }else tables.move_in_notes=[{id:target,project_id:projectId,conversation_id:conversation,author_json:JSON.stringify(person),content:body,created_at:when,source_time:JSON.stringify(p.created_at)}]
+    Object.assign(tables,replyTables({projectId,conversation,target,sid:record.sourceId,visible:p.public,person,actor:person.role==='contact'?id('contact',person.id):`import:${vendor}:${person.id}`,content:body,when,original:p.created_at}))
     if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')
-   }else if(vendor==='zendesk'&&record.kind===TICKET_STATUS){
+   }else if(vendor==='intercom'&&record.kind==='ticket_comment'){
+    // The same for a part of an Intercom conversation, which has the ID the conversation's own parts use.
+    const ticket=sourceId(p.ticket_id,vendor),sid=sourceId(p.id,vendor),person=author(p.author)
+    if(p.part_type!=='note'&&!spoken(p))throw new Error('conversation_part_invalid')
+    kind='reply';target=id('message',`${ticket}:${sid}`)
+    Object.assign(tables,replyTables({projectId,conversation:id('conversation',ticket),target,sid,visible:p.part_type!=='note',person,actor:person.role==='contact'?id('contact',person.id):`import:${vendor}:${person.id}`,content:await intercomWords(p),when:time(p.created_at,'unix'),original:p.created_at}))
+    if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')
+   }else if(['zendesk','intercom'].includes(vendor)&&record.kind===TICKET_STATUS){
     // What a held ticket's status became there. Preparation settles it against the ticket as it stands.
     kind='status';target=statusTarget(id('conversation',sourceId(p.ticket_id,vendor)),record.sourceId)
-    if(!STATUSES.includes(p.status))throw new Error('conversation_state_unsupported')
+    if(vendor==='zendesk'?!STATUSES.includes(p.status):!sourceCategory(vendor,p.status))throw new Error('conversation_state_unsupported')
    }else if(record.kind==='macro'){
     kind='macro';target=id(kind,record.sourceId);let body:string,title:string,created:number,updated:number
     if(vendor==='zendesk'){

@@ -8,6 +8,7 @@ import {parseFile,indexFile} from '../readers/records'
 import {prepareBundle} from '../preparation'
 import {fillContactKeys} from '../contact-keys'
 import {readHeldTickets} from '../held-ticket'
+import {readHeldConversations} from '../held-conversation'
 import {uploadIdentities,erasedUpload} from '../identities'
 import type {EarlierFiles} from './earlier-files'
 import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
@@ -67,11 +68,13 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const earlier=await earlierFiles(),{records,deleted}=vendor==='zendesk'?await readHeldTickets(env,projectId,[...unique.values()],conflicts,earlier):{records:[...unique.values()],deleted:[]}
+   const earlier=await earlierFiles(),given=[...unique.values()],{records,deleted=[],same=[]}:{records:SourceRecord[];deleted?:SourceRecord[];same?:SourceRecord[]}=vendor==='zendesk'?await readHeldTickets(env,projectId,given,conflicts,earlier)
+    :vendor==='intercom'||vendor==='freshdesk'?await readHeldConversations(env,projectId,vendor,given,conflicts,earlier):{records:given}
    const result=await prepareBundle(env,run,{...bundle,records},conflicts,statements=>env.DB.batch(statements),grantor,earlier)
    result.source.records.push(...duplicates)
    if(earlier)result.source.records=earlier.settle(result.source.records,result.prepared)
    for(const note of deleted){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['ticket_deleted_there'])}
+   for(const note of same){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['nothing_new_since_import'])}
    prepared=result.prepared;onPrepared(upload.sha256)
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))

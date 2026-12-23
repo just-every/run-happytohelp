@@ -87,6 +87,8 @@ recordShapes['mailbox/contact']=record({type:oneOf('contact'),id:reference,name:
 recordShapes['mailbox/conversation']=record({type:oneOf('conversation'),id,requester_id:nullable(reference),subject:string,provider:oneOf('gmail','microsoft','imap'),mailbox:string,state:oneOf('open','solved'),updated_at:{type:'iso'},tags:array(string),messages:array(record({id,sender_id:nullable(reference),content:string,created_at:{type:'iso'},attachments:array(mailboxAttachment)},['id','sender_id','content','created_at','attachments']))},['id','requester_id','subject','provider','mailbox','messages'])
 recordShapes['mailbox/ticket_comment']=record({type:oneOf('ticket_comment'),id,ticket_id:id,mailbox:string,sender_id:nullable(reference),content:string,created_at:{type:'iso'}},['id','ticket_id','mailbox','sender_id','content','created_at'])
 recordShapes['mailbox/ticket_status']=record({type:oneOf('ticket_status'),id,ticket_id:id,status:oneOf('open','solved'),updated_at:{type:'iso'},customer_at:{type:'iso'}},['id','ticket_id','status','updated_at'])
+recordShapes['intercom/ticket_comment']=record({...part.fields,type:oneOf('ticket_comment'),ticket_id:id},['id','ticket_id','author','created_at'])
+recordShapes['intercom/ticket_status']=record({type:oneOf('ticket_status'),id,ticket_id:id,status:oneOf('open','closed','snoozed'),updated_at:{type:'iso'},customer_at:{type:'iso'}},['id','ticket_id','status','updated_at'])
 // The wrapper determines Zendesk record kind. Ticket type is a nullable
 // business classification, not the Intercom document discriminator.
 recordShapes['zendesk/ticket_field'].fields!.type=string

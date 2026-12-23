@@ -4,6 +4,7 @@ import {matchedAgents} from './ticket-import'
 import {completeNativeValue} from './targets'
 import {retainNativeConflicts} from './retained-sources'
 import type {Env} from '../../platform/env'
+import type {SourceRecord} from '../import-kit/src/types'
 import {canonicalJson,sha256,type SourceBundle} from '../import-kit/src/d1/index'
 import {sourceIdentity} from '../import-kit/src/provenance/identity'
 import {planningState,relevantTags} from './planning-state'
@@ -13,7 +14,7 @@ import {prepareMapping,withDerivedRecords} from './readers/normalise'
 import {STAFF_REQUESTER} from './readers/staff-requesters'
 import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
-import {settleStatuses} from './ticket-status'
+import {settleStatuses,TICKET_STATUS} from './ticket-status'
 import {settleStaffReview} from './staff-review'
 import {mailboxOf} from './mailbox-follow-authority'
 import type {EarlierFiles} from './door/earlier-files'
@@ -96,6 +97,10 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
     prepared.known.add(key);kept.add(key);continue
    }
    if(claim&&claim!==record.payloadHash&&keptAsImported(run,record.kind,!!earlier)){prepared.rejections.delete(key);prepared.known.add(key);kept.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),'source_changed_kept_as_imported']);continue}
+   // Intercom signs a new link to the same file in every copy. A conversation that would come in just as it did has not changed.
+   if(claim&&claim!==record.payloadHash&&run.vendor==='intercom'&&record.kind==='conversation'&&!prepared.rejections.has(key)&&sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===sha256(canonicalJson(prepared.effects.get(key)??[]))){prepared.known.add(key);kept.add(key);continue}
+   // Later files bring what a held conversation says since. One that is not whole is refused for what is wrong with it.
+   if(claim&&claim!==record.payloadHash&&earlier&&(run.vendor==='intercom'||run.vendor==='freshdesk')&&prepared.rejections.has(key))continue
    if(claim&&claim!==record.payloadHash){if(emptyClaim&&!mapped&&!prepared.rejections.has(key))prepared.known.add(key);else prepared.rejections.set(key,'source_changed_conflict');continue}
    for(const effect of prepared.effects.get(key)??[]){
     const existing=nativeById.get(`${effect.targetKind}/${effect.targetId}`)
@@ -179,6 +184,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  for(const owners of emailOwners.values())if(owners.length>1)for(const key of owners)prepared.rejections.set(key,'duplicate_source_email')
  for(const record of source.records){if(!['ticket','conversation'].includes(record.kind))continue;const p=record.payload as any,contact=requesterOf(run.vendor,p);if(!prepared.rejections.has(recordKey(record))&&requesterKeys(run.vendor,contact).some(key=>prepared.rejections.has(key)))prepared.rejections.set(recordKey(record),'conversation_contact_rejected');if(!prepared.rejections.has(recordKey(record))&&run.vendor==='zendesk'&&Array.isArray(p.comments)&&p.comments.some((comment:any)=>prepared.rejections.has(`user/${comment.author_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict');if(!prepared.rejections.has(recordKey(record))&&run.vendor==='freshdesk'&&Array.isArray(p.conversations)&&p.conversations.some((part:any)=>prepared.rejections.has(`contact/${part?.user_id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict');if(!prepared.rejections.has(recordKey(record))&&run.vendor==='intercom'&&[p.source?.author,...(p.conversation_parts?.conversation_parts??[]).map((part:any)=>part.author)].some(author=>author&&['contact','user','lead'].includes(author.type)&&prepared.rejections.has(`contact/${author.id}`)))prepared.rejections.set(recordKey(record),'comment_author_conflict')}
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket_comment'&&!prepared.rejections.has(recordKey(record))&&prepared.rejections.has(`user/${(record.payload as any).author_id}`))prepared.rejections.set(recordKey(record),'comment_author_conflict')
+ if(run.vendor==='intercom'||run.vendor==='freshdesk')settleNews(run,source.records,prepared)
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='sla_policy'&&prepared.rejections.has('schedule/'+(record.payload as any).move_in_schedule_id))prepared.rejections.set(recordKey(record),'sla_policy_calendar_unavailable')
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket_form'){const ids=(record.payload as any).ticket_field_ids;if(Array.isArray(ids)&&ids.some((id:any)=>prepared.rejections.has('ticket_field/'+id)))prepared.rejections.set(recordKey(record),'form_field_unavailable')}
  for(const record of source.records)if(run.vendor==='zendesk'&&record.kind==='ticket'){const values=(prepared.effects.get(recordKey(record))?.[0]?.value as any)?.tables?.ticket_field_values??[];if(values.some((value:any)=>source.records.some(field=>field.kind==='ticket_field'&&(prepared.effects.get(recordKey(field))?.[0]?.targetId===value.field_id)&&prepared.rejections.has(recordKey(field)))))prepared.rejections.set(recordKey(record),'ticket_custom_field_definition_conflict')}
@@ -188,6 +194,17 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  retainNativeConflicts(run,source.records,prepared,sourceClaims,nativeById)
  settleStaffReview(source,prepared)
  return {source,prepared}
+}
+/** What a conversation says since its import comes in together, as the conversation did: with one message refused, those
+ * after it would stand in the wrong order, and a state read there could finish a question that is not here. */
+function settleNews(run:Run,records:SourceBundle['records'],prepared:Awaited<ReturnType<typeof prepareMapping>>){
+ const news=records.filter(record=>record.kind==='ticket_comment'||record.kind===TICKET_STATUS),of=(record:SourceRecord)=>String((record.payload as any)?.ticket_id),refused=new Set<string>()
+ for(const record of news){
+  const p=record.payload as any,key=recordKey(record),author=record.kind!=='ticket_comment'?undefined:run.vendor==='freshdesk'?p.user_id:['contact','user','lead'].includes(p.author?.type)?p.author.id:undefined
+  if(author!==undefined&&!prepared.rejections.has(key)&&prepared.rejections.has(`contact/${author}`))prepared.rejections.set(key,'comment_author_conflict')
+  if(prepared.rejections.has(key))refused.add(of(record))
+ }
+ for(const record of news)if(refused.has(of(record))&&!prepared.rejections.has(recordKey(record)))prepared.rejections.set(recordKey(record),'another_new_message_refused')
 }
 /** A reply attaches to the conversation an earlier import holds for its ticket, and
  * only once: a comment that ticket already carries (or an earlier reply import

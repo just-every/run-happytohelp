@@ -4,7 +4,7 @@ import type {NativeValue} from './readers/normalise'
 const states:Record<string,Record<string,string>>={
  mailbox:{closed:'closed',open:'open',solved:'solved'},
  zendesk:{new:'new',open:'open',pending:'pending',hold:'on_hold',solved:'solved',closed:'closed',deleted:'solved'},
- freshdesk:{open:'open',pending:'pending',resolved:'solved',closed:'closed',spam:'solved'},
+ freshdesk:{open:'open',pending:'pending',resolved:'solved',closed:'closed',spam:'solved',deleted:'solved'},
  helpscout:{active:'open',pending:'pending',closed:'solved',spam:'solved'},
  intercom:{open:'open',snoozed:'on_hold',closed:'solved'},
 }

@@ -9,9 +9,15 @@ import {htmlToMarkdown} from '../../knowledge/importers'
 import {nativeId,object,sourceId,tagKey,text,time} from './common'
 import {auditShape,shapeReason} from './shapes'
 import {closedAt} from './closed-state'
+import {leftBehind,replyTables,wordless} from './reply'
+import {TICKET_STATUS} from '../ticket-status'
+import {statusTarget} from '../status-order'
+import {sourceCategory} from '../ticket-state'
 
 // Freshdesk API v2 numeric codes (https://developers.freshdesk.com/api/#tickets).
 const statuses:Record<number,string>={2:'open',3:'pending',4:'resolved',5:'closed'}
+/** A ticket's state there, in the words an import keeps. A company may name statuses of its own. */
+export const freshdeskState=(p:any):string=>p.spam===true?'spam':statuses[p.status]??`custom_status:${p.status}`
 const channels:Record<number,string>={1:'email',2:'portal',3:'phone',7:'chat',9:'feedback_widget',10:'outbound_email'}
 const email=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
 const array=(value:unknown):any[]=>Array.isArray(value)?value:[]
@@ -28,7 +34,7 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
   if(contact)return {id:sid,name:typeof contact.name==='string'?contact.name:null,role:incoming===false?'operator':'contact'}
   if(agent)return {id:sid,name:typeof agent.contact?.name==='string'?agent.contact.name:null,role:'operator'}
   throw new Error('conversation_author_unknown')}
- for(const record of source.records){const key=recordKey(record),p=record.payload as any,issues=auditShape('freshdesk',record.kind,p).issues.filter(issue=>issue.reason!=='record_kind_not_understood'),omissions:string[]=issues.map(shapeReason),tables:Record<string,any[]>={};let kind=record.kind,target=id(kind,record.sourceId)
+ for(const record of source.records){const key=recordKey(record),p=record.payload as any,issues=auditShape('freshdesk',record.kind,p).issues.filter(issue=>issue.reason!=='record_kind_not_understood'),omissions:string[]=issues.map(shapeReason),tables:Record<string,any[]>={};let kind=record.kind,target=id(kind,record.sourceId),later:Record<string,unknown>={}
   for(const issue of issues)source.diagnostics.push({severity:'warning',code:issue.code,message:shapeReason(issue),kind:record.kind,sourceId:record.sourceId,location:{...record.location,pointer:`${record.location.pointer??''}/${record.kind}${issue.path}`}})
   try{
    if(kind==='tag-name'){kind='tag';target=tagIds.get(record.sourceId)??id('tag',record.sourceId);if(tagIds.has(record.sourceId)){result.effects.set(key,[]);result.omissions.set(key,['existing_workspace_tag_reused']);continue}tables.workspace_tags=[{id:target,project_id:projectId,name:p.name,normalized_name:record.sourceId}]}
@@ -69,14 +75,27 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
      add(sid,await body(part.body,part.body_text,'message_body_missing'),!part.private,time(part.created_at,'iso'),author,author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,part.created_at,part.attachments)
     }
     rows.sort((a,b)=>a.created_at-b.created_at||a.local_id.localeCompare(b.local_id));rows.forEach((row,index)=>{row.revision=index+1})
-    const state=statuses[p.status]??`custom_status:${p.status}`,closed=p.status===4||p.status===5||p.spam===true
+    const closed=p.status===4||p.status===5||p.spam===true
     const resolved=closed?closedAt([p.stats?.closed_at,p.stats?.resolved_at],p.updated_at,omissions):null
     tables.conversations=[{id:target,project_id:projectId,contact_id:id('contact',contactSource),revision:rows.length,last_message_id:rows.at(-1)?.id??null,assigned_to:null,resolved_at:resolved,created_at:created,updated_at:updated}]
-    tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor:'freshdesk',source_id:record.sourceId,subject:typeof p.subject==='string'?p.subject:'',source_state:p.spam===true?'spam':state,source_channel:channels[p.source]??`source:${p.source}`}]
+    tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor:'freshdesk',source_id:record.sourceId,subject:typeof p.subject==='string'?p.subject:'',source_state:freshdeskState(p),source_channel:channels[p.source]??`source:${p.source}`}]
     tables.messages=rows;tables.move_in_message_sources=sources;tables.move_in_notes=notes
     const names=freshdeskTags(record);if(names.some(name=>name.trim().length>80))throw new Error('tag_name_limit')
     tables.conversation_tags=[...new Set(names.map(tagKey))].map(name=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name)??id('tag',name)}))
     if(p.responder_id!=null||p.group_id!=null)omissions.push('historical_assignment_not_activated')
+   }else if(kind==='ticket_comment'){
+    // One later message or note on a ticket an earlier import holds, with the ID the ticket's own conversations use.
+    if(typeof p.private!=='boolean')throw new Error('conversation_visibility_required')
+    const ticket=sourceId(p.ticket_id,'freshdesk'),sid=sourceId(p.id,'freshdesk'),conversation=id('conversation',ticket),author=person(p.user_id,p.incoming)
+    const file=leftBehind('Freshdesk',p.attachments),said=wordless(p.body)&&wordless(p.body_text)&&file?'':await body(p.body,p.body_text,'message_body_missing')
+    kind='reply';target=id('message',`${ticket}:${sid}`);later={conversation}
+    Object.assign(tables,replyTables({projectId,conversation,target,sid,visible:!p.private,person:author,actor:author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,content:[said,file].filter(part=>part.trim()).join('\n\n'),when:time(p.created_at,'iso'),original:p.created_at}))
+    if(file)omissions.push('attachments_metadata_retained_bytes_not_imported')
+   }else if(kind===TICKET_STATUS){
+    const conversation=id('conversation',sourceId(p.ticket_id,'freshdesk'))
+    if(!sourceCategory('freshdesk',p.status))throw new Error('conversation_state_unsupported')
+    kind='status';target=statusTarget(conversation,record.sourceId)
+    later={conversation,status:p.status,at:time(p.updated_at,'iso'),...(p.customer_at?{asked:time(p.customer_at,'iso')}:{})}
    }else if(kind==='canned_response'){
     kind='macro';target=id(kind,record.sourceId)
     if(p.visibility!==0)throw new Error('restricted_macro_not_imported')
@@ -86,7 +105,7 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
     if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')
    }else{result.effects.set(key,[]);result.omissions.set(key,[...omissions,`unsupported_record_kind:${kind}`]);continue}
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,'freshdesk',record,tables.conversations[0].created_at)
-   const value={tables,source:{vendor:'freshdesk',kind:record.kind,id:record.sourceId,...(kind==='conversation'?{ownership:sourceOwnership('freshdesk',p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
+   const value={tables,source:{vendor:'freshdesk',kind:record.kind,id:record.sourceId,...(kind==='conversation'?{ownership:sourceOwnership('freshdesk',p)}:{}),...later,created_at:p.created_at??null,updated_at:p.updated_at??null}}
    if(nativeStatementCount(kind,value)>LIMITS.nativeStatements)throw new Error('native_record_statement_limit')
    result.effects.set(key,[{targetKind:kind,targetId:target,value:completeNativeValue(kind,value) as any}])
   }catch(error){result.rejections.set(key,error instanceof Error?error.message:'record_mapping_failed');result.effects.set(key,[])}

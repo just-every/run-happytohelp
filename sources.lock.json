@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "028ddfce8f88c35a0d5f88b396d431c90fd9805cdf6f13681cfaae9c18e71a77",
+      "sha256": "deab27fe28b5cb6ca50d8ee130655454c1b20845a5b73cb44bd8debe2ef369eb",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3177,11 +3177,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "b38d6ef68ca62825332bb75d3cf5b0afad68c56238f4af41d1bdf717f25ea738",
+      "sha256": "49c6b4475c4d186650f71e2afcd0322499454f1012610cb4b657048c9fff1117",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "45bd45168746ceae330a7ebdb281559aedd1dde11d8e0cff9bff16496ea33985",
+      "sha256": "1e0b340646a758258c28a7b6790d81ba3387b03e14fa66ac06f6c63e5eb09fdc",
       "executable": false
     },
     "rer-project.json": {
@@ -18361,7 +18361,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/scheduled-reply.mjs": {
-      "sha256": "ae9633e799274a62d68be1b3083247d46ea29812d4c2610d22f4f2bc321ff999",
+      "sha256": "5da77cf7f4dc808d7893347df666b66f2d15baf8c027482c56ba13adfa7c5345",
       "executable": false
     },
     "tests/helpers/agent-door/specialist-approval-privacy.mjs": {
@@ -18413,7 +18413,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "05958355d4cb690de956aaa364c7ebfa68bb38696bd6c8d4400aacc5bf231e5e",
+      "sha256": "4a27d7a55bfa8aa01c1f188fa9620cfdb4228a74837a989880dda408692ce9bb",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

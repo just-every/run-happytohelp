@@ -59,7 +59,7 @@ Refresh tool discovery with `tools/list`. Answers carry an ISO time beside each 
 
 Then pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.122 Worker and bindings over the same stores.
 
-- **The away message comes back.** 0.4.122 does not know its switch, posts it whenever the team is away, and has nothing to turn it off. "Request received", "solved" and the rating request stay as you set them.
+- **The away message comes back.** 0.4.122 does not know its switch, posts it when the team is away, and has no switch for it. "Request received", "solved" and the rating request stay as you set them.
 - The assistant stays in Draft until somebody chooses automatic on the AI page, and 0.4.122 no longer changes it when the Business asks first.
 - Answers written in the mailbox stay in their tickets, but new ones do not come in. "Request received" and "solved" leave from the workspace's sender again.
 - People added by an owner's yes stay. Other requests keep waiting, and the owner's yes sends them once.

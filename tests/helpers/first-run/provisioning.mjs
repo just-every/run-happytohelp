@@ -84,7 +84,10 @@ export async function provisioningJourney(){
   // The owner installs a provider and turns on the actual mailbox. Prior local
   // observations do not become hosted delivery receipts.
   await app.configure({H2H_LOCAL:undefined,APP_ORIGIN:'https://app.example',OPENAI_API_KEY:'synthetic-happytohelp-3',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-happytohelp-4',EMAIL_FROM:'support@example.test',AI_DAILY_CEILINGS:JSON.stringify({repliesPerProject:1})})
-  await app.call(manage+'/email-settings',{token,method:'PUT',body:{from_name:'Returns desk',from_address:'support@example.test',inbound_address:'help@example.test',is_enabled:true},status:200})
+  const senderShown=async()=>(await app.call(manage+'/email-settings',{token,status:200})).data.sending.from
+  const mailSettings={from_name:'Returns desk',from_address:'returns@example.test',inbound_address:'help@example.test',is_enabled:true}
+  await app.call(manage+'/email-settings',{token,method:'PUT',body:mailSettings,status:200});assert.match(await senderShown(),/returns@example\.test/,'the page names the address customers get mail from')
+  await app.call(manage+'/email-settings',{token,method:'PUT',body:{...mailSettings,from_address:'support@example.test'},status:200});assert.match(await senderShown(),/support@example\.test/)
   assert.equal((await get('/ai')).ready,true)
   assert.equal(row(await setup('/check',{step:'model_key'}),'model_key').state,'done')
   state.modelStatus=401;assert.equal(row(await setup('/check',{step:'model_key'}),'model_key').state,'failed');state.modelStatus=200

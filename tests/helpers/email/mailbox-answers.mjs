@@ -96,6 +96,25 @@ export async function mailboxAnswersJourney(only){
    office.put({id:'eli-3',from:'Eli <eli@park.example>',answers:'eli-2',text:'Also by the road?',at:Date.now()-1000})
    await desk.read();assert.deepEqual((await one('eli@park.example')).told.map(([who])=>who),['customer','team','customer'],provider+' the last question still waits')
 
+   // The answer is fetched only after the customer has written again: it takes its place by its own time, the last
+   // question still waits, and nobody is mailed. A second late answer follows the first.
+   const asked=Date.now()
+   office.put({id:'vera-1',from:'Vera <vera@lane.example>',subject:'Delivery',text:'When does it arrive?',at:asked-9000})
+   await desk.read();await desk.settle()
+   office.put({id:'vera-3',from:'Vera <vera@lane.example>',answers:'vera-1',text:'And who carries it up?',at:asked-2000})
+   await desk.read();await desk.settle();mailed.length=0;office.sent.length=0
+   office.put({id:'vera-2',from:'Gable <office@gable.example>',to:'Vera <vera@lane.example>',answers:'vera-1',text:'On Thursday.',at:asked-6000,folders:['SENT']})
+   await desk.read();await desk.settle()
+   let vera=await one('vera@lane.example')
+   assert.deepEqual(vera.told,[['customer','When does it arrive?'],['team','On Thursday.'],['customer','And who carries it up?']],provider+' a late answer stands where it was written')
+   office.put({id:'vera-4',from:'Gable <office@gable.example>',to:'Vera <vera@lane.example>',answers:'vera-1',text:'Before noon.',at:asked-4000,folders:['SENT']})
+   await desk.read();await desk.settle();vera=await one('vera@lane.example')
+   assert.deepEqual(vera.told.map(([,words])=>words),['When does it arrive?','On Thursday.','Before noon.','And who carries it up?'])
+   assert.deepEqual([office.sent,mailed],[[],[]],provider+' a late answer is mailed to nobody')
+   const rows=await app.sql('SELECT m.id,m.actor_role,m.revision,m.created_at,c.revision head,c.last_message_id last FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.id=? ORDER BY m.revision',vera.id)
+   assert.deepEqual([rows.map(row=>row.revision),rows[0].head,rows[0].last],[[1,2,3,4],4,rows[3].id],'the last question stays the head of its ticket')
+   assert.deepEqual(rows.map(row=>row.created_at),rows.map(row=>row.created_at).sort((a,b)=>a-b))
+
    // What the office says among itself, passes on or writes in private is no answer and is kept nowhere.
    office.put({id:'dana-4',from:'Gable <office@gable.example>',to:'Finn <finn@gable.example>',answers:'dana-3',text:'Finn, is this right?',folders:['SENT']})
    office.put({id:'dana-5',from:'Gable <office@gable.example>',to:'locks@maker.example',answers:'dana-3',text:'A customer asks about our margin.',folders:['SENT']})

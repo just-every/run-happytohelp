@@ -1249,6 +1249,29 @@ conversation read and draft scopes, and work with sending off.
    is not compared. HappyToHelp marks by itself an answer that speaks of money in a
    way the real one does not, whatever your verdict is.
 
+### What HappyToHelp itself does with a message
+
+A good answer helps nobody if the message never reaches the team. For every imported message
+`happytohelp.switch_on.read` also returns `happytohelp`: what HappyToHelp would have done with it
+by its live rules and today's settings, whoever writes the answer. The list `not_looked` leaves it
+out, because it shows how earlier messages were answered. It is `null` for a message that came in here.
+
+| `lands` | What it means |
+| --- | --- |
+| `new` | It opens a ticket. |
+| `joined` | It goes into a ticket that is there: its own thread, or this customer's latest open ticket when it names none. `with` has the first message of that ticket. |
+| `held` | It waits in Suspended mail and is in no ticket: another address wrote into the ticket, or nothing tells the customer's words from the quoted mail. |
+| `refused` | It has no text and no file. |
+| `duplicate` | The same words from the same address at the same moment, sent to two addresses. `with` has the first copy. |
+| `cannot_tell` | An import does not carry enough to say. |
+
+`told` lists who in the team hears of it and when, late warnings included. `mail` lists what the customer
+gets: `received`, `answer`, `solved` and `reminder`. `notes` are full sentences, for example that the
+answer to one matter solves the shared ticket while the other matter still waits. `happytohelp.limits` beside
+the totals names what nobody can tell from an import. Pass those on with your result.
+
+The tickets of this account exist only while the call runs. It opens, joins, mails and warns nothing.
+
 ### Replay the last 90 days before the first reply goes out
 
 Imported history counts, so a company that still answers in its old desk can see

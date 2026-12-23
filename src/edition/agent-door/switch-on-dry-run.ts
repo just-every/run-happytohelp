@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {ToolRefusal,type JsonSchema,type JsonSchemaObject,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {duration} from '../../modules/switch-on/duration'
+import {handlingTotals,readHandling,turnIds} from '../../modules/switch-on/handling/index'
 import {readSwitchOn} from '../../modules/switch-on/read'
 import {readSwitchedOn} from '../../modules/switch-on/switched-on'
 import {readClasses,readable,redacted} from './read'
@@ -27,7 +28,7 @@ export function dryRunTool(env:Env):ToolDefinition{
   cutoffs.set(args,now)
   const page=(view:'wrong'|'different'|'well')=>readSwitchOn(env,actor.projectId,actor.id,{days,view},now,most)
   const [permission,wrong,different,well]=await Promise.all([replyPermission(env,ctx),page('wrong'),page('different'),page('well')])
-  const totals=wrong.totals,on=await readSwitchedOn(env,actor.projectId,actor.id,permission.state,days,now)
+  const totals=wrong.totals,[on,handling,ids]=await Promise.all([readSwitchedOn(env,actor.projectId,actor.id,permission.state,days,now),readHandling(env,actor.projectId,actor.id,days,now),turnIds(env,actor.projectId,actor.id,days,now)]),itself=handlingTotals(ids,handling)
   const url=`${env.APP_ORIGIN}/projects/${actor.projectId}/switch-on?days=${days}`,compared=totals.well+totals.different+totals.wrong,looked=totals.looked_at
   const left=totals.turns-looked-totals.left_out,open=totals.to_compare+totals.no_answer
   const measures=looked?[
@@ -40,6 +41,13 @@ export function dryRunTool(env:Env):ToolDefinition{
     {label:`Wrong beside the old answer, of ${compared}`,old:null,new:String(totals.wrong),better:totals.wrong?'old' as const:null},
     {label:'Say something about money that the old answer did not',old:null,new:String(totals.money),better:null}]:[],
    ...on.team?[{label:'Typical time to the answer',old:duration(on.team.seconds),new:null,better:null}]:[],
+   ...itself.messages?[
+    {label:'Set aside or refused by HappyToHelp, in no ticket',old:null,new:String(itself.held+itself.refused),better:null},
+    {label:'Taken by HappyToHelp as a second copy',old:null,new:String(itself.copies),better:null},
+    {label:'Put into another open ticket of the same customer',old:null,new:String(itself.together),better:null},
+    {label:'Solved with that other matter while still waiting',old:null,new:String(itself.solved_early),better:null},
+    {label:'The team is warned that the customer waits too long',old:null,new:String(itself.late),better:null},
+    {label:'Mails HappyToHelp sends customers by itself',old:null,new:String(itself.mails),better:null}]:[],
   ]:[]
   // Which case it was stands on the page. No customer's words leave it here.
   const examples=[...wrong.turns,...different.turns,...well.turns].slice(0,most).map(turn=>{
@@ -57,17 +65,18 @@ export function dryRunTool(env:Env):ToolDefinition{
     looked?today[permission.state]??'The company\'s policy does not let the manager send replies today, so none goes out.':'',
     looked&&!on.mail?'Outbound email is off in HappyToHelp now, so nothing would reach a customer by email today.':'',
     compared?`The manager judged its own answers${totals.rewritten?`, and wrote ${totals.rewritten} of them again after the first try`:''}. What a customer would have written back to another answer cannot be shown.`:'',
+    ...handling.limits,
    ].filter(Boolean),url})
  }
  return {
   name:'happytohelp.switch_on.dry_run',scope:'happytohelp.conversations.read',title:'Sum up what would have happened with HappyToHelp switched on',readOnly:true,untrusted:true,classes:['standard','sensitive'],clauses:['CONVERSATION-001','IDENTITY-001'],
-  description:'For an owner who still runs another support service: the Before you switch on page as one comparison of the old service with HappyToHelp. It reads the answers and verdicts you recorded with happytohelp.switch_on.propose and happytohelp.switch_on.compare, and counts which replies would go out without a yes under the policy in force and which would wait for the owner. '
+  description:'For an owner who still runs another support service: the Before you switch on page as one comparison of the old service with HappyToHelp. It reads the answers and verdicts you recorded with happytohelp.switch_on.propose and happytohelp.switch_on.compare, and counts which replies would go out without a yes under the policy in force and which would wait for the owner. For imported messages it also counts what HappyToHelp itself would have done: set aside, joined, solved, warned about and mailed. '
    +'Record and compare first. It sends nothing, saves nothing and changes no ticket. No customer\'s words are in the answer: note is your own sentence, and url opens the pair on the page.',
   inputSchema:{...object({days:{enum:[7,14,30,90],description:'How far back, default 14. The page offers the same periods.'}}),required:[]},
   outputSchema:object({basis:{enum:['replay']},period:object({from:{type:'string'},to:{type:'string'}}),ran_at:{type:'string'},cases:{type:'integer',description:'How many customer messages you looked at.'},headline:{type:'string'},
-   measures:{type:'array',maxItems:8,items:object({label:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]}})},
+   measures:{type:'array',maxItems:16,items:object({label:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]}})},
    examples:{type:'array',maxItems:most,description:'Those you found wrong come first, then the different ones.',items:object({at:{type:'string'},title:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]},note:{type:'string'},url:{type:'string'}})},
-   not_compared:{type:'array',maxItems:6,description:'What this cannot show.',items:{type:'string'}},url:{type:'string',description:'The page with every pair, for the owner.'}}),
+   not_compared:{type:'array',maxItems:16,description:'What this cannot show.',items:{type:'string'}},url:{type:'string',description:'The page with every pair, for the owner.'}}),
   async classify(args,ctx){const classes=readClasses(await compare(args,ctx));decided.set(args,new Set(classes.map(item=>item.class)));return classes},
   async run(args,ctx){
    const result=await compare(args,ctx)

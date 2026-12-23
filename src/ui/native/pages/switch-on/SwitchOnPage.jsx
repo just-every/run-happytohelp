@@ -54,7 +54,7 @@ export default function SwitchOnPage({projectId}) {
         {error && <p role="alert" className="text-danger">{error}</p>}
         {!report && loading && <p role="status">Loading…</p>}
         {report && <>
-            <SwitchOnSummary endpoint={endpoint} totals={totals} needs={report.needs} days={report.days} onShow={show}/>
+            <SwitchOnSummary endpoint={endpoint} totals={totals} needs={report.needs} handling={report.happytohelp} days={report.days} onShow={show}/>
             {(totals.looked_at > 0 || view !== 'looked') && <section aria-labelledby="switch-on-messages">
                 <div className="switch-on-heading"><h2 id="switch-on-messages">{view === 'looked' && totals.well + totals.different + totals.wrong > 0 ? 'Message by message, worst first' : 'Message by message'}</h2>
                     <label>Show<select className="form-select" value={view} onChange={event => show(event.target.value)}>{views.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>

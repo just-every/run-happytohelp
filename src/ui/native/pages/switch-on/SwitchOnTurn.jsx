@@ -27,7 +27,22 @@ export default function SwitchOnTurn({projectId, turn, onMark}) {
             </section>
             <section><h3>What happened</h3><Actual actual={actual}/><Mark turn={turn} onMark={onMark}/></section>
         </div>
+        {turn.happytohelp && <Itself projectId={projectId} handling={turn.happytohelp}/>}
     </article>;
+}
+
+/** What the service does without anybody writing a word: where the message goes, who hears of it and what the customer gets. */
+function Itself({projectId, handling}) {
+    const {says, with: other, notes, told, mail} = handling;
+    const at = value => value ? `${when(value)}. ` : 'When your team solves it. ';
+    return <section className="switch-on-itself"><h3>What HappyToHelp itself would have done</h3>
+        <p><strong>{says}</strong>{other && <> <Link to={`/projects/${projectId}/conversations/${other.conversation_id}`}>See that conversation</Link></>}</p>
+        {notes.map(note => <p key={note}>{note}</p>)}
+        <dl>
+            <div><dt>Who is told</dt><dd>{told.length ? told.map(item => <p key={item.why + item.at}>{at(item.at)}{item.says}</p>) : <p>Nobody.</p>}</dd></div>
+            <div><dt>What the customer gets by mail</dt><dd>{mail.length ? mail.map((item, index) => <p key={index}>{at(item.at)}{item.says}</p>) : <p>Nothing.</p>}</dd></div>
+        </dl>
+    </section>;
 }
 
 function Actual({actual}) {

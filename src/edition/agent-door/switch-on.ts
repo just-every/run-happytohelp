@@ -2,6 +2,7 @@ import type {Actor,Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
 import type {SqlGuard} from '../../platform/integration-authority'
 import {ToolRefusal,type JsonSchema,type JsonSchemaObject,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {withHandling} from '../../modules/switch-on/handling/index'
 import {pageSize,readPair,readSwitchOn,readTurnAsItStood} from '../../modules/switch-on/read'
 import {views,type View} from '../../modules/switch-on/turns-sql'
 import {recordOutside,recordProposal,recordVerdict,type Outside,type Proposal,type Verdict} from '../../modules/switch-on/write'
@@ -43,9 +44,10 @@ function readTool(env:Env):ToolDefinition{
   const queue=args.view==='not_looked'||args.view==='left_out'
   const report=await readSwitchOn(env,actor.projectId,actor.id,args as {days?:number;view?:View;page?:number},now,queue?queueSize:pageSize)
   const page_url=`${env.APP_ORIGIN}/projects/${actor.projectId}/switch-on?days=${report.days}`
-  // A later message can give away how an earlier one was answered, so the queue carries no words at all.
-  const people=seesPeople(ctx)?await requestersOf(env,report.turns.map(turn=>turn.conversation_id)):null
-  return readable(env,ctx,redacted({...report,page_url,turns:report.turns.map(turn=>{
+  // A later message can give away how an earlier one was answered, so the queue carries no words at all. What HappyToHelp
+  // itself does with a message gives it away too.
+  const people=seesPeople(ctx)?await requestersOf(env,report.turns.map(turn=>turn.conversation_id)):null,shown=queue?report:await withHandling(env,actor.projectId,actor.id,report,now)
+  return readable(env,ctx,redacted({...shown,page_url,turns:shown.turns.map(turn=>{
    const {message_id,conversation_id,created_at,left_out}=turn
    return {...queue?{message_id,conversation_id,created_at,...left_out!==null&&{left_out}}:turn,...people&&{requester:people.get(conversation_id)??null}}
   })}))
@@ -57,7 +59,8 @@ function readTool(env:Env):ToolDefinition{
    +'Then pass one message_id alone: it returns that conversation only up to that message, without the answer that followed, and in known what your company knew by then. Nothing in it is later than the message, so your proposal is your own. Read the other views once you have finished recording: they show the real answers.',
   inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
   outputSchema:object({days:{type:'integer'},view:{type:'string'},totals:{type:'object'},needs:{type:'array',items:{type:'object'}},turns:{type:'array',items:{type:'object'},
-   description:'before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed.'},next_page:{type:['integer','null']},page_url:{type:'string',description:'The page itself, for the owner.'},
+   description:'before is the last thing your team had written in that conversation by then. actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed. happytohelp is what HappyToHelp itself would have done with an imported message, by its live rules and today’s settings: lands (new, joined, held, refused, duplicate or cannot_tell) with a sentence in says, with (the first message of the ticket it goes into, or the other copy), notes, told (who in the team hears of it and when) and mail (what the customer gets: received, answer, solved or reminder; at is null when the import does not say when). It is null for a message HappyToHelp took in itself.'},
+   happytohelp:{type:'object',description:'What HappyToHelp itself would have done with the imported messages of the whole period: totals, and limits, which name what nobody can tell from an import.'},next_page:{type:['integer','null']},page_url:{type:'string',description:'The page itself, for the owner.'},
    turn:{type:'object',description:'One conversation as it stood when the customer wrote, up to its last 50 messages. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over.'}},[]),
   classes:['standard','sensitive'],
   async classify(args,ctx){const classes=readClasses(await read(args,ctx));decided.set(args,new Set(classes.map(item=>item.class)));return classes},

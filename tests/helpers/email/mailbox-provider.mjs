@@ -16,7 +16,7 @@ export async function mailboxProviderJourney(){
  const addresses={gmail:'gmail.support@example.test',microsoft:'m365.support@example.test'}
  const app=await startApp({captureQueue:true,bindings:{APP_ORIGIN:'https://app.example',INBOUND_EMAIL_TOKEN:'gateway-fixture',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'installation-fixture',EMAIL_FROM:'support@example.test',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),GOOGLE_MAIL_CLIENT_ID:'google-client-fixture',GOOGLE_MAIL_CLIENT_SECRET:'google-secret-fixture',MICROSOFT_MAIL_CLIENT_ID:'microsoft-client-fixture',MICROSOFT_MAIL_CLIENT_SECRET:'microsoft-secret-fixture'},outbound:async request=>{
   const url=new URL(request.url),provider=url.hostname.includes('google')?'gmail':'microsoft',base='https://gmail.googleapis.com/gmail/v1/users/me'
-  if(url.hostname==='api.resend.com'){const body=await request.json();if(/^Not (delivered|added):/.test(body.subject)){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/^Request \S+ received$/.test(body.subject))receipts.push(body);if(/has stopped bringing mail/.test(body.subject))stops.push(body);return Response.json({id:crypto.randomUUID()})}
+  if(url.hostname==='api.resend.com'){const body=await request.json();if(/^Not (delivered|added):/.test(body.subject)){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/has stopped bringing mail/.test(body.subject))stops.push(body);return Response.json({id:crypto.randomUUID()})}
   if(url.pathname.endsWith('/token')){const body=new URLSearchParams(await request.text());authorization.push(body);assert.ok(body.get('code_verifier')||body.get('grant_type')==='refresh_token');const account=accounts.get(body.get('code'));return Response.json({access_token:account?.code||provider+'-access-fixture',refresh_token:provider+'-refresh-fixture',expires_in:3600,token_type:'Bearer',scope:provider==='gmail'?'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.settings.basic':'Mail.Read Mail.Send User.Read'})}
   const account=accounts.get(request.headers.get('authorization')?.replace(/^Bearer /,''))
   if(account){
@@ -34,7 +34,7 @@ export async function mailboxProviderJourney(){
   if(url.href===base+'/profile')return Response.json({emailAddress:addresses.gmail,messagesTotal:41,threadsTotal:22,historyId:'451'})
   if(url.pathname.endsWith('/settings/sendAs'))return Response.json({sendAs:[{sendAsEmail:addresses.gmail,displayName:'Parcel Support',isPrimary:true,isDefault:true,verificationStatus:'accepted'},{sendAsEmail:'returns@example.test',displayName:'Returns',verificationStatus:'accepted'}]})
   if(url.pathname==='/v1.0/me')return Response.json({id:'directory-user',mail:addresses.microsoft,userPrincipalName:addresses.microsoft,proxyAddresses:['SMTP:'+addresses.microsoft,'smtp:billing@example.test']})
-  if(url.pathname.endsWith('/messages/send')){sent.push({provider,raw:Buffer.from((await request.json()).raw,'base64url').toString()});return Response.json({id:'sent-message-gmail',threadId:'thread-gmail',labelIds:['SENT']})}
+  if(url.pathname.endsWith('/messages/send')){const raw=Buffer.from((await request.json()).raw,'base64url').toString();(/^Request \S+ received$/.test(Buffer.from(raw.match(/^Subject: =\?UTF-8\?B\?(.*)\?=/m)[1],'base64').toString())?receipts:sent).push({provider,raw});return Response.json({id:'sent-message-gmail',threadId:'thread-gmail',labelIds:['SENT']})}
   if(url.pathname.endsWith('/sendMail')){sent.push({provider,raw:Buffer.from(await request.text(),'base64').toString()});return new Response(null,{status:202})}
   if(failures[provider])return new Response(null,{status:401})
   if(url.pathname.endsWith('/sentitems/messages/delta'))return Response.json({value:[],'@odata.deltaLink':'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages/delta?$deltatoken=none'})
@@ -140,7 +140,7 @@ export async function mailboxProviderJourney(){
   }
   assert.ok(authorization.length>0)
   await app.drainJobs();await app.scheduled();await app.drainJobs()
-  assert.deepEqual(receipts.flatMap(body=>body.to),['second.customer@example.com'],'mail that was in the Inbox before live mail is not acknowledged')
-  assert.match(String([receipts[0].reply_to].flat()[0]),new RegExp('^'+addresses.gmail.replace('@','\\+r\\.\\w+@')+'$'),'an answer to an automatic message comes back to the mailbox the customer wrote to')
+  assert.deepEqual(receipts.map(({raw})=>raw.match(/^To: <(.*)>$/m)[1]),['second.customer@example.com'],'mail that was in the Inbox before live mail is not acknowledged')
+  assert.match(receipts[0].raw.match(/^Reply-To: <(.*)>$/m)[1],new RegExp('^'+addresses.gmail.replace('@','\\+r\\.\\w+@')+'$'),'an answer to an automatic message comes back to the mailbox the customer wrote to')
  }finally{await app.close()}
 }

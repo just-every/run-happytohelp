@@ -24,6 +24,31 @@ export async function teammateMailJourney(){
  }finally{await app.close()}
 }
 
+/** "Request received" and "solved" come from the mailbox the customer wrote to, and so does nothing else. */
+export async function mailboxNoticesJourney(only){
+ for(const provider of typeof only==='string'?[only]:['gmail','microsoft','imap']){
+  const desk=await officeDesk(provider,'notices-'+provider),{app,office,mailed,workspace,token}=desk,to=raw=>raw.match(/^To: <(.*)>$/m)[1],from=raw=>raw.match(/^From: .*<(.*)>$/m)[1]
+  try{
+   await desk.connect();await desk.read()
+   office.put({id:'wim-1',from:'Wim <wim@dune.example>',subject:'The roof',text:'The roof leaks.'})
+   await desk.read();await desk.settle()
+   assert.deepEqual(office.sent.map(raw=>[from(raw),to(raw)]),[['office@gable.example','wim@dune.example']],provider+' the receipt comes from the mailbox')
+   const [ticket]=await desk.tickets('wim@dune.example')
+   await app.ok(`/api/dashboard/projects/${workspace.projectId}/conversations/${ticket.id}`,{token,body:{resolved:true},method:'PUT'});await desk.settle()
+   assert.equal(office.sent.length,2,provider+' so does the word that it is solved')
+   assert.deepEqual(mailed.filter(mail=>mail.to.includes('wim@dune.example')),[],'no second sender writes to the customer')
+   // What HappyToHelp sent lies in the sent mail, and is not taken for an answer.
+   await desk.read();assert.deepEqual(await desk.told(ticket.id),[['customer','The roof leaks.']])
+   // Without the mailbox the workspace's sender is the one that is left.
+   await app.ok(`${desk.boxes}/${desk.box.id}`,{token,method:'DELETE'})
+   const contact=await app.first('SELECT contact_id FROM conversations WHERE id=?',ticket.id)
+   await app.db.prepare("INSERT INTO conversations(id,project_id,contact_id,mailbox_id,created_at,updated_at) VALUES('later',?,?,?,?,?)").bind(workspace.projectId,contact.contact_id,desk.box.id,Date.now(),Date.now()).run()
+   await app.ok(`/api/dashboard/projects/${workspace.projectId}/conversations/later`,{token,body:{resolved:true},method:'PUT'});await desk.settle()
+   assert.equal(office.sent.length,2);assert.equal(mailed.filter(mail=>mail.to.includes('wim@dune.example')).length,1,provider+' a disconnected mailbox sends nothing')
+  }finally{await app.close()}
+ }
+}
+
 /** Mail that reaches the Inbox only after it arrived: a filter archived it, or somebody moves it back. */
 export async function movedMailJourney(only){
  for(const provider of typeof only==='string'?[only]:['gmail','microsoft','imap']){
@@ -38,7 +63,7 @@ export async function movedMailJourney(only){
     const [ticket,...more]=await desk.tickets(email);assert.ok(ticket,`${provider} ${email}: mail put into the Inbox arrives`);assert.deepEqual([await desk.told(ticket.id),more],[[['customer',words]],[]])
    }
    await desk.settle()
-   assert.deepEqual([...desk.mailed.flatMap(mail=>mail.to),...office.sent.map(raw=>raw.match(/^To: (.*)$/m)[1])].filter(to=>/lake/.test(to)),['una@lake.example'],provider+' only the new mail is acknowledged')
+   assert.deepEqual([...desk.mailed.flatMap(mail=>mail.to),...office.sent.map(raw=>raw.match(/^To: <(.*)>$/m)[1])].filter(to=>/lake/.test(to)),['una@lake.example'],provider+' only the new mail is acknowledged')
    // Out and in again is still one message.
    office.move('una-1','ARCHIVE');await desk.read();office.move('una-1','INBOX');await desk.read()
    const again=await desk.tickets('una@lake.example');assert.equal(again.length,1);assert.equal((await desk.told(again[0].id)).length,1)

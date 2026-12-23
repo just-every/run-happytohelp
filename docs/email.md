@@ -391,7 +391,7 @@ A reply carries `In-Reply-To` and `References` naming the newest mail of the con
 
 Connecting a mailbox does not configure installation sign-in and invitation mail. Keep the installation's sending provider configured as described at the start of this guide. A provider account, permission to use the mailbox and a deployed configuration are prerequisites, not supplied by a local trial.
 
-An answer to an automatic message, such as “Request received”, comes back to the mailbox the customer wrote to.
+An answer to an automatic message, such as “Request received”, comes back to the mailbox the customer wrote to. “Request received” and “solved” also leave from that mailbox when it is a connected Gmail, Microsoft 365 or IMAP mailbox, with its signature. Workflow and survey mail keeps the workspace's sender.
 
 A teammate can also answer from their own mailbox and copy the support address. The answer joins the ticket. HappyToHelp does not mail it to anyone the teammate's own mail names in To or Cc; other people on the ticket get it from HappyToHelp once. An answer that the first sync of a connected mailbox finds is old and is mailed to nobody. When a teammate writes to a client and the mail belongs to no ticket yet, the first person outside your company in To, then Cc, is the customer, and each such mail opens its own ticket.
 

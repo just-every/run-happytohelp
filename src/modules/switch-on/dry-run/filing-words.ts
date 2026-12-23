@@ -4,8 +4,9 @@ export const lands:Record<Lands,string>={
  new:'HappyToHelp opens a ticket for it',joined:'HappyToHelp puts it in a ticket that is already there',held:'HappyToHelp sets it aside for review and opens no ticket',
  refused:'HappyToHelp refuses it',duplicate:'HappyToHelp takes it as a second copy and opens nothing',cannot_tell:'Nobody can tell where it would go',
 }
-export type Note='no_words_left'|'below_quote'|'spam'|'not_on_ticket'|'same_message_id'|'same_words'|'not_connected'|'no_address'|'open_chat'|'follow_up'|'other_matter'|'solved_early'|'machine'|'looks_like_machine'|'no_more_mail'
+export type Note='no_words'|'no_words_left'|'below_quote'|'spam'|'not_on_ticket'|'same_message_id'|'same_words'|'not_connected'|'no_address'|'open_chat'|'follow_up'|'other_matter'|'solved_early'|'machine'|'looks_like_machine'|'no_more_mail'
 export const notes:Record<Note,string>={
+ no_words:'It has no text and no file, and HappyToHelp does not take a mail for its subject alone. No person sees it and nobody is told.',
  no_words_left:'Nothing is left of it once the quoted mail is cut away, because the customer wrote only below the quote. No person sees it and nobody is told.',
  below_quote:'What the customer wrote below the quoted mail is not shown in the ticket.',
  spam:'The mail server had marked it as spam. Nobody is told; it is seen only by someone who looks through the mail set aside.',

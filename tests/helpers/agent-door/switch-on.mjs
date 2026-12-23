@@ -104,13 +104,13 @@ export async function switchOnJourney(){
    {...old,id:'c-5',conversation:'9005',title:'Money back',channel:'chat',reply:'You get it back today.',ask_owner:'It gives a refund.',better:'same'}]})
   assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better]).sort()],['replay',5,[['Is the synthetic lamp in stock?','old'],['Money back','same'],['Please ring me','unknown'],['Left alone','same'],[turn(answered).subject||'Where is my parcel?','same']].sort()],JSON.stringify(run))
   assert.deepEqual([run.examples[0].better,run.examples.find(item=>item.better==='unknown').old],['old','Done without writing: Rang the customer.'])
-  assert.match(run.headline,/worse in 1, nobody can tell in 1/)
+  assert.match(run.headline,/worse in 1, .* In 1 more nobody can tell\./)
   // The minute a reply took to write is never set against a customer's wait.
   assert.deepEqual(run.measures.filter(item=>/wait for the answer/.test(item.label)).map(item=>[item.new,item.better]),[[null,null]],JSON.stringify(run.measures))
   assert.ok(run.not_compared.some(line=>/How long customers would have waited here cannot be shown.*1 min to write/.test(line)),JSON.stringify(run.not_compared))
   // What is handed to a person is no answer, and the owner's permission today decides the rest.
   assert.deepEqual(run.measures.filter(item=>/yes|person|nobody asked/i.test(item.label)).map(item=>item.new),[3,1,1],JSON.stringify(run.measures))
-  assert.match(run.headline,/^Of \d+ customer messages, 5 could be compared fairly: HappyToHelp was worse in 1.*answered 3 itself.* and handed 1 to a person\.$/)
+  assert.match(run.headline,/^Of \d+ customer messages, 4 could be compared fairly: HappyToHelp was worse in 1.*answered 3 itself.* and handed 1 to a person\.$/)
   const {h2h_agent_operations:operations,...untouched}=await stored(),{h2h_agent_operations:earlier,...same}=kept
   assert.deepEqual(untouched,same,'a dry run changes no ticket, customer, draft, queue, notification, outbox or report row')
   assert.equal(operations.length,earlier.length+1)
@@ -124,10 +124,11 @@ export async function switchOnJourney(){
   // What HappyToHelp itself does with a message counts, whatever the manager wrote: mail it shows to nobody is an answer lost.
   const mail=(id,minutes,more)=>({...old,id,conversation:id,at:new Date(Date.now()-minutes*60000).toISOString(),title:'Synthetic '+id,customer:'A synthetic question about '+id+'?',from:'asker@example.test',headers:[],old:{text:'Yes.'},better:'same',...more})
   const filed=await record(dryRun,{...period,events:[mail('m-1',50,{old:{text:'Yes.',at:new Date(Date.now()-20*60000).toISOString()},states:[{status:'solved',at:new Date(Date.now()-20*60000).toISOString()}]}),mail('m-2',40),
-   mail('m-3',30,{conversation:'m-1',customer:'On Monday, Synthetic Help <help@example.test> wrote:\n> Which colour?\n\nBlue, please.'}),mail('m-4',15,{from:'other@example.test',headers:[{name:'X-Spam-Flag',value:'YES'}]})]})
-  assert.deepEqual(filed.messages?.map(item=>[item.id,item.lands,item.with??null,item.mail.map(({kind})=>kind)]),[['m-1','new',null,['received']],['m-2','joined','m-1',['solved']],['m-3','refused',null,[]],['m-4','held',null,[]]],JSON.stringify(filed))
-  assert.match(filed.headline,/worse in 2.* 2 that your old service answered, HappyToHelp would have shown to nobody\.$/)
-  assert.deepEqual((await native(`${base}/runs/${new URL(filed.url).searchParams.get('run')}`)).cases.filter(item=>item.filing).map(item=>[item.key,item.better,item.leaves]),[['m-4','old','unseen'],['m-3','old','unseen'],['m-2','same','waits'],['m-1','same','waits']])
+   mail('m-3',30,{conversation:'m-1',customer:'On Monday, Synthetic Help <help@example.test> wrote:\n> Which colour?\n\nBlue, please.'}),mail('m-4',15,{from:'other@example.test',headers:[{name:'X-Spam-Flag',value:'YES'}]}),
+   mail('m-5',10,{from:'third@example.test',title:'Please ring me',customer:'',old:{did:'Rang them.'}})]})
+  assert.deepEqual(filed.messages?.map(item=>[item.id,item.lands,item.with??null,item.mail.map(({kind})=>kind)]),[['m-1','new',null,['received']],['m-2','joined','m-1',['solved']],['m-3','refused',null,[]],['m-4','held',null,[]],['m-5','refused',null,[]]],JSON.stringify(filed))
+  assert.match(filed.headline,/worse in 3.* 3 that your old service answered, HappyToHelp would have shown to nobody\.$/)
+  assert.deepEqual((await native(`${base}/runs/${new URL(filed.url).searchParams.get('run')}`)).cases.filter(item=>item.filing).map(item=>[item.key,item.better,item.leaves]),[['m-5','old','unseen'],['m-4','old','unseen'],['m-3','old','unseen'],['m-2','same','waits'],['m-1','same','waits']])
 
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)

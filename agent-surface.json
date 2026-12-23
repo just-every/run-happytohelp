@@ -5782,8 +5782,7 @@
                 "customer": {
                   "type": "string",
                   "maxLength": 10000,
-                  "minLength": 1,
-                  "description": "What the customer wrote, whole and as it came, with any quoted mail in it."
+                  "description": "What the customer wrote, whole and as it came, with any quoted mail in it. Leave it empty for a mail that had only a subject or a file."
                 },
                 "old": {
                   "type": [
@@ -5910,7 +5909,7 @@
                     ],
                     "additionalProperties": false
                   },
-                  "description": "The mail’s own headers, when the old service kept them, such as Auto-Submitted, Precedence, List-Id, X-Spam-Flag and X-Spam-Score. They decide what is set aside as spam or taken for mail from a program. Never make one up."
+                  "description": "The mail’s own headers, when the old service kept them, such as Auto-Submitted, Precedence, List-Id, X-Spam-Flag and X-Spam-Score. They decide what is set aside as spam or taken for mail from a program. An empty list says that the old service kept them and there was none of these. Never make one up."
                 },
                 "has_file": {
                   "type": "boolean",
@@ -6008,14 +6007,14 @@
           },
           "cases": {
             "type": "integer",
-            "description": "How many messages were a fair comparison. The measures count these."
+            "description": "How many messages were judged, also those where nobody can tell. The measures count these unless they say otherwise."
           },
           "headline": {
             "type": "string"
           },
           "measures": {
             "type": "array",
-            "maxItems": 12,
+            "maxItems": 14,
             "items": {
               "type": "object",
               "properties": {
@@ -6120,7 +6119,7 @@
                     "duplicate",
                     "cannot_tell"
                   ],
-                  "description": "joined: the ticket that the message in with opened. held: set aside for review, nobody is told. refused: not kept."
+                  "description": "joined: the ticket that the message in with opened. held: set aside for review, nobody is told. refused: not kept. cannot_tell: why says what it hangs on, and mail is what leaves when it opens a ticket."
                 },
                 "with": {
                   "type": "string"

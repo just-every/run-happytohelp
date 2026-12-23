@@ -26,7 +26,7 @@ export default function DryRunCase({projectId, item}) {
             {item.changed && <p>Your manager changed its answer after this comparison was made. The new one is shown.</p>}
         </div>
         <div className="switch-on-sides">
-            <section><h3>The customer wrote</h3><Words text={item.customer}/></section>
+            <section><h3>The customer wrote</h3><Words text={item.customer.trim() || 'No text.'}/></section>
             <section><h3>What really happened</h3>
                 {old.state === 'answered' ? <>{item.old_seconds !== null && <p className="switch-on-state">{old.text ? 'Answered' : 'Done'} after {duration(item.old_seconds)}</p>}
                     {old.did && <p>{old.did}</p>}

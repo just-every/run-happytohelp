@@ -33,7 +33,7 @@ export interface Case {key:string;conversation_id:string|null;at:number;title:st
  filing:Filing|null
  /** The old service had it answered and HappyToHelp would have shown it to nobody, whatever was judged of the words. */
  unseen:boolean
- has_headers:boolean;has_states:boolean
+ has_headers:boolean;has_states:boolean;has_copies:boolean
  better:Better|null;note:string;seconds:number|null;reason:Reason|null}
 
 export const mostRecorded=500
@@ -58,7 +58,7 @@ function replayed(turn:Turn,verdict:Judgement={}):Case{
  const old:Case['old']=outside??(reply&&!ours?{state:'answered',text:reply.text,did:'',at:reply.at}:{state:ours?'unknown':actual.state==='not_answered'?'not_answered':'unknown',text:null,did:'',at:null})
  return {key:turn.message_id,conversation_id:turn.conversation_id,at:turn.created_at,title:turn.subject,customer:turn.customer??'',channel:turn.channel,
   would:manager!.would,reply:ours?reply.text??'':manager!.reply,action:manager!.action,needs:manager!.needs,recorded_at:manager!.recorded_at,ask_owner:'',
-  old,ran_at:ours?reply.at:null,filing:null,unseen:false,has_headers:false,has_states:false,...judged(verdict),reason:ours&&!outside?'own_answer':fairness(old,verdict.better)}
+  old,ran_at:ours?reply.at:null,filing:null,unseen:false,has_headers:false,has_states:false,has_copies:false,...judged(verdict),reason:ours&&!outside?'own_answer':fairness(old,verdict.better)}
 }
 
 /** The replay's recorded messages in the period, as the replay itself picks and reads them. */
@@ -91,6 +91,6 @@ export async function givenCases(env:Env,projectId:string,{startAt,endAt}:Period
   const filing=filings.get(event.id)??null,unseen=old.state==='answered'&&(filing?.lands==='held'||filing?.lands==='refused'),better=unseen?'old' as const:event.better
   const reason=event.at<startAt||event.at>=endAt?'outside_period':here.has(event.conversation)?'already_here':again||superseded&&!unseen?'repeated':fairness(old,better)
   return {key:again?`${event.id}~${index}`:event.id,conversation_id:null,at:event.at,title:event.title?.trim()??'',customer:event.customer,channel:givenChannels[event.channel??'email'],
-   would:event.would,reply:event.reply?.trim()??'',action:event.action?.trim()??'',needs:event.needs?.trim()??'',recorded_at:null,ask_owner:event.ask_owner?.trim()??'',old,ran_at:null,filing,unseen,has_headers:!!event.headers?.length,has_states:!!event.states?.length,...judged({...event,better}),reason}
+   would:event.would,reply:event.reply?.trim()??'',action:event.action?.trim()??'',needs:event.needs?.trim()??'',recorded_at:null,ask_owner:event.ask_owner?.trim()??'',old,ran_at:null,filing,unseen,has_headers:!!event.headers,has_states:!!event.states?.length,has_copies:!!event.cc?.length,...judged({...event,better}),reason}
  })
 }

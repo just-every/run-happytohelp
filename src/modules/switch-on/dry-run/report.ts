@@ -49,10 +49,11 @@ function filed(cases:readonly Case[],{undecided,routed}:Settings):{unseen:number
  const events=[...new Map(cases.flatMap(item=>item.filing&&!['already_here','outside_period'].includes(item.reason??'')?[[item.filing.id,item] as const]:[])).values()]
  if(!events.length)return {unseen:0,measures:[],open:[]}
  const all=events.map(item=>item.filing!),mails=(kind:AutomaticMail)=>all.flatMap(filing=>filing.mail).filter(mail=>mail.kind===kind).length
- const unseen=events.filter(item=>item.unseen).length,unsure=all.filter(filing=>filing.lands==='cannot_tell').length,aside=all.filter(filing=>filing.lands==='held'||filing.lands==='refused').length
+ const unseen=events.filter(item=>item.unseen).length,unsure=all.filter(filing=>filing.lands==='cannot_tell').length,part=all.filter(filing=>filing.notes.includes('below_quote')).length,copied=events.filter(item=>item.has_copies).length,aside=all.filter(filing=>filing.lands==='held'||filing.lands==='refused').length
  const warned=events.filter(({old,filing})=>filing!.warned_at&&(old.at===null||filing!.warned_at<old.at)).length,bare=events.filter(item=>item.channel==='email'&&!item.has_headers).length,unset=events.filter(item=>item.old.state==='answered'&&!item.has_states&&!item.unseen).length
  return {unseen,measures:[
   {label:`Of all ${plural(events.length,'message')}: shown to nobody, set aside or refused`,old:null,new:aside,better:null},
+  ...(part?[{label:'Messages your team is shown only in part, because the rest stands below the quoted mail',old:null,new:part,better:null}]:[]),
   {label:'Automatic mails to customers',old:null,new:`${plural(mails('received'),'receipt')}, ${plural(mails('solved'),'solved notice')}, ${plural(mails('reminder'),'reminder')}`,better:null},
   ...(warned?[{label:'Messages your team would have been warned about before they were answered',old:null,new:warned,better:null}]:[]),
  ],open:[
@@ -60,6 +61,7 @@ function filed(cases:readonly Case[],{undecided,routed}:Settings):{unseen:number
   bare?`${bare} of ${plural(events.filter(item=>item.channel==='email').length,'email')} came without mail headers, so nobody can tell whether HappyToHelp would have set them aside as spam or taken them for mail from a program.`:'',
   unset?`For ${plural(unset,'answered message')} nobody said what the ticket was set to afterwards, so the solved notice, the reminders and later messages to those tickets may differ.`:'',
   warned?'Whether a warning would have brought an answer sooner, nobody can tell.':'',
+  copied?'People in copy get the answers and the solved notice too, and the customer gets a copy of what they write. The automatic mails counted here are the customer’s own.':'',
   routed?'New tickets are given to your people by rule. When nobody is free, HappyToHelp mails the team at once. Who was free on those days nobody can tell, so those mails are not counted.':'',
   undecided?`${plural(undecided,'published rule')} of yours can also mail customers under conditions these messages do not show. Those mails are not counted.`:'',
   mails('received')+mails('solved')+mails('reminder')?'The automatic mails say the same words to every customer, in the language you wrote them in.':'',
@@ -112,7 +114,7 @@ export function report(cases:readonly Case[],notRecorded:number,about:{from:stri
  ].filter(Boolean)
  const headline=!messages?'There were no customer messages in this period, so there is nothing to compare.'
   :!fair.length?`None of the ${plural(messages,'customer message')} could be compared fairly.`
-  :`Of ${plural(messages,'customer message')}, ${fair.length} could be compared fairly: HappyToHelp was worse in ${older}${open?`, nobody can tell in ${open}`:''}, as good in ${same} and better in ${newer}. Your manager would have answered ${goes.length+later+waits} itself${later?', once you had said yes to a first reply':waits?`, ${waits} of them only after your yes`:''}, and handed ${handed} to a person.${own.unseen?` ${own.unseen} that your old service answered, HappyToHelp would have shown to nobody.`:''}`
+  :`Of ${plural(messages,'customer message')}, ${fair.length-open} could be compared fairly: HappyToHelp was worse in ${older}, as good in ${same} and better in ${newer}.${open?` In ${open} more nobody can tell.`:''} Your manager would have answered ${goes.length+later+waits} itself${later?', once you had said yes to a first reply':waits?`, ${waits} of them only after your yes`:''}, and handed ${handed} to a person.${own.unseen?` ${own.unseen} that your old service answered, HappyToHelp would have shown to nobody.`:''}`
  return {basis:sideBySide?'side_by_side':'replay',period:{from:about.from,to:about.to},timezone:about.timezone,ran_at:new Date(about.now).toISOString(),
   cases:fair.length,looked_through:messages,headline,measures,not_compared,live}
 }

@@ -51,7 +51,7 @@ export default function DryRunPage({projectId, runId}) {
                 <p className="switch-on-note">{run.report.basis === 'side_by_side' ? 'Both services really answered these messages.' : 'A comparison with the past. Nothing on this page was sent.'} Made {new Date(run.report.ran_at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}. Days are in {run.report.timezone}.</p>
             </section>
             {run.report.measures.length > 0 && <div className="switch-on-panel dry-run-measures"><table>
-                <thead><tr><th scope="col">Of {run.report.cases} fair comparisons</th><th scope="col">{side.old}</th><th scope="col">{side.new}</th></tr></thead>
+                <thead><tr><th scope="col">Of {run.report.cases} judged messages</th><th scope="col">{side.old}</th><th scope="col">{side.new}</th></tr></thead>
                 <tbody>{run.report.measures.map(measure => <tr key={measure.label}><th scope="row">{measure.label}</th>
                     {['old', 'new'].map(key => <td key={key} className={measure.better === key ? 'is-better' : undefined}>{measure[key] ?? <span aria-label="Does not apply">–</span>}{measure.better === key && <span className="visually-hidden"> (better)</span>}</td>)}</tr>)}</tbody>
             </table></div>}

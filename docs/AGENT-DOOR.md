@@ -1064,11 +1064,13 @@ answer under `messages`, one entry for each event. Nothing is opened for it. It
 can only be as right as what you give, so give for every message customers sent,
 also a thank-you, an automatic reply and what the old service filed as spam:
 
-- `customer`: the whole text as it came, with the quoted mail in it.
+- `customer`: the whole text as it came, with the quoted mail in it. Empty for
+  a mail that had only a subject or a file.
 - `from` and `cc`: the addresses. New mail joins an open ticket of its sender,
   and a reply from an address that is not in the ticket is set aside.
 - `headers`, `message_id` and `has_file`, when the old service kept them.
-  Headers decide what is spam and what a program wrote.
+  Headers decide what is spam and what a program wrote. Give an empty list when
+  the old service kept them and none of these was there.
 - `follows`: the closed ticket this message continues, by its old id.
 - `states`: what the people set the ticket to after this message and before the
   next, such as `solved` or `pending`. It decides the solved notice, reminders
@@ -1103,9 +1105,9 @@ better, then what nobody can tell, and only then the rest.
 One run takes at most 366 days, 500 recorded messages and 500 events.
 
 The answer has `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`,
-`examples`, `messages`, `not_compared` and `url`. `cases` counts only fair
-comparisons, and `not_compared` says why the others are left out. Examples
-where the old service did better come first. The reply permission in force when
+`examples`, `messages`, `not_compared` and `url`. `cases` counts the
+judged messages, also those where nobody can tell, and `not_compared` says why
+the others are left out. Examples where the old service did better come first. The reply permission in force when
 you call decides which replies would have gone out by themselves. A message you
 `hold` is handed to a person and never counts as answered, also with a line to
 the customer. The `seconds` a reply took to write are told as that, never as a

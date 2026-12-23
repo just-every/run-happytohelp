@@ -31,7 +31,7 @@ export function fileEvents(events:readonly GivenEvent[],rules:FilingRules,until:
   if(channel==='email'){
    const evidence=emailEvidence({envelopeFrom:from??'unknown@invalid.example',headerFrom:from,subject:event.title,headers:(event.headers??[]).map(({name,value})=>({key:name,value}))})
    words=visibleEmailReply(event.customer)
-   if(!words&&!event.has_file)return stop('refused','no_words_left')
+   if(!words&&!event.has_file)return stop('refused',event.customer.trim()?'no_words_left':'no_words')
    const copy=seen.find(item=>event.message_id&&item.event.message_id===event.message_id)
    const twin=copy??seen.find(item=>!(event.message_id&&item.event.message_id)&&from&&item.from===from&&item.event.conversation!==event.conversation&&event.at-item.event.at<=sameMoment&&plain(item.event)===plain(event))
    if(twin){

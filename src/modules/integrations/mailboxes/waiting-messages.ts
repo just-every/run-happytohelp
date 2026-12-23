@@ -28,7 +28,8 @@ export async function mailWaits(env:Env,mailboxId:string){
 export async function stopWaiting(env:Env,mailboxId:string,id:string){
  await env.DB.prepare("DELETE FROM mailbox_message_attempts WHERE mailbox_id=? AND provider_message_id=? AND reason LIKE '{%'").bind(mailboxId,id).run()
 }
-/** What to ask for now, longest due first. A person who presses Sync now does not wait for the pause. */
+/** What to ask for now: what is longest due, in the order it was listed. A person who presses Sync now does not wait
+ * for the pause. */
 export async function dueMessages(env:Env,projectId:string,mailboxId:string,all:boolean):Promise<WaitingMessage[]>{
  const {results}=await env.DB.prepare("SELECT provider_message_id id,reason FROM mailbox_message_attempts WHERE mailbox_id=? AND (reason LIKE '{%' OR attempts>=3 AND reason='message_unprocessable') LIMIT 500").bind(mailboxId).all<{id:string;reason:string}>()
  const waiting:WaitingMessage[]=[]
@@ -36,7 +37,12 @@ export async function dueMessages(env:Env,projectId:string,mailboxId:string,all:
   const message=row.reason.startsWith('{')?JSON.parse(row.reason) as Waiting:await reopenEmptyCopy(env,projectId,mailboxId,row.id)
   if(message)waiting.push({...message,id:row.id})
  }
- return waiting.filter(message=>all||message.next<=Date.now()).sort((a,b)=>a.next-b.next).slice(0,all?20:5)
+ const listed=(a:WaitingMessage,b:WaitingMessage)=>a.since-b.since
+ const due=waiting.filter(message=>all||message.next<=Date.now()).sort((a,b)=>a.next-b.next).slice(0,all?20:5).sort(listed)
+ // An answer from the sent mail finds its ticket only after the question. Ask for older mail that still waits first.
+ const answer=due.findLast(message=>message.place)
+ const older=answer?waiting.filter(message=>!message.place&&message.since<=answer.since&&!due.includes(message)).sort(listed).slice(0,5):[]
+ return [...older,...due].sort(listed)
 }
 const heldReceipt=async(projectId:string,mailboxId:string,id:string)=>{const identity=await hashToken(mailboxId+':'+id);return refusedReceiptId(projectId,identity,identity)}
 /** An earlier version gave up after three failed downloads and kept an empty copy. Ask for the mail itself again, as

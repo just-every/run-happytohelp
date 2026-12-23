@@ -75,6 +75,20 @@ export async function mailboxAnswersJourney(only){
    await desk.read();dana=await one('dana@moss.example')
    assert.deepEqual(dana.told.slice(2),[['customer','Thank you, and the lock?'],['team','The lock needs graphite.']]);assert.equal(office.sent.length,1)
 
+   // The provider lists mail and does not hand it over for a while. Then the question comes first and its answer next.
+   if(provider!=='imap'){
+    const kim=office.put({id:'kim-1',from:'Kim <kim@berg.example>',subject:'Wrong colour',text:'My gate came in green.',at:Date.now()-3000});kim.failure=500
+    await desk.poll();await desk.poll()
+    const answer=office.put({id:'kim-2',from:'Gable <office@gable.example>',to:'Kim <kim@berg.example>',answers:'kim-1',text:'We collect it on Monday.',at:Date.now()-2000,folders:['SENT']});answer.failure=500
+    await desk.poll()
+    office.put({id:'kim-3',from:'Kim <kim@berg.example>',answers:'kim-2',text:'Monday is fine.',at:Date.now()-1000})
+    // Only the answer is due by its own pause.
+    await app.db.prepare("UPDATE mailbox_message_attempts SET reason=json_set(reason,'$.next',CASE provider_message_id WHEN 'kim-2' THEN 0 ELSE ? END) WHERE provider_message_id LIKE 'kim-%'").bind(Date.now()+600000).run()
+    kim.failure=answer.failure=null
+    await desk.settle()
+    assert.deepEqual((await one('kim@berg.example')).told,[['customer','My gate came in green.'],['team','We collect it on Monday.'],['customer','Monday is fine.']],provider+' no answer is lost')
+   }
+
    // Asked, answered and asked again between two looks.
    office.put({id:'eli-1',from:'Eli <eli@park.example>',subject:'Fence',text:'How high may it be?',at:Date.now()-3000})
    office.put({id:'eli-2',from:'Gable <office@gable.example>',to:'Eli <eli@park.example>',answers:'eli-1',text:'Two metres.',at:Date.now()-2000,folders:['SENT']})

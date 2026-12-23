@@ -1,5 +1,5 @@
 import {categoryPublicationPredicates,publicationCategory} from '../category-publication'
-import {publicationPredicates,publicationContact} from '../publication'
+import {peopleGiven,peopleStillHere,publicationPredicates,publicationContact} from '../publication'
 import {undoReferencesClear} from '../undo-references'
 import type {Run} from '../types'
 import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
@@ -56,7 +56,8 @@ export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:s
   return [
    ...(staff.length?[reviewedStaffGrant(destination,grantor,role)]:[]),
    ...categoryPublicationPredicates(destination,effects.filter(effect=>effect.targetKind==='category').map(effect=>publicationCategory(effect.value))),
-   ...publicationPredicates(destination,effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(destination,effect.targetId,effect.value)))
+   ...publicationPredicates(destination,effects.filter(effect=>effect.targetKind==='contact').map(effect=>publicationContact(destination,effect.targetId,effect.value))),
+   ...peopleStillHere(destination,peopleGiven(destination,effects))
   ]
  }
  if(!row.job_id)return []

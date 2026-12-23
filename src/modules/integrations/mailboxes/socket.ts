@@ -91,10 +91,14 @@ export async function openImap(env:Env,credential:ImapCredential,folder?:string,
  try{
   const greeting=await wire.line();if(!greeting.startsWith('* OK'))throw new Error('IMAP greeting rejected')
   await session.command(`LOGIN ${quote(credential.username)} ${quote(credential.password)}`)
-  const selected=await session.command(folder===undefined?'EXAMINE INBOX':`EXAMINE ${quote(folder)}`),combined=selected.lines.join('\n'),validity=combined.match(/\[UIDVALIDITY (\d+)\]/i),next=combined.match(/\[UIDNEXT (\d+)\]/i)
-  if(!validity||!next)throw new Error('IMAP mailbox omitted UID state')
-  return {session,uidValidity:validity[1],uidNext:Number(next[1])}
+  return {session,...await examineFolder(session,folder)}
  }catch(error){await wire.close();throw error}
+}
+/** Opens a folder for reading only and says which messages it can hold. */
+export async function examineFolder(session:ImapSession,folder?:string){
+ const selected=await session.command(folder===undefined?'EXAMINE INBOX':`EXAMINE ${quote(folder)}`),combined=selected.lines.join('\n'),validity=combined.match(/\[UIDVALIDITY (\d+)\]/i),next=combined.match(/\[UIDNEXT (\d+)\]/i)
+ if(!validity||!next)throw new Error('IMAP mailbox omitted UID state')
+ return {uidValidity:validity[1],uidNext:Number(next[1])}
 }
 // A complete 4xx/5xx SMTP reply explicitly refuses the command. A missing,
 // malformed or interrupted response still leaves the delivery outcome unknown.

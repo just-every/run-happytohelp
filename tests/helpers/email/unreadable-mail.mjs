@@ -21,6 +21,7 @@ export async function unreadableMailJourney(){
   if(url.pathname.endsWith('/profile'))return Response.json({emailAddress:'gmail@parcel.example',historyId:String(box.messages.length+1)})
   if(url.pathname==='/v1.0/me')return Response.json({id:'parcel-microsoft',mail:'microsoft@parcel.example',proxyAddresses:['SMTP:microsoft@parcel.example']})
   if(box.down&&/\/(delta|history|messages)$/.test(url.pathname)){box.lists++;return new Response(null,{status:503})}
+  if(url.pathname.endsWith('/sentitems/messages/delta'))return Response.json({value:[],'@odata.deltaLink':'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages/delta?$deltatoken=none'})
   if(url.pathname.endsWith('/messages/delta'))return Response.json({value:box.messages.slice(Number(url.searchParams.get('$deltatoken')||0)).map(message=>({id:message.id})),
    '@odata.deltaLink':`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?$deltatoken=${box.messages.length}`})
   if(url.pathname.endsWith('/history'))return Response.json({history:box.messages.filter((message,index)=>index+2>Number(url.searchParams.get('startHistoryId'))).map((message,index)=>({id:String(index+2),messagesAdded:[{message:{id:message.id,labelIds:['INBOX']}}]})),historyId:String(box.messages.length+1)})

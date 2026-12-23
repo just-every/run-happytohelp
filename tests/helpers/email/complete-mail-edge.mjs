@@ -43,6 +43,7 @@ export async function completeMailEdge(kind,{outbound}={}){
   if(path.endsWith('/settings/sendAs'))return Response.json({sendAs:[{sendAsEmail:address,isPrimary:true,isDefault:true,verificationStatus:'accepted'}]})
   if(path.endsWith('/profile'))return Response.json({emailAddress:address,historyId:String(edge.messages.length+1)})
   if(path==='/v1.0/me')return Response.json({id:'synthetic-user',mail:address,userPrincipalName:address,proxyAddresses:['SMTP:'+address]})
+  if(path.endsWith('/sentitems/messages/delta'))return Response.json({value:[],'@odata.deltaLink':'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages/delta?$deltatoken=none'})
   if(path.endsWith('/messages/delta'))return Response.json({value:edge.messages.slice(Number(url.searchParams.get('$deltatoken')||0)).map(m=>({id:m.id})),
    '@odata.deltaLink':`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?$deltatoken=${edge.messages.length}`})
   if(path.endsWith('/history'))return Response.json({history:edge.messages.flatMap((m,i)=>i+2>Number(url.searchParams.get('startHistoryId'))?[{id:String(i+2),messagesAdded:[{message:{id:m.id,labelIds:['INBOX']}}]}]:[]),historyId:String(edge.messages.length+1)})

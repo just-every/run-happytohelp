@@ -22,7 +22,8 @@ export async function messagesData(env:Env,rows:any[],channels?:ReadonlyMap<stri
    FROM json_each(?) held LEFT JOIN move_in_message_sources s ON s.message_id=held.value->>0 AND s.project_id=held.value->>1
    LEFT JOIN message_authorship a ON a.message_id=held.value->>0 AND a.project_id=held.value->>1 AND a.source_kind='business-agent'
    LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=a.project_id`).bind(JSON.stringify(rows.map(row=>[row.id,row.project_id]))),
-  env.DB.prepare('SELECT u.id,u.name,s.avatar_url FROM json_each(?) held CROSS JOIN users u ON u.id=held.value LEFT JOIN user_settings s ON s.user_id=u.id').bind(actors(row=>row.actor_role!=='contact')),
+  // An office answers under its address when its mail does not say who wrote it (office-answers.ts).
+  env.DB.prepare("SELECT u.id,u.name,s.avatar_url FROM json_each(?1) held CROSS JOIN users u ON u.id=held.value LEFT JOIN user_settings s ON s.user_id=u.id UNION ALL SELECT held.value,b.address,NULL FROM json_each(?1) held CROSS JOIN mailbox_connections b ON b.id=substr(held.value,9) WHERE held.value LIKE 'mailbox:%'").bind(actors(row=>row.actor_role!=='contact')),
   env.DB.prepare("SELECT c.id,c.name,c.email,json_extract(c.metadata_json,'$.is_erased') is_erased FROM json_each(?) held CROSS JOIN contacts c ON c.id=held.value").bind(actors(row=>row.actor_role==='contact')),
   env.DB.prepare(`${transcriptFilesSql} AND f.message_id IN (${selected})`).bind(ids),
   env.DB.prepare(`SELECT m.id message_id,json_extract(e.payload,'$.reader_id') reader_id,json_extract(e.payload,'$.reader_role') reader_role,e.created_at read_at FROM messages m JOIN context_tracked_events e ON e.project_id=m.project_id AND json_valid(e.payload) AND json_extract(e.payload,'$.message_id')=m.id WHERE m.id IN (${selected}) AND e.type='MESSAGE_READ' ORDER BY e.rowid`).bind(ids),

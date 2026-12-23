@@ -38,6 +38,7 @@ export async function mailSocketEdge(edge,request){
  const [,tag,command]=text.match(/^(A\d+) (.*)\r\n$/)||[];assert.ok(tag)
  if(command.startsWith('LOGIN '))return new Response(`${tag} ${edge.permission?'NO permission revoked':'OK authenticated'}\r\n`)
  if(command==='EXAMINE INBOX')return new Response(`* OK [UIDVALIDITY 73] stable\r\n* OK [UIDNEXT ${edge.messages.length+1}] next\r\n${tag} OK examined\r\n`)
+ if(command==='LIST "" "*"')return new Response(`* LIST () "/" INBOX\r\n${tag} OK listed\r\n`)
  const search=command.match(/^UID SEARCH UID (\d+):(\d+)$/)
  if(search)return new Response(`* SEARCH ${edge.messages.map((_,i)=>i+1).filter(uid=>uid>=Number(search[1])&&uid<=Number(search[2])).join(' ')}\r\n${tag} OK searched\r\n`)
  const fetch=command.match(/^UID FETCH (\d+) \(UID BODY\.PEEK\[\]\)$/);assert.ok(fetch,command)

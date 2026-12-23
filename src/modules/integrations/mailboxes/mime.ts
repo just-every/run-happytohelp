@@ -15,6 +15,8 @@ export function buildMime(input:MailboxSendInput,from:string,displayName:string,
  const r=recipients(input),boundary=`h2h_${crypto.randomUUID().replace(/-/g,'')}`,alternative=`alt_${crypto.randomUUID().replace(/-/g,'')}`
  const headers=[`From: ${displayName?encoded(header(displayName))+' ':''}<${address(from)}>`,`To: <${r.to}>`,`Subject: ${encoded(header(input.subject))}`,
   `Message-ID: ${messageId(input,from)}`,`Date: ${new Date().toUTCString()}`,'MIME-Version: 1.0',`Content-Type: multipart/mixed; boundary="${boundary}"`]
+ // A provider may give the message another Message-ID. This still tells it from mail people write in the mailbox itself.
+ headers.push('X-HappyToHelp-Sent: 1')
  if(r.cc.length)headers.push(`Cc: ${r.cc.map(a=>`<${a}>`).join(', ')}`)
  if(includeBcc&&r.bcc.length)headers.push(`Bcc: ${r.bcc.map(a=>`<${a}>`).join(', ')}`)
  if(input.replyTo)headers.push(`Reply-To: <${address(input.replyTo)}>`)

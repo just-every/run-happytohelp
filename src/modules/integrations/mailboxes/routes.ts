@@ -17,7 +17,7 @@ import {syncMailbox} from './sync'
 import type {MailboxIncoming,MailboxRow,ImapCredential} from './types'
 
 /** The host supplies actual MIME admission. Missing wiring is visibly unavailable. */
-export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>Promise<void>){
+export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>Promise<boolean>){
  const app=new Hono<AppEnv>()
  app.route('/',mailboxOAuthRoutes)
  app.route('/',mailboxHistoryRoutes)

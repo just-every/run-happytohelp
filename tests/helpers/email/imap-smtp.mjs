@@ -37,6 +37,7 @@ export async function imapSmtpJourney(){
   if(command.startsWith('LOGIN ')&&changed)return new Response(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`)
   if(command.startsWith('LOGIN ')){assert.equal(command,'LOGIN "synthetic-happytohelp-1" "synthetic-happytohelp-2"');return new Response(`${tag} OK authenticated\r\n`)}
   if(command==='EXAMINE INBOX')return new Response(`* OK [UIDVALIDITY 73] stable\r\n* OK [UIDNEXT ${messages.length+1}] next\r\n${tag} OK examined\r\n`)
+  if(command==='LIST "" "*"')return new Response(`* LIST () "/" INBOX\r\n${tag} OK listed\r\n`)
   const search=command.match(/^UID SEARCH UID (\d+):(\d+)$/)
   if(search)return new Response(`* SEARCH ${messages.map((_,i)=>i+1).filter(uid=>uid>=Number(search[1])&&uid<=Number(search[2])).join(' ')}\r\n${tag} OK searched\r\n`)
   const fetch=command.match(/^UID FETCH (\d+) \(UID BODY\.PEEK\[\]\)$/);assert.ok(fetch,command)

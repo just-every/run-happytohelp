@@ -61,7 +61,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
    env.DB.prepare(`${notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(message.conversation_id,actor.projectId),
    ...(senderId?[message.actor_role==='contact'
     ?env.DB.prepare('SELECT id,email,metadata_json FROM contacts WHERE id=? AND project_id=?').bind(senderId,actor.projectId)
-    :env.DB.prepare(`SELECT u.id,u.email,(SELECT json_object('copied',json_extract(i.evidence_json,'$.copied'),'old',json_extract(i.evidence_json,'$.mailbox_baseline')) FROM inbound_emails i WHERE i.project_id=m.project_id AND i.local_id=m.local_id) own_mail FROM users u JOIN messages m ON m.actor_id=u.id WHERE u.id=? AND m.id=? AND m.project_id=? AND m.conversation_id=?`).bind(senderId,message.id,actor.projectId,message.conversation_id)]:[])
+    :env.DB.prepare(`SELECT u.id,u.email,(SELECT json_object('copied',json_extract(i.evidence_json,'$.copied'),'old',coalesce(json_extract(i.evidence_json,'$.sent'),json_extract(i.evidence_json,'$.mailbox_baseline'))) FROM inbound_emails i WHERE i.project_id=m.project_id AND i.local_id=m.local_id) own_mail FROM messages m LEFT JOIN users u ON u.id=m.actor_id WHERE m.actor_id=? AND m.id=? AND m.project_id=? AND m.conversation_id=?`).bind(senderId,message.id,actor.projectId,message.conversation_id)]:[])
   ]:[])
  ])
  const observed=data[0].results[0],prior=observed.state?observed:undefined
@@ -102,11 +102,12 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  const contacts=data[4].results as NotificationContact[]
  const sender=senderId?(message.actor_role==='contact'
    ?contacts.find(contact=>contact.id===senderId)||data[5]?.results[0]
-   :data[5]?.results[0]):undefined
+   // API messages and an office's own answers name no teammate.
+   :data[5]?.results[0]?.id?data[5].results[0]:undefined):undefined
  const recipientRole=observed.source_kind??message.actor_role
  const selected=messageNotificationRecipients(contacts,sender,recipientRole,message.actor_role==='contact'?senderId:undefined)
  // Whoever a teammate's own mail was addressed to already has the answer (inbound-service.ts).
- // An answer the first sync of a mailbox finds is old: it is mailed to nobody.
+ // So have the readers of an answer the first sync of a mailbox finds, or that the office wrote in the mailbox itself.
  const ownMail=JSON.parse(data[5]?.results[0]?.own_mail||'{}'),direct=new Set<string>(ownMail.copied||[])
  const recipients=selected.recipients.filter(person=>!ownMail.old&&!direct.has(person.id)),state=selected.recipients.length&&!recipients.length?'sent_directly':selected.state
  if(!observed.authorized||observed.source_kind&&observed.recipient_digest!==await notificationRecipientDigest(conversation.channel,recipients)){

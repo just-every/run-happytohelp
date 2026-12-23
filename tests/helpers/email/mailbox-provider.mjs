@@ -37,12 +37,14 @@ export async function mailboxProviderJourney(){
   if(url.pathname.endsWith('/messages/send')){sent.push({provider,raw:Buffer.from((await request.json()).raw,'base64url').toString()});return Response.json({id:'sent-message-gmail',threadId:'thread-gmail',labelIds:['SENT']})}
   if(url.pathname.endsWith('/sendMail')){sent.push({provider,raw:Buffer.from(await request.text(),'base64').toString()});return new Response(null,{status:202})}
   if(failures[provider])return new Response(null,{status:401})
+  if(url.pathname.endsWith('/sentitems/messages/delta'))return Response.json({value:[],'@odata.deltaLink':'https://graph.microsoft.com/v1.0/me/mailFolders/sentitems/messages/delta?$deltatoken=none'})
   if(url.pathname.endsWith('/messages/delta'))return Response.json({'@odata.context':'https://graph.microsoft.com/v1.0/$metadata#Collection(message)','@odata.deltaLink':"https://graph.microsoft.com/v1.0/me/mailfolders('inbox')/messages/delta?$deltatoken=opaque",value:[{id:'AAMk-message-001'}]})
   if(url.pathname.endsWith('/$value'))return new Response(mime('microsoft',addresses.microsoft,'graph-first'),{headers:{'Content-Type':'message/rfc822'}})
   // Two customers wrote while the mailbox was disconnected; the office archived one of them.
   if(url.pathname.endsWith('/history')&&away==='forgotten')return new Response(null,{status:404})
   if(url.pathname.endsWith('/history')&&away)return Response.json({history:['004','006'].map((id,at)=>({id:String(460+at),messagesAdded:[{message:{id:'18f-message-'+id,labelIds:['INBOX']}}]})),historyId:'461'})
   if(/18f-message-00[467]$/.test(url.pathname)){const id=url.pathname.slice(-3);return Response.json({id:'18f-message-'+id,threadId:'18f-thread-'+id,labelIds:id==='006'?[]:['INBOX'],historyId:'46'+id.at(-1),raw:b64(mime('gmail',addresses.gmail,'gmail-away-'+id).replace('<customer@example.com>',`<away-${id}@example.com>`))})}
+  if(url.pathname.endsWith('/threads/18f-thread-001'))return Response.json({id:'18f-thread-001',messages:['','-later','-answer'].map((part,at)=>({id:'18f-message-001'+part,threadId:'18f-thread-001',labelIds:['INBOX'],internalDate:String(1700000000000+at)}))})
   if(url.href.startsWith(base+'/messages?')&&away){listed++;return Response.json({messages:['007','004','001'].map(id=>({id:'18f-message-'+id})),resultSizeEstimate:3})}
   if(url.href.startsWith(base+'/messages?'))return Response.json({messages:[{id:'18f-message-001-answer',threadId:'18f-thread-001'},{id:'18f-message-001-later',threadId:'18f-thread-001'},{id:'18f-message-001',threadId:'18f-thread-001'}],resultSizeEstimate:3})
   // A teammate answered long ago from their own address, and told only the office.

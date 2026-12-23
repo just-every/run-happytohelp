@@ -16,10 +16,13 @@ export interface MailboxSendInput {
  attachments?:readonly EmailAttachment[];headers?:Readonly<Record<string,string>>;replyTo?:string;idempotencyKey:string
 }
 export interface MailboxIncoming {
- projectId:string;mailboxId:string;address:string;provider:MailboxProvider;providerMessageId:string;raw:Uint8Array;incremental?:boolean;unavailableReason?:'message_too_large'|'message_unprocessable'
+ projectId:string;mailboxId:string;address:string;provider:MailboxProvider;providerMessageId:string;raw:Uint8Array;incremental?:boolean;unavailableReason?:'message_too_large'|'message_unprocessable';place?:MailPlace
 }
+/** Mail that lies in the sent mail of the mailbox, or both there and in its Inbox. Absent: only in the Inbox. */
+export type MailPlace='sent'|'both'
 /** Must admit idempotently using providerMessageId scoped by mailboxId. A crash
- * between admission and receipt persistence can deliver the same MIME again. */
-export type MailboxReceiver=(message:MailboxIncoming)=>Promise<void>
+ * between admission and receipt persistence can deliver the same MIME again.
+ * False: sent mail that answers no ticket, of which nothing was kept. */
+export type MailboxReceiver=(message:MailboxIncoming)=>Promise<boolean>
 export interface MailboxSyncOptions {backfill?:boolean;actorId?:string}
 export interface MailboxAddress {address:string;canSend:boolean;primary?:boolean}

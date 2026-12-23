@@ -12,7 +12,7 @@ type Folder='INBOX'|string
 const HEADERS=READ_HEADERS.map(name=>name.toUpperCase()).join(' ')
 const LOOKED_AT=5000,EARLIER=20
 const month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
-const day=(at:number)=>{const d=new Date(at);return `${d.getUTCDate()}-${month[d.getUTCMonth()]}-${d.getUTCFullYear()}`}
+export const day=(at:number)=>{const d=new Date(at);return `${d.getUTCDate()}-${month[d.getUTCMonth()]}-${d.getUTCFullYear()}`}
 
 /** The names mail programs give the folder of sent mail, for a server that does not mark it. */
 const SENT=/^(?:INBOX[./])?(?:\[(?:Gmail|Google Mail)\][./])?(?:sent(?: items| mail| messages)?|sent-mail|gesendet(?:e (?:objekte|elemente|nachrichten))?|(?:messages |éléments )?envoy&AOk-s|enviados|elementos enviados|posta inviata|inviati|verzonden(?: items)?|skickat|sendt)$/i

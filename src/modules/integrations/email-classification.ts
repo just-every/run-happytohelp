@@ -18,8 +18,9 @@ import {emailAddress} from './inbound-routing'
 export const EVIDENCE_HEADERS=['auto-submitted','precedence','x-auto-response-suppress','list-id','list-unsubscribe','list-unsubscribe-post','x-autoreply','x-autorespond','return-path','authentication-results','received-spf','x-spam-flag','x-spam-score','x-zendesk-ticket-id','x-freshdesk-ticket-id','x-hs-conversation-id','x-helpscout-conversation-id','x-intercom-conversation-id','x-intercom-conversation','reply-to','message-id','in-reply-to','references'] as const
 export type EvidenceHeader=typeof EVIDENCE_HEADERS[number]
 /** `sender_verified` records whether the ingress verified the header From (DKIM, DMARC
- * or aligned SPF); the envelope sender is delivery metadata, never identity. */
-export interface EmailEvidence {mail_from?:string;reply_candidate?:string;envelope_from:string;header_from:string|null;subject:string|null;headers:Partial<Record<EvidenceHeader,string>>;sender_verified?:boolean;mailbox_baseline?:boolean;grant?:{recipient:string;token_hash:string}}
+ * or aligned SPF); the envelope sender is delivery metadata, never identity. `written` is the time a mailbox message
+ * names itself, `sent` marks an answer the office wrote in the mailbox itself. */
+export interface EmailEvidence {mail_from?:string;reply_candidate?:string;envelope_from:string;header_from:string|null;subject:string|null;headers:Partial<Record<EvidenceHeader,string>>;sender_verified?:boolean;mailbox_baseline?:boolean;written?:number;sent?:boolean;grant?:{recipient:string;token_hash:string}}
 export interface EmailClassification {automatic:boolean;reasons:string[]}
 /** SQL for a receipt whose sender earns nothing HappyToHelp writes on its own. */
 export const unansweredMailSql=(receipt:string)=>`(${receipt}.automatic=1 OR json_valid(${receipt}.evidence_json) AND json_array_length(${receipt}.evidence_json,'$.reasons')>0)`

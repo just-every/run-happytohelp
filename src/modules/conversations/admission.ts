@@ -44,8 +44,11 @@ export const messageOutbox=Symbol('messageOutbox')
 export const messageAuthorship=Symbol('messageAuthorship')
 /** Lets a teammate's reply to a closed ticket open its one follow-up. JSON callers keep the closed refusal. */
 export const staffFollowup=Symbol('staffFollowup')
+/** An answer the team already gave in its own mailbox (integrations/office-answers.ts). It is recorded, not asked for:
+ * its writer may be nobody the mail names, and it neither reopens nor hands over a ticket. */
+export const officeAnswer=Symbol('officeAnswer')
 export const sharedChannelParticipant=Symbol('sharedChannelParticipant')
-export interface MessageInput {[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[staffFollowup]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
+export interface MessageInput {[officeAnswer]?:true;[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[staffFollowup]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
 export interface MessageResult {accepted:boolean;duplicate?:boolean;message?:any;reason?:string;content?:string;blockedReferences?:unknown[];followupConversationId?:string;[messageOutbox]?:number}
 export const atomicMessage=Symbol('atomicMessage')
 export interface AtomicMessageInput {
@@ -65,10 +68,10 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
   }
  }
 
- const {projectId,conversationId,actor,localId,expectedRevision}=input,email=input[inboundAuthority]
+ const {projectId,conversationId,actor,localId,expectedRevision}=input,email=input[inboundAuthority],office=input[officeAnswer]===true&&!!email
  let content=input.content
  if(actor.projectId!==projectId)throw new Error('Project access denied')
- if(actor.role!=='contact')assertPublicReplyPlaceholders(content)
+ if(actor.role!=='contact'&&!office)assertPublicReplyPlaceholders(content)
  if(!localId||localId.length>200||localId.startsWith('erased:')||typeof content!=='string'||content.length>100000||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)throw new Error('Invalid message command')
  if(input.citations?.length&&!input.generationId)throw new Error('Only finalized AI messages may cite knowledge')
  const refs=input.citations??[]
@@ -79,10 +82,10 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const sharedSender=input[sharedChannelParticipant]===true&&actor.role==='contact'&&!!input[messageAuthority]
  const companyReply=input[companyPortalReply]===true&&actor.role==='contact'&&!!input.sessionHash&&!!input[messageAuthority]
  const authority=input[messageAuthority]
- const nativeReplay=!input.tokenAuthority&&!input.generationId&&actor.role!=='contact'
+ const nativeReplay=!input.tokenAuthority&&!input.generationId&&actor.role!=='contact'&&!office
  const replayPredicate=(nativeReplay?` AND EXISTS(SELECT 1 FROM conversations scope_ticket WHERE scope_ticket.id=messages.conversation_id AND scope_ticket.project_id=messages.project_id AND ${ticketScopeSql('?','scope_ticket')})`:'')+(replayGuard?`AND erased_at IS NULL AND EXISTS(${replayGuard.sql}) AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=messages.conversation_id AND c.project_id=messages.project_id AND ${contactAvailableSql()})`:'')+(authority?` AND (${authority.sql})`:'')
  const replayArgs=[...(nativeReplay?[actor.id]:[]),...(replayGuard?.params||[]),...(authority?.args||[])]
- const checkMembership=!input.tokenAuthority&&!input.generationId&&actor.role!=='contact'
+ const checkMembership=!input.tokenAuthority&&!input.generationId&&actor.role!=='contact'&&!office
  const resolutionOrdinal=input.resolve&&!input.generationId?'(SELECT MAX(ordinal) FROM conversation_resolutions WHERE conversation_id=c.id)':'NULL'
  // Read membership with the ticket to leave room for the publication write
  // on every incident of a bulk reply. Keep denial/replay precedence below,
@@ -155,7 +158,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
   for(const field of requiredToSolve(definitions.results,Object.fromEntries(stored.results.map((v:any)=>[v.field_id,JSON.parse(v.value_json)])),{},input.tokenAuthority?null:await memberAccess(env.DB,projectId,actor.id))){predicates.push('EXISTS(SELECT 1 FROM ticket_field_values WHERE project_id=c.project_id AND conversation_id=c.id AND field_id=?)');args.push(field)}
  }
  if(actor.role==='contact')predicates.push(customerMailboxHistorySql())
- if(input.tokenAuthority){const guard=tokenGuard(input.tokenAuthority,projectId,input.tokenAuthority.scope==='messages:append'?'messages:append':'messages:write');predicates.push(`EXISTS(${guard.sql})`,contactAvailableSql());args.push(...guard.params)}else if(input.generationId){predicates.push(`c.assigned_to IS NULL AND ${activeSourceProjectSql('c.project_id')}`)}else if(companyReply){const visible=portalTicketScope({actor,sessionHash:input.sessionHash!});predicates.push(visible.sql);args.push(...visible.args)}else if(sharedSender){predicates.push("EXISTS(SELECT 1 FROM contacts ct JOIN conversation_participants cp ON cp.contact_id=ct.id AND cp.conversation_id=c.id WHERE ct.id=? AND ct.project_id=c.project_id AND coalesce(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_blocked'),0)!=1)");args.push(actor.id)}else if(actor.role==='contact'&&!email){predicates.push("c.contact_id=? AND EXISTS(SELECT 1 FROM contacts contact WHERE contact.id=c.contact_id AND COALESCE(json_extract(contact.metadata_json,'$.is_blocked'),0)!=1)");args.push(actor.contactId||actor.id)}else if(actor.role!=='contact'){predicates.push('EXISTS(SELECT 1 FROM memberships WHERE project_id=c.project_id AND user_id=? AND role=?)');args.push(actor.id,actor.role)}
+ if(input.tokenAuthority){const guard=tokenGuard(input.tokenAuthority,projectId,input.tokenAuthority.scope==='messages:append'?'messages:append':'messages:write');predicates.push(`EXISTS(${guard.sql})`,contactAvailableSql());args.push(...guard.params)}else if(input.generationId){predicates.push(`c.assigned_to IS NULL AND ${activeSourceProjectSql('c.project_id')}`)}else if(companyReply){const visible=portalTicketScope({actor,sessionHash:input.sessionHash!});predicates.push(visible.sql);args.push(...visible.args)}else if(sharedSender){predicates.push("EXISTS(SELECT 1 FROM contacts ct JOIN conversation_participants cp ON cp.contact_id=ct.id AND cp.conversation_id=c.id WHERE ct.id=? AND ct.project_id=c.project_id AND coalesce(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND coalesce(json_extract(ct.metadata_json,'$.is_blocked'),0)!=1)");args.push(actor.id)}else if(actor.role==='contact'&&!email){predicates.push("c.contact_id=? AND EXISTS(SELECT 1 FROM contacts contact WHERE contact.id=c.contact_id AND COALESCE(json_extract(contact.metadata_json,'$.is_blocked'),0)!=1)");args.push(actor.contactId||actor.id)}else if(actor.role!=='contact'&&!office){predicates.push('EXISTS(SELECT 1 FROM memberships WHERE project_id=c.project_id AND user_id=? AND role=?)');args.push(actor.id,actor.role)}
  if(email){
   predicates.push(`EXISTS(SELECT 1 FROM inbound_emails receipt WHERE receipt.id=? AND receipt.project_id=c.project_id AND receipt.conversation_id=c.id AND receipt.claim_token=? AND receipt.state='processing' AND (EXISTS(SELECT 1 FROM email_settings mailbox WHERE mailbox.project_id=receipt.project_id AND mailbox.is_enabled=1 AND ? IS NULL) OR EXISTS(SELECT 1 FROM mailbox_connections mailbox JOIN mailbox_addresses address ON address.mailbox_id=mailbox.id AND address.project_id=mailbox.project_id WHERE mailbox.id=? AND mailbox.project_id=receipt.project_id AND mailbox.status='connected' AND address.address=?)))`,activeSourceProjectSql('c.project_id'),contactAvailableSql())
   args.push(email.receiptId,email.claimToken,email.mailboxId??null,email.mailboxId??null,email.mailboxAddress??null)
@@ -163,7 +166,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
    // A grant continues its own ticket or its explicitly linked Closed follow-up; current membership is rechecked.
    predicates.push(`EXISTS(SELECT 1 FROM contacts sender WHERE sender.id=? AND sender.project_id=c.project_id AND (lower(sender.email)=? AND ${mailboxOwnerSql('sender')} OR EXISTS(SELECT 1 FROM email_reply_grants issued WHERE issued.token_hash=? AND issued.project_id=c.project_id AND (issued.conversation_id=c.id OR EXISTS(SELECT 1 FROM email_followup_links link JOIN conversations parent ON parent.id=link.parent_id AND parent.project_id=link.project_id WHERE link.project_id=c.project_id AND link.conversation_id=c.id AND parent.id=issued.conversation_id AND (parent.contact_id=sender.id OR EXISTS(SELECT 1 FROM conversation_participants current WHERE current.conversation_id=parent.id AND current.contact_id=sender.id)))) AND lower(issued.recipient)=? AND (lower(sender.email)=lower(issued.recipient) OR lower(json_extract(sender.metadata_json,'$.provided_email'))=lower(issued.recipient)))) AND coalesce(json_extract(sender.metadata_json,'$.is_blocked'),0)!=1 AND coalesce(json_extract(sender.metadata_json,'$.is_deleted'),0)!=1 AND coalesce(json_extract(sender.metadata_json,'$.is_erased'),0)!=1 AND coalesce(json_extract(sender.metadata_json,'$.is_erasing'),0)!=1 AND (c.contact_id=sender.id OR EXISTS(SELECT 1 FROM conversation_participants cp WHERE cp.conversation_id=c.id AND cp.contact_id=sender.id)))`)
    args.push(actor.id,email.sender,email.grant??null,email.sender)
-  }else{
+  }else if(!office){
    predicates.push('EXISTS(SELECT 1 FROM memberships live JOIN users sender ON sender.id=live.user_id WHERE live.project_id=c.project_id AND live.user_id=? AND live.role=? AND lower(sender.email)=?)')
    args.push(actor.id,actor.role,email.sender)
   }
@@ -181,7 +184,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const knowledge=referenceAdmissionPolicy([...new Set([...copiedReferences,...referenceIds(content)])],literal(projectId),currentTicketReaders(projectId,conversationId,{contacts:email?.cc,localId}))
  predicates.push(knowledge.sql,...(indexedContent?[`NOT EXISTS(SELECT 1 FROM knowledge_index_dirty)`]:[]))
  const citationColumns=',citations_json'+(email?',content_raw':''),citationValues=',?'+(email?',?':'')
- const nextCategory=machine?scope.status_category:followup?'open':actor.role!=='contact'&&input.resolve?'solved':actor.role==='contact'?['pending','on_hold','solved'].includes(scope.status_category)?'open':scope.status_category:['solved','new'].includes(scope.status_category)?'open':scope.status_category
+ const nextCategory=machine?scope.status_category:followup?'open':actor.role!=='contact'&&input.resolve?'solved':actor.role==='contact'?['pending','on_hold','solved'].includes(scope.status_category)?'open':scope.status_category:(office?['new']:['solved','new']).includes(scope.status_category)?'open':scope.status_category
  const nextStatusId=!followup&&nextCategory===scope.status_category?scope.status_id:nextCategory
  const conditions=[...predicates,...frontier],params=[...args,...frontierArgs]
  const outbox=env.DB.prepare('INSERT INTO conversation_outbox(project_id,conversation_id,message_id,created_at) SELECT project_id,conversation_id,id,created_at FROM messages WHERE id=? RETURNING id').bind(messageId)
@@ -189,7 +192,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const changes:unknown[]=[messageId,now,writerId,actor.role==='contact'?'contact':input.tokenAuthority?'api':input.generationId?'system':'user',
   email?'email':input[scheduledAdmission]?'schedule':actor.role==='contact'?'customer_reply':input.tokenAuthority?'api':input.generationId?'system':'dashboard']
  const assignedTo=followup?null:scope.assigned_to
- const resolvedAt=machine?scope.resolved_at:actor.role!=='contact'&&input.resolve?now:null
+ const resolvedAt=machine||office?scope.resolved_at:actor.role!=='contact'&&input.resolve?now:null
  if(!followup&&scope.resolved_at!==resolvedAt){writes.push('resolved_at=?');changes.push(resolvedAt)}
  if(!followup&&scope.status_id!==nextStatusId){writes.push('status_id=?');changes.push(nextStatusId)}
  if(!followup&&scope.status_category!==nextCategory){writes.push('status_category=?');changes.push(nextCategory)}

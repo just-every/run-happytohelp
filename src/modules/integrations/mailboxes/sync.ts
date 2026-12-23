@@ -5,11 +5,12 @@ import type {Env} from '../../../platform/env'
 import {getMailbox,mailboxForDelivery} from './store'
 import {MailboxProviderError,MailboxResponseTooLarge} from './http'
 import {gmailPage,graphPage,imapPage,openMessages,BackfillRequired,NotInInbox,type Cursor} from './sync-providers'
-import {dropEmptyCopy,dueMessages,postpone,stopWaiting,type Waiting} from './waiting-messages'
+import {dropEmptyCopy,dueMessages,mailWaits,postpone,stopWaiting,type Waiting} from './waiting-messages'
 import {ImapRejection,signInRefused} from './socket'
-import type {MailboxReceiver,MailboxSyncOptions} from './types'
+import type {MailboxReceiver,MailboxSyncOptions,MailPlace} from './types'
 import {auditStatement} from '../../audit/record'
 import {LOOK_AGAIN_MS,followMailbox} from './follow/sync'
+import {LOOK_DAYS} from './follow/reader'
 import {followedSql} from './mode'
 
 const FAILURE_BACKOFF_MS=5*60000
@@ -56,12 +57,13 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
  // Initial inbox walks and explicit backfills can contain old mail. Only
  // a completed baseline can establish subsequent incremental delivery.
  let incremental=false,refusedInARow=0
- const admit=async(id:string,load:()=>Promise<Uint8Array>,waited?:Waiting)=>{
+ const admit=async(id:string,load:()=>Promise<Uint8Array>,place?:MailPlace,waited?:Waiting)=>{
   if(!cronRoom(env,180))throw new CronDeferred()
   if(await env.DB.prepare(`SELECT 1 FROM mailbox_sync_receipts WHERE mailbox_id=?1 AND provider_message_id=?2${waited?'':" UNION ALL SELECT 1 FROM mailbox_message_attempts WHERE mailbox_id=?1 AND provider_message_id=?2 AND reason LIKE '{%'"}`).bind(mailboxId,id).first())return
   const hold=async(raw:Uint8Array,reason:'message_too_large'|'message_unprocessable')=>{
    await assertLive()
-   await receive({projectId,mailboxId,address:row.address,provider:row.provider,providerMessageId:id,raw,unavailableReason:reason})
+   // Sent mail can be private, so none of it is kept in Suspended.
+   if(!place)await receive({projectId,mailboxId,address:row.address,provider:row.provider,providerMessageId:id,raw,unavailableReason:reason})
    await refuse(id,new HTTPException(reason==='message_too_large'?413:422))
   }
   let raw:Uint8Array
@@ -74,7 +76,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
    if(error instanceof MailboxProviderError&&[401,403,410].includes(error.status))throw error
    if(error instanceof MailboxResponseTooLarge){await hold(new Uint8Array(),'message_too_large');return}
    // The provider did not hand this one over. It waits, and the mail after it goes on.
-   await postpone(env,mailboxId,id,waited,incremental);refusedInARow++
+   await postpone(env,mailboxId,id,waited,incremental,place);refusedInARow++
    // Asked to slow down, no answer in time, or a mail server that went away: ask for nothing more now. Three
    // failures in a row say the same. The page keeps its cursor, and the next run goes on behind what waits.
    if(error instanceof MailboxProviderError&&error.status===429||error instanceof Error&&error.name==='TimeoutError'||row.provider==='imap'&&!(error instanceof ImapRejection)||!waited&&refusedInARow>=3)throw error
@@ -85,17 +87,20 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   if(waited?.held)await dropEmptyCopy(env,projectId,mailboxId,id)
   const prior=await env.DB.prepare('SELECT attempts FROM mailbox_message_attempts WHERE mailbox_id=? AND provider_message_id=?').bind(mailboxId,id).first<{attempts:number}>()
   if(prior&&prior.attempts>=3){await hold(raw,'message_unprocessable');return}
-  try{await receive({projectId,mailboxId,address:row.address,provider:row.provider,providerMessageId:id,raw,incremental:waited?Boolean(waited.live):incremental})}catch(error){
+  let kept:boolean
+  try{kept=await receive({projectId,mailboxId,address:row.address,provider:row.provider,providerMessageId:id,raw,incremental:waited?Boolean(waited.live):incremental,place})}catch(error){
    if(error instanceof CronDeferred)throw error
    // This catch excludes connection/lease checks and provider requests: a changed
    // mailbox or rejected credential is never mistaken for a bad message.
    const attempts=await attempt(id)
    if(permanentMessageError(error)){await refuse(id,error);return}
    if(attempts>=3){await hold(raw,'message_unprocessable');return}
-   if(waited){await postpone(env,mailboxId,id,waited,incremental);return}
+   if(waited){await postpone(env,mailboxId,id,waited,incremental,place);return}
    throw error
   }
-  await env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now()).run();received++
+  // The question it answers may be among the mail that still waits.
+  if(!kept&&place&&await mailWaits(env,mailboxId)){await postpone(env,mailboxId,id,waited,incremental,place);return}
+  await env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now()).run();if(kept)received++
  }
  /** Mail the provider did not hand over before. The page is read next, whatever becomes of these. */
  const fetchWaiting=async()=>{
@@ -104,7 +109,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   const source=await openMessages(env,row)
   try{
    for(const {id,...waited} of due){
-    await admit(id,()=>source.load(id),waited)
+    await admit(id,()=>source.load(id),waited.place,waited)
     if(await env.DB.prepare('SELECT 1 FROM mailbox_sync_receipts WHERE mailbox_id=? AND provider_message_id=?').bind(mailboxId,id).first())await stopWaiting(env,mailboxId,id)
     // An IMAP message that is too large leaves unread bytes on this connection.
     if(refusedInARow>=3||row.provider==='imap'&&failed)break
@@ -120,13 +125,13 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   incremental=baseline&&!away
   if(away)await env.DB.prepare("UPDATE mailbox_message_attempts SET reason=json_set(reason,'$.live',0) WHERE mailbox_id=? AND reason LIKE '{%'").bind(mailboxId).run()
   await fetchWaiting()
-  const read=(at:Cursor|null)=>(row.provider==='gmail'?gmailPage:row.provider==='microsoft'?graphPage:imapPage)(env,row,at,admit,{inboxOnly:Boolean(away)})
+  const read=(at:Cursor|null)=>(row.provider==='gmail'?gmailPage:row.provider==='microsoft'?graphPage:imapPage)(env,row,at,admit,{inboxOnly:Boolean(away),since:baseline&&row.last_sync_at?row.last_sync_at:now-LOOK_DAYS*86400000})
   const page=await read(cursor.kind?cursor as Cursor:null).catch(error=>{
    // A position the provider has forgotten in the meantime needs nobody's decision: this is a first sync again.
    if(!away||!positionExpired(error))throw error
    baseline=false;return read(null)
   })
-  const saved={...page.cursor,...(baseline||!page.more?{baselineComplete:true}:{}),...(away&&baseline&&page.more?{away:1}:{})}
+  const saved={...page.cursor,...(baseline||page.caughtUp?{baselineComplete:true}:{}),...(away&&baseline&&!page.caughtUp?{away:1}:{})}
   const results=await env.DB.batch([env.DB.prepare(`UPDATE mailbox_connections SET cursor_json=?,last_sync_at=?,error_code=NULL,updated_at=? WHERE id=? AND sync_lock=? AND status='connected' AND credential_version=?`)
   .bind(JSON.stringify(saved),Date.now(),Date.now(),mailboxId,lease,row.credential_version),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfilled':'mailbox.polled',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{received,failed,more:page.more}})])
   const result=results[0]

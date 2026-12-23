@@ -1,22 +1,28 @@
 import type {Env} from '../../../platform/env'
 import {hashToken} from '../../../platform/auth'
 import {refusedReceiptId} from '../refused-email'
+import type {MailPlace} from './types'
 
 /** A listed message the provider did not hand over. The sync goes on without it and asks for it again with growing
  * pauses, for as long as it takes. It is kept in the `reason` of its attempts row; `attempts` counts only mail that
  * was received and could not be read. `live` tells mail that is new from mail a first sync found. `held` marks a
- * message of which an earlier version kept only an empty copy in Suspended. */
-export interface Waiting {since:number;next:number;tries:number;live:0|1;held?:1}
+ * message of which an earlier version kept only an empty copy in Suspended. `place` marks sent mail. */
+export interface Waiting {since:number;next:number;tries:number;live:0|1;held?:1;place?:MailPlace}
 export interface WaitingMessage extends Waiting {id:string}
 
 const MINUTE=60000
 const pause=(tries:number)=>Math.min(60,5*2**(tries-1))*MINUTE
-export const waitingSql=(alias:string,field:'since'|'next')=>`CASE WHEN ${alias}.reason LIKE '{%' THEN json_extract(${alias}.reason,'$.${field}') END`
+/** Mail a customer or anybody else wrote to the mailbox, not what lies among its sent mail. */
+export const waitingSql=(alias:string,field:'since'|'next')=>`CASE WHEN ${alias}.reason LIKE '{%' AND ${alias}.reason NOT LIKE '%"place"%' THEN json_extract(${alias}.reason,'$.${field}') END`
 
-export async function postpone(env:Env,mailboxId:string,id:string,prior:Waiting|undefined,live:boolean){
+export async function postpone(env:Env,mailboxId:string,id:string,prior:Waiting|undefined,live:boolean,place?:MailPlace){
  const now=Date.now(),tries=(prior?.tries??0)+1
- const waiting:Waiting={since:prior?.since??now,next:now+pause(tries),tries,live:(prior?prior.live:live)?1:0,...(prior?.held?{held:1}:{})}
+ const waiting:Waiting={since:prior?.since??now,next:now+pause(tries),tries,live:(prior?prior.live:live)?1:0,...(prior?.held?{held:1}:{}),...(place?{place}:{})}
  await env.DB.prepare('INSERT INTO mailbox_message_attempts VALUES(?,?,0,?) ON CONFLICT(mailbox_id,provider_message_id) DO UPDATE SET reason=excluded.reason').bind(mailboxId,id,JSON.stringify(waiting)).run()
+}
+/** Whether mail to this mailbox still waits, which an answer without a ticket may belong to. */
+export async function mailWaits(env:Env,mailboxId:string){
+ return Boolean(await env.DB.prepare(`SELECT 1 FROM mailbox_message_attempts a WHERE a.mailbox_id=? AND ${waitingSql('a','since')} IS NOT NULL LIMIT 1`).bind(mailboxId).first())
 }
 /** Forget a message that has arrived, was refused, or that nobody needs any more. */
 export async function stopWaiting(env:Env,mailboxId:string,id:string){

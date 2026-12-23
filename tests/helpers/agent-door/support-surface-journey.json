@@ -511,6 +511,21 @@
       ]
     },
     {
+      "id": "outside-list",
+      "tool": "happytohelp.outside.list",
+      "args": {
+        "since": "2026-01-01T00:00:00.000Z"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "held-mail-list",
       "tool": "happytohelp.held_mail.list",
       "args": {},

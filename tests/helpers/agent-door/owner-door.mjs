@@ -117,6 +117,24 @@ export async function ownKeyJourney(){
   const written=await call(work.token,'conversations.draft',draft('We are looking into it.'))
   assert.deepEqual([written.data.result?.structuredContent?.draft?.conversation_id,await drafts()],[ticket.id,1],JSON.stringify(written.data))
 
+  // What somebody outside wrote is listed while it waits, by ids and times. The owner writing the same is not.
+  const {widget_key:widgetKey}=await native('/api/identity/projects/'+project),since=new Date(Date.now()-60000).toISOString()
+  const write=async(name,address)=>{
+   const visitor=await app.ok('/api/identity/widget/session',{body:{widgetKey,name,email:address},headers:{Origin:origin}}),thread=await app.ok('/api/conversations',{body:{projectId:project},token:visitor.token})
+   await app.ok(`/api/conversations/${thread.id}/messages`,{body:{localId:randomUUID(),content:'Where is parcel 4711?',expectedRevision:0},token:visitor.token})
+   return thread.id
+  }
+  const asked=await write('Robin Reader','robin@example.test');await write('Owner testing',email)
+  const outside=async(from=since)=>{const {data}=await call(look.token,'outside.list',{since:from});assert.ok(data.result?.structuredContent,JSON.stringify(data));return data.result.structuredContent}
+  const queue=async()=>(await call(look.token,'conversations.list',{needs_reply:true})).data.result.structuredContent.conversations
+  const seen=await outside(),row=(await queue()).find(({id})=>id===asked)
+  assert.deepEqual(seen,{events:[{id:row.needs_reply_message_id,kind:'wrote',at:row.waiting_since_iso,waits:true,open:{tool:'happytohelp.conversations.read',args:{id:asked}}}],more:false})
+  assert.deepEqual((await outside(new Date(Date.now()+60000).toISOString())).events,[])
+  const [event]=seen.events,opened=await call(look.token,event.open.tool.slice('happytohelp.'.length),event.open.args)
+  assert.match(JSON.stringify(opened.data.result.structuredContent.messages),/parcel 4711/)
+  await native(`/api/conversations/${asked}/messages`,{body:{localId:randomUUID(),content:'It arrives today.',expectedRevision:row.revision,expectedLastMessageId:row.needs_reply_message_id}})
+  assert.deepEqual((await outside()).events,[],'an answered question waits no more')
+
   // The policy asks first: the call waits for the owner, and runs on his yes.
   await policy({do:'approval',approver:['role:owner'],wait:'P1D'})
   const note={id:ticket.id,content:'Avery asked twice.',idempotency_key:randomUUID()}

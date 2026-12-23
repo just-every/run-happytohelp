@@ -106,7 +106,7 @@
     {
       "path": "migrations/119_local_portability.sql",
       "originPath": "modules/portability/schema/portability.sql",
-      "revision": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
       "files": {
         "migrations/119_local_portability.sql": "c7db9042f6d5c571e10297c02df858ad2f3466beb4fa85649fee407cc228747b"
       },
@@ -6492,7 +6492,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/index.ts": {
-          "sha256": "d72d077053569cd268077da00e561c6dc1dd4a2f2eea379564a38a035978818d",
+          "sha256": "7a0b953d8b431cd0b27367d842b91434e5699520fdaca33b6f611c31d371cb4c",
           "mode": "100644"
         }
       }
@@ -6676,6 +6676,20 @@
       },
       "originFiles": [
         "modules/agent-door/operator-people.ts"
+      ]
+    },
+    {
+      "path": "src/vendor/agent-base/modules/agent-door/outside.ts",
+      "originPath": "modules/agent-door/outside.ts",
+      "revision": "a4492b07312521036c1ae6f57fa4bc959d7721fc",
+      "files": {
+        "src/vendor/agent-base/modules/agent-door/outside.ts": "ea57eb005eb027ea77dd46f1f150481d8106208e6172d92bdda70ce79f69dc6e"
+      },
+      "modes": {
+        "src/vendor/agent-base/modules/agent-door/outside.ts": "100644"
+      },
+      "originFiles": [
+        "modules/agent-door/outside.ts"
       ]
     },
     {

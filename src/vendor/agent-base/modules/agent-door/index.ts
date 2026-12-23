@@ -31,6 +31,7 @@ export type { ReceiverAuthority, ReceiverClaim, ReceiverQualification } from './
 export { ToolRefusal } from './errors.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
 export type { OwnKeyOptions } from './own-keys.ts'
+export { outsideTool, type OutsideEvent, type OutsideRead } from './outside.ts'
 export type * from './types.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 

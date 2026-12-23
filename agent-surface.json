@@ -6624,6 +6624,88 @@
       }
     },
     {
+      "name": "happytohelp.outside.list",
+      "scope": "events:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "since"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "more": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "waits": {
+                  "type": "boolean"
+                },
+                "open": {
+                  "type": "object",
+                  "properties": {
+                    "tool": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "tool",
+                    "args"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "at",
+                "waits",
+                "open"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "more",
+          "events"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.people.do_not_write",
       "scope": "happytohelp.people.do_not_write",
       "readOnly": false,
@@ -9004,6 +9086,21 @@
           "facts": {
             "measure": 1,
             "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
+      "id": "outside-list",
+      "tool": "happytohelp.outside.list",
+      "args": {
+        "since": "2026-01-01T00:00:00.000Z"
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
           }
         }
       ]

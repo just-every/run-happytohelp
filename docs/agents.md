@@ -76,6 +76,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.operations.read` | `happytohelp.operations.read` | Read | standard |
 | `happytohelp.opt_outs.bring` | `happytohelp.opt_outs.bring` | Write | standard |
 | `happytohelp.opt_outs.changes` | `happytohelp.people.read` | Read | standard |
+| `happytohelp.outside.list` | `events:read` | Read | standard |
 | `happytohelp.people.do_not_write` | `happytohelp.people.do_not_write` | Write | standard |
 | `happytohelp.people.read` | `happytohelp.people.read` | Read | standard |
 | `happytohelp.reports.read` | `happytohelp.reports.read` | Read | standard, sensitive |

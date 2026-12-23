@@ -1019,6 +1019,31 @@ completion, and checking earlier rows costs more on deeper pages.
 The installation's generated integration key authenticates the position
 before any offset query. Key rotation requires a new walk.
 
+## Hear when somebody outside writes
+
+`happytohelp.outside.list` is the small read a program makes every few minutes to learn
+whether to wake an agent. It has the same name and shape in every Run Edit Run tool, and
+its scope is `events:read`. Call it with `{"since":"2026-12-01T09:00:00Z"}`. The answer is
+`{ events, more }`, oldest first, at most a hundred:
+
+```json
+{"id":"…","kind":"wrote","at":"2026-12-01T09:14:03.000Z","waits":true,
+ "open":{"tool":"happytohelp.conversations.read","args":{"id":"…"}}}
+```
+
+An event is a customer message that waits for an answer now, by the rule of the
+[waiting queue](#walk-the-waiting-queue), and its `id` is that row's
+`needs_reply_message_id`. It leaves the list once somebody answers or finishes the ticket.
+There are no words, names or addresses in it: `open` is the read that shows the message, and
+that read needs its own scope. While `more` is true, read again with `since` set to the last
+`at`.
+
+These stay out: automatic mail, blocked or erased people, anybody with the sign-in address
+of a member of the workspace, demo and training workspaces, history a move brought in, and
+tickets the sponsor cannot read. Mail that is
+[held back](#find-held-mail-and-release-it-into-a-ticket) makes no ticket, so it is not
+listed either. A connected application cannot use this read.
+
 ## Answer many tickets about one problem
 
 When several customers write about the same fault, group their tickets so that

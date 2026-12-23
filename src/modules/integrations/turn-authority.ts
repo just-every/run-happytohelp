@@ -40,6 +40,12 @@ function reportingDoor(env:Env):Door|{off:Off}{
 }
 
 const signed=(document:string,name:string)=>`json_extract(${document},'$.${name}')`
+/** A workspace with no customers of its own: a demo, a training run, or one that is suspended or gone. */
+export const excludedWorkspaceSql=(settings:string,project:string)=>`${['is_demo','is_synthetic'].map(flag=>`${signed(settings+'.settings_json',flag)} IS 1`).join(' OR ')}
+     OR ${['deleted_at','suspended_at'].map(field=>`${signed(settings+'.settings_json',field)} IS NOT NULL`).join(' OR ')}
+     OR EXISTS(SELECT 1 FROM training_workspaces WHERE project_id=${project})`
+/** A contact who is a person, and neither erased nor made up. */
+export const outsiderSql=(contact:string)=>'('+['is_erasing','is_erased','is_deleted','is_demo','is_synthetic','is_test'].map(flag=>`${signed(contact+'.metadata_json',flag)} IS NOT 1`).join(' AND ')+')'
 /** One row: the linked workspace, the exact signed state a count is made under, and why counting is off (NULL when on).
  * A refusal blocks only the signed state it answered, so Resume starts counting again without a deploy. */
 function standingSql(env:Env,{binding,trust}:Door){
@@ -57,9 +63,7 @@ function standingSql(env:Env,{binding,trust}:Door){
      AND ${signed('d.envelope','exp')}>unixepoch() AND ${signed('d.envelope','business')}=${signed('bs.document','business')}
      AND ${['bs.document','d.envelope'].map(from=>`${signed(from,'iss')}=here.issuer AND ${signed(from,'aud')}=here.origin AND ${signed(from,'sub')}=here.installation`).join(' AND ')} running,
     ${workspaceFactorMetSql('link.project_id','native.id')} factor_met,
-    ${['is_demo','is_synthetic'].map(flag=>`${signed('ps.settings_json',flag)} IS 1`).join(' OR ')}
-     OR ${['deleted_at','suspended_at'].map(field=>`${signed('ps.settings_json',field)} IS NOT NULL`).join(' OR ')}
-     OR EXISTS(SELECT 1 FROM training_workspaces WHERE project_id=link.project_id) excluded
+    ${excludedWorkspaceSql('ps','link.project_id')} excluded
    FROM (SELECT ? binding,? issuer,? origin,? installation) here
    LEFT JOIN (SELECT rev,stopped,owner_id,CASE WHEN json_valid(document) THEN document END document FROM bs_settings WHERE singleton=1) bs ON true
    LEFT JOIN (SELECT local_paused,CASE WHEN json_valid(envelope) THEN envelope END envelope FROM agent_door_state WHERE id=1) d ON true
@@ -69,7 +73,6 @@ function standingSql(env:Env,{binding,trust}:Door){
   params:[binding,trust.issuer,trust.appOrigin,trust.installationId,...owner.params]}
 }
 
-const personal=['is_erasing','is_erased','is_deleted','is_demo','is_synthetic','is_test']
 /** Both admission and the dispatch claim evaluate this against the exact message m. The signed Business settings and
  * policy, the linked workspace and the Business's own mail key must all agree. No one of them turns counting on. */
 export function turnAuthority(env:Env){
@@ -84,7 +87,7 @@ export function turnAuthority(env:Env){
    AND m.erased_at IS NULL AND m.actor_role='contact' AND ${realContactSql('author')}
    AND NOT EXISTS(SELECT 1 FROM move_in_message_sources src WHERE src.message_id=m.id)
    AND NOT EXISTS(SELECT 1 FROM legacy_import_state src WHERE src.target_table='messages' AND src.target_key=m.id)
-   ${['author','requester'].map(person=>'AND ('+personal.map(flag=>`${signed(person+'.metadata_json',flag)} IS NOT 1`).join(' AND ')+')').join(' ')}
+   AND ${outsiderSql('author')} AND ${outsiderSql('requester')}
    AND NOT EXISTS(SELECT 1 FROM contact_erasures e WHERE e.project_id=m.project_id AND e.contact_id IN (author.id,requester.id))`}
 }
 

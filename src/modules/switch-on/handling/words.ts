@@ -1,17 +1,16 @@
 /** What HappyToHelp itself does with a message, in the words both the agent's answer and the owner's page use. */
-export type Lands='new'|'joined'|'held'|'refused'|'duplicate'|'cannot_tell'
+export type Lands='new'|'joined'|'held'|'duplicate'|'cannot_tell'
 export const landsWords:Record<Lands,string>={
  new:'HappyToHelp opens a ticket for it.',joined:'HappyToHelp puts it in a ticket that is already there.',held:'HappyToHelp sets it aside in Suspended mail. It is in no ticket until somebody lets it in.',
- refused:'HappyToHelp refuses it. Nobody sees it.',duplicate:'HappyToHelp takes it as a second copy and opens nothing.',cannot_tell:'Nobody can tell where it would go.',
+ duplicate:'HappyToHelp takes it as a second copy and opens nothing.',cannot_tell:'Nobody can tell where it would go.',
 }
 export const noteWords={
- no_words:'It holds nothing but quoted mail or a signature. If a file came with it, HappyToHelp takes it: an import does not always bring files.',
+ says_nothing:'It says nothing of its own: no words, only quoted mail or a signature, and no file. If a file came with it, HappyToHelp takes it: an import does not always bring files.',
  quote_unclear:'Nothing tells the customer’s words from the quoted mail, so a person has to read it first.',
  not_on_ticket:'Somebody else wrote it, from an address that is not in this ticket. If your team had that address in copy, it goes into the ticket: the import does not say.',
  same_words:'The same person sent the same words at the same moment. This takes it for one mail to two addresses. Only its Message-ID proves it, and the import has none.',
  second_answer:'Your team answered this copy as well. In HappyToHelp there is no second ticket to answer in.',
  answer_not_possible:'Your team answered it. In HappyToHelp somebody has to find it in Suspended mail first.',
- not_seen:'Your team answered it. In HappyToHelp nobody would have seen it.',
  not_connected:'It came by a way that does not reach HappyToHelp until you connect it.',
  no_address:'The customer’s address is not known here, so another open ticket of the same customer may have taken it.',
  open_chat:'The same address has an open chat. It depends on how that chat was signed in whether this goes into it.',
@@ -19,6 +18,7 @@ export const noteWords={
  other_matter:'Your old service had it in a ticket of its own. Here it goes into this customer’s open ticket.',
  merged:'Your team put the two tickets together by hand. Here there is nothing to put together.',
  perhaps_solved:'If your team had already solved that ticket, it gets a ticket of its own. The import does not say.',
+ asks_first:'The answer to the other message would solve the shared ticket. HappyToHelp names this one first, because it still waits, and the ticket stays open.',
  solved_early:'The answer to the other message solves the shared ticket while this one still waits. No late warning comes after that, and the customer can be told that it is solved.',
  solved_unfinished:'The answer to the other message solves the shared ticket before your team was done with this one. The customer can be told too early that it is solved.',
  looks_like_machine:'HappyToHelp takes the subject or the address for a program’s, so the customer gets no automatic mail. The team is told as usual.',

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {message} from '../email/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
@@ -169,17 +170,19 @@ export async function switchOnJourney(){
   await old('old-hours','Opening hours',[[20,'old-noor','Are you open on Sunday?'],[30,null,'No, from Monday.']])
   const untouched=await stored(),reached2=app.requests.length,itself=await native(base+'?view=not_looked'),mine=id=>itself.turns.find(row=>row.message_id===id).happytohelp
   assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>[mine(id).lands,mine(id).with?.message_id??null]),[['new',null],['joined','old-colour-1'],['held',null]])
-  assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>mine(id).mail.map(mail=>mail.kind)),[['received','answer'],['solved','answer'],[]],'the answer about the colour says that the parcel is solved')
-  assert.ok(mine('old-parcel-1').notes.some(note=>note.includes('while this one still waits')))
+  assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>mine(id).mail.map(mail=>mail.kind)),[['received','answer'],['answer'],[]],'the answer about the colour does not say that the parcel is solved')
+  assert.ok(mine('old-parcel-1').notes.some(note=>note.includes('the ticket stays open')))
   assert.deepEqual(mine('old-parcel-3').told.map(told=>told.why),['held'])
   assert.deepEqual((await call(page,{message_id:'old-parcel-3'})).turn.messages.map(message=>message.another_person),[undefined,undefined,true],'whoever answers sees that somebody else wrote')
   assert.equal(itself.turns.find(row=>row.conversation_id===quiet.id).happytohelp,null,'a message that came in here has its own ticket to show')
-  assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[6,2,1,2])
+  assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[6,2,1,1])
   assert.deepEqual(['old-size-1','old-size-3','old-hours-1'].map(id=>mine(id).notes.some(note=>note.includes('before your team was done with this one'))),[true,false,false],'a question back to the customer does not finish a matter')
   assert.ok((await call(page,{view:'not_looked'})).turns.every(turn=>!('happytohelp' in turn)),'the queue does not give it away')
   await record(propose,{id:'old-parcel',message_id:'old-parcel-1',would:'hold',needs:need})
-  assert.deepEqual((await call(page,{})).turns.find(row=>row.message_id==='old-parcel-1').happytohelp,mine('old-parcel-1'))
-  assert.equal((await call(dryRun,{days:14},await f.bearer([read]))).measures.find(item=>item.label.startsWith('Solved with that other')).new,'2')
+  // The agent's copy writes each time out as well.
+  const agents=JSON.parse(JSON.stringify((await call(page,{})).turns.find(row=>row.message_id==='old-parcel-1').happytohelp,(name,value)=>name==='at_iso'?undefined:value))
+  assert.deepEqual(agents,mine('old-parcel-1'))
+  assert.equal((await call(dryRun,{days:14},await f.bearer([read]))).measures.find(item=>item.label.startsWith('Solved with that other')).new,'1')
   // The two services as a whole: also a message that waits for the owner is judged, and the old service's wins come first.
   const serve=(id,message_id,better,more={})=>record(compare,{id,message_id,better,why:'The parcel leaves while the ticket reads solved.',...more})
   assert.equal((await record(compare,{id:'old-parcel',message_id:'old-parcel-1',why:'Neither.'})).refused,'invalid_arguments')
@@ -205,6 +208,33 @@ export async function switchOnJourney(){
   assert.deepEqual((await call(page,{view:'nobody_can_tell'})).turns.map(row=>row.message_id),['old-parcel-3'])
   assert.deepEqual(await stored(),untouched,'working it out changes no ticket, queue, notification or message')
   assert.equal(app.requests.length,reached2)
+
+  // The same mail, once imported and once received: what was foretold is what happens.
+  const quote='On Mon, 2 Feb 2026 at 10:00, Northwind wrote:\n> Your parcel is on its way.',inbox='help@desk.example.test'
+  const filed='--b\r\nContent-Type: text/plain\r\n\r\n\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=damage.txt\r\n\r\nphoto\r\n--b--'
+  await app.sql("INSERT OR REPLACE INTO email_settings VALUES(?,'Desk','desk@desk.example.test',?,1,1)",owner.projectId,inbox)
+  const alike=[
+   {who:'file',subject:'',text:'',file:true,lands:'new'},{who:'title',subject:'Are you open on Sunday?',text:'',lands:'new'},
+   {who:'nothing',subject:'',text:'',lands:'held',reason:'message_empty'},{who:'quote',subject:'Re: Your parcel',text:quote,lands:'held',reason:'message_empty'},
+   {who:'person',subject:'Invoice from May is wrong',text:'Please correct it.',lands:'new'},{who:'invoices',subject:'Invoice from Northwind',text:'Total 40.00.',lands:'new',program:true},
+   // An import keeps no return address, so this one looks like a person's there.
+   {who:'billing.office',subject:'Invoice from Northwind',text:'Total 40.00.',lands:'new',envelope:'bounces@mailer.example.test',program:true,hidden:true},
+  ]
+  for(const {who,subject,text,file} of alike){
+   await app.sql('INSERT INTO contacts(id,project_id,name,email,external_id,created_at) VALUES(?,?,?,?,?,?)','old-'+who,owner.projectId,who,who==='person'?null:`${who}@customer.example`,'import:zendesk:'+who,start)
+   await old('was-'+who,subject,[[0,'old-'+who,text]])
+   if(file)await app.sql("INSERT INTO media(id,project_id,conversation_id,uploaded_by,object_key,filename,content_type,size,message_id,created_at) VALUES('was-file',?,'was-file','old-file','was-file','damage.txt','text/plain',5,'was-file-1',?)",owner.projectId,start)
+  }
+  const foretold=await native(base+'?view=not_looked')
+  assert.ok(foretold.happytohelp.limits.some(limit=>limit.includes('return address')))
+  for(const {who,subject,text,file,lands,reason,envelope,program=false,hidden=false} of alike){
+   const from=who+'@buyers.example.test',id=randomUUID()+'@buyers.example.test',said=foretold.turns.find(row=>row.message_id===`was-${who}-1`).happytohelp
+   const mail=file?message({id,to:inbox,from,subject,type:'multipart/mixed; boundary=b',text:filed}):message({id,to:inbox,from,subject,text})
+   assert.equal((await app.email(mail,{from:envelope??from,to:inbox,direct:true})).status,200,who)
+   const real=await app.first("SELECT i.message_id,json_array_length(i.evidence_json,'$.reasons') marks,(SELECT s.reason FROM suspended_emails s WHERE s.receipt_id=i.id) reason FROM inbound_emails i WHERE json_extract(i.evidence_json,'$.header_from')=?",from)
+   assert.deepEqual([real.message_id?'new':'held',real.reason??undefined,real.marks>0],[lands,reason,program],who)
+   assert.deepEqual([said.lands,said.notes.some(note=>note.includes('says nothing of its own')),said.notes.some(note=>note.includes('for a program’s'))],[lands,reason==='message_empty',program&&!hidden],who)
+  }
 
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)

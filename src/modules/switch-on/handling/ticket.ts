@@ -1,3 +1,4 @@
+import {unansweredTurns} from '../../conversations/unanswered'
 import {asksForNoMoreMail} from '../../customers/asks-no-mail'
 import type {CustomerEvent} from '../../integrations/triggers/templates'
 import type {WorkflowCalendar} from '../../workflows/calendars'
@@ -37,6 +38,8 @@ export class ReplayTicket{
  private waiting=new Map<string,{said:Said;handling:Handling}>()
  /** The last message of each conversation of the old service that ended up here. */
  private matters=new Map<string,{id:string;handling:Handling}>()
+ /** What was said since it was last solved. A `matter` came by mail that named no ticket. */
+ private turns:{reply:boolean;matter:boolean}[]=[]
  private sla:{policy:SlaPolicy;calendar:WorkflowCalendar;state:SlaState}|null=null
  constructor(private rules:HandlingRules,readonly first:Said,readonly channel:'email'|'widget',readonly address:string|null,handling:Handling){
   this.people=new Set(address?[address]:[])
@@ -61,8 +64,8 @@ export class ReplayTicket{
    handling.told.push({why,at,who:free,...free.length>1?{one_of:true as const}:{},or_else:others,...rule?{rule}:{}})
   }
  }
- customer(said:Said,words:string,handling:Handling){
-  this.last=handling;this.latest=words;this.updated=this.lastCustomer=said.at;this.ran.clear();this.unsure=false
+ customer(said:Said,words:string,handling:Handling,matter:boolean){
+  this.turns.push({reply:false,matter});this.last=handling;this.latest=words;this.updated=this.lastCustomer=said.at;this.ran.clear();this.unsure=false
   this.from.add(said.conversation_id);this.waiting.set(said.message_id,{said,handling});this.matters.set(said.conversation_id,{id:said.message_id,handling})
   if(this.status!=='new'&&this.status!=='open'){this.status='open';this.changed=said.at;this.solvedAt=null}
   this.clock(said.at,'customer_reply')
@@ -71,11 +74,19 @@ export class ReplayTicket{
   this.tell('new_message',said.at,handling)
  }
  answer(settles:(conversation:string)=>boolean,at:number,by:string|null,handling:Handling){
-  this.mail('answer',at,handling)
+  this.mail('answer',at,handling);this.turns.push({reply:true,matter:false})
   this.updated=this.answered=at;this.with=by??this.with;this.answerHeld=false
   for(const [id,{said}] of this.waiting)if(settles(said.conversation_id))this.waiting.delete(id)
   if(this.status==='new'){this.status='open';this.changed=at}
   this.clock(at,'operator_reply')
+ }
+ /** The team was done with one conversation of the old service. Where another question on the ticket still waits, HappyToHelp
+  * names it and solves nothing. */
+ leave(conversation:string,status:Status,at:number,known:boolean,later:(conversation:string)=>boolean){
+  const others=(status==='solved'||status==='closed')&&this.open&&unansweredTurns(this.turns).length?[...this.waiting.values()].filter(({said})=>said.conversation_id!==conversation):[]
+  if(!others.length)return this.set(status,at,known,later)
+  this.unsure=false
+  for(const {handling} of others)if(!handling.notes.includes('asks_first'))handling.notes.push('asks_first')
  }
  /** `later`: whether the old service dealt with that conversation only after this moment. `known`: whether the import says when. */
  set(status:Status,at:number,known=true,later:(conversation:string)=>boolean=()=>false){
@@ -86,7 +97,7 @@ export class ReplayTicket{
   this.status=status;this.changed=this.updated=at;this.ran.clear()
   this.clock(at,'changed',{status_category:status})
   if(!before||this.open){if(this.open)this.solvedAt=null;return}
-  this.solvedAt=at
+  this.solvedAt=at;this.turns=[]
   if(!this.toldSolved&&this.notice('ticket_solved')){this.toldSolved=true;this.mail('solved',known?at:null)}
   for(const {said,handling} of this.waiting.values())if(later(said.conversation_id)&&!handling.notes.includes('solved_early'))handling.notes.push('solved_early')
   for(const [conversation,{id,handling}] of this.matters)if(!this.waiting.has(id)&&later(conversation)&&!handling.notes.includes('solved_unfinished'))handling.notes.push('solved_unfinished')
@@ -96,7 +107,8 @@ export class ReplayTicket{
   for(const action of definition.actions){
    if(action.type==='notify'&&customerNoticeKind(action.kind)&&!this.quiet&&this.address)this.mail('reminder',due)
    const category=action.type==='status'&&(this.rules.categories.get(action.status_id)??action.status_id)
-   if(category)this.set(category as Status,due)
+   // As in workflows/actions.ts: a rule never solves over a question that waits. The ticket goes back to the team.
+   if(category)this.set((category==='solved'||category==='closed')&&this.open&&unansweredTurns(this.turns).length?'open':category as Status,due)
   }
  }
  /** Lets the time pass up to a moment. After the last one nobody asks the clock again. */

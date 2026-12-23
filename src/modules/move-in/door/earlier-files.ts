@@ -40,8 +40,9 @@ export function earlierFiles(snapshot:DoorSnapshot,jobId:string):EarlierFiles{
    const key=recordKey(record),hash=held.get(key)
    if(hash!==undefined){
     if(sentAgain(record,hash))return [again(record)]
-    if(hash===record.payloadHash||!prepared.known.has(key)||!keepsChanged(record.kind))return [record]
-    // The person, company or field stays as imported. The kit hears only that it changed, never the new value.
+    if(hash===record.payloadHash||!prepared.known.has(key)||!keepsChanged(record.kind)&&record.kind!=='ticket_comment')return [record]
+    // The person, company or field stays as imported, and so does a comment written the same with other details. The
+    // kit hears only that it changed, never the new value.
     if(record.kind===STAFF_REQUESTER)return []
     const kind=record.kind+CHANGED
     prepared.omissions.set(`${kind}/${record.sourceId}`,[KEPT_AS_IMPORTED])

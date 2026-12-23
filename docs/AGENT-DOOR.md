@@ -1285,7 +1285,7 @@ out, because it shows how earlier messages were answered. It is `null` for a mes
 | `new` | It opens a ticket. |
 | `joined` | It goes into a ticket that is there: its own thread, or this customer's latest open ticket when it names none. `with` has the first message of that ticket. |
 | `held` | It waits in Suspended mail and is in no ticket: another address wrote into the ticket, or nothing tells the customer's words from the quoted mail. |
-| `refused` | It has no text and no file. |
+| `refused` | It holds nothing but quoted mail or a signature, and no file. |
 | `duplicate` | The same words from the same address at the same moment, sent to two addresses. `with` has the first copy. |
 | `cannot_tell` | An import does not carry enough to say. |
 

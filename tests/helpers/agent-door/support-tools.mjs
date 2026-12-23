@@ -226,7 +226,8 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  for(const [name,args] of [[newNames[0],{}],[newNames[1],{id:shared.id}],[newNames[2],{project_id:owner.projectId}],[newNames[3],{id:ticket.id}],[newNames[4],{id:ticket.id,content:'Must have own scope',draft_id:null,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()}]]){
   const refused=await rpc('tools/call',{name,arguments:args},wrongScope);assert.equal(refused.status,403);assert.equal(refused.data.error.data.code,'insufficient_scope')
  }
- const prepared=await supportFixtures({request:(url,init)=>app.request(new URL(url).pathname,{...init,raw:true}),origin:context.origin,cookie:'h2h_session='+owner.token,now:Date.now(),database:async()=>app.db})
+ const prepared=await supportFixtures({request:(url,init)=>app.request(new URL(url).pathname,{...init,raw:true}),origin:context.origin,cookie:'h2h_session='+owner.token,now:Date.now(),database:async()=>app.db,
+  tool:async(name,args)=>(await rpc('tools/call',{name,arguments:args})).data})
  const fixtureJourney=JSON.parse(await readFile(new URL('./support-surface-journey.json',import.meta.url),'utf8')).journey
  const outputs=new Map()
  for(const step of fixtureJourney){

@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "2eb847562abd571709a672d711c6461ee1514aaf6dad738cfe526f3c41ca903e",
+      "sha256": "fea4a42fc174ddf6a8cfab8a88246e2cf55de717666ae83ff6cdae060e19d8ed",
       "executable": false
     },
     "AGENTS.md": {
@@ -1609,7 +1609,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "2fee2c998937cdf0d82b6d72b1a83386ebd527b0e3f9ac0f8a3e35ee0c8cf234",
+      "sha256": "b0656f7c0686e6caaea6aeebec9ef2d8f8c4cfff437142e434038f7a40727870",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -4901,7 +4901,7 @@
       "executable": false
     },
     "src/edition/agent-door/money-hold.ts": {
-      "sha256": "164bbf7e70ec6d0d5c51877c3cb0b713f5d4cad96830b68db0ad057350d26e5a",
+      "sha256": "b9e682c0fc4a63272d8d5449ff50f549508559519b13e8947fa74b055d37315f",
       "executable": false
     },
     "src/edition/agent-door/money-rule.ts": {
@@ -16237,7 +16237,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/page-style.ts": {
-      "sha256": "9f2a3113ae5b5c9cec019de72112ecaada1a80c77e88de57312855ccbb159934",
+      "sha256": "f375294f65c1a38b1a112421f4827bd1130cdc23e46475481a3adf5aa2dde9a1",
       "executable": false
     },
     "src/vendor/agent-base/modules/agent-door/page-words.ts": {
@@ -18257,7 +18257,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/support-tools.mjs": {
-      "sha256": "15c8f882d54891fa4ac797ca970f38234a6bee40fc646491337497ba5bb3d850",
+      "sha256": "d07db0c905a8e9fad164e78291b56d7e16a6537b34040376e085040c8b7884d3",
       "executable": false
     },
     "tests/helpers/agent-door/surface-journey.json": {
@@ -18501,7 +18501,7 @@
       "executable": false
     },
     "tests/helpers/conversation/model-races.mjs": {
-      "sha256": "bd02de509e4383ce2c4466fbf8e621bd828efb3c1351c19e3b94769cf9adc521",
+      "sha256": "d4c0dea6ce8cfe0d10c4ccd6d231d7362f4bc4e3137b7590f772b4811939fe6b",
       "executable": false
     },
     "tests/helpers/conversation/response-loss.mjs": {

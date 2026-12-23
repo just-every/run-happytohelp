@@ -56,14 +56,14 @@ export async function modelWriterRaces(){
    const jobs=(await app.takeJobs()).filter(job=>job.type==='ai.generate'&&ids.has(job.id))
    assert.equal(jobs.length,2)
    let entered=0;const ready=Promise.withResolvers(),release=Promise.withResolvers(),calls=a.providerCalls()
-   ai.respond=async()=>{const reply=++entered===1?'Refund approved':'Refund refused';if(entered===2)ready.resolve();await release.promise;return reply}
+   ai.respond=async()=>{const reply=++entered===1?'Tuesday it is':'Wednesday it is';if(entered===2)ready.resolve();await release.promise;return reply}
    const running=Promise.all(jobs.map(job=>a.run([job])))
    try{
     await Promise.race([ready.promise,new Promise((_,reject)=>{const timer=setTimeout(()=>reject(Error('both model writers must reach the provider')),10000);timer.unref()})])
     release.resolve();await running
     const transcript=await visitor.transcript(),answers=transcript.messages.filter(m=>m.actor_role==='ai')
     assert.equal(answers.length,1);assert.equal(transcript.revision,2);assert.equal(transcript.lastMessageId,answers[0].id)
-    assert.ok(['Refund approved','Refund refused'].includes(answers[0].content))
+    assert.ok(['Tuesday it is','Wednesday it is'].includes(answers[0].content))
     assert.deepEqual((await generations(visitor.conversationId)).map(g=>g.state).sort(),['completed','superseded'])
     await a.run(jobs);assert.equal(a.providerCalls(),calls+2);assert.deepEqual(await visitor.transcript(),transcript)
    }finally{release.resolve();await running}

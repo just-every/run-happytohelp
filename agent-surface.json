@@ -1016,6 +1016,10 @@
                   "minLength": 1,
                   "maxLength": 200
                 },
+                "url": {
+                  "type": "string",
+                  "description": "Opens this ticket for a signed-in teammate, such as the owner. It grants nothing by itself. Not a link for customers."
+                },
                 "subject": {
                   "type": "string"
                 },
@@ -1686,6 +1690,10 @@
             "type": "object",
             "description": "Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.",
             "properties": {
+              "url": {
+                "type": "string",
+                "description": "Opens this ticket for a signed-in teammate, such as the owner. It grants nothing by itself. Not a link for customers."
+              },
               "requester": {
                 "type": [
                   "object",
@@ -1870,7 +1878,25 @@
                 "items": {
                   "type": "object"
                 },
-                "description": "Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, or no_answer. next says what to do now. This is the place to look for his answer."
+                "description": "Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+              },
+              "draft_waiting": {
+                "type": "object",
+                "description": "Present when an unsent reply draft is saved on this ticket for the person you work for: when it was saved, and what to do. A reply or a private note from here deletes it.",
+                "properties": {
+                  "saved_at": {
+                    "type": "integer",
+                    "description": "Unix milliseconds."
+                  },
+                  "next": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "saved_at",
+                  "next"
+                ],
+                "additionalProperties": false
               }
             }
           },
@@ -2521,6 +2547,78 @@
         },
         "required": [
           "ticket",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.withdraw",
+      "scope": "happytohelp.conversations.reply",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket."
+          },
+          "approval_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The waiting request."
+          }
+        },
+        "required": [
+          "id",
+          "approval_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "withdrawn": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "approval_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "approval_id",
+              "next"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "withdrawn",
           "operation"
         ],
         "additionalProperties": false
@@ -7561,6 +7659,35 @@
           }
         }
       ]
+    },
+    {
+      "id": "withdraw-waiting-reply",
+      "tool": "happytohelp.conversations.withdraw",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        },
+        "approval_id": {
+          "$fixture": "external",
+          "pointer": "/waiting_reply_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        }
+      }
     },
     {
       "id": "send-customer-reply",

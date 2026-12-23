@@ -5,6 +5,7 @@ import type {SavedApproval} from '../../vendor/agent-base/modules/agent-door/app
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {mayRead} from './owner-answers'
+import {leftAlone} from './no-more-mail'
 
 // An answer of the owner's that the manager still has to act on. Once it has told the customer "I have asked", the ticket
 // is answered and leaves needs_reply, so that queue names these tickets beside its rows.
@@ -19,7 +20,8 @@ export const ownerAnswersSchema={type:'object',properties:{meaning:{type:'string
  required:['meaning','tickets'],additionalProperties:false,
  description:'Only with needs_reply, on its first page: tickets where the owner said no to an ask_owner reply, or said yes to words that were not sent, and the customer has had no reply since. These need you although the queue may not list them.'}
 
-/** Tickets the owner has answered and nobody has acted on. A yes that was sent needs nothing. */
+/** Tickets the owner has answered and nobody has acted on. A yes that was sent needs nothing, and neither does a customer who wants no
+ * more mail. */
 export async function ownerAnswerSummary(env:Env,ctx:ToolContext,actor:Actor){
  if(ctx.clientId?.startsWith('edition:'))return {}
  const rows=(await env.DB.prepare(`WITH answered AS (SELECT ask.saved,ask.state,json_extract(ask.saved,'$.args.id') ticket,
@@ -30,6 +32,8 @@ export async function ownerAnswerSummary(env:Env,ctx:ToolContext,actor:Actor){
   SELECT c.id,c.subject,answered.saved,answered.state,answered.answered_at FROM answered CROSS JOIN conversations c ON c.id=answered.ticket
   WHERE c.project_id=? AND ${ticketScopeSql('?')} AND ${contactAvailableSql()} AND answered.answered_at>?
    AND NOT (c.resolved_at IS NOT NULL AND c.resolved_at>=${ms('answered.answered_at')})
+   AND NOT (c.resolved_at IS NOT NULL AND EXISTS(SELECT 1 FROM h2h_agent_operations op WHERE op.project_id=c.project_id AND op.target_type='conversation' AND op.target_id=c.id
+     AND op.tool IN ('happytohelp.conversations.status','happytohelp.conversations.note') AND op.at>=${ms('answered.answered_at')}))
    AND NOT EXISTS(SELECT 1 FROM messages m WHERE m.project_id=c.project_id AND m.conversation_id IN (SELECT c.id UNION ALL
      SELECT f.conversation_id FROM ticket_followups f WHERE f.project_id=c.project_id AND f.original_id=c.id)
     AND m.actor_role IN ('owner','admin','operator') AND m.erased_at IS NULL AND m.created_at>=${ms('answered.answered_at')})
@@ -39,8 +43,8 @@ export async function ownerAnswerSummary(env:Env,ctx:ToolContext,actor:Actor){
  const tickets:{id:string;subject:string;answer:'no'|'yes_not_sent';answered_at:string}[]=[]
  for(const row of rows){
   if(tickets.length===listed)break
-  if(tickets.some(ticket=>ticket.id===row.id)||!await mayRead(env,ctx,JSON.parse(row.saved) as SavedApproval))continue
+  if(tickets.some(ticket=>ticket.id===row.id)||!await mayRead(env,ctx,JSON.parse(row.saved) as SavedApproval)||await leftAlone(env,row.id))continue
   tickets.push({id:row.id,subject:row.subject??'',answer:row.state==='rejected'?'no':'yes_not_sent',answered_at:row.answered_at})
  }
- return tickets.length?{owner_answers:{meaning:'The owner has answered what you asked, and these customers have had no reply since. Read each ticket with happytohelp.conversations.read: ticket.asked_owner says what he answered and what to do next. A ticket leaves this list when you reply to the customer or solve it.',tickets}}:{}
+ return tickets.length?{owner_answers:{meaning:'The owner has answered what you asked, and these customers have had no reply since. Read each ticket with happytohelp.conversations.read: ticket.asked_owner says what he answered and what to do next. A ticket leaves this list when you reply to the customer or solve it. One that was solved before he answered leaves it when you set it to solved again or add a private note.',tickets}}:{}
 }

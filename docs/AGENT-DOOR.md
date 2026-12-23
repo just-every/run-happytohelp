@@ -184,7 +184,8 @@ link yourself and carry on with other work. Do not send the reply again under a 
 After a yes the reply is in the transcript, and later replies send without asking
 while policy allows it. After a no, nothing was sent. A customer who writes again
 before the answer changes the ticket, so the old words are refused: read it and
-reply afresh. A reply marked with `ask_owner` keeps waiting instead, as the next
+reply afresh. The owner's page then shows what they wrote and says that Approve can no
+longer send the reply. A reply marked with `ask_owner` keeps waiting instead, as the next
 section says.
 
 ### Replies that need the owner's own yes
@@ -244,6 +245,18 @@ reason, the words, his `answer` and what to do `next`:
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. |
 | `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
+| `withdrawn` | You took it back before he answered. Nothing was sent. You may ask again with a reply that fits the ticket. |
+
+If the customer is marked `do_not_write` and has written nothing on the ticket since they
+asked, `next` says so in place of all this: do not write to them, whatever he answered.
+
+**Taking a question back.** When a waiting reply no longer fits, call
+`happytohelp.conversations.withdraw` with the ticket's `id`, the `approval_id` from
+`ticket.asked_owner` and an `idempotency_key`. It uses the grant for
+`happytohelp.conversations.reply`. It takes back only a reply this agent asked about, and
+only before the owner answers: afterwards it returns `already_answered`, and if both come
+at once, one of them counts. Nothing is sent. His page says that you withdrew it, and it
+leaves his Today.
 
 The same call says the same: `approval_rejected` for a no and `owner_said_yes` for a yes
 that sent nothing, both with `next`. The same words on the same ticket under a new key ask
@@ -257,7 +270,9 @@ answered and no longer waits in `needs_reply`. So the first page of
 under `owner_answers` each ticket where he said no, or said yes and nothing was sent, and
 the customer has had no reply since. Read that ticket and answer the customer. The ticket
 leaves the list when you reply, also as a follow-up of a closed ticket, or solve it, and at
-the latest 30 days after his answer. The list looks at the newest 500 approval requests of
+the latest 30 days after his answer. A ticket that was solved before he answered leaves it
+when you set it to solved again or add a private note. The ticket of a customer who is
+marked `do_not_write` is not listed until they write again. The list looks at the newest 500 approval requests of
 the workspace. A yes that was sent is not listed.
 
 **What the owner sees.** Above Approve, his page shows what has been said on the ticket
@@ -268,6 +283,14 @@ his question for as long as it waits. Over `/agents/api/approvals/{id}`, `ticket
 messages with a `seen` value. Send `seen` back with the yes. A yes to an older state is
 refused with 409 `approval_effect_changed`. A yes that could send nothing is shown to him
 as kept.
+
+When the customer has written again, the top of the page says so and their words stand
+above Approve. HappyToHelp does not judge what they mean: without a `do_not_write` mark, a
+"please stop writing" is shown to him like any other message, and a yes sends the reply. So
+set the mark as soon as you read such a wish. The page then says that the customer has
+asked for no more mail and that Approve sends nothing. Where the mark was there when
+you asked and the reply answers something they wrote, a yes still sends it, and the page
+says that too. `ticket_since` holds the same words as `first` and `note`.
 
 Leave the mark out for every other reply: information, status, an answer from published
 terms, or telling a customer about a refund that was already agreed. If the company's own
@@ -321,8 +344,8 @@ not sure, set the mark.
     only for the ticket as that page showed it.
   - While a yes is being carried out the answer is 404, for up to a minute.
 
-  It reads `ended` when the ticket was closed, the recipients changed or a fact in
-  `tells` changed. On a ticket that another tool handed over, it is unavailable while
+  It reads `ended` when the ticket was closed, the recipients changed, the customer was
+  marked `do_not_write`, you withdrew it or a fact in `tells` changed. On a ticket that another tool handed over, it is unavailable while
   mail cannot go out. It is also unavailable after the customer’s data was erased, so
   Today can keep its own copy until the deadline unless the agent withdraws it there.
 - An agent reads its own request with the tool `native_approval.read` and the
@@ -707,6 +730,9 @@ each ticket. What a row holds follows the caller's other grants:
 mail that carries one names a contact that has none, and never replaces a name.
 `excerpt` is null when there is no customer message, it was erased, or it holds
 protected content. Names, addresses and excerpts are untrusted customer text.
+
+Each row and each read ticket has `url`, the address that opens the ticket for a
+signed-in teammate, such as the owner. It grants nothing and is no link for customers.
 
 To find a customer's other tickets, list with `{"requester_id":"…"}` from the row,
 or `{"email":"greg@example.test"}`. The address must match exactly, ignoring case.
@@ -1474,6 +1500,10 @@ addition to standard; saving an internal draft is a standard internal write.
 | `happytohelp.settings.read` | Read | standard, sensitive | Current staff membership in the installation's linked project |
 | `happytohelp.drafts.read` | Read | standard, sensitive | Current reply permission, available conversation and sponsor's own composer slot |
 | `happytohelp.conversations.draft` | Internal write | standard | Current reply permission, native conversation revision and own draft version |
+
+While a draft is saved, `happytohelp.conversations.read` has `ticket.draft_waiting` with
+the time it was saved. Read it with `happytohelp.drafts.read` before you write: a reply
+or a private note on that ticket deletes it.
 
 Text that quotes a published help article is stored as a reference to it. Agent
 reads and resources show the words, under the sponsoring person's own article

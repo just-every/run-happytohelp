@@ -3,6 +3,7 @@ import { decidePolicy, usage, usageToday } from '../../vendor/agent-base/modules
 import { askOf, businessRequest, BUSINESS_REQUEST_TOOL, soleOwner } from './today-request'
 import { markedNow, type MarkedNow } from './owner-today'
 import { FACT_CHANGED } from './facts-told'
+import { ASKED_NOT } from './reply-refusals'
 import { asksOwner } from './ask-owner'
 import { runtime } from './reply-permission'
 import type { Env } from '../../platform/env'
@@ -20,7 +21,7 @@ import { yesUnder } from '../../vendor/agent-base/modules/agent-door/standing'
 import { nativeTarget } from '../../vendor/agent-base/modules/agent-door/target'
 import type { Person, PolicyState, Runtime } from '../../vendor/agent-base/modules/agent-door/types'
 
-/** The tool's own refusals that end the request, with a changed fact in `tells`. A record that moves during the read is no such one:
+/** The tool's own refusals that end the request, with a changed fact in `tells` and a customer who asked not to be written to. A record that moves during the read is no such one:
  * the next read finds it settled. */
 const FINAL = ['ticket_closed_followup_required', 'followup_exists', 'reply_already_sent']
 /** The first minute of a yes, in which nothing is known yet about how it ends. */
@@ -54,7 +55,7 @@ async function waiting(env: Env, rt: Runtime, saved: SavedApproval, state: Polic
     return sameFacts(saved.classes, classes) && await digest(shown) === saved.summary_sha256 ? held : 'ended'
   } catch (cause) {
     if (!(cause instanceof ToolRefusal)) throw cause
-    return FINAL.includes(cause.code) || cause.details?.reason === FACT_CHANGED ? 'ended' : null
+    return FINAL.includes(cause.code) || [FACT_CHANGED, ASKED_NOT].includes(String(cause.details?.reason)) ? 'ended' : null
   }
 }
 

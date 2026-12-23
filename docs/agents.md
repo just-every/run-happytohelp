@@ -31,6 +31,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.conversations.start` | `happytohelp.conversations.start` | Write | external, sensitive |
 | `happytohelp.conversations.status` | `happytohelp.conversations.status` | Write | standard |
 | `happytohelp.conversations.update` | `happytohelp.conversations.update` | Write | standard |
+| `happytohelp.conversations.withdraw` | `happytohelp.conversations.reply` | Write | standard |
 | `happytohelp.drafts.context` | `happytohelp.drafts.context` | Read | standard, sensitive |
 | `happytohelp.drafts.prepare` | `happytohelp.drafts.prepare` | Write | standard, sensitive |
 | `happytohelp.drafts.read` | `happytohelp.drafts.read` | Read | standard, sensitive |

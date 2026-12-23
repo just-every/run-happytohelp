@@ -4,7 +4,7 @@ import {articleList,articleListInput} from './article-list'
 import {afterId,idPage,nextCursor,pageCursor,pageSize} from './id-page'
 import {waitingTurnRead} from './waiting-turn'
 import {stoppedReplyRead} from './stopped-mail'
-import {listInput,listOutput,readInput,requester} from './conversation-schema'
+import {listInput,listOutput,readInput,requester,ticketUrlSchema} from './conversation-schema'
 import {withSupportReadEffects} from './read-effects'
 import {catchupTools} from './catchup'
 import {withConversationEffects} from './conversation-effects'
@@ -47,6 +47,9 @@ import {withOtherDesk} from './other-desk'
 import {withCustomerFacts} from './facts-told'
 import {askedOwnerSchema,withOwnerAnswers} from './owner-answers'
 import {ticketFactsSchema} from './facts-shape'
+import {waitingDraftSchema,withWaitingDraft} from './waiting-draft'
+import {withdrawTool} from './withdraw-reply'
+import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 import {optOutTools} from './opt-outs'
 import {aiReplyTools} from './ai-replies'
 import {heldMailSchema,heldMailTools} from './held-mail'
@@ -60,7 +63,7 @@ const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
  'conversations.list':listOutput,
- 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema}},
+ 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,draft_waiting:waitingDraftSchema}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100},more:{type:'boolean',description:'Older notes were left out.'}},
@@ -104,7 +107,10 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('conversations.list','Find support tickets, the latest customer message awaiting a reply, or replies whose email stopped after a requester change',['CONVERSATION-001','IDENTITY-001'],
    schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. With needs_reply, owner_answers names tickets where the owner said no to your ask_owner reply, or said yes to words that were not sent, and the customer still has no reply. '),
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
-   const seen=async<T extends {ticket:object}>(read:T)=>withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read))))
+   const seen=async<T extends {ticket:object}>(read:T)=>{
+    const full=await withWaitingDraft(env,c,a.id,await withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read)))))
+    return {...full,ticket:{...full.ticket,url:ticketUrl(env,c.origin,(await actorFor(env,c)).projectId,a.id)}}
+   }
    if(a.stopped_message_id!==undefined){
     if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw invalidArgument('stopped_message_id','give it with id alone, without needs_reply_message_id or q')
      return seen(await stoppedReplyRead(env,c,a.id,a.stopped_message_id))
@@ -112,7 +118,7 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(a.needs_reply_message_id!==undefined)return seen(await waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q))
     if(a.q!==undefined)throw invalidArgument('q','only together with needs_reply_message_id. To find tickets by subject, use happytohelp.conversations.list with q')
     return seen(await conversationRead(env,c,a.id,{history:a.include_history===true}))
-  },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer and what to do next. '),
+  },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer and what to do next. ticket.draft_waiting says that an unsent draft is saved, which your reply would delete. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
   read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing, claims and the AI reply mode, which no hold covers',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),
@@ -237,5 +243,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

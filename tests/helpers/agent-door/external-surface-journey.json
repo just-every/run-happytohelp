@@ -136,6 +136,35 @@
       ]
     },
     {
+      "id": "withdraw-waiting-reply",
+      "tool": "happytohelp.conversations.withdraw",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        },
+        "approval_id": {
+          "$fixture": "external",
+          "pointer": "/waiting_reply_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/ticket_id"
+        }
+      }
+    },
+    {
       "id": "send-customer-reply",
       "tool": "happytohelp.conversations.reply",
       "args": {

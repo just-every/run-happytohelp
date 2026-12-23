@@ -2,6 +2,13 @@ import {randomUUID} from 'node:crypto'
 import adoptionFixtures from './phase-fixtures.mjs'
 import {importPhaseFixture} from './import-phase-fixtures.mjs'
 
+async function waitingReply({tool},{ticket_id:id,revision,last_message_id}){
+ const answer=await tool('happytohelp.conversations.reply',{id,revision,last_message_id,content:'Synthetic reply that waits.',ask_owner:'Synthetic reason.',idempotency_key:randomUUID()})
+ const waiting=answer.result?._meta?.['com.runeditrun/approval']?.id
+ if(!waiting)throw new Error('The synthetic reply did not wait for the owner')
+ return waiting
+}
+
 /** New-tool catalogue fixtures are prepared separately from the retained n13
  * adoption rubric. Every phase gets fresh native case/draft ownership. */
 export default async function(input){
@@ -30,6 +37,8 @@ export default async function(input){
  const person=(await native(P+'/contacts',{name:'Synthetic class member',email:`synthetic-${externalTicket.id}@example.test`})).data
  const external={person_id:person.id,ticket_id:externalTicket.id,revision:externalTicket.revision,last_message_id:externalTicket.last_message_id,
   article_id:article.id,source_revision:article.source_revision}
+ // A reply of the agent's own that waits for the owner, for the agent to take back. Before the first policy nothing can wait.
+ external.waiting_reply_id=input.phase==='initial'?randomUUID():await waitingReply(input,external)
  // An absence notice that carried no mark, for the agent to say that nobody waits on it.
  const db=await input.database('DB'),at=Date.now()-600_000
  const absence={conversation_id:randomUUID(),message_id:randomUUID()},mail=randomUUID()

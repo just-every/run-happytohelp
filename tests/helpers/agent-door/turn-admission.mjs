@@ -38,7 +38,10 @@ export async function widgetFile(fixture){
  assert.deepEqual(exact.messages[0].customer_turn,native.customer_turn)
  assert.deepEqual(native.media.map(f=>f.filename),['question.txt'])
  assert.deepEqual((await rpc(read,{id})).attachments.map(f=>f.filename),['question.txt'])
- assert.doesNotMatch(JSON.stringify(exact),/unrelated|no bytes|object_key|https?:|event_key/)
+ // The ticket's own address is the only link.
+ const {url,...ticket}=exact.ticket
+ assert.equal(url,`${app.origin}/projects/${p}/conversations/${id}`)
+ assert.doesNotMatch(JSON.stringify({...exact,ticket}),/unrelated|no bytes|object_key|https?:|event_key/)
  assert.ok(!JSON.stringify(exact).includes(file.id))
  assert.ok(!JSON.stringify(exact).includes(row.event_key))
  const customer=await app.ok('/api/conversations/'+id+'/messages',{token})

@@ -230,7 +230,7 @@ export async function stoppedMailJourney(){
   assert.deepEqual(row.stopped_replies.map(r=>[r.message_id,r.message_revision]),[[quietTwo,3],[quietOne,2]])
   for(const item of row.stopped_replies){
    assert.ok(item.created_at<=item.requester_changed_at&&item.requester_changed_at<=item.stopped_at)
-   assert.deepEqual(Object.keys(item).sort(),['created_at','message_id','message_revision','requester_changed_at','stopped_at'])
+   assert.deepEqual(Object.keys(item).sort(),['created_at','created_at_iso','message_id','message_revision','requester_changed_at','requester_changed_at_iso','stopped_at','stopped_at_iso'])
   }
   const laterRow=found.find(r=>r.id===later)
   assert.deepEqual(laterRow.stopped_replies.map(r=>r.message_id),[laterStop])

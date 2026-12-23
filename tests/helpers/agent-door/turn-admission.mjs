@@ -35,7 +35,10 @@ export async function widgetFile(fixture){
  assert.deepEqual(exact.attachments,[{filename:'question.txt',content_type:'text/plain',size:16}])
  assert.equal(exact.messages[0].customer_turn.action,'opened')
  const [native]=await messages(id)
- assert.deepEqual(exact.messages[0].customer_turn,native.customer_turn)
+ // The agent reads the stored turn, with an ISO time beside each of its numbers.
+ const turn=exact.messages[0].customer_turn
+ assert.deepEqual({...turn,...native.customer_turn},turn)
+ assert.equal(turn.received_at_iso,new Date(native.customer_turn.received_at).toISOString())
  assert.deepEqual(native.media.map(f=>f.filename),['question.txt'])
  assert.deepEqual((await rpc(read,{id})).attachments.map(f=>f.filename),['question.txt'])
  // The ticket's own address is the only link.
@@ -92,7 +95,8 @@ export async function apiReply(fixture){
  assert.deepEqual(turns.map(t=>t.origin),['api_create','api_append','widget'])
  assert.deepEqual(turns.map(t=>t.event_type),[null,null,reply])
  assert.equal((await state(message.id)).action,'appended')
- assert.deepEqual((await rpc(read,{id})).messages.map(m=>m.customer_turn),turns)
+ const seen=(await rpc(read,{id})).messages.map(m=>m.customer_turn)
+ assert.deepEqual(seen.map((turn,index)=>({...turn,...turns[index]})),seen)
  await app.scheduled()
  assert.deepEqual(wire.map(w=>w.event.type),[reply])
 }

@@ -63,6 +63,11 @@
             ],
             "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
           },
+          "since_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "since as an ISO time in UTC. Absent when since is null."
+          },
           "revision": {
             "type": "string",
             "minLength": 1,
@@ -150,6 +155,11 @@
               "null"
             ],
             "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+          },
+          "since_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "since as an ISO time in UTC. Absent when since is null."
           },
           "revision": {
             "type": "string",
@@ -239,6 +249,11 @@
             ],
             "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
           },
+          "since_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "since as an ISO time in UTC. Absent when since is null."
+          },
           "revision": {
             "type": "string",
             "minLength": 1,
@@ -318,6 +333,11 @@
                   "null"
                 ],
                 "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
+              },
+              "since_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "since as an ISO time in UTC. Absent when since is null."
               },
               "revision": {
                 "type": "string",
@@ -1073,9 +1093,19 @@
                   "type": "integer",
                   "description": "Unix milliseconds."
                 },
+                "created_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "created_at as an ISO time in UTC. Absent when created_at is null."
+                },
                 "updated_at": {
                   "type": "integer",
                   "description": "Unix milliseconds."
+                },
+                "updated_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "updated_at as an ISO time in UTC. Absent when updated_at is null."
                 },
                 "last_message_id": {
                   "type": [
@@ -1162,6 +1192,11 @@
                       "type": "integer",
                       "description": "Unix milliseconds."
                     },
+                    "created_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "created_at as an ISO time in UTC. Absent when created_at is null."
+                    },
                     "kind": {
                       "type": "string",
                       "enum": [
@@ -1207,6 +1242,11 @@
                     "at": {
                       "type": "integer"
                     },
+                    "at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "at as an ISO time in UTC. Absent when at is null."
+                    },
                     "source": {
                       "type": "string"
                     },
@@ -1233,6 +1273,11 @@
                         "integer",
                         "null"
                       ]
+                    },
+                    "written_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "written_at as an ISO time in UTC. Absent when written_at is null."
                     },
                     "status_note": {
                       "type": "string"
@@ -1298,12 +1343,22 @@
                   ],
                   "description": "Latest customer turn in complete history, Unix milliseconds."
                 },
+                "latest_inbound_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "latest_inbound_at as an ISO time in UTC. Absent when latest_inbound_at is null."
+                },
                 "latest_reply_at": {
                   "type": [
                     "integer",
                     "null"
                   ],
                   "description": "Latest public staff or agent reply in complete history, Unix milliseconds. Null if there is none or the history is unknown. Not proof of delivery."
+                },
+                "latest_reply_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "latest_reply_at as an ISO time in UTC. Absent when latest_reply_at is null."
                 },
                 "continuous_wait_since": {
                   "type": [
@@ -1312,12 +1367,22 @@
                   ],
                   "description": "First continuously unanswered inbound after the last staff response, Unix milliseconds. Null if answered or unknown."
                 },
+                "continuous_wait_since_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "continuous_wait_since as an ISO time in UTC. Absent when continuous_wait_since is null."
+                },
                 "waiting_since": {
                   "type": [
                     "integer",
                     "null"
                   ],
                   "description": "Creation time of that message in Unix milliseconds, null when no reply is due."
+                },
+                "waiting_since_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "waiting_since as an ISO time in UTC. Absent when waiting_since is null."
                 },
                 "stopped_replies": {
                   "type": "array",
@@ -1338,13 +1403,28 @@
                         "type": "integer",
                         "description": "Unix milliseconds."
                       },
+                      "created_at_iso": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "created_at as an ISO time in UTC. Absent when created_at is null."
+                      },
                       "stopped_at": {
                         "type": "integer",
                         "description": "First stopped email claim for this reply, Unix milliseconds."
                       },
+                      "stopped_at_iso": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "stopped_at as an ISO time in UTC. Absent when stopped_at is null."
+                      },
                       "requester_changed_at": {
                         "type": "integer",
                         "description": "First recorded requester change away from the requester at publication, between the reply and the stop, Unix milliseconds."
+                      },
+                      "requester_changed_at_iso": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "requester_changed_at as an ISO time in UTC. Absent when requester_changed_at is null."
                       }
                     },
                     "required": [
@@ -1402,6 +1482,11 @@
                   "null"
                 ]
               },
+              "last_received_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "last_received_at as an ISO time in UTC. Absent when last_received_at is null."
+              },
               "explanation": {
                 "type": "string"
               },
@@ -1439,11 +1524,21 @@
                   "null"
                 ]
               },
+              "oldest_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "oldest_at as an ISO time in UTC. Absent when oldest_at is null."
+              },
               "next_expires_at": {
                 "type": [
                   "integer",
                   "null"
                 ]
+              },
+              "next_expires_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "next_expires_at as an ISO time in UTC. Absent when next_expires_at is null."
               },
               "released_unanswered": {
                 "type": "integer"
@@ -1805,6 +1900,11 @@
                   "at": {
                     "type": "integer",
                     "description": "Unix milliseconds."
+                  },
+                  "at_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "at as an ISO time in UTC. Absent when at is null."
                   },
                   "source": {
                     "type": "object",
@@ -2182,6 +2282,11 @@
                   "updatedAt": {
                     "type": "integer"
                   },
+                  "updatedAtIso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "updatedAt as an ISO time in UTC. Absent when updatedAt is null."
+                  },
                   "reason": {
                     "type": "string"
                   },
@@ -2225,6 +2330,11 @@
                       },
                       "updatedAt": {
                         "type": "integer"
+                      },
+                      "updatedAtIso": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "updatedAt as an ISO time in UTC. Absent when updatedAt is null."
                       },
                       "delivered": {
                         "type": "integer"
@@ -3440,11 +3550,21 @@
               "null"
             ]
           },
+          "oldest_at_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "oldest_at as an ISO time in UTC. Absent when oldest_at is null."
+          },
           "next_expires_at": {
             "type": [
               "integer",
               "null"
             ]
+          },
+          "next_expires_at_iso": {
+            "type": "string",
+            "format": "date-time",
+            "description": "next_expires_at as an ISO time in UTC. Absent when next_expires_at is null."
           },
           "released_unanswered": {
             "type": "integer"
@@ -3478,9 +3598,19 @@
                 "received_at": {
                   "type": "integer"
                 },
+                "received_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "received_at as an ISO time in UTC. Absent when received_at is null."
+                },
                 "expires_at": {
                   "type": "integer",
                   "description": "It is deleted then, unread, unless it is released first."
+                },
+                "expires_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "expires_at as an ISO time in UTC. Absent when expires_at is null."
                 },
                 "reason": {
                   "type": "string"
@@ -3544,6 +3674,11 @@
                 },
                 "released_at": {
                   "type": "integer"
+                },
+                "released_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "released_at as an ISO time in UTC. Absent when released_at is null."
                 }
               },
               "required": [
@@ -3625,9 +3760,19 @@
               "received_at": {
                 "type": "integer"
               },
+              "received_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "received_at as an ISO time in UTC. Absent when received_at is null."
+              },
               "expires_at": {
                 "type": "integer",
                 "description": "It is deleted then, unread, unless it is released first."
+              },
+              "expires_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "expires_at as an ISO time in UTC. Absent when expires_at is null."
               },
               "reason": {
                 "type": "string"
@@ -4328,6 +4473,11 @@
                   "null"
                 ]
               },
+              "last_received_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "last_received_at as an ISO time in UTC. Absent when last_received_at is null."
+              },
               "explanation": {
                 "type": "string"
               },
@@ -4600,6 +4750,11 @@
                     ],
                     "description": "When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto."
                   },
+                  "since_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "since as an ISO time in UTC. Absent when since is null."
+                  },
                   "revision": {
                     "type": "string",
                     "minLength": 1,
@@ -4641,6 +4796,11 @@
                   "null"
                 ],
                 "description": "Inclusive event cutoff in Unix milliseconds."
+              },
+              "through_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "through as an ISO time in UTC. Absent when through is null."
               },
               "owned": {
                 "type": "boolean"
@@ -5466,6 +5626,11 @@
                 "type": "integer",
                 "description": "Unix milliseconds."
               },
+              "at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "at as an ISO time in UTC. Absent when at is null."
+              },
               "source": {
                 "type": "object",
                 "description": "The tool they told, its own reference and the day they asked.",
@@ -5572,6 +5737,11 @@
                     "at": {
                       "type": "integer",
                       "description": "Unix milliseconds."
+                    },
+                    "at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "at as an ISO time in UTC. Absent when at is null."
                     },
                     "source": {
                       "type": "object",

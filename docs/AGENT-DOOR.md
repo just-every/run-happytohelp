@@ -39,6 +39,17 @@ The [agent tool registry](agents.md) lists the names and scopes.
 `agent-surface.json` records the input and output schemas. Tool names use
 `happytohelp.<area>.<verb>`; retained changes use `happytohelp.events.list`.
 Ticket and article searches and customer lists return at most 100 records a page.
+
+Every time that an answer gives as a number of Unix milliseconds has the same instant
+beside it as an ISO time in UTC: `waiting_since_iso` beside `waiting_since`, `at_iso`
+beside `at`, `updatedAtIso` beside `updatedAt`. In a change of a ticket's history,
+`from_iso` and `to_iso` stand beside `from` and `to`. Read that one and never work out a
+time from the number. `Z` means UTC: change it to the reader's own time zone before you tell
+a person a time of day. Where the number is null, the ISO time is absent. The numbers stay
+for programs that read them. This holds for tools, resources and refusals. An answer
+stored before the installation was upgraded to this is repeated under its idempotency key
+exactly as it was, without the ISO times.
+
 `next_cursor` is null at the end; otherwise pass it as `cursor` with the same
 other arguments. `happytohelp.articles.list` matches titles, not article text, and
 applies the sponsor's knowledge selection before it fills a page, so every

@@ -17,6 +17,15 @@ import {cutoverStatusJourney} from './cutover-status.mjs'
 import {importPhaseFixture} from './import-phase-fixtures.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
+// An agent that turns milliseconds into a time of day tells a customer the wrong one: each stands beside its ISO time.
+function readableTimes(value,path){
+ if(!value||typeof value!=='object')return
+ for(const [name,item] of Object.entries(value)){
+  if(Number.isInteger(item)&&item>1e12&&item<4.1e12)assert.equal(value[name+'_iso']??value[name+'Iso'],new Date(item).toISOString(),`${path}.${name}`)
+  readableTimes(item,`${path}.${name}`)
+ }
+}
+
 export async function agentDoorJourney(){
  await cutoverStatusJourney()
  const pair=await webcrypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']),kid=randomUUID(),issuer='https://business.example.test',installationId=randomUUID(),origin='https://app.example',email='morgan@example.test',sub=randomUUID(),publicKeys={[kid]:await webcrypto.subtle.exportKey('jwk',pair.publicKey)},token=randomUUID()
@@ -80,7 +89,7 @@ export async function agentDoorJourney(){
   const tools=catalogue.data.result.tools
   assert.equal(new Set(tools.map(tool=>tool.name)).size,tools.length)
   assert.equal(tools.length,0,'policy-unset tools remain unavailable')
-  const call=async(name,args,credential)=>{const response=await rpc('tools/call',{name,arguments:args},credential);assert.ok(response.data.result,JSON.stringify(response.data));const result=response.data.result;return {outcome:result.resultType==='input_required'?'pending':result.isError?'refused':'done',code:result._meta?.['com.runeditrun/error']?.code,result:result.structuredContent}}
+  const call=async(name,args,credential)=>{const response=await rpc('tools/call',{name,arguments:args},credential);assert.ok(response.data.result,JSON.stringify(response.data));const result=response.data.result;readableTimes(result.structuredContent,name);return {outcome:result.resultType==='input_required'?'pending':result.isError?'refused':'done',code:result._meta?.['com.runeditrun/error']?.code,result:result.structuredContent}}
   const unset=await call('happytohelp.conversations.note',{id:conversation.id,content:'Policy unset must not create this note',idempotency_key:randomUUID()})
   assert.equal(unset.code,'policy_unset')
   const unsetAudit=JSON.parse((await app.first('SELECT row FROM agent_door_audit ORDER BY sequence DESC LIMIT 1')).row)
@@ -122,8 +131,11 @@ export async function agentDoorJourney(){
   assert.equal(missingScope.status,403);assert.equal(missingScope.data.error.data.code,'insufficient_scope')
   assert.equal((await app.first('SELECT count(*) n FROM conversation_notes WHERE conversation_id=?',conversation.id)).n,1)
   const ticket=(await call('happytohelp.conversations.read',{id:conversation.id})).result.ticket
-  const updated=await call('happytohelp.conversations.update',{id:conversation.id,version:ticket.ticket_version,subject:'Shipping investigation',expected_revision:ticket.ticket_version,idempotency_key:randomUUID()})
+  const change={id:conversation.id,version:ticket.ticket_version,subject:'Shipping investigation',expected_revision:ticket.ticket_version,idempotency_key:randomUUID()}
+  const updated=await call('happytohelp.conversations.update',change)
   assert.equal(updated.outcome,'done',JSON.stringify(updated))
+  assert.equal(updated.result.ticket.updated_at_iso,new Date(updated.result.ticket.updated_at).toISOString())
+  assert.deepEqual(await call('happytohelp.conversations.update',change),updated,'a repeat reads the first answer, times included')
   assert.equal((await call('happytohelp.conversations.update',{id:conversation.id,version:ticket.ticket_version,subject:'Stale edit',expected_revision:ticket.ticket_version,idempotency_key:randomUUID()})).code,'revision_conflict')
   assert.equal((await call('happytohelp.conversations.update',{id:conversation.id,version:ticket.ticket_version,subject:'Stale native version without a door revision hint',idempotency_key:randomUUID()})).code,'revision_conflict')
   assert.equal((await native(`/api/dashboard/projects/${project}/conversations/${conversation.id}/ticket`)).data.subject,'Shipping investigation')

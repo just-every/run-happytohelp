@@ -13,6 +13,7 @@ import {customerEffects,type CustomerDelivery} from './external-effects'
 import {customerSurface} from './effect-authority'
 import {externalKind} from './customer-kinds'
 import {decideMoney} from './money-hold'
+import {toolWithTimes} from './times'
 export interface ExternalAction<State> {
  name:string
  title:string
@@ -121,6 +122,6 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
 
 export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,startAction(env)),tool(env,publicationAction(env))]}
 /** The reply tool while the owner's yes to a marked reply is carried out, on the ticket as he was shown it. */
-export const replyToShown=(env:Env,shown:TicketState)=>tool(env,replyAction(env,shown))
+export const replyToShown=(env:Env,shown:TicketState)=>toolWithTimes(tool(env,replyAction(env,shown)))
 /** The others a held call can be for: a message to somebody new and an article. */
-export const heldTool=(env:Env,name:string)=>externalTools(env).find(item=>item.name===name)??null
+export const heldTool=(env:Env,name:string)=>externalTools(env).map(toolWithTimes).find(item=>item.name===name)??null

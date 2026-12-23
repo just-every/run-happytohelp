@@ -4,6 +4,7 @@ import {articleRead,contextRead,conversationRead,jobRead,operationRead,readClass
 import {draftWorkResource} from './draft-work'
 import {specialistResourceDefinition} from './specialist'
 import {linkedProject} from './people.ts'
+import {resourceWithTimes} from './times'
 export function happyResources(env:Env):ResourceDefinition[]{
  const resource=(path:string,name:string,scope:string,read:(who:Who,id:string)=>Promise<any>):ResourceDefinition=>({
   uriTemplate:'happytohelp://projects/{project}/'+path,name,mimeType:'application/json',scope:'happytohelp.'+scope,effectSurface:'happytohelp.resources.read.'+scope,classes:['jobs.read','operations.read'].includes(scope)?['standard']:['standard','sensitive'],
@@ -24,5 +25,5 @@ export function happyResources(env:Env):ResourceDefinition[]{
   resource('articles/{id}','Knowledge article','articles.read',(who,id)=>articleRead(env,who,id)),
   resource('jobs/{id}','Connector work','jobs.read',(who,id)=>jobRead(env,who,id)),
   resource('operations/{id}','Attributed native operation','operations.read',(who,id)=>operationRead(env,who,id)),
- ]
+ ].map(resourceWithTimes)
 }

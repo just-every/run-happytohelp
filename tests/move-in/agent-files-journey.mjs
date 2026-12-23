@@ -96,13 +96,13 @@ export async function agentFilesJourney(){
   const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
 
   // A company that lived in Intercom: its agent sends the API's own answers through the same door.
-  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[['close','admin','<p>Goodbye</p>'],['open','user','<p>It broke again</p>'],['close','admin',null]])]
+  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[['close','admin','<p>Goodbye</p>'],['open','user','<p>It broke again</p>'],['close','admin',null]]),talker('visitor',null),talk(2,'visitor',[])]
   const chats=await review(Buffer.from(lines(intercom)),'intercom');assert.deepEqual([chats.refused,chats.rejected],[undefined,[]])
   assert.equal((await apply(chats,'intercom')).job?.state,'completed')
   const {arrived}=await call('import.status',{vendor:'intercom',planId:chats.planId});assert.equal(arrived.same,arrived.records)
   const talks=async()=>Object.fromEntries((await call('conversations.list',{moved_in:true})).conversations.filter(row=>row.moved_in.source==='intercom').map(row=>[row.moved_in.source_ticket_id,row]))
-  const chatted=await talks();assert.deepEqual(Object.keys(chatted),['1'])
-  assert.equal(chatted[1].excerpt,'It broke again','what a customer wrote to reopen a conversation came along');assert.equal(arrived.public_messages,3)
+  const chatted=await talks();assert.deepEqual(Object.keys(chatted).sort(),['1','2'],'a visitor who never left an address came along too')
+  assert.equal(chatted[1].excerpt,'It broke again','what a customer wrote to reopen a conversation came along');assert.equal(arrived.public_messages,4)
   assert.equal(app.requests.length,0,'a move sends nothing')
  }finally{await app.close();await rm(dir,{recursive:true,force:true})}
 }

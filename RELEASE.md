@@ -1,81 +1,70 @@
-# HappyToHelp 0.4.124
+# HappyToHelp 0.4.125
 
-A company can come from Zendesk, Intercom or Freshdesk with its own agent, work beside the old service for as long as it needs, and go back if it changes its mind. An answer your mail provider refuses for now goes out by itself later, and you hear of every answer that did not leave. A company that wants to be asked first now sends nothing by itself.
+You let your own agent in with a key you make yourself, and you give your first yes by opening HappyToHelp from your Business, without waiting for a mail. A company that keeps Zendesk or Freshdesk can let its agent answer the open tickets there. And a new desk now really starts quiet.
 
 **What you can do now**
 
-- **Come from Intercom or Freshdesk too.** Your Business agent can bring in their files as it already could with Zendesk and Help Scout. Later files add only what is new on each ticket, mail nobody, and leave alone what your team changed here. [How to move](docs/moving-in.md#move-while-your-old-service-still-runs) says what to do in which order while both services run.
-- **Go back.** Your agent takes out every conversation with its private notes, files and true dates. For Zendesk two commands copy them into your account, show first what they would do, and mail no customer. For another service the steps are written out, and the copying is by hand. If you move here again later, copies of your own conversations are recognised in a Zendesk file and do not come in twice. [The way back](docs/moving-in.md#move-back-to-your-old-service).
-- **Let an answer wait for the mail provider.** When your provider refuses an answer for now, HappyToHelp tries again for up to 23 hours, sends it once, and keeps answers in the order they were written. It tries again only where the provider shows that nothing was sent, or can recognise the same mail. The ticket says what became of it.
-- **Hear about it.** Owners and admins are told of every answer that did not leave. Held mail, which has no ticket yet, is announced by email, and once more two days before it is deleted.
-- **Be asked first, and mean it.** When you choose to be asked before customers are written to, the AI page and Notifications show every message that still goes out by itself, such as the away message, "Request received", "Request solved" and the rating request. Turn them all off in one step, or keep some on purpose. A new installation connected to a Business starts with all of them off and its assistant in draft, so its first customer gets nothing you did not turn on. [Messages that go out by themselves](docs/SETUP-WORKFLOW.md#messages-that-go-out-by-themselves).
-- **Answer from your own mailbox, even late.** When a customer writes again before HappyToHelp has read the answer you sent from Gmail, Microsoft 365 or another mail program, your answer stands where it belongs in time. The later question goes on waiting, and nobody is mailed.
-- **Keep every question in view.** A ticket with a second question that nobody answered says so before it is solved.
-- **Promise only what you mean.** The chat names no answer time until you enter one.
+- **Let your own agent in.** Open **Agents → Your own agent**, give the key a name, choose **Look only** or **Look and work**, and say for how long, up to 90 days. The key is shown once. "Look only" reads. "Look and work" also writes drafts and notes and sorts tickets. No key answers a customer, publishes an article or changes a setting. Your rule under **Agents** decides each call, and what needs your yes still asks you. **Stop** ends a key at once. No Business is needed. [How a key works](docs/AGENT-DOOR.md#let-your-own-agent-in-with-a-key).
+- **Say your first yes from your Business.** Press **Open HappyToHelp** in your Business. That shows that it is you, so you can answer your agent straight away, also when this installation sends no mail and you have no password here.
+- **Keep your help desk.** Under **Settings → Your help desk**, connect Zendesk or Freshdesk. Your agent reads the open tickets there, looks up how you answered before, and leaves its answer as a private note. Your team sends it, changes it or throws it away where it works today. With your yes your agent sends the answer itself. Closed tickets are not copied. [Keep your help desk](docs/keep-your-desk.md).
+- **Be asked less about money that is none.** A reply or help article that only explains where the refund button is no longer waits for you. Your agent says of each text whether it decides anything about money. If it does, you are asked. A sum that you have published nowhere always goes by your company's policy, whatever your agent says.
+- **Read articles as people will.** A draft written in HTML is shown to you as plain text when it waits for your yes.
 
 **What an agent can now do**
 
-- Take conversations out with `happytohelp.conversations.export`, and ask what customers still wrote since a time you give.
-- Read, for each record a file could not bring in, what helps.
-- Ask which tickets changed since it last looked, and find one person by address.
-- See every message that goes to customers by itself, on or off, and turn off the ones the owner names with `happytohelp.automatic_messages.off`. Turning one on stays with people, but for the away message.
-- Log a call from somebody without an email address.
-- See when mail is held back, when replies stop leaving, and when an approved answer still waits.
-
-**Changed for programs that use the API**
-
-- **Solving a ticket with a waiting question now returns 400 `unanswered_questions`.** Answer the question first, or send `leave_unanswered: true` with the same call. The agent tool that solves a ticket refuses in the same case, as `invalid_arguments`, and takes the same field.
+- Work with a key from its owner, without a Business.
+- Read who waits in the desk the company keeps, find earlier answers, leave a note, send an answer after a yes, and keep a short rule from a note that somebody changed: the eight `happytohelp.outside_desk` tools.
+- Ask with `happytohelp.outside.list` whether somebody wrote, and get only ids and times.
+- See when it was asked twice about money: a call refused with `money_look_again` sent nothing and quotes the sentence.
 
 **Mended**
 
-- When a customer wrote for the first time while their company's file waited for approval, the import failed with an internal error every time. It now says what happened and how to go on, and their message stays safe in its own ticket.
-- A move could no longer be undone once the workspace was renamed, a setting changed, a help article published or a new mail had come. Now only a change to what the file brought in stands in the way. That holds for files moved in before this update too.
-- A mail that reached the old service and HappyToHelp comes in once.
-- Mail with words only in its subject becomes a ticket. Mail that says nothing at all is held and named, not refused. The same mail delivered again is answered as already received.
-- A ticket comes in whole when one of its messages has no text.
-- An imported message that repeats a help article keeps its own words.
-- Owners are mailed after an hour when no agent has opened a customer's message.
-- "Request received" no longer goes out for a request that is already answered.
+- **A new desk of a Business starts quiet.** In 0.4.124 it did not: the workspace is made before the pairing, so the away message, "Request received", "Request solved" and the rating request stayed on and the assistant answered by itself. They now go off when the pairing brings the company's rule, if no customer has written yet. What you turned on or off yourself stays. The page no longer names a rule of your company where there is none.
+- A sign-in that shows only who holds the installation, such as the first claim, `rer signin` or the link from `scripts/hosted-signin.mjs`, can read what waits, pause agents and stop a key, and nothing else about them. So an agent on that computer cannot give its own yes.
+- Restoring an older backup with `--journal` is refused when somebody was erased after it was made. Nothing is written then.
+- The link of a computer you already approved says so instead of asking again.
+- With email off, the guides and the page of a request name the owner's own sign-in email first. The guide to email says rightly when `--set-secret` turns email on.
 
 **Before you rely on it**
 
-- **No real provider and no real account was used.** The moves, the way back and the mail trouble were tried on invented companies and played services.
-- **A person whose address is only typed in your chat is not joined to the same address in a file.** That person and their tickets are refused by name. Once a mail from them has passed its sender check, a later Zendesk file brings them in. From Intercom, Freshdesk or Help Scout such a person stays out: read the old ticket there and carry over what matters.
-- A mail that arrives after a file was reviewed, and that the file holds too, can stand in the ticket twice.
-- An answer from a second address of the same customer opens a second ticket.
-- Of an old message that was rewritten in the old service, the words held here stay, and the review names it.
-- A waiting answer cannot be stopped by hand.
-- A workflow you published goes on sending its emails when you choose to be asked first. The list names them; you change them in the workflow.
-- With SendGrid, Mailgun or your own mail server, an error that may hide a sent mail is not tried again. The ticket shows it as unknown.
+- **Your agent's word about money counts.** If it says twice that a reply decides nothing about money, the reply goes out, also when it says "We will refund last month to your card today". The security log shows what it said. To read every mention of money first, add the [rule for it](docs/AGENT-DOOR.md#money-needs-the-owners-own-yes) to your company's policy.
+- **Keeping your help desk was never tried on a real Zendesk or Freshdesk,** only on played ones. It is meant for Cloudflare's Workers Paid plan and is untried on the free one.
+- A customer who writes in your other desk in the very second in which an answer goes out can be missed by that answer.
+- Zendesk may mail a private note to the person the ticket is assigned to. Attachments are neither read nor sent.
+- A customer who writes between the first deploy and the pairing still gets the automatic messages, and that desk keeps them on. Set `"AUTOMATIC_MESSAGES": "off"` in the [setup answers](docs/SETUP-WORKFLOW.md#messages-that-go-out-by-themselves) to leave no such gap.
+- Without a Business, without a password and with email off, you cannot answer an agent. Turn on the [owner's sign-in email](docs/email.md#send-only-the-owners-sign-in-link).
+- A key works only where your Business does not require agents that it signs in itself. The page says so.
+- When you turn email on in an installation that had it off, pass the same private file to every later deploy. rer 0.2.282 refuses a deploy without it, and the running desk stays up.
 
 **What the update changes for what is already there**
 
-Nothing is sent to a customer by the update. Tickets, imports, waiting requests and scheduled replies stay as they are.
+Nothing is sent to a customer by the update. Tickets, settings, waiting requests, a yes that lasts and scheduled replies stay as they are. Three things to know:
 
-**One case changes settings.** If your company already asks before messages to customers when you update, HappyToHelp turns off the away message, "Request received", "Request solved", the rating request in chat and the survey within a minute, once. **Notifications** says which ones and why. What the owner had turned on with its switch stays on, and what you turn on again stays on. Every other workspace keeps its settings.
+- An owner who signed in with a link from `scripts/hosted-signin.mjs` signs in once more, with a password, a mailed link or from the Business, before answering an agent.
+- **A rule for money and the public that your company already has now also holds each article that only mentions money.** Take it out of the policy, or leave it if you want that.
+- A desk that was started with 0.4.124 less than 30 days ago, belongs to a Business and has had no customer yet goes quiet too.
 
-Answers that ended as failed or unknown before the update stay so. If mail is held already, the owner may get one mail that names it.
+**Three migrations,** which add tables and change no existing row.
 
-**No migration.**
+**You can undo** to 0.4.124 on the same stores. It was tried on synthetic data, back and forward again.
 
-**You can undo** to 0.4.123 on the same stores. It was tried on synthetic data, back and forward again. **First look which answers still wait for the mail provider**; read below why.
+### Upgrading from 0.4.124
 
-### Upgrading from 0.4.123
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Apply `378_business_open.sql`, `379_own_agent_keys.sql` and `380_outside_desk.sql` once, in this order, after 377, then start 0.4.125 on the same stores. They add tables and two indexes, change one trigger, change no existing row and need no backfill.
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. There is no migration: start 0.4.124 on the same stores.
+Refresh tool discovery with `tools/list`: there are eight new tools for a desk the company keeps, `happytohelp.outside_desk.*`, and `happytohelp.outside.list`. The owner grants them by their own names. **An agent that writes to customers must handle `money_look_again`**: nothing was sent; read the quoted sentence and make the same call with a new `idempotency_key` and its answer in `money`. An owner who signed in with a link from `scripts/hosted-signin.mjs` signs in again, with a password, a mailed link or from the Business, before answering an agent. If your policy has a rule for `money` and the public that asks or blocks, look at it: it now holds every article that mentions money.
 
-Refresh tool discovery with `tools/list`: there are three new tools, `happytohelp.conversations.export`, `happytohelp.conversations.export_file` and `happytohelp.automatic_messages.off`, and the import tools take `freshdesk` and `intercom` files. **A program that solves tickets must handle 400 `unanswered_questions`**: answer the waiting question, or send `leave_unanswered: true` when it is meant to stay open. Enter the time in which your team answers under **Settings → Chat widget** if the chat should name one: it no longer says 24 hours by itself. If the company already asks before messages to customers, look at **Notifications** a minute after the update and turn on again what should go out by itself.
+### Returning to 0.4.124
 
-### Returning to 0.4.123
+**First disconnect a desk you keep, if you will stay on 0.4.124.** That deletes its key and everything kept from it. 0.4.124 does not know the other desk: it looks at nothing and writes nothing there, and cannot delete the key. Notes that are already on tickets stay in that desk.
 
-**First see whether an answer still waits for the mail provider.** The tickets say so, and `happytohelp.conversations.export` counts them as `waiting_mail`. Wait until none is left if you can. 0.4.123 does not know this wait. It does not send such an answer and shows it as unknown, so do not write the same again from there unless the customer must have it at once. When you come back to 0.4.124 within 23 hours of the first try, HappyToHelp sends it, once. After that it ends as not sent and you are told.
+Then pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.124 Worker and bindings over the same stores and refresh tool discovery. Keep migrations 378, 379 and 380 and their ledger entries; 0.4.124 does not use what they added.
 
-Then pause and drain, and back up D1. No statement is needed: restore the recorded 0.4.123 Worker and bindings over the same stores.
-
-- Everything that was imported stays, and so do conversations and answers. 0.4.123 cannot read the status of a Freshdesk or Intercom file that was reviewed here, nor take it back. Do that before you go, or after you return.
-- Conversations that are to go back to Zendesk must be taken out before you return to 0.4.123: it has no export for agents.
-- A notice about an answer that did not leave has no text there. Read these notices first.
-- Messages that go out by themselves stay on or off as they are. If a notice hold is in force, 0.4.123 applies it to the two emails only: turn off the away message and the rating request before you go if they must stay quiet.
-- Held mail stays held, but is no longer announced. The chat says "Responds within 24 hours" again where you entered no time, and solving with a waiting question is no longer refused.
+- Keys that owners made are refused with 401 there. They work again after a new update unless they were stopped or have run out. To end one for good, stop it before you go.
+- Opening HappyToHelp from the Business signs in there but does not count as proof. The owner answers agents after a mailed link or a password.
+- An answer to the other desk that still waits for a yes cannot be sent there. Take it back before you go.
+- 0.4.124 holds every reply and article about money by its own word list again. What waits goes on waiting, and your yes sends it once.
+- There a link from `scripts/hosted-signin.mjs` counts as the owner's own sign-in, as before. Keep the credentials that deployed the desk from your agents.
+- A desk that started quiet stays quiet.
 
 Never replay jobs, approvals or provider requests.

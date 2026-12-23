@@ -22,7 +22,9 @@
 .switch-on-verdict { margin:0; padding:12px 20px 12px 16px; border-left:4px solid var(--rule-strong); border-bottom:1px solid var(--rule); }
 .switch-on-money-mark { display:block; font-weight:600; }
 .switch-on-needs,.switch-on-on { margin-top:14px; }
-.switch-on-on>ul { margin:14px 0 0; padding:0; max-width:760px; list-style:none; }
+.switch-on-on>h3 { margin:16px 0 6px; }
+.switch-on-on>h3+ul { margin-top:0; }
+.switch-on-on>ul {margin:14px 0 0; padding:0; max-width:760px; list-style:none; }
 .switch-on-on>ul>li+li { margin-top:6px; }
 .switch-on-needs p { margin:0; }
 .switch-on-needs ul { margin:0; padding-left:20px; }
@@ -38,7 +40,13 @@
 .switch-on-sides { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
 .switch-on-sides>section { padding:16px 20px 20px; min-width:0; }
 .switch-on-sides>section+section { border-left:1px solid var(--rule); }
-.switch-on h3 { font-size:14.5px; font-weight:500; color:var(--ink-soft); margin:0 0 10px; }
+.switch-on-itself { padding:16px 20px 20px; border-top:1px solid var(--rule); }
+.switch-on-itself p { margin:0 0 6px; max-width:860px; }
+.switch-on-itself a { color:var(--ink); text-decoration:underline 2px var(--d-cyan-deep); text-underline-offset:4px; }
+.switch-on-itself dl { display:grid; grid-template-columns:1fr 1fr; gap:14px 32px; margin:12px 0 0; }
+.switch-on-itself dt { font-weight:500; margin-bottom:4px; }
+.switch-on-itself dd { margin:0; }
+.switch-on h3 {font-size:14.5px; font-weight:500; color:var(--ink-soft); margin:0 0 10px; }
 .switch-on-sides p { margin:0 0 8px; }
 .switch-on-state { font-weight:600; }
 .switch-on-words p { white-space:pre-wrap; }
@@ -48,6 +56,7 @@
 .switch-on-mark { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .switch-on-pages { display:flex; gap:10px; margin-top:16px; }
 @media(max-width:991px) {
+    .switch-on-itself dl { grid-template-columns:1fr; }
     .switch-on-sides { grid-template-columns:1fr; }
     .switch-on-sides>section+section { border-left:0; border-top:1px solid var(--rule); }
 }
@@ -55,6 +64,6 @@
     .switch-on-verdicts { grid-template-columns:1fr 1fr; }
     .switch-on-totals { grid-template-columns:1fr; }
     .switch-on-intro label,.switch-on-heading label { width:100%; }
-    .switch-on-panel,.switch-on-sides>section { padding:16px; }
+    .switch-on-panel,.switch-on-sides>section,.switch-on-itself { padding:16px; }
     .switch-on-turn header { padding:14px 16px; }
 }

@@ -51,7 +51,7 @@ await test('move in through several packed files, discard an unwanted review wit
  const {renewedLinksJourney}=await import('../move-in/went-on.mjs')
  const {uploadFollowJourney}=await import('../move-in/upload-follow-journey.mjs')
  const {returnJourney}=await import('../move-in/return-journey.mjs')
- const {thereAndBackJourney}=await import('../move-in/there-and-back.mjs')
+ const {thereAndBackJourney,monthHereJourney}=await import('../move-in/there-and-back.mjs')
  const {zendeskFollowJourney}=await import('../move-in/follow-journey.mjs')
  await packedMoveAndDiscardJourney()
  await agentFilesJourney()
@@ -61,6 +61,7 @@ await test('move in through several packed files, discard an unwanted review wit
  const {peopleHereJourney,typedAddressJourney}=await import('../move-in/people-here.mjs')
  await peopleHereJourney();await typedAddressJourney()
  await thereAndBackJourney()
+ await monthHereJourney()
  await zendeskFollowJourney()
 })
 

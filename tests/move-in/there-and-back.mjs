@@ -9,13 +9,10 @@ import {accessToken} from '../../src/vendor/agent-base/modules/agent-door/confor
 import {followInstallation} from './follow-installation.mjs'
 import {ADMIN_TOKEN,zendeskAccount} from './zendesk-writes.mjs'
 
-/** A company moves from Zendesk, works here, goes back with everything written in between, and moves here again:
- * with the two scripts of docs/moving-in.md, the agent door and an invented Zendesk that takes writes. */
-export async function thereAndBackJourney(){
- const f=await followInstallation({bindings:{EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'},outbound:()=>Response.json({id:randomUUID()})}),{desk,call,app,owner}=f
- const folder=await mkdtemp(join(tmpdir(),'h2h-back-')),notify='Notify requester and CCs of comment update',zendesk=await zendeskAccount(desk,{rules:[notify]})
- // The scripts reach the installation over HTTP, as an agent's shell does.
- const gate=createServer(async(request,response)=>{const parts=[];for await(const part of request)parts.push(part);const answer=await app.call('/mcp',{raw:true,body:Buffer.concat(parts).toString(),headers:{Authorization:request.headers.authorization,'Content-Type':'application/json',Accept:request.headers.accept,'MCP-Protocol-Version':'2025-06-18'}});response.writeHead(answer.status,{'Content-Type':'application/json'});response.end(JSON.stringify(answer.data))})
+/** The scripts reach the installation over HTTP, as an agent's shell does. */
+async function shell(f,zendesk){
+ const folder=await mkdtemp(join(tmpdir(),'h2h-back-'))
+ const gate=createServer(async(request,response)=>{const parts=[];for await(const part of request)parts.push(part);const answer=await f.app.call('/mcp',{raw:true,body:Buffer.concat(parts).toString(),headers:{Authorization:request.headers.authorization,'Content-Type':'application/json',Accept:request.headers.accept,'MCP-Protocol-Version':'2025-06-18'}});response.writeHead(answer.status,{'Content-Type':'application/json'});response.end(JSON.stringify(answer.data))})
  await new Promise(done=>gate.listen(0,'127.0.0.1',done))
  const env={PATH:process.env.PATH,H2H_AGENT_ORIGIN:'http://127.0.0.1:'+gate.address().port,H2H_AGENT_TOKEN_FILE:join(folder,'agent'),ZENDESK_ORIGIN:zendesk.origin,ZENDESK_TOKEN_FILE:join(folder,'zendesk')}
  await writeFile(env.ZENDESK_TOKEN_FILE,ADMIN_TOKEN+'\n',{mode:0o600})
@@ -23,6 +20,14 @@ export async function thereAndBackJourney(){
   await writeFile(env.H2H_AGENT_TOKEN_FILE,await accessToken(f.context),{mode:0o600})
   return new Promise(done=>execFile(process.execPath,[new URL(`../../scripts/${name}.mjs`,import.meta.url).pathname,...args],{env},(error,stdout,stderr)=>{let data;try{data=JSON.parse(stdout)}catch{data=stdout+stderr}done({code:error?.code??0,data})}))
  }
+ return {folder,script,async close(){gate.close();await zendesk.close();await rm(folder,{recursive:true,force:true})}}
+}
+
+/** A company moves from Zendesk, works here, goes back with everything written in between, and moves here again:
+ * with the two scripts of docs/moving-in.md, the agent door and an invented Zendesk that takes writes. */
+export async function thereAndBackJourney(){
+ const f=await followInstallation({bindings:{EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'},outbound:()=>Response.json({id:randomUUID()})}),{desk,call,app,owner}=f
+ const notify='Notify requester and CCs of comment update',zendesk=await zendeskAccount(desk,{rules:[notify]}),{folder,script,close}=await shell(f,zendesk)
  try{
   await app.ok(`/api/management/projects/${owner.projectId}/email-settings`,{method:'PUT',token:owner.token,body:{from_name:'Synthetic Support',from_address:'support@example.test',inbound_address:'support@example.test',is_enabled:true}})
   const mail=async(from,subject,text,headers={})=>{const {data}=await app.call('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{messageId:`<${randomUUID()}@example.test>`,to:'support@example.test',from,subject,text,headers}});await f.settle();return data.conversationId}
@@ -110,7 +115,107 @@ export async function thereAndBackJourney(){
   assert.deepEqual((({at,at_iso,...rest})=>rest)(waiting.conversations.find(row=>row.id===asked).moved_in),{last_turn:'customer',source:'zendesk'})
   assert.deepEqual(await texts(annHere),['Is the teapot back?',silent,'It is back on Monday','Monday is fine'])
   await upload([...desk.tickets.keys()]);assert.deepEqual(await counts(),after)
- }finally{gate.close();await zendesk.close();await app.close();await rm(folder,{recursive:true,force:true})}
+ }finally{await close();await app.close()}
+}
+
+/** A month of work beside Zendesk: mail that reached both services, a ticket solved here, a second question that an
+ * older answer from there does not settle, a visitor without an address, and two answers the mail provider will not take
+ * yet. Then a later file, the way back while those two wait, and the file again with everything that went back. */
+export async function monthHereJourney(options={}){
+ let provider='up';const taken=[]
+ const outbound=async request=>{
+  if(!request.url.includes('resend'))return new Response(null,{status:503})
+  if(provider==='down')return Response.json({name:'daily_quota_exceeded'},{status:429})
+  taken.push((await request.json()).text);return Response.json({id:randomUUID()})
+ }
+ const f=await followInstallation({bindings:{EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'},outbound,...options}),{desk,call,app,owner}=f
+ const zendesk=await zendeskAccount(desk),{folder,script,close}=await shell(f,zendesk)
+ try{
+  await app.ok(`/api/management/projects/${owner.projectId}/email-settings`,{method:'PUT',token:owner.token,body:{from_name:'Synthetic Support',from_address:'support@example.test',inbound_address:'support@example.test',is_enabled:true}})
+  const address=id=>desk.users.get(id).record.email
+  // A mail whose sender the receiving edge has checked. It is in the conversation that this names.
+  const mail=async(from,subject,text)=>{
+   const id=`<${randomUUID()}@example.test>`
+   await app.email(`From: ${from}\r\nTo: support@example.test\r\nSubject: ${subject}\r\nMessage-ID: ${id}\r\nAuthentication-Results: mx.cloudflare.net; dkim=pass header.d=example.test; dmarc=pass header.from=example.test\r\nMIME-Version: 1.0\r\nContent-Type: text/plain\r\n\r\n${text}`,{from,to:'support@example.test'});await f.settle()
+   return (await app.first('SELECT c.id FROM conversations c JOIN messages m ON m.conversation_id=c.id JOIN contacts p ON p.id=m.actor_id WHERE p.email=? AND trim(m.content)=? ORDER BY m.created_at DESC',from,text))?.id
+  }
+  const reply=async(id,content)=>{const {ticket}=await call('conversations.read',{id}),sent=await call('conversations.reply',{id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none'});if(sent.refused)assert.equal((await f.yes(sent.refused.approval?.id)).state,'executed',JSON.stringify(sent.refused));await f.settle()}
+  const solve=async id=>call('conversations.status',{id,status_id:'solved',version:(await call('conversations.read',{id})).ticket.ticket_version})
+  const upload=async ids=>{const done=await f.upload(desk.file(ids));assert.deepEqual([done.refused,done.job?.state,done.plan?.rejected],[undefined,'completed',[]],JSON.stringify(done));return done.plan}
+  const held=async number=>(await f.ticket(number)).id
+  /** Every conversation with its state and its words. */
+  const all=async()=>Object.fromEntries((await app.sql("SELECT c.id,c.status_category state,(SELECT json_group_array(content) FROM (SELECT trim(m.content) content FROM messages m WHERE m.conversation_id=c.id AND m.actor_role<>'system' ORDER BY m.revision)) words FROM conversations c")).map(({id,state,words})=>[id,[state,...JSON.parse(words)]]))
+  const people=()=>app.first('SELECT (SELECT count(*) FROM contacts) people,(SELECT count(*) FROM conversation_notes)+(SELECT count(*) FROM move_in_notes) notes')
+
+  const [ann,bob,cleo,dan,fay]=['Ann','Bob','Cleo','Dan','Fay'].map(name=>desk.customer(name+' Synthetic')),since=(month,status)=>({at:`2024-0${month}-01T09:00:00Z`,status})
+  const teapot=desk.opens(ann,'Teapot','Is the teapot back?',since(1,'open')),kettle=desk.opens(bob,'Kettle','Kettle leaks',since(2,'solved')),cup=desk.opens(cleo,'Cup','Is the cup blue?',since(3,'open')),old=desk.opens(dan,'Old','Old question',since(4,'solved')),tray=desk.opens(fay,'Tray','Tray bent',since(5,'open'))
+  await upload([teapot,kettle,cup,old,tray])
+  const [annHere,bobHere,cleoHere,danHere,fayHere]=await Promise.all([teapot,kettle,cup,old,tray].map(held))
+
+  await reply(annHere,'It is back on Monday');assert.equal((await solve(annHere)).refused,undefined)
+  // Zendesk answered Cleo just before she asked here about something else.
+  const pause=()=>new Promise(done=>setTimeout(done,1100)),cups=`Re: Cup [Request #${cup}]`
+  assert.equal(await mail(address(cleo),cups,'And is it deep?'),cleoHere);await pause()
+  desk.writes(cup,zendesk.admin,'Blue and deep');desk.tickets.get(cup).comments.at(-1).created_at=new Date().toISOString();await pause()
+  assert.equal(await mail(address(cleo),'Saucer','Do you sell the saucer alone?'),cleoHere)
+  const saying=async words=>(await app.first('SELECT id FROM messages WHERE conversation_id=? AND trim(content)=?',cleoHere,words)).id,cupAsked=await saying('Is the cup blue?'),saucerAsked=await saying('Do you sell the saucer alone?')
+  const asks=async()=>{const {reason=''}=(await solve(cleoHere)).refused??{};return [cupAsked,saucerAsked].filter(id=>reason.includes(id))}
+  assert.deepEqual(await asks(),[cupAsked,saucerAsked])
+  // Bob's mail reached both services. He wrote more to Zendesk.
+  assert.equal(await mail(address(bob),`Re: Kettle [Request #${kettle}]`,'It leaks again'),bobHere)
+  desk.writes(kettle,bob,'It leaks again');desk.writes(kettle,bob,'It leaks again, at the lid')
+  await reply(bobHere,'A new one leaves today')
+  // Ivy's first mail reached both too. Gus wrote only here.
+  const ivy=desk.customer('Ivy Synthetic'),ivyHere=await mail(address(ivy),'Spoon','Is the spoon silver?'),spoon=desk.opens(ivy,'Spoon','Is the spoon silver?')
+  const gus='gus@example.test',gusHere=await mail(gus,'Blue plate','Where is my plate?');await reply(gusHere,'It left today')
+  // A visitor in the website chat who gave no address.
+  const headers={Origin:app.origin},{widget_key:widgetKey}=await app.first('SELECT widget_key FROM projects WHERE id=?',owner.projectId),visitor=await app.ok('/api/identity/widget/session',{headers,body:{widgetKey,name:'Zeno Synthetic'}}),{id:zenoHere}=await app.ok('/api/conversations',{headers,token:visitor.token,body:{projectId:owner.projectId}})
+  await app.ok(`/api/conversations/${zenoHere}/messages`,{headers,token:visitor.token,body:{localId:randomUUID(),content:'Is the jug still made?',expectedRevision:0}});await reply(zenoHere,'Again in autumn')
+  // The mail provider has used up its quota, and two answers wait for it.
+  provider='down';await mail(address(fay),`Re: Tray [Request #${tray}]`,'Did you see the photo?');await reply(fayHere,'Yes, a new tray is on its way')
+  assert.equal(await mail(gus,`Re: Blue plate`,'It came broken'),gusHere);await reply(gusHere,'Then another one leaves today')
+
+  // The later file holds everything Zendesk has now.
+  const later=await upload([...desk.tickets.keys()]),spoonHere=await held(spoon),note=id=>later.unmapped.find(row=>row.sourceId===String(id))?.reasons
+  const here={
+   [annHere]:['solved','Is the teapot back?','It is back on Monday'],
+   [bobHere]:['open','Kettle leaks','It leaks again','A new one leaves today','It leaks again, at the lid'],
+   [cleoHere]:['open','Is the cup blue?','And is it deep?','Do you sell the saucer alone?','Blue and deep'],
+   [danHere]:['solved','Old question'],
+   [fayHere]:['open','Tray bent','Did you see the photo?','Yes, a new tray is on its way'],
+   [ivyHere]:['new','Is the spoon silver?'],[spoonHere]:['new','Is the spoon silver?'],
+   [gusHere]:['open','Where is my plate?','It left today','It came broken','Then another one leaves today'],
+   [zenoHere]:['open','Is the jug still made?','Again in autumn']}
+  assert.deepEqual(await all(),here,'each message once, in its own conversation')
+  assert.ok(note(desk.tickets.get(kettle).comments[1].id).includes('mail_already_here')&&note(spoon).includes('same_mail_here:'+ivyHere))
+  // The older answer settles the first question only, for the list of who waits as for Solve. A file that says solved is not asked.
+  assert.deepEqual(await asks(),[saucerAsked])
+  assert.equal((await call('conversations.list',{needs_reply:true})).conversations.some(row=>row.id===cleoHere),true)
+  desk.sets(cup,'solved');await upload([cup]);here[cleoHere][0]='solved';assert.deepEqual(await all(),here)
+
+  // The way back while two answers wait: Zendesk's team reads that they had not left, and no customer's words are lost.
+  const back=async name=>{const to=join(folder,name),out=await script('export-conversations',to);assert.equal(out.code,0,JSON.stringify(out.data));const sent=await script('return-to-zendesk','--send',to);assert.deepEqual([sent.code,sent.data.failed],[0,[]],JSON.stringify(sent.data));return {...out.data,sent:sent.data}}
+  const first=await back('first'),there=id=>[...desk.tickets.values()].find(row=>row.record.external_id==='happytohelp:'+id),lines=entry=>entry.comments.map(row=>[row.public,row.body])
+  assert.equal(first.waiting_mail.answers,2);assert.ok(Date.parse(first.waiting_mail.tried_until)>Date.now()+20*3_600_000);assert.equal(first.sent.not_sent_yet,2)
+  const waits=(entry,words)=>lines(entry).filter(([,text])=>text.includes(words)).map(([open,text])=>[open,/^Not sent yet\. .*\nIts mail had not left when this was copied\. HappyToHelp tries again until \d{4}-/.test(text)])
+  assert.deepEqual([waits(desk.tickets.get(tray),'Yes, a new tray'),waits(there(gusHere),'Then another one')],[[[false,true]],[[false,true]]])
+  assert.deepEqual(lines(there(gusHere)).slice(0,3),[[true,'Where is my plate?'],[true,'It left today'],[true,'It came broken']])
+  assert.ok(lines(there(zenoHere)).some(([open,text])=>!open&&text.includes('gave no email address, so an answer from here reaches nobody')))
+  assert.deepEqual([desk.tickets.get(teapot).record.status,desk.tickets.get(old).comments.length],['solved',1]);assert.deepEqual(zendesk.mails,[])
+
+  // They leave. The next run says so once, and copies nothing twice.
+  provider='up';app.ahead=120_000;for(let turn=0;turn<3;turn++){await app.scheduled();await f.settle()}app.ahead=0
+  for(const words of ['Yes, a new tray','Then another one'])assert.equal(taken.filter(text=>text.includes(words)).length,1)
+  const second=await back('second');assert.equal(second.waiting_mail,undefined);assert.deepEqual([second.sent.new_tickets,second.sent.messages,second.sent.not_sent_yet],[0,0,0])
+  for(const entry of [desk.tickets.get(tray),there(gusHere)])assert.equal(lines(entry).filter(([open,text])=>!open&&/^The answer of .* has left HappyToHelp since/.test(text)).length,1)
+  const writes=zendesk.writes.length;await back('third');assert.equal(zendesk.writes.length,writes)
+
+  // Here again. The copies bring only what was written there since.
+  desk.writes(there(gusHere).record.id,there(gusHere).record.requester_id,'Thank you, it is whole')
+  const before=await people();await upload([...desk.tickets.keys()]);here[gusHere].push('Thank you, it is whole')
+  assert.deepEqual(await all(),here,'nothing doubled, nothing missing, nothing in another conversation');assert.deepEqual(await people(),before)
+  await upload([...desk.tickets.keys()]);assert.deepEqual(await all(),here)
+ }finally{await close();await app.close()}
 }
 /** The Message-ID of the last mail this conversation sent, which a customer's mail program answers. */
 const lastMail=async(app,id)=>{const sent=app.requests.filter(row=>row.body.includes('Blue kettle')&&row.url.includes('resend')).map(row=>JSON.parse(row.body));return sent.at(-1)?.headers?.['Message-ID']??sent.at(-1)?.headers?.['Message-Id']}

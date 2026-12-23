@@ -5946,9 +5946,10 @@
               "reply",
               "act",
               "hold",
-              "none"
+              "none",
+              "left_out"
             ],
-            "description": "reply: send the reply. act: do something without replying. hold: wait for the owner. none: leave it alone."
+            "description": "reply: send the reply. act: do something without replying. hold: wait for the owner. none: leave it alone. left_out: do not judge this message, because its writer is not a customer today; say in action how you know. The page counts it apart."
           },
           "reply": {
             "type": "string",
@@ -5958,7 +5959,7 @@
           "action": {
             "type": "string",
             "maxLength": 2000,
-            "description": "What else you would do, or why you would hold or leave it. Required for act."
+            "description": "What else you would do, or why you would hold or leave it. Required for act and left_out."
           },
           "needs": {
             "type": "string",
@@ -6033,13 +6034,14 @@
               "outside",
               "unknown",
               "not_looked",
+              "left_out",
               "wrong",
               "different",
               "well",
               "money",
               "to_compare"
             ],
-            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not."
+            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester."
           },
           "page": {
             "type": "integer",

@@ -8,7 +8,8 @@ export const views={
  needs:"needs<>''",
  outside:"would='reply' AND outside='answered'",
  unknown:'would IS NOT NULL AND reply_id IS NULL AND outside IS NULL',
- not_looked:'would IS NULL',
+ not_looked:'would IS NULL AND left_out IS NOT 1',
+ left_out:'left_out=1',
  wrong:"verdict='wrong'",
  different:"verdict='different'",
  well:"verdict='well'",
@@ -18,7 +19,7 @@ export const views={
 export type View=keyof typeof views
 /** Everything looked at comes worst first: a wrong promise about money, then what else was wrong, then money that a kinder
  * verdict would hide. What was not compared, such as what waits for the owner, stands before what was answered well. */
-export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN money=1 THEN 2 WHEN verdict='different' THEN 3 WHEN verdict='well' THEN 5 ELSE 4 END,":''}created_at ${view==='not_looked'?'':'DESC'},message_id`
+export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN money=1 THEN 2 WHEN verdict='different' THEN 3 WHEN verdict='well' THEN 5 ELSE 4 END,":''}created_at ${view==='not_looked'||view==='left_out'?'':'DESC'},message_id`
 
 export const person=(message:string)=>`NOT EXISTS(SELECT 1 FROM inbound_emails auto WHERE auto.project_id=${message}.project_id
  AND auto.conversation_id=${message}.conversation_id AND auto.automatic=1 AND (auto.message_id=${message}.id OR auto.local_id=${message}.local_id))`
@@ -35,7 +36,7 @@ export const readableTurnSql=(project:string,member:string)=>`c.project_id=${pro
  * messages with their original times and leaves the ticket's own date alone, so only message times are compared.
  */
 const turns=(among:string)=>`turns AS MATERIALIZED (SELECT m.id message_id,m.conversation_id,m.revision,m.created_at,c.subject,c.channel,
- s.would,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.rewritten,
+ CASE WHEN s.left_out=1 THEN NULL ELSE s.would END would,s.left_out,s.reply,s.action,coalesce(s.needs,'') needs,s.proposed_at,s.rewritten,
  CASE WHEN s.verdict_of=s.proposed_at THEN s.verdict END verdict,s.verdict_why,CASE WHEN s.verdict_of=s.proposed_at THEN s.money ELSE 0 END money,s.outside,s.outside_text,s.outside_at,s.outside_by,
  coalesce((SELECT r.id FROM messages r WHERE r.conversation_id=m.conversation_id AND r.revision>m.revision AND r.created_at>=m.created_at AND ${answered} ORDER BY r.revision LIMIT 1),
   (SELECT r.id FROM conversation_merges g JOIN conversations t ON t.id=g.target_id AND t.project_id=g.project_id

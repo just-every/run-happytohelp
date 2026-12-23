@@ -7,6 +7,7 @@ import {views,type View} from '../../modules/switch-on/turns-sql'
 import {recordOutside,recordProposal,recordVerdict,type Outside,type Proposal,type Verdict} from '../../modules/switch-on/write'
 import {targetId} from './input'
 import {actorFor,conversationRead,readable,readClasses,redacted} from './read'
+import {requesterSql,seesPeople} from './requester'
 import {staffProject} from './support-reads'
 import {invalidArgument} from './refusals'
 
@@ -17,6 +18,12 @@ const clauses=['CONVERSATION-001','IDENTITY-001']
 const object=(properties:Record<string,JsonSchema>,required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties,required,additionalProperties:false})
 const queueSize=100
 const longText={type:'string',maxLength:50000},shortText={type:'string',maxLength:2000}
+
+/** Who wrote, for whoever may read people: it tells an agent whether they are still a customer, not how it ended. */
+async function requestersOf(env:Env,ids:string[]){
+ const {results}=await env.DB.prepare(`SELECT value id,${requesterSql('value')} requester FROM json_each(?)`).bind(JSON.stringify([...new Set(ids)])).all<{id:string;requester:string|null}>()
+ return new Map(results.map(row=>[row.id,row.requester?JSON.parse(row.requester) as {id:string;name:string|null;email:string|null}:null]))
+}
 
 function readTool(env:Env):ToolDefinition{
  const name='happytohelp.switch_on.read'
@@ -32,17 +39,22 @@ function readTool(env:Env):ToolDefinition{
   // Classification and execution read the same window.
   const now=cutoffs.get(args)??ctx.now()
   cutoffs.set(args,now)
-  const report=await readSwitchOn(env,actor.projectId,actor.id,args as {days?:number;view?:View;page?:number},now,args.view==='not_looked'?queueSize:pageSize)
+  const queue=args.view==='not_looked'||args.view==='left_out'
+  const report=await readSwitchOn(env,actor.projectId,actor.id,args as {days?:number;view?:View;page?:number},now,queue?queueSize:pageSize)
   const page_url=`${env.APP_ORIGIN}/projects/${actor.projectId}/switch-on?days=${report.days}`
   // A later message can give away how an earlier one was answered, so the queue carries no words at all.
-  return readable(env,ctx,redacted(report.view==='not_looked'?{...report,page_url,turns:report.turns.map(({message_id,conversation_id,created_at})=>({message_id,conversation_id,created_at}))}:{...report,page_url}))
+  const people=seesPeople(ctx)?await requestersOf(env,report.turns.map(turn=>turn.conversation_id)):null
+  return readable(env,ctx,redacted({...report,page_url,turns:report.turns.map(turn=>{
+   const {message_id,conversation_id,created_at,left_out}=turn
+   return {...queue?{message_id,conversation_id,created_at,...left_out!==null&&{left_out}}:turn,...people&&{requester:people.get(conversation_id)??null}}
+  })}))
  }
  return {
   name,scope:readScope,title:'Read the Before you switch on page',readOnly:true,untrusted:true,clauses,
   description:'Reads the page the owner opens before turning support sending on: recent customer messages, what you recorded you would have done, what actually happened, how the two compare, and totals. '
    +'Several messages in a row from a customer count once, under the last one. Use view not_looked for the messages you have not recorded yet, oldest first and without their words; each one leaves that list once recorded, so read page 1 again until it is empty. '
    +'Then pass one message_id alone: it returns that conversation only up to that message, without the answer that followed, and in known what your company knew by then. Nothing in it is later than the message, so your proposal is your own. Read the other views once you have finished recording: they show the real answers.',
-  inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
+  inputSchema:object({days:{type:'integer',minimum:1,maximum:90,description:'How far back, default 14.'},view:{enum:Object.keys(views),description:'looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester.'},page:{type:'integer',minimum:1,maximum:10000},message_id:targetId},[]),
   outputSchema:object({days:{type:'integer'},view:{type:'string'},totals:{type:'object'},needs:{type:'array',items:{type:'object'}},turns:{type:'array',items:{type:'object'},
    description:'actual.state is answered_here, answered_outside, not_answered or unknown. Unknown means HappyToHelp has no reply and nobody has recorded one. answered_here means a reply is saved in HappyToHelp; actual.reply says whether it was emailed.'},next_page:{type:['integer','null']},page_url:{type:'string',description:'The page itself, for the owner.'},
    turn:{type:'object',description:'One conversation as it stood when the customer wrote, up to its last 50 messages. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over.'}},[]),
@@ -90,13 +102,13 @@ export const switchOnTools=(env:Env):ToolDefinition[]=>[readTool(env),
   name:'propose',title:'Record what you would have done with a customer message',
   description:'Keeps your side of one customer message for the owner to read under Reports, Before you switch on. Works with sending off and on past, answered or closed tickets. '
    +'It is never sent or shown to a customer and changes no ticket, queue, draft or notification. Recording the same message again replaces it.',
-  input:{would:{enum:['reply','act','hold','none'],description:'reply: send the reply. act: do something without replying. hold: wait for the owner. none: leave it alone.'},
+  input:{would:{enum:['reply','act','hold','none','left_out'],description:'reply: send the reply. act: do something without replying. hold: wait for the owner. none: leave it alone. left_out: do not judge this message, because its writer is not a customer today; say in action how you know. The page counts it apart.'},
    reply:{...longText,description:'The exact words to the customer. Required for reply; with hold, the words you would send once the owner agrees.'},
-   action:{...shortText,description:'What else you would do, or why you would hold or leave it. Required for act.'},
+   action:{...shortText,description:'What else you would do, or why you would hold or leave it. Required for act and left_out.'},
    needs:{...shortText,description:'What you need from the owner to handle this yourself. Use the same words for the same need: the page groups them.'}},
   required:['would'],
   missing:args=>args.would==='reply'&&!filled(args.reply)?invalidArgument('reply','required with would "reply": the exact words to the customer')
-   :args.would==='act'&&!filled(args.action)?invalidArgument('action','required with would "act": what you would do'):null,
+   :(args.would==='act'||args.would==='left_out')&&!filled(args.action)?invalidArgument('action',args.would==='act'?'required with would "act": what you would do':'required with would "left_out": how you know that the writer is not a customer today'):null,
   items:args=>[`Would: ${args.would}`,...['reply','action','needs'].flatMap(key=>filled(args[key])?[String(args[key])]:[])],
   record:(actor,args,guard)=>recordProposal(env,turnOf(actor,args),args as unknown as Proposal,guard),
  }),

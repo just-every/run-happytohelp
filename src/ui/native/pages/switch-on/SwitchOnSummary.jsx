@@ -4,12 +4,12 @@ const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one :
 
 export default function SwitchOnSummary({totals, needs, days, onShow}) {
     if (!totals.turns) return <p role="status" className="switch-on-none">No customer messages in the last {days} days.</p>;
-    const left = totals.turns - totals.looked_at;
+    const out = totals.left_out, left = totals.turns - totals.looked_at - out;
     if (!totals.looked_at) return <section className="switch-on-panel"><h2>Your manager hasn’t recorded anything yet</h2>
         <p>There {totals.turns === 1 ? 'is 1 customer message' : `are ${totals.turns} customer messages`} from the last {days} days. Ask your manager:</p>
         <blockquote>Go through our support messages from the last {days} days in HappyToHelp and record what you would have done with each one, for the Before you switch on page. Don’t send anything.</blockquote></section>;
     return <>
-        <p className="switch-on-coverage">Your manager looked at {totals.looked_at} of {plural(totals.turns, 'customer message')}.{left > 0 && <> <button type="button" className="switch-on-link" onClick={() => onShow('not_looked')}>See the {left} it hasn’t</button></>}</p>
+        <p className="switch-on-coverage">Your manager looked at {totals.looked_at} of {plural(totals.turns, 'customer message')}.{left > 0 && <> <button type="button" className="switch-on-link" onClick={() => onShow('not_looked')}>See the {left} it hasn’t</button></>}{out > 0 && <> It left out {plural(out, 'message')} from people it doesn’t find among your customers today. <button type="button" className="switch-on-link" onClick={() => onShow('left_out')}>See {out === 1 ? 'it' : 'them'}</button></>}</p>
         <Compared {...{totals, onShow}}/>
         <div className="switch-on-totals">
             <Totals title="Your manager would have" rows={[['Replied', totals.reply], ['Done something without replying', totals.act], ['Waited for you', totals.hold], ['Left it alone', totals.none]]}/>

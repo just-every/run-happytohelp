@@ -1557,8 +1557,8 @@
       {
         "binding": "DB",
         "name": "377_switch_on_verdicts.sql",
-        "sha256": "d83ffefa99e7c64d51470f2f0da50e9910bc7eeebe804e129cffb3b31ce3a347",
-        "sql": "-- How an answer the manager recorded compares with the one the customer really got.\n-- A verdict belongs to the record it judged: written again, the answer has none.\nALTER TABLE switch_on_turns ADD COLUMN verdict TEXT CHECK(verdict IN ('well','different','wrong'));\nALTER TABLE switch_on_turns ADD COLUMN verdict_why TEXT NOT NULL DEFAULT '';\nALTER TABLE switch_on_turns ADD COLUMN verdict_of INTEGER;\n-- 1 where the answer speaks of money in a way the real one does not, whatever the verdict says.\nALTER TABLE switch_on_turns ADD COLUMN money INTEGER NOT NULL DEFAULT 0 CHECK(money IN (0,1));\n-- 1 once an answer was written again after the first one was recorded.\nALTER TABLE switch_on_turns ADD COLUMN rewritten INTEGER NOT NULL DEFAULT 0 CHECK(rewritten IN (0,1));\n"
+        "sha256": "e04246812ed76aa5698e2167745a8033a854e1cf73ec1e522fbe64ecd6163c23",
+        "sql": "-- How an answer the manager recorded compares with the one the customer really got.\n-- A verdict belongs to the record it judged: written again, the answer has none.\nALTER TABLE switch_on_turns ADD COLUMN verdict TEXT CHECK(verdict IN ('well','different','wrong'));\nALTER TABLE switch_on_turns ADD COLUMN verdict_why TEXT NOT NULL DEFAULT '';\nALTER TABLE switch_on_turns ADD COLUMN verdict_of INTEGER;\n-- 1 where the answer speaks of money in a way the real one does not, whatever the verdict says.\nALTER TABLE switch_on_turns ADD COLUMN money INTEGER NOT NULL DEFAULT 0 CHECK(money IN (0,1));\n-- 1 once an answer was written again after the first one was recorded.\nALTER TABLE switch_on_turns ADD COLUMN rewritten INTEGER NOT NULL DEFAULT 0 CHECK(rewritten IN (0,1));\n-- 1 where the writer is not a customer today, so the message is left out: would is then 'none' and action says how it is known.\nALTER TABLE switch_on_turns ADD COLUMN left_out INTEGER NOT NULL DEFAULT 0 CHECK(left_out IN (0,1));\n"
       }
     ],
     "compatibilityDate": "2026-09-08",

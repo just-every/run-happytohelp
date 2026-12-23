@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import type {SqlGuard} from '../../platform/integration-authority'
 import {readableTurnSql} from './turns-sql'
 
-export interface Proposal {would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
+export interface Proposal {/** left_out: the writer is not a customer today, which action explains. */would:'reply'|'act'|'hold'|'none'|'left_out';reply?:string;action?:string;needs?:string}
 export interface Outside {state:'answered'|'not_answered';text?:string;at?:number|null}
 export interface Verdict {verdict:'well'|'different'|'wrong';why:string;money:boolean;/** The recording it is about. */of:number}
 interface Turn {projectId:string;userId:string;messageId:string;conversationId?:string}
@@ -13,11 +13,11 @@ const bound=({projectId,userId,messageId,conversationId}:Turn,guard:SqlGuard)=>[
 
 /** Keep what the manager would have done. A later record of the same message replaces it. */
 export async function recordProposal(env:Env,turn:Turn,{would,reply='',action='',needs=''}:Proposal,guard=allowed){
- const saved=await env.DB.prepare(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,reply,action,needs,proposed_at)
-  SELECT m.id,c.project_id,c.id,?,?,?,?,? ${target(guard)}
-  ON CONFLICT(message_id) DO UPDATE SET would=excluded.would,reply=excluded.reply,action=excluded.action,needs=excluded.needs,proposed_at=max(excluded.proposed_at,coalesce(switch_on_turns.proposed_at,0)+1),
-   rewritten=switch_on_turns.would IS NOT NULL`)
-  .bind(would,reply.trim(),action.trim(),needs.trim(),Date.now(),...bound(turn,guard)).run()
+ const saved=await env.DB.prepare(`INSERT INTO switch_on_turns(message_id,project_id,conversation_id,would,left_out,reply,action,needs,proposed_at)
+  SELECT m.id,c.project_id,c.id,?,?,?,?,?,? ${target(guard)}
+  ON CONFLICT(message_id) DO UPDATE SET would=excluded.would,left_out=excluded.left_out,reply=excluded.reply,action=excluded.action,needs=excluded.needs,proposed_at=max(excluded.proposed_at,coalesce(switch_on_turns.proposed_at,0)+1),
+   rewritten=switch_on_turns.would IS NOT NULL AND (switch_on_turns.left_out=0 OR switch_on_turns.rewritten=1)`)
+  .bind(would==='left_out'?'none':would,would==='left_out'?1:0,reply.trim(),action.trim(),needs.trim(),Date.now(),...bound(turn,guard)).run()
  return saved.meta.changes>0
 }
 

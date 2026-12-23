@@ -22,7 +22,7 @@ export default function SwitchOnTurn({projectId, turn, onMark}) {
                     {manager.reply && <>{manager.would !== 'reply' && <p className="switch-on-note">Its reply, if you agree:</p>}<Words text={manager.reply} quoted/><DraftSources projectId={projectId} turn={turn}/></>}
                     {manager.rewritten && <p className="switch-on-note">Written again after its first try.</p>}
                     {manager.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {manager.needs}</p>}</>
-                    : <p className="switch-on-note">Not looked at yet.</p>}
+                    : <p className="switch-on-note">{turn.left_out ? `Left out. ${turn.left_out}` : 'Not looked at yet.'}</p>}
             </section>
             <section><h3>What happened</h3><Actual actual={actual}/><Mark turn={turn} onMark={onMark}/></section>
         </div>

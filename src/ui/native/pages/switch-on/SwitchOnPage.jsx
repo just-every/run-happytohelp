@@ -17,6 +17,7 @@ const views = [
     ['outside', 'It would have sent a second reply'],
     ['unknown', 'We don’t know what happened'],
     ['not_looked', 'Not looked at yet'],
+    ['left_out', 'Left out: not a customer today'],
 ];
 
 const periods = [7, 14, 30, 90];

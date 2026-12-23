@@ -1036,8 +1036,8 @@ conversation read and draft scopes, and work with sending off.
    text of that time is not held here, for example because they were imported in a
    newer version. `attachments` counts the files held here: an imported message can
    have had one that was not brought over. `articles` needs the scope `happytohelp.articles.read` in the same call.
-3. `happytohelp.switch_on.propose` records `would` as `reply`, `act`, `hold` or
-   `none`, with the exact `reply`, the `action` or reason, and what it `needs`
+3. `happytohelp.switch_on.propose` records `would` as `reply`, `act`, `hold`,
+   `none` or `left_out`, with the exact `reply`, the `action` or reason, and what it `needs`
    from the owner. Use the same words for the same need, because the page
    groups them. Recording a message again replaces your earlier answer, and the
    page says that it was written again.
@@ -1064,6 +1064,14 @@ what its agent would have said before anybody hears from it. Import the tickets
   memory. A session that has read other tickets knows how some of this ended.
 - **A sample is enough to decide.** Take 40 messages spread evenly over the days
   first, and go on if the owner wants more. The page says how many were looked at.
+- **Only people who are still customers.** HappyToHelp does not know who still pays. Take
+  that from the billing service or ask the owner for today's list. With the scope
+  `happytohelp.people.read`, each message in the list has its `requester` with the
+  address. Record the others with `would` `left_out` and how you know in `action`: the
+  page counts them apart, and the view `left_out` lists them. Somebody who writes from
+  another address than the one that pays looks like a stranger, so show the owner that
+  list. Recording a real answer for such a message takes it back in.
+  A message you already recorded can be left out the same way.
 - **Judge strictly, in a second pass.** Another amount, deadline or promise than
   your people gave is `wrong`, however good the rest of it is.
 - **Give the owner the link** in `page_url`. The list there starts with the worst

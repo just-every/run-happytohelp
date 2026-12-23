@@ -71,7 +71,7 @@ export async function switchOnJourney(){
 
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
   assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1,
-   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0})
+   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0,left_out:0})
   assert.deepEqual(report.needs,[{text:need,count:1}])
   assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here',reply,'staff'])
   assert.equal((await call(page,{})).turns.find(row=>row.message_id===answered.message_id).actual.reply.text,reply)
@@ -120,6 +120,20 @@ export async function switchOnJourney(){
   const rest=(await native(base+'?view=not_looked')).turns
   assert.deepEqual(rest.map(row=>[row.customer,row.actual.state]).sort(),[['Is the blue one back?','unknown'],['Please cancel my plan.','answered_outside'],['Thanks. When does it end?','unknown']])
 
+  // Who is not a customer today is left out and counted apart. Only a grant for people says who wrote.
+  assert.equal((await record(propose,{id:late.id,message_id:late.message_id,would:'left_out'})).refused,'invalid_arguments')
+  assert.ok((await record(propose,{id:late.id,message_id:late.message_id,would:'left_out',action:'Not in the list of 22 December.'})).recorded)
+  const {contact_id:writer}=await app.first('SELECT contact_id FROM conversations WHERE id=?',late.id),queued=(await call(page,{view:'left_out'},await f.bearer([read,'happytohelp.people.read']))).turns
+  assert.deepEqual(queued.map(row=>[row.message_id,row.requester.id,row.left_out,row.customer]),[[late.message_id,writer,'Not in the list of 22 December.',undefined]])
+  assert.equal((await call(page,{view:'left_out'})).turns[0].requester,undefined)
+  // One already written can be left out later. Back in, it still counts as written again.
+  const people=await f.bearer([read,'happytohelp.people.read']),written=(await call(page,{},people)).turns.find(row=>row.message_id===answered.message_id)
+  assert.deepEqual([written.manager.would,typeof written.requester.id],['reply','string'])
+  for(const [would,more] of [['left_out',{action:'Not in the list.'}],['reply',{reply:'It is on its way.'}]])assert.ok((await record(propose,{id:answered.id,message_id:answered.message_id,would,...more})).recorded)
+  assert.equal((await native(base)).turns.find(row=>row.message_id===answered.message_id).manager.rewritten,true)
+  const without=await native(base+'?view=not_looked')
+  assert.deepEqual([without.turns.length,without.totals.left_out,without.totals.none],[2,1,0])
+
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)
   const other=await app.seedWorkspace('elsewhere')
@@ -136,6 +150,6 @@ export async function switchOnJourney(){
   // Erasing the customer removes what was recorded about them.
   const {contact_id}=await app.first('SELECT contact_id FROM conversations WHERE id=?',burst.id)
   await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
-  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id].sort())
+  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id].sort())
  }finally{await app.close()}
 }

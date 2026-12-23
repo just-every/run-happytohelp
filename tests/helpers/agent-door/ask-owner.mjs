@@ -20,7 +20,7 @@ async function shop(t){
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
   assert.ok(response.data.result,JSON.stringify(response.data))
   const {structuredContent,_meta:meta}=response.data.result,error=meta['com.runeditrun/error']
-  return {content:structuredContent,error,approval:(meta['com.runeditrun/approval']??error?.approval)?.id,words:meta['com.happytohelp/approval'],request:meta['com.runeditrun/business-request']??error?.business_request,text:response.data.result.content,receipt:meta['com.runeditrun/receipt']}
+  return {content:structuredContent,error,approval:(meta['com.runeditrun/approval']??error?.approval)?.id,words:meta['com.happytohelp/approval'],request:meta['com.runeditrun/business-request']??error?.business_request,text:response.data.result.content,receipt:meta['com.runeditrun/receipt'],review:meta['com.runeditrun/review']}
  }
  const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
  const view=async id=>(await person('/agents/api/approvals/'+id)).data.approval
@@ -193,6 +193,25 @@ export async function askOwnerJourney(t){
  assert.equal((await view(unsent.approval)).lasting_yes.url,'/agents/standing/'+counts.id)
  assert.match((await person('/agents/approvals/'+unsent.approval)).data,/data-lasting-yes>Nothing was sent, but your yes to later ones counts until \d/)
  await person('/agents/api/standing/'+counts.id+'/take-back',{})
+ // A cap or a review for everything he runs names no customer sends, so the first reply still asks, and one that waits
+ // from before keeps its lasting yes. The cap and the review go on after that yes.
+ let earlier=await call(reply,await args(await write('lee'),'Your parcel is due on Monday.'))
+ for(const [index,rule] of [{do:'autonomous',max_per_day:50},{do:'autonomous',max:5},{do:'review'}].entries()){
+  const open=autonomousPolicy()
+  await f.advanceRevision({...open,rules:[...open.rules,{id:'everything',class:'*',seed:'happytohelp',...rule}],reviewers:['role:owner']})
+  assert.equal(await permission(),'first_reply_asks')
+  const asks=await call(reply,await args(await write('max-'+index),`Your parcel is sorted (${index}).`))
+  assert.ok(asks.approval,JSON.stringify([rule,asks]))
+  assert.equal((await view(earlier.approval)).yes,'standing')
+  assert.equal(await decide(earlier.approval),'executed')
+  const [lasting]=await standing(),next=await call(reply,await args(await write('ned-'+index),`Your parcel is loaded (${index}).`))
+  assert.deepEqual([next.receipt?.standing_approval,!!next.review],[lasting.id,rule.do==='review'],JSON.stringify([rule,next]))
+  assert.equal(await permission(),rule.do==='review'?'allowed_with_review':'allowed')
+  await person('/agents/api/standing/'+lasting.id+'/take-back',{})
+  earlier=asks
+ }
+ assert.equal(await decide(earlier.approval,'reject'),'rejected')
+ await f.advanceRevision(autonomousPolicy())
 
  // His own rule that names customer sends and lets them go is his yes: a first ask already waiting still sends on his
  // yes, for those words only.

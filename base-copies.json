@@ -6514,7 +6514,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/pipeline.ts": {
-          "sha256": "a43287e09a1f4a7595f40a22e9eff2e30a526b896f6aa131e55e6fe9c92e6ae9",
+          "sha256": "aa656450b900108d11a23e77d69a9e54952bdb03ddee096849c7250e5b0d5a4e",
           "mode": "100644"
         }
       }
@@ -6839,7 +6839,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/standing.ts": {
-          "sha256": "4ddaa7ecfecb499fdd28bc6f468de8dce0be6e4ac358fa258d1cc490cc46fd2a",
+          "sha256": "877f733c07c91ddeef37c94e96f1d7f66ef0837fb13eeab2d91aa8223e57b8a7",
           "mode": "100644"
         }
       }

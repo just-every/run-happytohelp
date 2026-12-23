@@ -16,9 +16,10 @@ import { businessRunning } from './business-state.ts'
  * The tool's own hold on a customer-reaching kind. When the owner's policy would let his manager's call run, the
  * first call of a kind the tool declares in `standing` waits for his yes on the exact words. His yes sends it and
  * writes one standing row in the same batch as his approval mark; later calls of the kind send while the row is
- * active; his take-back revokes it. A policy rule that names customer sends and lets them go is his yes already. A cap,
- * review, approval rule, block or company hold in his policy is stricter, so it keeps deciding and the hold stays out
- * of its way. The row lives in the tool's database, so a tool update
+ * active; his take-back revokes it. A policy rule that names customer sends and lets them go is his yes already. A cap or
+ * review of its own on such a rule, an approval rule, a block or a company hold is stricter, so it keeps deciding and the
+ * hold stays out of its way. A cap or review in a rule for all classes (`*`) says nothing about customer sends: it applies
+ * as well as the hold, not instead of it. The row lives in the tool's database, so a tool update
  * leaves it standing.
  */
 export interface StandingKind { surface: string; owner: string; rule: string; classes: ClassId[]; fingerprint: string }
@@ -44,10 +45,10 @@ const reaches = (rule: Rule, call: StandingCall) => (['seed', 'specialist', 'age
 const answersSends = (document: PolicyDocument, call: StandingCall) => document.rules.some(rule => rule.class === SENDS && rule.do === 'autonomous' &&
   (['seed', 'specialist', 'agent'] as const).every(key => rule[key] === undefined || rule[key] === call[key]))
 
-/** The one eligibility predicate, used at the call, the first send and the signed read: only a `*` rule lets the call run,
- * no cap, counterparty or direction sits on a `*` or customer-send rule that reaches this call, and no company hold.
- * Business's Today asks under the same rule (firstSendStands) but weighs every such rule, so the tool asks whenever
- * Today would, and also where only another seed's cap stands. */
+/** The one eligibility predicate, used at the call, the first send and the signed read: the policy lets the call run, at once
+ * or with a review, no customer-send rule that reaches this call says so itself or carries a cap, counterparty, direction or
+ * review, and no company hold. Business's Today asks under the same rule (firstSendStands) but also weighs the limits of
+ * `*` and every other seed's rules, so the tool asks whenever Today would. */
 export function standingApplies(tool: ToolDefinition | undefined, surface: string | null, document: PolicyDocument | null,
   decision: Pick<Decision, 'result' | 'classes'>, call: StandingCall, company?: CompanyPolicyDecision | null): boolean {
   return mayStand(tool, surface, document, decision, call, company) && !answersSends(document!, call)
@@ -56,8 +57,8 @@ export function standingApplies(tool: ToolDefinition | undefined, surface: strin
 function mayStand(tool: ToolDefinition | undefined, surface: string | null, document: PolicyDocument | null,
   decision: Pick<Decision, 'result' | 'classes'>, call: StandingCall, company?: CompanyPolicyDecision | null): boolean {
   if (!surface || !tool?.standing || !Object.hasOwn(tool.standing.words, surface) || !document || company && company.decision !== 'allow') return false
-  if (decision.result !== 'autonomous') return false
-  return !document.rules.some(rule => (rule.class === '*' || rule.class === SENDS) && reaches(rule, call) && limits.some(field => rule[field] !== undefined))
+  if (decision.result !== 'autonomous' && decision.result !== 'review') return false
+  return !document.rules.some(rule => rule.class === SENDS && reaches(rule, call) && (rule.do === 'review' || limits.some(field => rule[field] !== undefined)))
 }
 
 /** Whether an approver named by the policy in force is who the request already asks: the same ref, or one person under both. */
@@ -76,8 +77,8 @@ export async function sameApprover(rt: Runtime, asked: string[], sponsor: string
 /**
  * What a yes to a /1 request already waiting does under the policy in force. A new policy number alone ends nothing: the
  * yes counts while that policy lets the call run or asks nobody but the people who give it. `over` says why it does not.
- * A first ask is stricter, as when it was opened: it ends with a limit, a company hold or any approver beside the owner,
- * and his yes keeps the kind `standing` only where the policy would let the next call run by itself.
+ * A first ask is stricter, as when it was opened: it ends with a limit or review on customer sends, a company hold or any
+ * approver beside the owner, and his yes keeps the kind `standing` only where the policy would let the next call run by itself.
  */
 export async function yesUnder(rt: Runtime, saved: Pick<SavedApproval, 'standing' | 'principal'>, tool: ToolDefinition | undefined, document: PolicyDocument | null,
   decision: Decision, asksThem: (ref: string) => Promise<boolean>, company?: CompanyPolicyDecision | null): Promise<{ standing: boolean; over?: string }> {
@@ -85,14 +86,14 @@ export async function yesUnder(rt: Runtime, saved: Pick<SavedApproval, 'standing
   if (document?.catalogue !== CATALOGUE) return over('policy_changed')
   if (decision.result === 'blocked') return over('policy_blocked')
   if (decision.result === 'unset') return over('policy_unset')
-  if (decision.result === 'review') return over('review_required')
+  const call = standingCall(rt, saved.principal)
+  if (decision.result === 'review' && !(saved.standing && standingApplies(tool, saved.standing.surface, document, decision, call, company))) return over('review_required')
   const refs = decision.result === 'approval' ? decision.approvers ?? [] : []
   for (const ref of refs) if (!await asksThem(ref)) return over('approver_changed')
   if (!saved.standing) return { standing: false }
   if (refs.length && tool?.standing?.standsOnly) return over('approval_evidence_changed')
   // His own ask each time is weighed by the same limits as a call his policy lets run.
   const open = { ...decision, result: 'autonomous' as const }
-  const call = standingCall(rt, saved.principal)
   if (refs.length > 1 || refs[0] === 'sponsor' || !mayStand(tool, saved.standing.surface, document, open, call, company)) return over('policy_limited')
   // Where a rule names customer sends and lets them go, it answers every later one: this yes covers these words only.
   return { standing: !refs.length && !answersSends(document, call) }
@@ -138,11 +139,11 @@ export async function standingOwner(rt: Runtime, principal: Principal) {
   return member?.role === 'owner' ? { ref: `person:${member.id}` as ApproverRef, owner: member.id } : { ref: 'role:owner' as ApproverRef, owner: '' }
 }
 
-/** His policy let the call run; the tool holds the first of the kind for his yes. The hold waits for an owner who is
- * away: the ask outlives the caller's bearer, so his yes rechecks the person, agent, consent, policy and exact words. */
+/** His policy let the call run, at once or with a review; the tool holds the first of the kind for his yes. The hold waits for
+ * an owner who is away: the ask outlives the caller's bearer, so his yes rechecks the person, agent, consent, policy and exact words. */
 export function holdDecision(decision: Decision, approver: string): Decision {
   const ref = approver as ApproverRef
-  const held = decision.classes.findIndex(item => item.do === 'autonomous')
+  const held = Math.max(0, decision.classes.findIndex(item => item.do === 'autonomous'))
   return { ...decision, result: 'approval', approvers: [ref], wait: 'P30D', deciding: { class: decision.classes[held]!.class, rule: STANDING_RULE },
     classes: decision.classes.map((item, index) => index === held ? { ...item, rule: STANDING_RULE, do: 'approval' } : item) }
 }

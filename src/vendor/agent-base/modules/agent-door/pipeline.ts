@@ -349,6 +349,8 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
       if (result.outcome === 'done') result.receipt = { id: crypto.randomUUID(), decision_id: row.id, standing_approval: standing.id,
         approved_by: [standing.native_owner], prepared_by: preparedBy(principal) }
       else if (await withdrawn()) result = { ...result, code: 'standing_approval_withdrawn' }
+      // His yes answers who may send. A review that his policy asks for all classes still follows each send.
+      if (result.outcome === 'done' && decision.result === 'review') result.review = await openReview(rt, name, principal, row.id, evidence, run.undo, door, savedSummary, recoverable ? row.id : undefined)
       await saveCall(rt, principal, claimKey, result, recoverable)
       const actor = { kind: 'agent' as const, ...preparedBy(principal) }
       await appendEvents(rt, [...run.effects.map(item => ({ ...item, actor })), ...(result.outcome === 'done' ? [{ type: 'approval.standing',

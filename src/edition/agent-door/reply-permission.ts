@@ -15,7 +15,7 @@ import {installationTrust} from './trust'
 /** What a yes covers, told to the agent that asks. The owner reads `CUSTOMER_KINDS` on the approval itself. */
 const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}>>={
  [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers that are not about money: they are sent without asking, until the end date the owner chooses or until he takes the yes back.',
-  does_not_cover:markToAsk+' Conversations you start, help articles and workflow notices to customers each ask separately. If the company\'s policy later asks, limits or reviews messages itself, that rule decides.'},
+  does_not_cover:markToAsk+' Conversations you start, help articles and workflow notices to customers each ask separately. A limit, a review or an ask in the company\'s policy still applies.'},
  [ARTICLE]:{covers:'This yes publishes this exact draft and also covers later help articles, until the owner takes it back.',
   does_not_cover:'Replies to customers, conversations you start and workflow notices each ask separately.'},
  [WORKFLOW_NOTICE]:{covers:'This yes makes this change and also covers later customer notices your changes trigger, until the owner takes it back.',
@@ -75,7 +75,7 @@ export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'age
  const others=standingWords[REPLY].does_not_cover
  const yes=stands&&await activeStanding(rt,REPLY,state.business!,trust.installationId)
  if(stands)return yes
-  ?{state:'allowed',explanation:'The owner has said yes to replies: happytohelp.conversations.reply sends without asking, '+(yes.until?`up to and including ${yes.until} (UTC). The next reply after that day asks the owner again. He can take the yes back before.`:'until the owner takes the yes back.'),...(yes.until?{until:yes.until}:{}),does_not_cover:others}
+  ?{state:decision.result==='review'?'allowed_with_review':'allowed',explanation:'The owner has said yes to replies: happytohelp.conversations.reply sends without asking, '+(yes.until?`up to and including ${yes.until} (UTC). The next reply after that day asks the owner again. He can take the yes back before.`:'until the owner takes the yes back.')+(decision.result==='review'?' A person looks at them afterwards.':''),...(yes.until?{until:yes.until}:{}),does_not_cover:others}
   :{state:'first_reply_asks',explanation:'Only your first reply waits for the owner. '+standingWords[REPLY].covers+' You do not need a yes for each reply.',does_not_cover:others}
  switch(decision.result){
   case 'autonomous':return {state:'allowed',explanation:'The company\'s policy lets replies to customers go out without asking, within any limit it sets.',does_not_cover:markToAsk+' Past a limit, the policy\'s next rule decides.'}

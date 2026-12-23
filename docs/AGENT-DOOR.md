@@ -184,9 +184,11 @@ days ahead. Without it the proposed day counts.
 
 A rule in the company's policy that names customer sends (the `external` class) and
 lets them go is the owner's yes already, for every kind of send, and nothing asks
-first. Only a rule for all classes (`*`), or no rule, keeps the first ask. A limit,
-review or approval rule, a block, Stop, a reply marked `ask_owner` and a message about money
-decide as before.
+first. A limit or a review in an `external` rule decides instead of the first ask.
+A rule for all classes (`*`), or no rule, keeps the first ask, also when it has a limit or asks
+for a review. After the yes, that limit still counts and each later send still gets
+that review. An approval rule, a block, Stop, a reply marked `ask_owner` and a message about
+money decide as before.
 
 For the agent, the first `happytohelp.conversations.reply` returns a pending result
 with an approval link, and the customer has received nothing. Protocol versions
@@ -416,9 +418,9 @@ the company has promised is held only when you mark it, so if you are not sure, 
 
   | The policy in force | What a yes does |
   | --- | --- |
-  | lets the agent act alone | Carries out the exact words once and allows the kind, as before. |
+  | lets the agent act alone, also with a limit or a review for all classes (`*`) | Carries out the exact words once and allows the kind, as before. |
   | asks this owner, and nobody else, each time | Carries out the exact words once. The kind is not allowed, and the agent asks again next time. |
-  | blocks it, wants a review, asks anybody else, or limits what the agent sends by number or recipient | Nothing goes out. The request closes, and its page says why. |
+  | blocks it, asks anybody else, or has an `external` rule that wants a review or limits what the agent sends by number or recipient | Nothing goes out. The request closes, and its page says why. |
 
   Until the owner answers, the page and the agent's repeated call show the same: a
   request that a yes can still carry out is waiting. A ticket change that sends a

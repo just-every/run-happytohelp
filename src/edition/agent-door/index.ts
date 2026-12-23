@@ -10,6 +10,7 @@ import {withLastingYes} from './lasting-yes'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
 import {plainAnswer} from './plain-answers'
+import {planMayRunAgain} from './plan-repeat'
 import {rememberCaller} from './draft-sources'
 import {installerPerson,usesInstallerIdentity} from './installer-owner'
 import {happyInstaller} from './installer'
@@ -86,7 +87,9 @@ async function handleDoor(env:Env,origin:string,request:Request){
   options.db=publicationReads(options.db)
  }
  const asked=path==='/mcp'?request.clone() as Request:null,caller=asked?rememberCaller(options):undefined
- const response=await createAgentDoor(options).handle(request)
+ const repeat=asked?.clone() as Request|undefined
+ let response=await createAgentDoor(options).handle(request)
+ if(repeat&&response&&await planMayRunAgain(env.DB,repeat.clone() as Request,response))response=await createAgentDoor(options).handle(repeat)
  if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  const answered=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)

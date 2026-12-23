@@ -204,6 +204,8 @@ const contactsArrived=async(database:DoorRequest['options']['database'],project:
  return (await database.prepare(`SELECT (${clear.sql}) clear`).bind(...clear.params).first<{clear:number}>())?.clear!==1
 }
 
+const interrupted={reason:'An earlier preview of this file stopped while it was being saved. Discard it with happytohelp.import.discard, giving this planId as id. Then upload the file again and preview it. Nothing in the workspace changed.'}
+
 /** Run one kit action. Apply binds its reviewed fingerprint to this lane's approval record. */
 export async function executeImport({request,extra,reader,actor}:Awaited<ReturnType<typeof importRequest>>,ctx:ToolContext,action:AgentImportAction,input:Record<string,string>,approvalRecordId:string){
  const {database,destination}=request.options,vendor=request.access.namespace
@@ -231,7 +233,7 @@ export async function executeImport({request,extra,reader,actor}:Awaited<ReturnT
   }
   // One more arrived while this ran: nothing of the refused step was written.
   if(action==='apply'&&!(error instanceof DoorError)&&await contactsArrived(database,destination))error=contactsChanging()
-  if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,{...error.details,...(error.code==='source_raw_reader_failed'?reader.problem:{})})
+  if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,{...error.details,...(error.code==='source_raw_reader_failed'?reader.problem:error.code==='plan_staging_interrupted_cancel_and_replan'?interrupted:{})})
   throw error
  }
 }

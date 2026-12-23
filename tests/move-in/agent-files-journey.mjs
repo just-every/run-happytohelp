@@ -31,18 +31,18 @@ export async function agentFilesJourney(){
   await app.ok('/api/rer/business-settings',{body:{settings:await signJws(pair.privateKey,'current','rer-business-settings+jwt',{v:1,iss:issuer,aud:origin,sub:installation,business:context.business,email,owner_id:sub,jti:randomUUID(),iat,exp:iat+300,rev:1,values:{},logo:null,team:null})}})
   await app.ok('/api/rer/agent-policy',{body:{policy:(await policyEnvelope(context,autonomousPolicy())).policy}})
   const token=await accessToken(context)
-  const call=async(name,args={},as=token)=>{
-   const {data}=await app.call('/mcp',{token:as,headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:randomUUID()}}}})
-   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
+  const call=async(name,args={},{as=token,key=randomUUID(),headers={}}={})=>{
+   const {data}=await app.call('/mcp',{token:as,headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18',...headers},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
+   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']??(data.code?data:undefined)
    return refused?{refused}:data.result.structuredContent
   }
   const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),CHUNK=65536
   const upload=async(bytes,as)=>{
    const totalChunks=Math.ceil(bytes.length/CHUNK);let uploadId
-   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor:'zendesk',...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')},as))}
+   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor:'zendesk',...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')},{as}))}
    return uploadId
   }
-  const review=async(bytes,as)=>call('import.plan',{vendor:'zendesk',uploadId:await upload(bytes,as)},as)
+  const review=async(bytes,as)=>call('import.plan',{vendor:'zendesk',uploadId:await upload(bytes,as)},{as})
   const apply=async plan=>{let result;do result=await call('import.apply',{vendor:'zendesk',planId:plan.planId,reviewedFingerprint:plan.fingerprint});while(!result.refused&&result.job.state!=='completed');return result}
   const move=async folder=>{const plans=[];for(const {file} of JSON.parse(await readFile(join(folder,'report.json'),'utf8')).batches){const plan=await review(await readFile(join(folder,file)));assert.deepEqual([plan.refused,plan.rejected],[undefined,[]],file);assert.equal((await apply(plan)).job?.state,'completed',file);plans.push(plan)}return plans}
 
@@ -99,6 +99,15 @@ export async function agentFilesJourney(){
   assert.deepEqual(Object.keys(now).sort(),['3','4'],'solved there after a last thank you, so finished here too');const [done]=(await call('conversations.list',{source_ticket_id:'1'})).conversations;assert.deepEqual([done.status,done.other_desk.status,done.requester.name,done.excerpt],['solved','solved','Renamed Here','It came, thank you.'])
   for(const plan of later.toReversed())assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone')
   const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
+
+  // The database gives up on a preview, and on noting that it failed. The same call is told to wait, then runs.
+  const file={vendor:'zendesk',uploadId:await upload(Buffer.from(lines([person(10,'Synthetic Customer'),ticket(5,'open',[[10,'Is it on its way?']])])))},key=randomUUID()
+  const cut={'x-test-fault':'d1-overloaded','x-test-statement':'INSERT INTO ik_door_plans|UPDATE agent_door_calls'}
+  assert.equal((await call('import.plan',file,{key,headers:cut})).refused.code,'agent_door_unavailable')
+  const early=(await call('import.plan',file,{key})).refused;assert.equal(early.code,'call_in_progress');assert.match(early.reason,/same key, in two minutes/)
+  await app.sql('UPDATE agent_door_calls SET created_at=created_at-120000 WHERE key=?',key)
+  const again=await call('import.plan',file,{key});assert.deepEqual([again.refused,again.rejected],[undefined,[]]);assert.equal((await call('import.plan',file,{key})).planId,again.planId)
+  assert.equal((await call('import.discard',{vendor:'zendesk',id:again.planId})).refused,undefined)
   assert.equal(app.requests.length,0,'a move sends nothing')
  }finally{await app.close();await rm(dir,{recursive:true,force:true})}
 }

@@ -3,6 +3,7 @@ import {INSTALLER_TOKEN} from '../../vendor/agent-base/modules/agent-door/instal
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/types'
 import {explainArguments} from './refusals'
+import {PLAN_TOOL,planStillRunning} from './plan-repeat'
 import {heldWords,todayRequest} from './reply-permission'
 import {DRAFT_TOOL,sourcesForAgent,sourceWords,type Caller} from './draft-sources'
 
@@ -67,7 +68,7 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   return Response.json(body,response)
  }
  if(!error||Object.keys(error).length>1)return response
- const added=error.code==='invalid_arguments'?explained(options,rpc):Object.hasOwn(reasons,error.code??'')?reasons[error.code!]:null
+ const added=error.code==='invalid_arguments'?explained(options,rpc):error.code==='call_in_progress'&&rpc.params?.name===PLAN_TOOL?planStillRunning:Object.hasOwn(reasons,error.code??'')?reasons[error.code!]:null
  if(!added)return response
  Object.assign(error,added)
  result.content=merged(result.content,added)

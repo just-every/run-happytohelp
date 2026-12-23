@@ -1174,6 +1174,13 @@ review waits, `happytohelp.import.plan` refuses another file with
 operate in the Business-linked workspace and enforce its current policy at
 commit. A policy configured to require a review still applies. An autonomous
 move uses the reviewed fingerprint under the company’s standing authority.
+
+A preview that fails changes nothing in the workspace. Repeat the call with the same
+`idempotency_key` to run it again. If it gave no answer at all, the same key answers
+`call_in_progress` for up to two minutes first. A preview that stopped while it was being
+saved answers `plan_staging_interrupted_cancel_and_replan` with its `planId`: discard that
+one, then upload the file again.
+
 For an export from an older HappyToHelp workspace, the owner's agent stages it
 itself with `happytohelp.import.legacy.stage`, one file per call: `manifest.json`
 first, then each file the manifest lists. A file of up to 64 KiB can go inline

@@ -17,7 +17,7 @@ export const authorityUnavailable='Sending authority is unavailable; Run Edit Ru
 /** The Business is stopped (403 `business_paused`). Its mail key still works after Resume, but nothing resends this. */
 export const businessStoppedMail='Not sent: the Business is stopped. Send it again after Resume'
 export const rerMailCredentialRefused=['mail_credential_revoked','mail_credential_required']
-const holdMs=60*60*1000
+export const holdMs=60*60*1000
 
 /** A notification of the message named by the SQL expression `message` is held. */
 export const rerMailHoldOpen=(message:string)=>`EXISTS(SELECT 1 FROM email_deliveries held WHERE held.id>='message:'||${message}||':notification' AND held.id<'message:'||${message}||':notification;' AND held.state='sending' AND held.error='${rerMailHeld}')`

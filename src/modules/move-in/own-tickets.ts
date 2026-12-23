@@ -20,9 +20,9 @@ export function markedId(value:unknown):string|undefined{
  return id&&id.length<=300&&(mark.test(value.trim())||id.length>=20)?id:undefined
 }
 /** A message copied into a ticket Zendesk still had open is a private note that names the message in its first line.
- * A note with its files names it as `files/<id>`, and the note that says what was still open names the conversation. Only staff write private notes, so a customer
+ * A note with its files names it as `files/<id>`, one that says whether its mail left since as `mail/<id>`, and the note that says what was still open names the conversation. Only staff write private notes, so a customer
  * cannot hide words of their own behind the name. */
-const copied=(comment:any)=>comment?.public===false?/^[^\n]{0,600}\[happytohelp:(?:message|files|conversation)\/([^\]\s]{1,300})\]/.exec(String(comment.plain_body??comment.body??'').trimStart())?.[1]:undefined
+const copied=(comment:any)=>comment?.public===false?/^[^\n]{0,600}\[happytohelp:(?:message|files|mail|conversation)\/([^\]\s]{1,300})\]/.exec(String(comment.plain_body??comment.body??'').trimStart())?.[1]:undefined
 
 /** The message itself, not another note about it. */
 const stands=(comment:any)=>/^[^\n]{0,600}\[happytohelp:message\//.test(String(comment.plain_body??comment.body??'').trimStart())

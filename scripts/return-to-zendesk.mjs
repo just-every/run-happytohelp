@@ -56,8 +56,14 @@ const mailsCustomer=rule=>rule.active!==false&&rule.actions.some(({field,value})
 /** A trigger that speaks up only for a public comment or a new ticket says nothing about a private note. */
 const quietOnNotes=rule=>(rule.conditions?.all??[]).some(({field,operator,value})=>operator!=='is_not'&&(field==='comment_is_public'&&['true','requester_can_see_comment'].includes(String(value))||field==='update_type'&&value==='Create'))
 
-/** What a private note names in its first line: a message, the files of one, or a whole conversation. */
-const markOf=comment=>comment.public===false?/^[^\n]{0,600}\[happytohelp:((?:message|files|conversation)\/[^\]\s]{1,300})\]/.exec(String(comment.plain_body??comment.body??'').trimStart())?.[1]:undefined
+/** What a private note names in its first line: a message, the files of one, how its mail went, or a whole conversation. */
+const firstLine=comment=>comment.public===false?/^[^\n]{0,600}\[happytohelp:((?:message|files|mail|conversation)\/[^\]\s]{1,300})\]/.exec(String(comment.plain_body??comment.body??'').trimStart()):null
+const markOf=comment=>firstLine(comment)?.[1]
+/** An answer whose mail had not left is a private note there, never words the customer has read. */
+const notYet='Not sent yet.'
+const mailWords={waiting:mail=>[notYet,`${mail.copies_left?`Its mail had left for ${mail.copies_left} of its readers only.`:'Its mail had not left when this was copied.'} HappyToHelp ${mail.tried_until?`tries again until ${stamp(mail.tried_until)}`:'was sending it'}, so it can still arrive. See there whether it left before you write the same.`],
+ not_sent:()=>['Not sent.','No mail of it left, and HappyToHelp does not try again. The customer may not know this yet.'],
+ unknown:()=>['Perhaps not sent.','Nobody knows whether its mail left. Ask the mail provider before you write the same.']}
 const oneLine=value=>String(value).replace(/\s+/g,' ').trim().slice(0,200)
 const roles={customer:'customer',staff:'team',agent:'agent',ai:'AI reply',automatic:'automatic',unknown:'team'}
 const writer=({kind,name,email,agent})=>agent?`${oneLine(agent)} for ${oneLine(name??email??'the team')}`:oneLine(name||email||'')||'unnamed'
@@ -85,7 +91,7 @@ async function main(){
   if(send&&rules.length)throw Object.assign(new Error(`Not copied, because Zendesk could mail the customer about it. Switch off ${rules.join(', ')} there, run this again, and switch on again after it.`),{status:400})
  }
 
- const people=new Map(),created=[],count={new_tickets:0,tickets_added_to:0,messages:0,private_notes:0,files:0,already_there:0,statuses:0},tickets=[],failed=[]
+ const people=new Map(),created=[],count={new_tickets:0,tickets_added_to:0,messages:0,private_notes:0,files:0,already_there:0,not_sent_yet:0,statuses:0},tickets=[],failed=[]
  async function owns(user,email){
   if(user.email?.toLowerCase()===email)return true
   return (await all(ask,`users/${user.id}/identities.json`,'identities')??[]).some(row=>row.type==='email'&&row.value?.toLowerCase()===email)
@@ -135,6 +141,7 @@ async function main(){
   if(closed)lines.push(`Goes on from ticket ${closed}, which is closed.`)
   if(conversation.merged_into)lines.push(`It was merged there into conversation ${conversation.merged_into}.`)
   if(conversation.came_from?.product!=='zendesk'&&conversation.requester?.email&&!conversation.requester.address_proven)lines.push('Nothing in HappyToHelp proved that this person owns the address. Check before you say anything personal.')
+  if(conversation.came_from?.product!=='zendesk'&&conversation.requester&&!conversation.requester.email)lines.push('This customer gave no email address, so an answer from here reaches nobody.')
   if(conversation.also_in_it.length)lines.push('Also in this conversation: '+conversation.also_in_it.map(row=>[row.name,row.email].filter(Boolean).map(oneLine).join(' ')).join(', ')+'.')
   for(const asked of conversation.asked_owner??[])if(asked.answer!=='yes_sent')lines.push(`The owner was asked (${oneLine(asked.reason)}) and the answer is ${asked.answer}. The words were: ${oneLine(asked.words)}`)
   for(const fact of conversation.facts??[])if(!fact.told||fact.kind==='promise'||fact.due&&fact.due.slice(0,10)>=day)lines.push(`${oneLine(fact.kind)}${fact.due?', due '+fact.due:''}: ${oneLine(fact.text)}${fact.amount?` (${fact.amount} ${fact.currency})`:''}. Said by ${oneLine(fact.source)} on ${fact.happened_at}.`)
@@ -156,8 +163,8 @@ async function main(){
   const here=conversation.messages.filter(row=>!row.erased&&row.brought_from?.product!=='zendesk')
   const original=from?(await ask('GET',`tickets/${encodeURIComponent(from)}.json`))?.ticket:null
   const copies=((await ask('GET','tickets.json?external_id='+encodeURIComponent(mark)))?.tickets??[]).filter(row=>row.external_id===mark&&row.status!=='deleted'&&row.id!==original?.id)
-  const marked=new Set(),said=[]
-  for(const ticket of [original,...copies])if(ticket&&ticket.status!=='deleted')for(const comment of await all(ask,`tickets/${ticket.id}/comments.json`,'comments')??[]){const id=markOf(comment);if(id)marked.add(id);else if(ticket!==original)said.push({at:second(comment.created_at),private:comment.public===false})}
+  const marked=new Set(),said=[],unsent=new Set()
+  for(const ticket of [original,...copies])if(ticket&&ticket.status!=='deleted')for(const comment of await all(ask,`tickets/${ticket.id}/comments.json`,'comments')??[]){const id=markOf(comment);if(id){marked.add(id);if(firstLine(comment)[0].startsWith(notYet))unsent.add(id)}else if(ticket!==original)said.push({at:second(comment.created_at),private:comment.public===false})}
   // A message goes over with its time to the second. Each comment there stands for one message here.
   const missing=here.filter(row=>{
    if(marked.has('message/'+row.id))return false
@@ -166,6 +173,9 @@ async function main(){
    return index<0
   }).sort((a,b)=>Date.parse(a.written_at)-Date.parse(b.written_at))
   count.already_there+=here.length-missing.length
+  count.not_sent_yet+=missing.filter(row=>row.mail).length
+  // What became of an answer that was copied before its mail had left. The copy itself is not made again.
+  const settled=here.filter(row=>unsent.has('message/'+row.id)&&row.mail?.state!=='waiting'&&!marked.has('mail/'+row.id))
   // Files go on as notes of their own, because Zendesk's import is not known to take them.
   const unfiled=here.filter(row=>row.files.length&&!marked.has('files/'+row.id))
   const files=async id=>{for(const message of unfiled){
@@ -176,14 +186,15 @@ async function main(){
   const status=conversation.merged_into?'closed':statuses[conversation.status]
   const author=async message=>message.author.id?customer(message.author):message.author.kind==='customer'?conversation.requester&&customer(conversation.requester):teammate(message.author)
   const tally=message=>{count[message.private?'private_notes':'messages']++}
+  const unsentNote=message=>{const [state,meaning]=mailWords[message.mail.state](message.mail);return `${state} ${writer(message.author)} (${roles[message.author.kind]}) wrote this answer in HappyToHelp on ${stamp(message.written_at)}. [happytohelp:message/${message.id}]\n${meaning}\n\n${words(message.text)}`}
   if(!open){
    if(!missing.length)return tickets.push({conversation:conversation.id,ticket:(copies[0]??original)?.id??null,new:false,messages:0})
    quiet('new ticket')
    const requester=conversation.requester?await customer(conversation.requester):me,comments=[],unnamed=[]
    for(const message of missing){
     const by=await author(message),machine=message.author.kind==='automatic'&&!message.author.id
-    if(!by&&!machine||message.author.agent)unnamed.push(message)
-    comments.push({author_id:(by??me).id,value:machine?`Automatic, ${stamp(message.written_at)}. [happytohelp:message/${message.id}]\n${words(message.text)}`:words(message.text),created_at:stamp(message.written_at),public:!message.private&&!machine});tally(message)
+    if((!by&&!machine||message.author.agent)&&!message.mail)unnamed.push(message)
+    comments.push({author_id:(by??me).id,value:message.mail?unsentNote(message):machine?`Automatic, ${stamp(message.written_at)}. [happytohelp:message/${message.id}]\n${words(message.text)}`:words(message.text),created_at:stamp(message.written_at),public:!message.private&&!machine&&!message.mail});tally(message)
    }
    const note=marked.has('conversation/'+conversation.id)?null:openNote(conversation,unnamed,original?.id)
    if(note)comments.push({author_id:me.id,value:note,created_at:stamp(taken.taken_at),public:false})
@@ -205,12 +216,13 @@ async function main(){
   const change=(asked||later)&&status!==open.status&&!(status==='new'||status==='closed'&&open.status==='solved')?{status:status==='closed'?'solved':status,...(['solved','closed'].includes(status)&&!open.assignee_id?{assignee_id:me.id}:{})}
    :asked&&status==='new'&&!['new','open'].includes(open.status)?{status:'open'}:{}
   const note=missing.length&&!marked.has('conversation/'+conversation.id)?openNote(conversation,[],null):null
-  if(missing.length||unfiled.length||change.status)quiet(change.status==='solved'?'solved':'note')
+  if(missing.length||unfiled.length||settled.length||change.status)quiet(change.status==='solved'?'solved':'note')
   const update=ticket=>send?ask('PUT',`tickets/${open.id}.json`,{ticket}):null
   for(const message of missing){
    // Private, whoever wrote it: a public comment on a ticket that exists can be mailed to its customer.
-   await update({comment:{body:`Copied from HappyToHelp. ${writer(message.author)} (${roles[message.author.kind]}) ${message.private?'left a private note':message.author.kind==='customer'?'wrote':'wrote to the customer'} on ${stamp(message.written_at)}. [happytohelp:message/${message.id}]\n${words(message.text)}`,public:false,author_id:me.id}});tally(message)
+   await update({comment:{body:message.mail?unsentNote(message):`Copied from HappyToHelp. ${writer(message.author)} (${roles[message.author.kind]}) ${message.private?'left a private note':message.author.kind==='customer'?'wrote':'wrote to the customer'} on ${stamp(message.written_at)}. [happytohelp:message/${message.id}]\n${words(message.text)}`,public:false,author_id:me.id}});tally(message)
   }
+  for(const message of settled)await update({comment:{body:`The answer of ${stamp(message.written_at)} ${{undefined:'has left HappyToHelp since, so the customer was mailed.',not_sent:'never left HappyToHelp, and it is not tried again.',unknown:'may have left HappyToHelp. Ask the mail provider.'}[message.mail?.state]} [happytohelp:mail/${message.id}]`,public:false,author_id:me.id}})
   await files(open.id)
   if(note)await update({comment:{body:note,public:false,author_id:me.id}})
   if(change.status){await update(change);count.statuses++}

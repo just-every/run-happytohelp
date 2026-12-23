@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import {contactWritableSql} from '../../platform/contact-state'
 import {noteMediaData} from '../collaboration/note-media'
 import {mailboxProofSql} from '../identity/mailbox'
+import {answerMailSql} from '../integrations/mail-holds'
 import {hasSuppliedAttachmentSchema} from '../move-in/attachment-schema'
 import {macroAttachmentAvailableSql} from '../macros/attachments'
 import {contactAvailableSql} from './contact-privacy'
@@ -37,12 +38,17 @@ export async function conversationsToTake(env:Env,projectId:string,{after,limit,
 
 interface Head {id:string;contact_id:string;subject:string;status:string;status_name:string|null;status_changed_at:number|null;priority:string;channel:string;created_at:number;updated_at:number;resolved_at:number|null
  merged_into:string|null;desk:string|null;requester:string|null;assigned:string|null;tags:string;others:string}
-interface Line {conversation_id:string;id:string;private:number;at:number;text:string|null;role:string|null;user_name:string|null;user_email:string|null;person:string|null;source:string|null;agent_name:string|null;sponsor_name:string|null;automatic:number}
+interface Line {conversation_id:string;id:string;private:number;at:number;text:string|null;role:string|null;user_name:string|null;user_email:string|null;person:string|null;source:string|null;agent_name:string|null;sponsor_name:string|null;automatic:number;mail:string|null}
 type Kind='customer'|'staff'|'agent'|'ai'|'automatic'|'unknown'
 export interface TakenAuthor {kind:Kind;name:string|null;email:string|null;id?:string;agent?:string}
 export interface TakenFile {id:string;filename:string;content_type:string;size:number}
 
 const iso=(at:number)=>new Date(at).toISOString()
+/** Only for an answer whose mail has not left for everybody it was written to. */
+const mailOf=(value:string)=>{
+ const {state,tried_until,copies_left}=JSON.parse(value) as {state:'waiting'|'not_sent'|'unknown';tried_until?:number|null;copies_left?:number}
+ return {state,...(tried_until?{tried_until:iso(tried_until)}:{}),...(copies_left?{copies_left}:{})}
+}
 const personSql=(id:string)=>`(SELECT json_object('id',ct.id,'name',ct.name,'email',nullif(trim(ct.email),'')) FROM contacts ct WHERE ct.id=${id} AND ct.project_id=c.project_id AND ${contactWritableSql('ct')})`
 const headSql=`SELECT c.id,c.contact_id,c.subject,c.status_category status,(SELECT name FROM ticket_statuses st WHERE st.project_id=c.project_id AND st.id=c.status_id) status_name,${statusChangedSql} status_changed_at,
  c.priority,c.channel,c.created_at,c.updated_at,c.resolved_at,
@@ -58,18 +64,18 @@ const headSql=`SELECT c.id,c.contact_id,c.subject,c.status_category status,(SELE
 const linesSql=`SELECT m.conversation_id,m.id,0 private,m.created_at at,CASE WHEN m.erased_at IS NULL THEN m.content END text,m.actor_role role,u.name user_name,u.email user_email,
   CASE WHEN m.actor_role='contact' THEN ${personSql('m.actor_id')} END person,
   (SELECT json_object('product',coalesce((SELECT o.vendor FROM move_in_origins o WHERE o.project_id=m.project_id AND o.target_kind='message' AND o.target_id=m.id),(SELECT d.vendor FROM move_in_conversations d WHERE d.conversation_id=m.conversation_id)),'id',s.source_id,'author',json(s.author_json)) FROM move_in_message_sources s WHERE s.message_id=m.id) source,
-  op.agent_name,op.sponsor_name,${automatic} automatic,m.revision place
+  op.agent_name,op.sponsor_name,${automatic} automatic,CASE WHEN m.actor_role NOT IN ('contact','system') AND ${here} THEN ${answerMailSql('m.id')} END mail,m.revision place
   FROM json_each(?2) w CROSS JOIN conversations c ON c.id=w.value AND c.project_id=?1 CROSS JOIN messages m ON m.conversation_id=c.id AND m.project_id=c.project_id
   LEFT JOIN users u ON u.id=m.actor_id AND m.actor_role IN ('owner','admin','operator')
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'
   LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=m.project_id
- UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',u.name,u.email,NULL,NULL,op.agent_name,op.sponsor_name,0,0
+ UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',u.name,u.email,NULL,NULL,op.agent_name,op.sponsor_name,0,NULL,0
   FROM json_each(?2) w CROSS JOIN conversation_notes n ON n.conversation_id=w.value LEFT JOIN users u ON u.id=n.user_id
   LEFT JOIN h2h_agent_operations op ON op.project_id=?1 AND op.target_type='conversation' AND op.target_id=n.conversation_id AND json_extract(op.result_json,'$.note_id')=n.id
- UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',n.name,NULL,NULL,NULL,NULL,NULL,0,0 FROM json_each(?2) w CROSS JOIN api_notes n ON n.conversation_id=w.value
+ UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',n.name,NULL,NULL,NULL,NULL,NULL,0,NULL,0 FROM json_each(?2) w CROSS JOIN api_notes n ON n.conversation_id=w.value
  UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',NULL,NULL,NULL,
   json_object('product',coalesce((SELECT o.vendor FROM move_in_origins o WHERE o.project_id=n.project_id AND o.target_kind='reply' AND o.target_id=n.id),(SELECT d.vendor FROM move_in_conversations d WHERE d.conversation_id=n.conversation_id)),
-   'id',(SELECT o.source_id FROM move_in_origins o WHERE o.project_id=n.project_id AND o.target_kind='reply' AND o.target_id=n.id),'author',json(n.author_json)),NULL,NULL,0,0
+   'id',(SELECT o.source_id FROM move_in_origins o WHERE o.project_id=n.project_id AND o.target_kind='reply' AND o.target_id=n.id),'author',json(n.author_json)),NULL,NULL,0,NULL,0
   FROM json_each(?2) w CROSS JOIN move_in_notes n ON n.conversation_id=w.value AND n.project_id=?1
  ORDER BY 1,4,private,place,2`
 
@@ -103,7 +109,7 @@ export async function takenConversations(env:Env,projectId:string,ids:string[]){
    created_at:iso(created_at),updated_at:iso(updated_at),solved_at:resolved_at===null?null:iso(resolved_at),status_changed_here_at:status_changed_at===null?null:iso(status_changed_at),
    messages:lines.results.filter(line=>line.conversation_id===id).map(line=>{
     const source=line.source?JSON.parse(line.source) as {product:string|null;id:string|null;author?:object}:null
-    return {id:line.id,written_at:iso(line.at),private:line.private===1,author:authorOf(line,source),text:line.text,...(line.text===null?{erased:true}:{}),brought_from:source?.product?{product:source.product,id:source.id}:null,files:filesOf(line)}
+    return {id:line.id,written_at:iso(line.at),private:line.private===1,author:authorOf(line,source),text:line.text,...(line.text===null?{erased:true}:{}),...(line.mail?{mail:mailOf(line.mail)}:{}),brought_from:source?.product?{product:source.product,id:source.id}:null,files:filesOf(line)}
    })}}]
  })
 }

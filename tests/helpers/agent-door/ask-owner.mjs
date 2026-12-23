@@ -247,14 +247,19 @@ export async function askOwnerJourney(t){
  await f.advanceRevision(autonomousPolicy())
  // The first article, a conversation the agent starts and a change that makes a workflow write to the customer wait for him alike.
  const native=(path,body)=>app.ok(path,{token:owner.token,body})
- const guide={title:'Returns',slug:'returns',content:'Send it back within 30 days.',status:'draft'},{id:article}=await native(`/api/knowledge/${owner.projectId}/articles`,guide)
+ const guide={title:'Returns',slug:'returns',status:'draft',
+  content:'<p>Send it back within 30 days &amp; keep the slip.</p><ol><li>Print <a href="/label">the label</a>.</li><li>Drop it off.</li></ol><!-- ask Kim -->'},{id:article}=await native(`/api/knowledge/${owner.projectId}/articles`,guide)
  const {source_revision}=(await call('happytohelp.articles.read',{id:article})).content.article,publication={id:article,source_revision,idempotency_key:randomUUID()}
  const page2=()=>app.call(`/api/knowledge/public/${owner.projectId}/articles/returns`)
  const article1=await holds(publish,publication,true)
- assert.equal(article1.ask.text,guide.content)
+ // He reads the draft as plain text, with its steps and links, also on the approval page. What goes out is the draft itself.
+ const plain1=['Send it back within 30 days & keep the slip.',' 1. Print the label (/label).',' 2. Drop it off.','[comment: ask Kim]']
+ assert.deepEqual(article1.ask.text.split(/\n+/),plain1)
+ assert.match((await person('/agents/approvals/'+article1.approval)).data,/<br>&nbsp;1\. Print the label \(\/label\)\.<br>&nbsp;2\. Drop it off\./)
+ assert.ok(article1.ask.lines.some(line=>/written in HTML.*visitors see the HTML tags/.test(line)),JSON.stringify(article1.ask))
  assert.equal((await page2()).status,404)
  await runs(publish,publication,article1,true)
- assert.equal((await page2()).status,200)
+ assert.equal((await page2()).data.content,guide.content)
  const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,true)
  assert.deepEqual([started.ask.text,started.ask.to],[letter.content,['bob@example.test']])
  assert.equal(await mailed(letter.content),0)

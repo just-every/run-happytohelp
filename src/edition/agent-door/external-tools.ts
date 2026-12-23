@@ -35,6 +35,8 @@ export interface ExternalAction<State> {
  target(actor:Actor,id:string):Promise<unknown>
  /** Every word that would reach a customer, for the tool's own decision about money. Null when the call can send nothing. */
  words(actor:Actor,args:Record<string,unknown>):Promise<string|null>
+ /** What this action itself adds to a call as it first arrives. It is saved with the call; a caller can send none of it. */
+ amend?(actor:Actor,args:Record<string,unknown>,ctx:ToolContext):Promise<Record<string,unknown>>
  prepare(actor:Actor,args:Record<string,unknown>,ctx:ToolContext,waits?:boolean):Promise<{
   state:State
   counterparty:'known'|'new'|'public'
@@ -72,7 +74,8 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   },
   async amend(args,ctx){
    const actor=await access(ctx)
-   return decideMoney(env,name,args,ctx,actor.projectId,await action.words(actor,args))
+   const decided=await decideMoney(env,name,args,ctx,actor.projectId,await action.words(actor,args))
+   return action.amend?action.amend(actor,decided,ctx):decided
   },
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)

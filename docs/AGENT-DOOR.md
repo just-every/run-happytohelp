@@ -197,7 +197,12 @@ separate act that can mail.
   draft’s `id` and `source_revision` and an `idempotency_key`. The draft
   must already be eligible for public access under its collections and their
   ancestors. Publication preserves those collections and exposes the saved
-  article through the help center.
+  article through the help center. A draft written in HTML reaches the owner as
+  plain text, on Today and on the approval page: paragraphs and list steps on
+  lines of their own, each link with its address, and comments or scripts named.
+  The call keeps the SHA-256 of the stored draft, and the yes publishes exactly that
+  draft. Write articles in Markdown: the help center shows HTML tags to
+  visitors as text, and the request says so.
 
 Business policy classifies replies as `external` to known recipients and
 publication as `external` to the public. Detected protected content in the reply,

@@ -10,6 +10,7 @@ import {moneyInput} from './money-hold'
 import {targetId} from './input'
 import {hashToken} from '../../platform/auth'
 import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/document'
+import {readableText,writtenAsHtml} from '../../modules/knowledge/plain-text'
 
 interface Article {
  id:string
@@ -25,6 +26,8 @@ interface Article {
 type Publication=Article&{wordsDigest:string}
 
 const tool='happytohelp.articles.publish'
+const digest=(article:Article)=>hashToken(canonical([article.slug,article.title,article.summary,article.content]))
+const asHtml='This draft is written in HTML and is shown here as plain text. The help center reads Markdown, so its visitors see the HTML tags as text. Your yes publishes the draft exactly as it is stored.'
 export function publicationAction(env:Env):ExternalAction<Publication>{
  async function target(actor:Actor,id:string):Promise<Article>{
   const snapshot=await connectedArticleSnapshot(env,actor.projectId,id,actor.id).catch(error=>{
@@ -47,13 +50,22 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
    // Another revision than the one named is refused below, so only the words that can go out are read.
    return article.source_revision===args.source_revision?[article.title,article.summary,article.content].join('\n'):null
   },
+  async amend(actor,args){
+   const article=await target(actor,String(args.id))
+   return article.source_revision===args.source_revision?{...args,words_sha256:await digest(article)}:args
+  },
   async prepare(actor,args){
    const article=await target(actor,String(args.id))
    if(article.status!=='draft'||article.source_revision!==args.source_revision)throw new ToolRefusal('revision_conflict')
    if(!await connectedArticlePublic(env,actor.projectId,article.id))throw new ToolRefusal('article_not_public')
-   const wordsDigest=await hashToken(canonical([article.slug,article.title,article.summary,article.content]))
+   const wordsDigest=await digest(article)
+   // The request shows the article as a person reads it, so it names the exact draft it was made from. One opened before that was
+   // done shows the draft as it is stored, and its answer still counts.
+   const named=args.words_sha256!==undefined
+   if(named&&args.words_sha256!==wordsDigest)throw new ToolRefusal('revision_conflict')
    return {state:{...article,wordsDigest},counterparty:'public',measure:1,content:[article.title,article.summary,article.content],
-    summary:{target:{id:article.id,name:article.title},items:[...askOwnerItems(tool,args),`Public help article at /help/${actor.projectId}/${article.slug}`,article.summary,article.content].filter(item=>item.trim())}}
+    summary:{target:{id:article.id,name:article.title},items:[...askOwnerItems(tool,args),`Public help article at /help/${actor.projectId}/${article.slug}`,article.summary,
+     ...(named&&writtenAsHtml(article.content)?[asHtml]:[]),named?readableText(article.content):article.content].filter(item=>item.trim())}}
   },
   delivery(actor,article){
    // A public page reaches every customer who opens it; the plan counts it as one public delivery.

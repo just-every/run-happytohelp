@@ -104,7 +104,7 @@ Refund and billing approvals will ask the same when they arrive.
 | Agent | Reply, add notes, follow, assign and resolve conversations, edit contacts, write and publish help articles, view reports |
 | Collaborator | Read conversations, add internal notes and follow conversations. Cannot reply to customers, change conversations, read reports or change anything else |
 
-Invite someone as a **Collaborator** from **Settings → Agents → Invite Agent**.
+Invite someone as a **Collaborator** from **Settings → Team → Invite Agent**.
 They see a conversation with an **Add internal note** button where the reply box
 would be. Email they send to the support address never posts as a reply.
 Conversations are not assigned to collaborators.
@@ -117,7 +117,7 @@ or export data:
 
 1. **Settings → Roles → New role**.
 2. Name it, choose what it is based on, and untick what it should not do.
-3. **Create role**, then give it to a teammate on **Settings → Agents** (open the
+3. **Create role**, then give it to a teammate on **Settings → Team** (open the
    teammate and choose the role).
 
 A custom role can never do more than the role it is based on. Changes apply on the

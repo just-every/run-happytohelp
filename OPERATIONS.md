@@ -694,7 +694,7 @@ or an admin.
 anyone can create an account and their own workspaces on your installation. It
 is off unless you set it, and it also needs email and `APP_ORIGIN`. An
 installation for your own team doesn't need it: invite teammates from
-**Settings → Agents** instead. If you do turn it on, read the warning in
+**Settings → Team** instead. If you do turn it on, read the warning in
 [Cap daily AI work](#cap-daily-ai-work) first.
 
 ### Notes on individual features

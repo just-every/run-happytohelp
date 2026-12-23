@@ -274,7 +274,7 @@ confirms is counted ("N of M confirmed", without what you skipped): mail to you,
 sender DNS, inbound mail, model access, spend ceilings, widget origin and an
 authenticated widget visit. Saved settings alone do not complete them. Add the widget through **Settings →
 Widget**, set its exact [website origin](docs/SETUP-WORKFLOW.md#your-website-address),
-publish useful articles and invite teammates through **Settings → Agents**. Fresh installs ask widget visitors
+publish useful articles and invite teammates through **Settings → Team**. Fresh installs ask widget visitors
 for an email before sending a message. To turn this off, open **Settings → Widget
 → Settings → Required contact details** and disable **Require email**. An explicitly
 saved choice is retained. When an address is collected, operator replies can then use it on a hosted

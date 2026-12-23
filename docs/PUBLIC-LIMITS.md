@@ -268,7 +268,7 @@ Rules for the values:
 
 Public sign-up is off unless you set `REGISTRATION_ENABLED=true`, and an
 installation for your own team doesn't need it: invite teammates from
-**Settings → Agents** instead.
+**Settings → Team** instead.
 
 With `REGISTRATION_ENABLED=true`, anyone can sign up and create workspaces, and every
 self-registered workspace uses the installation's AI provider keys (`OPENAI_API_KEY`

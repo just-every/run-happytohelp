@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { normalizeEmail } from '@runeditrun/rer/internal/modules/operator-auth/policy.mjs';
+import { mailOffSignIn } from '../../platform/mail-off-sign-in';
 import { loginDestination } from '../native/dashboard-path';
 import IdentityFrame from './IdentityFrame';
 import SignInDrawing from './SignInDrawing';
@@ -47,7 +48,7 @@ export default function Login() {
         <p className="id-lede">Log in to your {name} workspace.</p>
         {options?.setupRequired && <p className="id-note" role="status">This installation has not been set up yet. <a href="/setup">Set up your workspace</a> to create the first owner account.</p>}
         {options?.localOwnerEntry && <p className="id-note" role="status">This browser can reopen your local workspace on this computer. <a href="/auth/dev/enter">Sign in as local owner</a></p>}
-        {mail?.mailMode === 'unavailable' && <p className="id-note" role="status">Outbound email is off for this installation, so sign-in links and password resets are not sent. Sign in with your password, or ask whoever runs this installation for a one-time sign-in link.</p>}
+        {mail?.mailMode === 'unavailable' && <p className="id-note" role="status">Outbound email is off for this installation, so sign-in links and password resets are not sent. Sign in with your password. {mailOffSignIn}</p>}
         <Alert>{error}</Alert>
         <form method="post" onSubmit={submit}>
             <Field id="email" label="Email" type="email" autoComplete="username" placeholder="you@example.com" defaultValue={hint} onInput={event => setTyped(event.currentTarget.value.trim())} />

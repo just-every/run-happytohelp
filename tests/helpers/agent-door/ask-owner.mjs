@@ -4,6 +4,7 @@ import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 import {autonomousPolicy,seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const reply='happytohelp.conversations.reply',start='happytohelp.conversations.start',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read',list='happytohelp.conversations.list',withdraw='happytohelp.conversations.withdraw',leave='happytohelp.people.do_not_write',setStatus='happytohelp.conversations.status',draft='happytohelp.conversations.draft'
+const publish='happytohelp.articles.publish',update='happytohelp.conversations.update'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
 export async function shop(t){
@@ -14,13 +15,13 @@ export async function shop(t){
  await f.connect();await f.adopt()
  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
- const call=async(name,args={},version='2026-07-28',held)=>{
-  const response=await app.call('/mcp',{token:held??await f.boundBearer([read,reply,start,integrations,list,leave,setStatus,draft],context.consent),
+ const call=async(name,args={},version='2026-07-28',held,requestState)=>{
+  const response=await app.call('/mcp',{token:held??await f.boundBearer([read,reply,start,integrations,list,leave,setStatus,draft,publish,update,'happytohelp.articles.read'],context.consent),
    headers:{'Mcp-Method':'tools/call','Mcp-Name':name,'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
-   body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
+   body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,...(requestState&&{requestState}),_meta:{'io.modelcontextprotocol/protocolVersion':version}}}})
   assert.ok(response.data.result,JSON.stringify(response.data))
   const {structuredContent,_meta:meta}=response.data.result,error=meta['com.runeditrun/error']
-  return {content:structuredContent,error,approval:(meta['com.runeditrun/approval']??error?.approval)?.id,words:meta['com.happytohelp/approval'],request:meta['com.runeditrun/business-request']??error?.business_request,text:response.data.result.content,receipt:meta['com.runeditrun/receipt'],review:meta['com.runeditrun/review']}
+  return {content:structuredContent,error,approval:(meta['com.runeditrun/approval']??error?.approval)?.id,words:meta['com.happytohelp/approval'],request:meta['com.runeditrun/business-request']??error?.business_request,text:response.data.result.content,receipt:meta['com.runeditrun/receipt'],review:meta['com.runeditrun/review'],state:response.data.result.requestState}
  }
  const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
  const view=async id=>(await person('/agents/api/approvals/'+id)).data.approval
@@ -37,26 +38,55 @@ export async function shop(t){
   const {ticket}=(await call(read,{id})).content
   return {id,content,revision:ticket.revision,last_message_id:ticket.last_message_id,money:'none',idempotency_key:randomUUID(),...(ask_owner&&{ask_owner})}
  }
- // The owner's Business reads one request with its own signed pull, as each look at his Today does.
+ return {f,app,owner,context,call,person,view,answer,decide,mailed,write,args,...businessToday(app,context)}
+}
+
+/** The owner's Business reads one request with its own signed pull, as each look at his Today does. */
+export function businessToday(app,context){
  const today=async(c,{headers={'Rer-Business-Today':'v1'},...claims}={})=>{
   const {issuer,installationId,kid,privateKey}=context.signer,iat=seconds()
   const pull=await signJws(privateKey,kid,'rer-native-approval-read+jwt',{v:1,iss:issuer,aud:app.origin,sub:installationId,business:context.business,
    manager:c.actor,owner:c.owner,approval:c.id,decision:c.decision,jti:randomUUID(),iat,exp:iat+60,...claims})
   return app.call('/api/rer/native-approval-read',{body:{pull},headers:{'Rer-Native-Approval-Owner-Authority':'v1','Rer-Native-Approval-Policy-Change':'v1','x-test-meter-d1':'1',...headers}})
  }
- // Its words while it waits, and only its state when it is over. A yes covers this one alone, whatever else is allowed.
- const shows=async(request,state)=>{
+ // Its words while it waits, and only its state when it is over. `standing`: whether a yes also covers later ones of its kind.
+ const shows=async(request,state,standing=false)=>{
   const c=request.arguments,{status,data,headers}=await today(c)
-  assert.deepEqual([status,data.state,data.standing,'ask' in data,headers.get('x-test-d1-writes')],[200,state,false,state==='pending','0'],JSON.stringify(data))
+  assert.deepEqual([status,data.state,data.standing,'ask' in data,headers.get('x-test-d1-writes'),headers.get('Rer-Native-Approval-Policy-Change')],[200,state,standing,state==='pending','0','v1'],JSON.stringify(data))
   for(const key of ['business','owner','installation','native_owner','actor','tool','rule','decision','summary_sha256','effect','policy','classes'])assert.deepEqual(data[key],c[key],key)
   return data.ask
  }
- return {f,app,owner,context,call,person,view,answer,decide,mailed,write,args,today,shows}
+ return {today,shows}
 }
 
 /** A reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else. */
 export async function askOwnerJourney(t){
- const {f,app,call,person,view,answer,decide,mailed,write,args,today,shows}=await shop(t)
+ const {f,app,owner,call,person,view,answer,decide,mailed,write,args,today,shows}=await shop(t)
+ // Any held call says once how the owner hears of it, and asks him once: the same call read again passes on the same request.
+ // A write is known again by its key, a read by the state its answer gave.
+ const repeat=(name,value,held)=>call(name,value,undefined,undefined,value.idempotency_key?undefined:held.state)
+ const holds=async(name,value,standing)=>{
+  const held=await call(name,value),again=await repeat(name,value,held)
+  assert.ok(held.approval,JSON.stringify(held))
+  assert.match(held.words.tell_owner,/does not know yet.*on his Today, once.*native_approval\.reference.*already done that.*do not do it again/)
+  assert.match(held.words.after_approval,/^Nothing more is needed from you after that/)
+  assert.deepEqual([again.approval,again.request],[held.approval,held.request])
+  assert.equal(held.request.arguments.id,held.approval)
+  const ask=await shows(held.request,'pending',standing)
+  return {...held,ask}
+ }
+ // His yes runs it once. The same key returns that result, and Today sees that it is over.
+ const ran=async(name,value,held,standing)=>{
+  await shows(held.request,'executed',standing)
+  const done=await repeat(name,value,held),again=await repeat(name,value,held)
+  assert.equal(done.receipt?.approval_id,held.approval,JSON.stringify(done))
+  assert.deepEqual(again.content,done.content)
+  return done.content
+ }
+ const runs=async(name,value,held,standing)=>{
+  assert.equal(await decide(held.approval),'executed')
+  return ran(name,value,held,standing)
+ }
  const standing=async()=>(await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
  const permission=async()=>(await call(integrations)).content.replies.state
 
@@ -99,9 +129,8 @@ export async function askOwnerJourney(t){
  await shows(request,'executed')
  assert.deepEqual(await standing(),[])
  assert.equal(await permission(),'first_reply_asks')
- const bob=await write('bob'),first=await call(reply,await args(bob,'Your parcel is at the depot.'))
- assert.ok(first.approval,'an ordinary first reply still asks')
- assert.equal(first.request,undefined,'its own signed read is unchanged')
+ const bob=await write('bob'),plainFirst=await args(bob,'Your parcel is at the depot.'),first=await holds(reply,plainFirst,true)
+ assert.deepEqual([first.ask.text,first.ask.subject,first.ask.to[0]],[plainFirst.content,'Order of bob','bob@example.test'])
  const ordinary=await view(first.approval)
  assert.equal(ordinary.yes,'standing')
  assert.match(ordinary.standing.words,/still asks you about each reply that gives, refuses or changes money/)
@@ -109,7 +138,10 @@ export async function askOwnerJourney(t){
  const {until,until_choices:days}=ordinary.standing,askPage=(await person('/agents/approvals/'+first.approval)).data
  assert.ok(days.length>1&&days.every(day=>day>new Date().toISOString().slice(0,10)&&askPage.includes(`<option value="${day}"${day===until?' selected':''}>`)),askPage)
  for(const wrong of ['2020-01-01','2999-01-01','soon'])assert.equal((await answer(first.approval,{until:wrong})).data.code,'standing_end_invalid')
+ assert.equal(await mailed(plainFirst.content),0)
  assert.equal((await answer(first.approval,{until:days[0]})).data.approval.state,'executed')
+ await ran(reply,plainFirst,first,true)
+ assert.equal(await mailed(plainFirst.content),1)
  const [grant]=await standing()
  assert.deepEqual([grant.until,grant.ended],[days[0],false])
  assert.equal(await permission(),'allowed')
@@ -213,6 +245,30 @@ export async function askOwnerJourney(t){
  }
  assert.equal(await decide(earlier.approval,'reject'),'rejected')
  await f.advanceRevision(autonomousPolicy())
+ // The first article, a conversation the agent starts and a change that makes a workflow write to the customer wait for him alike.
+ const native=(path,body)=>app.ok(path,{token:owner.token,body})
+ const guide={title:'Returns',slug:'returns',content:'Send it back within 30 days.',status:'draft'},{id:article}=await native(`/api/knowledge/${owner.projectId}/articles`,guide)
+ const {source_revision}=(await call('happytohelp.articles.read',{id:article})).content.article,publication={id:article,source_revision,idempotency_key:randomUUID()}
+ const page2=()=>app.call(`/api/knowledge/public/${owner.projectId}/articles/returns`)
+ const article1=await holds(publish,publication,true)
+ assert.equal(article1.ask.text,guide.content)
+ assert.equal((await page2()).status,404)
+ await runs(publish,publication,article1,true)
+ assert.equal((await page2()).status,200)
+ const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,true)
+ assert.deepEqual([started.ask.text,started.ask.to],[letter.content,['bob@example.test']])
+ assert.equal(await mailed(letter.content),0)
+ await runs(start,letter,started,true)
+ assert.equal(await mailed(letter.content),1)
+ const rules=`/api/dashboard/projects/${owner.projectId}/workflow-rules`,notice='We look at it first.'
+ const {rule}=await native(rules,{name:'Urgent',kind:'event',event_kind:'changed',conditions:{all:[{field:'priority',op:'eq',value:'high'}]},actions:[{type:'notify',kind:'customer_update',message:notice}]})
+ await native(`${rules}/${rule.id}/publish`,{})
+ const change={id:fay,version:(await call(read,{id:fay})).content.ticket.ticket_version,priority:'high',idempotency_key:randomUUID()},noticed=await holds(update,change,true)
+ assert.ok(noticed.ask.lines.some(line=>line.includes(notice)),JSON.stringify(noticed.ask))
+ assert.equal(await mailed(notice),0)
+ await runs(update,change,noticed,true)
+ assert.equal(await mailed(notice),1)
+ for(const row of await standing())await person('/agents/api/standing/'+row.id+'/take-back',{})
 
  // His own rule that names customer sends and lets them go is his yes: a first ask already waiting still sends on his
  // yes, for those words only.
@@ -260,16 +316,64 @@ export async function askOwnerJourney(t){
  await own({do:'approval',approver:['role:owner'],wait:'P1D'})
  const each=await call(reply,await args(await write('ivy'),'We refund 39 pounds today.',reason))
  await shows(each.request,'pending')
+ // A reply without the mark waits under that rule alone: one yes sends it, and the next one asks again.
+ const kim=await write('kim'),ruled=await args(kim,'Your parcel is in Perth.'),asked=await holds(reply,ruled)
+ assert.deepEqual([asked.request.arguments.rule,asked.ask.text],['own-rule',ruled.content])
+ for(const other of [{business:'other'},{owner:'other'},{manager:'other'},{approval:randomUUID()},{decision:randomUUID()}]){
+  const {status,data}=await today(asked.request.arguments,other);assert.deepEqual([status,data],[404,{code:'native_approval_unavailable'}])
+ }
+ for(const other of [{sub:'other'},{aud:'https://other.example'},{exp:seconds()-1}])assert.equal((await today(asked.request.arguments,other)).status,401)
  // Stop only holds it back. Without a Business nothing is read.
  await f.setPaused(true)
- assert.equal((await today(each.request.arguments)).status,404)
+ for(const item of [each,asked])assert.equal((await today(item.request.arguments)).status,404)
  await f.setPaused(false)
  await shows(each.request,'pending')
+ await shows(asked.request,'pending')
+ assert.equal(await mailed(ruled.content),0)
+ await runs(reply,ruled,asked)
+ assert.equal(await mailed(ruled.content),1)
+ const next=await holds(reply,await args(kim,'It arrives on Monday.'))
+ assert.equal(await decide(next.approval,'reject'),'rejected')
+ await shows(next.request,'rejected')
+ const moved=await holds(reply,await args(kim,'It arrives on Tuesday.'))
+ await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+  body:{from:'kim@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Re: Order',text:'Any news?',conversationId:kim}})
+ await shows(moved.request,'ended')
+ // His rule for small sums frees no reply from a yes that something else asks for: such a request reaches Today too.
+ const smallSums=[{id:'small-money',class:'money',do:'autonomous',max:{amount:20,currency:'GBP'}}],base=autonomousPolicy()
+ await f.advanceRevision({...base,rules:[...base.rules,...smallSums]})
+ const weighed=await holds(reply,await args(await write('lou'),'We refund £3 today.'),true)
+ assert.equal(await decide(weighed.approval,'reject'),'rejected')
+ await f.advanceRevision({...base,rules:[...base.rules,...smallSums,{id:'own-rule',class:'external',do:'approval',approver:['role:owner'],wait:'P1D'}]})
+ const sum=await args(await write('max'),'We refund £4 today.'),summed=await holds(reply,sum)
+ await runs(reply,sum,summed)
+ assert.equal(await mailed(sum.content),1)
+ // A read that a rule holds shows what it asks for.
+ await own({class:'standard',do:'approval',approver:['role:owner'],wait:'P1D'})
+ const looked=await holds(read,{id:kim})
+ assert.ok(looked.ask.lines.some(line=>line.includes(kim)),JSON.stringify(looked.ask))
+ assert.match(looked.words.after_approval,/requestState/)
+ assert.equal((await runs(read,{id:kim},looked)).ticket.id,kim)
+ const uri=`happytohelp://projects/${owner.projectId}/conversations/${kim}`
+ const resource=async requestState=>(await app.call('/mcp',{token:await f.boundBearer([read],f.context.consent),
+  headers:{'Mcp-Method':'resources/read','Mcp-Name':uri,'MCP-Protocol-Version':'2026-07-28',Accept:'application/json, text/event-stream'},
+  body:{jsonrpc:'2.0',id:randomUUID(),method:'resources/read',params:{uri,...(requestState&&{requestState}),_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})).data
+ const {data:shut}=(await resource()).error
+ assert.equal(shut.code,'approval_required',JSON.stringify(shut))
+ assert.match(shut.tell_owner,/on his Today, once/)
+ assert.deepEqual((await resource(shut.requestState)).error.data.business_request,shut.business_request)
+ assert.deepEqual((await shows(shut.business_request,'pending')).lines,[uri])
+ assert.equal(await decide(shut.approval.id),'executed')
+ assert.ok((await resource(shut.requestState)).result.contents)
  await own({do:'approval',approver:['role:editor'],wait:'P1D'})
  const others=await call(reply,await args(await write('jon'),'We refund 40 pounds today.',reason))
  assert.ok(others.approval)
  assert.equal(others.request,undefined,'somebody else has to answer too')
  assert.match(others.words.tell_owner,/approval link/)
+ const unasked=await call(reply,await args(await write('lea'),'Your parcel is in Hobart.'))
+ assert.ok(unasked.approval)
+ assert.equal(unasked.request,undefined,'an editor answers this one')
+ assert.match(unasked.words.tell_owner,/approval link/)
  await own({do:'blocked'})
  await shows(kay.request,'ended')
  await f.detach()

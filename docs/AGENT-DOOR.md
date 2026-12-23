@@ -217,14 +217,41 @@ For the agent, the first `happytohelp.conversations.reply` returns a pending res
 with an approval link, and the customer has received nothing. Protocol versions
 before `2026-07-28` report the hold as `isError: true` with `approval_required`;
 it is not a failure. The link is `_meta["com.runeditrun/approval"].url`.
-HappyToHelp mails nobody that a request waits, so give the owner the
-link yourself and carry on with other work. Do not send the reply again under a new key.
+HappyToHelp mails nobody that a request waits, so put it on the owner's Today yourself,
+as [below](#putting-a-held-call-on-the-owners-today), and carry on with other work. Do not
+send the reply again under a new key.
 After a yes the reply is in the transcript, and later replies send without asking
 while policy allows it. After a no, nothing was sent. A customer who writes again
 before the answer changes the ticket, so the old words are refused: read it and
 reply afresh. The owner's page then shows what they wrote and says that Approve can no
-longer send the reply. A reply marked with `ask_owner` keeps waiting instead, as the next
-section says.
+longer send the reply. A reply marked with `ask_owner` [keeps waiting
+instead](#replies-that-need-the-owners-own-yes).
+
+### Putting a held call on the owner's Today
+
+The owner does not hear by himself that a call waits. Whenever he alone can answer it, the
+answer to the held call carries `business_request`, in
+`_meta["com.runeditrun/business-request"]` and in the text. That goes for a reply marked
+`ask_owner`, every message or article that HappyToHelp holds because of money, the first
+reply, the first article, every conversation the agent starts, the first ticket change that
+sends a workflow notice, the first Zendesk pull, and every call or resource read that a rule
+of the company's own policy holds.
+
+1. Pass its `arguments`, unchanged and once, to `native_approval.reference` at the
+   Business.
+2. Pass the `need` that returns to `session.report`.
+
+Today then shows the exact words and whom they go to, and links to the approval page here,
+where the owner answers. The arguments hold ids, digests and classes, no words. The same
+call with the same `idempotency_key` opens no second request and returns the same
+arguments, so a call that already waited before this was offered can be put on Today too.
+After his yes it runs once, and the same key returns its result. A read has no key: repeat
+it with the `requestState` of its answer. Without it, the same read asks him a second time.
+
+If the answer has no `business_request`, or the Business refuses it, give the owner the
+approval link instead. An older Business refuses it. The request waits on `/agents` either
+way and nothing is lost. There is no `business_request` when somebody besides the owner has
+to answer, when the agent works for somebody else, or under policy catalogue 2.
 
 ### Money needs the owner's own yes
 
@@ -291,26 +318,10 @@ says yes or no. A private note does not ask him.
   `idempotency_key` returns its state, then its result. The same key with the mark added,
   changed or left out is refused with `idempotency_conflict`.
 - The request waits on this installation's `/agents` page. A Business that is paired with
-  this installation also shows it on the owner's Today, as the next part says.
+  this installation also shows it on the owner's Today, with your reason, once you have
+  [put it there](#putting-a-held-call-on-the-owners-today).
 - The request stays open while the ticket goes on. A new message from the customer does not
   cancel it, and neither does an ordinary reply that says you have asked.
-
-**Putting it on the owner's Today.** The answer to the held call carries
-`business_request`, in `_meta["com.runeditrun/business-request"]` and in the text:
-
-1. Pass its `arguments`, unchanged and once, to `native_approval.reference` at the
-   Business.
-2. Pass the `need` that returns to `session.report`.
-
-Today then shows the exact words, whom they go to and your reason, and links to the
-approval page here, where the owner answers. The arguments hold ids, digests and classes,
-no words. The same call with the same `idempotency_key` returns the same ones, so a reply
-that already waited before 0.4.120 can be put on Today too.
-
-If the answer has no `business_request`, or the Business refuses it, give the owner the
-approval link instead. An older Business refuses it. The request waits on `/agents` either
-way and nothing is lost. There is no `business_request` when somebody besides the owner has
-to answer, when the agent works for somebody else, or under policy catalogue 2.
 
 **Where his answer stands.** Read the ticket with `happytohelp.conversations.read`.
 `ticket.asked_owner` lists the last five marked replies, newest first, each with the
@@ -407,12 +418,14 @@ the company has promised is held only when you mark it, so if you are not sure, 
 
   A read without the header closes sooner, when the agent’s grant or the current
   policy lease ends. The owner can still answer on `/agents`.
-- For a reply marked `ask_owner` the same signed read differs in four ways:
+- With the header `Rer-Business-Today: v1` the answer also has `classes`, and while
+  the request waits `ask`: `title`, `subject`, `to`, `text` with the exact words, `lines`
+  with the rest of the approval page, and `more` when something was cut.
+- A call that a rule of the company's own policy holds is read the same way. Its
+  `standing` is always `false`: a yes runs this call only, and the next one asks again.
+- For a reply marked `ask_owner`, or held because of money, the same signed read differs in three ways:
   - `standing` is always `false`: a yes sends this reply only, also while a yes to
     ordinary replies is in force.
-  - With the header `Rer-Business-Today: v1` the answer also has `classes`, and while
-    it waits `ask`: `title`, `subject`, `to`, `text` with the exact words, `lines`
-    with the rest of the approval page, and `more` when something was cut.
   - A new message on the ticket does not end it. It stays `pending`, and `lines` says
     that something new is there. The approval page shows the message, and a yes counts
     only for the ticket as that page showed it.
@@ -424,7 +437,8 @@ the company has promised is held only when you mark it, so if you are not sure, 
   Today can keep its own copy until the deadline unless the agent withdraws it there.
 - An agent reads its own request with the tool `native_approval.read` and the
   held call’s `idempotency_key`. For a marked reply the answer has the same
-  `business_request`. Only the access that made a request can read it:
+  `business_request`. A call that the company's own policy holds is not found this way:
+  repeat the call itself. Only the access that made a request can read it:
   any other access, a later one of the same agent included, gets 404
   `native_approval_unavailable`.
 - A Business that keeps the request through a new policy also sends
@@ -1026,8 +1040,8 @@ not stored.
 
 ### What a held call and a refusal say
 
-A held call says in plain words what this yes covers, what it does not and what
-happens next, also as fields under `com.happytohelp/approval` in `_meta`. The words
+A held call says in plain words what this yes covers, what it does not, how the owner
+is told and what happens next, also as fields under `com.happytohelp/approval` in `_meta`. The words
 follow the approval that was opened: the owner's first yes to replies covers later
 replies, while a company policy that asks each time covers one call. An approved reply
 is sent by itself. Calling again with the same words, before the customer writes again,

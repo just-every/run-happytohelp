@@ -144,7 +144,7 @@ former teammate; the entry itself stays.
 
 ## Signing in when the installation sends no email
 
-An installation deployed with outbound email off cannot email a sign-in link or a password reset. Whoever deployed it can issue a one-time link for an existing owner or admin with `node scripts/hosted-signin.mjs`, using the Cloudflare credentials that deployed it. The link works once, within 15 minutes, goes through the same sign-in page as an emailed link and appears in the member's security log the same way. A member with a second factor still proves it.
+An installation deployed with outbound email off cannot email a sign-in link or a password reset. Whoever deployed it can issue a one-time link for an existing owner or admin with `node scripts/hosted-signin.mjs`, in the folder it was deployed from and using the Cloudflare credentials that deployed it, or ask an agent on that computer to run it. Whoever holds the link can answer your agent's requests as you, so do not ask the agent whose requests you answer. If somebody else installed it, ask that person for a link. The link works once, within 15 minutes, goes through the same sign-in page as an emailed link and appears in the member's security log the same way. A member with a second factor still proves it.
 
 ## Answering your agent’s requests
 

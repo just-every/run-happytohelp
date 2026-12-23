@@ -1,7 +1,7 @@
 import {createHash,randomBytes,randomUUID,webcrypto} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {startApp} from '../journeys/kit/app.mjs'
-import {accessToken,autonomousPolicy,policyEnvelope,seconds,signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
+import {accessToken,autonomousPolicy,canonical,CATALOGUE,policyEnvelope,seconds,signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {DESK,DESK_CLIENT,DESK_ORIGIN,liveZendesk} from './live-zendesk.mjs'
 
 /** A Business-linked workspace with its owner, the company's agent on the real agent door and an invented Zendesk. */
@@ -20,8 +20,10 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
  const allow=async(next,options)=>{const {payload,policy}=await policyEnvelope(context,next,options);await app.ok('/api/rer/agent-policy',{body:{policy}});Object.assign(context,{seq:payload.seq,revision:payload.revision})}
  await allow(policy)
  const setup=app.requests.length
+ // Each token names the policy it was given under, as the Business's own do.
+ const grant=()=>({catalogue:CATALOGUE,installation_id:installation,seq:context.seq,revision:context.revision,document_sha256:createHash('sha256').update(canonical(policy)).digest('hex')})
  const call=async(name,args={},key=randomUUID())=>{
-  const {data}=await app.call('/mcp',{token:await accessToken(context),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
+  const {data}=await app.call('/mcp',{token:await accessToken(context,{seed:'happytohelp',policy:grant()}),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
   return refused?{refused}:data.result.structuredContent
  }

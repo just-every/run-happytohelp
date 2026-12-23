@@ -4,7 +4,7 @@ import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {holdForOwner} from './ask-owner'
-import {readMarked} from './marked-read'
+import {readHeld,todayRead} from './marked-read'
 import {withTicketSince,yesToShown} from './owner-answers'
 import {withLastingYes} from './lasting-yes'
 import {replyToShown} from './external-tools'
@@ -38,10 +38,12 @@ import {ownerClaimStatus,sponsorNativeOwner} from './owner-claim-status'
 export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):AgentDoorOptions{
  const people=happyPeople(env)
  if(installerIdentity)people.person=id=>installerPerson(env,id)
- return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust:installationTrust(env,origin),people,tools:happyTools(env),resources:happyResources(env),notTools,
+ const tools=happyTools(env)
+ return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust:installationTrust(env,origin),people,tools,resources:happyResources(env),notTools,
   requireLocalPolicy:true,receiverQualification:receiverDeployment(env),
-  nativeApprovalRead:['happytohelp.conversations.update','happytohelp.conversations.reply','happytohelp.conversations.start','happytohelp.articles.publish'],
-  companyHoldRead:(rt,record,lookup)=>readMarked(env,rt,record,lookup),
+  // Every tool whose first call of a kind waits for the owner, so that his Business can read each such request.
+  nativeApprovalRead:tools.filter(tool=>tool.standing).map(tool=>tool.name),
+  companyHoldRead:(rt,record,lookup)=>readHeld(env,rt,record,lookup),
   effectAuthority:(business,installation)=>effectOwner(env,business,installation),
   ...(env.RER_DEMO==='1'?{}:{installer:happyInstaller(env),ownerSponsor:{
    status:request=>ownerClaimStatus(request,env),
@@ -86,9 +88,11 @@ async function handleDoor(env:Env,origin:string,request:Request){
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
  }
+ const read=path===NATIVE_APPROVAL_READ_PATH?request.clone() as Request:null
  const asked=path==='/mcp'?request.clone() as Request:null,caller=asked?rememberCaller(options):undefined
  const repeat=asked?.clone() as Request|undefined
  let response=await createAgentDoor(options).handle(request)
+ if(read&&response)return todayRead(env,options,read,response)
  if(repeat&&response&&await planMayRunAgain(env.DB,repeat.clone() as Request,response))response=await createAgentDoor(options).handle(repeat)
  if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)

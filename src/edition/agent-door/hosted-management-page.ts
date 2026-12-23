@@ -61,7 +61,7 @@ export function whyNot(way:WayIn,action:string){
  const why=`You cannot ${action} yet, because this sign-in does not prove that it is you.`
  if(way.kind==='mail')return `${why} We email a sign-in link to ${way.email}. It brings you back here.`
  if(way.kind==='local')return `${why} This local copy sends no email. Open the address that rer dev printed: it signs you in as the owner. Then come back to this page.`
- return `${why} HappyToHelp cannot email you a sign-in link, because outbound email is off here. Ask whoever runs this installation for a one-time sign-in link, open it in this browser and come back to this page.`
+ return `${why} HappyToHelp cannot email you a sign-in link, because outbound email is off here. If you installed it yourself, run “node scripts/hosted-signin.mjs” in the folder it was deployed from. If somebody else did, ask that person for a one-time sign-in link. Open the link in this browser and come back to this page.`
 }
 function wayIn(way:WayIn,action:string){
  const press=way.kind==='mail'?`<button type="button" data-email-link="${escape(way.email)}">Email me a sign-in link</button>`:

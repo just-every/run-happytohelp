@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {businessToday} from '../helpers/agent-door/ask-owner.mjs'
 import {followInstallation} from './follow-installation.mjs'
 import {followInterruptionsJourney} from './follow-interruptions.mjs'
 
@@ -33,7 +35,15 @@ export async function zendeskFollowJourney(){
   const ann=desk.customer('Ann Synthetic'),bob=desk.customer('Bob Synthetic'),cat=desk.customer('Cat Synthetic'),dan=desk.customer('Dan Synthetic'),owner=desk.agent('Desk Owner')
   const old=desk.opens(ann,'Open for years','Is anybody there?',{at:'2021-05-01T09:00:00Z',status:'open'}),solved=desk.opens(bob,'Solved long ago','It works, thank you',{at:'2021-06-01T09:00:00Z',status:'solved'})
   // The owner brings the history in. From then on the agent follows with the owner's one yes.
-  await f.connect();assert.equal((await f.ownerPull()).state,'applied');await f.yes((await f.pull()).refused.approval.id)
+  await f.connect();assert.equal((await f.ownerPull()).state,'applied')
+  // That request is put on his Today too, and the same call read again passes on the same one.
+  const key=randomUUID(),{refused:opened}=await call('import.zendesk.pull',{},key),{shows}=businessToday(app,f.context)
+  assert.equal(opened.business_request?.arguments.id,opened.approval.id,JSON.stringify(opened))
+  assert.deepEqual((await call('import.zendesk.pull',{},key)).refused.business_request,opened.business_request)
+  assert.ok((await shows(opened.business_request,'pending',true)).title)
+  assert.equal((await f.yes(opened.approval.id)).state,'executed')
+  await shows(opened.business_request,'executed',true)
+  const ran=await call('import.zendesk.pull',{},key);assert.equal(ran.refused,undefined);assert.deepEqual(await call('import.zendesk.pull',{},key),ran)
   const waiting=async()=>Object.fromEntries(Object.entries(await f.waiting()).map(([id,row])=>[id,row.excerpt])),pulled=async()=>{const {pull}=await f.pull();assert.deepEqual([pull?.state,pull?.refused],['done',[]]);return pull}
   assert.deepEqual(await waiting(),{},'tickets left open for years do not flood the list')
   assert.deepEqual((await call('conversations.list',{moved_in:true})).conversations.map(row=>row.moved_in.source_ticket_id),[String(old)])

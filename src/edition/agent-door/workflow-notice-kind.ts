@@ -22,7 +22,7 @@ export function workflowNoticeKind(env:Env,permission:'conversations.manage'):No
  const planned=new WeakMap<Record<string,unknown>,Notice[]>()
  return {
   words:{[WORKFLOW_NOTICE]:CUSTOMER_KINDS[WORKFLOW_NOTICE]},
-  // Business's Today does not carry workflow notices: the owner sees and takes this one back on HappyToHelp's own page.
+  // Business's Today shows the request, and does not list this lasting yes: the owner takes it back on HappyToHelp's own page.
   relay:false,
   // His first yes to the kind is about later notices too, so it does not outlive a policy that asks for each change.
   standsOnly:true,

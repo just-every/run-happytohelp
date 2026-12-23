@@ -22,6 +22,10 @@ export async function mailOffJourney(){
   // Asking for a link refuses; it never answers "check your inbox".
   const asked=await identity('/magic-link',{email:owner})
   assert.equal(asked.status,503);assert.match(asked.data.error,/Outbound email is off for this installation/)
+  // It names the command run below and whom else to ask, and answers an address nobody has here the same.
+  assert.match(asked.data.error,/node scripts\/hosted-signin\.mjs.*your agent.*somebody else installed it, ask that person/)
+  assert.ok(!asked.data.error.includes(owner))
+  assert.deepEqual((await identity('/magic-link',{email:'nobody@example.test'})).data,asked.data)
   const reset=await identity('/forgot-password',{email:owner})
   assert.equal(reset.status,503);assert.match(reset.data.error,/Outbound email is off for this installation/)
   assert.equal((await app.call('/api/identity/sign-in-options')).data.mailMode,'unavailable')

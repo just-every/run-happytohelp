@@ -1,0 +1,2 @@
+/** The way in where no mail leaves, for whoever installed it and for everybody else. Signed-out visitors read it, so it names no person. */
+export const mailOffSignIn='If you installed it yourself, run “node scripts/hosted-signin.mjs” in the folder it was deployed from, or ask your agent on that computer to run it. It prints a one-time sign-in link. If somebody else installed it, ask that person for a link.'

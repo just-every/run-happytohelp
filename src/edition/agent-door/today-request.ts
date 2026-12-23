@@ -25,14 +25,19 @@ export async function soleOwner(rt: Runtime, saved: SavedApproval): Promise<Pers
   return owner
 }
 
-/** The arguments the agent passes on, for a request a company rule holds. They come from what was saved as it opened, so the same
- * call always gives the same ones. Null: no Business asked under the policy in force, or somebody beside its owner has to answer. */
+/** The rule that asked, as the signed read names it: the company's policy for the first of a kind, or else the tool's own hold or
+ * the owner's rule for small sums where the call met one, and the company's policy everywhere else. */
+export const askingRule = (saved: SavedApproval) => !saved.standing && saved.evidence.company_policy?.rule ||
+  saved.result.decision?.classes.find(item => item.do === 'approval' && item.rule)?.rule
+
+/** The arguments the agent passes on, for any request that waits for the owner. They come from what was saved as it opened, so the
+ * same call always gives the same ones. Null: no Business asked under the policy in force, or somebody beside its owner has to answer. */
 export async function businessRequest(rt: Runtime, id: string, saved: SavedApproval): Promise<BusinessRequest | null> {
-  const { principal } = saved, { grant } = principal, rule = saved.evidence?.company_policy?.rule
-  if (saved.door !== 'mcp' || principal.source !== 'business' || !rt.options.nativeApprovalRead?.includes(saved.tool) || !rule || saved.evidence.effect ||
-    grant?.catalogue !== CATALOGUE || grant.revision !== saved.revision || !await soleOwner(rt, saved)) return null
+  if ('tombstone' in saved || saved.door !== 'mcp') return null
+  const { principal } = saved, { grant } = principal, rule = askingRule(saved)
+  if (principal.source !== 'business' || !rule || saved.evidence.effect || grant?.catalogue !== CATALOGUE || grant.revision !== saved.revision || !await soleOwner(rt, saved)) return null
   return { business: grant.business, owner: grant.subject, installation: grant.installation, native_owner: principal.person.id, actor: principal.agent.id,
-    tool: saved.tool, rule, id, decision: saved.decision_id, summary_sha256: saved.summary_sha256, effect: saved.digest,
+    tool: saved.tool, rule, id, decision: saved.decision_id, summary_sha256: saved.summary_sha256, effect: saved.standing?.fingerprint ?? saved.digest,
     url: `${rt.options.origin}/agents/approvals/${id}`, expires_at: saved.expires_at,
     policy: { catalogue: grant.catalogue, revision: grant.revision, sequence: grant.seq, digest: grant.policyDigest }, classes: saved.classes }
 }

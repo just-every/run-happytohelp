@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { mailOffSignIn } from '../../platform/mail-off-sign-in';
 import IdentityFrame from './IdentityFrame';
 import { Alert, Field, SubmitButton } from './fields';
 import { postJson, useSignInMail, useHydrated } from './hooks';
@@ -41,7 +42,7 @@ export default function MagicLogin() {
  const back=returnTo?'?returnTo='+encodeURIComponent(returnTo):'';
  return <IdentityFrame>
   <h1>{token ? 'Sign in to your workspace' : local ? 'Email sign-in' : available ? 'Email me a sign-in link' : 'Email sign-in'}</h1>
-  <p className="id-lede">{token ? 'Press Sign in to use your one-time link. Links expire after 15 minutes.' : local ? 'You can’t receive sign-in emails here. Sign in with your password.' : available ? 'Enter the email address you use for your workspace.' : !options&&!failed ? 'Checking whether email sign-in is available…' : failed ? 'Email sign-in availability could not be checked. You can still use your password.' : 'Outbound email is off for this installation, so sign-in links are not sent. Use your password, or ask whoever runs this installation for a one-time sign-in link.'}</p>
+  <p className="id-lede">{token ? 'Press Sign in to use your one-time link. Links expire after 15 minutes.' : local ? 'You can’t receive sign-in emails here. Sign in with your password.' : available ? 'Enter the email address you use for your workspace.' : !options&&!failed ? 'Checking whether email sign-in is available…' : failed ? 'Email sign-in availability could not be checked. You can still use your password.' : `Outbound email is off for this installation, so sign-in links are not sent. Use your password. ${mailOffSignIn}`}</p>
   <Alert>{error}</Alert>
   {sent && <p role="status" className="id-note">{sent}</p>}
   {(token||available)&&<form method="post" onSubmit={submit}>

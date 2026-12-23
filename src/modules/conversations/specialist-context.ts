@@ -5,6 +5,8 @@ import {memberAccess} from '../access/gate'
 import {ticketScopeSql} from '../access/ticket-scope'
 import {writableConversationSql} from '../conversation-actions/merge-read'
 import {redactRepositoryContent} from '../integrations/repository'
+import {memberReaders} from '../knowledge/door'
+import {referenceIds,renderKnowledgeFields} from '../knowledge/reference-store'
 import {listMacros} from '../macros/store'
 import {livePortalContact} from '../portal/identity'
 import type {WaitingTicket} from './draft-candidates'
@@ -32,6 +34,9 @@ const clip=(text:string,max:number)=>text.length>max?text.slice(0,max)+'…':tex
 const iso=(at:number)=>new Date(at).toISOString()
 const escapeRegExp=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')
 
+/** Text that quotes a help article is stored as a reference to it. The specialist gets the words, under its sponsor's own article access. */
+const inWords=async(env:Env,actor:Actor,text:string)=>referenceIds(text).length?renderKnowledgeFields(env,actor.projectId,text,memberReaders(actor.id)):text
+
 /** Earlier tickets are the company's private record: the specialist gets the
  * team's words and the question they answered, never who asked. */
 function scrubEarlier(text:string,person:{name:string|null;email:string|null}){
@@ -51,7 +56,7 @@ async function transcript(env:Env,actor:Actor,ticket:WaitingTicket){
   WHERE project_id=? AND conversation_id=? AND erased_at IS NULL AND actor_role<>'system' AND length(trim(content))>0
   ORDER BY revision DESC LIMIT ?) m ORDER BY revision`).bind(ticket.request_message_id,actor.projectId,ticket.id,limits.messages)
   .all<{actor_role:string;content:string;created_at:number;revision:number;waiting:number;author_json:string|null}>()).results
- return rows.map(row=>({revision:row.revision,author:authorEvidence(row.author_json),waiting:!!row.waiting,from:row.actor_role==='contact'?'customer':'team',text:redactRepositoryContent(clip(row.content,limits.messageText)),at:iso(row.created_at)}))
+ return Promise.all(rows.map(async row=>({revision:row.revision,author:authorEvidence(row.author_json),waiting:!!row.waiting,from:row.actor_role==='contact'?'customer':'team',text:redactRepositoryContent(clip(await inWords(env,actor,row.content),limits.messageText)),at:iso(row.created_at)})))
 }
 
 async function savedReplies(env:Env,actor:Actor,wanted:Set<string>){
@@ -61,12 +66,12 @@ async function savedReplies(env:Env,actor:Actor,wanted:Set<string>){
   for(const reply of replies.data){
    if(reply.actions.reply_type==='note')continue
    const score=2*overlap(wanted,reply.title)+overlap(wanted,reply.content)
-   if(score>0)ranked.push({score,id:reply.id,title:reply.title,content:redactRepositoryContent(String(reply.content))})
+   if(score>0)ranked.push({score,id:reply.id,title:reply.title,content:String(reply.content)})
   }
   if(!replies.pagination.hasMore)break
  }
  return Promise.all(ranked.sort((a,b)=>b.score-a.score).slice(0,limits.savedReplies).map(async ({id,title,content})=>({
-  ref:await sourceRef(actor.projectId,'saved_reply',id),title,content,
+  ref:await sourceRef(actor.projectId,'saved_reply',id),title,content:redactRepositoryContent(await inWords(env,actor,content)),
  })))
 }
 
@@ -111,8 +116,8 @@ async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:S
  }
  return Promise.all([...best.values()].sort((a,b)=>b.score-a.score).slice(0,limits.answers).map(async ({row})=>({
   // A chat's subject is often its first message; do not return it twice.
-  ref:await sourceRef(actor.projectId,'answer',row.id),subject:row.subject===row.question?'':scrubEarlier(row.subject??'',row),question:scrubEarlier(clip(row.question!,limits.answerText),row),
-  answer:scrubEarlier(clip(row.answer,limits.answerText),row),answered_at:iso(row.created_at),
+  ref:await sourceRef(actor.projectId,'answer',row.id),subject:row.subject===row.question?'':scrubEarlier(await inWords(env,actor,row.subject??''),row),question:scrubEarlier(clip(await inWords(env,actor,row.question!),limits.answerText),row),
+  answer:scrubEarlier(clip(await inWords(env,actor,row.answer),limits.answerText),row),answered_at:iso(row.created_at),
  })))
 }
 
@@ -125,12 +130,13 @@ export async function specialistContext(env:Env,actor:Actor,ticket:WaitingTicket
   env.DB.prepare(`SELECT c.subject,${originalRequesterSql} requester_json FROM conversations c WHERE c.project_id=? AND c.id=?`).bind(actor.projectId,ticket.id).first<{subject:string|null;requester_json:string|null}>(),
  ])
  const wanted=topicTerms(`${conversation?.subject??''} ${ticket.content}`)
- const [messages,replies,pages,answers]=await Promise.all([
+ const [subject,question,messages,replies,pages,answers]=await Promise.all([
+  inWords(env,actor,conversation?.subject??''),inWords(env,actor,ticket.content),
   transcript(env,actor,ticket),savedReplies(env,actor,wanted),articles(env,actor,wanted),earlier?earlierAnswers(env,actor,ticket.id,wanted):[],
  ])
  return {
   company:{name:project?.name??''},
-  conversation:{original_requester:authorEvidence(conversation?.requester_json),subject:redactRepositoryContent(conversation?.subject??''),messages,question:redactRepositoryContent(clip(ticket.content,limits.messageText))},
+  conversation:{original_requester:authorEvidence(conversation?.requester_json),subject:redactRepositoryContent(subject),messages,question:redactRepositoryContent(clip(question,limits.messageText))},
   knowledge:{saved_replies:replies,articles:pages,earlier_answers:answers},
  }
 }

@@ -6,6 +6,7 @@ import {AdmissionError} from '../readers/admission-error'
 import {archiveChunk} from '../readers/archive'
 import {parseFile,indexFile} from '../readers/records'
 import {prepareBundle} from '../preparation'
+import {fillContactKeys} from '../contact-keys'
 import {readHeldTickets} from '../held-ticket'
 import {uploadIdentities,erasedUpload} from '../identities'
 import type {EarlierFiles} from './earlier-files'
@@ -30,9 +31,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
    if(await env.DB.prepare("SELECT 1 FROM move_in_runs WHERE project_id=? AND vendor=? AND state='erased' AND identity_audited<>1 LIMIT 1").bind(projectId,vendor).first())throw new Error('source_erased')
    // This reader runs only after Base consumes the valid grant. Reconcile a
    // bounded contact-key page here, never from the pre-nonce source resolver.
-   const stale=(await env.DB.prepare('SELECT k.contact_id,c.email FROM move_in_contact_keys k JOIN contacts c ON c.id=k.contact_id AND c.project_id=k.project_id WHERE k.project_id=? AND k.email_digest IS NULL ORDER BY k.contact_id LIMIT 101').bind(projectId).all<{contact_id:string;email:string}>()).results
-   if(stale.length){const {emailKey}=await import('../contact-keys');await env.DB.batch(stale.slice(0,100).map(row=>env.DB.prepare('UPDATE move_in_contact_keys SET email_digest=? WHERE project_id=? AND contact_id=? AND EXISTS(SELECT 1 FROM contacts WHERE id=? AND project_id=? AND email IS ?)').bind(emailKey(projectId,row.email),projectId,row.contact_id,row.contact_id,projectId,row.email)))}
-   if(stale.length>100)throw new Error('move_in_contact_index_retry')
+   if(!await fillContactKeys(env.DB,projectId))throw new Error('move_in_contact_index_retry')
    // Only hashes enter this private admission journal. Native erasure follows
    // these aliases even for rejected records or a pre-existing native contact.
    for(let start=0;start<indexed.links.length;start+=500){

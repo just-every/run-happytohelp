@@ -15,6 +15,7 @@ import {LIMITS,MAPPING_VERSION,RECORD_LIMITS} from '../types'
 import {claimConfiguration,claimedDestination,ownerPredicate,authorizedDatabase,newPlanSource,type ClaimDestination} from './authority'
 import {importDoorSource,type DoorVendor} from './source'
 import {compareImported,protectPlan} from './publication'
+import {contactKeysClear,fillContactKeys} from '../contact-keys'
 import type {NativeValue} from '../readers/normalise'
 import {recordKey} from '../../import-kit/src/door/inventory'
 import {earlierFiles} from './earlier-files'
@@ -72,7 +73,7 @@ export async function importRequest(env:Env,ctx:ToolContext,vendor:DoorVendor,ac
  const fence=doorFence(claim.installationId,vendor,binding.project_id,epoch)
  const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,vendor,hash=>{
   sourceHash=hash
-  extra.push(sql('NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',binding.project_id))
+  extra.push(contactKeysClear(binding.project_id))
  },actor.id,()=>filesBefore(request))
  const limits={maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes}
  // A changed record is refused here, never replaced, so a plan compares none.
@@ -197,10 +198,18 @@ export async function runAgentImport(env:Env,ctx:ToolContext,vendor:DoorVendor,a
  })
 }
 
+const contactsChanging=()=>new DoorError('move_in_contact_index_retry',409,{retryable:true,reason:'New customers wrote while this file waited or ran, and are being matched first. What was written stays. Call again with the same planId and reviewedFingerprint, and a new idempotency_key'})
+const contactsArrived=async(database:DoorRequest['options']['database'],project:string)=>{
+ const clear=contactKeysClear(project)
+ return (await database.prepare(`SELECT (${clear.sql}) clear`).bind(...clear.params).first<{clear:number}>())?.clear!==1
+}
+
 /** Run one kit action. Apply binds its reviewed fingerprint to this lane's approval record. */
 export async function executeImport({request,extra,reader,actor}:Awaited<ReturnType<typeof importRequest>>,ctx:ToolContext,action:AgentImportAction,input:Record<string,string>,approvalRecordId:string){
- const {database}=request.options,vendor=request.access.namespace
+ const {database,destination}=request.options,vendor=request.access.namespace
  try{
+  // Mail from a new address since the review leaves a contact whose key is not worked out yet.
+  if(action==='apply'&&!await fillContactKeys(database as D1Database,destination))throw contactsChanging()
   if(action==='apply'||action==='undo')extra.push(...await protectPlan(request,action,input.planId,actor.id))
   if(action==='apply'){
    const approval=await database.prepare('SELECT a.approval_id,a.approved_at FROM ik_door_approvals a JOIN ik_door_plans p ON p.id=a.plan_id WHERE p.id=? AND p.installation_id=? AND p.namespace=?').bind(input.planId,request.access.installationId,vendor).first<{approval_id:string;approved_at:string}>()
@@ -220,6 +229,8 @@ export async function executeImport({request,extra,reader,actor}:Awaited<ReturnT
     database.prepare('DELETE FROM ik_door_uploads WHERE id=? AND installation_id=? AND namespace=?').bind(...keys)
    ])
   }
+  // One more arrived while this ran: nothing of the refused step was written.
+  if(action==='apply'&&!(error instanceof DoorError)&&await contactsArrived(database,destination))error=contactsChanging()
   if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,{...error.details,...(error.code==='source_raw_reader_failed'?reader.problem:{})})
   throw error
  }

@@ -10,6 +10,7 @@ import {LIMITS,RECORD_LIMITS} from '../types'
 import type {D1Sql} from '../../import-kit/src/d1/types'
 import {doorBody,discardUnreadRequest} from './request-body'
 import {protectPlan} from './publication'
+import {contactKeysClear,fillContactKeys} from '../contact-keys'
 import {doorReviewDispositions} from '../staff-review'
 
 const closed=()=>Response.json({error:'not_found'},{status:404,headers:{'Cache-Control':'no-store'}})
@@ -19,7 +20,7 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  const action=url.pathname.slice(prefix.length)
  const claim=claimConfiguration(env,url.origin);if(!claim){await discardUnreadRequest(request);return closed()}
  const binding=await claimedDestination(env,claim);if(!binding){await discardUnreadRequest(request);return closed()}
- const extra:D1Sql[]=[],freshIndex:D1Sql={sql:'NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',params:[binding.project_id]};let prepared=false
+ const extra:D1Sql[]=[],freshIndex:D1Sql=contactKeysClear(binding.project_id);let prepared=false
  const selected:{vendor?:DoorVendor;reader?:ReturnType<typeof importDoorSource>}={}
  let sourceHash:string|undefined,uploadId:unknown
  const native=ownerPredicate(claim,binding),database=authorizedDatabase(env.DB,native,queries=>[...extra,...newPlanSource(queries,claim.installationId,selected.vendor??'',uploadId,sourceHash)])
@@ -48,7 +49,12 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  await discardUnreadRequest(request)
  const {vendor:namespace,reader}=selected
  if(!response||!namespace||!reader)return response
- if(!response.ok&&prepared&&(await env.DB.prepare(`SELECT (${freshIndex.sql}) clear`).bind(...freshIndex.params!).first<{clear:number}>())?.clear!==1)return Response.json({error:'move_in_contact_index_retry',retryable:true},{status:409,headers:response.headers})
+ // A grant that was good is spent by now, so the keys an apply lacks may be worked out for its repeat.
+ const conflict=action==='apply'&&response.status===409
+ if(!response.ok&&(prepared||conflict)&&(await env.DB.prepare(`SELECT (${freshIndex.sql}) clear`).bind(...freshIndex.params!).first<{clear:number}>())?.clear!==1){
+  if(conflict)await fillContactKeys(env.DB,binding.project_id)
+  return Response.json({error:'move_in_contact_index_retry',retryable:true},{status:409,headers:response.headers})
+ }
  // Base owns grant validation and all kit actions. These source-only summaries
  // expose dispositions without the reviewer-only source values or plan bodies.
  if(!response.ok&&reader.refusal){

@@ -62,7 +62,13 @@ export async function agentFilesJourney(){
 
   // A ticket refused in an applied file is remembered: sent again, it is named as refused, never counted as here.
   const orphan=ticket(8,'open',[[99,'Whose is this?']],99),refusing=await review(Buffer.from(lines([orphan,person(20,'Spare One')])))
-  assert.deepEqual(refusing.rejected.map(row=>row.sourceId),['8']);await apply(refusing)
+  assert.deepEqual(refusing.rejected.map(row=>row.sourceId),['8'])
+  // People who write for the first time while a review waits are matched before it is applied, a hundred in one call.
+  const newcomers=async count=>{for(let index=0;index<count;index++)await app.db.prepare('INSERT INTO contacts(id,project_id,email,name,created_at) VALUES(?,?,?,?,1)').bind(randomUUID(),owner.projectId,randomUUID()+'@example.test','Newcomer').run()}
+  await newcomers(101)
+  const matching=await apply(refusing)
+  assert.deepEqual([matching.refused?.code,matching.refused?.retryable],['move_in_contact_index_retry',true],JSON.stringify(matching));assert.match(matching.refused.reason,/Call again/)
+  assert.equal((await apply(refusing)).job?.state,'completed')
   const resent=await review(Buffer.from(lines([orphan,person(21,'Spare Two')])))
   assert.deepEqual(resent.refusedEarlier.map(({kind,sourceId})=>[kind,sourceId]),[['ticket','8']])
   // While that review waits, no other can start. The refusal names it, and says to its own agent that discard drops it.

@@ -3,7 +3,7 @@ import type {D1Sql,ImportPlan} from '../import-kit/src/d1/index'
 import type {Env} from '../../platform/env'
 import type {ReviewManifest} from './plans'
 import {LIMITS,RECORD_LIMITS} from './types'
-import {emailKey} from './contact-keys'
+import {contactKeysClear,emailKey} from './contact-keys'
 /** email: the digest of the contact's address, or null for a contact with none (it then
  * has no contact-key row and is matched by external id alone). */
 export interface PublicationContact {id:string;email:string|null;external:string|null}
@@ -24,7 +24,7 @@ export async function reviewedContacts(env:Env,review:ReviewManifest){
  * digests refuse publication until bounded reconciliation runs. */
 export function publicationPredicates(project:string,contacts:PublicationContact[]):D1Sql[]{
  if(!contacts.length)return []
- const predicates:D1Sql[]=[{sql:'NOT EXISTS(SELECT 1 FROM move_in_contact_keys WHERE project_id=? AND email_digest IS NULL)',params:[project]}]
+ const predicates:D1Sql[]=[contactKeysClear(project)]
  for(let start=0;start<contacts.length;start+=500)predicates.push({sql:`NOT EXISTS(SELECT 1 FROM json_each(?) candidate WHERE
    EXISTS(SELECT 1 FROM move_in_contact_keys native WHERE native.project_id=? AND native.email_digest=json_extract(candidate.value,'$.email') AND native.contact_id<>json_extract(candidate.value,'$.id'))
    OR EXISTS(SELECT 1 FROM contacts native WHERE native.project_id=? AND native.external_id=json_extract(candidate.value,'$.external') AND native.id<>json_extract(candidate.value,'$.id')))`,params:[JSON.stringify(contacts.slice(start,start+500)),project,project]})

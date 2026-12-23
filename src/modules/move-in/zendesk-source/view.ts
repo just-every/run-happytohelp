@@ -17,6 +17,7 @@ export async function pullView(env:Env,pull:PullRow,viewer:{yours:boolean;canSto
  const held=counts.held??emptyHeld(),source=counts.source??{tickets:n('ticket')+refusedOf('ticket'),deleted:n('ticket','deleted'),replies:n('ticket_comment')+refusedOf('ticket_comment'),users:n('user','ready','packed'),organizations:n('organization','ready','packed'),ticketFields:n('ticket_field'),articles:n('article')}
  const summaries=batches.map(b=>b.summary_json?JSON.parse(b.summary_json) as BatchSummary:null),sum=(pick:(s:BatchSummary)=>number,only?:(i:number)=>boolean)=>summaries.reduce((total,s,i)=>total+(s&&(!only||only(i))?pick(s):0),0)
  const fingerprint=pull.state==='ready'?pullFingerprint(batches):null,coverable=pull.state==='ready'?covered(batches).map(b=>b.run_id):approval.map(a=>a.runId)
+ const ownCopies=sum(s=>s.ownCopies??0)
  return {
   id:pull.id,state:pull.state,phase:pull.phase,follows:follows(pull),readsFrom:readsFrom(pull),...viewer,subdomain:pull.subdomain,error:pull.error,nextAt:pull.next_at||null,createdAt:pull.created_at,approvedAt:pull.approved_at,fingerprint,
   // Resume refreshes only ready batches before the pull's approval. Older reviews
@@ -24,7 +25,7 @@ export async function pullView(env:Env,pull:PullRow,viewer:{yours:boolean;canSto
   needsReplan:pull.state==='ready'&&pull.approved_at===null&&batches.some(b=>b.state==='ready'&&!b.error&&reviewedRevision(b.plan_json)<MAPPING_REVISION),
   progress:{phase:pull.phase,commentsPending:n('ticket','comments'),ticketsRead:n('ticket','ready','packed'),batches:batches.length,batchesReviewed:summaries.filter(Boolean).length,batchesApplied:batches.filter(b=>b.state==='completed').length,batchesStopped:batches.filter(stopped).length},
   totals:{
-   tickets:{seen:source.tickets,deleted:source.deleted,imported:sum(s=>s.ticketsNew,i=>batches[i].state==='completed'),refused:refusedOf('ticket'),alreadyImported:held.tickets.unchanged},
+   tickets:{seen:source.tickets,deleted:source.deleted,imported:sum(s=>s.ticketsNew,i=>batches[i].state==='completed'),refused:refusedOf('ticket'),alreadyImported:held.tickets.unchanged,...(ownCopies?{ownCopies}:{})},
    replies:{seen:source.replies??0,imported:sum(s=>s.replies??0,i=>batches[i].state==='completed'),refused:refusedOf('ticket_comment')},
    statuses:{seen:source.statuses??0,imported:sum(s=>s.statuses??0,i=>batches[i].state==='completed')},
    // Changed in Zendesk since an earlier import: kept as imported, never refused.

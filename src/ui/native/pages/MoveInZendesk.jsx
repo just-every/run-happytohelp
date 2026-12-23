@@ -61,7 +61,7 @@ function PullStatus({pull,busy,onStep,onOpenRun}){
   {!pull.error&&needsResume&&pull.yours&&<p><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>onStep('resume')}>Resume pull</button></p>}
   {pull.canTakeOver&&<p><button type="button" className="btn btn-white btn-sm" disabled={busy} onClick={()=>onStep('resume')}>Take over pull</button> <span className="settings-note">It reads again under your name.</span></p>}
   <ul>
-   <li>Tickets: {tickets.seen} seen, {tickets.deleted} deleted in Zendesk (not imported){tickets.alreadyImported?`, ${tickets.alreadyImported} already imported`:''}, {tickets.imported} imported, {tickets.refused} refused</li>
+   <li>Tickets: {tickets.seen} seen, {tickets.deleted} deleted in Zendesk (not imported){tickets.alreadyImported?`, ${tickets.alreadyImported} already imported`:''}{tickets.ownCopies?`, ${tickets.ownCopies} already here as your own conversations`:''}, {tickets.imported} imported, {tickets.refused} refused</li>
    {replies.seen>0&&<li>New replies on imported tickets: {replies.imported} imported, {replies.refused} refused</li>}
    {statuses.seen>0&&<li>Status changes on imported tickets: {statuses.imported} of {statuses.seen} brought across</li>}
    {kept.tickets+kept.users+kept.organizations>0&&<li>Changed in Zendesk, kept as imported: {count(kept.tickets,'ticket')}, {count(kept.users,'person','people')}, {count(kept.organizations,'organization')}</li>}

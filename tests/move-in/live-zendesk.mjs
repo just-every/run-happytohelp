@@ -24,6 +24,11 @@ export function liveZendesk({pageSize=100}={}){
    const id=++ticketId,when=at??now(),entry={record:{url:`${DESK_ORIGIN}/api/v2/tickets/${id}.json`,id,external_id:null,via:{channel:'email',source:{from:{},to:{},rel:null}},created_at:when,updated_at:when,type:null,subject,raw_subject:subject,description:text,priority:'normal',status,recipient:null,requester_id:requester,submitter_id:requester,assignee_id:null,organization_id:null,group_id:null,tags:[],custom_fields:[],satisfaction_rating:null,brand_id:null},comments:[]}
    tickets.set(id,entry);comment(entry,requester,text,true,when);touch(entry,when);return id
   },
+  /** A ticket brought in through Zendesk's ticket import: each comment keeps its own time, to the second. */
+  copies(requester,subject,external_id,comments,{status='open'}={}){
+   const id=++ticketId,created=iso(Math.min(...comments.map(row=>row.at))),entry={record:{url:`${DESK_ORIGIN}/api/v2/tickets/${id}.json`,id,external_id,via:{channel:'api',source:{from:{},to:{},rel:null}},created_at:created,updated_at:created,type:null,subject,raw_subject:subject,description:comments[0].text,priority:'normal',status,recipient:null,requester_id:requester,submitter_id:requester,assignee_id:null,organization_id:null,group_id:null,tags:[],custom_fields:[],satisfaction_rating:null,brand_id:null},comments:[]}
+   tickets.set(id,entry);for(const row of comments)comment(entry,row.by,row.text,row.open!==false,iso(row.at));touch(entry,now());return id
+  },
   /** Somebody writes. A customer's message opens a ticket again; a closed one takes no more. */
   writes(id,author,text,{open=true}={}){
    const entry=get(id),at=now();assert.notEqual(entry.record.status,'closed')

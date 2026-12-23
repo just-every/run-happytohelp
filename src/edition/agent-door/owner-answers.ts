@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {ticketUrl} from '../../modules/api-integrations/ticket-link'
+import {answeredThereToo} from '../../modules/move-in/other-desk'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
@@ -193,8 +194,9 @@ async function beforeHeAnswers(env:Env,{saved,marked}:NonNullable<Awaited<Return
  const unwanted=await noMoreMail(env,saved)
  if(unwanted&&!unwanted.sends)return {first:`${unwanted.who} has asked for no more mail. Approve cannot send this reply.`,
   note:`Approve sends nothing.${marked&&await leftAlone(env,String(saved.args.id))?' Your manager is told not to write to them.':''}`}
+ const there=await answeredThereToo(env,String(saved.args.id))
  const wrote=since.wrote?'The customer has written again since this reply was written. ':'',over=marked?'':'Something new is on the ticket, so Approve can no longer send this reply. If an answer is still needed, your manager writes a new one.'
- return {first:unwanted?`${unwanted.who} has asked for no more mail. Approve still sends this reply. Say yes only if it answers something they wrote.`:wrote&&wrote+(marked?'Read it below before you answer.':'Approve can no longer send it.'),
+ return {first:[unwanted?`${unwanted.who} has asked for no more mail. Approve still sends this reply. Say yes only if it answers something they wrote.`:wrote&&wrote+(marked?'Read it below before you answer.':'Approve can no longer send it.'),there].filter(Boolean).join(' '),
   note:since.closed?marked?closedNow:'The ticket has been closed since. Approve cannot send this reply there.':since.moved?over||exactly:''}
 }
 /** How it ended without being sent, for him. */

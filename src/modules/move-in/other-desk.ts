@@ -22,11 +22,13 @@ const began=(vendor:string)=>`(SELECT min(at) FROM (SELECT (
 /** Where the old desk stays in charge and is followed, whoever wrote there in these days before still waits. Tickets
  * are often left open there for longer, so those are counted and not listed. After a move nothing is looked back for. */
 const LOOK_BACK=30*86400000
+/** `vendor` is a product whose people still answer, and which is read here to see who waits. */
+const followed=(vendor:string)=>`CASE ${vendor} WHEN 'zendesk' THEN EXISTS(SELECT 1 FROM move_in_zendesk_pulls WHERE session_hash>='follow:' AND session_hash<'follow;')
+  WHEN 'mailbox' THEN EXISTS(SELECT 1 FROM mailbox_connections WHERE json_extract(cursor_json,'$.follow')=1) ELSE 0 END`
 /** From when a message in another product counts as somebody waiting, as SQL on the row `desk`. It is one answer for a
  * whole list, read once before it. */
 export async function waitsSince(env:Env):Promise<string>{
- const {results}=await env.DB.prepare(`SELECT value vendor,${began('value')} at,CASE value WHEN 'zendesk' THEN EXISTS(SELECT 1 FROM move_in_zendesk_pulls WHERE session_hash>='follow:' AND session_hash<'follow;')
-  WHEN 'mailbox' THEN EXISTS(SELECT 1 FROM mailbox_connections WHERE json_extract(cursor_json,'$.follow')=1) ELSE 0 END followed FROM json_each(?)`)
+ const {results}=await env.DB.prepare(`SELECT value vendor,${began('value')} at,${followed('value')} followed FROM json_each(?)`)
   .bind(JSON.stringify(Object.keys(names))).all<{vendor:string;at:number|null;followed:number}>()
  const known=results.filter(row=>row.at!==null).map(row=>`WHEN '${row.vendor}' THEN ${Number(row.at)-(row.followed?LOOK_BACK:0)}`)
  return known.length?`CASE desk.vendor ${known.join(' ')} END`:'NULL'
@@ -62,6 +64,12 @@ export const otherDeskSql=`(SELECT json_object('source',desk.vendor,'source_tick
 
 export interface OtherDesk {source:string;source_ticket_id?:string;status:string;written_at:number|null}
 const names:Record<string,string>={zendesk:'Zendesk',helpscout:'Help Scout',intercom:'Intercom',freshdesk:'Freshdesk',mailbox:'the mailbox'}
+
+/** For the owner's yes to a reply: people still answer this customer in another product that is followed here. */
+export async function answeredThereToo(env:Env,ticketId:string){
+ const desk=await env.DB.prepare(`SELECT desk.vendor FROM move_in_conversations desk WHERE desk.conversation_id=? AND ${openThere('desk')} AND ${followed('desk.vendor')}`).bind(ticketId).first<{vendor:string}>()
+ return desk&&`This customer is waiting in ${names[desk.vendor]}, where people still answer. This reply goes out from HappyToHelp and does not show there, so they can hear twice. Check that nobody there is answering them.`
+}
 
 /** What somebody must know before answering a ticket that another desk may be answering too. */
 export function otherDeskView(json:string|null|undefined,here:string){

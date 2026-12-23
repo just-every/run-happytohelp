@@ -58,7 +58,7 @@ export async function processWorkflowEvents(input:Env,conversationId?:string,lim
   try{
    if(event.attempts>=attemptLimit&&!event.routing_done){retainedAttempt=true;await update("state='not_routed',next_attempt_at=NULL,error=?",`Workflow processing was interrupted. Stopped after ${attemptLimit} attempts; ticket remains in its responsible queue.`);continue}
    const live=await env.DB.prepare(`SELECT c.id,(${legacyTicketEventSql}) legacy,${legacyWorkflowAllowedSql} legacy_allowed,
-    e.kind='customer_reply' AND EXISTS(SELECT 1 FROM message_authorship a WHERE a.message_id=e.last_message_id AND a.source_kind='automatic-email') machine
+    e.kind IN ('customer_reply','operator_reply') AND EXISTS(SELECT 1 FROM message_authorship a WHERE a.message_id=e.last_message_id AND a.source_kind='automatic-email') machine
     FROM conversations c JOIN workflow_events e ON e.id=? AND e.project_id=c.project_id AND e.conversation_id=c.id WHERE ${liveTicket('?','?')}`)
     .bind(event.id,event.project_id,event.conversation_id).first<{id:string;legacy:number;legacy_allowed:number;machine:number}>()
    if(!live){await update("state='cancelled',error='Historical import, erased contact or unavailable workspace'");continue}

@@ -2,7 +2,7 @@ import {ticketReference} from '../tickets/reference'
 import type {Env} from '../../platform/env'
 import {cronRoom} from '../../platform/cron-budget'
 import {ticketScopeSql} from '../access/ticket-scope'
-import {notificationTicketSql} from './triggers/eligibility'
+import {teammateTicketSql} from './triggers/eligibility'
 import {deliverNotification,loopSuppressionHeaders} from './notification-delivery'
 import {emailConfigured} from './email'
 import {recipientReplyAddress} from './email-reply-address'
@@ -22,7 +22,7 @@ export async function deliverTeammateNotice(env:Env,row:Notice){
    WHERE m.project_id=notification_inbox.project_id AND m.user_id=notification_inbox.user_id
     AND u.email=notification_inbox.email_address AND coalesce(e.is_enabled,1)=1
     AND coalesce(p.email,CASE WHEN notification_inbox.kind='assignment' THEN s.is_notifiable_on_conversation_assignment END,1)=1)
-  AND EXISTS(SELECT 1 FROM (${notificationTicketSql}) c WHERE ${relation} AND ${ticketScopeSql('?')})
+  AND EXISTS(SELECT 1 FROM (${teammateTicketSql}) c WHERE ${relation} AND ${ticketScopeSql('?')})
   THEN ? ELSE 'complete' END
   WHERE id=? AND project_id=? AND conversation_id=? AND user_id=? AND kind=? AND state IN ('pending','awaiting_provider')
   RETURNING state,(SELECT inbound_address FROM email_settings WHERE project_id=?) inbound_address`)

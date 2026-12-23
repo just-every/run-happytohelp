@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import type {TicketNotificationEvent} from './triggers'
-import {notificationTicket,notificationTicketSql} from './triggers/eligibility'
+import {teammateTicket,teammateTicketSql} from './triggers/eligibility'
 import {deliverTeammateNotice} from './notification-teammate-delivery'
 export {teammateKinds,notificationLabels} from './notification-kinds'
 /** Membership is this edition's live ticket read boundary, including collaborators.
@@ -8,7 +8,7 @@ export {teammateKinds,notificationLabels} from './notification-kinds'
 export async function teammateTicketNotification(env:Env,event:TicketNotificationEvent){
  const claimEvent=`team:${event.event}:${event.eventId}`,claimId=`ticket-notice:${event.projectId}:${event.conversationId}:${claimEvent}`
  if(await env.DB.prepare('SELECT 1 FROM notification_trigger_claims WHERE id=?').bind(claimId).first())return {state:'recorded'}
- const ticket=await notificationTicket(env,event.projectId,event.conversationId)
+ const ticket=await teammateTicket(env,event.projectId,event.conversationId)
  if(!ticket)return {state:'suppressed'}
  const selected=new Map<string,string>()
  if(['customer_updated','ticket_updated','mention'].includes(event.event)){
@@ -33,7 +33,7 @@ export async function teammateTicketNotification(env:Env,event:TicketNotificatio
  }
  const claimToken=crypto.randomUUID(),now=Date.now()
  const claim=env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,claim_token,state,outcome_json,created_at)
- SELECT ?,?,?,?,?,'complete',?,? WHERE EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)
+ SELECT ?,?,?,?,?,'complete',?,? WHERE EXISTS(SELECT 1 FROM (${teammateTicketSql}) eligible)
  AND NOT EXISTS(SELECT 1 FROM json_each(?) selected WHERE NOT EXISTS(SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id LEFT JOIN notification_preferences p ON p.project_id=m.project_id AND p.user_id=m.user_id AND p.kind=json_extract(selected.value,'$.kind') LEFT JOIN user_settings s ON s.user_id=m.user_id WHERE m.project_id=? AND m.user_id=json_extract(selected.value,'$.user_id') AND u.email IS json_extract(selected.value,'$.email_address') AND coalesce(p.inbox,1)=json_extract(selected.value,'$.inbox') AND coalesce(p.email,CASE WHEN json_extract(selected.value,'$.kind')='assignment' THEN coalesce(s.is_notifiable_on_conversation_assignment,1) ELSE 1 END)=json_extract(selected.value,'$.preference_email')))`)
  .bind(claimId,event.projectId,ticket.id,claimEvent,claimToken,JSON.stringify({recipients:rows.map(row=>row.user_id)}),now,ticket.id,event.projectId,JSON.stringify(rows),event.projectId)
  const result=await env.DB.batch([claim,...rows.map(row=>env.DB.prepare(`INSERT OR IGNORE INTO notification_inbox(id,project_id,conversation_id,user_id,kind,inbox,email,email_address,created_at)

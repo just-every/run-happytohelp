@@ -2,13 +2,13 @@ import {ticketScopeSql} from '../access/ticket-scope'
 import type {Env} from '../../platform/env'
 import {cronRoom} from '../../platform/cron-budget'
 import type {OperatorNotification} from './operator-notifications'
-import {notificationTicketSql} from './triggers/eligibility'
+import {teammateTicketSql} from './triggers/eligibility'
 
 const claimId="'ticket-notice:'||o.project_id||':'||o.conversation_id||':team:assignment:'||o.id"
 const inboxId="CASE WHEN substr(o.id,1,11)='assignment:' THEN o.id ELSE 'team-notice:'||o.project_id||':assignment:'||o.id||':'||o.user_id END"
 // Reuse the live ticket predicate without a per-notice repository read. This is
 // a correlated EXISTS, so each assignment keeps its own project/contact fence.
-const eligible=notificationTicketSql.replace('c.id=? AND c.project_id=?','c.id=o.conversation_id AND c.project_id=o.project_id')+` AND ${ticketScopeSql('o.user_id')}`
+const eligible=teammateTicketSql.replace('c.id=? AND c.project_id=?','c.id=o.conversation_id AND c.project_id=o.project_id')+` AND ${ticketScopeSql('o.user_id')}`
 
 /** Freeze independent scheduled assignment audiences in one atomic transaction.
  * Known preparation failures retain their original per-event recovery path.

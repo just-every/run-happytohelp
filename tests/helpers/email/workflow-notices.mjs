@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
-import {recipients} from './app.mjs'
+import {recipients,replyTo} from './app.mjs'
 
 // Published workflow decisions use the same proven-address and durable-delivery
 // doors as native triggers. Capture only at the provider edge.
@@ -51,6 +51,37 @@ export async function workflowNotices(m){
   await app.scheduled();assert.deepEqual([deliveries(marker).length,deliveries('Customer '+marker).length],counts,'pause prevents subsequent effects')
   mail.respond=null
  }
+}
+
+// The team hears of every ticket on which a person waits, also when the subject reads like a payment notice or an
+// absence notice came to the same ticket. The sender still gets nothing HappyToHelp writes on its own.
+export async function workflowReceiptNotices(m){
+ const {app,mail}=m,base='/api/dashboard/projects/p',request=(path,body)=>app.ok(base+path,{headers:m.operator,...(body===undefined?{}:{body})})
+ const cases={person:['bill@example.com','Invoice from Quillmoor has the wrong name'],mixed:['dee@example.com','Where is my parcel'],machine:['cal@example.com','A machine writes']}
+ const publish=async definition=>{const {rule}=await request('/workflow-rules',definition);await request(`/workflow-rules/${rule.id}/publish`,{});return rule}
+ const subjects=Object.values(cases).map(([,subject])=>({field:'subject',op:'eq',value:subject})),notify=(kind,message)=>({type:'notify',kind,message:message+' {{ticket.id}}'})
+ const waiting=await publish({name:'Receipt words',kind:'event',event_kind:'customer_reply',conditions:{all:[],any:subjects},actions:[{type:'assign',user_id:'op'},notify('assignee','Somebody waits:'),notify('customer_update','Dear customer:')]})
+ const answered=await publish({name:'Answered by a machine',kind:'event',event_kind:'operator_reply',conditions:{all:[],any:subjects},actions:[notify('assignee','Answered:')]})
+ const before=mail.sent.length,automatic={'Auto-Submitted':'auto-replied'},ids={}
+ for(const [key,[from,subject]] of Object.entries(cases)){
+  const messageId='receipt-words-'+key;assert.equal((await m.gateway({messageId,to:'inbound@example.com',from,subject,text:'Please have a look.',...(key==='machine'?{headers:automatic}:{})})).status,201)
+  ids[key]=(await m.claim(messageId)).conversation_id
+ }
+ assert.deepEqual(JSON.parse((await m.claim('receipt-words-person')).evidence_json).reasons,['receipt-or-notice'])
+ for(const [key,text,headers] of [['away','I am away.',automatic],['back','Any news about it?',{}]]){
+  assert.equal((await m.gateway({messageId:'receipt-words-'+key,to:'inbound@example.com',from:'dee@example.com',subject:'Re: Where is my parcel',text,headers:{...headers,References:'<receipt-words-mixed>'}})).status,201)
+  const claim=await m.claim('receipt-words-'+key);assert.deepEqual([claim.conversation_id,claim.automatic],[ids.mixed,key==='away'?1:0])
+ }
+ await app.scheduled();await app.scheduled()
+ const told=marker=>mail.sent.slice(before).filter(entry=>entry.body.text?.startsWith(marker)),reference=id=>id.slice(0,8).toUpperCase()
+ assert.deepEqual(told('Somebody waits:').map(entry=>[recipients(entry.body)[0],entry.body.text.match(/[0-9A-F]{8}/)?.[0]]).sort(),[['op@example.com',reference(ids.person)],['op@example.com',reference(ids.mixed)]].sort())
+ // The teammate is away as well: that answer reaches no rule, so nobody is told again.
+ for(const [index,entry] of told('Somebody waits:').entries())await m.gateway({messageId:'receipt-words-staff-'+index,to:replyTo(entry.body),from:'op@example.com',subject:'Automatic reply: '+entry.body.subject,text:'I am away.',headers:automatic})
+ await app.scheduled();await app.scheduled()
+ assert.deepEqual(told('Answered:'),[]);assert.equal(told('Somebody waits:').length,2)
+ const customers=Object.values(cases).map(([from])=>from)
+ assert.deepEqual(mail.sent.slice(before).flatMap(entry=>recipients(entry.body)).filter(address=>customers.includes(address)),[],'the sender gets no automatic mail')
+ for(const rule of [waiting,answered])await request(`/workflow-rules/${rule.id}/pause`,{})
 }
 
 // The workflow editor's named-group option identifies a group, never a user.

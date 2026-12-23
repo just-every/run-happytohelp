@@ -12,7 +12,7 @@ import {mailboxProviderJourney} from './mailbox-provider.mjs'
 import {imapSmtpJourney} from './imap-smtp.mjs'
 import {rerMailJourney} from './rer-mail.mjs'
 import {notificationTriggersJourney} from '../r4/notifications.mjs'
-import {workflowNotices,workflowGroupNotices} from './workflow-notices.mjs'
+import {workflowNotices,workflowReceiptNotices,workflowGroupNotices} from './workflow-notices.mjs'
 
 // One real mail conversation: verified ingress, safe rich reply, reviewed held
 // mail, private partner work and terminal provider outcomes in the same store.
@@ -93,7 +93,7 @@ export async function completeEmailJourney(){
   assert.equal((await request(ticket+'/partner-forwards')).data.replies.length,1);assert.equal(mail.attempts,beforePartner)
   assert.ok(!JSON.stringify(await request(`/api/conversations/${id}/messages`)).includes('Private partner analysis'))
 
-  await workflowNotices(m);await workflowGroupNotices(m)
+  await workflowNotices(m);await workflowReceiptNotices(m);await workflowGroupNotices(m)
   // A lost paid answer is visible, freezes its recipients and is never resent.
   mail.mode='lost';const lost=await reply('lost-answer','A later update');await app.scheduled()
   const outcomes=await app.sql('SELECT recipient,state FROM email_deliveries WHERE id LIKE ?',`message:${lost.message.id}:%`)

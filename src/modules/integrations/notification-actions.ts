@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
 import {projectAccess} from '../access/catalogue'
 import {customerTicketNotification} from './triggers/customer'
-import {notificationTicket,notificationTicketSql} from './triggers/eligibility'
+import {teammateTicket,teammateTicketSql} from './triggers/eligibility'
 import {notificationTemplateContext} from './triggers/context'
 import {renderNotificationTemplate} from './triggers/templates'
 import {emailConfigured,sendEmails,type EmailInput} from './email'
@@ -29,7 +29,7 @@ export async function sendTicketNotification(env:Env,event:TicketNotificationAct
  const id=`ticket-notice:${event.projectId}:${event.conversationId}:${claimEvent}`
  const prior=await env.DB.prepare('SELECT state,outcome_json FROM notification_trigger_claims WHERE id=?').bind(id).first<any>()
  if(prior)return {state:prior.state,outcome:JSON.parse(prior.outcome_json)}
- const ticket=await notificationTicket(env,event.projectId,event.conversationId)
+ const ticket=await teammateTicket(env,event.projectId,event.conversationId)
  if(!ticket)return {state:'suppressed'}
  const selectorArgs=event.audience==='member'?[event.recipientId!]:[]
  const selector=event.audience==='member'?'u.id=?':event.audience==='assignee'?'u.id=c.assigned_to':event.audience==='group'?`c.assigned_to IS NULL AND EXISTS(SELECT 1 FROM ticket_group_members gm WHERE gm.project_id=c.project_id AND gm.group_id=c.group_id AND gm.user_id=u.id)`:`EXISTS(SELECT 1 FROM conversation_followers f WHERE f.conversation_id=c.id AND f.user_id=u.id)`
@@ -57,7 +57,7 @@ export async function sendTicketNotification(env:Env,event:TicketNotificationAct
  for(const user of unavailable?[]:eligible){if(emails.has(user.email.toLowerCase()))continue;emails.add(user.email.toLowerCase());inputs.push({[legacyWorkflowNotice]:event[legacyWorkflowNotice],projectId:event.projectId,to:user.email,subject,text,idempotencyKey:inputs.length?`${id}:user:${user.id}`:id,headers:loopSuppressionHeaders({}),replyTo:settings?.inbound_address?await recipientReplyAddress(env,settings.inbound_address,event.projectId,ticket.id,user.email):undefined})}
  const claimToken=crypto.randomUUID()
  const claim=env.DB.prepare(`INSERT OR IGNORE INTO notification_trigger_claims(id,project_id,conversation_id,event,claim_token,state,outcome_json,created_at)
- SELECT ?,?,?,?,?,'claimed',?,? WHERE EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)
+ SELECT ?,?,?,?,?,'claimed',?,? WHERE EXISTS(SELECT 1 FROM (${teammateTicketSql}) eligible)
  ${event.guard?'AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=? AND c.project_id=? AND ('+event.guard.sql+'))':''}
  AND NOT EXISTS(SELECT 1 FROM json_each(?) selected WHERE NOT EXISTS(SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id JOIN conversations c ON c.project_id=m.project_id AND c.id=? LEFT JOIN member_roles mr ON mr.project_id=m.project_id AND mr.user_id=m.user_id LEFT JOIN project_roles pr ON pr.project_id=m.project_id AND pr.id=mr.role_key LEFT JOIN notification_preferences p ON p.project_id=m.project_id AND p.user_id=m.user_id AND p.kind=? WHERE m.project_id=? AND u.id=json_extract(selected.value,'$.id') AND u.email=json_extract(selected.value,'$.email') AND ${selector} AND m.role IS json_extract(selected.value,'$.role') AND mr.role_key IS json_extract(selected.value,'$.role_key') AND pr.name IS json_extract(selected.value,'$.role_name') AND pr.base IS json_extract(selected.value,'$.role_base') AND pr.permissions_json IS json_extract(selected.value,'$.role_permissions') AND coalesce(p.inbox,1)=json_extract(selected.value,'$.inbox') AND coalesce(p.email,1)=json_extract(selected.value,'$.email_preference')))`)
  .bind(id,event.projectId,ticket.id,claimEvent,claimToken,JSON.stringify({recipients:inputs.map(input=>input.to)}),Date.now(),ticket.id,event.projectId,...(event.guard?[ticket.id,event.projectId,...event.guard.params]:[]),JSON.stringify(users.results),ticket.id,kind,event.projectId,...selectorArgs)

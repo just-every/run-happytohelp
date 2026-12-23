@@ -1,6 +1,6 @@
 import {noticeSourceSql} from '../teammate-notice-work'
 import {ticketScopeSql} from '../../access/ticket-scope'
-import {notificationTicketSql} from '../triggers/eligibility'
+import {teammateTicketSql} from '../triggers/eligibility'
 const relation=`CASE n.kind WHEN 'assignment' THEN c.assigned_to=n.user_id WHEN 'customer_updated' THEN c.assigned_to=n.user_id
  WHEN 'group' THEN (c.assigned_to IS NULL AND EXISTS(SELECT 1 FROM ticket_group_members gm WHERE gm.project_id=c.project_id AND gm.group_id=c.group_id AND gm.user_id=n.user_id))
  WHEN 'follower' THEN EXISTS(SELECT 1 FROM conversation_followers f WHERE f.conversation_id=c.id AND f.user_id=n.user_id)
@@ -19,4 +19,4 @@ export const noticeGuardSql=`${noticeSourceSql('n')}
  AND EXISTS(SELECT 1 FROM memberships km WHERE km.project_id=k.project_id AND km.user_id=k.user_id AND km.role IN ('owner','admin'))
  AND EXISTS(SELECT 1 FROM teammate_slack_links l JOIN teammate_slack_preferences p ON p.project_id=l.project_id AND p.user_id=l.user_id AND p.kind=n.kind AND p.enabled=1
   WHERE l.project_id=n.project_id AND l.user_id=n.user_id AND l.state='verified' AND l.destination_id=k.destination_id AND n.created_at>l.verified_at AND n.created_at>p.enabled_at AND n.created_at>=k.enabled_at)
- AND EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)`
+ AND EXISTS(SELECT 1 FROM (${teammateTicketSql}) eligible)`

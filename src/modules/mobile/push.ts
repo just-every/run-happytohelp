@@ -1,6 +1,6 @@
 import {ticketScopeSql} from '../access/ticket-scope'
 import type {Env} from '../../platform/env'
-import {notificationTicketSql} from '../integrations/triggers/eligibility'
+import {teammateTicketSql} from '../integrations/triggers/eligibility'
 import type {MobileAuthority} from './authority'
 export interface MobileNotice {id:string;project_id:string;conversation_id:string;user_id:string;kind:string}
 // Opaque, device-bound routing only. Names, subjects, messages, attachments,
@@ -11,7 +11,7 @@ function audience(row:MobileNotice){
  return {sql:`EXISTS(SELECT 1 FROM notification_inbox n JOIN conversations c ON c.id=n.conversation_id AND c.project_id=n.project_id
  WHERE n.id=? AND n.project_id=? AND n.user_id=? AND n.inbox=1 AND ${ticketScopeSql('n.user_id')} AND ${relation}
  AND NOT EXISTS(SELECT 1 FROM notification_preferences p WHERE p.project_id=n.project_id AND p.user_id=n.user_id AND p.kind=n.kind AND p.inbox=0))
- AND EXISTS(SELECT 1 FROM (${notificationTicketSql}) eligible)`,params:[row.id,row.project_id,row.user_id,...(relation==='1'?[]:[row.user_id]),row.conversation_id,row.project_id]}
+ AND EXISTS(SELECT 1 FROM (${teammateTicketSql}) eligible)`,params:[row.id,row.project_id,row.user_id,...(relation==='1'?[]:[row.user_id]),row.conversation_id,row.project_id]}
 }
 /** Prepare only committed native inbox notices when the device requests them.
  * This does not add work to the native email/notification delivery budget and

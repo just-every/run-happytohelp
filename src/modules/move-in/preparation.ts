@@ -11,6 +11,7 @@ import {planningState,relevantTags} from './planning-state'
 import {mapSectionFollows} from './readers/zendesk-follows'
 import {publishArticleAncestors,zendeskHelp} from './readers/zendesk-help'
 import {prepareMapping,withDerivedRecords} from './readers/normalise'
+import {keepStoredAuthors} from './readers/freshdesk-mapping'
 import {STAFF_REQUESTER} from './readers/staff-requesters'
 import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
@@ -145,6 +146,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
      const contact=(effect.value as any).tables.contacts[0],prior=(existing.value as any).tables.contacts[0],{phone,...rest}=JSON.parse(contact.metadata_json)
      if(phone&&prior?.metadata_json===JSON.stringify(rest))contact.metadata_json=prior.metadata_json
     }
+    if(run.vendor==='freshdesk'&&effect.targetKind==='conversation'&&existing&&claim===record.payloadHash)keepStoredAuthors(effect.value as any,existing.value as any)
     const differs=!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value))
     // The same person, group or field from an earlier file or pull, edited here since: the
     // edit stays, and the later tickets and replies still belong to them.

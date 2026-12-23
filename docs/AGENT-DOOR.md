@@ -1696,11 +1696,13 @@ access, as the dashboard does. A quote that person may not read is shown as
 `happytohelp.integrations.read` takes no input and tells the agent where customers
 reach the workspace. Read it first. `mail_arrival` says whether customer mail reaches
 HappyToHelp at all: `arriving`, `last_received_at`, and the `next_step` with `who` can
-do it. An empty, unfiltered `happytohelp.conversations.list` carries the same answer.
+do it. An empty, unfiltered `happytohelp.conversations.list` carries the same answer, and so does
+the first page of `needs_reply` while a connected mailbox is not being read.
 Settings that look ready are not proof: until a first message arrives it says that the
 company's public address may still have to be forwarded. While a connected mailbox
 waits to be reconnected, or was disconnected and nothing has come in since, `arriving`
-is false and the explanation names it. `replies` says whether an
+is false and the explanation names it. The same holds once the mail provider has not let
+the mailbox be read for ten minutes; then `next_step` is to wait. `replies` says whether an
 ordinary reply needs a yes now, under the policy in force, what one yes covers and what
 the owner can change. `email.inbound_address` is the address they write to;
 `email.is_enabled` is the owner's switch; `email.receiving` says whether that address

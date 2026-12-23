@@ -68,6 +68,12 @@ export async function firstDaysJourney(t){
  assert.equal((await call(integrations)).content.mail_arrival.arriving,false,'nothing has come in since the mailbox was disconnected')
  await app.db.prepare("UPDATE mailbox_connections SET updated_at=1 WHERE id='stopped-box'").run()
  assert.equal((await call(integrations)).content.mail_arrival.arriving,true,'mail that came in another way since then does arrive')
+ // The provider fails: one missed look says nothing, a quarter of an hour does, in the queue too.
+ for(const [ago,arriving] of [[2*minute,true],[15*minute,false]]){
+  await app.db.prepare("UPDATE mailbox_connections SET status='connected',error_code='sync_failed',last_sync_at=? WHERE id='stopped-box'").bind(Date.now()-ago).run()
+  const said=(await call(integrations)).content.mail_arrival;assert.equal(said.arriving,arriving)
+  assert.deepEqual((await call(list,{needs_reply:true})).content.mail_arrival,arriving?undefined:said)
+ }
  await app.db.prepare("DELETE FROM mailbox_connections WHERE id='stopped-box'").run()
 
  // A refused call names the argument and what is accepted, and repeats nothing it was given.

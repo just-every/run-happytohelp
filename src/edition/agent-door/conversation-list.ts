@@ -11,7 +11,7 @@ import {excerptOf,latestCustomerSql,requesterSql,seesMessages,seesPeople} from '
 import {problemIdSql,problemTicketsSql,requireProblem} from './problem-link'
 import {stoppedPosition,stoppedReplies} from './stopped-page'
 import {invalidArgument} from './refusals'
-import {mailArrival} from './mail-arrival'
+import {mailArrival,stoppedMailbox} from './mail-arrival'
 import {otherDeskSql,otherDeskView,waitsSince} from '../../modules/move-in/other-desk'
 import {heldMailSummary} from './held-mail'
 import {ownerAnswerSummary} from './owner-waiting'
@@ -83,7 +83,9 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const next_cursor=current.results.length>limit&&!only?await continuation(env,scope,[...prior.results,...conversations]):null
  // An empty queue can mean that nobody wrote, or that no customer mail arrives here at all.
  const looksAll=!conversations.length&&cursor===undefined&&!connected&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)
- const mail={...(looksAll?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
+ // While a mailbox is not read, the queue can miss a customer, or an answer that somebody wrote in the mailbox.
+ const unread=needs_reply&&cursor===undefined&&!only&&await stoppedMailbox(env,actor.projectId)
+ const mail={...(looksAll||unread?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
   ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
  return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,...row})=>({
   ...row,url:ticketUrl(env,ctx.origin,project_id,row.id),automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(scheduled_json&&!connected?{scheduled_reply:JSON.parse(scheduled_json)}:{}),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?await excerptOf(env,ctx,latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),

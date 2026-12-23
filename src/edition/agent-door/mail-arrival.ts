@@ -21,6 +21,23 @@ const connectedOnly:Step={next_step:'A mailbox is connected in Settings, Email. 
 /** While the business answers somewhere else, reading there comes before any change to its mail. */
 const orRead=(step:Step,last:number|null):Step=>last===null?{...step,next_step:`${step.next_step} While people still answer customers in Zendesk or in their own mailbox, HappyToHelp can first read that and send nothing: happytohelp.import.zendesk.pull says how for Zendesk, and Settings, Email, Read a mailbox you still answer from is the way for a mailbox.`}:step
 
+// One failed look is made up for a few minutes later. After this long the provider is not handing mail over.
+const LATE_MS=10*60000
+/** The connected mailbox from which no mail comes in now, and what to do. Null while every mailbox is read. */
+export async function stoppedMailbox(env:Env,projectId:string){
+ const row=await env.DB.prepare(`SELECT m.address,m.status,coalesce(m.last_sync_at,m.created_at) read_at FROM mailbox_connections m
+  WHERE m.project_id=?1 AND m.provider<>'forwarding' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' AND (m.status IN ('reconnect_required','needs_backfill')
+   OR m.status='connected' AND m.error_code IS NOT NULL AND coalesce(m.last_sync_at,m.created_at)<=?2
+   OR m.status='disconnected' AND NOT EXISTS(SELECT 1 FROM mailbox_connections other WHERE other.project_id=?1 AND other.status='connected')
+   AND NOT EXISTS(SELECT 1 FROM inbound_emails e WHERE e.project_id=?1 AND e.created_at>m.updated_at)) ORDER BY m.status='connected',m.updated_at DESC LIMIT 1`)
+  .bind(projectId,Date.now()-LATE_MS).first<{address:string;status:string;read_at:number}>()
+ if(!row)return null
+ if(row.status==='connected')return {explanation:`The mail provider of ${row.address} has not let HappyToHelp read that mailbox since ${new Date(row.read_at).toISOString()}. HappyToHelp keeps trying and takes in everything that arrived meanwhile. Until then new customer mail, and answers people write in the mailbox itself, do not show here.`,
+  next_step:'Nothing in HappyToHelp. Look again in a few minutes. Urgent mail can be read in the mailbox itself.',who:'You. For the mailbox itself, whoever answers from it.'}
+ return {explanation:`HappyToHelp can no longer read the mailbox ${row.address}. Customer mail to it stays in that mailbox and does not come in here, and replies cannot be sent from it.`,
+  next_step:'Open Settings, Email in HappyToHelp, choose the mailbox and do what it asks: Reconnect, or Backfill history.',who:admin+'. You cannot do this from here.'}
+}
+
 /** Whether customer mail reaches this workspace at all, and the next step while it does not. Ready settings alone
  * prove nothing: the public address may never have been pointed here. Only a received message does. */
 export async function mailArrival(env:Env,projectId:string,known?:Receiving){
@@ -28,14 +45,10 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
   (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
-  (SELECT m.address FROM mailbox_connections m WHERE m.project_id=?1 AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' AND (m.status IN ('reconnect_required','needs_backfill')
-   OR m.status='disconnected' AND NOT EXISTS(SELECT 1 FROM mailbox_connections other WHERE other.project_id=?1 AND other.status='connected')
-   AND NOT EXISTS(SELECT 1 FROM inbound_emails e WHERE e.project_id=?1 AND e.created_at>m.updated_at)) ORDER BY m.updated_at DESC LIMIT 1) stopped,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
-  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;stopped:string|null;last:number|null}>()
- const last=row?.last??null,seen={last_received_at:last}
- if(row?.stopped)return {arriving:false,...seen,explanation:`HappyToHelp can no longer read the mailbox ${row.stopped}. Customer mail to it stays in that mailbox and does not come in here, and replies cannot be sent from it.`,
-  next_step:'Open Settings, Email in HappyToHelp, choose the mailbox and do what it asks: Reconnect, or Backfill history.',who:admin+'. You cannot do this from here.'}
+  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null}>()
+ const last=row?.last??null,seen={last_received_at:last},stopped=await stoppedMailbox(env,projectId)
+ if(stopped)return {arriving:false,...seen,...stopped}
  if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
  // Mail that arrived shows the domain takes it, so only an address that never received needs the lookup.
  const state=known??await receivingState(env,row?.address,last===null?resolveMx:async()=>['received'])

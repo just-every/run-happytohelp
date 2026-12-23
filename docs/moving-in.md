@@ -391,6 +391,11 @@ pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
   is there, such as a missing person or group. Until then the review names it in
   `refusedEarlier`. Access for a staff member is never granted by such a repeat: undo
   that file and apply a corrected one.
+- `whatToDo` gives, for each reason in the review, the step or tool that helps.
+- `tickets` in a later review says what is new on each ticket: how many `replies` and
+  `notes`, and its `status`. `differs` names the fields that are otherwise in Zendesk.
+  They stay as they are here. `refusedComments` names an old comment whose words changed
+  there. Only that comment is left out.
 - `gone` in a later review counts records from earlier files that this file does not
   repeat. They stay. Nothing is deleted.
 - A file the reader cannot read is refused with `problem`, `file`, `line` and
@@ -418,9 +423,11 @@ edited here since then is listed under `differs`. That is an edit, not a loss.
 node scripts/split-zendesk-export.mjs --previous EXPORT_FOLDER LATER_EXPORT CATCH_UP
 ```
 
-New tickets, new replies and changed statuses come across, and a ticket the first export
-held that has since been deleted or marked as spam becomes Solved here. A status that somebody has
-changed here since is kept, and the ticket's `other_desk.status_note` shows the
+Without the first export's folder, leave out `--previous`. Tickets that are already here
+still bring only what is new, whichever import brought them: the script, a file of your
+own or the connected pull. New tickets, new replies and changed statuses come across,
+and a ticket the first export held that has since been deleted or marked as spam
+becomes Solved here. A status that somebody has changed here since is kept, and the ticket's `other_desk.status_note` shows the
 difference. Nothing else on a ticket already here is rewritten, so carry over the
 other fields of each `changed_since_previous` line yourself: find the ticket with
 `happytohelp.conversations.list` and `{"source_ticket_id":"5008"}`, then use
@@ -658,7 +665,9 @@ do all this without the owner connecting Zendesk here:
    `{"needs_reply":true}`. Who waited before the first file is in `older_waiting` and
    `{"moved_in":true}`.
 
-A ticket that is already here brings only its new messages, notes and status. The same
+A ticket that is already here brings only its new messages, notes and status, and the
+review lists them for each ticket under `tickets`. A status that somebody has changed
+here since is kept, until the customer writes again. The same
 file again changes nothing, and an older file applied after a newer one does not bring
 back a ticket that was solved or deleted since. A person who changed in Zendesk since is
 kept as imported, and their messages come in. Read `rejected` each time: a refused record

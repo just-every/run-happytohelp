@@ -70,7 +70,7 @@ while acceptance is on and the governing hours are open.
 - If your visitor AI assistant answers visitors (it is on and its provider key
   is installed), the widget stays available when nobody is online.
 
-To change it, open **Settings → Project**, **Availability** tab, **When nobody
+To change it, open **Settings → Business hours**, **When nobody
 is online**: turn **Show away when no teammate is online** off or on (it is on
 for every workspace until you turn it off), choose after how long without use a
 teammate counts as away, and optionally write an **Away message when nobody is
@@ -82,11 +82,11 @@ there is one. Turning it on or off, or changing the idle time, is recorded in
 
 ## Set your hours
 
-1. Open **Settings → Project**, **Availability** tab.
+1. Open **Settings → Business hours**.
 2. Turn on **Use opening hours**, tick your days and set the opening and
    closing time.
 3. Check the timezone: these fallback hours use the workspace timezone, set
-   on the **General** tab. A matching SLA calendar uses its own timezone and
+   under **Settings → Workspace**, **General** tab. A matching SLA calendar uses its own timezone and
    hours instead. The **Right now** line shows the current server and widget
    availability and identifies the governing SLA calendar.
 4. Optionally write an **Away message outside hours**. Leave it empty for a

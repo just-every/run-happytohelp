@@ -18,7 +18,7 @@ as a chat or dismiss it. It is off until you turn it on.
 
 ## Turn it on
 
-1. Open **Settings → Project**, **General** tab, and find **Help before they
+1. Open **Settings → Workspace**, **General** tab, and find **Help before they
    ask**. Setup links to it.
 2. Turn on **Track contact page views with widget** and **Offer proactive help
    after visitor consent**.

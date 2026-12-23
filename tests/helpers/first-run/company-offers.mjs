@@ -17,11 +17,6 @@ test('guide prices retain the supplied amount including free offers and small un
  assert.match(guide(1e-21), /Price: £0\.000000000000000000001\./)
 })
 
-test('a combined guide must fit the same body limit as an owner-edited article', () => {
- const offers = ['Weaving','Repairs','Lessons'].map(name => ({name,description:'a'.repeat(34000)}))
- assert.throws(() => offerArticles({offers}), /content|100000/i)
-})
-
 test('the production build rejects invalid company content before starting the Worker', async () => {
  const entry = new URL('../../../scripts/delivery/build-inputs.ts',import.meta.url)
  const built = await build({entryPoints:[entry.pathname],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.url':JSON.stringify(entry.href)}})

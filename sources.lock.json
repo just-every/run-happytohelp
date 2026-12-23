@@ -20329,7 +20329,7 @@
       "executable": false
     },
     "tests/helpers/release-upgrade.mjs": {
-      "sha256": "ffe32dd9a1fe6f2cb62770dbee54d00f7d0efbbda8a472f9f373f719c609be4f",
+      "sha256": "619d73899c15838679d0ec3e8bd7e8648b62a27fdb10a00440d0fe3747c11648",
       "executable": false
     },
     "tests/helpers/reports-portable.mjs": {
@@ -20445,7 +20445,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-baselines.mjs": {
-      "sha256": "501f8f4aa3c6184a5b38d12896df0b98f46b4f14db12d6f98a3dc9f2d3220240",
+      "sha256": "a8edb6b2e68609331b2c2b123d6c26afbaae06dbe3002862b60f57abc3784620",
       "executable": false
     },
     "tests/helpers/upgrade-data-expectations.mjs": {
@@ -20465,7 +20465,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "f559ff56ac411c0c274d37de190711c04c499a985d3a6b540e74546402e143ba",
+      "sha256": "e911fe384aea5b1595a288b18fd03bffbd4cb69e40abdeca26870af67ca72ec1",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

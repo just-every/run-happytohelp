@@ -12,7 +12,7 @@ const unkeptLabel=/^(?:UNREAD|IMPORTANT|SENT|DRAFT|CHAT|CATEGORY_\w+)$/
 
 /** Normalize the selected complete MIME messages, without preserving provider
  * credentials, transport headers or signed attachment URLs in import custody. */
-export async function historySource(row:MailboxRow,input:HistoryMessage[],folderNames:ReadonlyMap<string,string>):Promise<Uint8Array>{
+export async function historySource(row:MailboxRow,input:HistoryMessage[],folderNames:ReadonlyMap<string,string>,team:ReadonlySet<string>):Promise<Uint8Array>{
  const account=sha256(canonicalJson([row.provider,row.address])),people=new Map<string,any>(),messages:any[]=[],seen=new Map<string,string[]>(),parents=new Map<string,string>()
  const key=(value:string)=>sha256(canonicalJson([account,value]))
  const root=(value:string):string=>{let next=value;const visited=new Set<string>();while(parents.has(next)&&parents.get(next)!==next&&!visited.has(next)){visited.add(next);next=parents.get(next)!}return next}
@@ -22,7 +22,8 @@ export async function historySource(row:MailboxRow,input:HistoryMessage[],folder
   const copy=seen.get(messageId);if(copy){copy.push(...folders);continue}
   seen.set(messageId,folders)
   const when=Date.parse(mail.date||'');if(!Number.isSafeInteger(when)||when<0)throw new HTTPException(422,{message:'History message has no valid original date; nothing was imported.'})
-  const senderId=sender===row.address.toLowerCase()?null:sha256(canonicalJson(['mailbox-sender',sender]))
+  // People of this workspace answered customers from their own addresses too.
+  const senderId=sender===row.address.toLowerCase()||team.has(sender)?null:sha256(canonicalJson(['mailbox-sender',sender]))
   if(senderId!==null&&!people.has(senderId))people.set(senderId,{type:'contact',id:senderId,name:mail.from?.name||sender,email:sender,created_at:'1970-01-01T00:00:00.000Z'})
   const references=(mail.headers.find(h=>h.key==='references')?.value||mail.inReplyTo||'').match(/<[^<>\s]+>/g)||[]
   if(!entry.thread&&references.length)parents.set(messageId,references[0]!)

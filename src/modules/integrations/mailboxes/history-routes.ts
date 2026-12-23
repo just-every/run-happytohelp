@@ -23,7 +23,8 @@ mailboxHistoryRoutes.post(root,async c=>{
   if(folders.some(folder=>!available.has(folder)))throw new HTTPException(400,{message:'A selected folder is no longer available. Reload folders.'})
   const messages=await readHistory(c.env,row,folders)
   if(!messages.length)return c.json({empty:true,messages:0})
-  const bytes=await historySource(row,messages,available)
+  const team=(await c.env.DB.prepare('SELECT lower(u.email) email FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.project_id=?').bind(row.project_id).all<{email:string}>()).results
+  const bytes=await historySource(row,messages,available,new Set(team.map(member=>member.email)))
   // Re-read both session authority and connection after the provider work.
   await importActor(c)
   const live=await getMailbox(c.env,row.project_id,row.id)

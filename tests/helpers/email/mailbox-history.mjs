@@ -52,6 +52,11 @@ export async function mailboxHistoryJourney({browserProof}={}){
   const restricted=(await ok(base+'/roles',{name:'History without integration access',base:'admin',permissions:[]})).data
   await ok(`${base}/agents/${w.users.admin}`,{role:restricted.id},'PUT')
   for(const provider of ['gmail','microsoft','imap']){
+   if(provider==='microsoft'){
+    // From here on the person who answered from their own address belongs to the workspace.
+    await app.db.prepare("INSERT INTO users(id,email,name,created_at) VALUES('answering-teammate','synthetic-happytohelp-imap@example.test','Alex',0)").run()
+    await app.db.prepare("INSERT INTO memberships(user_id,project_id,role) VALUES('answering-teammate',?,'operator')").bind(w.projectId).run()
+   }
    // Scope and PKCE assertions inspect the real authorization redirect.
    let box
    if(provider==='imap')box=(await ok(boxes+'/imap',{mode:'history',address:'synthetic-happytohelp-imap@example.test',imapHost:'imap.synthetic.example',username:'synthetic-happytohelp-1',password:secret,smtpHost:'smtp.synthetic.example',smtpPassword:'must-not-store'})).data
@@ -91,14 +96,14 @@ export async function mailboxHistoryJourney({browserProof}={}){
    const conversations=await app.sql("SELECT c.* FROM conversations c JOIN move_in_conversations i ON i.conversation_id=c.id WHERE c.project_id=? AND i.vendor='mailbox'",w.projectId)
    assert.equal(conversations.length,prior.n+1)
    const latest=conversations.at(-1),rows=await app.sql('SELECT * FROM messages WHERE conversation_id=? ORDER BY revision',latest.id)
-   assert.equal(rows.length,2);assert.match(rows[0].content,/café/);assert.deepEqual(rows.map(m=>m.actor_role),provider==='imap'?['contact','operator']:['contact','contact'])
+   assert.equal(rows.length,2);assert.match(rows[0].content,/café/);assert.deepEqual(rows.map(m=>m.actor_role),provider==='gmail'?['contact','contact']:['contact','operator'],'a teammate who answered from their own address is the team')
    assert.deepEqual((await app.sql('SELECT t.name FROM conversation_tags h JOIN workspace_tags t ON t.id=h.tag_id WHERE h.conversation_id=? ORDER BY t.name',latest.id)).map(tag=>tag.name),provider==='gmail'?['Archive','Mailbox history: gmail','STARRED','Sent','To do/Alex']:['Archive','Mailbox history: '+provider,'Sent'],'folders and labels stay visible as tags')
    const {messages,original_requester}=await ok('/api/conversations/'+latest.id+'/messages')
    assert.deepEqual(original_requester,{kind:'unknown'})
    assert.equal(messages[0].author.kind,'contact')
    assert.match(messages[0].author.ref,/^[a-f0-9]{32}$/)
    assert.deepEqual(messages.map(m=>m.id),rows.map(m=>m.id))
-   assert.equal(messages[1].author.kind,provider==='imap'?'unknown':'contact')
+   assert.equal(messages[1].author.kind,provider==='gmail'?'contact':'unknown')
    assert.doesNotMatch(JSON.stringify(messages.map(m=>m.author)),/@|mailbox|name/)
    if(provider==='imap'){
     const sourceAuthor=await app.first('SELECT author_json FROM move_in_message_sources WHERE message_id=?',rows[1].id)

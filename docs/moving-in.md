@@ -68,7 +68,9 @@ agent carries that over.
    (JSON)** holds every conversation with its private notes and the names of its
    files; save the files from the conversation page. A Business agent reads the
    same with `happytohelp.conversations.list` and `happytohelp.conversations.read`,
-   `happytohelp.notes.read` and `happytohelp.held_mail.list`. Write each
+   `happytohelp.notes.read` and `happytohelp.held_mail.list`. With
+   `updated_since` the list names only the tickets where something happened since
+   the day you moved, or since the last time you copied. Write each
    conversation into its old ticket as a private note, or into a new ticket for a
    new customer. If the old service refuses old dates, put the real date in the
    text. Keep a list of what you copied. When an answer from the old service is

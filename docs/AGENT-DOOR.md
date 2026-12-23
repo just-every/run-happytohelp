@@ -444,9 +444,11 @@ the company has promised is held only when you mark it, so if you are not sure, 
   from the agent that asks. In a session opened by the
   first claim or `rer signin` he sees each request and the way in: his Business
   where one runs, else a button that mails the link, which returns to that request.
-  Whoever holds the deployment can open such a session, so it never decides, also
-  when the account has a password. It can pause agents and take a yes back, but not
-  let agents go on. A refused answer is 403 `person_proof_required`.
+  Whoever holds the deployment can open such a session, so with a Business it never
+  decides, also when the account has a password. It can pause agents and stop a key
+  he made, but not let agents go on. A refused answer is 403 `person_proof_required`.
+  Without a Business, a claimed or `rer signin` session of an account that has a
+  password answers as before.
   `GET /agents/api/approvals` then lists what waits with a `sign_in` object, whose
   code is `owner_sign_in_required`. Other reads and answers keep their 401 and carry
   the same object. Nobody else is told that anything waits.

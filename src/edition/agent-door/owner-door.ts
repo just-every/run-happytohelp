@@ -22,15 +22,18 @@ import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people
 
 const requestPath=/^\/agents\/(?:api\/)?approvals\/([^/]+)$/
 
+/** Where a signed Open comes from, once this installation is linked to its running Business. */
+const businessToOpenFrom=async(env:Env,options:Runtime['options'])=>options.trust&&await openProof(env)?.available()?options.trust.issuer:null
+
 async function wayInFor(env:Env,options:Runtime['options'],person:Person):Promise<WayIn>{
- const email=await signinMailReaches(env,person.email)?person.email:null
- if(options.trust&&await openProof(env)?.available())return {kind:'business',url:options.trust.issuer,email}
+ const email=await signinMailReaches(env,person.email)?person.email:null,business=await businessToOpenFrom(env,options)
+ if(business)return {kind:'business',url:business,email}
  if(email)return {kind:'mail',email}
  return {kind:emailMode(env)==='local'?'local':'off'}
 }
 
-/** What waits for the owner. `held` needs a sign-in that proves him; `open` came from an agent he installed himself,
- * whose requests his claimed session may answer (see sessionOwnerAdmission). */
+/** What waits for the owner until he proves who he is. `installer` is every request of the agents he installed himself,
+ * answered ones too; those of them that wait stand in `held` with the rest. */
 async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
  const hosted=rt.options.installer&&rt.options.trust?await hostedManagementSession(env,request):null
  const installer=hosted?await hostedApprovals(env,hosted.person.id,hosted.projectId,rt.options):[]
@@ -38,7 +41,8 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
   AND json_extract(saved,'$.tombstone') IS NULL AND COALESCE(json_extract(saved,'$.principal.clientId'),'') NOT LIKE 'installer-grant:%'
   ORDER BY rowid DESC LIMIT 200`).bind(new Date(rt.now()).toISOString()).all<Parameters<typeof approvalView>[1]>()).results
  const state=await policyState(rt),readable=await Promise.all(rows.map(row=>canReadApproval(rt,person,JSON.parse(row.saved))))
- return {hosted,installer,open:installer.filter(item=>item.state==='pending'),held:await Promise.all(rows.filter((_,index)=>readable[index]).map(row=>approvalNow(rt,row,state,person)))}
+ const others=await Promise.all(rows.filter((_,index)=>readable[index]).map(row=>approvalNow(rt,row,state,person)))
+ return {hosted,installer,held:[...installer.filter(item=>item.state==='pending'),...others]}
 }
 
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
@@ -56,11 +60,11 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  const way=await wayInFor(env,rt.options,owner.person)
  // He sees his keys and stops them. Letting an agent in is a decision, so the way in stands where the form would.
  if(keys)return ownKeysPage(rt,request,owner.person,{html:`<section aria-label="Sign in">${wayIn(way,'make a key')}</section>`,script:linkScript})
- const {hosted,held,open}=await waitingFor(env,rt,request,owner.person)
- if(path==='/agents')return ownerAgentsPage(rt,way,held,open,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
+ const {hosted,held}=await waitingFor(env,rt,request,owner.person)
+ if(path==='/agents')return ownerAgentsPage(rt,way,held,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
   (state=>state.paused||state.localPaused)(await policyState(rt)))
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
- return item?withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length+open.length)
+ return item?withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length)
 }
 
 /** The JSON door's 401 for that owner names the sign-in that opens it, and a read shows what waits. Nobody else gets more. */
@@ -72,7 +76,7 @@ export async function sayWhatWaits(env:Env,options:AgentDoorOptions,request:Requ
  const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'one_time_link',
   message:`${held.length?waits(held.length)+'. ':''}${whyNot(way,'answer')}`,url:options.origin+(requestPath.test(path)?path.replace('/api/','/'):'/agents')}
  if(request.method==='GET'){
-  if(path==='/agents/api/approvals')return json({approvals:[...held,...installer],sign_in})
+  if(path==='/agents/api/approvals')return json({approvals:[...held,...installer.filter(item=>item.state!=='pending')],sign_in})
   const approval=held.find(item=>item.id===requestPath.exec(path)?.[1])
   if(approval)return json({approval,sign_in})
  }

@@ -156,7 +156,8 @@ Without a Business, choose **Email me a sign-in link** there. The link goes to t
 once and lasts 15 minutes. Holding automatic customer mail does not hold it. Where no
 mail can leave, the page says so and points to the one-time link above. A link from
 `rer signin` opens your inbox, but does not prove that it is you. In such a session you
-can read what waits and pause your agents, and nothing else about them.
+can read what waits, pause your agents and stop a key you made, and nothing else about
+them.
 
 Opening HappyToHelp from the Business counts for that browser and that sign-in only. It
 ends when you sign out, after a day, and at once when the Business is unlinked or

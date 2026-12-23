@@ -97,17 +97,16 @@ const row=(rt:Runtime,item:Approval)=>`<li><a class="row-title" href="/agents/ap
  ${subject(item)?`<p data-approval-subject>${escape(subject(item))}</p>`:''}<p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p></li>`
 export const waits=(count:number)=>count===1?'1 request waits for your answer':`${count} requests wait for your answer`
 
-/** /agents for an owner whose session does not decide: `held` needs the way in, `open` he can answer here. */
-export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],open:Approval[],grants:Grants,paused:boolean){
+/** /agents for an owner whose session does not decide: what waits, and the way in to answer it. */
+export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],grants:Grants,paused:boolean){
  // Pausing only takes away, so it needs no proof. Letting agents go on does.
  const pause=`<p data-agents-state>${paused?'Agents are paused.':'Agents are on.'}</p>${paused?'':'<form method="post" action="/agents/api/pause" data-json-action><input type="hidden" name="paused" value="true"><button type="submit" class="secondary" data-agents-pause>Pause agents</button></form>'}`
- const waiting=`<section aria-labelledby="approvals-title"><h2 id="approvals-title" data-waiting="${held.length}">${held.length?waits(held.length):open.length?'Everything else':'Nothing waits for your answer'}</h2>
+ const waiting=`<section aria-labelledby="approvals-title"><h2 id="approvals-title" data-waiting="${held.length}">${held.length?waits(held.length):'Nothing waits for your answer'}</h2>
   ${wayIn(way,held.length?'answer':'change standing approvals or agent settings')}</section>
   ${held.length?`<section aria-labelledby="approvals-title"><ul class="stack">${held.map(item=>row(rt,item)).join('')}</ul></section>`:''}`
- const here=open.length?`<section aria-labelledby="open-title"><h2 id="open-title">Waiting for approval</h2><ul class="stack">${open.map(item=>row(rt,item)).join('')}</ul></section>`:''
  const inventory=grants.length?`<section aria-labelledby="grants-title"><h2 id="grants-title">Agent grants</h2><ul class="stack">${grantRows(grants)}</ul></section>`:''
  const own='<section aria-labelledby="own-agent-title"><h2 id="own-agent-title">Your own agent</h2><p>See the keys you made for agents you run, and stop them.</p><a href="/agents/keys" data-own-keys-link>Your own agent</a></section>'
- return shell('Agents',`<h1>Agents</h1>${pause}${held.length?waiting+here:here+waiting}${own}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
+ return shell('Agents',`<h1>Agents</h1>${pause}${waiting}${own}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
 }
 
 /** One request on its own address, readable and without a yes or no. */

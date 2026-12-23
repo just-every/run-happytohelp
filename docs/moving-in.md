@@ -38,11 +38,15 @@ or told twice, whichever service you come from. It is the same whether you or
 your agent makes the move.
 
 1. Import the history first. Mark people who asked never to be written to after
-   that: a mark creates the customer, and an import refuses a customer who is
-   already here under the same address, with their history. A Business agent
-   brings these wishes with `happytohelp.opt_outs.bring`.
+   that: a mark creates the customer, and an import refuses the history of a
+   customer who is already here while nothing proves that the address is theirs.
+   A Business agent brings these wishes with `happytohelp.opt_outs.bring`.
 2. Add HappyToHelp to your mail forwarding beside the old service. Send a test to
-   your public address and check that it arrives here.
+   your public address and check that it arrives here. From now on a mail reaches
+   both services. When a later file of your agent brings the same message for the
+   same conversation, it is left out as `mail_already_here`. A new conversation that
+   such a mail began in both services stands here twice: the review names the first
+   one as `same_mail_here:<conversation ID>`. Merge the two before you answer.
 3. Keep one automatic receipt. Hold the automatic notices here until the old
    service's receipt is off. Then restore them, and test with one new mail. Test
    again a few days later.
@@ -57,39 +61,56 @@ You can go back. The old service keeps what it held, but it lacks everything
 written here since the move, and HappyToHelp writes nothing into it. You or your
 agent carries that over.
 
-1. Agree an hour at which the team stops answering here.
-2. In the old service, set the people who must never be written to. A Business
-   agent lists them with `happytohelp.opt_outs.changes`. Keep its automatic mails
-   off for now: the receipt, the notices about a new or solved ticket, and
-   reminder and closing rules. A ticket created through a service's API can mail
-   the customer.
-3. Put the old service's chat back on your website.
-4. Carry over what exists only here. **Reports → Export workspace conversations
-   (JSON)** holds every conversation with its private notes and the names of its
-   files; save the files from the conversation page. A Business agent reads the
-   same with `happytohelp.conversations.list` and `happytohelp.conversations.read`,
-   `happytohelp.notes.read` and `happytohelp.held_mail.list`. With
-   `updated_since` the list names only the tickets where something happened since
-   the day you moved, or since the last time you copied. Write each
-   conversation into its old ticket as a private note, or into a new ticket for a
-   new customer. If the old service refuses old dates, put the real date in the
-   text. Keep a list of what you copied. When an answer from the old service is
-   lost, read the old ticket before you send the same thing again.
-5. Hold the automatic notices here. A Business agent uses
-   `happytohelp.notices.hold`. Then point the support address and the website form
-   back to the old service, and take HappyToHelp out of your mail forwarding.
-6. Test with your own mail until it arrives in the old service. Then turn on its
-   receipt, and read here once more for anything that came in meanwhile.
-7. Keep this installation running for some weeks and look every day, in the list
-   and in held mail. A customer's answer to a mail sent from here goes to that
-   mail's own reply address and arrives here without your forwarding.
-8. Carry over by hand what you promised customers, and articles and saved replies
-   that you changed here.
+These steps are the same for every service. For Zendesk,
+[Go back to Zendesk](#go-back-to-zendesk) says what to do in each of them.
 
-If you move here again later, conversations that are new to HappyToHelp come in.
-An import refuses a customer who first wrote to this workspace, together with that
-customer's tickets; carry those over as private notes. For a conversation imported
-before and changed since, read the part about your service below.
+1. **Prepare the old service.** Set the people there who must never be written to. A
+   Business agent lists them with `happytohelp.opt_outs.changes`. Switch off its
+   automatic mails, and note which: the receipt, the notices about a new or solved
+   ticket, and reminder and closing rules. A ticket created through a service's API can
+   mail the customer.
+2. **Stop answering here** at an hour the team has agreed.
+3. **See that no answer waits any more, or know which.** Cancel replies that are
+   scheduled for later, and withdraw those that wait for the owner's yes. An answer that
+   the mail service refused for now is tried again for up to 23 hours, and there is no
+   way to stop it by hand. The Business agent's export counts such answers as
+   `waiting_mail`, says until when they are tried, and marks each with `mail`. If you can,
+   wait until none is left. Otherwise keep the list, and do not write the same to those
+   customers from the old service before you have seen here whether the answer left.
+   Release or drop held mail too: what is held is in no conversation yet.
+4. **Carry over what exists only here.** **Reports → Export workspace conversations
+   (JSON)** holds every conversation with its private notes and the names of its
+   files; save the files from the conversation page. A Business agent takes everything,
+   files included, with `happytohelp.conversations.export` or the script under
+   [Take conversations out](AGENT-DOOR.md#take-conversations-out). Write what was said
+   here on an old ticket into that ticket as private notes, and a conversation that began
+   here into a new ticket, with its `mark` in the external ID. Write an answer that has
+   not left as a private note that says so. If the old service refuses old dates, put the
+   real date in the text. Keep a list of what you copied. When an answer from the old
+   service is lost, read the old ticket before you send the same thing again.
+5. **Point everything back:** the support address, the website form and the website's
+   chat. Take HappyToHelp out of your mail forwarding, and note the time. Test with your
+   own mail until it arrives in the old service.
+6. **Change over the automatic mails.** Hold the notices here and set AI replies to off.
+   A Business agent uses [the notice holds](AGENT-DOOR.md#control-automatic-customer-notices).
+   Note what was set before. Carry over once more what came in while you copied. Then
+   switch the old service's own mails on again. From now on nobody answers here.
+7. **Look here every working day for some weeks,** in the list and in held mail. A
+   customer's answer to a mail sent from here goes to that mail's own reply address and
+   arrives here without your forwarding. In a trial of one week, 6 of 15 customer mails did.
+   An agent asks in one call, with the time noted in step 5:
+   `{"since":"2026-04-02T09:00:00Z","customer_wrote":true}` for
+   `happytohelp.conversations.export`. Empty `conversations` and no `held_mail` mean that
+   nobody wrote here.
+8. **Carry over by hand** what you promised customers, and tags, articles and saved
+   replies that you changed here. Cancel HappyToHelp only when nobody has written here for
+   two weeks. The owner does that, and keeps what was exported.
+
+If you move here again later, new conversations come in, and so does what was added to
+those imported before. Copies of conversations that began here are recognised when they
+come from Zendesk: see [Move here again after going back](#move-here-again-after-going-back),
+which also says when a customer who first wrote here is refused. From another service
+leave such copies out of the file, because each would come in as a second conversation.
 
 ## Files and limits
 
@@ -456,7 +477,8 @@ pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
 - `tickets` in a later review says what is new on each ticket: how many `replies` and
   `notes`, and its `status`. `differs` names the fields that are otherwise in Zendesk.
   They stay as they are here. `refusedComments` names an old comment whose words changed
-  there. Only that comment is left out.
+  there. It stays as it is here, and everything new on the ticket comes in. The review of
+  an Intercom or Freshdesk file says the same, for a conversation's first message too.
 - `gone` in a later review counts records from earlier files that this file does not
   repeat. They stay. Nothing is deleted.
 - A file the reader cannot read is refused with `problem`, `file`, `line` and
@@ -639,9 +661,11 @@ Limits and pace:
 
 A company can change its mind as long as its Zendesk account is open. Its agent, here called the
 manager, does the work. Only the owner can say yes to it, change the mail host, pay refunds,
-check the Zendesk plan and cancel an account.
+check the Zendesk plan and cancel an account. The steps are those of
+[Move back to your old service](#move-back-to-your-old-service), in that order. Two scripts do the
+copying. This is what each step needs with Zendesk.
 
-**1. Say what it means, and ask the owner once.**
+**Before step 1: say what it means, and ask the owner once.**
 
 - Every conversation held here goes over, with private notes, files and true dates. Those that
   began here get new ticket numbers in Zendesk.
@@ -649,15 +673,23 @@ check the Zendesk plan and cancel an account.
   notes. Zendesk dates such a note on the day of the copy, so the true date and the author stand
   in its first line. A ticket Zendesk has closed takes no more, so it goes on in a new one.
 - No customer gets a mail about the copy.
+- An answer that has not left when it is copied goes over as a private note that says so and until
+  when it is tried, never as words the customer has read.
 - Tags and priority go over with new tickets. Changes to them on tickets Zendesk already has,
-  help articles, saved replies and settings do not. Carry those over by hand.
-- For some weeks, late answers from customers still arrive here. Somebody looks every working day.
+  help articles, saved replies and settings do not.
+- For some weeks, late answers from customers still arrive here, and somebody looks for them.
 
 The owner also gives an administrator's API token for Zendesk in a private file, and checks that
 the Zendesk plan still has a seat for everybody who will answer there. The manager needs the scopes
 named under [Take conversations out](AGENT-DOOR.md#take-conversations-out).
 
-**2. Copy the conversations.** The first command saves them here on disk, the second shows what
+**Step 1, Zendesk's mails to customers.** You need not guess which rules to switch off: the second
+command below names them under `switch_off_first`. Switch them off, and note which.
+
+**Step 3, answers that wait.** `export.json` in the folder of the first command has `waiting_mail` and
+`held_mail`. When nothing waits, neither is in it.
+
+**Step 4, the copy.** The first command saves the conversations here on disk, the second shows what
 would happen in Zendesk and changes nothing, and the third copies them.
 
 ```sh
@@ -668,44 +700,34 @@ node scripts/return-to-zendesk.mjs --send FOLDER
 
 Set `H2H_AGENT_ORIGIN` and `H2H_AGENT_TOKEN_FILE` as for the move, `ZENDESK_ORIGIN` to
 `https://YOUR-ACCOUNT.zendesk.com` and `ZENDESK_TOKEN_FILE` to a private file that contains
-`email/token:API_TOKEN`. The script uses Zendesk's ticket import, which mails nobody. A
-trigger or automation that is on in Zendesk could still mail a customer about a new ticket. The
-second command lists such rules under `switch_off_first`. Switch them off, note which ones, and go
-on. While one is on, the third command makes no new ticket and solves none.
+`email/token:API_TOKEN`. The script uses Zendesk's ticket import, which mails nobody. While a rule
+is on that could mail a customer about a copy, the third command makes no new ticket and solves none.
 
-Read `failed` and `held_mail` in the answer. Release or drop held mail first, as
-[Find held mail](AGENT-DOOR.md#find-held-mail-and-release-it-into-a-ticket) says. The second and
+Read `failed`, `not_sent_yet` and `held_mail` in the answer.
+[Find held mail](AGENT-DOOR.md#find-held-mail-and-release-it-into-a-ticket) says how to release or
+drop held mail. Then export again. The second and
 third command can run again at any time: each copy names its conversation in `external_id` and each
 note its message, so nothing goes over twice. What is still open, such as a promise with its date or
-a yes of the owner's that was not sent, is in one private note on the ticket. `returned.ndjson` in
+a yes of the owner's that was not sent, is in one private note on the ticket. So is a customer who
+gave no email address: an answer from Zendesk does not reach them. `returned.ndjson` in
 the folder lists the ticket number of each conversation.
 
-**3. The owner points the support address back to Zendesk** at the mail host, as it was before the
-move. Note the time. Then the manager sends one test mail to the address and looks for it in
-Zendesk.
+`not_sent_yet` counts the answers copied without having left. In Zendesk each is a private note whose
+first words say so: **Not sent yet**, **Not sent** or **Perhaps not sent**. When HappyToHelp no longer tries them, run the first and the third command
+once more with a new folder. Each ticket with **Not sent yet** then gets one more note that says whether
+the answer left.
 
-**4. Change over the automatic mails, and answer only in Zendesk.** Hold the receipts, solved
-notices, workflow mails and surveys here, with
-[the notice holds](AGENT-DOOR.md#control-automatic-customer-notices), and set AI replies to off. Note
-what was set before. Then run the commands of step 2 once more with a new folder, for what customers
-wrote here while you copied. From now on nobody answers here.
+**Step 5, the address.** The owner points it back at the mail host, as it was before the move. The
+manager sends the test mail and looks for it in Zendesk.
 
-Last, switch on again in Zendesk the triggers from step 2, and no others. Leave an automation off that
+**Step 6, the automatic mails.** Hold the receipts, solved notices, workflow mails and surveys here.
+Run the three commands once more with a new folder. Last, switch on again in Zendesk the triggers you
+switched off, and no others. Leave an automation off that
 writes some hours after a ticket was solved, such as a request for a rating: it would also write about
 the solved copies. It can go on again when the copies are closed there. The owner decides about it.
 
-**5. Look here every working day.** The mails customers got from HappyToHelp carry its own reply
-address. The mail host never sees it, so moving the support address back does not change where those
-answers go. In a trial of one week, 6 of 15 customer mails came here. Ask in one call what has come
-in since the time noted in step 3:
-
-```json
-{"since":"2026-04-02T09:00:00Z","customer_wrote":true}
-```
-
-for `happytohelp.conversations.export`. It answers with whole conversations. Empty `conversations`
-and no `held_mail` mean that nobody wrote here. Otherwise carry them over the same way, each time with
-a new folder, and answer the customer in Zendesk:
+**Step 7, late answers.** When somebody has written here, copy it with a new folder each time, and
+answer the customer in Zendesk:
 
 ```sh
 node scripts/export-conversations.mjs --since 2026-04-02T09:00:00Z --customer-wrote FOLDER
@@ -720,15 +742,9 @@ Zendesk's rules can stay on for this. A late answer that needs a new ticket ther
 is closed or the customer is new, comes back under `failed` with the rule that stands in the way:
 switch that rule off, run the command again, and switch it on again.
 
-**6. Cancel HappyToHelp** only when nobody has written here for two weeks. The owner does that, and
-keeps the folders from step 2.
-
 `scripts/return-to-zendesk.mjs` is written from Zendesk's public API documentation and tested against
 an invented Zendesk, `tests/move-in/zendesk-writes.mjs`. It checks each new ticket at once and stops at
 the first one whose dates or privacy Zendesk did not keep.
-
-For another service than Zendesk, step 2 is the first command and that service's own import. Put
-`mark` into the copy's external ID, and send nothing to customers.
 
 ### Move here again after going back
 
@@ -737,7 +753,7 @@ Each copy names its conversation in the ticket's `external_id`, as
 `happytohelp:<conversation ID>`. When the company moves here again, use the same steps as
 the first time. For step 5, `--previous` is the last export that was imported here.
 
-The holds from step 4 of the way back are still on here. When the owner has pointed the address back
+The holds from step 6 of the way back are still on here. When the owner has pointed the address back
 here and the last file is in, restore the notices you held. That sends nothing about the time in
 between. Set AI replies as the owner wants them. Before that, turn off Zendesk's own mails to customers,
 as step 5 of the first move says.
@@ -749,8 +765,8 @@ as step 5 of the first move says.
   as private notes, with its true time and author. A comment counts as a copy when a message
   here has the same time, to the second, and the same visibility, or when it is a private
   note whose first line names the message here as `[happytohelp:message/<message ID>]`. Such a
-  note on a ticket that came from Zendesk is listed as `own_message`. The notes that carry files or
-  say what was still open are copies too. The words are never compared, so a
+  note on a ticket that came from Zendesk is listed as `own_message`. The notes that carry files,
+  say what was still open or whether an answer left are copies too. The words are never compared, so a
   customer who writes "Thanks" twice has written twice.
 - The status follows Zendesk when it changed there after the last change or message here. It
   is not taken as solved while the copy lacks what the customer wrote here last.

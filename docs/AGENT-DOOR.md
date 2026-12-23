@@ -1250,7 +1250,7 @@ in which somebody wrote, left a note or changed the status here since then. Leav
 take everything from the beginning. Tickets that were imported and not touched here since
 are not in it. `customer_wrote` narrows it to conversations in which a customer wrote here
 since then. A company that went back asks that every working day, because
-[late answers still arrive here](moving-in.md#go-back-to-zendesk). Pass `next_cursor` as `cursor` until it is null. Each conversation has:
+[late answers still arrive here](moving-in.md#move-back-to-your-old-service). Pass `next_cursor` as `cursor` until it is null. Each conversation has:
 
 | Field | Meaning |
 | --- | --- |

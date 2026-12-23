@@ -48,6 +48,7 @@ export async function firstDaysJourney(t){
  assert.equal(start.mail_arrival.arriving,false)
  assert.ok(start.mail_arrival.next_step&&start.mail_arrival.who)
  assert.equal(start.replies.state,'first_reply_asks')
+ assert.match(start.replies.how_to_allow_replies,/settings\/policy.*class external.*conversations you start.*ask_owner, always waits/)
  // Settings that look ready do not prove that the public address was ever pointed here.
  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbound).run()
@@ -75,6 +76,8 @@ export async function firstDaysJourney(t){
  assert.match(held.words.covers,/later replies/)
  assert.match(held.words.after_approval,/Nothing more is needed/)
  assert.ok(held.text.includes(held.words.covers))
+ assert.equal(held.words.how_to_allow_replies,start.replies.how_to_allow_replies)
+ assert.ok(held.text.includes(held.words.how_to_allow_replies))
  assert.equal(await decide(held.approval),'executed')
  await settle()
  const again=await answer(ann,words)

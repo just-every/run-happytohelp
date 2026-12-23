@@ -67,6 +67,7 @@ export async function askOwnerJourney(t){
  assert.ok(opened.approval,JSON.stringify(opened))
  assert.match(opened.words.covers,/one reply/)
  assert.match(opened.words.does_not_cover,/no other reply/)
+ assert.equal(opened.words.how_to_allow_replies,undefined,'no rule lets a marked reply go')
  const shown=await view(opened.approval)
  assert.deepEqual([shown.yes,shown.standing],['once',undefined])
  const page=(await person('/agents/approvals/'+opened.approval)).data

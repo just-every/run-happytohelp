@@ -25,7 +25,8 @@ const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}
  [FOLLOW]:{covers:'This yes runs this pull and also covers every later pull from this Zendesk, until the owner takes it back.',
   does_not_cover:'Replies to customers have a yes of their own. Uploading and applying your own files follows the company\'s policy.'},
 }
-const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): change ${rules.length?'the rule '+rules.join(', '):'the rule that asks'} so that messages to known customers run without asking.`
+/** `rules`: the policy's own rules that ask. None ask where only the first reply waits. */
+const allowReplies=(rules:string[],url:string)=>`The owner can allow ordinary replies from now on in Business policy (${url}): ${rules.length?'change the rule '+rules.join(', '):'add a rule for the class external'} so that messages to known customers run without asking. No rule can name replies alone: this can also free conversations you start, help articles and workflow notices. A reply about money, or marked with ask_owner, always waits.`
 
 /** What to pass on so that the owner's Business shows a marked reply on his Today, or null when he alone cannot answer it. */
 export async function todayRequest(env:Env,options:AgentDoorOptions,approvalId:string){
@@ -48,11 +49,13 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  if(why&&saved.tool!==REPLY_TOOL)return {covers:holdSentence(saved.tool,why)+' This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner:tellOwner(saved.result.approval!.url,today),after_approval:after}
  if(asksOwner(saved.tool,saved.args))return {covers:why?holdSentence(saved.tool,why)+' This yes sends this one reply.':'This yes sends this one reply, which you marked with ask_owner.',
   does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner:tellOwner(saved.result.approval!.url,today),after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the money, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
- if(first)return {...first,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.')}
+ const {rt}=runtime(env,origin),howTo=async(rules:string[])=>({how_to_allow_replies:allowReplies(rules,setupUrl(rt,await policyState(rt)))})
+ // A reviewed /2 policy is followed only as it was reviewed, so no rule can be added to it.
+ if(first)return {...first,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.'),
+  ...(kind===REPLY&&!saved.evidence.effect?await howTo([]):{})}
  const decision=saved.result.decision,rules=[...new Set((decision?.classes??[]).flatMap(item=>item.do==='approval'&&item.rule?[item.rule]:[]))]
- const {rt}=runtime(env,origin)
  return {covers:'This yes covers this one call only.',does_not_cover:'The next one asks again, because the company\'s own policy asks for a yes each time.',after_approval:after,
-  ...(saved.tool===REPLY_TOOL?{how_to_allow_replies:allowReplies(rules,setupUrl(rt,await policyState(rt)))}:{})}
+  ...(saved.tool===REPLY_TOOL?await howTo(rules):{})}
 }
 
 export function runtime(env:Env,origin:string){
@@ -76,7 +79,7 @@ export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'age
  const yes=stands&&await activeStanding(rt,REPLY,state.business!,trust.installationId)
  if(stands)return yes
   ?{state:decision.result==='review'?'allowed_with_review':'allowed',explanation:'The owner has said yes to replies: happytohelp.conversations.reply sends without asking, '+(yes.until?`up to and including ${yes.until} (UTC). The next reply after that day asks the owner again. He can take the yes back before.`:'until the owner takes the yes back.')+(decision.result==='review'?' A person looks at them afterwards.':''),...(yes.until?{until:yes.until}:{}),does_not_cover:others}
-  :{state:'first_reply_asks',explanation:'Only your first reply waits for the owner. '+standingWords[REPLY].covers+' You do not need a yes for each reply.',does_not_cover:others}
+  :{state:'first_reply_asks',explanation:'Only your first reply waits for the owner. '+standingWords[REPLY].covers+' You do not need a yes for each reply.',does_not_cover:others,...(effects?{}:{how_to_allow_replies:allowReplies([],url)})}
  switch(decision.result){
   case 'autonomous':return {state:'allowed',explanation:'The company\'s policy lets replies to customers go out without asking, within any limit it sets.',does_not_cover:markToAsk+' Past a limit, the policy\'s next rule decides.'}
   case 'review':return {state:'allowed_with_review',explanation:'Replies to customers go out at once, and a person looks at them afterwards.',does_not_cover:markToAsk+' Past a limit, the policy\'s next rule decides.'}

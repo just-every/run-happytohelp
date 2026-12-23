@@ -190,6 +190,29 @@ for a review. After the yes, that limit still counts and each later send still g
 that review. An approval rule, a block, Stop, a reply marked `ask_owner` and a message about
 money decide as before.
 
+**Plain replies without a tap for each.** The owner's one yes to the first reply already
+does this, for replies only. A rule in Business policy does it without even that yes:
+
+```json
+{"id":"customer-sends","class":"external","do":"autonomous"}
+```
+
+A rule names a class of work, never one tool, so no rule can name
+`happytohelp.conversations.reply` alone. This one also lets conversations the agent
+starts, help articles and workflow notices go out without asking, and it goes before
+any rule for `*`. To keep asking for articles, let `external` ask and free known
+customers only:
+
+```json
+{"id":"customer-sends","class":"external","do":"approval","approver":["role:owner"],"wait":"P1D"}
+{"id":"known-customers","class":"external","do":"autonomous","counterparty":"known"}
+```
+
+A reply marked `ask_owner` waits for the owner under each of these. The agent reads the
+same in `how_to_allow_replies`: in the answer to a reply that waits, and under `replies`
+in `happytohelp.integrations.read`. A reviewed `/2` policy is followed only as it was
+reviewed, so no such rule can be added to it.
+
 For the agent, the first `happytohelp.conversations.reply` returns a pending result
 with an approval link, and the customer has received nothing. Protocol versions
 before `2026-07-28` report the hold as `isError: true` with `approval_required`;

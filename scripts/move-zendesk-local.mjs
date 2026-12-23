@@ -13,13 +13,15 @@ const usage=`Usage:
   pnpm run move-in --vendor helpscout status PLAN_ID
   pnpm run move-in --vendor helpscout undo PLAN_ID
 
+Vendors: zendesk, helpscout, intercom, freshdesk.
+
 Set H2H_AGENT_ORIGIN to the HappyToHelp installation and H2H_AGENT_TOKEN_FILE to a private file containing its Business agent access token.`
 
 async function main(){
  const {values,positionals}=parseArgs({allowPositionals:true,options:{vendor:{type:'string'},help:{type:'boolean',short:'h'}}})
  if(values.help){console.log(usage);return}
  const [action,argument,fingerprint]=positionals
- if(!['zendesk','helpscout'].includes(values.vendor)||!['review','apply','status','undo'].includes(action)||!argument||positionals.length!==(action==='apply'?3:2))throw new Error(usage)
+ if(!['zendesk','helpscout','intercom','freshdesk'].includes(values.vendor)||!['review','apply','status','undo'].includes(action)||!argument||positionals.length!==(action==='apply'?3:2))throw new Error(usage)
  if(action==='apply'&&!/^[a-f0-9]{64}$/.test(fingerprint))throw new Error('Apply needs the exact review fingerprint.')
  const origin=new URL(process.env.H2H_AGENT_ORIGIN??'')
  if(origin.href!==origin.origin+'/'||origin.username||origin.password||!(origin.protocol==='https:'||origin.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(origin.hostname)))throw new Error('Use the installation origin, with HTTPS unless it is on loopback.')

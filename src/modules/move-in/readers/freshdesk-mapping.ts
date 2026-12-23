@@ -36,9 +36,11 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
    else if(kind==='contact'){
     if(p.deleted===true)throw new Error('deleted_contact_not_imported')
     const address=email(p.email);if(!address)throw new Error('contact_email_missing_or_invalid')
-    tables.contacts=[{id:target,project_id:projectId,name:text(p.name,'contact_name_required',500),email:address,external_id:`import:freshdesk:${record.sourceId}`,created_at:time(p.created_at,'iso'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(freshdeskTags(record))]})}]
+    const [phone,secondPhone]=[p.phone,p.mobile].filter(v=>typeof v==='string'&&v.trim()&&v.length<=320)
+    tables.contacts=[{id:target,project_id:projectId,name:text(p.name,'contact_name_required',500),email:address,external_id:`import:freshdesk:${record.sourceId}`,created_at:time(p.created_at,'iso'),is_verified:0,metadata_json:JSON.stringify({imported_tags:[...new Set(freshdeskTags(record))],...(phone?{phone}:{})})}]
     tables.context_subjects=[{project_id:projectId,subject_id:target,consent:0,revision:0,help_types:'[]',bot_enabled:0}]
     if(array(p.other_emails).length)omissions.push('additional_emails_retained_in_original_only')
+    if(secondPhone)omissions.push('second_phone_retained_in_original_only')
     if(p.unique_external_id!=null)omissions.push('external_identity_retained_in_original_only')
    }else if(kind==='ticket'){
     kind='conversation';target=id(kind,record.sourceId)

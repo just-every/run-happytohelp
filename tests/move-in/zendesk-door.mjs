@@ -222,7 +222,7 @@ export async function businessAgentMove(h,privateKey,projectId,appOrigin=origin)
  assert.equal(undone.job.state,'undone');assert.equal(await contacts(),0)
  // The same agent brings in a Freshdesk file: its ticket, both people and what they wrote.
  // It waits in a status the company named itself, and its answer is by an agent who left: Freshdesk keeps them as a contact.
- const waiting=freshdeskTicket(5001,6),left={contact:{...freshdeskContact.contact,id:901,name:'Departed Teammate',email:'departed@example.test',other_emails:[]}}
+ const waiting=freshdeskTicket(5001,6),left={contact:{...freshdeskContact.contact,id:901,name:'Departed Teammate',email:'departed@example.test',other_emails:[],phone:null,mobile:'+31 20 555 0177'}}
  waiting.ticket.conversations.find(part=>!part.private&&!part.incoming).user_id=901
  const desk={vendor:'freshdesk'},deskBytes=Buffer.from([freshdeskContact,left,freshdeskAgent,waiting].map(row=>JSON.stringify(row)).join('\n')),deskHash=sha(deskBytes)
  const {uploadId}=await rpc('upload',{...desk,...upload,name:'freshdesk-move-in-1.ndjson',bundleSha256:deskHash,totalBytes:deskBytes.length,chunkSha256:deskHash,base64:deskBytes.toString('base64')})
@@ -230,6 +230,7 @@ export async function businessAgentMove(h,privateKey,projectId,appOrigin=origin)
  let moved;do moved=await rpc('apply',{...desk,planId:deskPlan.planId,reviewedFingerprint:deskPlan.fingerprint});while(moved.job.state!=='completed')
  const wrote=async()=>(await h.db.prepare("SELECT m.actor_role role,m.content body FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.project_id=? AND c.subject='Refund question' ORDER BY m.created_at,m.id").bind(projectId).all()).results
  const lines=await wrote();assert.ok(lines.some(line=>line.role==='contact'&&line.body==='Where is my refund?'));assert.equal(lines.find(line=>line.body==='Refund sent.').role,'operator')
+ assert.equal((await h.db.prepare("SELECT json_extract(metadata_json,'$.phone') phone FROM contacts WHERE project_id=? AND email='departed@example.test'").bind(projectId).first()).phone,'+31 20 555 0177')
  // A later file brings a new ticket of the same customer, whose card changed in Freshdesk since the first.
  const later=freshdeskTicket(5002,2),edited={contact:{...freshdeskContact.contact,mobile:'+31 20 555 0199',updated_at:'2024-01-05T09:00:00Z'}};later.ticket.subject='Second question'
  const laterBytes=Buffer.from([edited,freshdeskAgent,later].map(row=>JSON.stringify(row)).join('\n')),laterHash=sha(laterBytes)

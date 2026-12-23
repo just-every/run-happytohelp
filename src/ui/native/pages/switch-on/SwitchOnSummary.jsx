@@ -41,10 +41,10 @@ const Counts = ({rows, onShow}) => <dl className="switch-on-verdicts">
 
 /** The two services as a whole: where a message goes, which mail leaves by itself, and the answer. */
 function Served({totals, onShow}) {
-    const {better_old: older, better_new: newer, better_same: same, not_judged: open} = totals;
-    if (!(older + newer + same)) return null;
+    const {better_old: older, better_new: newer, better_same: same, nobody_can_tell: unsure, not_judged: open} = totals;
+    if (!(older + newer + same + unsure)) return null;
     return <section className="switch-on-panel switch-on-compared"><h2>Who served the customer better</h2>
-        <Counts onShow={onShow} rows={[['better_old', 'What you had', older, 'wrong'], ['better_new', 'HappyToHelp', newer], ['better_same', 'Both as well', same]]}/>
+        <Counts onShow={onShow} rows={[['better_old', 'What you had', older, 'wrong'], ['nobody_can_tell', 'Nobody can tell', unsure],['better_new', 'HappyToHelp', newer], ['better_same', 'Both as well', same]]}/>
         <p className="switch-on-note">Your manager judged this over the whole service, not the words alone: where each message goes, which mail leaves by itself, and the answer.{open > 0 && <> It hasn’t judged {plural(open, 'message')} yet. <button type="button" className="switch-on-link" onClick={() => onShow('not_judged')}>See {open === 1 ? 'it' : 'them'}</button></>}</p>
     </section>;
 }

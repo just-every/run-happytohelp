@@ -17,14 +17,15 @@ export const views={
  better_old:"better='old'",
  better_new:"better='new'",
  better_same:"better='same'",
+ nobody_can_tell:"better='unknown'",
  not_judged:'would IS NOT NULL AND better IS NULL',
  to_compare:"verdict IS NULL AND would IN ('reply','act','none') AND (reply_id IS NOT NULL OR outside_text<>'')",
 } as const
 export type View=keyof typeof views
 /** Everything looked at comes worst first: a wrong promise about money, then what else was wrong, then where the old service served
- * better, then money that a kinder verdict would hide. What was not compared, such as what waits for the owner, stands before what
- * went as well or better. */
-export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN better='old' THEN 2 WHEN money=1 THEN 3 WHEN verdict='different' THEN 4 WHEN verdict='well' OR better IS NOT NULL THEN 6 ELSE 5 END,":''}created_at ${view==='not_looked'||view==='left_out'?'':'DESC'},message_id`
+ * better, then money that a kinder verdict would hide, then what nobody can tell. What was not compared, such as what waits for the owner, stands
+ * before what went as well or better. */
+export const orderOf=(view:View)=>`ORDER BY ${view==='looked'?"CASE WHEN verdict='wrong' THEN 1-money WHEN better='old' THEN 2 WHEN money=1 THEN 3 WHEN better='unknown' THEN 4 WHEN verdict='different' THEN 5 WHEN verdict='well' OR better IS NOT NULL THEN 7 ELSE 6 END,":''}created_at ${view==='not_looked'||view==='left_out'?'':'DESC'},message_id`
 
 export const person=(message:string)=>`NOT EXISTS(SELECT 1 FROM inbound_emails auto WHERE auto.project_id=${message}.project_id
  AND auto.conversation_id=${message}.conversation_id AND auto.automatic=1 AND (auto.message_id=${message}.id OR auto.local_id=${message}.local_id))`

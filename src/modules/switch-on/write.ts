@@ -4,7 +4,7 @@ import {readableTurnSql} from './turns-sql'
 
 export interface Proposal {/** left_out: the writer is not a customer today, which action explains. */would:'reply'|'act'|'hold'|'none'|'left_out';reply?:string;action?:string;needs?:string}
 export interface Outside {state:'answered'|'not_answered';text?:string;at?:number|null}
-export interface Verdict {/** The two answers. */verdict:'well'|'different'|'wrong'|null;/** The two services as a whole. */better:'old'|'new'|'same'|null;why:string;money:boolean;/** The recording it is about. */of:number}
+export interface Verdict {/** The two answers. */verdict:'well'|'different'|'wrong'|null;/** The two services as a whole. unknown: nobody can tell. */better:'old'|'new'|'same'|'unknown'|null;why:string;money:boolean;/** The recording it is about. */of:number}
 interface Turn {projectId:string;userId:string;messageId:string;conversationId?:string}
 const allowed:SqlGuard={sql:'SELECT 1',params:[]}
 // The message, the member's ticket access and the caller's own authority are checked by the write itself.

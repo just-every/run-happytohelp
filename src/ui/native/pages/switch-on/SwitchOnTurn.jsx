@@ -6,7 +6,7 @@ import DraftSources from './DraftSources';
 
 const would = {reply: 'Replied', act: 'Done this without replying', hold: 'Waited for you', none: 'Left it alone'};
 const verdicts = {wrong: 'Wrong', different: 'Different', well: 'As good'};
-const served = {old: 'What you had served this customer better.', new: 'HappyToHelp would have served this customer better.', same: 'Both serve this customer as well.'};
+const served = {old: 'What you had served this customer better.', new: 'HappyToHelp would have served this customer better.', same: 'Both serve this customer as well as each other.', unknown: 'Nobody can tell who served this customer better.'};
 const authors = {assistant: 'The AI assistant', sponsored: 'Your manager', staff: 'Your team', imported_staff: 'Your team, in your old service'};
 const when = at => at ? new Date(at).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}) : '';
 

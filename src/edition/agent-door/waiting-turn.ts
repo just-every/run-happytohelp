@@ -26,6 +26,11 @@ const openHere="c.status_category IN ('new','open') AND c.resolved_at IS NULL"
  * project twice. */
 export const waitingCandidatesSql=`SELECT id FROM conversations INDEXED BY ticket_status_queue WHERE project_id=? AND status_category IN ('new','open') AND resolved_at IS NULL
  UNION ALL ${finishedHereOpenThereIdsSql}`
+// An answer the other desk gave before the customer wrote here can arrive after what they wrote: it takes the
+// newest revision and is not the latest turn.
+const overtakenSql=`(m.actor_role<>'contact' AND EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id)
+ AND EXISTS(SELECT 1 FROM messages asked WHERE asked.conversation_id=m.conversation_id AND asked.project_id=m.project_id
+  AND asked.actor_role='contact' AND asked.revision<m.revision AND asked.created_at>m.created_at))`
 // Select the latest public turn BEFORE checking its author. An answer, erased
 // turn or old imported message must never uncover an earlier question. A message
 // brought in counts only while the other desk is followed and still waits itself:
@@ -42,7 +47,7 @@ export const waitingTurnSql=(since:string)=>`CASE WHEN (${openHere} OR ${openInO
    AND head.conversation_id=c.id AND head.revision=c.revision)
   THEN m.id END FROM messages m
  WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system'
- AND ${humanTurn}
+ AND ${humanTurn} AND NOT ${overtakenSql}
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
 
 // All unfinished work brought in from another product, the years before the workspace
@@ -55,7 +60,7 @@ export const movedInTurnSql=`CASE WHEN c.status_category NOT IN ('solved','close
    'source',(SELECT vendor FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id),
    'source_ticket_id',(SELECT source_id FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id)) END
  FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system'
- AND ${humanTurn}
+ AND ${humanTurn} AND NOT ${overtakenSql}
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`
 
 // Only page rows need historical clocks. Preserve every revision when

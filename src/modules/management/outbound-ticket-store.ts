@@ -17,7 +17,7 @@ import {emailAddress} from '../integrations/inbound-routing'
 import {noticeCommand,type OutboundTicketInput} from './outbound-ticket-input'
 const writableContact=`${realContactSql('ct')} AND COALESCE(json_extract(ct.metadata_json,'$.is_erasing'),0)!=1 AND COALESCE(json_extract(ct.metadata_json,'$.is_erased'),0)!=1 AND COALESCE(json_extract(ct.metadata_json,'$.is_deleted'),0)!=1 AND COALESCE(json_extract(ct.metadata_json,'$.is_blocked'),0)!=1`
 /** The contact a first message to an address nobody here has yet makes. Always the same one. */
-export const newRequesterId=async(projectId:string,email:string|null)=>`outbound-${await hashToken(JSON.stringify([projectId,email]))}`
+export const newRequesterId=async(projectId:string,email:string)=>`outbound-${await hashToken(JSON.stringify([projectId,email]))}`
 /** Reserve one durable ticket per operator command. A lost response resumes the
  * same first-message admission; changed command content is always a conflict. */
 export async function reserveOutboundTicket(env:Env,actor:Actor,caller:TicketAuthority,input:OutboundTicketInput,channel:Awaited<ReturnType<typeof outboundChannel>>=null){
@@ -37,7 +37,7 @@ export async function reserveOutboundTicket(env:Env,actor:Actor,caller:TicketAut
  if(!channel&&selected&&input.requesterEmail&&selected.email?.toLowerCase()!==input.requesterEmail)throw new HTTPException(409,{message:'Requester email does not match the selected contact'})
  const toAddress=emailAddress(selected?.email??input.requesterEmail)
  if(input.kind==='email'&&!toAddress)throw new HTTPException(400,{message:'Requester needs an email address'})
- const contactId=selected?.id??await newRequesterId(actor.projectId,input.requesterEmail),statements:D1PreparedStatement[]=[]
+ const contactId=selected?.id??(input.requesterEmail?await newRequesterId(actor.projectId,input.requesterEmail):`outbound-${await hashToken(JSON.stringify([actor.projectId,actor.id,input.localId]))}`),statements:D1PreparedStatement[]=[]
  if(!selected){const guard=apiContactIdentityGuard(actor.projectId,{email:input.requesterEmail},authority)
   statements.push(env.DB.prepare(`INSERT OR IGNORE INTO contacts(id,project_id,name,email,created_at,is_verified) SELECT ?,?,?,?,?,0 WHERE EXISTS(${guard.sql}) AND NOT EXISTS(SELECT 1 FROM contacts WHERE project_id=? AND lower(email)=?)`).bind(contactId,actor.projectId,input.requesterName||input.requesterEmail,input.requesterEmail,now,...guard.params,actor.projectId,input.requesterEmail))
  }

@@ -80,6 +80,16 @@ export async function outboundConfigurationJourney(){
   assert.equal(storedCall.history.find(h=>h.changes.form).changes.form.formId,form.id)
   assert.equal((await app.first('SELECT count(*) n FROM messages WHERE conversation_id=?',call.conversation.id)).n,0)
   assert.equal((await app.first('SELECT count(*) n FROM conversation_outbox WHERE conversation_id=?',call.conversation.id)).n,0)
+  // Someone who only telephones is logged by name, as their own customer, and is written to by nobody.
+  const phone=(localId,requesterName)=>app.call(base,{...operator,body:{kind:'call',localId,requesterName,subject:'Collection call',content:'Rings from +12025550146.'}})
+  const callers=[await phone('phone-only-a','Synthetic Aldo'),await phone('phone-only-b','Synthetic Berta')]
+  for(const caller of callers)assert.equal(caller.status,201,JSON.stringify(caller.data))
+  assert.notEqual(callers[0].data.conversation.contact_id,callers[1].data.conversation.contact_id)
+  assert.deepEqual(await app.first('SELECT name,email FROM contacts WHERE id=?',callers[0].data.conversation.contact_id),{name:'Synthetic Aldo',email:null})
+  assert.equal((await phone('phone-only-a','Synthetic Aldo')).data.duplicate,true)
+  assert.equal((await phone('phone-only-c','')).status,400,'a call log still says who called')
+  assert.equal((await app.call(base,{...operator,body:{...command,localId:'mail-by-name',requesterEmail:undefined,requesterId:undefined,requesterName:'Synthetic Aldo'}})).status,400,'an email still needs an address')
+  assert.equal(sent.length,1)
   // A previously admitted command has the old exact normalized identity, with no new optional keys.
   const legacy={kind:'call',localId:'previously-admitted',requesterId:contact.id,subject:'Legacy call',content:'Original private note.'},old=await app.ok(base,{...operator,body:legacy})
   const normalized={kind:'call',localId:legacy.localId,requesterId:contact.id,requesterEmail:null,requesterName:'',subject:legacy.subject,content:legacy.content,mailboxId:null,fromAddress:null,cc:[],bcc:[]}

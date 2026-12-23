@@ -18,7 +18,9 @@ export function outboundTicketInput(body:Record<string,unknown>):OutboundTicketI
  const kind=body.kind as OutboundTicketInput['kind'],localId=string(body.localId,'localId',200),requesterId=body.requesterId===undefined?null:string(body.requesterId,'requesterId',200),requesterEmail=body.requesterEmail===undefined?null:emailAddress(body.requesterEmail),requesterName=body.requesterName===undefined?'':string(body.requesterName,'requesterName',200,false)
  if(reservedLocalId(localId))throw new HTTPException(400,{message:'Reserved local id prefix'})
  if(body.requesterEmail!==undefined&&(!requesterEmail||String(body.requesterEmail).trim().toLowerCase()!==requesterEmail))throw new HTTPException(400,{message:'Invalid requester email'})
- if(!['sms','whatsapp'].includes(kind)&&!requesterId&&!requesterEmail)throw new HTTPException(400,{message:'Provide a requester or requester email'})
+ // Someone who only telephones is known by name: a call log writes to nobody.
+ if(kind==='call'&&!requesterId&&!requesterEmail&&!requesterName)throw new HTTPException(400,{message:'Provide the caller’s name or email'})
+ if(kind==='email'&&!requesterId&&!requesterEmail)throw new HTTPException(400,{message:'Provide a requester or requester email'})
  const fromAddress=body.fromAddress===undefined?null:emailAddress(body.fromAddress)
  if(body.fromAddress!==undefined&&(!fromAddress||String(body.fromAddress).trim().toLowerCase()!==fromAddress))throw new HTTPException(400,{message:'Invalid sender address'})
  const internalEmail=kind==='email'&&body.firstComment==='internal'

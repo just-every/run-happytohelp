@@ -1305,6 +1305,11 @@
                       "type": "integer",
                       "description": "Unix milliseconds."
                     },
+                    "send_at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "send_at as an ISO time in UTC. Absent when send_at is null."
+                    },
                     "by": {
                       "type": "string",
                       "enum": [
@@ -1611,6 +1616,11 @@
               "oldest_at": {
                 "type": "integer"
               },
+              "oldest_at_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "oldest_at as an ISO time in UTC. Absent when oldest_at is null."
+              },
               "meaning": {
                 "type": "string"
               }
@@ -1649,6 +1659,11 @@
                     "null"
                   ],
                   "description": "Unix milliseconds."
+                },
+                "last_read_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "last_read_at as an ISO time in UTC. Absent when last_read_at is null."
                 },
                 "left_out": {
                   "type": "integer"
@@ -2059,6 +2074,11 @@
                   "saved_at": {
                     "type": "integer",
                     "description": "Unix milliseconds."
+                  },
+                  "saved_at_iso": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "saved_at as an ISO time in UTC. Absent when saved_at is null."
                   },
                   "next": {
                     "type": "string"

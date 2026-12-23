@@ -11,7 +11,7 @@ Messaging surveys follow the consent, reply-window and registration rules below.
 
 ## Set up surveys
 
-Open **Project settings → Surveys**. Turn
+Open **Settings → Workspace → Surveys**. Turn
 on **Send surveys after resolution**, then choose a **Rating scale**
 (**Thumbs up / down** or **1–5 rating**), **Send delay (minutes)**, **Link
 lifetime (days)** and **Survey language**. Changes save automatically. Each signed link is single-use

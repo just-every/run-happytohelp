@@ -1,0 +1,21 @@
+{
+ "note": "HappyToHelp's setting for Quillmoor. setup.mjs loads it through the ordinary owner routes; nothing is written into the database by hand.",
+ "timezone": "Europe/London",
+ "mailbox": {"from_name": "Quillmoor", "from_address": "help@example.com", "inbound_address": "help@example.com", "is_enabled": true},
+ "forwards": {"billing@example.com": "help@example.com"},
+ "channels": ["email", "chat"],
+ "presence_away": false,
+ "ai_key": false,
+ "people": {"wren": "owner", "tamsin": "operator", "piet": "operator"},
+ "groups": {"Support": ["tamsin", "piet"], "Billing": ["wren", "tamsin"]},
+ "rota": {"mon": ["wren", "piet"], "tue": ["wren", "piet"], "wed": ["wren", "tamsin"], "thu": ["wren", "tamsin"], "fri": ["wren", "tamsin"], "sat": [], "sun": []},
+ "calendar": {"name": "Office hours", "days": [1, 2, 3, 4, 5], "start": "09:00", "end": "17:00"},
+ "sla": {"name": "Answer within half a day", "first_response_minutes": 240, "next_response_minutes": 240, "resolution_minutes": 1440, "approaching_minutes": 60, "unattended_minutes": 120, "backup": ["wren"], "pause_on_hold": true},
+ "rules": [
+  {"name": "Money goes to the owner", "kind": "routing", "position": 0, "conditions": {"any": [{"field": "subject", "op": "contains", "value": "refund"}, {"field": "subject", "op": "contains", "value": "invoice"}]}, "actions": [], "routing": {"strategy": "named", "user": "wren", "skills": []}},
+  {"name": "Everything else by the rota", "kind": "routing", "position": 10, "conditions": {"all": []}, "actions": [], "routing": {"strategy": "round_robin", "group": "Support", "skills": []}},
+  {"name": "An outage is urgent", "kind": "event", "event_kind": "created", "position": 0, "conditions": {"any": [{"field": "subject", "op": "contains", "value": "down"}, {"field": "subject", "op": "contains", "value": "503"}]}, "actions": [{"type": "priority", "priority": "urgent"}]},
+  {"name": "Nudge a customer we wait for", "kind": "time", "position": 10, "conditions": {"all": [{"field": "status_category", "op": "eq", "value": "pending"}]}, "time": {"field": "pending_at", "hours": 16, "calendar": true}, "actions": [{"type": "notify", "kind": "customer_update", "message": "We are waiting for your reply. Please let us know if you still need help."}]}
+ ],
+ "left_as_delivered": ["the acknowledgement to a new customer message", "the notice when a ticket is solved", "the rule that closes a solved ticket after 4 days", "unread mail to teammates"]
+}

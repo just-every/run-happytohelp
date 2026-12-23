@@ -1,0 +1,75 @@
+{
+ "suspended_tickets": [
+  {
+   "id": 880000,
+   "url": "https://quillmoor.example.com/api/v2/suspended_tickets/880000.json",
+   "author": {
+    "id": null,
+    "name": "Top Rank Agency",
+    "email": "offers@example.com"
+   },
+   "subject": "Your website is losing visitors",
+   "content": "Dear owner, we looked at your website and can put it on page one within 30 days. Reply YES for our prices.",
+   "cause": "Detected as spam",
+   "cause_id": 0,
+   "message_id": "<e40@mail.example.com>",
+   "ticket_id": null,
+   "recipient": "help@example.com",
+   "created_at": "2026-10-14T11:00:00Z",
+   "updated_at": "2026-10-14T11:00:00Z",
+   "attachments": [],
+   "via": {
+    "channel": "email",
+    "source": {
+     "from": {
+      "address": "offers@example.com",
+      "name": "Top Rank Agency"
+     },
+     "to": {
+      "address": "help@example.com",
+      "name": "Quillmoor"
+     },
+     "rel": null
+    }
+   },
+   "brand_id": 1
+  },
+  {
+   "id": 880001,
+   "url": "https://quillmoor.example.com/api/v2/suspended_tickets/880001.json",
+   "author": {
+    "id": null,
+    "name": "Prize Desk",
+    "email": "prize@example.com"
+   },
+   "subject": "You have been chosen",
+   "content": "Claim your 1000 pound voucher today.",
+   "cause": "Detected as spam",
+   "cause_id": 0,
+   "message_id": "<e41@mail.example.com>",
+   "ticket_id": null,
+   "recipient": "help@example.com",
+   "created_at": "2026-10-14T11:05:00Z",
+   "updated_at": "2026-10-14T11:05:00Z",
+   "attachments": [],
+   "via": {
+    "channel": "email",
+    "source": {
+     "from": {
+      "address": "prize@example.com",
+      "name": "Prize Desk"
+     },
+     "to": {
+      "address": "help@example.com",
+      "name": "Quillmoor"
+     },
+     "rel": null
+    }
+   },
+   "brand_id": 1
+  }
+ ],
+ "next_page": null,
+ "previous_page": null,
+ "count": 2
+}

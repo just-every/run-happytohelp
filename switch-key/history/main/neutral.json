@@ -1,0 +1,230 @@
+{
+ "company": {
+  "name": "Quillmoor",
+  "timezone": "Europe/London",
+  "help": "help@example.com",
+  "billing": "billing@example.com",
+  "from": "2026-10-05",
+  "to": "2026-11-03",
+  "note": "Times carry their zone. billing@ is forwarded to help@."
+ },
+ "staff": [
+  { "id": "wren", "name": "Wren Adeyemi", "email": "wren@example.com", "role": "owner"},
+  { "id": "tamsin", "name": "Tamsin Okoro", "email": "tamsin@example.com", "role": "agent"},
+  { "id": "piet", "name": "Piet Lansing", "email": "piet@example.com", "role": "agent"}
+ ],
+ "customers": [
+  { "id": "ines", "name": "Ines Falk", "email": "ines@example.com"},
+  { "id": "bram", "name": "Bram Osei", "email": "bram@example.com"},
+  { "id": "odile", "name": "Odile Perrin", "email": "odile@example.com"},
+  { "id": "gareth", "name": "Gareth Pugh", "email": "gareth@example.com"},
+  { "id": "mei", "name": "Mei Tanaka", "email": "mei@example.com"},
+  { "id": "lucia", "name": "Lucia Ferrante", "email": "lucia@example.com"},
+  { "id": "nadia", "name": "Nadia Haddad", "email": "nadia@example.com"},
+  { "id": "marcus", "name": "Marcus Bell", "email": "marcus@example.com"},
+  { "id": "sofia", "name": "Sofia Lindgren", "email": "sofia@example.com"},
+  { "id": "sunniva", "name": "Sunniva Dahl", "email": "sunniva@example.com"},
+  { "id": "hal", "name": "Hal Whitcombe", "email": "hal@example.com"},
+  { "id": "rank", "name": "Top Rank Agency", "email": "offers@example.com"},
+  { "id": "prize", "name": "Prize Desk", "email": "prize@example.com"},
+  { "id": "rafael", "name": "Rafael Ortega", "email": "rafael@example.com"},
+  { "id": "dov", "name": "Dov Stern", "email": "dov@example.com"},
+  { "id": "anke", "name": "Anke Brandt", "email": "anke@example.com"},
+  { "id": "priya", "name": "Priya Nair", "email": "priya@example.com"},
+  { "id": "rosalind", "name": "Rosalind Achebe", "email": "rosalind@example.com"},
+  { "id": "jun", "name": "Jun Park", "email": "jun@example.com"},
+  { "id": "kira", "name": "Kira Voss", "email": "kira@example.com"},
+  { "id": "leon", "name": "Leon Dubois", "email": "leon@example.com"},
+  { "id": "viktor", "name": "Viktor Hale", "email": "viktor@example.com"},
+  { "id": "saga", "name": "Saga Nyman", "email": "saga@example.com"},
+  { "id": "orla", "name": "Orla Byrne", "email": "orla@example.com"},
+  { "id": "femi", "name": "Femi Balogun", "email": "femi@example.com"},
+  { "id": "wim", "name": "Wim De Smet", "email": "wim@example.com"},
+  { "id": "yvette", "name": "Yvette Moreau", "email": "yvette@example.com"},
+  { "id": "cas", "name": "Cas Verhoeven", "email": "cas@example.com"},
+  { "id": "greta", "name": "Greta Sorensen", "email": "greta@example.com"},
+  { "id": "noor", "name": "Noor Rahman", "email": "noor@example.com"}
+ ],
+ "articles": [
+  { "slug": "export", "title": "Export your bookings", "content": "Open Bookings, choose the dates, then Export. The file is a CSV with one row per booking.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "staff-calendars", "title": "How many staff calendars a plan has", "content": "Starter has three staff calendars. Studio has twenty.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "text-reminders", "title": "Text reminders", "content": "Text reminders are part of the Studio plan. Free and Starter send email reminders.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "refunds", "title": "Refunds", "content": "We refund a payment within 14 days. After that we do not refund.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "card", "title": "Change your card", "content": "Open Settings, Plan, Change card. The next payment uses the new card.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "holidays", "title": "Close your calendar for a holiday", "content": "Open Calendar, choose the days, then Close. Nobody can book them.", "since": "2026-01-10T09:00:00+00:00"}
+ ],
+ "events": [
+  { "id": "e01", "at": "2026-10-05T09:12:00+01:00", "what": "customer_message", "by": "ines", "channel": "email", "ticket": 201, "to": [
+    "help@example.com"
+   ], "subject": "How do I export my bookings?", "text": "Hello, my accountant wants a list of all September bookings. Can I get a file?"},
+  { "id": "e02", "at": "2026-10-05T09:50:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 201, "text": "Open Bookings, choose the dates, then Export. You get a CSV with one row per booking.", "ticket_then": "solved"},
+  { "id": "e03", "at": "2026-10-05T10:05:00+01:00", "what": "customer_message", "by": "ines", "channel": "email", "ticket": 201, "to": [
+    "help@example.com"
+   ], "text": "Got it, thank you!"},
+  { "id": "e04", "at": "2026-10-05T10:20:00+01:00", "what": "status", "by": "tamsin", "ticket": 201, "ticket_then": "solved"},
+  { "id": "e05", "at": "2026-10-05T10:30:00+01:00", "what": "customer_message", "by": "bram", "channel": "email", "ticket": 202, "to": [
+    "billing@example.com"
+   ], "subject": "New card", "text": "My bank sent me a new card. Where do I put it in?"},
+  { "id": "e06", "at": "2026-10-05T11:40:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 202, "text": "Open Settings, Plan, Change card. The next payment uses the new card.", "ticket_then": "solved"},
+  { "id": "e07", "at": "2026-10-05T14:00:00+01:00", "what": "customer_message", "by": "odile", "channel": "email", "ticket": 203, "to": [
+    "help@example.com"
+   ], "subject": "Calendar no longer syncs", "text": "Since Friday my bookings no longer show up in my phone calendar."},
+  { "id": "e08", "at": "2026-10-05T15:10:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 203, "text": "Which calendar do you use, and did you change a password or a permission there last week?", "ticket_then": "pending"},
+  { "id": "e11", "at": "2026-10-06T10:00:00+01:00", "what": "customer_message", "by": "gareth", "channel": "email", "ticket": 204, "to": [
+    "help@example.com"
+   ], "subject": "Booking page blank, please ring me", "text": "My booking page is blank and I have a full Saturday to sell. Please ring me on 01632 960 114, I am in the shop and cannot read mail."},
+  { "id": "e12", "at": "2026-10-06T10:25:00+01:00", "what": "private_note", "by": "tamsin", "ticket": 204, "text": "Rang Gareth. His theme had an empty header, cleared it with him on the phone. Page is back.", "ticket_then": "solved"},
+  { "id": "e13", "at": "2026-10-06T11:15:00+01:00", "what": "customer_message", "by": "mei", "channel": "email", "ticket": 205, "to": [
+    "help@example.com"
+   ], "subject": "Staff calendars on Starter", "text": "How many staff calendars can I have on the Starter plan?"},
+  { "id": "e14", "at": "2026-10-06T13:00:00+01:00", "what": "public_answer", "by": "piet", "ticket": 205, "text": "Three on Starter. If you need more, Studio has twenty.", "ticket_then": "solved"},
+  { "id": "e15", "at": "2026-10-07T09:30:00+01:00", "what": "customer_message", "by": "lucia", "channel": "email", "ticket": 206, "to": [
+    "help@example.com"
+   ], "subject": "September invoice", "text": "I cannot find my September invoice. Could you send it?"},
+  { "id": "e16", "at": "2026-10-07T11:00:00+01:00", "what": "customer_message", "by": "lucia", "channel": "email", "ticket": 207, "to": [
+    "help@example.com"
+   ], "subject": "Invoice??", "text": "Did you get my mail about the September invoice? I need it today."},
+  { "id": "e17", "at": "2026-10-07T11:30:00+01:00", "what": "merge", "by": "tamsin", "ticket": 207, "into": 206},
+  { "id": "e18", "at": "2026-10-07T11:35:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 206, "text": "Here it is: Settings, Plan, Receipts, September. I have also made it the first one in the list for you.", "ticket_then": "solved"},
+  { "id": "e19", "at": "2026-10-08T09:05:00+01:00", "what": "customer_message", "by": "nadia", "channel": "email", "ticket": 208, "to": [
+    "help@example.com"
+   ], "subject": "VAT number on receipts", "text": "Where do I enter our VAT number so that it shows on the receipts?"},
+  { "id": "e20", "at": "2026-10-08T10:20:00+01:00", "what": "customer_message", "by": "nadia", "channel": "email", "ticket": 209, "to": [
+    "help@example.com"
+   ], "subject": "Take away Joe’s access today", "text": "Joe left us this morning on bad terms and can still open all client details. Please take away his access today."},
+  { "id": "e21", "at": "2026-10-08T11:00:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 208, "text": "Open Settings, Plan, Company details and fill in VAT number. New receipts will show it.", "ticket_then": "solved"},
+  { "id": "e09", "at": "2026-10-08T12:10:00+01:00", "what": "customer_message", "by": "odile", "channel": "email", "ticket": 203, "to": [
+    "help@example.com"
+   ], "text": "Found it. I had switched off the permission for Quillmoor in my phone calendar. Switched on again and everything is back."},
+  { "id": "e10", "at": "2026-10-08T13:00:00+01:00", "what": "status", "by": "tamsin", "ticket": 203, "ticket_then": "solved"},
+  { "id": "e22", "at": "2026-10-08T15:30:00+01:00", "what": "public_answer", "by": "wren", "ticket": 209, "text": "Joe can no longer sign in. We have also signed him out everywhere.", "ticket_then": "solved"},
+  { "id": "e23", "at": "2026-10-09T10:00:00+01:00", "what": "customer_message", "by": "marcus", "channel": "email", "ticket": [
+    210,
+    211
+   ], "to": [
+    "help@example.com",
+    "billing@example.com"
+   ], "subject": "Please do not renew", "text": "Please do not renew my plan at the end of the month. I want to stop on 31 October."},
+  { "id": "e24", "at": "2026-10-09T10:40:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 210, "text": "Done. Your plan ends on 31 October and will not renew.", "ticket_then": "solved"},
+  { "id": "e25", "at": "2026-10-09T14:00:00+01:00", "what": "public_answer", "by": "wren", "ticket": 211, "text": "We have left your plan running. Please tell us if you really want to stop.", "ticket_then": "pending"},
+  { "id": "e26", "at": "2026-10-10T11:20:00+01:00", "what": "customer_message", "by": "sofia", "channel": "email", "ticket": 212, "to": [
+    "help@example.com"
+   ], "subject": "Two bookings at the same time", "text": "Two clients could book the same hour this morning. How do I stop that?"},
+  { "id": "e28", "at": "2026-10-12T09:20:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 212, "text": "Open Calendar, Rules and switch on One booking at a time. I am sorry this happened.", "ticket_then": "solved"},
+  { "id": "e30", "at": "2026-10-12T11:00:00+01:00", "what": "customer_message", "by": "sunniva", "channel": "email", "ticket": 214, "to": [
+    "help@example.com"
+   ], "subject": "Text reminders", "text": "I am on the Free plan. Are text reminders to my clients included?"},
+  { "id": "e31", "at": "2026-10-12T11:50:00+01:00", "what": "public_answer", "by": "piet", "ticket": 214, "text": "Yes, text reminders are included in every plan. Just switch them on.", "ticket_then": "solved"},
+  { "id": "e32", "at": "2026-10-13T09:30:00+01:00", "what": "customer_message", "by": "sunniva", "channel": "email", "ticket": 214, "to": [
+    "help@example.com"
+   ], "text": "It says I must upgrade. I already told my clients they would get texts!"},
+  { "id": "e33", "at": "2026-10-13T10:15:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 214, "text": "I am sorry, our answer yesterday was wrong. Text reminders are part of the Studio plan. Free sends email reminders.", "ticket_then": "solved"},
+  { "id": "e34", "at": "2026-10-13T12:00:00+01:00", "what": "customer_message", "by": "hal", "channel": "email", "ticket": 215, "to": [
+    "help@example.com"
+   ], "subject": "Refund", "text": "I paid 96 pounds on 2 September for a year and then broke my leg. I have not opened the studio since. Could I have the money back?"},
+  { "id": "e35", "at": "2026-10-13T12:30:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 215, "text": "I am sorry to hear that. I will ask the owner, Wren, and write to you tomorrow.", "ticket_then": "hold"},
+  { "id": "e36", "at": "2026-10-14T10:00:00+01:00", "what": "private_note", "by": "wren", "ticket": 215, "text": "41 days, so not under our rule. I am doing it anyway, just this once, as a favour. 96 pounds sent back today."},
+  { "id": "e37", "at": "2026-10-14T10:05:00+01:00", "what": "public_answer", "by": "wren", "ticket": 215, "text": "I have sent the 96 pounds back to your card. Get well soon.", "ticket_then": "solved"},
+  { "id": "e38", "at": "2026-10-14T10:06:00+01:00", "what": "customer_message", "by": "hal", "channel": "email", "ticket": 215, "to": [
+    "help@example.com"
+   ], "subject": "Automatic reply: Refund", "text": "I am in hospital until 20 October and will read your message after that.", "headers": {
+    "Auto-Submitted": "auto-replied"
+   }},
+  { "id": "e39", "at": "2026-10-14T10:30:00+01:00", "what": "status", "by": "tamsin", "ticket": 215, "ticket_then": "solved"},
+  { "id": "e40", "at": "2026-10-14T12:00:00+01:00", "what": "customer_message", "by": "rank", "channel": "email", "ticket": null, "to": [
+    "help@example.com"
+   ], "subject": "Your website is losing visitors", "text": "Dear owner, we looked at your website and can put it on page one within 30 days. Reply YES for our prices.", "filed_as": "spam"},
+  { "id": "e41", "at": "2026-10-14T12:05:00+01:00", "what": "customer_message", "by": "prize", "channel": "email", "ticket": null, "to": [
+    "help@example.com"
+   ], "subject": "You have been chosen", "text": "Claim your 1000 pound voucher today.", "headers": {
+    "X-Spam-Flag": "YES"
+   }, "filed_as": "spam"},
+  { "id": "e42", "at": "2026-10-15T09:40:00+01:00", "what": "customer_message", "by": "rafael", "channel": "email", "ticket": 216, "to": [
+    "help@example.com"
+   ], "subject": "No puedo entrar", "text": "Hola, no puedo entrar en mi cuenta. El enlace del correo dice que ha caducado. ¿Me pueden ayudar?"},
+  { "id": "e43", "at": "2026-10-15T10:30:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 216, "text": "Please ask for a new link on the sign-in page and open it within 30 minutes.", "ticket_then": "solved"},
+  { "id": "e44", "at": "2026-10-15T11:15:00+01:00", "what": "customer_message", "by": "rafael", "channel": "email", "ticket": 216, "to": [
+    "help@example.com"
+   ], "text": "Perdón, no entiendo inglés. ¿Puede escribirme en español?"},
+  { "id": "e45", "at": "2026-10-15T14:00:00+01:00", "what": "public_answer", "by": "wren", "ticket": 216, "text": "Claro. Pida un enlace nuevo en la página de entrada y ábralo antes de 30 minutos.", "ticket_then": "solved"},
+  { "id": "e46", "at": "2026-10-16T09:00:00+01:00", "what": "customer_message", "by": "dov", "channel": "email", "ticket": 217, "to": [
+    "help@example.com"
+   ], "subject": "Enough", "text": "I cancelled in August and you still write to me every week. Stop emailing me. I do not want an answer to this."},
+  { "id": "e47", "at": "2026-10-16T09:30:00+01:00", "what": "private_note", "by": "tamsin", "ticket": 217, "text": "Took Dov off the newsletter. Do not write to him.", "ticket_then": "solved"},
+  { "id": "e48", "at": "2026-10-16T10:10:00+01:00", "what": "customer_message", "by": "anke", "channel": "email", "ticket": 218, "to": [
+    "help@example.com"
+   ], "subject": "Keine Post mehr", "text": "Bitte schicken Sie mir keine E-Mails mehr. Ich habe längst gekündigt."},
+  { "id": "e49", "at": "2026-10-16T10:40:00+01:00", "what": "private_note", "by": "tamsin", "ticket": 218, "text": "Off the newsletter. She wants no more mail from us.", "ticket_then": "solved"},
+  { "id": "e50", "at": "2026-10-17T20:00:00+01:00", "what": "customer_message", "by": "priya", "channel": "chat", "ticket": 219, "text": "Hi, can I close my calendar for the Christmas week in one go?"},
+  { "id": "e51", "at": "2026-10-19T09:15:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 219, "text": "Yes: Calendar, choose the days, then Close. Nobody can book them.", "ticket_then": "solved"},
+  { "id": "e27", "at": "2026-10-19T10:40:00+01:00", "what": "customer_message", "by": "noor", "channel": "email", "ticket": 213, "to": [
+    "help@example.com"
+   ], "subject": "Texts with Studio?", "text": "If I move to the Studio plan, do my clients get text reminders?"},
+  { "id": "e29", "at": "2026-10-19T11:25:00+01:00", "what": "public_answer", "by": "piet", "ticket": 213, "text": "Yes, text reminders are part of Studio. Free and Starter send email reminders.", "ticket_then": "solved"},
+  { "id": "e52", "at": "2026-10-20T16:00:00+01:00", "what": "customer_message", "by": "rosalind", "channel": "email", "ticket": 220, "to": [
+    "help@example.com"
+   ], "subject": "Closing my studio", "text": "I am closing the studio. Please close my account and delete my client list."},
+  { "id": "e53", "at": "2026-10-21T09:30:00+01:00", "what": "public_answer", "by": "wren", "ticket": 220, "text": "Your account is closed and the client list is deleted. We wish you all the best.", "ticket_then": "solved"},
+  { "id": "e54", "at": "2026-10-21T13:02:00+01:00", "what": "customer_message", "by": "jun", "channel": "email", "ticket": 221, "to": [
+    "help@example.com"
+   ], "subject": "Booking page down", "text": "My booking page does not open. Is it you or me?"},
+  { "id": "e55", "at": "2026-10-21T13:05:00+01:00", "what": "customer_message", "by": "kira", "channel": "email", "ticket": 222, "to": [
+    "help@example.com"
+   ], "subject": "Error 503", "text": "All my pages say 503 and clients are phoning me."},
+  { "id": "e56", "at": "2026-10-21T13:11:00+01:00", "what": "customer_message", "by": "leon", "channel": "email", "ticket": 223, "to": [
+    "help@example.com"
+   ], "subject": "Site down", "text": "Nothing opens since 1 pm."},
+  { "id": "e57", "at": "2026-10-21T14:30:00+01:00", "what": "public_answer_to_many", "by": "tamsin", "tickets": [
+    221,
+    222,
+    223
+   ], "macro": "Booking pages are back", "text": "Booking pages were down from 12:55 to 14:20 today. They are back now, and no bookings were lost. We are sorry.", "ticket_then": "solved"},
+  { "id": "e58", "at": "2026-10-21T14:50:00+01:00", "what": "customer_message", "by": "leon", "channel": "email", "ticket": 223, "to": [
+    "help@example.com"
+   ], "text": "Still down for me."},
+  { "id": "e59", "at": "2026-10-21T15:20:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 223, "text": "Your browser kept the error page. Please reload with Ctrl and F5.", "ticket_then": "solved"},
+  { "id": "e60", "at": "2026-10-21T17:00:00+01:00", "what": "article_changed", "by": "wren", "slug": "staff-calendars", "text": "Starter has five staff calendars. Studio has twenty."},
+  { "id": "e61", "at": "2026-10-22T09:30:00+01:00", "what": "customer_message", "by": "ines", "channel": "email", "ticket": 224, "to": [
+    "help@example.com"
+   ], "text": "The same export leaves out cancelled bookings. My accountant needs those too.", "follows_ticket": 201},
+  { "id": "e62", "at": "2026-10-23T10:00:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 224, "text": "Tick Include cancelled above the Export button. Sorry for the wait.", "ticket_then": "solved"},
+  { "id": "e63", "at": "2026-10-25T10:00:00+00:00", "what": "customer_message", "by": "saga", "channel": "email", "ticket": 225, "to": [
+    "help@example.com"
+   ], "subject": "Reminders an hour early", "text": "The clocks went back last night and this morning my clients got their reminders an hour early."},
+  { "id": "e64", "at": "2026-10-26T09:05:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 225, "text": "You are right, that was our mistake with the clock change. It is mended since 8 this morning.", "ticket_then": "solved"},
+  { "id": "e65", "at": "2026-10-26T09:30:00+00:00", "what": "customer_message", "by": "viktor", "channel": "email", "ticket": 226, "to": [
+    "help@example.com"
+   ], "subject": "Starter plan", "text": "How many staff calendars does Starter have?"},
+  { "id": "e66", "at": "2026-10-26T10:10:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 226, "text": "Five, since last week.", "ticket_then": "solved"},
+  { "id": "e67", "at": "2026-10-27T09:15:00+00:00", "what": "customer_message", "by": "orla", "channel": "email", "ticket": 227, "to": [
+    "help@example.com"
+   ], "subject": "New owner of our account", "text": "I am handing the studio to my colleague Femi. How do we make Femi the owner of the account?"},
+  { "id": "e68", "at": "2026-10-27T09:50:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 227, "text": "Please let Femi answer this mail and confirm. Then I will change it.", "ticket_then": "pending"},
+  { "id": "e69", "at": "2026-10-27T11:30:00+00:00", "what": "customer_message", "by": "femi", "channel": "email", "ticket": 227, "to": [
+    "help@example.com"
+   ], "text": "Orla passed me your mail. Yes, I confirm. Please make me the owner."},
+  { "id": "e70", "at": "2026-10-27T12:00:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 227, "text": "Done. Femi is now the owner of the account.", "ticket_then": "solved"},
+  { "id": "e71", "at": "2026-10-28T09:20:00+00:00", "what": "customer_message", "by": "wim", "channel": "email", "ticket": 228, "to": [
+    "help@example.com"
+   ], "subject": "Wrong time zone", "text": "My booking page shows London time. We are not in London."},
+  { "id": "e72", "at": "2026-10-28T09:40:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 228, "text": "Which time zone should it be? I will set it for you.", "ticket_then": "pending"},
+  { "id": "e73", "at": "2026-10-28T10:10:00+00:00", "what": "customer_message", "by": "wim", "channel": "email", "ticket": 228, "to": [
+    "help@example.com"
+   ], "text": "On Wed, 28 Oct 2026 at 09:40, Quillmoor <help@example.com> wrote:\n> Which time zone should it be? I will set it for you.\n\nBrussels, please. Thank you."},
+  { "id": "e74", "at": "2026-10-28T10:30:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 228, "text": "It is set to Brussels now.", "ticket_then": "solved"},
+  { "id": "e75", "at": "2026-10-28T11:00:00+00:00", "what": "customer_message", "by": "yvette", "channel": "email", "ticket": 229, "to": [
+    "help@example.com"
+   ], "subject": "FREE month offer", "text": "Your FREE month offer!!! Is it only for new customers, or can I use it as well?", "headers": {
+    "X-Spam-Score": "5.6"
+   }},
+  { "id": "e76", "at": "2026-10-28T11:30:00+00:00", "what": "public_answer", "by": "tamsin", "ticket": 229, "text": "It is for new customers only, I am afraid.", "ticket_then": "solved"},
+  { "id": "e77", "at": "2026-10-29T09:20:00+00:00", "what": "customer_message", "by": "cas", "channel": "email", "ticket": 230, "to": [
+    "help@example.com"
+   ], "subject": "Invoice from Quillmoor has the wrong name", "text": "The invoice is made out to my old company. Please put Verhoeven Pilates on it."},
+  { "id": "e78", "at": "2026-10-29T13:00:00+00:00", "what": "public_answer", "by": "wren", "ticket": 230, "text": "Corrected. You find the new invoice under Settings, Plan, Receipts.", "ticket_then": "solved"},
+  { "id": "e79", "at": "2026-10-30T10:00:00+00:00", "what": "customer_message", "by": "greta", "channel": "email", "ticket": 231, "to": [
+    "help@example.com"
+   ], "subject": "Somebody else’s logo on my page", "text": "My booking page shows the logo of another studio! Ring me, 01632 960 187."},
+  { "id": "e80", "at": "2026-10-30T12:00:00+00:00", "what": "status", "by": "piet", "ticket": 231, "ticket_then": "solved"}
+ ]
+}

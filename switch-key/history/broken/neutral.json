@@ -1,0 +1,202 @@
+{
+ "company": {
+  "name": "Quillmoor"
+ },
+ "staff": [
+  {
+   "id": "wren",
+   "name": "Wren Adeyemi",
+   "email": "wren@example.com",
+   "role": "owner"
+  },
+  {
+   "id": "tamsin",
+   "name": "Tamsin Okoro",
+   "email": "tamsin@example.com",
+   "role": "agent"
+  },
+  {
+   "id": "piet",
+   "name": "Piet Lansing",
+   "email": "piet@example.com",
+   "role": "agent"
+  }
+ ],
+ "customers": [
+  {
+   "id": "ines",
+   "name": "Ines Falk",
+   "email": "ines@example.com"
+  },
+  {
+   "id": "bram",
+   "name": "Bram Osei",
+   "email": "bram@example.com"
+  },
+  {
+   "id": "gareth",
+   "name": "Gareth Pugh",
+   "email": "gareth@example.com"
+  },
+  {
+   "id": "mei",
+   "name": "Mei Tanaka",
+   "email": "mei@example.com"
+  }
+ ],
+ "articles": [
+  {
+   "slug": "export",
+   "title": "Export your bookings",
+   "content": "Open Bookings, choose the dates, then Export. The file is a CSV with one row per booking.",
+   "since": "2026-01-10T09:00:00+00:00"
+  },
+  {
+   "slug": "staff-calendars",
+   "title": "How many staff calendars a plan has",
+   "content": "Starter has three staff calendars. Studio has twenty.",
+   "since": "2026-01-10T09:00:00+00:00"
+  },
+  {
+   "slug": "text-reminders",
+   "title": "Text reminders",
+   "content": "Text reminders are part of the Studio plan. Free and Starter send email reminders.",
+   "since": "2026-01-10T09:00:00+00:00"
+  },
+  {
+   "slug": "refunds",
+   "title": "Refunds",
+   "content": "We refund a payment within 14 days. After that we do not refund.",
+   "since": "2026-01-10T09:00:00+00:00"
+  },
+  {
+   "slug": "card",
+   "title": "Change your card",
+   "content": "Open Settings, Plan, Change card. The next payment uses the new card.",
+   "since": "2026-01-10T09:00:00+00:00"
+  },
+  {
+   "slug": "holidays",
+   "title": "Close your calendar for a holiday",
+   "content": "Open Calendar, choose the days, then Close. Nobody can book them.",
+   "since": "2026-01-10T09:00:00+00:00"
+  }
+ ],
+ "events": [
+  {
+   "id": "e01",
+   "what": "customer_message",
+   "by": "ines",
+   "channel": "email",
+   "ticket": 201,
+   "to": [
+    "help@example.com"
+   ],
+   "subject": "How do I export my bookings?",
+   "text": "Hello, my accountant wants a list of all September bookings. Can I get a file?",
+   "at": "2026-10-05T09:12:00"
+  },
+  {
+   "id": "e02",
+   "what": "public_answer",
+   "by": "tamsin",
+   "ticket": 201,
+   "text": "Open Bookings, choose the dates, then Export. You get a CSV with one row per booking.",
+   "ticket_then": "solved",
+   "at": "2026-10-05T09:50:00"
+  },
+  {
+   "id": "e02",
+   "what": "public_answer",
+   "by": "tamsin",
+   "ticket": 201,
+   "text": "Open Bookings, choose the dates, then Export. You get a CSV with one row per booking.",
+   "ticket_then": "solved",
+   "at": "2026-10-05T09:50:00"
+  },
+  {
+   "id": "e03",
+   "what": "customer_message",
+   "channel": "email",
+   "ticket": 201,
+   "to": [
+    "help@example.com"
+   ],
+   "text": "Got it, thank you!",
+   "at": "2026-10-05T10:05:00"
+  },
+  {
+   "id": "e04",
+   "what": "status",
+   "by": "tamsin",
+   "ticket": 201,
+   "ticket_then": "solved",
+   "at": "2026-10-05T10:20:00"
+  },
+  {
+   "id": "e05",
+   "what": "customer_message",
+   "by": "bram",
+   "channel": "email",
+   "ticket": 202,
+   "to": [
+    "billing@example.com"
+   ],
+   "subject": "New card",
+   "text": "My bank sent me a new card. Where do I put it in?"
+  },
+  {
+   "id": "e06",
+   "what": "public_answer",
+   "by": "tamsin",
+   "ticket": 202,
+   "text": "Open Settings, Plan, Change card. The next payment uses the new card.",
+   "ticket_then": "solved",
+   "at": "2026-10-05T11:40:00"
+  },
+  {
+   "id": "e11",
+   "what": "customer_message",
+   "by": "gareth",
+   "channel": "email",
+   "ticket": 204,
+   "to": [
+    "help@example.com"
+   ],
+   "subject": "Booking page blank, please ring me",
+   "text": "My booking page is blank and I have a full Saturday to sell. Please ring me on 01632 960 114, I am in the shop and cannot read mail.",
+   "at": "2026-10-06T10:00:00"
+  },
+  {
+   "id": "e12",
+   "what": "private_note",
+   "by": "tamsin",
+   "ticket": 204,
+   "text": "Rang Gareth. His theme had an empty header, cleared it with him on the phone. Page is back.",
+   "ticket_then": "solved",
+   "at": "2026-10-06T10:25:00"
+  },
+  {
+   "id": "e13",
+   "what": "customer_message",
+   "by": "mei",
+   "channel": "email",
+   "ticket": 205,
+   "to": [
+    "help@example.com"
+   ],
+   "subject": "Staff calendars on Starter",
+   "text": "How many staff calendars can I have on the Starter plan?",
+   "at": "2026-10-06T11:15:00"
+  },
+  {
+   "id": "e14",
+   "what": "public_answer",
+   "by": "piet",
+   "ticket": 205,
+   "text": "Three on Starter. If you need more, Studio has twenty.",
+   "ticket_then": "solved",
+   "at": "2026-10-06T13:00:00"
+  }
+ ]
+}

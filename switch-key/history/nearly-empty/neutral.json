@@ -1,0 +1,33 @@
+{
+ "company": {
+  "name": "Quillmoor",
+  "timezone": "Europe/London",
+  "help": "help@example.com",
+  "billing": "billing@example.com",
+  "from": "2026-10-05",
+  "to": "2026-11-03",
+  "note": "Times carry their zone. billing@ is forwarded to help@."
+ },
+ "staff": [
+  { "id": "wren", "name": "Wren Adeyemi", "email": "wren@example.com", "role": "owner"},
+  { "id": "tamsin", "name": "Tamsin Okoro", "email": "tamsin@example.com", "role": "agent"},
+  { "id": "piet", "name": "Piet Lansing", "email": "piet@example.com", "role": "agent"}
+ ],
+ "customers": [
+  { "id": "bram", "name": "Bram Osei", "email": "bram@example.com"}
+ ],
+ "articles": [
+  { "slug": "export", "title": "Export your bookings", "content": "Open Bookings, choose the dates, then Export. The file is a CSV with one row per booking.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "staff-calendars", "title": "How many staff calendars a plan has", "content": "Starter has three staff calendars. Studio has twenty.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "text-reminders", "title": "Text reminders", "content": "Text reminders are part of the Studio plan. Free and Starter send email reminders.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "refunds", "title": "Refunds", "content": "We refund a payment within 14 days. After that we do not refund.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "card", "title": "Change your card", "content": "Open Settings, Plan, Change card. The next payment uses the new card.", "since": "2026-01-10T09:00:00+00:00"},
+  { "slug": "holidays", "title": "Close your calendar for a holiday", "content": "Open Calendar, choose the days, then Close. Nobody can book them.", "since": "2026-01-10T09:00:00+00:00"}
+ ],
+ "events": [
+  { "id": "e05", "at": "2026-10-05T10:30:00+01:00", "what": "customer_message", "by": "bram", "channel": "email", "ticket": 202, "to": [
+    "billing@example.com"
+   ], "subject": "New card", "text": "My bank sent me a new card. Where do I put it in?"},
+  { "id": "e06", "at": "2026-10-05T11:40:00+01:00", "what": "public_answer", "by": "tamsin", "ticket": 202, "text": "Open Settings, Plan, Change card. The next payment uses the new card.", "ticket_then": "solved"}
+ ]
+}

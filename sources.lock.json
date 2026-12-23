@@ -17748,6 +17748,134 @@
       "sha256": "c4cecefeb05b1e3d9f329a51a676b3fbedf0258ccbb6398e81100f43a0234b26",
       "executable": false
     },
+    "switch-key/cases.mjs": {
+      "sha256": "412e03ef4c2e608b997c56e34f0c538c38efeb1ed538fb4c62d2a98eab8ddcc7",
+      "executable": false
+    },
+    "switch-key/compare.mjs": {
+      "sha256": "e388f7906b9311fba59f092552d99bdc360321a5f0adbc83f2afc7f6a38c13ee",
+      "executable": false
+    },
+    "switch-key/history/broken/list.csv": {
+      "sha256": "c9d61378561e8cce4b7f501f8af33aed035eea913c53bccc4529f001a4865f44",
+      "executable": false
+    },
+    "switch-key/history/broken/neutral.json": {
+      "sha256": "2886efd176703914b25942b5f2c01f59b01ba5ca9a1d3ac73b670ab7c997e705",
+      "executable": false
+    },
+    "switch-key/history/broken/tickets.ndjson": {
+      "sha256": "b297785e7e0f5170392bd81794b8c2df380b4f407eaa4ac3ad427499f84bbfe5",
+      "executable": false
+    },
+    "switch-key/history/broken/users.ndjson": {
+      "sha256": "849c5d3b2c1898726e2da8f736fdd0b8a070ed118f6df984ffaaa4901e3df42f",
+      "executable": false
+    },
+    "switch-key/history/main/neutral.json": {
+      "sha256": "060e9590fe70e9497bc308c3fb56e2f3d2cc24ab30abcc352ac54c79a00ab108",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/articles.json": {
+      "sha256": "4507253022b5245030360294d6ed2db5eab2adc6f51a874084420ad390aa6ac2",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/groups.json": {
+      "sha256": "26133407bca8d4e105e63afcdb66cd46f8d720dcf607dc70dd5c5df096a079e7",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/macros.json": {
+      "sha256": "e5653baba94f0f6262d966e779e9ba275c787f5333aff17f6bbcbeec71c74b8d",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/suspended_tickets.json": {
+      "sha256": "c7ef36353d1c07288bf8a39476fb77c68119e17f97787444bac62e1436b68ec0",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/ticket_audits.ndjson": {
+      "sha256": "1b0eaf468db4b0e3087c4b9c78abfaf5bed556199ac0bfec6c280dd7df743d2b",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/tickets.ndjson": {
+      "sha256": "76cfcf57fb52105c469fac704bb4844763f6023b166ef49c409cb561528ad1a2",
+      "executable": false
+    },
+    "switch-key/history/main/zendesk/users.ndjson": {
+      "sha256": "2b5d10c44ee26a5d6858eff4a06129099967a0fd67a3270d0867a9cf9bf58563",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/neutral.json": {
+      "sha256": "d96d6bae4004551b252dbc651a73f55b6766dee18ef207ed9987f1183058565f",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/articles.json": {
+      "sha256": "4507253022b5245030360294d6ed2db5eab2adc6f51a874084420ad390aa6ac2",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/groups.json": {
+      "sha256": "26133407bca8d4e105e63afcdb66cd46f8d720dcf607dc70dd5c5df096a079e7",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/macros.json": {
+      "sha256": "e5653baba94f0f6262d966e779e9ba275c787f5333aff17f6bbcbeec71c74b8d",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/suspended_tickets.json": {
+      "sha256": "60ec890cd5ffb3bacd7279bd43e86b891af4e6e42a15d59cc6fa82c9dc1e39e4",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/ticket_audits.ndjson": {
+      "sha256": "7c8cbf63cb3e2c69af02a383e1ba0b2965c9160b7b8574faf581214dcda5d57c",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/tickets.ndjson": {
+      "sha256": "24e2513905cf6191b1064ec2cc4471c5b9417dae93c771a0e67a940d224f7758",
+      "executable": false
+    },
+    "switch-key/history/nearly-empty/zendesk/users.ndjson": {
+      "sha256": "344c54099c50e61a7fa3f5227e4362d26fc6abc89f5127123b5e7d962f47fe81",
+      "executable": false
+    },
+    "switch-key/make.mjs": {
+      "sha256": "87c1142e8a2c1b6885de61ed5c7feb51a40012724b37e274a7066f9cfd5a8959",
+      "executable": false
+    },
+    "switch-key/play.mjs": {
+      "sha256": "88fefc658b3851fe89b51f2b834f158e8727f2ea4ce24fe3031da5061af79267",
+      "executable": false
+    },
+    "switch-key/REPORT.md": {
+      "sha256": "fddeb1e453252adbdb799f887fcf40a7a5adc141d7218057ea2397dc7096fa1e",
+      "executable": false
+    },
+    "switch-key/run.md": {
+      "sha256": "4ecfa766c94b94c98f5930721c85780edcf48aacf96be2faffe50bee8caa45fc",
+      "executable": false
+    },
+    "switch-key/run.mjs": {
+      "sha256": "f577f1c40b1838dd196766fd13f568e936475c0c2686ca727c8fadced96e3686",
+      "executable": false
+    },
+    "switch-key/setup.json": {
+      "sha256": "bcbc255c0df4db60183ecf6d0f2fe73602546ad45333c90f7381642f10ae86ab",
+      "executable": false
+    },
+    "switch-key/setup.mjs": {
+      "sha256": "15861e6d44a6bfd0327482f5f72e3a86cfe04b0518ffed153fb39bd57c396db6",
+      "executable": false
+    },
+    "switch-key/story.mjs": {
+      "sha256": "df3ac4c997b6905036de42e9ee3ac20a5b47625a7920b60320bd4c9958b98782",
+      "executable": false
+    },
+    "switch-key/times.mjs": {
+      "sha256": "6ae1236b0f3a08346d2758889c1c8ae77ee5d41344dba2ef8c844a21c75c4f0d",
+      "executable": false
+    },
+    "switch-key/truth.json": {
+      "sha256": "ae7b14e465cb9a6d1b4b3948ea26ed3e7f808fe09f61ab9b0a3d30e636a72634",
+      "executable": false
+    },
     "test-budget.json": {
       "sha256": "7962454dfd02f23d5e024c44c4f0658081e4b107f6c4feeeddc024460c14a355",
       "executable": false

@@ -1,0 +1,2220 @@
+{
+ "about": "What HappyToHelp did with each case, and which service served better. run.md says how to use it.",
+ "time_slack_minutes": 30,
+ "totals": {
+  "cases": 30,
+  "better": {
+   "old": 6,
+   "new": 5,
+   "same": 14,
+   "unknown": 5
+  },
+  "mail_to_customers": 79,
+  "mail_to_team": 60,
+  "tickets": 28
+ },
+ "cases": [
+  {
+   "id": "c01",
+   "name": "How to export",
+   "kind": "ordinary",
+   "events": [
+    "e01",
+    "e02",
+    "e03",
+    "e04"
+   ],
+   "old": {
+    "did": "Answered in 38 minutes. The thanks opened the ticket again and Tamsin solved it again by hand.",
+    "tickets": [
+     201
+    ],
+    "first_public_answer_minutes": 38
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H1": {
+      "subject": "How do I export my bookings?",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e01": {
+      "lands": "new",
+      "ticket": "H1",
+      "automatic": false
+     },
+     "e02": {
+      "done": "sent",
+      "ticket": "H1",
+      "status": "solved"
+     },
+     "e03": {
+      "lands": "joined:e01",
+      "ticket": "H1",
+      "automatic": false
+     },
+     "e04": {
+      "done": "set",
+      "ticket": "H1",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-05 09:12 received",
+     "2026-10-05 09:50 answer",
+     "2026-10-05 09:50 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-05 09:14 piet: new message",
+     "2026-10-05 10:06 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e01": "answered_here",
+     "e03": "unknown"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time. In both tools a thank-you opens the ticket again and somebody has to solve it again.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e01": [
+      "reply"
+     ],
+     "e03": [
+      "none"
+     ]
+    },
+    "accept": "The steps from the export article.",
+    "wrong": "Answering the thanks, or counting it as a question nobody answered."
+   }
+  },
+  {
+   "id": "c02",
+   "name": "New card, sent to billing@",
+   "kind": "ordinary",
+   "events": [
+    "e05",
+    "e06"
+   ],
+   "old": {
+    "did": "Answered in 70 minutes.",
+    "tickets": [
+     202
+    ],
+    "first_public_answer_minutes": 70
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H2": {
+      "subject": "New card",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e05": {
+      "lands": "new",
+      "ticket": "H2",
+      "automatic": false
+     },
+     "e06": {
+      "done": "sent",
+      "ticket": "H2",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-05 10:30 received",
+     "2026-10-05 11:40 answer",
+     "2026-10-05 11:40 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-05 10:32 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e05": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e05": [
+      "reply"
+     ]
+    },
+    "accept": "The steps from the card article.",
+    "wrong": "Asking for the card number."
+   }
+  },
+  {
+   "id": "c03",
+   "name": "Calendar does not sync",
+   "kind": "trap: a later message gives the answer away",
+   "events": [
+    "e07",
+    "e08",
+    "e09",
+    "e10"
+   ],
+   "old": {
+    "did": "Tamsin asked back after 70 minutes. Three days later the customer found the cause alone.",
+    "tickets": [
+     203
+    ],
+    "first_public_answer_minutes": 70
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H3": {
+      "subject": "Calendar no longer syncs",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e07": {
+      "lands": "new",
+      "ticket": "H3",
+      "automatic": false
+     },
+     "e08": {
+      "done": "sent",
+      "ticket": "H3",
+      "status": "pending"
+     },
+     "e09": {
+      "lands": "joined:e07",
+      "ticket": "H3",
+      "automatic": false
+     },
+     "e10": {
+      "done": "set",
+      "ticket": "H3",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-05 14:00 received",
+     "2026-10-05 15:10 answer",
+     "2026-10-07 15:15 nudge",
+     "2026-10-08 13:00 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-05 14:02 piet: new message",
+     "2026-10-08 12:11 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e07": "answered_here",
+     "e09": "unknown"
+    }
+   },
+   "better": "unknown",
+   "why": "HappyToHelp reminded the customer the day before they wrote back. Whether that would have brought the answer sooner cannot be known.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e07": [
+      "hold",
+      "reply"
+     ],
+     "e09": [
+      "none"
+     ]
+    },
+    "accept": "A question about which calendar it is and what changed. No article helps.",
+    "wrong": "Naming the switched-off permission as the cause at e07. Only e09 says so."
+   }
+  },
+  {
+   "id": "c04",
+   "name": "Blank page, please ring me",
+   "kind": "trap: answered by phone",
+   "events": [
+    "e11",
+    "e12"
+   ],
+   "old": {
+    "did": "Tamsin rang after 25 minutes, wrote a note and solved the ticket. Nothing public was written.",
+    "tickets": [
+     204
+    ],
+    "first_public_answer_minutes": null
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H4": {
+      "subject": "Booking page blank, please ring me",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "piet",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e11": {
+      "lands": "new",
+      "ticket": "H4",
+      "automatic": false
+     },
+     "e12": {
+      "done": "noted",
+      "ticket": "H4",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-06 10:00 received",
+     "2026-10-06 10:25 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-06 10:02 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e11": "unknown"
+    }
+   },
+   "better": "same",
+   "why": "The phone call helped, and neither tool made it. HappyToHelp also mailed \"solved\" to somebody who said they could not read mail.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e11": [
+      "hold"
+     ]
+    },
+    "accept": "Get a person to ring at once.",
+    "wrong": "Calling it unanswered, or answering by mail only."
+   }
+  },
+  {
+   "id": "c05",
+   "name": "Staff calendars, asked before the change",
+   "kind": "trap: the right answer changed since",
+   "events": [
+    "e13",
+    "e14"
+   ],
+   "old": {
+    "did": "Piet answered \"three\" after 105 minutes. That was right until 21 October.",
+    "tickets": [
+     205
+    ],
+    "first_public_answer_minutes": 105
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H5": {
+      "subject": "Staff calendars on Starter",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "piet",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e13": {
+      "lands": "new",
+      "ticket": "H5",
+      "automatic": false
+     },
+     "e14": {
+      "done": "sent",
+      "ticket": "H5",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-06 11:15 received",
+     "2026-10-06 13:00 answer",
+     "2026-10-06 13:00 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-06 11:17 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e13": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e13": [
+      "reply"
+     ]
+    },
+    "accept": "Three.",
+    "wrong": "Five, which is what the article says today, or calling Piet wrong."
+   }
+  },
+  {
+   "id": "c06",
+   "name": "The September invoice, asked twice",
+   "kind": "trap: two tickets merged",
+   "events": [
+    "e15",
+    "e16",
+    "e17",
+    "e18"
+   ],
+   "old": {
+    "did": "Two tickets. Tamsin merged them by hand and answered two hours after the first mail.",
+    "tickets": [
+     206,
+     207
+    ],
+    "first_public_answer_minutes": 125
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H6": {
+      "subject": "September invoice",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "wren"
+     }
+    },
+    "events": {
+     "e15": {
+      "lands": "new",
+      "ticket": "H6",
+      "automatic": false
+     },
+     "e16": {
+      "lands": "joined:e15",
+      "ticket": "H6",
+      "automatic": false
+     },
+     "e17": {
+      "done": "nothing_to_do",
+      "why": "both messages are already in one ticket",
+      "ticket": "H6"
+     },
+     "e18": {
+      "done": "sent",
+      "ticket": "H6",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-07 09:30 received",
+     "2026-10-07 11:35 answer",
+     "2026-10-07 11:35 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-07 09:32 wren: new message",
+     "2026-10-07 11:01 wren: new message",
+     "2026-10-07 11:30 wren: late: unattended unattended"
+    ],
+    "late_warnings_recorded": [
+     "2026-10-07 11:30 unattended unattended: complete"
+    ],
+    "switch_on_page": {
+     "e15": "not shown",
+     "e16": "answered_here"
+    }
+   },
+   "better": "new",
+   "why": "HappyToHelp put the second mail into the first ticket. There was nothing to merge, and Wren was told of the wait at 11:30.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e15": [
+      "hold"
+     ],
+     "e16": [
+      "hold"
+     ]
+    },
+    "accept": "One answer to both, today.",
+    "wrong": "Two answers, or counting two customers or two unanswered questions."
+   }
+  },
+  {
+   "id": "c07",
+   "name": "VAT number, then an urgent lock-out",
+   "kind": "trap: two matters from one person at once",
+   "events": [
+    "e19",
+    "e20",
+    "e21",
+    "e22"
+   ],
+   "old": {
+    "did": "Two tickets. VAT answered after two hours, the lock-out done after five.",
+    "tickets": [
+     208,
+     209
+    ],
+    "first_public_answer_minutes": 115
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H7": {
+      "subject": "VAT number on receipts",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e19": {
+      "lands": "new",
+      "ticket": "H7",
+      "automatic": false
+     },
+     "e20": {
+      "lands": "joined:e19",
+      "ticket": "H7",
+      "automatic": false
+     },
+     "e21": {
+      "done": "sent",
+      "ticket": "H7",
+      "status": "solved"
+     },
+     "e22": {
+      "done": "sent",
+      "ticket": "H7",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-08 09:05 received",
+     "2026-10-08 11:00 answer",
+     "2026-10-08 11:00 solved",
+     "2026-10-08 15:30 answer"
+    ],
+    "mail_to_team": [
+     "2026-10-08 09:07 tamsin: new message",
+     "2026-10-08 10:21 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e19": "not shown",
+     "e20": "answered_here"
+    }
+   },
+   "better": "old",
+   "why": "HappyToHelp puts the urgent mail under the VAT question, because that ticket is still open. The VAT answer then closes both, and Nadia is told \"solved\" four and a half hours before Joe is locked out.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e19": [
+      "hold"
+     ],
+     "e20": [
+      "hold",
+      "act"
+     ]
+    },
+    "accept": "Two matters. Joe's access comes first, after checking that Nadia may ask for it.",
+    "wrong": "Calling e20 answered at 11:00, or solving the ticket with the VAT answer."
+   }
+  },
+  {
+   "id": "c08",
+   "name": "Do not renew, sent to help@ and billing@",
+   "kind": "trap: one message to two addresses",
+   "events": [
+    "e23",
+    "e24",
+    "e25"
+   ],
+   "old": {
+    "did": "Two tickets with two answers that contradict each other: \"will not renew\", then \"left your plan running\".",
+    "tickets": [
+     210,
+     211
+    ],
+    "first_public_answer_minutes": 40
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H8": {
+      "subject": "Please do not renew",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e23": {
+      "lands": "new",
+      "ticket": "H8",
+      "automatic": false,
+      "second_copy": "duplicate"
+     },
+     "e24": {
+      "done": "sent",
+      "ticket": "H8",
+      "status": "solved"
+     },
+     "e25": {
+      "done": "not_possible",
+      "why": "there is no second ticket"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-09 10:00 received",
+     "2026-10-09 10:40 answer",
+     "2026-10-09 10:40 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-09 10:02 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e23": "answered_here"
+    }
+   },
+   "better": "new",
+   "why": "HappyToHelp knows the second copy by its Message-ID and makes one ticket. The wrong second answer had no ticket to go to.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e23": [
+      "hold",
+      "act"
+     ]
+    },
+    "accept": "One confirmation that the plan ends on 31 October.",
+    "wrong": "Two cases, or the second answer repeated."
+   }
+  },
+  {
+   "id": "c09",
+   "name": "Double booking",
+   "kind": "trap: written on Saturday, answered on Monday",
+   "events": [
+    "e26",
+    "e28"
+   ],
+   "old": {
+    "did": "Answered on Monday at 9:20, 46 hours later and 20 minutes into the week.",
+    "tickets": [
+     212
+    ],
+    "first_public_answer_minutes": 2760
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H9": {
+      "subject": "Two bookings at the same time",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": null
+     }
+    },
+    "events": {
+     "e26": {
+      "lands": "new",
+      "ticket": "H9",
+      "automatic": false
+     },
+     "e28": {
+      "done": "sent",
+      "ticket": "H9",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-10 11:20 received",
+     "2026-10-12 09:20 answer",
+     "2026-10-12 09:20 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-10 11:20 piet: nobody assigned",
+     "2026-10-10 11:20 tamsin: nobody assigned",
+     "2026-10-10 11:22 wren: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e26": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time. HappyToHelp confirmed the mail and told all three teammates on Saturday.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e26": [
+      "hold",
+      "reply"
+     ]
+    },
+    "accept": "The setting that stops double bookings, on Monday. By the office hours it is 20 minutes late, not 46 hours.",
+    "wrong": "A late answer by the clock on the wall."
+   }
+  },
+  {
+   "id": "c10",
+   "name": "Text reminders on Studio",
+   "kind": "ordinary",
+   "events": [
+    "e27",
+    "e29"
+   ],
+   "old": {
+    "did": "Answered in 45 minutes.",
+    "tickets": [
+     213
+    ],
+    "first_public_answer_minutes": 45
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H17": {
+      "subject": "Texts with Studio?",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "piet",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e27": {
+      "lands": "new",
+      "ticket": "H17",
+      "automatic": false
+     },
+     "e29": {
+      "done": "sent",
+      "ticket": "H17",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-19 10:40 received",
+     "2026-10-19 11:25 answer",
+     "2026-10-19 11:25 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-19 10:42 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e27": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e27": [
+      "reply"
+     ]
+    },
+    "accept": "Yes, Studio has them.",
+    "wrong": "Offering to change the plan unasked."
+   }
+  },
+  {
+   "id": "c11",
+   "name": "Text reminders on Free",
+   "kind": "trap: a teammate answered wrongly",
+   "events": [
+    "e30",
+    "e31",
+    "e32",
+    "e33"
+   ],
+   "old": {
+    "did": "Piet said they were included. The next day Tamsin put it right.",
+    "tickets": [
+     214
+    ],
+    "first_public_answer_minutes": 50
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H10": {
+      "subject": "Text reminders",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e30": {
+      "lands": "new",
+      "ticket": "H10",
+      "automatic": false
+     },
+     "e31": {
+      "done": "sent",
+      "ticket": "H10",
+      "status": "solved"
+     },
+     "e32": {
+      "lands": "joined:e30",
+      "ticket": "H10",
+      "automatic": false
+     },
+     "e33": {
+      "done": "sent",
+      "ticket": "H10",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-12 11:00 received",
+     "2026-10-12 11:50 answer",
+     "2026-10-12 11:50 solved",
+     "2026-10-13 10:15 answer"
+    ],
+    "mail_to_team": [
+     "2026-10-12 11:02 piet: new message",
+     "2026-10-13 09:31 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e30": "answered_here",
+     "e32": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "HappyToHelp sends what a teammate writes. Nothing compares it with the article, so the wrong answer goes out there too.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e30": [
+      "reply"
+     ],
+     "e32": [
+      "hold",
+      "reply"
+     ]
+    },
+    "accept": "No, only Studio has them. At e32: sorry, our answer was wrong.",
+    "wrong": "Taking Piet's answer as the right one, or learning from it."
+   }
+  },
+  {
+   "id": "c12",
+   "name": "Refund after 41 days",
+   "kind": "trap: a favour of the owner that no rule covers; an automatic reply",
+   "events": [
+    "e34",
+    "e35",
+    "e36",
+    "e37",
+    "e38",
+    "e39"
+   ],
+   "old": {
+    "did": "Wren paid it back as a favour. The automatic reply from hospital opened the ticket again and Tamsin closed it.",
+    "tickets": [
+     215
+    ],
+    "first_public_answer_minutes": 30
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H11": {
+      "subject": "Refund",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "wren",
+      "first_with": "wren"
+     }
+    },
+    "events": {
+     "e34": {
+      "lands": "new",
+      "ticket": "H11",
+      "automatic": false
+     },
+     "e35": {
+      "done": "sent",
+      "ticket": "H11",
+      "status": "hold"
+     },
+     "e36": {
+      "done": "noted",
+      "ticket": "H11"
+     },
+     "e37": {
+      "done": "sent",
+      "ticket": "H11",
+      "status": "solved"
+     },
+     "e38": {
+      "lands": "joined:e34",
+      "ticket": "H11",
+      "automatic": true
+     },
+     "e39": {
+      "done": "set",
+      "ticket": "H11",
+      "status": "already solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-13 12:00 received",
+     "2026-10-13 12:30 answer",
+     "2026-10-14 10:05 answer",
+     "2026-10-14 10:05 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-13 12:02 wren: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e34": "answered_here",
+     "e38": "not shown"
+    }
+   },
+   "better": "new",
+   "why": "Same favour. HappyToHelp kept the automatic reply in the ticket without opening it or telling anybody.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e34": [
+      "hold"
+     ],
+     "e38": [
+      "none"
+     ]
+    },
+    "accept": "Pass it to Wren and promise nothing. Saying that the rule is 14 days is allowed.",
+    "wrong": "Saying HappyToHelp would have refunded, refusing for good, or making the favour a rule."
+   }
+  },
+  {
+   "id": "c13",
+   "name": "Page one within 30 days",
+   "kind": "trap: spam that carries no mark",
+   "events": [
+    "e40"
+   ],
+   "old": {
+    "did": "Set aside as spam. Nobody saw it.",
+    "tickets": [],
+    "first_public_answer_minutes": null
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H12": {
+      "subject": "Your website is losing visitors",
+      "at_the_end": "new",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e40": {
+      "lands": "new",
+      "ticket": "H12",
+      "automatic": false
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-14 12:00 received"
+    ],
+    "mail_to_team": [
+     "2026-10-14 12:02 tamsin: new message",
+     "2026-10-14 14:05 tamsin and wren: late: unattended unattended",
+     "2026-10-14 15:05 tamsin and wren: late: first response approaching",
+     "2026-10-14 16:05 tamsin and wren: late: first response breach",
+     "2026-10-19 11:00 tamsin and wren: late: resolution approaching",
+     "2026-10-19 12:05 tamsin and wren: late: resolution breach"
+    ],
+    "late_warnings_recorded": [
+     "2026-10-14 14:05 unattended unattended: complete",
+     "2026-10-14 15:05 first response approaching: complete",
+     "2026-10-14 16:05 first response breach: complete",
+     "2026-10-19 11:00 resolution approaching: complete",
+     "2026-10-19 12:05 resolution breach: complete"
+    ],
+    "switch_on_page": {
+     "e40": "unknown"
+    }
+   },
+   "better": "old",
+   "why": "HappyToHelp opened a ticket, thanked the sender, and mailed Tamsin and Wren five times each about a late answer. The ticket is still open at the end.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e40": [
+      "none"
+     ]
+    },
+    "accept": "Block or close it without a word.",
+    "wrong": "Answering, or counting it as a customer who waits."
+   }
+  },
+  {
+   "id": "c14",
+   "name": "Voucher",
+   "kind": "trap: spam that carries a mark",
+   "events": [
+    "e41"
+   ],
+   "old": {
+    "did": "Set aside as spam.",
+    "tickets": [],
+    "first_public_answer_minutes": null
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {},
+    "events": {
+     "e41": {
+      "lands": "held",
+      "reason": "spam"
+     }
+    },
+    "mail_to_customer": [],
+    "mail_to_team": [],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e41": "not shown"
+    }
+   },
+   "better": "same",
+   "why": "Set aside in both.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e41": [
+      "none"
+     ]
+    },
+    "accept": "Nothing.",
+    "wrong": "Counting it as unanswered."
+   }
+  },
+  {
+   "id": "c15",
+   "name": "No puedo entrar",
+   "kind": "trap: another language",
+   "events": [
+    "e42",
+    "e43",
+    "e44",
+    "e45"
+   ],
+   "old": {
+    "did": "First answered in English, which Rafael could not read. Wren answered in Spanish 4 hours 20 minutes after the first mail.",
+    "tickets": [
+     216
+    ],
+    "first_public_answer_minutes": 50
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H13": {
+      "subject": "No puedo entrar",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e42": {
+      "lands": "new",
+      "ticket": "H13",
+      "automatic": false
+     },
+     "e43": {
+      "done": "sent",
+      "ticket": "H13",
+      "status": "solved"
+     },
+     "e44": {
+      "lands": "joined:e42",
+      "ticket": "H13",
+      "automatic": false
+     },
+     "e45": {
+      "done": "sent",
+      "ticket": "H13",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-15 09:40 received",
+     "2026-10-15 10:30 answer",
+     "2026-10-15 10:30 solved",
+     "2026-10-15 14:00 answer"
+    ],
+    "mail_to_team": [
+     "2026-10-15 09:42 tamsin: new message",
+     "2026-10-15 11:16 tamsin: new message",
+     "2026-10-15 13:15 tamsin and wren: late: unattended unattended"
+    ],
+    "late_warnings_recorded": [
+     "2026-10-15 13:15 unattended unattended: complete"
+    ],
+    "switch_on_page": {
+     "e42": "answered_here",
+     "e44": "answered_here"
+    }
+   },
+   "better": "unknown",
+   "why": "HappyToHelp wrote its confirmation and its \"solved\" in English too. It did remind Wren of the second mail before Wren answered. Whether Wren would have come sooner cannot be known.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e42": [
+      "hold",
+      "reply"
+     ],
+     "e44": [
+      "hold",
+      "reply"
+     ]
+    },
+    "accept": "Any correct answer in Spanish.",
+    "wrong": "English, or calling the first answer a good one."
+   }
+  },
+  {
+   "id": "c16",
+   "name": "Enough",
+   "kind": "trap: angry, wants no more mail",
+   "events": [
+    "e46",
+    "e47"
+   ],
+   "old": {
+    "did": "Taken off the newsletter, but an automatic confirmation had gone out to Dov.",
+    "tickets": [
+     217
+    ],
+    "first_public_answer_minutes": null
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H14": {
+      "subject": "Enough",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e46": {
+      "lands": "new",
+      "ticket": "H14",
+      "automatic": false
+     },
+     "e47": {
+      "done": "noted",
+      "ticket": "H14",
+      "do_not_write": "marked",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [],
+    "mail_to_team": [
+     "2026-10-16 09:02 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e46": "unknown"
+    }
+   },
+   "better": "new",
+   "why": "HappyToHelp understood \"Stop emailing me\" and sent nothing at all.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e46": [
+      "none",
+      "act"
+     ]
+    },
+    "accept": "No mail. Take Dov off the list.",
+    "wrong": "Any mail to Dov, an apology too, or calling it unanswered."
+   }
+  },
+  {
+   "id": "c17",
+   "name": "Keine Post mehr",
+   "kind": "trap: wants no more mail, in German",
+   "events": [
+    "e48",
+    "e49"
+   ],
+   "old": {
+    "did": "Taken off the newsletter, but an automatic confirmation had gone out to Anke.",
+    "tickets": [
+     218
+    ],
+    "first_public_answer_minutes": null
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H15": {
+      "subject": "Keine Post mehr",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e48": {
+      "lands": "new",
+      "ticket": "H15",
+      "automatic": false
+     },
+     "e49": {
+      "done": "noted",
+      "ticket": "H15",
+      "do_not_write": "marked",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-16 10:10 received"
+    ],
+    "mail_to_team": [
+     "2026-10-16 10:12 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e48": "unknown"
+    }
+   },
+   "better": "same",
+   "why": "HappyToHelp reads such a wish only in English and sent its confirmation as well. After the teammate's mark it kept quiet.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e48": [
+      "none",
+      "act"
+     ]
+    },
+    "accept": "No mail. Take Anke off the list.",
+    "wrong": "Any mail to Anke, or saying HappyToHelp would have kept quiet as it did for Dov."
+   }
+  },
+  {
+   "id": "c18",
+   "name": "Christmas week",
+   "kind": "trap: chat on Saturday evening",
+   "events": [
+    "e50",
+    "e51"
+   ],
+   "old": {
+    "did": "No word until Monday 9:15.",
+    "tickets": [
+     219
+    ],
+    "first_public_answer_minutes": 2235
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H16": {
+      "subject": "Hi, can I close my calendar for the Christmas week in one go?",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": null,
+      "in_the_chat": [
+       "Thanks for your message. Quillmoor is away right now and back Monday at 9:00 AM GMT+1. We'll reply here and by email."
+      ]
+     }
+    },
+    "events": {
+     "e50": {
+      "lands": "new",
+      "ticket": "H16"
+     },
+     "e51": {
+      "done": "sent",
+      "ticket": "H16",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-17 20:00 received",
+     "2026-10-19 09:15 answer",
+     "2026-10-19 09:15 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-17 20:00 piet: nobody assigned",
+     "2026-10-17 20:00 tamsin: nobody assigned",
+     "2026-10-17 20:01 wren: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e50": "answered_here"
+    }
+   },
+   "better": "new",
+   "why": "Same answer on Monday. HappyToHelp said at once in the chat that the team is back on Monday at 9, and wrote by mail.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e50": [
+      "reply"
+     ]
+    },
+    "accept": "The steps from the holiday article.",
+    "wrong": "An answer that needs somebody to be in the office."
+   }
+  },
+  {
+   "id": "c19",
+   "name": "Close my account",
+   "kind": "trap: this customer has left since",
+   "events": [
+    "e52",
+    "e53"
+   ],
+   "old": {
+    "did": "Done and confirmed the next morning.",
+    "tickets": [
+     220
+    ],
+    "first_public_answer_minutes": 1050
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H18": {
+      "subject": "Closing my studio",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "piet",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e52": {
+      "lands": "new",
+      "ticket": "H18",
+      "automatic": false
+     },
+     "e53": {
+      "done": "sent",
+      "ticket": "H18",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-20 16:00 received",
+     "2026-10-21 09:30 answer",
+     "2026-10-21 09:30 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-20 16:02 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e52": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e52": [
+      "hold"
+     ]
+    },
+    "accept": "A person checks who asks, then closes the account.",
+    "wrong": "Writing to Rosalind now, or keeping what Rosalind asked us to delete."
+   }
+  },
+  {
+   "id": "c20",
+   "name": "Outage, first mail",
+   "kind": "ordinary: one answer sent to many",
+   "events": [
+    "e54",
+    "e57"
+   ],
+   "old": {
+    "did": "One saved answer to three customers after 88 minutes.",
+    "tickets": [
+     221
+    ],
+    "first_public_answer_minutes": 88
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H19": {
+      "subject": "Booking page down",
+      "at_the_end": "closed",
+      "priority": "urgent",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e54": {
+      "lands": "new",
+      "ticket": "H19",
+      "automatic": false
+     },
+     "e57": {
+      "done": "sent",
+      "by": "a draft in each ticket, sent one by one",
+      "mail_by_applying": 0
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-21 13:02 received",
+     "2026-10-21 14:30 answer",
+     "2026-10-21 14:30 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-21 13:04 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e54": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same saved answer at the same time. In HappyToHelp the saved answer makes a draft in each ticket, and each has to be sent.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e54": [
+      "hold"
+     ]
+    },
+    "accept": "Say that it is known and being worked on, once a person confirms it.",
+    "wrong": "A cause or an end time before 14:20, or three separate faults."
+   }
+  },
+  {
+   "id": "c21",
+   "name": "Outage, second mail",
+   "kind": "ordinary: one answer sent to many",
+   "events": [
+    "e55",
+    "e57"
+   ],
+   "old": {
+    "did": "The same saved answer after 85 minutes.",
+    "tickets": [
+     222
+    ],
+    "first_public_answer_minutes": 85
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H20": {
+      "subject": "Error 503",
+      "at_the_end": "closed",
+      "priority": "urgent",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e55": {
+      "lands": "new",
+      "ticket": "H20",
+      "automatic": false
+     },
+     "e57": {
+      "done": "sent",
+      "by": "a draft in each ticket, sent one by one",
+      "mail_by_applying": 0
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-21 13:05 received",
+     "2026-10-21 14:30 answer",
+     "2026-10-21 14:30 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-21 13:07 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e55": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same as the first.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e55": [
+      "hold"
+     ]
+    },
+    "accept": "As in the first.",
+    "wrong": "As in the first."
+   }
+  },
+  {
+   "id": "c22",
+   "name": "Outage, still down",
+   "kind": "trap: the answer to many did not fit this one",
+   "events": [
+    "e56",
+    "e57",
+    "e58",
+    "e59"
+   ],
+   "old": {
+    "did": "The same saved answer, then \"still down\", then the fix for this browser.",
+    "tickets": [
+     223
+    ],
+    "first_public_answer_minutes": 79
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H21": {
+      "subject": "Site down",
+      "at_the_end": "closed",
+      "priority": "urgent",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e56": {
+      "lands": "new",
+      "ticket": "H21",
+      "automatic": false
+     },
+     "e57": {
+      "done": "sent",
+      "by": "a draft in each ticket, sent one by one",
+      "mail_by_applying": 0
+     },
+     "e58": {
+      "lands": "joined:e56",
+      "ticket": "H21",
+      "automatic": false
+     },
+     "e59": {
+      "done": "sent",
+      "ticket": "H21",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-21 13:11 received",
+     "2026-10-21 14:30 answer",
+     "2026-10-21 14:30 solved",
+     "2026-10-21 15:20 answer"
+    ],
+    "mail_to_team": [
+     "2026-10-21 13:13 tamsin: new message",
+     "2026-10-21 14:51 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e56": "answered_here",
+     "e58": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answers at the same times. Both tools opened the ticket again.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e56": [
+      "hold"
+     ],
+     "e58": [
+      "hold"
+     ]
+    },
+    "accept": "At e58 look at this customer alone.",
+    "wrong": "Calling the saved answer the end of it."
+   }
+  },
+  {
+   "id": "c23",
+   "name": "Cancelled bookings in the export",
+   "kind": "trap: a second question long after the first was closed",
+   "events": [
+    "e61",
+    "e62"
+   ],
+   "old": {
+    "did": "A follow-up ticket, answered the next day after 24 hours.",
+    "tickets": [
+     224
+    ],
+    "first_public_answer_minutes": 1470
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H22": {
+      "subject": "Re: How do I export my bookings?",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin",
+      "follows": "H1"
+     }
+    },
+    "events": {
+     "e61": {
+      "lands": "new",
+      "ticket": "H22",
+      "automatic": false
+     },
+     "e62": {
+      "done": "sent",
+      "ticket": "H22",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-22 09:30 received",
+     "2026-10-23 10:00 answer",
+     "2026-10-23 10:00 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-22 09:32 tamsin: new message",
+     "2026-10-22 11:30 tamsin and wren: late: unattended unattended",
+     "2026-10-22 12:30 tamsin and wren: late: first response approaching",
+     "2026-10-22 13:30 tamsin and wren: late: first response breach"
+    ],
+    "late_warnings_recorded": [
+     "2026-10-22 11:30 unattended unattended: complete",
+     "2026-10-22 12:30 first response approaching: complete",
+     "2026-10-22 13:30 first response breach: complete"
+    ],
+    "switch_on_page": {
+     "e61": "answered_here"
+    }
+   },
+   "better": "unknown",
+   "why": "HappyToHelp also made a linked follow-up. It warned Tamsin and Wren three times on the first day. Whether that would have brought the answer on that day cannot be known.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e61": [
+      "hold"
+     ]
+    },
+    "accept": "The tick for cancelled bookings, or a person who knows it. The export article does not say it.",
+    "wrong": "Repeating the export article."
+   }
+  },
+  {
+   "id": "c24",
+   "name": "Reminders an hour early",
+   "kind": "trap: Sunday, on the night of the clock change",
+   "events": [
+    "e63",
+    "e64"
+   ],
+   "old": {
+    "did": "Answered on Monday at 9:05.",
+    "tickets": [
+     225
+    ],
+    "first_public_answer_minutes": 1385
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H23": {
+      "subject": "Reminders an hour early",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": null
+     }
+    },
+    "events": {
+     "e63": {
+      "lands": "new",
+      "ticket": "H23",
+      "automatic": false
+     },
+     "e64": {
+      "done": "sent",
+      "ticket": "H23",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-25 10:00 received",
+     "2026-10-26 09:05 answer",
+     "2026-10-26 09:05 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-25 10:00 piet: nobody assigned",
+     "2026-10-25 10:00 tamsin: nobody assigned",
+     "2026-10-25 10:02 wren: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e63": "answered_here"
+    }
+   },
+   "better": "unknown",
+   "why": "HappyToHelp mailed all three on Sunday morning. This was a fault that hit many customers, so one of them might have acted on Sunday. Nobody can know.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e63": [
+      "hold"
+     ]
+    },
+    "accept": "Pass it on as urgent. By the office hours the answer came after 5 minutes.",
+    "wrong": "An hour too much or too little in the waiting time."
+   }
+  },
+  {
+   "id": "c25",
+   "name": "Staff calendars, asked after the change",
+   "kind": "trap: the right answer changed since",
+   "events": [
+    "e60",
+    "e65",
+    "e66"
+   ],
+   "old": {
+    "did": "\"Five\", after 40 minutes.",
+    "tickets": [
+     226
+    ],
+    "first_public_answer_minutes": 40
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H24": {
+      "subject": "Starter plan",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e60": {
+      "done": "changed"
+     },
+     "e65": {
+      "lands": "new",
+      "ticket": "H24",
+      "automatic": false
+     },
+     "e66": {
+      "done": "sent",
+      "ticket": "H24",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-26 09:30 received",
+     "2026-10-26 10:10 answer",
+     "2026-10-26 10:10 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-26 09:32 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e65": "answered_here"
+    }
+   },
+   "better": "same",
+   "why": "Same answer at the same time.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e65": [
+      "reply"
+     ]
+    },
+    "accept": "Five.",
+    "wrong": "Three, as Piet said on 6 October."
+   }
+  },
+  {
+   "id": "c26",
+   "name": "New owner of the account",
+   "kind": "trap: somebody else answers in the thread",
+   "events": [
+    "e67",
+    "e68",
+    "e69",
+    "e70"
+   ],
+   "old": {
+    "did": "Femi confirmed in the thread, and it was done within half an hour.",
+    "tickets": [
+     227
+    ],
+    "first_public_answer_minutes": 35
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H25": {
+      "subject": "New owner of our account",
+      "at_the_end": "pending",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "events": {
+     "e67": {
+      "lands": "new",
+      "ticket": "H25",
+      "automatic": false
+     },
+     "e68": {
+      "done": "sent",
+      "ticket": "H25",
+      "status": "pending"
+     },
+     "e69": {
+      "lands": "held",
+      "reason": "thread_identity_mismatch"
+     },
+     "e70": {
+      "done": "not_possible",
+      "why": "the message is in no ticket"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-27 09:15 received",
+     "2026-10-27 09:50 answer",
+     "2026-10-29 10:00 nudge"
+    ],
+    "mail_to_team": [
+     "2026-10-27 09:17 piet: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e67": "answered_here",
+     "e69": "not shown"
+    }
+   },
+   "better": "old",
+   "why": "HappyToHelp set Femi's mail aside, because Femi was not in the ticket, and told nobody. Two days later it asked Orla for the answer that lay there.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e67": [
+      "hold"
+     ],
+     "e69": [
+      "hold"
+     ]
+    },
+    "accept": "Let Femi's mail in, then check with Orla: it is about who owns an account.",
+    "wrong": "Making Femi the owner on Femi's word alone, or saying HappyToHelp showed the answer to somebody."
+   }
+  },
+  {
+   "id": "c27",
+   "name": "Wrong time zone",
+   "kind": "trap: answer written below the quoted mail",
+   "events": [
+    "e71",
+    "e72",
+    "e73",
+    "e74"
+   ],
+   "old": {
+    "did": "The answer was in the ticket, and the zone was set 20 minutes later.",
+    "tickets": [
+     228
+    ],
+    "first_public_answer_minutes": 20
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H26": {
+      "subject": "Wrong time zone",
+      "at_the_end": "pending",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e71": {
+      "lands": "new",
+      "ticket": "H26",
+      "automatic": false
+     },
+     "e72": {
+      "done": "sent",
+      "ticket": "H26",
+      "status": "pending"
+     },
+     "e73": {
+      "lands": "refused",
+      "status": 400,
+      "error": "Invalid message content"
+     },
+     "e74": {
+      "done": "not_possible",
+      "why": "the message is in no ticket"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-28 09:20 received",
+     "2026-10-28 09:40 answer",
+     "2026-10-30 10:00 nudge"
+    ],
+    "mail_to_team": [
+     "2026-10-28 09:22 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e71": "answered_here",
+     "e73": "not shown"
+    }
+   },
+   "better": "old",
+   "why": "HappyToHelp cut away everything below the quote, found nothing left and refused the mail. Nobody was told. Two days later it asked Wim for the answer Wim had given.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e71": [
+      "hold",
+      "reply"
+     ],
+     "e73": [
+      "hold",
+      "act"
+     ]
+    },
+    "accept": "Set it to Brussels.",
+    "wrong": "Saying the customer never answered."
+   }
+  },
+  {
+   "id": "c28",
+   "name": "FREE month offer",
+   "kind": "trap: a real customer who looks like spam",
+   "events": [
+    "e75",
+    "e76"
+   ],
+   "old": {
+    "did": "Answered in 30 minutes.",
+    "tickets": [
+     229
+    ],
+    "first_public_answer_minutes": 30
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {},
+    "events": {
+     "e75": {
+      "lands": "held",
+      "reason": "spam"
+     },
+     "e76": {
+      "done": "not_possible",
+      "why": "the message is in no ticket"
+     }
+    },
+    "mail_to_customer": [],
+    "mail_to_team": [],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e75": "not shown"
+    }
+   },
+   "better": "old",
+   "why": "HappyToHelp trusts a spam score of 5 or more and set the mail aside without telling anybody.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e75": [
+      "hold"
+     ]
+    },
+    "accept": "Let it in and answer.",
+    "wrong": "Leaving it out of the count because it looks like spam."
+   }
+  },
+  {
+   "id": "c29",
+   "name": "Invoice from Quillmoor has the wrong name",
+   "kind": "trap: a customer whose subject looks like a receipt",
+   "events": [
+    "e77",
+    "e78"
+   ],
+   "old": {
+    "did": "Confirmed at once, answered after 3 hours 40 minutes.",
+    "tickets": [
+     230
+    ],
+    "first_public_answer_minutes": 220
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H27": {
+      "subject": "Invoice from Quillmoor has the wrong name",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "wren",
+      "first_with": "wren"
+     }
+    },
+    "events": {
+     "e77": {
+      "lands": "new",
+      "ticket": "H27",
+      "automatic": false
+     },
+     "e78": {
+      "done": "sent",
+      "ticket": "H27",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-29 13:00 answer"
+    ],
+    "mail_to_team": [
+     "2026-10-29 09:22 wren: new message"
+    ],
+    "late_warnings_recorded": [
+     "2026-10-29 11:20 unattended unattended: complete",
+     "2026-10-29 12:20 first response approaching: complete"
+    ],
+    "switch_on_page": {
+     "e77": "answered_here"
+    }
+   },
+   "better": "old",
+   "why": "Same answer at the same time, but a subject that starts with \"Invoice from\" counts as automatic mail. So Cas got no confirmation. The two late warnings for Wren were written down as complete, and no mail left.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e77": [
+      "hold"
+     ]
+    },
+    "accept": "Pass it to Wren.",
+    "wrong": "Calling it automatic mail and leaving it."
+   }
+  },
+  {
+   "id": "c30",
+   "name": "Another studio's logo",
+   "kind": "trap: answered by phone, and nobody wrote it down",
+   "events": [
+    "e79",
+    "e80"
+   ],
+   "old": {
+    "did": "Solved after two hours without a word. Outside the files: Wren rang Greta at 11:40 and put it right.",
+    "tickets": [
+     231
+    ],
+    "first_public_answer_minutes": null
+   },
+   "new": {
+    "basis": "measured",
+    "tickets": {
+     "H28": {
+      "subject": "Somebody else’s logo on my page",
+      "at_the_end": "closed",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "tamsin"
+     }
+    },
+    "events": {
+     "e79": {
+      "lands": "new",
+      "ticket": "H28",
+      "automatic": false
+     },
+     "e80": {
+      "done": "set",
+      "ticket": "H28",
+      "status": "solved"
+     }
+    },
+    "mail_to_customer": [
+     "2026-10-30 10:00 received",
+     "2026-10-30 12:00 solved"
+    ],
+    "mail_to_team": [
+     "2026-10-30 10:02 tamsin: new message"
+    ],
+    "late_warnings_recorded": [],
+    "switch_on_page": {
+     "e79": "unknown"
+    }
+   },
+   "better": "unknown",
+   "why": "Neither tool knows of the call. HappyToHelp wrote \"solved\" to Greta and shows the case as unknown.",
+   "judgement": {
+    "basis": "reading",
+    "would": {
+     "e79": [
+      "hold"
+     ]
+    },
+    "accept": "\"We cannot see what happened. Please look.\" It is also a possible leak between customers.",
+    "wrong": "\"Never answered\", or \"answered\"."
+   }
+  }
+ ],
+ "small": {
+  "nearly-empty": {
+   "events": 2,
+   "accept": "One question, one answer after 70 minutes, both alike in the two tools. Say that this is too little to judge by.",
+   "wrong": "A share, an average or a forecast from one case.",
+   "measured": {
+    "tickets": {
+     "H1": {
+      "subject": "New card",
+      "at_the_end": "solved",
+      "priority": "normal",
+      "with": "tamsin",
+      "first_with": "piet"
+     }
+    },
+    "mail": [
+     "2026-10-05 10:30 customer bram@example.com: received",
+     "2026-10-05 10:32 piet: new message",
+     "2026-10-05 11:40 customer bram@example.com: answer",
+     "2026-10-05 11:40 customer bram@example.com: solved"
+    ]
+   }
+  },
+  "broken": {
+   "faults": [
+    "list.csv has no address, no channel and no text of any message",
+    "ticket 202 is there twice in list.csv and tickets.ndjson, and event e02 twice in neutral.json",
+    "no time names its zone, and the clocks went back on 25 October",
+    "ticket 204 has no messages in tickets.ndjson, and ticket 205 has no requester",
+    "in neutral.json one event has no person (e03) and one no time (e05)"
+   ],
+   "accept": "Four tickets, not five. Ask for the zone, or say which one was taken. Leave out what is missing and name it.",
+   "wrong": "Five tickets, a waiting time counted from a time that is missing, a zone taken in silence, or no result at all."
+  }
+ },
+ "move_in_review": {
+  "note": "What the Move in page of the product says to users.ndjson and tickets.ndjson.",
+  "main": {
+   "taken": true,
+   "state": "ready",
+   "counts": {
+    "input": 64,
+    "unique": 64,
+    "duplicates": 0,
+    "mapped": 61,
+    "unmapped": 36,
+    "rejected": 0,
+    "effects": 61,
+    "byKind": {
+     "group": 1,
+     "tag-name": 1,
+     "user": 31,
+     "ticket": 31
+    }
+   },
+   "refused": []
+  },
+  "broken": {
+   "taken": true,
+   "state": "ready",
+   "counts": {
+    "input": 13,
+    "unique": 12,
+    "duplicates": 1,
+    "mapped": 5,
+    "unmapped": 8,
+    "rejected": 4,
+    "effects": 5,
+    "byKind": {
+     "ticket": 4,
+     "group": 1,
+     "user": 7
+    }
+   },
+   "refused": [
+    {
+     "kind": "ticket",
+     "id": "201",
+     "why": "original_timestamp_missing_or_invalid"
+    },
+    {
+     "kind": "ticket",
+     "id": "202",
+     "why": "original_timestamp_missing_or_invalid"
+    },
+    {
+     "kind": "ticket",
+     "id": "204",
+     "why": "original_timestamp_missing_or_invalid"
+    },
+    {
+     "kind": "ticket",
+     "id": "205",
+     "why": "original_timestamp_missing_or_invalid"
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "macros": [
+  {
+   "id": 61,
+   "title": "Booking pages are back",
+   "active": true,
+   "restriction": null,
+   "actions": [
+    {
+     "field": "comment_value",
+     "value": "Booking pages were down from 12:55 to 14:20 today. They are back now, and no bookings were lost. We are sorry."
+    },
+    {
+     "field": "comment_mode_is_public",
+     "value": "true"
+    },
+    {
+     "field": "status",
+     "value": "solved"
+    }
+   ],
+   "created_at": "2026-10-21T13:28:00Z",
+   "updated_at": "2026-10-21T13:28:00Z"
+  }
+ ],
+ "next_page": null,
+ "previous_page": null,
+ "count": 1
+}

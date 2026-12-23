@@ -115,6 +115,8 @@ export async function thereAndBackJourney(){
   assert.deepEqual((({at,at_iso,...rest})=>rest)(waiting.conversations.find(row=>row.id===asked).moved_in),{last_turn:'customer',source:'zendesk'})
   assert.deepEqual(await texts(annHere),['Is the teapot back?',silent,'It is back on Monday','Monday is fine'])
   await upload([...desk.tickets.keys()]);assert.deepEqual(await counts(),after)
+  // Going back once more, the export says of each message whether Zendesk has it, also on a conversation that began here.
+  assert.deepEqual((await call('conversations.export')).conversations.find(row=>row.id===asked).messages.filter(row=>row.brought_from).map(row=>[row.text,row.brought_from.product]),[['Did it arrive?','zendesk'],['A new one is on its way','zendesk'],['And the lid?','zendesk']])
  }finally{await close();await app.close()}
 }
 

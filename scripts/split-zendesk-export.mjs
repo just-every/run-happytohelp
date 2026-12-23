@@ -121,9 +121,10 @@ export function splitExport(current,previous,files=new Map()){
  for(const ticket of [...records.ticket.values()].sort(byId)){
   const id=String(ticket.id);if(withheld.has(id))continue
   const old=before?.ticket.get(id),people=(comments,...others)=>[...new Set([...others,...comments.map(comment=>comment.author_id)].filter(id=>id!=null).map(String))].filter(id=>!staff.has(id)).flatMap(id=>{used.add(id);return person(id)})
-  if(old&&!previous.withoutComments.includes(id)){
+  if(old&&!previous.withoutComments.includes(id))changed('ticket',ticket)
+  // A ticket another system numbers may be the importer's own conversation, copied there. The importer knows, so it gets the whole ticket whenever it changed.
+  if(old&&!previous.withoutComments.includes(id)&&!(ticket.external_id!=null&&(old.status!==ticket.status||ticket.comments.length!==old.comments.length))){
    const held=new Map(old.comments.map(comment=>[String(comment.id),comment]))
-   changed('ticket',ticket)
    const wrote=ticket.comments.some(comment=>comment.public!==false&&!held.has(String(comment.id)))
    if((wrote||old.status!==ticket.status)&&ticket.updated_at)statuses.push([line('ticket_status',statusOf(ticket))])
    for(const comment of ticket.comments){

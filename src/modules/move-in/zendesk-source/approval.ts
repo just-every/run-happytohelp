@@ -5,7 +5,7 @@ import {approve,getRun} from '../service'
 import type {Run} from '../types'
 import type {PullContext} from './context'
 import {finishPull} from './follow'
-export interface BatchSummary {tickets:number;ticketsNew:number;ticketsRefused:number;replies?:number;statuses?:number;users:number;organizations:number;articles:{published:number;draft:number;heldBack:number};refused:number;error?:string;skipped?:boolean}
+export interface BatchSummary {tickets:number;ticketsNew:number;ticketsRefused:number;replies?:number;statuses?:number;ownCopies?:number;users:number;organizations:number;articles:{published:number;draft:number;heldBack:number};refused:number;error?:string;skipped?:boolean}
 export interface PullBatch {ordinal:number;run_id:string;summary_json:string|null;state:string;error:string|null;review_fingerprint:string|null;plan_json:string|null;total:number;filename:string}
 export const pullBatches=async(env:Env,pullId:string)=>(await env.DB.prepare('SELECT p.ordinal,p.run_id,p.summary_json,r.state,r.error,r.review_fingerprint,r.plan_json,r.total,r.filename FROM move_in_zendesk_pull_runs p JOIN move_in_runs r ON r.id=p.run_id WHERE p.pull_id=? ORDER BY p.ordinal').bind(pullId).all<PullBatch>()).results
 /** A batch is prepared for review in these states, then applied or undone. One that
@@ -22,6 +22,7 @@ export async function summarize(env:Env,run:Run){
   const reasons=(d.omissions??[]).map((o:any)=>o.reason)
   if(d.rejection){summary.refused++;if(d.sourceId)refusals.push({kind:d.kind,sourceId:String(d.sourceId),reason:String(d.rejection)})}
   if(d.kind==='ticket'){summary.tickets++;if(d.rejection)summary.ticketsRefused++;else if(d.targets?.some((t:any)=>t.kind==='conversation'))summary.ticketsNew++}
+  else if(d.kind==='own_ticket')summary.ownCopies=(summary.ownCopies??0)+1
   else if(d.kind==='ticket_comment'){if(!d.rejection&&d.targets?.some((t:any)=>t.kind==='reply'))summary.replies!++}
   else if(d.kind==='ticket_status'){if(!d.rejection&&d.targets?.some((t:any)=>t.kind==='status'))summary.statuses!++}
   else if(d.kind==='user')summary.users++

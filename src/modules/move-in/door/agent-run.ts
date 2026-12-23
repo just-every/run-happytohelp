@@ -21,6 +21,7 @@ import {recordKey,withdrawn,withdrawnPlans} from '../../import-kit/src/door/inve
 import {earlierFiles} from './earlier-files'
 import {explainPending} from './pending-import'
 import {planLaterFile} from './later-file'
+import {OWN_TICKET} from '../own-tickets'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -162,6 +163,12 @@ const refusedEarlier=(snapshot:DoorSnapshot)=>{
  return refused.length?{refusedEarlier:refused}:{}
 }
 
+/** Copies of this workspace's own conversations, left out of the import, and what each one brought. */
+const ownConversations=(plan:DoorSnapshot['plan'])=>{
+ const copies=plan.entries.filter(entry=>entry.source.kind===OWN_TICKET).map(entry=>entry.source.payload as {id:string;conversation:string;brought:string[]})
+ return copies.length?{own_conversations:copies.map(({id,conversation,brought})=>({ticket_id:id,conversation_id:conversation,messages_brought_in:brought.length}))}:{}
+}
+
 async function finishedImport(request:DoorRequest,planId:string){
  const {job}=await status(request,{planId})
  return {planId,job}
@@ -176,7 +183,7 @@ export async function reviewedResult(request:DoorRequest,action:string,result:an
  })
  if(!snapshot)return result
  const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan)
- return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refusedEarlier(snapshot)}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+ return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refusedEarlier(snapshot),...ownConversations(snapshot.plan)}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
   unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))})
 }
 

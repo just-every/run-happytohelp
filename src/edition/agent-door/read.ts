@@ -63,8 +63,10 @@ export const protectedText=(text:string)=>/\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}
 export function readClasses(record:unknown):ClassAndFacts[]{
  return protectedText(JSON.stringify(record))?[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[{class:'standard',facts:{measure:1}}]
 }
-/** The subject of a mail that opened a matter of its own yet joined this ticket. A reply's subject says nothing new. */
-const ownSubject=(mail:string|null,ticket:string|null)=>mail&&!/^\s*(?:re|aw|sv|vs|fwd?|wg|tr)\s*:|\[H2H:/i.test(mail)&&mail.trim()!==ticket?.trim()?{mail_subject:mail.trim()}:{}
+const bareSubject=(subject:string)=>subject.replace(/^\s*(?:(?:re|aw|sv|vs|fwd?|wg|tr)\s*:\s*)+/i,'').trim()
+/** The subject of mail that joined this ticket without naming it, where it is another one. Solving counts the same mail as
+ * a question of its own (conversations/unanswered.ts). */
+const ownSubject=(joined:string|null,ticket:string|null)=>joined&&bareSubject(joined)!==bareSubject(ticket??'')?{mail_subject:joined.trim()}:{}
 /** `history:false` leaves out the change history, which is most of a quiet ticket, and gives its count. */
 export async function conversationRead(env:Env,who:Who,id:string,{history=true}={}){
  const actor=await actorFor(env,who)
@@ -80,7 +82,7 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
    SELECT 1 FROM contacts ct WHERE ct.project_id=m.project_id AND ct.id=m.actor_id AND ${realContactSql('ct')} AND ${livePortalContact()}))
    THEN m.actor_id END actor_id,m.actor_role,m.revision,m.created_at,m.erased_at,${operatorTurnSql},
   CASE WHEN m.actor_role NOT IN ('contact','system') AND m.erased_at IS NULL THEN ${agentMessageMailSql} END recorded_mail,
-  CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL THEN (SELECT CASE WHEN json_valid(i.evidence_json) THEN substr(json_extract(i.evidence_json,'$.subject'),1,500) END
+  CASE WHEN m.actor_role='contact' AND m.erased_at IS NULL THEN (SELECT CASE WHEN json_valid(i.evidence_json) AND json_extract(i.evidence_json,'$.joined')=1 THEN substr(json_extract(i.evidence_json,'$.subject'),1,500) END
    FROM inbound_emails i WHERE i.project_id=m.project_id AND i.message_id=m.id LIMIT 1) END own_subject,
   op.agent_name,op.sponsor_name,op.approvers_json FROM messages m
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'

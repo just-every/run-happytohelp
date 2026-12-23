@@ -516,7 +516,9 @@ the company has promised is held only when you mark it, so if you are not sure, 
 
 A new mail from a customer who has an open ticket joins that ticket, whatever its
 subject. When its subject differs from the ticket’s, the message carries it as
-`mail_subject`: the customer may be asking about something else.
+`mail_subject`: the customer may be asking about something else. Solving counts such
+mail as a question of its own, whatever its subject. A reply that belongs to the
+ticket already carries no `mail_subject`, and neither does the ticket's first message.
 
 Use `happytohelp.conversations.read` for the latest recorded status. The
 transcript includes `email_status` on messages with a recorded outcome,

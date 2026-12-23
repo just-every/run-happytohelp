@@ -127,9 +127,11 @@ export async function firstDaysJourney(t){
  // A customer's second question by a new mail joins the open ticket. The agent sees that mail's own subject.
  const kim=await write('kim@supplier.example.test','Change of address','We move in March.')
  assert.equal(await write('kim@supplier.example.test','Re: Change of address','To Perth.'),kim)
- const turns=(await call(read,{id:kim})).content
- assert.equal(turns.ticket.subject,'Receipt for my order?')
- assert.deepEqual(turns.messages.filter(item=>item.actor_role==='contact').map(item=>item.mail_subject),[undefined,'Change of address',undefined])
+ const subjects=async()=>{const {ticket,messages}=(await call(read,{id:kim})).content;return [ticket.subject,...messages.filter(item=>item.actor_role==='contact').map(item=>item.mail_subject)]}
+ assert.deepEqual(await subjects(),['Receipt for my order?',undefined,'Change of address','Re: Change of address'])
+ // Each mail that names no ticket counts as a question when the ticket is solved, and no other message does, whatever the ticket is called.
+ await app.db.prepare("UPDATE conversations SET subject='Change of address' WHERE id=?").bind(kim).run()
+ assert.deepEqual(await subjects(),['Change of address',undefined,undefined,undefined])
 
  // The provider stops taking mail: the first thing an agent reads says so, until mail leaves again.
  const bo=await write('bo@example.test','Invoice','Where is my invoice?')

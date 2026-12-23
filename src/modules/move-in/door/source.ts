@@ -69,7 +69,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const earlier=await earlierFiles(),given=[...unique.values()],{records,deleted=[],same=[],differs=new Map()}:{records:SourceRecord[];deleted?:SourceRecord[];same?:SourceRecord[];differs?:Map<string,string[]>}=vendor==='zendesk'?await readHeldTickets(env,projectId,given,conflicts,earlier)
+   const earlier=await earlierFiles(),given=[...unique.values()],{records,deleted=[],same=[],refused=[],differs=new Map()}:{records:SourceRecord[];deleted?:SourceRecord[];same?:SourceRecord[];refused?:SourceRecord[];differs?:Map<string,string[]>}=vendor==='zendesk'?await readHeldTickets(env,projectId,given,conflicts,earlier)
     :vendor==='intercom'||vendor==='freshdesk'?await readHeldConversations(env,projectId,vendor,given,conflicts,earlier):{records:given}
    const result=await prepareBundle(env,run,{...bundle,records},conflicts,statements=>env.DB.batch(statements),grantor,earlier)
    for(const [key,names] of differs)if(names.length)result.prepared.omissions.set(key,[...(result.prepared.omissions.get(key)??[]),...names.map(name=>TICKET_DIFFERS+name)])
@@ -77,6 +77,7 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
    if(earlier)result.source.records=earlier.settle(result.source.records,result.prepared)
    for(const note of deleted){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['ticket_deleted_there'])}
    for(const note of same){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['nothing_new_since_import'])}
+   for(const note of refused){result.source.records.push(note);result.prepared.rejections.set(recordKey(note),'source_changed_conflict')}
    prepared=result.prepared;onPrepared(upload.sha256)
    if(result.source.records.length>Math.min(LIMITS.records,limits.maxRecords))throw new Error('source_record_limit')
    return result.source.records.map(record=>({kind:record.kind,sourceId:record.sourceId,payload:record.payload,...(record.location.pointer!==undefined?{pointer:record.location.pointer}:{})}))

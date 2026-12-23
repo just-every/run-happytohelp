@@ -922,7 +922,7 @@ Each source shows where it stands: **With the old tool** (before any step), **Sw
 
 ## Intercom
 
-The simplest route needs only an Intercom access token: **Settings → Project →
+The simplest route needs only an Intercom access token: **Settings → Workspace →
 Move in → Intercom** shows a Terminal script that reads every conversation and
 its contacts from the [Conversations API](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/conversations/conversation)
 (`Intercom-Version: 2.16`) and writes `intercom-move-in-1.jsonl`, `-2` and so

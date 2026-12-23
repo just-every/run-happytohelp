@@ -27,7 +27,7 @@ then decides availability when its away setting is on; an enabled visitor
 assistant with its provider key installed keeps the widget available when
 nobody is online.
 
-**Settings → Project → Availability → Right now** uses the same availability
+**Settings → Workspace → Availability → Right now** uses the same availability
 as the server and widget and identifies the governing SLA calendar. Away
 notices, headers and replies show the next reopening when known, otherwise
 **Human response time** from **Settings → Widget**. With acceptance on, a

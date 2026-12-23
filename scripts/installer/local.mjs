@@ -22,6 +22,7 @@ import {fileRecords} from '@runeditrun/rer/modules/portability/files';
 import {checkArchiveSnapshot,readDurableObjects,snapshotSql} from './durable-objects.mjs';
 import {nativeMigrationDecision} from './migration-ledger.mjs';
 import {derivedSearchIndexes} from './search-index-sql.mjs';
+import {refuseOlderThanErasure} from './restore.mjs';
 import {inboxRebuildSql} from './inbox-entries-sql.mjs';
 import {cutoverRebuildSql} from './cutover-bounds-sql.mjs';
 import {contactTallyRebuildSql} from './contact-bounds-sql.mjs';
@@ -74,6 +75,7 @@ async function archiveInput(path){
 }
 
 const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async context=>{
+ if(verb==='import')await refuseOlderThanErasure(context);
  await context.store.run('Collecting local migrations',process.execPath,['scripts/migrations.mjs'],{cwd:context.root,signal:context.signal,heavy:false});
  let snapshots;
  if(verb==='export'){

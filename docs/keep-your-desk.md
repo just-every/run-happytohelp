@@ -142,10 +142,12 @@ back on the **Agents** page at any time. It does not cover replies to tickets th
 keeps itself, and a yes to those does not cover your other desk. If your company's policy asks
 each time, limits messages to customers or blocks them, the policy decides.
 
-**Money always asks.** HappyToHelp holds each answer that gives, promises, refuses or changes
-money, or names a price that is not in your published help articles. That yes covers one answer.
-A rule for small sums does not apply here. HappyToHelp reads the words, and your agent has to say
-as well whether they are about money. See
+**Money asks for a yes of its own.** Your agent has to say of each answer whether it gives,
+promises, refuses or changes money. If it does, the answer waits for you, and that yes covers this
+one answer. An answer that names a sum which is not in your published help articles waits as well,
+whatever your agent says. When the words look like money and your agent says they decide nothing
+about it, HappyToHelp asks your agent to look once more, and then its answer counts. Your policy
+can hold every mention of money instead. A rule for small sums does not apply here. See
 [Money needs the owner's own yes](AGENT-DOOR.md#money-needs-the-owners-own-yes).
 
 ## When somebody writes in between
@@ -254,10 +256,10 @@ approvals follow within a minute or so. Notes and answers that are already in yo
 - **Earlier answers.** In Zendesk, the search looks through the words of your earlier tickets. In
   Freshdesk, it compares the subjects of the 100 tickets that changed last, at most 90 days back.
 
-## Cloudflare's free plan
+## Which Cloudflare plan
 
-Moving in needs a paid Cloudflare plan. Keeping your desk is built to stay within the free one, but
-nobody has proven that on a free account yet: see **Processor time** below. A look asks your desk for
+**Use Workers Paid.** Keeping your desk is meant for the paid plan, as moving in is. It is untried on
+Cloudflare's free plan, and our own count below comes close to its limits. A look asks your desk for
 the open tickets and then reads only those that changed. It stores a few lines, not your history.
 
 The free plan allows 50 requests to other services and 50 calls to the database in one run of the

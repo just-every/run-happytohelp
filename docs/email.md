@@ -284,11 +284,13 @@ No webhook sends mail or changes ticket status. Read the result through
 
 Choose **Your email provider**, then **Mailgun**, and enter the verified sending domain, region, sender address and domain-scoped sending key. Enter the separate HTTP webhook signing key to receive Mailgun forwards; incoming Mailgun mail refuses without it. The Routes administration key is not a sending or signing key.
 
-`rer deploy` (rer 0.2.209) checks sign-in mail only for Resend, SendGrid, Cloudflare and Run Edit Run's relay, so it refuses a deploy whose only provider is Mailgun. Until rer accepts Mailgun, deploy with one of those, or with `MAIL_PROVIDER=none`, and keep the Mailgun settings below for when it does: `MAIL_MODE=own`, `EMAIL_PROVIDER=mailgun`, `EMAIL_FROM`, `MAILGUN_DOMAIN`, `MAILGUN_REGION`, `MAILGUN_SENDING_KEY` and, for receiving, `MAILGUN_WEBHOOK_SIGNING_KEY`.
+`rer deploy` (rer 0.2.282) checks sign-in mail only for Resend, SendGrid, Cloudflare and Run Edit Run's relay, so it refuses a deploy whose only provider is Mailgun. Until rer accepts Mailgun, deploy with one of those, or with `MAIL_PROVIDER=none`, and keep the Mailgun settings below for when it does: `MAIL_MODE=own`, `EMAIL_PROVIDER=mailgun`, `EMAIL_FROM`, `MAILGUN_DOMAIN`, `MAILGUN_REGION`, `MAILGUN_SENDING_KEY` and, for receiving, `MAILGUN_WEBHOOK_SIGNING_KEY`.
 
 For a platform installation, save the choice and fields in **Settings → App settings**, then use the normal owner Publish flow. Stored values do not establish which bindings the currently published Worker holds. Platform adoption and installed proof remain separate from this seed's declarations.
 
-Resend, SendGrid and Cloudflare Email Sending use the inputs in the table above and the same explicit choice and publication step. A secret-only `--set-secret` command cannot turn an Off installation on.
+Resend, SendGrid and Cloudflare Email Sending use the inputs in the table above and the same explicit choice and publication step. On an installation that is Off, `rer deploy --env-file <file> --set-secret NAMES` turns sending on when `MAIL_PROVIDER` is among the names, so give it together with the other settings of that provider. Without `MAIL_PROVIDER` it only stores the values, and the installation stays Off.
+
+Keep the file, and pass it with `--env-file` to every later deploy. rer 0.2.282 refuses a deploy without it, with exit code 4. The Worker that runs keeps running, and nothing is lost.
 
 ### Turn sending off again
 
@@ -433,7 +435,7 @@ The runtime reads `APP_ORIGIN` for its callback origin. On a native deployment, 
 
 Both use `INTEGRATION_ENCRYPTION_KEY`, the installation's base64-encoded 32-byte encryption key. Retain the existing key; replacing it without migrating credentials makes existing connections unreadable. Native setup generates this key for a new installation. Back it up privately with your installation secrets.
 
-Keep input values in an owner-only, mode 0600 private env file outside the repository. Preserve your existing owner, origin and sending-provider settings in that file. For your own provider, email must be explicitly enabled with `MAIL_MODE=own` and `EMAIL_PROVIDER` set to your configured sending provider, with its required inputs; an Off installation refuses mailbox input updates. Managed installations retain their existing managed configuration. Do not paste keys in ticket notes, shell arguments or source files.
+Keep input values in an owner-only, mode 0600 private env file outside the repository. Preserve your existing owner, origin and sending-provider settings in that file. For your own provider, email must be explicitly enabled with `MAIL_MODE=own` and `EMAIL_PROVIDER` set to your configured sending provider, with its required inputs; an Off installation refuses updates of the mailbox inputs alone. Managed installations retain their existing managed configuration. Do not paste keys in ticket notes, shell arguments or source files.
 
 For an already deployed installation, install each provider input from the private file, substituting the input name only for `SETTING_NAME`:
 
@@ -441,7 +443,7 @@ For an already deployed installation, install each provider input from the priva
 pnpm exec rer deploy --environment production --env-file /path/to/private-mail.env --set-secret SETTING_NAME
 ```
 
-Repeat for both client inputs and, only if not already installed, `INTEGRATION_ENCRYPTION_KEY`. The same command installs the IMAP settings below. For a hostname or sending-provider change, run a full deployment with the same private file. When you switch between Run Edit Run and your own provider, the installer automatically replaces the held mail key once it has recorded the previous deployment’s mail inputs. Saving a secret alone does not enable an Off installation or change its origin.
+Repeat for both client inputs and, only if not already installed, `INTEGRATION_ENCRYPTION_KEY`. The same command installs the IMAP settings below. For a hostname or sending-provider change, run a full deployment with the same private file. When you switch between Run Edit Run and your own provider, the installer automatically replaces the held mail key once it has recorded the previous deployment’s mail inputs. Saving one of these inputs does not turn on an Off installation or change its origin. Saving `MAIL_PROVIDER` does turn sending on: see [Turn Mailgun on](#turn-mailgun-on).
 
 ### Google Gmail setup
 

@@ -46,7 +46,7 @@ function Asked({name,zendesk}){
   </ul>
   {zendesk&&<p>Zendesk asks you to allow “read”, which covers everything you can see there. The search for open tickets needs it.</p>}
   <p>Your tickets stay in {name}, and your history is not copied. HappyToHelp keeps only the text it works with, and only for a short time.</p>
-  <p>You can try this on Cloudflare’s free plan. Moving in needs a paid one.</p>
+  <p>This is meant for Cloudflare’s paid plan, Workers Paid. Nobody has tried it on the free one.</p>
  </>;
 }
 

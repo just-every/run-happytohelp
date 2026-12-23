@@ -69,7 +69,9 @@ Stop dev, then use `rer export --output exports/installation.rer`.
 The new private archive includes supported domain tables with an integrity hash
 and explicit exclusions. After `rer reset --yes`, restore with
 `rer import --input exports/installation.rer --yes`. Import validates the
-archive and restores atomically into an empty destination. Run setup afterwards
+archive and restores atomically into an empty destination. If somebody was erased
+after an older backup was made, that backup would bring them back. Add
+`--journal` with your newest backup and rer refuses the older one. Run setup afterwards
 to re-enter local configuration. Native identities/password hashes are retained;
 sessions, one-use links, private settings and transient execution state
 are excluded. Remote transfer exits 4.

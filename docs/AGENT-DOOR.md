@@ -1431,9 +1431,11 @@ application without a Business gets none of them.
 
 **What asks the owner.** `answer` reaches a customer. Its surface is
 `happytohelp.outside_desk.answer.customer`, a kind of its own: the owner's yes to it lasts 90 days,
-or 30 or 365 if he chooses so, and does not cover replies here, nor the other way round. Money is
-held for his own yes as in [Money needs the owner's own yes](#money-needs-the-owners-own-yes), with
-`money` and `ask_owner` as for a reply, and no rule for small sums lets it go. `draft`, `learn` and
+or 30 or 365 if he chooses so, and does not cover replies here, nor the other way round. Money goes
+by [Money needs the owner's own yes](#money-needs-the-owners-own-yes), with `money` and `ask_owner` as
+for a reply: your answer in `money` decides, a sum in no published article asks him, and
+`money_look_again` can ask you once more. A payment recorded here does not count as shown there, and no
+rule for small sums lets such an answer go. `draft`, `learn` and
 `withdraw` are internal writes of class `standard`, under surfaces with the tool's own name.
 
 **After his answer.** `owner_answers` says `yes_sent`, `yes_not_sent`, `no`, `no_answer`,

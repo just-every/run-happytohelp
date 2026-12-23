@@ -23,13 +23,19 @@ interface Row {id:string;revision:number;created_at:number;reply:number;joined:n
 
 /** The matters that still wait. As many replies as open matters answer them all; fewer cannot
  * have. A customer's further message belongs to what is already open. */
-function waiting(turns:Turn[]){
- let open:Turn[]=[],replies=0
+function waiting<T extends Pick<Turn,'reply'|'matter'>>(turns:readonly T[]){
+ let open:T[]=[],replies=0
  for(const turn of turns){
   if(!turn.reply){if(turn.matter||!open.length)open.push(turn)}
   else if(open.length&&++replies>=open.length){open=[];replies=0}
  }
  return open
+}
+/** The turns of one ticket since it was last solved that keep it from being solved. A single matter keeps nothing open.
+ * The replay of imported mail (switch-on/handling) solves by it too. */
+export function unansweredTurns<T extends Pick<Turn,'reply'|'matter'>>(turns:readonly T[]){
+ const open=waiting(turns)
+ return open.length>1||open.some(question=>question.matter)?open:[]
 }
 
 /** The message in which this ticket's customer asked not to be written to. */
@@ -69,8 +75,8 @@ export async function unansweredQuestions(env:Env,projectId:string,id:string,{re
  }
  // A merged question comes after the message that was this ticket's last when it was merged.
  turns.sort((a,b)=>a.after-b.after)
- const open=waiting([...turns.map(entry=>entry.turn),...replying?[{id:'',subject:null,at:0,reply:true,matter:false}]:[]])
- return [...open.length>1||open.some(question=>question.matter)?open:[],...apart].map(({id,subject,at})=>({id,subject,at:new Date(at).toISOString()}))
+ const open=unansweredTurns([...turns.map(entry=>entry.turn),...replying?[{id:'',subject:null,at:0,reply:true,matter:false}]:[]])
+ return [...open,...apart].map(({id,subject,at})=>({id,subject,at:new Date(at).toISOString()}))
 }
 
 const named=(questions:UnansweredQuestion[])=>questions.slice(0,5).map(question=>question.subject===null?'a question on a merged ticket':`“${question.subject.slice(0,120)}”`).join(', ')+(questions.length>5?` and ${questions.length-5} more`:'')

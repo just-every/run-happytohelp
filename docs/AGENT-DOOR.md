@@ -1356,14 +1356,13 @@ out, because it shows how earlier messages were answered. It is `null` for a mes
 | --- | --- |
 | `new` | It opens a ticket. |
 | `joined` | It goes into a ticket that is there: its own thread, or this customer's latest open ticket when it names none. `with` has the first message of that ticket. |
-| `held` | It waits in Suspended mail and is in no ticket: another address wrote into the ticket, or nothing tells the customer's words from the quoted mail. |
-| `refused` | It holds nothing but quoted mail or a signature, and no file. |
+| `held` | It waits in Suspended mail and is in no ticket: another address wrote into the ticket, nothing tells the customer's words from the quoted mail, or it says nothing of its own and has no file. |
 | `duplicate` | The same words from the same address at the same moment, sent to two addresses. `with` has the first copy. |
 | `cannot_tell` | An import does not carry enough to say. |
 
 `told` lists who in the team hears of it and when, late warnings included. `mail` lists what the customer
 gets: `received`, `answer`, `solved` and `reminder`. `notes` are full sentences, for example that the
-answer to one matter solves the shared ticket while the other matter still waits, or before the team was done with it. `happytohelp.limits` beside
+answer to one matter leaves the shared ticket open because the other matter still waits, or solves it before the team was done with it. `happytohelp.limits` beside
 the totals names what nobody can tell from an import. Pass those on with your result.
 
 The tickets of this account exist only while the call runs. It opens, joins, mails and warns nothing.

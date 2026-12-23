@@ -1,5 +1,5 @@
 import {classifyInboundEmail,emailEvidence} from '../../integrations/email-classification'
-import {unclearEmailReply,visibleEmailReply} from '../../integrations/email-reply'
+import {repeatsEarlierMail,unclearEmailReply,visibleEmailReply} from '../../integrations/email-reply'
 import {asksForNoMoreMail} from '../../customers/asks-no-mail'
 import type {HandlingRules} from './rules'
 import {ReplayTicket,type Said,type Status} from './ticket'
@@ -35,10 +35,12 @@ export function replayHandling(conversations:readonly OldConversation[],rules:Ha
   let words=event.text.trim(),program=false
   if(mail){
    words=visibleEmailReply(event.text)
+   const unclear=!words&&!event.files&&unclearEmailReply(event.text)
+   if(!words&&!unclear&&!repeatsEarlierMail(event.text))words=old.subject.trim()
    if(!words&&!event.files){
-    if(!unclearEmailReply(event.text))return stop('refused','no_words')
-    if(thread){thread.until(event.at);thread.tell('held',event.at,handling);thread.answerHeld=true}
-    return stop('held','quote_unclear')
+    // Whoever looks after the ticket hears of it once while such mail waits.
+    if(thread){thread.until(event.at);if(!thread.answerHeld)thread.tell('held',event.at,handling);thread.answerHeld=true}
+    return stop('held',unclear?'quote_unclear':'says_nothing')
    }
    const same=plain(old.subject,event.text),key=`${from}\n${same}`,earlier=seen.get(key)?.find(item=>from&&item.conversation!==old.id&&event.at-item.at<=sameMoment)
    if(earlier){
@@ -48,7 +50,9 @@ export function replayHandling(conversations:readonly OldConversation[],rules:Ha
    }
    seen.set(key,[...seen.get(key)??[],{at:event.at,conversation:old.id,message_id:event.id}])
    // The import has no headers, so only the address and the subject can speak of a program here.
-   program=classifyInboundEmail(emailEvidence({envelopeFrom:from??'unknown@invalid.example',headerFrom:from,subject:old.subject,headers:[]})).reasons.length>0
+   // One address stands for both, so nothing here says that a program sent it from an address of its own.
+   const author=from??'unknown@invalid.example'
+   program=classifyInboundEmail(emailEvidence({envelopeFrom:author,headerFrom:author,subject:old.subject,headers:[]})).reasons.length>0
   }
   if(old.blocked)handling.notes.push('blocked_today')
   thread?.until(event.at)
@@ -84,7 +88,7 @@ export function replayHandling(conversations:readonly OldConversation[],rules:Ha
   if(program){ticket.quiet=true;handling.notes.push('looks_like_machine')}
   if(old.marked){ticket.quiet=true;handling.notes.push('marked')}
   else if(asksForNoMoreMail(words)||asksForNoMoreMail(old.subject))handling.notes.push('no_more_mail')
-  ticket.customer(said,words,handling)
+  ticket.customer(said,words,handling,ticket!==thread&&handling.lands==='joined')
   course.last=handling;course.filed=true
  }
 
@@ -92,7 +96,7 @@ export function replayHandling(conversations:readonly OldConversation[],rules:Ha
   const {old,last}=course,ticket=threads.get(old.id)
   if(!last)return
   if(!course.filed){
-   const note:Note|null=last.lands==='duplicate'?'second_answer':last.lands==='held'?'answer_not_possible':last.lands==='refused'?'not_seen':null
+   const note:Note|null=last.lands==='duplicate'?'second_answer':last.lands==='held'?'answer_not_possible':null
    if(note&&!last.notes.includes(note))last.notes.push(note)
    return
   }
@@ -107,7 +111,7 @@ export function replayHandling(conversations:readonly OldConversation[],rules:Ha
   const {old}=course,ticket=threads.get(old.id)
   if(!ticket||!course.filed||old.merged&&ticket.from.size>1)return
   ticket.until(at)
-  ticket.set(finished(old.status)?'solved':old.status,at,known,later(at))
+  ticket.leave(old.id,finished(old.status)?'solved':old.status,at,known,later(at))
  }
 
  const steps:Step[]=[]

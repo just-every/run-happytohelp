@@ -1,3 +1,4 @@
+import {NO_WORDS} from '../conversations/no-words'
 import {noRequesterId} from '../customers/no-requester'
 import {nativeId,tagKey} from './readers/common'
 import {importedPriority} from './ticket-import'
@@ -10,8 +11,8 @@ import {sanitize} from './zendesk-source/sanitize'
 // without its markup. None of that is somebody changing the words.
 const words=(value:unknown)=>typeof value==='string'?String(sanitize(value,{redacted:0})).replace(/\s+/g,' ').trim():null
 /** A comment that a pull brought in earlier may hold a reference where it repeats a help article. The words around it decide. */
-const reads=(here:string,there:string|null)=>{
- if(there===null||here===there)return here===there
+const reads=(here:string,there:string)=>{
+ if(here===there)return true
  const [start,...rest]=here.split(/⟦k:[a-f0-9]{32}⟧/),end=rest.pop()
  if(end===undefined||!there.startsWith(start)||!there.endsWith(end))return false
  let at=start.length
@@ -26,8 +27,10 @@ export async function rewrittenComments(db:D1Database,project:string,comments:{i
  for(let start=0;start<ids.length;start+=500){
   const rows=(await db.prepare('SELECT n.id,n.content,1 open FROM json_each(?2) wanted CROSS JOIN messages n ON n.id=wanted.value AND n.project_id=?1 AND n.erased_at IS NULL UNION ALL SELECT n.id,n.content,0 open FROM json_each(?2) wanted CROSS JOIN move_in_notes n ON n.id=wanted.value AND n.project_id=?1').bind(project,JSON.stringify(ids.slice(start,start+500))).all<{id:string;content:string;open:number}>()).results
   for(const {id,content,open} of rows){
-   const {plain_body,body,public:shown}=given.get(id),here=words(content)!
-   if(typeof shown==='boolean'&&shown!==!!open||![plain_body,body].some(value=>reads(here,words(value))))changed.add(id)
+   const {plain_body,body,public:shown}=given.get(id),here=words(content)!,there=[plain_body,body].map(words).filter(value=>!!value) as string[]
+   // One that came without text stands here as the line that says so, whichever files it names.
+   const none=!here||here.startsWith(NO_WORDS),same=there.length?there.some(value=>reads(here,value)||none&&value.startsWith(NO_WORDS)):none&&(plain_body!==undefined||body!==undefined)
+   if(typeof shown==='boolean'&&shown!==!!open||!same)changed.add(id)
   }
  }
  return changed

@@ -1,5 +1,6 @@
 import type {Env} from '../../../../platform/env'
 import {canonicalJson,sha256} from '../../../import-kit/src/provenance/identity'
+import {NO_WORDS} from '../../../conversations/no-words'
 import {emailKey} from '../../../move-in/contact-keys'
 import {contactDigests} from '../../../move-in/identities'
 import {nativeId} from '../../../move-in/readers/common'
@@ -56,7 +57,7 @@ export async function newsOf(env:Env,row:MailboxRow,reader:MailboxReader,threads
 const status=(ticket:string,state:'open'|'solved',at:string,customer?:string)=>({type:'ticket_status',id:sha256(canonicalJson([ticket,state,at])),ticket_id:ticket,status:state,updated_at:at,...(customer?{customer_at:customer}:{})})
 function content(body:Body|undefined){
  if(!body)return '(This message could not be read. It is in the mailbox.)'
- return [body.text||'(No words in this message.)',...(body.cut?['(Cut here. The whole message is in the mailbox.)']:[]),...(body.files.length?[`(Files in the mailbox, not copied here: ${body.files.join(', ')})`]:[])].join('\n\n')
+ return [body.text||NO_WORDS,...(body.cut?['(Cut here. The whole message is in the mailbox.)']:[]),...(body.files.length?[`(Files in the mailbox, not copied here: ${body.files.join(', ')})`]:[])].join('\n\n')
 }
 
 /** Which of these messages and conversations an earlier read or import brought in. */

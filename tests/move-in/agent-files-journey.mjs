@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {startApp} from '../journeys/kit/app.mjs'
+import {customer,history} from './helpscout-fixtures.mjs'
 import {conversationsWentOn} from './went-on.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,seconds,signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -13,7 +14,7 @@ const run=promisify(execFile),at='2026-12-01T09:00:00Z',split=new URL('../../scr
 const lines=rows=>rows.map(row=>JSON.stringify(row)).join('\n')+'\n'
 const person=(id,name)=>({user:{id,name,email:`customer-${id}@example.test`,role:'end-user',created_at:at,updated_at:at}})
 const ticket=(id,status,comments,requester=10)=>({ticket:{id,requester_id:requester,submitter_id:requester,subject:`Synthetic order ${id}`,status,created_at:at,updated_at:`2026-12-0${comments.length}T09:00:00Z`,via:{channel:'email'},
- comments:comments.map(([author_id,body,open=true],index)=>({id:id*100+index,author_id,body,public:open,created_at:`2026-12-0${index+1}T09:00:00Z`}))}})
+ comments:comments.map(([author_id,body,open=true,file],index)=>({id:id*100+index,author_id,body,public:open,created_at:`2026-12-0${index+1}T09:00:00Z`,...(file?{plain_body:body,html_body:'<p>&nbsp;</p>',attachments:[{id:id*1000+index,file_name:file,content_type:'image/png',size:4}]}:{})}))}})
 
 // Intercom's documented shapes (Data API 2.16): the opening message is the source, everything after it a part.
 const talker=(id,email,name=null)=>({type:'contact',id,name,email,created_at:1796115600,updated_at:1796115600})
@@ -124,7 +125,7 @@ export async function agentFilesJourney(){
   const talks=async()=>Object.fromEntries((await call('conversations.list',{moved_in:true})).conversations.filter(row=>row.moved_in.source==='intercom').map(row=>[row.moved_in.source_ticket_id,row]))
   const chatted=await talks();assert.deepEqual(Object.keys(chatted).sort(),['1','2','3'],'a visitor who never left an address came along too')
   assert.equal(chatted[1].excerpt,'It broke again','what a customer wrote to reopen a conversation came along');assert.equal(arrived.public_messages,5)
-  assert.equal(chatted[3].excerpt,'File left in Intercom: error.png','a message that was only a file names it')
+  assert.equal(chatted[3].excerpt.replace(/\s+/g,' '),'(No words in this message.) File left in Intercom: error.png','a message that was only a file says so and names it')
   assert.match(chatted[2].excerpt,/^Synthetic question 2\s+File left in Intercom: plan\.pdf$/,'a message with words names the file that stayed behind too')
   // As the plan tool says: what was written in Intercom since comes with a later file.
   const wentOn=await review(Buffer.from(lines([talker('visitor',null),talk(2,'visitor',[['comment','user','<p>Anybody there?</p>']])])),'intercom')
@@ -136,12 +137,28 @@ export async function agentFilesJourney(){
   // An answer in the words of the company's own help article, published here before the move: from its agent, in a
   // later file and on the Move in page it comes in word for word.
   const article='To return a parcel, open your order, choose Return and print the label. We pay the postage within thirty days.',page=`/api/move-in/projects/${owner.projectId}/imports`
-  const stands=async id=>(await app.sql('SELECT m.content,1 open FROM messages m JOIN move_in_conversations d ON d.conversation_id=m.conversation_id WHERE d.source_id=?1 UNION ALL SELECT n.content,0 FROM move_in_notes n JOIN move_in_conversations d ON d.conversation_id=n.conversation_id WHERE d.source_id=?1 ORDER BY open DESC',id)).map(row=>[row.content.trim(),row.open])
+  const stands=async id=>(await app.sql('SELECT m.content,1 open,m.created_at at FROM messages m JOIN move_in_conversations d ON d.conversation_id=m.conversation_id WHERE d.source_id=?1 UNION ALL SELECT n.content,0,n.created_at FROM move_in_notes n JOIN move_in_conversations d ON d.conversation_id=n.conversation_id WHERE d.source_id=?1 ORDER BY open DESC,at',id)).map(row=>[row.content.trim(),row.open])
   const brings=async rows=>{const plan=await review(Buffer.from(lines(rows)));assert.deepEqual([plan.refused,plan.rejected],[undefined,[]]);assert.equal((await apply(plan)).job?.state,'completed');return plan}
   await app.ok(`/api/knowledge/${owner.projectId}/articles`,{token:owner.token,body:{title:'Returning a parcel',content:article,status:'published'}})
   const repeats=[[40,'How do I return it?'],[40,article],[40,article,false]],told=[['How do I return it?',1],[article,1],[article,0]]
   await brings([person(40,'Paula Synthetic'),ticket(60,'solved',repeats,40)]);assert.deepEqual(await stands('60'),told)
   await brings([person(40,'Paula Synthetic'),ticket(60,'solved',[...repeats,[40,article]],40)]);assert.deepEqual(await stands('60'),[...told.slice(0,2),[article,1],told[2]])
+  // A mail that was only a file, a note that is one, and a mail with nothing at all keep their ticket whole. Each says
+  // that it had no text, and a later file finds it unchanged.
+  const none='(No words in this message.)',silent=[[42,'Where is it?'],[42,'',true,'photo.png'],[42,' ',false,'label.png'],[42,'']],quiet=[['Where is it?',1],[`${none}\n\nFiles: photo.png`,1],[none,1],[`${none}\n\nFiles: label.png`,0]],pia=person(42,'Pia Synthetic')
+  await brings([pia,ticket(62,'open',silent,42)]);assert.deepEqual(await stands('62'),quiet)
+  const mailed=await app.first("SELECT m.actor_role,m.created_at,json_extract(s.author_json,'$.name') name FROM messages m JOIN move_in_message_sources s ON s.message_id=m.id WHERE s.source_id='6201'");assert.deepEqual(mailed,{actor_role:'contact',created_at:Date.parse('2026-12-02T09:00:00Z'),name:'Pia Synthetic'})
+  assert.equal((await waiting())[62].moved_in.last_turn,'customer','as for mail that arrives here without text')
+  const more=[...silent,[42,'Hello?'],[42,'']],grown=await brings([pia,ticket(62,'open',more,42)]);assert.deepEqual(grown.tickets.list.map(row=>[row.replies,row.notes,row.refusedComments]),[[2,0,undefined]])
+  assert.deepEqual(await stands('62'),[...quiet.slice(0,3),['Hello?',1],[none,1],quiet[3]])
+  // Words that stand there now where there were none are a change, and only that comment is left out.
+  const filled=await review(Buffer.from(lines([pia,ticket(62,'solved',[...more.slice(0,3),[42,'It came'],...more.slice(4)],42)])));assert.deepEqual(filled.rejected.map(({kind,sourceId,reason})=>[kind,sourceId,reason]),[['ticket_comment','6203','source_changed_conflict']])
+  assert.equal((await call('import.discard',{vendor:'zendesk',id:filled.planId})).refused,undefined)
+  // Help Scout keeps the names of its files elsewhere.
+  const scout=history(901,8);Object.assign(scout.page._embedded.threads[2],{body:'',_embedded:{attachments:[{id:1,filename:'kettle.png',mimeType:'image/png',size:4}]}});scout.page._embedded.threads[1].body=null
+  const helped=await review(Buffer.from(lines([customer(8,'person8@example.test'),scout.conversation,scout.page])),'helpscout');assert.deepEqual([helped.refused,helped.rejected],[undefined,[]]);assert.equal((await apply(helped,'helpscout')).job?.state,'completed')
+  assert.deepEqual(await stands('901'),[[`${none}\n\nFiles: kettle.png`,1],['Historical reply',1],[none,0]])
+
   const settle=async()=>{for(let jobs;(jobs=await app.takeJobs()).length;)await app.runJobs(jobs.filter(job=>job.type==='move-in'))}
   const {data:given}=await app.ok(page+'?vendor=zendesk',{method:'POST',token:owner.token,raw:true,headers:{'X-Import-Filename':'page.jsonl','X-Import-Schema':'2.16','Content-Type':'application/octet-stream'},body:lines([person(41,'Paul Synthetic'),ticket(61,'solved',repeats.map(([,...said])=>[41,...said]),41)])})
   await settle();await app.ok(`${page}/${given.id}/apply`,{token:owner.token,body:{fingerprint:(await app.ok(`${page}/${given.id}`,{token:owner.token})).data.plan.fingerprint}});await settle()

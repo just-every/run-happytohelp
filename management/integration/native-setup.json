@@ -78,7 +78,7 @@
           "label": "Off until I turn each one on"
         }
       ],
-      "help": "Away replies, received and solved emails, and the rating card in chat. Choose Off if you want to approve messages to customers first."
+      "help": "Away replies, received and solved emails, the rating card in chat, and answers by the AI assistant, which then writes drafts for you. Choose Off if you want to approve messages to customers first."
     },
     {
       "name": "OWNER_NAME",

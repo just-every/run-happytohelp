@@ -97,5 +97,6 @@ export async function quietStartJourney(){
   const owner=await app.ok('/api/identity/bootstrap',{body:{email:'owner@desk.example.test',password:randomUUID(),allowedOrigin:origin,automaticMessages:'off'}})
   const {messages}=(await app.ok(`/api/management/projects/${owner.projectId}/automatic-messages`,{token:owner.token})).data
   assert.ok(messages.every(message=>!message.on))
+  assert.equal((await app.first('SELECT json_extract(settings_json,\'$.ai_reply_mode\') mode FROM project_settings WHERE project_id=?',owner.projectId)).mode,'draft','nor does the assistant answer once it has a key')
  }finally{await app.close()}
 }

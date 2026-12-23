@@ -15,5 +15,5 @@ export async function startUnderCompanyRule(env:Env):Promise<void>{
   if(policy?.iss!==env.RER_OWNER_CLAIM_ISSUER||policy?.sub!==env.RER_OWNER_CLAIM_INSTALLATION_ID)return
   document=policy.document
  }else if(row.local_document)document=JSON.parse(row.local_document)
- if(document&&customerRule(document))await env.DB.batch(quietStart(env,row.project_id,'company_rule'))
+ if(document&&customerRule(document))await env.DB.batch(quietStart(env,row.project_id,env.RER_OWNER_CLAIM_ISSUER?'business_rule':'company_rule'))
 }

@@ -13,15 +13,16 @@ export const newWorkspace=(db:D1Database,projectId:string,when:SqlGuard,now=Date
   .bind(projectId,'{"automatic_messages":{"start":"on"}}',now,...when.params)
 
 /** Starts a new workspace with its automatic customer messages off, once. They are ordinary saved settings from then
- * on: what a person already chose stays, and what a person turns on later stays on. */
-export function quietStart(env:Env,projectId:string,reason:'setup'|'company_rule',now=Date.now()):D1PreparedStatement[]{
+ * on: what a person already chose stays, and what a person turns on later stays on. The assistant starts in draft too;
+ * a rule its Business signed is left to edition/agent-door/ai-rule, which also gives auto back when that rule ends. */
+export function quietStart(env:Env,projectId:string,reason:'setup'|'company_rule'|'business_rule',now=Date.now()):D1PreparedStatement[]{
  const fresh={sql:`EXISTS(SELECT 1 FROM project_settings s JOIN projects p ON p.id=s.project_id WHERE s.project_id=? AND json_extract(s.settings_json,'$.automatic_messages.start')='on' AND p.created_at>=?)`,params:[projectId,now-NEW_FOR]}
  return [
   ...defaultTriggers.map(row=>env.DB.prepare(`INSERT INTO notification_triggers(project_id,event,channel,brand_id,enabled,subject,body,expected_reply_time,updated_at)
    SELECT ?,?,?,?,0,?,?,?,? WHERE ${fresh.sql} AND NOT EXISTS(SELECT 1 FROM notification_triggers WHERE project_id=? AND event=?)`)
    .bind(projectId,row.event,row.channel,row.brand_id,row.subject,row.body,row.expected_reply_time,now,...fresh.params,projectId,row.event)),
   auditStatement(env.DB,{projectId,category:'data',action:'automatic_messages.started_off',actor:{type:'system'},source:'system',target:{type:'project',id:projectId},detail:{reason}},now,fresh),
-  env.DB.prepare(`UPDATE project_settings SET settings_json=json_set(json_insert(settings_json,'$.away_reply_enabled',json('false'),'$.csat_widget_enabled',json('false')),'$.automatic_messages.start','off'),updated_at=? WHERE project_id=? AND ${fresh.sql}`)
+  env.DB.prepare(`UPDATE project_settings SET settings_json=json_set(json_insert(settings_json,'$.away_reply_enabled',json('false'),'$.csat_widget_enabled',json('false')${reason==='business_rule'?'':",'$.ai_reply_mode','draft'"}),'$.automatic_messages.start','off'),updated_at=? WHERE project_id=? AND ${fresh.sql}`)
    .bind(now,projectId,...fresh.params),
  ]
 }

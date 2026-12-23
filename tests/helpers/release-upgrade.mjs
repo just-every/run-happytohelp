@@ -69,7 +69,7 @@ async function upgrade(label) {
     previous = await createBaseline();
     assert.equal(previous.migrationCount, applied.length);
     const populate = baseline?.populate ?? populate03;
-    const data = await populate(previous.origin, previous);
+    const data = await populate(previous.origin, previous, Boolean(baseline));
     // close(false) keeps the baseline's state (its helper reports it as retained); it is upgraded in place here.
     runtimeDirectory = previous.directory; await previous.close(false); previous = undefined;
     const state = join(runtimeDirectory, 'state');

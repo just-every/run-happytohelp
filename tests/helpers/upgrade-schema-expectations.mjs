@@ -13,6 +13,7 @@ const ticketProjectionMigrations=[
   '347_live_integration_event_admission.sql',
   '348_inbox_projection_frontier.sql',
   '349_workflow_journal_admission.sql',
+  '379_own_agent_keys.sql',
 ].map(migration=>{
   const sql=readFileSync(new URL('../../migrations/'+migration,import.meta.url),'utf8');
   const replacements=new Map();

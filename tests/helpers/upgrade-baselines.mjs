@@ -73,7 +73,8 @@ async function populate021(origin) {
 // password, an accepted member and a pending invitation, two workspaces with
 // saved appearance, contacts, a visitor conversation with an attachment and
 // operator replies, and a published article in a category.
-export async function populate03(origin) {
+// Releases before 0.4.124, all the pinned ones, promise an answer time nobody entered.
+export async function populate03(origin, _runtime, namesAnswerTime = true) {
   const call = client(origin);
   const owner = {email: 'owner-03@example.test', password: 'synthetic-upgrade-03-owner-password'};
   const setup = await call('/api/identity/bootstrap', {body: {name: 'Upgrade 0.3 desk', ownerName: 'Upgrade Owner', email: owner.email, password: owner.password, allowedOrigin: origin, primaryColor: '#204b3a'}});
@@ -118,7 +119,7 @@ export async function populate03(origin) {
     assert.ok(awayIndex > 0, 'the extra predecessor message is an away reply after a visitor message');
     const away = messages[awayIndex], visitorMessage = messages[awayIndex - 1];
     assert.equal(visitorMessage.actor_role, 'contact');
-    const expected = {local_id: 'away:reply', actor_role: 'system', actor_id: 'away', project_id: projectId, conversation_id: conversation.id, revision: visitorMessage.revision + 1, content: "Thanks for your message. Upgrade Desk is away right now. We'll reply here. Responds within 24 hours"};
+    const expected = {local_id: 'away:reply', actor_role: 'system', actor_id: 'away', project_id: projectId, conversation_id: conversation.id, revision: visitorMessage.revision + 1, content: "Thanks for your message. Upgrade Desk is away right now. We'll reply here." + (namesAnswerTime ? ' Responds within 24 hours' : '')};
     assert.ok(away.id);
     for (const [field, value] of Object.entries(expected)) assert.equal(away[field], value, `predecessor away reply: ${field}`);
     if ('media' in away) assert.deepEqual(away.media, []);

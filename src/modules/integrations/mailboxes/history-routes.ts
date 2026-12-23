@@ -19,11 +19,11 @@ mailboxHistoryRoutes.post(root,async c=>{
  const lease=crypto.randomUUID(),claim=await c.env.DB.prepare("UPDATE mailbox_connections SET sync_lock=?,sync_lock_until=? WHERE id=? AND project_id=? AND status='connected' AND (sync_lock_until IS NULL OR sync_lock_until<?) AND json_extract(cursor_json,'$.mode')='history'").bind(lease,Date.now()+900000,row.id,row.project_id,Date.now()).run()
  if(!claim.meta.changes)throw new HTTPException(409,{message:'Mailbox history is already being read or the connection changed'})
  try{
-  const available=new Set((await historyFolders(c.env,row)).map(folder=>folder.id)),folders=[...new Set<string>(body.folders)].sort()
+  const available=new Map((await historyFolders(c.env,row)).map(folder=>[folder.id,folder.name])),folders=[...new Set<string>(body.folders)].sort()
   if(folders.some(folder=>!available.has(folder)))throw new HTTPException(400,{message:'A selected folder is no longer available. Reload folders.'})
   const messages=await readHistory(c.env,row,folders)
   if(!messages.length)return c.json({empty:true,messages:0})
-  const bytes=await historySource(row,messages)
+  const bytes=await historySource(row,messages,available)
   // Re-read both session authority and connection after the provider work.
   await importActor(c)
   const live=await getMailbox(c.env,row.project_id,row.id)

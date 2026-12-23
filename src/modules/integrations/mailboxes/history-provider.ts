@@ -7,7 +7,8 @@ import {openImap,quote} from './socket'
 import {readCredential} from './store'
 
 const gmail='https://gmail.googleapis.com/gmail/v1/users/me',graph='https://graph.microsoft.com/v1.0/me'
-export interface HistoryMessage {id:string;thread?:string;raw:Uint8Array}
+/** `folders`: ids of every selected folder holding the message. For Gmail, every label on it. */
+export interface HistoryMessage {id:string;thread?:string;raw:Uint8Array;folders:string[]}
 export interface HistoryFolder {id:string;name:string}
 function historyGraphUrl(value:string){const url=providerUrl(value);if(url.hostname!=='graph.microsoft.com'||!/^\/v1\.0\/me\/mailfolders(?:(?:\/[^/]+|\('[^']+'\))(?:\/(?:childfolders|messages))?)?$/i.test(url.pathname))throw new HTTPException(502,{message:'Invalid mailbox history page'});return url.href}
 const invalid=()=>new HTTPException(502,{message:'Mailbox provider returned an invalid history page'})
@@ -37,10 +38,10 @@ export async function historyFolders(env:Env,row:MailboxRow):Promise<HistoryFold
 /** Explicit finite read, never delta, watch, modify, STORE, SELECT or SMTP. A
  * selection beyond the ordinary Move in bounds is refused before admission. */
 export async function readHistory(env:Env,row:MailboxRow,folders:string[]):Promise<HistoryMessage[]>{
- const messages:HistoryMessage[]=[],seen=new Set<string>();let bytes=0,calls=0
- const admit=(id:string,thread:string|undefined,raw:Uint8Array)=>{
+ const messages:HistoryMessage[]=[],seen=new Map<string,string[]>();let bytes=0,calls=0
+ const admit=(id:string,thread:string|undefined,raw:Uint8Array,folders:string[])=>{
   bytes+=raw.length;if(bytes>1024*1024||messages.length>=1000)throw new HTTPException(413,{message:'Selected history exceeds the current Move in limit. Select smaller folders; nothing was imported.'})
-  messages.push({id,thread,raw})
+  messages.push({id,thread,raw,folders})
  }
  const budget=()=>{if(++calls>150)throw new HTTPException(413,{message:'Selected history needs too many provider reads. Select smaller folders; nothing was imported.'})}
  if(row.provider==='imap'){
@@ -52,7 +53,7 @@ export async function readHistory(env:Env,row:MailboxRow,folders:string[]):Promi
     const uids=search.lines.filter(l=>/^\* SEARCH(?:\s|$)/i.test(l)).flatMap(l=>l.slice(8).trim().split(/\s+/).filter(Boolean).map(Number))
     if(uids.some(uid=>!Number.isSafeInteger(uid)||uid<1||uid>0xffffffff)||new Set(uids).size!==uids.length)throw invalid()
     if(uids.length>1000-messages.length)throw new HTTPException(413,{message:'Selected history exceeds the current Move in limit. Select smaller folders; nothing was imported.'})
-    for(const uid of uids){budget();const result=await session.command(`UID FETCH ${uid} (UID BODY.PEEK[])`);if(result.literals.length!==1)throw invalid();admit(`${folder}:${uidValidity}:${uid}`,undefined,result.literals[0])}
+    for(const uid of uids){budget();const result=await session.command(`UID FETCH ${uid} (UID BODY.PEEK[])`);if(result.literals.length!==1)throw invalid();admit(`${folder}:${uidValidity}:${uid}`,undefined,result.literals[0],[folder])}
    }finally{await session.wire.close()}
   }
  }else{
@@ -63,9 +64,16 @@ export async function readHistory(env:Env,row:MailboxRow,folders:string[]):Promi
    while(url){budget();if(pages.has(url))throw invalid();pages.add(url)
     const result:Record<string,any>=await providerJson(url,{headers}),items=row.provider==='gmail'?result.messages||[]:result.value
     if(!Array.isArray(items)||items.length>100)throw invalid()
-    for(const item of items){if(typeof item.id!=='string'||!item.id||item.id.length>2048)throw invalid();if(seen.has(item.id))continue;seen.add(item.id);budget()
-     const raw=row.provider==='gmail'?unbase64((await providerJson(`${gmail}/messages/${encodeURIComponent(item.id)}?format=raw`,{headers},2*1024*1024)).raw):(await providerBytes(`${graph}/messages/${encodeURIComponent(item.id)}/$value`,{headers},1024*1024)).bytes
-     admit(item.id,typeof (item.threadId||item.conversationId)==='string'?item.threadId||item.conversationId:undefined,raw)
+    for(const item of items){if(typeof item.id!=='string'||!item.id||item.id.length>2048)throw invalid()
+     const known=seen.get(item.id);if(known){if(!known.includes(folder))known.push(folder);continue}
+     budget()
+     const found=[folder];seen.set(item.id,found);let raw:Uint8Array
+     if(row.provider==='gmail'){
+      const mail=await providerJson(`${gmail}/messages/${encodeURIComponent(item.id)}?format=raw`,{headers},2*1024*1024)
+      raw=unbase64(mail.raw)
+      for(const label of Array.isArray(mail.labelIds)?mail.labelIds:[])if(typeof label==='string'&&!found.includes(label))found.push(label)
+     }else raw=(await providerBytes(`${graph}/messages/${encodeURIComponent(item.id)}/$value`,{headers},1024*1024)).bytes
+     admit(item.id,typeof (item.threadId||item.conversationId)==='string'?item.threadId||item.conversationId:undefined,raw,found)
     }
     url=row.provider==='gmail'?(result.nextPageToken?`${gmail}/messages?${new URLSearchParams({labelIds:folder,maxResults:'100',includeSpamTrash:'true',pageToken:result.nextPageToken})}`:undefined):(result['@odata.nextLink']?historyGraphUrl(result['@odata.nextLink']):undefined)
    }

@@ -1,6 +1,6 @@
 import type {MappingInput,PreparedMapping} from '../types'
 import {recordKey} from '../types'
-import {nativeId,time} from './common'
+import {nativeId,tagKey,time} from './common'
 import {completeNativeValue} from '../targets'
 import {suppliedAttachments} from '../supplied-attachments'
 import {noRequesterId} from '../../customers/no-requester'
@@ -37,7 +37,7 @@ export async function prepareMailbox({projectId,source,tagIds}:MappingInput):Pro
     }
     tables.conversations=[{id:target,project_id:projectId,contact_id:p.requester_id===null?noRequesterId(projectId):id('contact',p.requester_id),revision:p.messages.length,last_message_id:tables.messages.at(-1).id,assigned_to:null,resolved_at:state==='open'?null:updated,created_at:created,updated_at:updated}]
     tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor:'mailbox',source_id:record.sourceId,subject:p.subject,source_state:state,source_channel:'email'}]
-    tables.conversation_tags=(p.tags||[]).map((name:string)=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name.toLowerCase())||id('tag',name.toLowerCase())}))
+    tables.conversation_tags=[...new Set<string>((p.tags||[]).map(tagKey))].map(name=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name)||id('tag',name)}))
     if(p.updated_at)source.updated_at=p.updated_at
    }else if(kind==='ticket_comment'){
     // A later message of a mailbox that is followed joins the conversation an earlier read brought in.

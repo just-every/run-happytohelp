@@ -30,7 +30,7 @@ export async function mailboxHistoryJourney({browserProof}={}){
   if(url.pathname.endsWith('/settings/sendAs'))return Response.json({sendAs:[]})
   if(url.pathname.endsWith('/profile'))return Response.json({emailAddress:'synthetic-happytohelp-gmail@example.test'})
   if(url.pathname==='/v1.0/me')return Response.json({mail:'synthetic-happytohelp-microsoft@example.test'})
-  if(url.pathname.endsWith('/labels'))return Response.json({labels:[{id:'Archive',name:'Archive'},{id:'Sent',name:'Sent'}]})
+  if(url.pathname.endsWith('/labels'))return Response.json({labels:[{id:'Archive',name:'Archive'},{id:'Sent',name:'Sent'},{id:'STARRED',name:'STARRED'},{id:'UNREAD',name:'UNREAD'},{id:'Label_7',name:'To do/Alex'}]})
   if(url.pathname==='/v1.0/me/mailFolders'&&url.searchParams.has('$skip'))return Response.json({value:[]})
   if(url.pathname==='/v1.0/me/mailFolders')return Response.json({value:[{id:'Archive',displayName:'Archive',childFolderCount:1}], '@odata.nextLink':'https://graph.microsoft.com/v1.0/me/mailFolders?$skip=1'})
   if(url.pathname.endsWith('/childFolders'))return Response.json({value:[{id:'Sent',displayName:'Sent',childFolderCount:0}]})
@@ -41,7 +41,7 @@ export async function mailboxHistoryJourney({browserProof}={}){
    return Response.json(url.searchParams.has('pageToken')?{messages:[{id:'synthetic-happytohelp-2',threadId:'synthetic-happytohelp-thread'}]}:{messages:[{id:'synthetic-happytohelp-1',threadId:'synthetic-happytohelp-thread'}],nextPageToken:'synthetic-happytohelp-next'})
   }
   const m=url.pathname.match(/\/messages\/synthetic-happytohelp-([12])(?:\/\$value)?$/);assert.ok(m,'unexpected provider read: '+url.pathname)
-  return url.hostname==='graph.microsoft.com'?new Response(raws[Number(m[1])-1]):Response.json({raw:raws[Number(m[1])-1].toString('base64url')})
+  return url.hostname==='graph.microsoft.com'?new Response(raws[Number(m[1])-1]):Response.json({labelIds:m[1]==='1'?['Archive','STARRED','UNREAD','Label_7']:['Sent'],raw:raws[Number(m[1])-1].toString('base64url')})
  }})
  try{
   const w=await app.seedWorkspace('synthetic-happytohelp-history'),token=w.tokens.owner,base=`/api/management/projects/${w.projectId}`,boxes=base+'/mailboxes'
@@ -92,6 +92,7 @@ export async function mailboxHistoryJourney({browserProof}={}){
    assert.equal(conversations.length,prior.n+1)
    const latest=conversations.at(-1),rows=await app.sql('SELECT * FROM messages WHERE conversation_id=? ORDER BY revision',latest.id)
    assert.equal(rows.length,2);assert.match(rows[0].content,/café/);assert.deepEqual(rows.map(m=>m.actor_role),provider==='imap'?['contact','operator']:['contact','contact'])
+   assert.deepEqual((await app.sql('SELECT t.name FROM conversation_tags h JOIN workspace_tags t ON t.id=h.tag_id WHERE h.conversation_id=? ORDER BY t.name',latest.id)).map(tag=>tag.name),provider==='gmail'?['Archive','Mailbox history: gmail','STARRED','Sent','To do/Alex']:['Archive','Mailbox history: '+provider,'Sent'],'folders and labels stay visible as tags')
    const {messages,original_requester}=await ok('/api/conversations/'+latest.id+'/messages')
    assert.deepEqual(original_requester,{kind:'unknown'})
    assert.equal(messages[0].author.kind,'contact')

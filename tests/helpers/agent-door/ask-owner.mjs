@@ -276,7 +276,11 @@ export async function askOwnerJourney(t){
   ['payout','Payouts reach your bank account within two days'],['erstattung','Wir erstatten den Rest Ihres Abos','Öffnen Sie die Rechnung.']]){
   const held=await publishes(slug,step+'\n\n'+sentence+'.')
   assert.ok(held.words?.covers.includes(`in the sentence “${sentence}”`),JSON.stringify([slug,held]))
-  assert.equal((await view(held.approval)).yes,'once')
+  // It also says how the owner lets such articles go: to him on the request, to the manager with the rule itself.
+  assert.match(held.words.how_to_allow_articles,/settings\/policy.*"class":"money","do":"autonomous","counterparty":"public"/)
+  const shown=await view(held.approval)
+  assert.equal(shown.yes,'once')
+  assert.ok(shown.summary.items.some(item=>/lasting yes to articles.*Business policy.*settings\/policy/.test(item)),JSON.stringify(shown.summary))
   assert.equal(await decide(held.approval,'reject'),'rejected')
  }
  const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,true)
@@ -336,6 +340,19 @@ export async function askOwnerJourney(t){
  assert.ok(part.content?.message.id,JSON.stringify(part))
  for(const words of ['We refund another £12 today.','You get 10% off your next order.','We refund £5 and next month is free.','We cannot refund £5.','We refund 5 euros today.'])
   assert.ok((await call(reply,await args(oda,words))).approval,words)
+ // A rule with a limit frees no article about money, for a price is no single sum. His rule for the public does, and frees no reply.
+ const prices=rule=>{const policy=autonomousPolicy();policy.rules.push({id:'article-prices',class:'money',do:'autonomous',counterparty:'public',...rule});return f.advanceRevision(policy)}
+ await prices({max:{amount:1000,currency:'EUR'}})
+ const dear=await publishes('team-price','The Team plan costs €29 a month.')
+ assert.match(dear.words.covers,/holds this article/)
+ await prices({})
+ const priced=await publishes('solo-price','The Solo plan costs €12 a month.')
+ assert.equal((await view(priced.approval)).yes,'standing','the rule is no yes to articles as such')
+ assert.equal(await decide(priced.approval),'executed')
+ const freed=await publishes('duo-price','The Duo plan costs €17 a month.')
+ assert.equal(freed.content?.article.status,'published',JSON.stringify(freed))
+ assert.match((await call(reply,await args(oda,'We refund €12 today.'))).words.covers,/holds this reply/)
+ for(const row of await standing())await person('/agents/api/standing/'+row.id+'/take-back',{})
  // His policy may ask him each time. One that blocks replies ends the request.
  await own({do:'approval',approver:['role:owner'],wait:'P1D'})
  const each=await call(reply,await args(await write('ivy'),'We refund 39 pounds today.',reason))

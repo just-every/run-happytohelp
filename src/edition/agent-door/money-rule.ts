@@ -4,7 +4,8 @@ import type {Amount} from '../../modules/conversations/money/amounts'
 import {readMoney} from '../../modules/conversations/money/judge'
 import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {decidePolicy} from '../../vendor/agent-base/modules/agent-door/audit'
-import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
+import {scopeFields,type Rule} from '../../vendor/agent-base/modules/agent-door/policy/document'
+import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {runtime} from './reply-permission'
 
 export interface MoneyRule {id:string;revision:number}
@@ -32,4 +33,26 @@ export async function ruleForSmallSums(env:Env,ctx:ToolContext,projectId:string,
  const decision=decidePolicy(rt,{document,revision,usageToday:()=>0,call:{specialist:ctx.agent.specialist??null,agent:ctx.agent.id,classes:[{class:'money',facts:{measure,currency,counterparty:'known'}}]}})
  const rule=document.rules.find(item=>item.id===decision.classes[0]?.rule)
  return decision.result==='autonomous'&&rule?.class==='money'&&rule.max&&rule.max_per_day===undefined?{id:rule.id,revision}:null
+}
+
+/** The owner's own policy rule that lets articles about money go: it names money for the public, lets it run and has no limit, because
+ * a price or a refund rule is no single sum. */
+export const articleRule={id:'article-prices',class:'money',do:'autonomous',counterparty:'public'} as const
+const letsArticlesGo=(rule:Rule)=>rule.class==='money'&&rule.do==='autonomous'&&rule.counterparty==='public'&&rule.max===undefined&&rule.max_per_day===undefined
+export async function ruleForArticles(env:Env,ctx:ToolContext):Promise<MoneyRule|null>{
+ const {rt}=runtime(env,ctx.origin),{document,revision,effectAdoption}=await policyState(rt)
+ if(effectAdoption||revision===null||!document?.rules.some(letsArticlesGo))return null
+ // A narrower rule that lets other money run says nothing about articles. One that asks or blocks still counts, and a policy that
+ // leaves the rest of the class open answers no more than this rule.
+ const rules:Rule[]=[...document.rules.filter(rule=>rule.do!=='autonomous'||letsArticlesGo(rule)||!scopeFields.some(field=>rule[field]!==undefined)),
+  {id:'other-money',class:'money',do:'approval',approver:['role:owner'],wait:'P30D'}]
+ const decision=decidePolicy(rt,{document:{...document,rules},revision,usageToday:()=>0,
+  call:{specialist:ctx.agent.specialist??null,agent:ctx.agent.id,classes:[{class:'money',facts:{measure:Number.MAX_SAFE_INTEGER,counterparty:'public'}}]}})
+ const rule=rules.find(item=>item.id===decision.classes[0]?.rule)
+ return decision.result==='autonomous'&&rule&&letsArticlesGo(rule)?{id:rule.id,revision}:null
+}
+/** Where the owner adds such a rule, or null under a policy that was reviewed as a whole and takes none. */
+export async function articleRuleAt(env:Env,origin:string){
+ const {rt}=runtime(env,origin),state=await policyState(rt)
+ return state.effectAdoption?null:setupUrl(rt,state)
 }

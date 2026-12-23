@@ -18,12 +18,20 @@ export const toolHold=(args:Record<string,unknown>)=>args.ask_owner&&typeof args
 export const holdSentence=(tool:string,why:string)=>`HappyToHelp holds this ${nouns[tool]![0]} for the owner because ${why}.`
 export const askReason=(args:Record<string,unknown>)=>{const why=toolHold(args);return why?`HappyToHelp: ${why}`:args.ask_owner}
 
+/** How the owner lets articles go in future. `rule_at` is where his policy takes a rule, saved with the hold; one from before had none. */
+function futureArticles(ask:unknown){
+ if(!ask||typeof ask!=='object'||!Object.hasOwn(ask,'rule_at'))return []
+ const at=(ask as {rule_at:string|null}).rule_at
+ return ['An article that states nothing about money needs only your lasting yes to articles, which you give once, on the first of them. '
+  +(at?`To let articles like this one go too, add a rule to your Business policy that lets the class money run for the public: ${at} . Your manager has the exact rule. Until then each of them asks you.`
+   :'Your company\'s policy was reviewed as a whole and takes no added rule, so each article that states something about money asks you.')]
+}
 /** What the owner reads first on such a request. */
 export function askOwnerItems(tool:string,args:Record<string,unknown>){
  if(!asksOwner(tool,args))return []
  const why=toolHold(args),[noun,verb]=nouns[tool]!,reason=why??String(args.ask_owner).trim()
  if(!reason)throw invalidArgument('ask_owner','why this reply needs the owner\'s own yes, in one short sentence. Leave it out for an ordinary reply')
- return [why?`HappyToHelp holds this ${noun} for your own yes, because ${why}.`:`Your manager asks for your own yes to this reply. Its reason: ${reason}`,`Your yes ${verb} this ${noun} only. It does not let your manager ${verb==='sends'?'send':'publish'} any other ${noun}.`]
+ return [why?`HappyToHelp holds this ${noun} for your own yes, because ${why}.`:`Your manager asks for your own yes to this reply. Its reason: ${reason}`,`Your yes ${verb} this ${noun} only. It does not let your manager ${verb==='sends'?'send':'publish'} any other ${noun}.`,...futureArticles(args.ask_owner)]
 }
 /** Such a call is never carried out without a person's yes to it, whatever let it run. */
 export function requireOwnerYes(tool:string,args:Record<string,unknown>,ctx:Pick<ToolContext,'approvers'>){

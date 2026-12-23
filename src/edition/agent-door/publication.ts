@@ -46,11 +46,11 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
   input:{id:targetId,source_revision:{type:'integer',minimum:1},money:{...moneyInput.money,description:'decides: this article states or changes something about money between the company and its readers, so the owner is asked. Leave it out for an article that only explains what the product does with invoices, payments or discounts. HappyToHelp also reads the words itself.'}},required:['id','source_revision'],
   output:{article:{type:'object',properties:{id:targetId,status:{const:'published'}},required:['id','status'],additionalProperties:false}},
   target,
-  async amend(actor,args){
+  async amend(actor,args,ctx){
    const article=await target(actor,String(args.id))
    // Another revision than the one named is refused below, so only the words that can go out are read.
    if(article.source_revision!==args.source_revision)return args
-   return {...await decideArticleMoney(env,args,actor.projectId,[article.title,article.summary,readableText(article.content)]),words_sha256:await digest(article)}
+   return {...await decideArticleMoney(env,args,ctx,actor.projectId,[article.title,article.summary,readableText(article.content)]),words_sha256:await digest(article)}
   },
   async prepare(actor,args){
    const article=await target(actor,String(args.id))

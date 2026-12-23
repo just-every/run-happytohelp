@@ -346,6 +346,20 @@ an article with the plainest words for giving money is held. Set `money` to `dec
 article that states something about money in words HappyToHelp may not see through, such as "your
 wallet stays shut for the first month".
 
+**How such articles go in future.** An article that states nothing about money needs only the
+owner's lasting yes to articles, given once on the first of them. No lasting yes covers an article
+that states something about money. A rule in the company's policy does, when it names the `money`
+class for the public, lets it run and has no limit:
+
+```json
+{"id":"article-prices","class":"money","do":"autonomous","counterparty":"public"}
+```
+
+The request tells the owner so, with the address of the policy, and you get the rule in
+`how_to_allow_articles`. It frees articles only: no reply and no message you start. A rule with a
+limit frees no article, because a price or a refund rule is no single sum. A policy that was
+reviewed as a whole takes no added rule, and the request says that instead.
+
 **A rule for small sums.** The company's policy can let small sums go. Only a rule that names
 the `money` class, lets it run and has a limit counts:
 

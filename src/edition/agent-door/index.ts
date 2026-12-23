@@ -76,13 +76,11 @@ async function handleDoor(env:Env,origin:string,request:Request){
   options.tools=options.tools.filter(tool=>tool.scope!==catchupScope)
  }
  const approvalId=request.method==='POST'?/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(path)?.[1]:undefined
- if(approvalId){
-  options.people=approvalPeople(env,options.people,request,approvalId)
-  const publication=await approvePublication(options,request,approvalId)
-  if(publication)return publication
- }
+ if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
  options.companyPolicy=holdForOwner(options.people)
  if(approvalId){
+  const publication=await approvePublication(options,request,approvalId)
+  if(publication)return publication
   const shown=await yesToShown(env,options,request,approvalId)
   if(shown instanceof Response)return shown
   if(shown){

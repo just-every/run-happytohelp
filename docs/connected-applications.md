@@ -19,6 +19,9 @@ waiting question and leave a reply in the conversation's reply box for you to se
 It cannot send anything. This needs no Run Edit Run Business and no email. The
 workspace owner does steps 1, 2 and 4 in a browser; the agent does the rest.
 
+An agent that speaks MCP is quicker to let in with a key, and can look at more than one
+question: see [Let your own agent in with a key](AGENT-DOOR.md#let-your-own-agent-in-with-a-key).
+
 1. **Say what agents may do.** Open `/agents` on your HappyToHelp address, open
    **Edit policy document**, replace the text with this and choose **Save policy
    document**. It lets an agent read a waiting question and save a draft, and blocks

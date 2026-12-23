@@ -14,7 +14,7 @@ export type WayIn=
 export type Visitor={kind:'signed-out';mail:boolean;business:string|null}|{kind:'owes'}
 
 const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
-const escape=(value:string)=>value.replace(/[&<>"']/g,c=>entities[c]!)
+export const escape=(value:string)=>value.replace(/[&<>"']/g,c=>entities[c]!)
 const labels={
  active:'Active', revoked:'Revoked', superseded:'Replaced by a newer grant', expired:'Expired',
  key_withdrawn:'Install key withdrawn',job_withdrawn:'Job withdrawn',sponsor_changed:'Owner or workspace changed',
@@ -24,7 +24,7 @@ const time=(value:string)=>`<time datetime="${escape(value)}">${escape(value)}</
 const button=(href:string,label:string,secondary=false)=>`<a class="${secondary?'':'button'}" href="${escape(href)}">${escape(label)}</a>`
 
 /** Mails the link to the address on the account and brings the page up to date once it was used in this browser. */
-const linkScript=`
+export const linkScript=`
 for (const button of document.querySelectorAll('[data-email-link]')) button.addEventListener('click', async () => {
   button.disabled = true;
   status.textContent = 'Sending…';
@@ -65,9 +65,9 @@ export function whyNot(way:WayIn,action:string){
  if(way.kind==='local')return `${why} This local copy sends no email. Open the address that rer dev printed: it signs you in as the owner. Then come back to this page.`
  return `${why} HappyToHelp cannot email you a sign-in link, because outbound email is off here. If you installed it yourself, run “node scripts/hosted-signin.mjs” in the folder it was deployed from. If somebody else did, ask that person for a one-time sign-in link. Open the link in this browser and come back to this page.`
 }
-function wayIn(way:WayIn,action:string){
- const mail=(email:string)=>`<button type="button" data-email-link="${escape(email)}">Email me a sign-in link</button>`
- const press=way.kind==='business'?button(way.url,'Go to your Business')+(way.email?mail(way.email):''):way.kind==='mail'?mail(way.email):
+export const mailLink=(escapedEmail:string)=>`<button type="button" data-email-link="${escapedEmail}">Email me a sign-in link</button>`
+export function wayIn(way:WayIn,action:string){
+ const press=way.kind==='business'?button(way.url,'Go to your Business')+(way.email?mailLink(escape(way.email)):''):way.kind==='mail'?mailLink(escape(way.email)):
   way.kind==='local'?button('/login?returnTo=%2Fagents','Open sign-in'):button('/docs/account-security#signing-in-when-the-installation-sends-no-email','How to get a sign-in link')
  return `<p data-way-in="${way.kind}">${escape(whyNot(way,action))}</p><div class="actions">${press}</div>`
 }
@@ -106,7 +106,8 @@ export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],open:Approv
   ${held.length?`<section aria-labelledby="approvals-title"><ul class="stack">${held.map(item=>row(rt,item)).join('')}</ul></section>`:''}`
  const here=open.length?`<section aria-labelledby="open-title"><h2 id="open-title">Waiting for approval</h2><ul class="stack">${open.map(item=>row(rt,item)).join('')}</ul></section>`:''
  const inventory=grants.length?`<section aria-labelledby="grants-title"><h2 id="grants-title">Agent grants</h2><ul class="stack">${grantRows(grants)}</ul></section>`:''
- return shell('Agents',`<h1>Agents</h1>${pause}${held.length?waiting+here:here+waiting}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
+ const own='<section aria-labelledby="own-agent-title"><h2 id="own-agent-title">Your own agent</h2><p>See the keys you made for agents you run, and stop them.</p><a href="/agents/keys" data-own-keys-link>Your own agent</a></section>'
+ return shell('Agents',`<h1>Agents</h1>${pause}${held.length?waiting+here:here+waiting}${own}${inventory}<p class="meta" data-time-zone>Times are UTC.</p>`)
 }
 
 /** One request on its own address, readable and without a yes or no. */

@@ -30,6 +30,7 @@ import {happyPeople,nativePerson,provesPerson} from './people.ts'
 import {happySettings} from './settings.ts'
 import {handleHostedManagement} from './hosted-management'
 import {presentAgents,sayWhatWaits} from './owner-door'
+import {ownKeyScopes,provenNow} from './own-keys'
 import {happyTools,notTools} from './tools.ts'
 import {happyResources} from './resources.ts'
 import {localCredential,currentGrantScopes} from './local-credentials.ts'
@@ -40,6 +41,7 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
  const people=happyPeople(env),trust=installationTrust(env,origin)
  // Whoever holds the deployment can open a session of the owner. Without a Business there is no Open to ask for.
  if(trust)people.provesPerson=request=>provesPerson(env,request)
+ people.provenNow=request=>provenNow(env,request)
  if(installerIdentity)people.person=id=>installerPerson(env,id)
  const tools=happyTools(env)
  return {seed:'happytohelp',name:'HappyToHelp',specialist:'support agent',presentPage:presentAgents(env),db:env.DB,origin,trust,people,tools,resources:happyResources(env),notTools,
@@ -48,7 +50,7 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
   nativeApprovalRead:tools.filter(tool=>tool.standing).map(tool=>tool.name),
   companyHoldRead:(rt,record,lookup)=>readHeld(env,rt,record,lookup),
   effectAuthority:(business,installation)=>effectOwner(env,business,installation),
-  ...(env.RER_DEMO==='1'?{}:{installer:happyInstaller(env),ownerSponsor:{
+  ...(env.RER_DEMO==='1'?{}:{ownKeys:ownKeyScopes,installer:happyInstaller(env),ownerSponsor:{
    status:request=>ownerClaimStatus(request,env),
    nativeOwner:sponsorNativeOwner(env),
    doorKey:String(env.RER_OWNER_CLAIM_INSTALLATION_ID??''),

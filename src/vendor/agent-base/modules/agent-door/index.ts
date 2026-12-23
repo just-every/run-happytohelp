@@ -17,6 +17,7 @@ import { STANDING_READ_PATH, relayStanding } from './standing-wire.ts'
 import { advertiseOwnerBinding, bindOwner, OWNER_SPONSOR_BINDING_PATH } from './bind-owner.ts'
 import { policyAdoptedData } from './policy-event.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
+import { OWN_KEYS_PAGE, validateOwnKeys, withOwnKeys } from './own-keys.ts'
 
 export { REPLAY_WINDOW_MS, expireReplayCalls, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
 export type { AgentArtifactMap, AgentArtifact, Tombstone } from './erasure.ts'
@@ -29,6 +30,7 @@ export { receiverFence } from './receiver-qualification.ts'
 export type { ReceiverAuthority, ReceiverClaim, ReceiverQualification } from './receiver-qualification.ts'
 export { ToolRefusal } from './errors.ts'
 export { operatorAuthPeople, operatorPolicyRefs } from './operator-people.ts'
+export type { OwnKeyOptions } from './own-keys.ts'
 export type * from './types.ts'
 export type { ClassId, ClassFacts } from './policy/catalogue.ts'
 
@@ -36,7 +38,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   if (options.companyPolicy !== undefined && (!options.companyPolicy || typeof options.companyPolicy.decide !== 'function')) throw new TypeError('Invalid company policy hook')
   capabilitySet(options.capabilities)
   validateInstaller(options)
-  options = { ...options, ...(options.capabilities === undefined ? {} : { capabilities: [...options.capabilities] }),
+  options = { ...withOwnKeys(options), ...(options.capabilities === undefined ? {} : { capabilities: [...options.capabilities] }),
     ...(options.nativeApprovalRead === undefined ? {} : { nativeApprovalRead: [...options.nativeApprovalRead] }) }
   if (options.capabilities !== undefined) {
     if (!options.tools.length) throw new TypeError('Declared tools must offer at least one tool')
@@ -47,6 +49,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
   if (Object.values(limits).some(value => !Number.isSafeInteger(value) || value < 1)) throw new TypeError('Invalid capacity limits')
   const rt: Runtime = { options: { ...options, limits }, tools: registry(options), now: options.now ?? Date.now }
   rt.tools = [...rt.tools, ...(offers(options.capabilities, 'events') ? [eventsTool(rt)] : [])].sort((a, b) => a.name.localeCompare(b.name))
+  validateOwnKeys(rt)
   return {
     async handle(request) {
       const path = new URL(request.url).pathname
@@ -67,7 +70,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       }
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
-      if (path === '/agents' || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
+      if (path === '/agents' || path === OWN_KEYS_PAGE && options.ownKeys || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
         return (options.presentPage ?? agentPage)(rt, request, person?.active ? person : null)

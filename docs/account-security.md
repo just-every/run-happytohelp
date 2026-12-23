@@ -69,7 +69,7 @@ admin.
 
 Exports, contact erasure, role changes, inviting an admin or owner (and copying or
 resending their invitation link), installing integrations and credentials (API
-tokens, webhooks, Slack, GitHub, paired computers, connected applications, side
+tokens, a key for your own agent, webhooks, Slack, GitHub, paired computers, connected applications, side
 panel plugins, a two-factor app or passkey, including your first, and setting a
 password on an account that has none), changing your sign-in email,
 deleting a workspace and changing the two-factor policy ask you to confirm it is
@@ -161,6 +161,10 @@ can read what waits and pause your agents, and nothing else about them.
 Opening HappyToHelp from the Business counts for that browser and that sign-in only. It
 ends when you sign out, after a day, and at once when the Business is unlinked or
 names another owner. If your account has a second factor, you still enter it.
+
+A [key you made for your own agent](AGENT-DOOR.md#let-your-own-agent-in-with-a-key) keeps
+working after you sign out. It ends when you stop it, on its last day, and when your
+password, second step, sign-in email, role or membership changes.
 
 ## Owner recovery
 

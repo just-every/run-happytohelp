@@ -1,10 +1,10 @@
 # Support agent access
 
 Most of this page is for an agent that works for a **Run Edit Run Business**, which
-signs it in and sets its policy. Business is by invitation for now. Without one, `/mcp`
-answers `401` to every tool here except one job: your own agent can read each waiting
-question and leave a reply for you to send. Set that up with
-[Let your own agent draft replies](connected-applications.md#let-your-own-agent-draft-replies).
+signs it in and sets its policy. Business is by invitation for now. Without one, an owner
+lets his own agent in with a [key he makes himself](#let-your-own-agent-in-with-a-key).
+An agent that should only read each waiting question and leave a reply for you to send
+can also be [connected for that one job](connected-applications.md#let-your-own-agent-draft-replies).
 
 HappyToHelp serves one shared MCP endpoint at `/mcp`. It supports protocol
 versions `2026-07-28` and `2025-11-25`. OAuth resource metadata is at
@@ -109,6 +109,34 @@ Forwarding, editing published articles, connector work requests, access and conn
 changes, erasure, and procedure or routing activation remain in their native
 doors. Device pairing, local process execution, connector claims and results,
 imports and installation retain their native credentials and authority.
+
+## Let your own agent in with a key
+
+An owner of the workspace makes a key at `/agents/keys`; **Your own agent** on `/agents`
+and **Settings → Connected applications** lead there. Give it a name, choose what it may
+do and for how long (up to 90 days). The page shows the key once, with the settings that
+connect an agent to `/mcp`. HappyToHelp keeps only a digest of it.
+
+| Choice | What the key opens |
+|---|---|
+| **Look only** | Tickets, customers, notes, drafts, articles, reports, held mail and settings, to read. A tool that writes answers `403`. |
+| **Look and work** | The same, and internal work: drafts, notes, ticket status and assignment, article drafts, facts, saved replies, releasing held mail, and a person's wish not to be written to. |
+
+No key sends a reply, publishes an article or changes a setting: the owner sends the draft.
+A ticket marked solved can still send what your own workflows send for that, as it does
+when a teammate solves it. Your agent policy decides every call, and without one every
+call is refused. Pause stops the key with all other agents. **Stop** beside the key ends
+it at once, and what it still asked for ends with it.
+
+Making a key needs a proof of who you are from the last 15 minutes: your password or
+second step, an emailed sign-in link, or HappyToHelp opened from your Business. A session
+that does not prove it is you shows the keys and lets you stop them, and makes none. A key
+ends when its owner's password, second step, sign-in email, role or workspace membership
+changes, or when another workspace is linked. Stopping and making a key are in the agent
+activity on `/agents`.
+
+Where your Business sends a policy with catalogue `rer-agent-classes/2`, only agents that
+the Business signs in can work. The page then says so and makes no key.
 
 ## Send a reply or publish a draft
 

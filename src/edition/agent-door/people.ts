@@ -15,6 +15,11 @@ export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_us
 const nativeCredential=`EXISTS(SELECT 1 FROM credentials credential WHERE credential.user_id=u.id)
  OR EXISTS(SELECT 1 FROM sessions session JOIN session_factors proof ON proof.token_hash=session.token_hash
  WHERE session.actor_id=u.id AND session.revoked_at IS NULL AND session.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))`
+/** Changes with this person's password, second factor, email, role and membership, and with the linked workspace. */
+const accessVersion="coalesce((SELECT epoch FROM identity_recovery_epochs recovery WHERE recovery.user_id=u.id),0)||':'||b.project_id"
+/** The owner proved who he is when he made a key. While it lives, its work does not wait for him to sign in again. */
+const ownKey=`EXISTS(SELECT 1 FROM agent_door_installer_grants held WHERE held.sponsor=u.id AND held.agent GLOB 'own:*'
+ AND held.revoked_at IS NULL AND held.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) AND held.kid=${accessVersion})`
 
 async function projectPerson(env:Env,id:string,admission:string,params:(string|number)[]){
  const row=await env.DB.prepare(`SELECT u.id,u.email,u.name,m.role,p.id project_id,ps.settings_json,
@@ -32,11 +37,11 @@ async function projectPerson(env:Env,id:string,admission:string,params:(string|n
 export function nativeProjectPerson(env:Env,id:string,allowBusinessOwner=true,sponsor?:ToolContext['ownerSponsorGuard']){
  // Sponsor-bound work always needs the live proof, even for a password-backed owner.
  if(sponsor)return projectPerson(env,id,`m.role='owner' AND b.owner_user_id=u.id AND EXISTS(${sponsor.sql})`,sponsor.params)
- const admission=`(?=1 AND m.role='owner' AND b.owner_user_id=u.id AND EXISTS(
+ const admission=`(?=1 AND m.role='owner' AND (${ownKey} OR b.owner_user_id=u.id AND EXISTS(
    SELECT 1 FROM owner_setup o JOIN bs_settings bs ON bs.singleton=1
    WHERE o.singleton=1 AND o.claim_id=u.id AND bs.stopped=0 AND bs.owner_id IS NOT NULL
    AND json_extract(bs.document,'$.email')=u.email
-  )) OR ${nativeCredential}`
+  ))) OR ${nativeCredential}`
  return projectPerson(env,id,admission,[Number(allowBusinessOwner)])
 }
 export async function nativePerson(env:Env,id:string,allowBusinessOwner=true,sponsor?:ToolContext['ownerSponsorGuard']){
@@ -120,6 +125,11 @@ export function happyPeople(env:Env):PeopleAdapter {
  const read=(id:string)=>nativePerson(env,id)
  return {
   person:read,
+  async accessVersion(id){
+   const row=await env.DB.prepare(`SELECT ${accessVersion} version FROM h2h_business_project b JOIN users u ON u.id=?
+    JOIN memberships m ON m.project_id=b.project_id AND m.user_id=u.id WHERE b.singleton=1`).bind(id).first<{version:string}>()
+   return row?.version??null
+  },
   async businessStopped(){
    const state=await env.DB.prepare('SELECT stopped FROM bs_settings WHERE singleton=1').first<{stopped:number}>()
    return state?.stopped!==0

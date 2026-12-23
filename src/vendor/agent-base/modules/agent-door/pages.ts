@@ -9,37 +9,25 @@ import { CATALOGUE, classDefinition, type ClassId } from './policy/catalogue.ts'
 import { SCHEMA } from './policy/document.ts'
 import { reviewDoor, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
-import { pageScript, pageStyle } from './page-style.ts'
+import { action, askForProof, escape, shell, time, zone } from './page-frame.ts'
+import { visibleJson } from './visible-text.ts'
+import { isOwnKeyAgent, OWN_KEYS_PAGE } from './own-keys.ts'
+import { ownKeysPage } from './own-keys-page.ts'
 import { installerGrants } from './installer-grants.ts'
-import { businessRunning } from './business-state.ts'
 import { personProven } from './person-proof.ts'
 import { actionName, activityOutcome, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
 
 type Approval = ReturnType<typeof approvalView>
 type Review = ReturnType<typeof reviewView>
 interface Count { class: string; decision: string; count: number }
-const escape = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!)
-const pretty = (value: unknown) => escape(JSON.stringify(value, null, 2))
+const pretty = (value: unknown) => escape(visibleJson(JSON.stringify(value, null, 2) ?? ''))
 const segment = (value: string) => escape(encodeURIComponent(value))
 const attribution = (item: Approval | Review) => {
   const by = item.prepared_by
   return typeof by.agent === 'string' ? `${by.agent} for ${by.for}` : `${by.agent.name} for ${typeof by.for === 'string' ? by.for : by.for.name}`
 }
-// The server writes UTC; the page script rewrites every <time> and the zone line in the viewer's own zone.
-const utc = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const time = (value: string | number) => {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '' : `<time datetime="${date.toISOString()}">${escape(utc.format(date))}</time>`
-}
 /** A day, not a moment: it is the same day for everybody. */
 const lastDay = (value: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
-const zone = '<p class="meta" data-time-zone>Times are UTC.</p>'
-const action = (url: string, label: string, attributes = '', fields = '') => `<form action="${escape(url)}" method="post" data-json-action>${fields}<button type="submit" ${attributes}>${escape(label)}</button></form>`
-/** In place of the buttons of a session that reads and does not decide. A Business that stopped has no Open to give. */
-const askForProof = async (rt: Runtime) => {
-  const open = !!rt.options.trust && await businessRunning(rt.options.people)
-  return `<div class="notice" data-person-proof><p>You can read this here. You cannot answer yet, because this sign-in does not prove that it is you. ${open ? `Open ${escape(rt.options.name)} from your Business: that shows it is you. Or sign` : 'Sign'} out and sign in again with your password or an emailed link.</p>${open ? `<a class="button" href="${escape(rt.options.trust!.issuer)}">Go to your Business</a>` : ''}</div>`
-}
 const empty = (text: string) => `<p class="muted">${escape(text)}</p>`
 const uriOf = (summary: ApprovalDisplaySummary | undefined) => summary && 'uri' in summary ? summary.uri : undefined
 const list = (items: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(items)
@@ -76,14 +64,6 @@ function actionSummary(summary: ApprovalDisplaySummary | undefined): string {
   if (summary.items?.length) lines.push(`<ul class="items">${summary.items.map(item => `<li>${escape(item)}</li>`).join('')}</ul>`)
   if (target?.id) lines.push(`<p class="id">ID ${escape(target.id)}</p>`)
   return `<div data-approval-summary>${lines.join('')}${record(target?.id)}</div>`
-}
-
-function shell(rt: Runtime, title: string, content: string, status = 200, current = false): Response {
-  const nonce = crypto.randomUUID().replaceAll('-', '')
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · ${escape(rt.options.name)}</title><style nonce="${nonce}">${pageStyle}</style><link rel="stylesheet" href="/rer-theme.css"></head><body><a class="skip" href="#main">Skip to content</a><header><a href="/app">${escape(rt.options.name)}</a><nav aria-label="Main"><a href="/agents"${current ? ' aria-current="page"' : ''}>Agents</a></nav></header><main id="main"><div id="action-status" class="status" role="status" aria-live="polite" tabindex="-1"></div>${content}<noscript>Turn on JavaScript to approve, decline or save.</noscript></main><script nonce="${nonce}">${pageScript}</script></body></html>`, {
-    status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex',
-      'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` },
-  })
 }
 
 const choice = (cls: ClassId, current: string) => `<div class="field" data-policy-question="${cls}"><label for="choice-${cls}">${escape(className(cls))}</label><p id="help-${cls}" class="meta">${escape(classDefinition(cls).when)}</p><select id="choice-${cls}" data-policy-class="${cls}" aria-describedby="help-${cls}" aria-errormessage="error-${cls}"><option value="">Choose…</option>${(['autonomous', 'review', 'approval', 'blocked'] as const).map(value => `<option value="${value}"${value === current ? ' selected' : ''}>${answers[value]}</option>`).join('')}</select><p id="error-${cls}" class="field-error" hidden>Choose an answer.</p></div>`
@@ -168,7 +148,8 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   content += await standingList(rt, request, person)
   if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
   if (counts) content += countTable(counts.results, weekStart)
-  if (role === 'owner' && rt.options.installer) content += grantList(await installerGrants(rt))
+  if (role === 'owner' && rt.options.ownKeys) content += `<section aria-labelledby="own-agent-title"><h2 id="own-agent-title">Your own agent</h2><p>Let an agent you run, such as Claude Code or Codex, use this app. See what it did last and stop it.</p><a href="${OWN_KEYS_PAGE}" data-own-keys-link>Let your own agent in</a></section>`
+  if (role === 'owner' && rt.options.installer) content += grantList((await installerGrants(rt)).filter(grant => !isOwnKeyAgent(grant.agent.id)))
   if (complete) content += policy
   return shell(rt, 'Agents', content + zone, 200, true)
 }
@@ -213,6 +194,7 @@ export async function agentPage(rt: Runtime, request: Request, person: Person | 
   const read = request.method === 'HEAD' ? new Request(request.url, { method: 'GET', headers: request.headers }) : request
   let response: Response
   if (path === '/agents' || path === '/agents/') response = await dashboard(rt, read, person)
+  else if (path === OWN_KEYS_PAGE && rt.options.ownKeys) response = await ownKeysPage(rt, read, person)
   else {
     const standing = /^\/agents\/standing\/([^/]+)\/?$/.exec(path)
     const match = /^\/agents\/approvals\/([^/]+)\/?$/.exec(path)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
-import {sha} from '../../journeys/kit/app.mjs'
+import {sha,startApp} from '../../journeys/kit/app.mjs'
 import {ownerSigninDigest} from '../../../src/modules/operator-auth/owner-signin-grant.mjs'
 import {seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -72,6 +72,84 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
  const left=await app.request('/auth/signout',{method:'POST',headers:{Origin:app.origin,Cookie:cookie}})
  assert.deepEqual([left.status,cookies(left)],[204,['h2h_session=','__Host-business-open-proof=']])
  assert.equal((await as(cookie,'/agents/api/state')).status,401)
+}
+
+/** An owner without a Business makes a key for his own agent, sees it once, and stops it. The key is held to what it
+ * opens, to his policy, to Pause and to his own access. */
+export async function ownKeyJourney(){
+ const origin='https://support.example.test',email='owner@support.example.test',setupToken=randomUUID(),password=randomUUID()
+ const app=await startApp({origin,cf:{country:'AU'},captureQueue:true,bindings:{APP_ORIGIN:origin,H2H_SETUP_TOKEN:setupToken,H2H_SETUP_OWNER_EMAIL:email,
+  SESSION_SECRET:randomBytes(32).toString('hex'),INTEGRATION_ENCRYPTION_KEY:randomBytes(32).toString('base64')}})
+ try{
+  const owner=await app.ok('/api/identity/bootstrap',{body:{setupToken,email,password,allowedOrigin:origin}}),project=owner.projectId
+  const native=(path,options={})=>app.ok(path,{token:owner.token,...options}),Cookie='h2h_session='+owner.token
+  const person=(path,body,method)=>app.call(path,{body,...(method?{method}:{}),headers:{Origin:origin,Cookie}})
+  const policy=async standard=>assert.equal((await person('/agents/api/policy',{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},
+   rules:[{id:'work',class:'standard',...standard},{id:'read',class:'sensitive',do:'autonomous'},{id:'rest',class:'*',do:'blocked'}]}},'PUT')).status,200)
+  const rpc=(token,method,params)=>app.call('/mcp',{token,headers:{'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
+   body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
+  const call=(token,name,args)=>rpc(token,'tools/call',{name:'happytohelp.'+name,arguments:args})
+  const code=response=>response.data.result?._meta?.['com.runeditrun/error']?.code
+  const contact=(await native(`/api/management/projects/${project}/contacts`,{body:{name:'Avery Buyer',email:'avery@example.test'}})).data
+  const ticket=await native('/api/conversations',{body:{projectId:project,contactId:contact.id}})
+  const draft=(content)=>({id:ticket.id,content,draft_id:null,revision:ticket.revision,last_message_id:ticket.last_message_id??null,idempotency_key:randomUUID()})
+  await policy({do:'autonomous'})
+
+  assert.match((await person('/agents')).data,/href="\/agents\/keys"/)
+  assert.match((await person('/agents/keys')).data,/data-own-key-form/)
+  const make=(access,extra={})=>person('/agents/api/keys',{name:'Night helper',access,days:30,...extra})
+  // An open browser alone does not make a key that outlives it.
+  await app.sql('UPDATE session_factors SET verified_at=verified_at-3600000 WHERE user_id=?',owner.userId)
+  assert.match((await person('/agents/keys')).data,/data-own-key-confirm/)
+  assert.deepEqual([(await make('look')).data.code,(await app.first('SELECT count(*) n FROM agent_door_installer_grants')).n],['step_up_required',0])
+  assert.equal((await person('/api/identity/step-up',{password})).status,200)
+  const made=await make('look'),look=made.data.key
+  assert.equal(made.status,201,JSON.stringify(made.data));assert.match(look.token,/^rerk_[0-9a-f]{64}$/);assert.equal(made.data.connect.address,origin+'/mcp')
+  const work=(await make('work')).data.key
+  const page=(await person('/agents/keys')).data,listed=JSON.stringify((await person('/agents/api/keys')).data)
+  for(const {id,token} of [look,work]){assert.ok(page.includes(`data-own-key="${id}"`));for(const text of [page,listed,JSON.stringify(await app.sql('SELECT * FROM agent_door_installer_grants'))])assert.ok(!text.includes(token.slice(5)))}
+
+  assert.equal((await call(look.token,'conversations.read',{id:ticket.id})).data.result.structuredContent.ticket.id,ticket.id)
+  const drafts=async()=>(await app.first('SELECT count(*) n FROM macro_drafts WHERE conversation_id=?',ticket.id)).n
+  const refused=await call(look.token,'conversations.draft',draft('Not from this key.'))
+  assert.deepEqual([refused.status,refused.data.error?.data.code,await drafts()],[403,'insufficient_scope',0])
+  assert.equal((await call(work.token,'conversations.reply',{id:ticket.id,content:'Your refund is on its way.',idempotency_key:randomUUID()})).status,403,'no key sends to a customer')
+  const written=await call(work.token,'conversations.draft',draft('We are looking into it.'))
+  assert.deepEqual([written.data.result?.structuredContent?.draft?.conversation_id,await drafts()],[ticket.id,1],JSON.stringify(written.data))
+
+  // The policy asks first: the call waits for the owner, and runs on his yes.
+  await policy({do:'approval',approver:['role:owner'],wait:'P1D'})
+  const note={id:ticket.id,content:'Avery asked twice.',idempotency_key:randomUUID()}
+  const ask=async args=>{const result=(await call(work.token,'conversations.note',args)).data.result;assert.equal(result.resultType,'input_required',JSON.stringify(result));return result._meta['com.runeditrun/approval'].id}
+  const answer=async id=>{const {approval:{revision,summary_sha256,yes}}=(await person('/agents/api/approvals/'+id)).data;return person(`/agents/api/approvals/${id}/approve`,{revision,summary_sha256,...(yes?{yes}:{})})}
+  const first=await answer(await ask(note))
+  assert.equal(first.data.approval?.state,'executed',JSON.stringify(first.data))
+  assert.equal((await app.first('SELECT content FROM conversation_notes WHERE conversation_id=?',ticket.id)).content,note.content)
+  const waiting=await ask({...note,content:'Never saved.',idempotency_key:randomUUID()})
+
+  assert.equal((await person('/agents/api/pause',{paused:true})).status,200)
+  assert.equal(code(await call(look.token,'conversations.read',{id:ticket.id})),'agents_paused')
+  assert.equal((await person('/agents/api/pause',{paused:false})).status,200)
+
+  // Stop ends the key and what it still asked for. A key nobody made opens nothing.
+  assert.equal((await person(`/agents/api/agents/${encodeURIComponent(work.agent)}/revoke`,{})).status,200)
+  for(const token of [work.token,'rerk_'+'0'.repeat(64),'rerk_short'])assert.equal((await call(token,'conversations.read',{id:ticket.id})).status,401)
+  await answer(waiting)
+  assert.equal((await app.first('SELECT count(*) n FROM conversation_notes WHERE conversation_id=?',ticket.id)).n,1)
+  assert.match((await person('/agents/keys')).data,/data-own-key-state="stopped"/)
+
+  // Its owner's password changed, so the key made before it ends. An owner without one has a key that outlives his sign-in.
+  await app.sql('DELETE FROM credentials WHERE user_id=?',owner.userId)
+  assert.equal((await call(look.token,'conversations.read',{id:ticket.id})).status,401)
+  await policy({do:'autonomous'})
+  const kept=(await make('look')).data.key
+  await app.sql('UPDATE sessions SET revoked_at=? WHERE actor_id=?',Date.now(),owner.userId)
+  assert.equal((await person('/agents/keys')).data.includes('data-own-key='),false)
+  const later=await call(kept.token,'conversations.read',{id:ticket.id})
+  assert.equal(later.data.result?.structuredContent?.ticket.id,ticket.id,JSON.stringify(later.data))
+  await app.sql("UPDATE memberships SET role='admin' WHERE user_id=?",owner.userId)
+  assert.equal((await call(kept.token,'conversations.read',{id:ticket.id})).status,401)
+ }finally{await app.close()}
 }
 
 /** The owner in a session that proves nothing about them (the claim, or a sign-in link made by whoever holds the deployment)

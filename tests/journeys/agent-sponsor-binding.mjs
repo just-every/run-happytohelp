@@ -13,6 +13,7 @@ import {enrollmentJourney} from '../helpers/agent-door/enrolled-workflow.mjs'
 import {effectWorkflowJourney} from '../helpers/agent-door/effect-workflow.mjs'
 import {customerSendJourney} from '../helpers/agent-door/customer-send-effects.mjs'
 import {firstDaysJourney} from '../helpers/agent-door/first-days.mjs'
+import {ownKeyJourney} from '../helpers/agent-door/owner-door.mjs'
 import {formReplyJourney} from '../helpers/agent-door/form-reply.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 
@@ -174,5 +175,7 @@ test('a signed Business reply or publication waits for the owner\'s first yes to
   await scheduledReplyJourney(t)
   await firstDaysJourney(t)
 })
+
+test('an owner lets his own agent in with a key, holds it to his policy and stops it', ownKeyJourney)
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

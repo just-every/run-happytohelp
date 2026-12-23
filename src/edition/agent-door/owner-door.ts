@@ -13,12 +13,16 @@ import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up
 import {withDraftSources} from './draft-sources'
 import {hostedApprovals} from './hosted-approvals'
 import {hostedGrantInventory} from './hosted-management-grants'
-import {ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,whyNot,type WayIn} from './hosted-management-page'
+import {personProven} from '../../vendor/agent-base/modules/agent-door/person-proof'
+import {OWN_KEYS_PAGE} from '../../vendor/agent-base/modules/agent-door/own-keys'
+import {ownKeysPage} from '../../vendor/agent-base/modules/agent-door/own-keys-page'
+import {confirmFirst} from './own-keys'
+import {linkScript,ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,wayIn,whyNot,type WayIn} from './hosted-management-page'
 import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people'
 
 const requestPath=/^\/agents\/(?:api\/)?approvals\/([^/]+)$/
 
-async function wayIn(env:Env,options:Runtime['options'],person:Person):Promise<WayIn>{
+async function wayInFor(env:Env,options:Runtime['options'],person:Person):Promise<WayIn>{
  const email=await signinMailReaches(env,person.email)?person.email:null
  if(options.trust&&await openProof(env)?.available())return {kind:'business',url:options.trust.issuer,email}
  if(email)return {kind:'mail',email}
@@ -40,6 +44,8 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
 export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']>=>async(rt,request,person)=>{
  const path=new URL(request.url).pathname,shown=request.method==='GET'?requestPath.exec(path)?.[1]:undefined
+ const keys=path===OWN_KEYS_PAGE
+ if(person&&keys&&person.role==='owner'&&await personProven(rt,request))return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email))
  if(person)return withDraftSources(env,person,shown,await agentPage(rt,request,person))
  const owner=await unprovenOwner(env,request)
  if(!owner){
@@ -47,7 +53,10 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
   return signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote',
    business:rt.options.trust&&await businessRunning(rt.options.people)?rt.options.trust.issuer:null},path)
  }
- const way=await wayIn(env,rt.options,owner.person),{hosted,held,open}=await waitingFor(env,rt,request,owner.person)
+ const way=await wayInFor(env,rt.options,owner.person)
+ // He sees his keys and stops them. Letting an agent in is a decision, so the way in stands where the form would.
+ if(keys)return ownKeysPage(rt,request,owner.person,{html:`<section aria-label="Sign in">${wayIn(way,'make a key')}</section>`,script:linkScript})
+ const {hosted,held,open}=await waitingFor(env,rt,request,owner.person)
  if(path==='/agents')return ownerAgentsPage(rt,way,held,open,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
   (state=>state.paused||state.localPaused)(await policyState(rt)))
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
@@ -59,7 +68,7 @@ export async function sayWhatWaits(env:Env,options:AgentDoorOptions,request:Requ
  const owner=await unprovenOwner(env,request)
  if(!owner)return refused
  const rt:Runtime={options:options as Runtime['options'],tools:options.tools,now:options.now??Date.now}
- const way=await wayIn(env,rt.options,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
+ const way=await wayInFor(env,rt.options,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
  const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'one_time_link',
   message:`${held.length?waits(held.length)+'. ':''}${whyNot(way,'answer')}`,url:options.origin+(requestPath.test(path)?path.replace('/api/','/'):'/agents')}
  if(request.method==='GET'){

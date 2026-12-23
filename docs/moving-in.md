@@ -128,7 +128,7 @@ The table lists **every field path present in the synthetic source**, including 
 | ticket | `custom_status_id` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `description` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `email_cc_ids[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
-| ticket | `external_id` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
+| ticket | `external_id` | Changed | `happytohelp:<conversation ID>` naming a conversation of this workspace marks a copy of it: the copy is left out and listed, and its new messages join that conversation ([moving here again](#move-here-again-after-going-back)). Any other value stays in source custody only and the ticket is an ordinary one | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `follower_ids[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `followup_ids[]` | Dropped | Source custody only; not used for native ticket behavior | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
 | ticket | `group_id` | Changed | A supported group with carried memberships is linked to its imported conversations. Other source routing stays in the review. | Move in review: ticket/source ID, source location and omissions; native query receipt where a target exists |
@@ -564,6 +564,42 @@ Limits and pace:
 - One workspace holds one Zendesk account. Once it holds Zendesk history, connecting a different subdomain is refused; use another workspace for another account.
 - **Disconnect** removes the stored sign-in and asks Zendesk to revoke it, reporting Zendesk's answer. If Zendesk does not revoke it, remove the OAuth client in Admin Center.
 - Hosted pulls need the Workers Paid plan's D1 budget, as every import does.
+
+### Move here again after going back
+
+A company that went back to Zendesk took its HappyToHelp conversations with it as copies.
+Each copy names its conversation in the ticket's `external_id`, as
+`happytohelp:<conversation ID>`. When the company moves here again, use the same steps as
+the first time. For step 5, `--previous` is the last export that was imported here.
+
+- A copy is not imported as a second conversation. The review lists it as `own_ticket`,
+  with `copy_of_conversation_here:<conversation ID>`, and in `own_conversations` with its
+  ticket number, the conversation here and `messages_brought_in`.
+- What was written on the copy in Zendesk since joins the conversation here, private notes
+  as private notes, with its true time and author. A comment counts as a copy when a message
+  here has the same time, to the second, and the same visibility, or when it is a private
+  note whose first line names the message here as `[happytohelp:message/<message ID>]`. Such a
+  note on a ticket that came from Zendesk is listed as `own_message`. The words are never compared, so a
+  customer who writes "Thanks" twice has written twice.
+- The status follows Zendesk when it changed there after the last change or message here. It
+  is not taken as solved while the copy lacks what the customer wrote here last.
+- The person keeps the record they have here.
+- Tags, priority, subject and assignee changed on the copy are not brought in. Carry them
+  over by hand.
+
+Three cases are refused by name, and the new messages are listed under `rejected` as
+`ticket_comment` with Zendesk's comment ID. Read them in Zendesk and carry them over as a
+private note, or answer the customer in a new ticket:
+
+| Reason | What happened |
+| --- | --- |
+| `copy_has_another_requester` | the copy belongs to somebody else in Zendesk now, who must not see this conversation |
+| `conversation_closed_here` | the conversation is closed here and the copy is still open there |
+| `ticket_group_access_unavailable` | the copy is in a private group there |
+
+An `external_id` that names no conversation of this workspace belongs to another system. That
+ticket is imported like any other. An ID without the `happytohelp:` mark counts as a mark only
+when it is exactly the ID of a conversation here.
 
 ### Work beside a Zendesk that is still in use
 

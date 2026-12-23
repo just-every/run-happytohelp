@@ -14,6 +14,7 @@ import {STAFF_REQUESTER} from './readers/staff-requesters'
 import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
 import {settleStatuses} from './ticket-status'
+import {ownTickets,type OwnTickets} from './own-tickets'
 import {settleStaffReview} from './staff-review'
 import type {EarlierFiles} from './door/earlier-files'
 import {legacyPackingMatches} from './legacy-packing'
@@ -34,6 +35,7 @@ const requesterKeys=(vendor:Vendor,id:string)=>vendor==='zendesk'?[`user/${id}`,
 const address=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
 export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflicts=new Set<string>(),write=(statements:D1PreparedStatement[])=>guarded(env,run,statements),grantor=run.actor_id,earlier?:EarlierFiles){
  if(bundle.records.some(r=>((run.vendor==='zendesk'&&r.kind==='ticket')||(run.vendor==='mailbox'&&r.kind==='conversation'))&&(r.payload as any)?.requester_id==null))await write(noRequesterStatements(env,run.project_id))
+ const own=await ownTickets(env,run,bundle,conflicts);if(own)bundle=own.bundle
  // A ticket and its derived tags must share the same visibility decision.
  const unavailableGroupTickets=new Set<string>()
  if(run.vendor==='zendesk'){
@@ -46,7 +48,8 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
    if(!confirmed)unavailableGroupTickets.add(recordKey(record))
   }
  }
- const source:SourceBundle=withDerivedRecords(bundle,run.vendor,conflicts,unavailableGroupTickets),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,unavailableGroupTickets,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined})
+ const source:SourceBundle=withDerivedRecords(bundle,run.vendor,conflicts,unavailableGroupTickets),existing=await relevantTags(env,run.project_id,source.records),prepared=await prepareMapping({projectId:run.project_id,actorId:run.actor_id,vendor:run.vendor,source,conflicts,unavailableGroupTickets,tagIds:new Map(existing.map(t=>[t.normalized_name,t.id])),agentIds:run.vendor==='zendesk'?await matchedAgents(env,run.project_id,source.records):undefined,conversations:own?.conversations,contacts:own?.contacts})
+ own?.finish(prepared,source.records)
  for(const key of conflicts)prepared.rejections.set(key,'conflicting_duplicate_id')
  if(run.vendor==='zendesk'){
   const staff=[...prepared.effects.entries()].filter(([,effects])=>effects.some(effect=>effect.targetKind==='staff'))
@@ -80,8 +83,8 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  for(const record of source.records){if(!['ticket','conversation'].includes(record.kind))continue;const p=record.payload as any,contact=requesterOf(run.vendor,p);if(!prepared.rejections.has(recordKey(record))&&rejectedContacts.has(contact))prepared.rejections.set(recordKey(record),'conversation_contact_rejected')}
  const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing,earlier),kept=new Set<string>()
  const legacy=await legacyPackingMatches(env,run,source.records,sourceClaims)
- await settleReplies(env,run,source.records,prepared,claimById)
- await settleStatuses(env,run,source.records,prepared,claimById)
+ await settleReplies(env,run,source.records,prepared,claimById,own)
+ await settleStatuses(env,run,source.records,prepared,claimById,own)
  function compareNative(records:SourceBundle['records']){
   for(const record of records){const key=recordKey(record),claim=claimById.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId));if(record.kind==='tag-name'&&claim){const tagId=existing.find(t=>t.normalized_name===record.sourceId)?.id,tag=tagId?nativeById.get(`tag/${tagId}`):undefined;if(tag)prepared.effects.set(key,[{targetKind:'tag',targetId:tag.targetId,value:tag.value}])}const emptyClaim=sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===rejectedClaim,mapped=(prepared.effects.get(key)??[]).length>0
    if(emptyClaim&&record.kind!=='tag-name'&&mapped&&!prepared.rejections.has(key)){prepared.rejections.set(key,'earlier_rejection_holds_source_id');continue}
@@ -183,9 +186,10 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
 /** A reply attaches to the conversation an earlier import holds for its ticket, and
  * only once: a comment that ticket already carries (or an earlier reply import
  * holds under another review) is refused by name. */
-async function settleReplies(env:Env,run:Run,records:SourceBundle['records'],prepared:Awaited<ReturnType<typeof prepareMapping>>,claims:Map<string,string>){
+async function settleReplies(env:Env,run:Run,records:SourceBundle['records'],prepared:Awaited<ReturnType<typeof prepareMapping>>,claims:Map<string,string>,own?:OwnTickets){
+ const ours=new Set(own?.conversations.values())
  const wanted=records.filter(record=>record.kind==='ticket_comment'&&!prepared.rejections.has(recordKey(record))).flatMap(record=>{const effect=prepared.effects.get(recordKey(record))?.[0];return effect?[{key:recordKey(record),id:effect.targetId,conversation:(effect.value as any).source.conversation,claimed:claims.has(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))}]:[]})
  if(!wanted.length)return
- const rows=(await env.DB.prepare("SELECT json_extract(w.value,'$.key') key,EXISTS(SELECT 1 FROM move_in_origins o WHERE o.project_id=?1 AND o.target_kind='conversation' AND o.target_id=json_extract(w.value,'$.conversation')) held,(EXISTS(SELECT 1 FROM messages m WHERE m.project_id=?1 AND m.id=json_extract(w.value,'$.id')) OR EXISTS(SELECT 1 FROM move_in_notes n WHERE n.project_id=?1 AND n.id=json_extract(w.value,'$.id'))) present,json_extract(w.value,'$.claimed') claimed FROM json_each(?2) w").bind(run.project_id,JSON.stringify(wanted)).all<{key:string;held:number;present:number;claimed:number}>()).results
- for(const row of rows){if(!row.held)prepared.rejections.set(row.key,'comment_conversation_unavailable');else if(row.present&&!row.claimed)prepared.rejections.set(row.key,'comment_already_imported')}
+ const rows=(await env.DB.prepare("SELECT json_extract(w.value,'$.key') key,json_extract(w.value,'$.conversation') conversation,EXISTS(SELECT 1 FROM move_in_origins o WHERE o.project_id=?1 AND o.target_kind='conversation' AND o.target_id=json_extract(w.value,'$.conversation')) held,(EXISTS(SELECT 1 FROM messages m WHERE m.project_id=?1 AND m.id=json_extract(w.value,'$.id')) OR EXISTS(SELECT 1 FROM move_in_notes n WHERE n.project_id=?1 AND n.id=json_extract(w.value,'$.id'))) present,json_extract(w.value,'$.claimed') claimed FROM json_each(?2) w").bind(run.project_id,JSON.stringify(wanted)).all<{key:string;conversation:string;held:number;present:number;claimed:number}>()).results
+ for(const row of rows){if(!row.held&&!ours.has(row.conversation))prepared.rejections.set(row.key,'comment_conversation_unavailable');else if(row.present&&!row.claimed)prepared.rejections.set(row.key,'comment_already_imported')}
 }

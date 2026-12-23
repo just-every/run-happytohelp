@@ -55,6 +55,7 @@ export async function prepareMapping(input:MappingInput):Promise<PreparedMapping
 async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
  const {projectId,actorId,vendor,source,tagIds}=input,result:PreparedMapping={known:new Set(),effects:new Map(),rejections:new Map(),omissions:new Map()}
  const records=new Map(source.records.map(r=>[recordKey(r),r])),id=(kind:string,source:string)=>nativeId(projectId,vendor,kind,source)
+ const contactOf=(source:string)=>input.contacts?.get(source)??id('contact',source),conversationOf=(ticket:string)=>input.conversations?.get(ticket)??id('conversation',ticket)
  const staffEvidence=vendor==='zendesk'?zendeskStaffEvidence(records):undefined
  const help=vendor==='zendesk'?zendeskHelp(source.records,projectId):null
  const ratingFor=vendor==='zendesk'?ticketRatings(source.records,input.conflicts):null
@@ -121,7 +122,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     const add=async(part:any,sid:string,content:unknown,visible:boolean,when:number,person:any,original:unknown,provenance:string)=>{
      if(seen.has(sid))throw new Error('duplicate_message_id');seen.add(sid);const rawBody=text(content,'message_body_missing'),body=vendor==='intercom'&&/<[a-z][^>]*>/i.test(rawBody)?await htmlToMarkdown(rawBody):rawBody,messageId=id('message',`${record.sourceId}:${sid}`)
      if(!visible){notes.push({id:messageId,project_id:projectId,conversation_id:target,author_json:JSON.stringify(person),content:body,created_at:when,source_time:JSON.stringify(original)});return}
-     rows.push({id:messageId,project_id:projectId,conversation_id:target,local_id:`import:${sid}`,actor_id:person.role==='contact'?id('contact',person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,revision:rows.length+1,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'})
+     rows.push({id:messageId,project_id:projectId,conversation_id:target,local_id:`import:${sid}`,actor_id:person.role==='contact'?contactOf(person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,revision:rows.length+1,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'})
      sources.push({message_id:messageId,project_id:projectId,author_json:JSON.stringify(person),source_id:sid,source_time:original===null?null:JSON.stringify(original),time_provenance:provenance})
     }
     if(vendor==='zendesk'){
@@ -140,28 +141,29 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     }
     rows.sort((a,b)=>a.created_at-b.created_at||(vendor==='zendesk'?0:a.local_id.localeCompare(b.local_id)));rows.forEach((row,index)=>{row.revision=index+1})
     const resolved=['closed','solved'].includes(state)?closedAt([],p.updated_at,omissions,vendor==='zendesk'?'iso':'unix'):null
-    tables.conversations=[{id:target,project_id:projectId,contact_id:missingRequester?noRequesterId(projectId):id('contact',contactSource!),...(missingRequester?{submitter_id:'system',submitter_type:'system'}:{}),revision:rows.length,last_message_id:rows.at(-1)?.id??null,assigned_to:vendor==='zendesk'?importedAssignee(p.assignee_id,input.agentIds,omissions,p._assignee_refusal):null,...(vendor==='zendesk'?{priority:importedPriority(p.priority,omissions)}:{}),resolved_at:resolved,created_at:created,updated_at:updated}]
+    tables.conversations=[{id:target,project_id:projectId,contact_id:missingRequester?noRequesterId(projectId):contactOf(contactSource!),...(missingRequester?{submitter_id:'system',submitter_type:'system'}:{}),revision:rows.length,last_message_id:rows.at(-1)?.id??null,assigned_to:vendor==='zendesk'?importedAssignee(p.assignee_id,input.agentIds,omissions,p._assignee_refusal):null,...(vendor==='zendesk'?{priority:importedPriority(p.priority,omissions)}:{}),resolved_at:resolved,created_at:created,updated_at:updated}]
     tables.move_in_conversations=[{conversation_id:target,project_id:projectId,vendor,source_id:record.sourceId,subject:typeof p.subject==='string'?p.subject:typeof p.title==='string'?p.title:typeof p.source?.subject==='string'?p.source.subject:'',source_state:state,source_channel:vendor==='zendesk'?(p.via?.channel??'unknown'):p.channel.initial}]
     tables.messages=rows;tables.move_in_message_sources=sources;tables.move_in_notes=notes
     tables.conversation_tags=[...new Set(tags(record).map(tagKey))].map(name=>({project_id:projectId,conversation_id:target,tag_id:tagIds.get(name)??id('tag',name)}))
+    if(vendor==='zendesk'&&p.external_id!=null)omissions.push('external_identity_retained_in_original_only')
     if(vendor==='zendesk'){tables.ticket_field_values=zendeskTicketFields(record,projectId,target,records,omissions);if(p.custom_status_id!=null)omissions.push('zendesk_custom_status_not_mapped:'+p.custom_status_id)}
     if(vendor!=='zendesk'&&(p.assignee_id||p.admin_assignee_id||p.team_assignee_id))omissions.push('historical_assignment_not_activated')
    }else if(vendor==='zendesk'&&record.kind==='ticket_comment'){
     // One reply on a conversation an earlier import holds. Its native message (or
     // private note) has the ID the ticket's own comments use, so a comment is
     // never imported twice; the conversation itself is left as imported.
-    const ticket=sourceId(p.ticket_id,vendor),conversation=id('conversation',ticket),person=author(p.author_id)
+    const ticket=sourceId(p.ticket_id,vendor),conversation=conversationOf(ticket),person=author(p.author_id)
     if(typeof p.public!=='boolean')throw new Error('comment_visibility_required')
     const body=text(p.plain_body??p.body,'message_body_missing'),when=time(p.created_at,'iso')
     kind='reply';target=id('message',`${ticket}:${record.sourceId}`)
     if(p.public){
-     tables.messages=[{id:target,project_id:projectId,conversation_id:conversation,local_id:`import:${record.sourceId}`,actor_id:person.role==='contact'?id('contact',person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'}]
+     tables.messages=[{id:target,project_id:projectId,conversation_id:conversation,local_id:`import:${record.sourceId}`,actor_id:person.role==='contact'?contactOf(person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'}]
      tables.move_in_message_sources=[{message_id:target,project_id:projectId,author_json:JSON.stringify(person),source_id:record.sourceId,source_time:JSON.stringify(p.created_at),time_provenance:'source'}]
     }else tables.move_in_notes=[{id:target,project_id:projectId,conversation_id:conversation,author_json:JSON.stringify(person),content:body,created_at:when,source_time:JSON.stringify(p.created_at)}]
     if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')
    }else if(vendor==='zendesk'&&record.kind===TICKET_STATUS){
     // What a held ticket's status became there. Preparation settles it against the ticket as it stands.
-    kind='status';target=statusTarget(id('conversation',sourceId(p.ticket_id,vendor)),record.sourceId)
+    kind='status';target=statusTarget(conversationOf(sourceId(p.ticket_id,vendor)),record.sourceId)
     if(!STATUSES.includes(p.status))throw new Error('conversation_state_unsupported')
    }else if(record.kind==='macro'){
     kind='macro';target=id(kind,record.sourceId);let body:string,title:string,created:number,updated:number
@@ -223,7 +225,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
    if(kind==='conversation')tables.email_threading_keys=importedEmailThreadKeys(projectId,target,vendor,record,tables.conversations[0].created_at)
    const packed=(record as MoveInSourceRecord).packingLocations
    const history=vendor==='zendesk'&&kind==='conversation'?zendeskOffline(p,projectId,target,tables,omissions,ratingFor!(p,omissions),packed):undefined
-   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='status'?{conversation:id('conversation',sourceId(p.ticket_id,vendor)),status:p.status,at:time(p.updated_at,'iso'),...(p.customer_at?{asked:time(p.customer_at,'iso')}:{})}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&record.kind!=='ticket'&&Array.isArray(packed)?{packedProvenance:packed}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
+   const value:NativeValue={tables,source:{vendor,kind:record.kind,id:record.sourceId,...(vendor==='zendesk'&&record.kind==='user'&&kind==='contact'&&p.verified===true&&tables.contacts[0].email?{confirmedMailbox:emailKey(projectId,tables.contacts[0].email)}:{}),...(tables.knowledge_translations?.length?{translationLocales:tables.knowledge_translations.map(t=>t.locale).sort()}:{}),...(vendor==='zendesk'&&kind==='conversation'?{ticket_fields:1}:{}),...(kind==='status'?{conversation:conversationOf(sourceId(p.ticket_id,vendor)),status:p.status,at:time(p.updated_at,'iso'),...(p.customer_at?{asked:time(p.customer_at,'iso')}:{})}:{}),...(kind==='reply'?{conversation:tables.messages?.[0]?.conversation_id??tables.move_in_notes[0].conversation_id}:{}),...(vendor==='zendesk'&&record.kind!=='ticket'&&Array.isArray(packed)?{packedProvenance:packed}:{}),...(history?{history}:{}),...(kind==='conversation'?{ownership:sourceOwnership(vendor,p)}:{}),created_at:p.created_at??null,updated_at:p.updated_at??null}}
    if(nativeStatementCount(kind,value)>LIMITS.nativeStatements)throw new Error('native_record_statement_limit');result.effects.set(key,[{targetKind:kind,targetId:target,value:completeNativeValue(kind,value) as any}]);if(omissions.length)result.omissions.set(key,omissions)
    if(staffEvidenceKeys)(result.staffEvidence??=new Map()).set(key,staffEvidenceKeys)
   }catch(error){result.rejections.set(key,error instanceof Error?error.message:'record_mapping_failed');result.effects.set(key,[]);if(omissions.length)result.omissions.set(key,omissions)}

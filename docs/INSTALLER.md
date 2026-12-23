@@ -401,8 +401,11 @@ Set `MAIL_PROVIDER=none` with a real `OWNER_EMAIL` in the private `--env-file` (
 environment) to deploy an installation that sends nothing. Supply `--owner-name`
 if the checkout has no saved owner name. The mail-off choice excludes additional
 `EMAIL_*`, `MAIL_*`, `MAILGUN_*` and mailbox settings.
-The owner then signs in with `node scripts/hosted-signin.mjs`, described under
-Sign in without mail in Operations. Turning mail on later is one
+To let the owner answer an agent here without a Business, choose the
+[owner's sign-in email](email.md#send-only-the-owners-sign-in-link) in place of `none`:
+it mails that one link and nothing else. With `none` the owner signs in with a password,
+or with `node scripts/hosted-signin.mjs`, described under Sign in without mail in
+Operations, which opens the inbox and answers no agent. Turning mail on later is one
 `rer deploy --set-secret` of the provider inputs, described in the email guide.
 
 A deploy that chooses nothing about mail (no `MAIL_PROVIDER` or other mail input)

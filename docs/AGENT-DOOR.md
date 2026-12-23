@@ -437,18 +437,16 @@ the company has promised is held only when you mark it, so if you are not sure, 
   after the agent’s session has ended. Requests opened before 0.4.111 keep the
   time they were given.
 - Only a sign-in that proves the owner can answer: a link mailed to his address,
-  his password, a second factor or account recovery, **Open HappyToHelp** pressed in
-  his running Business, which signs that it was him, and also the one-time link from
-  `node scripts/hosted-signin.mjs`. That script needs the Cloudflare credentials that
-  deployed the installation, so whoever holds them can answer as the owner: keep them
-  from the agent that asks. In a session opened by the
-  first claim or `rer signin` he sees each request and the way in: his Business
-  where one runs, else a button that mails the link, which returns to that request.
-  Whoever holds the deployment can open such a session, so with a Business it never
-  decides, also when the account has a password. It can pause agents and stop a key
-  he made, but not let agents go on. A refused answer is 403 `person_proof_required`.
-  Without a Business, a claimed or `rer signin` session of an account that has a
-  password answers as before.
+  his password, a second factor or account recovery, and **Open HappyToHelp** pressed in
+  his running Business, which signs that it was him. In a session opened by the
+  first claim, `rer signin` or `node scripts/hosted-signin.mjs` he sees each request
+  and the way in: his Business where one runs, else a button that mails the link, which
+  returns to that request. Where mail is off, the page names the
+  [owner's sign-in email](email.md#send-only-the-owners-sign-in-link).
+  Whoever holds the deployment can open such a session, an agent on that computer
+  included, so it never decides, also when the account has a password. It can pause
+  agents and stop a key he made, but not let agents go on. A refused answer is 403
+  `person_proof_required`.
   `GET /agents/api/approvals` then lists what waits with a `sign_in` object, whose
   code is `owner_sign_in_required`. Other reads and answers keep their 401 and carry
   the same object. Nobody else is told that anything waits.

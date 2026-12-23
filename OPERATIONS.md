@@ -376,7 +376,10 @@ rer deploy --environment production --env-file ~/happytohelp-deploy.env --unset-
 
 ### Sign in without mail
 
-An installation that sends no mail cannot email a sign-in link. An owner who
+An installation that sends no mail cannot email a sign-in link. Let it send
+[only the owner's sign-in link](docs/email.md#send-only-the-owners-sign-in-link)
+where the owner has no password and has to answer an agent: the link below opens the
+inbox and shows who holds the deployment, not that it is the owner. An owner who
 already set a native password can use it. To issue a one-time link, run the
 command printed by `rer deploy` from the checkout that deployed the app. Supply
 the deployment's `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the

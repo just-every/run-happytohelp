@@ -113,7 +113,11 @@ magicLink.post('/magic-link/consume', async c => {
  const admitted=await c.env.DB.prepare('SELECT actor_id,project_id,role FROM sessions WHERE token_hash=?').bind(sessionHash).first<{actor_id:string;project_id:string|null;role:string}>()
  // An email link is a primary sign-in only: an account with a second factor still proves it.
  const twoFactor=await signInFactor(c.env.DB,admitted!.actor_id,admitted!.project_id,admitted!.role)
- await runAll(c.env.DB,[...(twoFactor==='verify'?[]:[sessionFactorStatement(c.env.DB,sessionHash,admitted!.actor_id,'email_link')]),...await accountAudit(c.env.DB,admitted!.actor_id,{category:'auth',action:twoFactor?'sign_in.email_link_accepted':'sign_in.succeeded',actor:{type:'user',id:admitted!.actor_id},source:'dashboard',detail:{method:'email_link'}})])
+ // Only a link that was mailed proves the mailbox. scripts/hosted-signin.mjs writes the same grant and mails nothing: it
+ // shows that somebody holds the deployment, so its session confirms no step and answers no agent.
+ const mailed=await c.env.DB.prepare(`SELECT 1 FROM magic_signins t JOIN email_deliveries d ON d.id='magic-signin:'||t.token_hash AND lower(d.recipient)=lower(t.email)
+  WHERE t.token_hash=?`).bind(hash).first()
+ await runAll(c.env.DB,[...(twoFactor==='verify'||!mailed?[]:[sessionFactorStatement(c.env.DB,sessionHash,admitted!.actor_id,'email_link')]),...await accountAudit(c.env.DB,admitted!.actor_id,{category:'auth',action:twoFactor?'sign_in.email_link_accepted':'sign_in.succeeded',actor:{type:'user',id:admitted!.actor_id},source:'dashboard',detail:{method:'email_link'}})])
  await healImportDoor(c.env,admitted!.actor_id)
  return c.json({ signedIn: true, destination: loginDestination(body.returnTo,new URL(c.req.url).origin,!admitted?.project_id), ...(twoFactor?{twoFactor}:{}) })
 })

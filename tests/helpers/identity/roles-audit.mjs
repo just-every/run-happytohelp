@@ -264,9 +264,16 @@ export async function rolesAuditJourney(){
   assert.deepEqual(await app.sql('SELECT id,url FROM plugins'),[{id:'plugin-r',url:'https://plugins.example/lookup.html'}])
   assert.equal((await call(`${P}/plugins/plugin-r`,{name:'Order lookup, renamed'},w.tokens.admin,'PUT')).status,200,'renaming a plugin needs no step-up')
   // An email link proves its account for 15 minutes: the admin, who has no password, signs in by link, then adds the plugin and sets a first password.
-  const link=sha('roles-admin-link');await app.db.prepare('INSERT INTO magic_signins VALUES(?,?,?,?,?,NULL)').bind(sha(link),w.users.admin,w.projectId,'admin-roles@example.test',Date.now()+60000).run()
-  const linked=await app.call('/api/identity/magic-link/consume',{body:{token:link}});assert.equal(linked.status,200)
-  const session=linked.headers.get('Set-Cookie').match(/h2h_session=([^;]+)/)[1]
+  const signInBy=async(link,mailed)=>{
+   await app.db.prepare('INSERT INTO magic_signins VALUES(?,?,?,?,?,NULL)').bind(sha(link),w.users.admin,w.projectId,'admin-roles@example.test',Date.now()+60000).run()
+   if(mailed)await app.db.prepare("INSERT INTO email_deliveries VALUES(?,?,'admin-roles@example.test','Sign in','synthetic','sent',NULL,NULL,1,1)").bind('magic-signin:'+sha(link),w.projectId).run()
+   const linked=await app.call('/api/identity/magic-link/consume',{body:{token:link}});assert.equal(linked.status,200)
+   return linked.headers.get('Set-Cookie').match(/h2h_session=([^;]+)/)[1]
+  }
+  // The deployer's one-time link was mailed to nobody: it signs in and proves nothing more.
+  const unmailed=await signInBy(sha('roles-admin-unmailed'),false)
+  for(const [path,body] of [[`${P}/plugins`,plugin],['/api/identity/password',{password:'synthetic-deployer-password-2026'}]])assert.equal((await call(path,body,unmailed)).data.code,'step_up_required',path)
+  const session=await signInBy(sha('roles-admin-link'),true)
   assert.equal((await call(`${P}/plugins`,plugin,session)).status,201)
   assert.equal((await call('/api/identity/password',{password:'synthetic-admin-first-password-2026'},session)).status,200)
   assert.equal((await call('/api/identity/login',{email:'admin-roles@example.test',password:'synthetic-admin-first-password-2026'})).status,200)

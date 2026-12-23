@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {sha,startApp} from '../../journeys/kit/app.mjs'
+import {issueGrant} from '../../../scripts/hosted-signin/grant.mjs'
 import {ownerSigninDigest} from '../../../src/modules/operator-auth/owner-signin-grant.mjs'
 import {seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
@@ -148,7 +149,19 @@ export async function ownKeyJourney(){
   const note={id:ticket.id,content:'Avery asked twice.',idempotency_key:randomUUID()}
   const ask=async args=>{const result=(await call(work.token,'conversations.note',args)).data.result;assert.equal(result.resultType,'input_required',JSON.stringify(result));return result._meta['com.runeditrun/approval'].id}
   const answer=async id=>{const {approval:{revision,summary_sha256,yes}}=(await person('/agents/api/approvals/'+id)).data;return person(`/agents/api/approvals/${id}/approve`,{revision,summary_sha256,...(yes?{yes}:{})})}
-  const first=await answer(await ask(note))
+  const asks=await ask(note),{revision,summary_sha256}=(await person('/agents/api/approvals/'+asks)).data.approval
+  // An agent on the computer that deployed this can make the owner's one-time link. It reads, pauses and stops there.
+  const oneTimeLink=async()=>{
+   const {token}=await issueGrant(app.db,{projectId:project,userId:owner.userId}),entered=await app.call('/api/identity/magic-link/consume',{body:{token}})
+   assert.equal(entered.data.signedIn,true)
+   return (path,body)=>app.call(path,{body,headers:{Origin:origin,Cookie:cookies(entered)[0]}})
+  }
+  const deployer=await oneTimeLink()
+  assert.match((await deployer('/agents/approvals/'+asks)).data,/data-person-proof/)
+  assert.deepEqual([(await deployer(`/agents/api/approvals/${asks}/approve`,{revision,summary_sha256})).data.code,(await deployer('/agents/api/keys',{name:'Mine',access:'work',days:90})).data.code],['person_proof_required','person_proof_required'])
+  assert.deepEqual([(await deployer('/agents/api/pause',{paused:true})).status,(await deployer('/agents/api/pause',{paused:false})).status],[200,403])
+  assert.equal((await person('/agents/api/pause',{paused:false})).status,200)
+  const first=await answer(asks)
   assert.equal(first.data.approval?.state,'executed',JSON.stringify(first.data))
   assert.equal((await app.first('SELECT content FROM conversation_notes WHERE conversation_id=?',ticket.id)).content,note.content)
   const waiting=await ask({...note,content:'Never saved.',idempotency_key:randomUUID()})
@@ -173,6 +186,11 @@ export async function ownKeyJourney(){
   assert.equal((await person('/agents/keys')).data.includes('data-own-key='),false)
   const later=await call(kept.token,'conversations.read',{id:ticket.id})
   assert.equal(later.data.result?.structuredContent?.ticket.id,ticket.id,JSON.stringify(later.data))
+  // Without a password the one-time link sets none either. The page names the owner's own sign-in email.
+  const again=await oneTimeLink(),agents=(await again('/agents')).data
+  assert.match(agents,/data-way-in="off"/);assert.match(agents,/href="\/docs\/email#send-only-the-owners-sign-in-link"/)
+  assert.equal((await again('/agents/api/keys',{name:'Mine',access:'look',days:7})).status,401)
+  assert.equal((await again('/api/identity/password',{password:randomUUID()})).data.code,'step_up_required')
   await app.sql("UPDATE memberships SET role='admin' WHERE user_id=?",owner.userId)
   assert.equal((await call(kept.token,'conversations.read',{id:ticket.id})).status,401)
  }finally{await app.close()}

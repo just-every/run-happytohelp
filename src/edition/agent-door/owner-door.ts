@@ -73,7 +73,7 @@ export async function sayWhatWaits(env:Env,options:AgentDoorOptions,request:Requ
  if(!owner)return refused
  const rt:Runtime={options:options as Runtime['options'],tools:options.tools,now:options.now??Date.now}
  const way=await wayInFor(env,rt.options,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
- const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'one_time_link',
+ const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'owner_email_off',
   message:`${held.length?waits(held.length)+'. ':''}${whyNot(way,'answer')}`,url:options.origin+(requestPath.test(path)?path.replace('/api/','/'):'/agents')}
  if(request.method==='GET'){
   if(path==='/agents/api/approvals')return json({approvals:[...held,...installer.filter(item=>item.state!=='pending')],sign_in})

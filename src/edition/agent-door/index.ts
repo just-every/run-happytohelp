@@ -39,8 +39,8 @@ import {handleAgentMcpUpload} from '../../modules/move-in/door/agent-upload'
 import {ownerClaimStatus,sponsorNativeOwner} from './owner-claim-status'
 export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):AgentDoorOptions{
  const people=happyPeople(env),trust=installationTrust(env,origin)
- // Whoever holds the deployment can open a session of the owner. Without a Business there is no Open to ask for.
- if(trust)people.provesPerson=request=>provesPerson(env,request)
+ // Whoever holds the deployment can open a session of the owner, and an agent may be the one: it reads and never decides.
+ people.provesPerson=request=>provesPerson(env,request)
  people.provenNow=request=>provenNow(env,request)
  if(installerIdentity)people.person=id=>installerPerson(env,id)
  const tools=happyTools(env)

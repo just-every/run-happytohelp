@@ -223,7 +223,7 @@ A hosted deploy is rer's own `rer deploy`, which checks the sender and key under
 
 ### Outbound email off
 
-With Off selected, sign-in links, password resets, invitations, notifications, replies by email, the test send and surveys each report that outbound email is off. **Settings → Email** and **Setup** show the state. Imports and work that does not send remain available. Mailgun forwards are refused: Off withholds `MAILGUN_WEBHOOK_SIGNING_KEY` too. Owners use their password or a one-time link from `node scripts/hosted-signin.mjs`.
+With Off selected, sign-in links, password resets, invitations, notifications, replies by email, the test send and surveys each report that outbound email is off. **Settings → Email** and **Setup** show the state. Imports and work that does not send remain available. Mailgun forwards are refused: Off withholds `MAILGUN_WEBHOOK_SIGNING_KEY` too. Owners use their password, or a one-time link from `node scripts/hosted-signin.mjs`, which opens the inbox but does not answer an agent. An owner without a password who has to answer one needs [the owner's sign-in link](#send-only-the-owners-sign-in-link) or [HappyToHelp opened from the Business](account-security.md#answering-your-agents-requests).
 
 You can keep provider values in private local configuration or the platform's encrypted store while Off is selected. Saving or rotating a key does not activate email. Activation requires changing the provider choice and publishing the installation configuration.
 

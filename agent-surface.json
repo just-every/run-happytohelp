@@ -5395,7 +5395,7 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 320,
-            "description": "Only the person with exactly this email address, ignoring case. An empty answer means nobody here has it."
+            "description": "Only who has exactly this email address, ignoring case, as their own or as the address replies go to. An empty answer means nobody here has it."
           }
         },
         "required": [],

@@ -35,6 +35,8 @@ export async function optOutsJourney({app,native,call,rpc,context,owner,ask,answ
  // One address answers whether that person may be written to, wherever they stand in the whole list.
  const [found,...rest]=done(await call(people,{email:` ${anna.from.toUpperCase()} `})).people
  assert.deepEqual([found.id,found.do_not_write.at,rest],[anna.contact,annasMark.at,[]])
+ await native(`${P}/contacts/${anna.contact}`,{method:'PUT',body:{provided_email:at('anna-home')}})
+ assert.deepEqual(done(await call(people,{email:at('anna-home')})).people.map(row=>[row.id,row.do_not_write.at]),[[anna.contact,annasMark.at]],'also under the address the team writes to')
  assert.deepEqual(done(await call(people,{email:at('unknown')})).people,[])
 
  // In: one list from another tool, with a wide wish, a narrow one, a stranger and one that came from here.

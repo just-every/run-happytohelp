@@ -124,7 +124,8 @@ export async function customerFactsJourney({app,native,call,rpc,context,owner,ad
  assert.ok(!JSON.stringify(wrong.view.summary).includes('No record found'),'the words he approves stay the request alone')
  assert.equal((await answer(wrong)).data.approval.state,'executed')
  assert.deepEqual(await waiting(),[])
- await settle()
+ // Each first message leaves in its own queue run. Wait for both, then make sure that none goes twice.
+ await settle();await app.until(()=>carrying(letter).length>=2,{message:'both approved first messages leave'});await settle()
  assert.equal(carrying(letter).length,2)
 
  await app.configure({RATE_LIMITS:undefined})

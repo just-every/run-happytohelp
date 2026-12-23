@@ -58,7 +58,7 @@ export async function automaticJourney(){
   attempts.push(await request.json())
   if(waitForAcceptance)await waitForAcceptance
   if(lose)return new Response(null,{status:503})
-  if(refuse)return Response.json({message:'Synthetic refusal'},{status:422})
+  if(refuse)return Response.json({message:'Synthetic refusal'},{status:refuse})
   return Response.json({id:randomUUID()})
  }})
  const {app,owner,native}=f,project=owner.projectId,base=admin(project),d=desk(app,native,project)
@@ -283,13 +283,20 @@ export async function automaticJourney(){
   assert.ok(await app.first("SELECT 1 FROM messages WHERE id='crossing'"))
   assert.deepEqual(got('crossed'),['Explicit workflow'])
   assert.equal((await claims(app,project)).length,7)
+  const turned=async(ticket,status,ended)=>{
+   refuse=status
+   const {data:open}=await native(dashboard+'/conversations/'+ticket+'/ticket')
+   await native('/api/conversations/'+ticket+'/messages',{body:{localId:randomUUID(),content:'Staff answer that is refused.',expectedRevision:open.revision,expectedLastMessageId:open.last_message_id}})
+   await app.until(async()=>(await app.first(`SELECT 1 FROM email_deliveries d JOIN messages m ON d.id='message:'||m.id||':notification' WHERE m.conversation_id=? AND ${ended}`,ticket)),{message:'the refused answer'})
+   refuse=false
+  }
+  // An answer that waits for the mail provider is still on its way, so no receipt goes before it.
+  await turned(await late('outage'),429,"d.state='sending' AND d.error IS NOT NULL")
+  await app.scheduled();await app.scheduled()
+  assert.ok(got('outage').length&&!got('outage').includes('Private template marker'));assert.equal((await claims(app,project)).length,7)
   // An answer whose email was refused never reached the customer, so the receipt goes.
   const refused=await late('refused')
-  refuse=true
-  const {data:open}=await native(dashboard+'/conversations/'+refused+'/ticket')
-  await native('/api/conversations/'+refused+'/messages',{body:{localId:randomUUID(),content:'Staff answer that bounces.',expectedRevision:open.revision,expectedLastMessageId:open.last_message_id}})
-  await app.until(async()=>(await app.first("SELECT 1 FROM email_deliveries d JOIN messages m ON d.id='message:'||m.id||':notification' WHERE m.conversation_id=? AND d.state='failed'",refused)),{message:'the refused answer'})
-  refuse=false
+  await turned(refused,422,"d.state='failed'")
   await app.scheduled();await app.scheduled()
   assert.deepEqual(got('refused'),['Private template marker','Staff answer'])
   assert.equal((await claims(app,project)).length,8)

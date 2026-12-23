@@ -62,8 +62,8 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
    // The provider can delete a message after listing it. There is no content to
    // admit and the provider's stable id can be safely recorded as observed.
    if(error instanceof MailboxProviderError&&error.status===404){await env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now()).run();return}
-   // Reconnect/backfill errors concern the connection, not an individual mail.
-   if(error instanceof MailboxProviderError&&[401,403,410].includes(error.status))throw error
+   // Reconnect/backfill errors, and a request to slow down, concern the connection, not an individual mail.
+   if(error instanceof MailboxProviderError&&[401,403,410,429].includes(error.status))throw error
    const failure=await attempt(id)
    if(error instanceof MailboxResponseTooLarge){
     await hold(new Uint8Array(),'message_too_large');return

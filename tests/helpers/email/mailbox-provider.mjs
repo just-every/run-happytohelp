@@ -11,7 +11,7 @@ const b64=value=>Buffer.from(value).toString('base64url')
 const mime=(provider,address,id)=>`From: Customer <customer@example.com>\r\nTo: ${address}\r\nSubject: Shipment arrives damaged\r\nMessage-ID: <${id}@example.com>\r\nAuthentication-Results: ${provider==='gmail'?'mx.google.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com':'spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass action=none header.from=example.com; compauth=pass reason=100'}\r\nContent-Type: text/plain\r\n\r\nPlease replace the damaged shipment.`
 
 export async function mailboxProviderJourney(){
- const sent=[],notices=[],receipts=[],authorization=[],failures={gmail:false,microsoft:false},accounts=new Map(),polls=[]
+ const sent=[],notices=[],receipts=[],authorization=[],failures={gmail:false,microsoft:false},slowDown=[429,403,429,429],accounts=new Map(),polls=[]
  let noticeFailure=false,later=false,closed=false
  const addresses={gmail:'gmail.support@example.test',microsoft:'m365.support@example.test'}
  const app=await startApp({captureQueue:true,bindings:{APP_ORIGIN:'https://app.example',INBOUND_EMAIL_TOKEN:'gateway-fixture',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'installation-fixture',EMAIL_FROM:'support@example.test',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),GOOGLE_MAIL_CLIENT_ID:'google-client-fixture',GOOGLE_MAIL_CLIENT_SECRET:'google-secret-fixture',MICROSOFT_MAIL_CLIENT_ID:'microsoft-client-fixture',MICROSOFT_MAIL_CLIENT_SECRET:'microsoft-secret-fixture'},outbound:async request=>{
@@ -44,6 +44,7 @@ export async function mailboxProviderJourney(){
   if(url.pathname.endsWith('/messages/18f-message-001-answer'))return Response.json({id:'18f-message-001-answer',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'451',raw:b64(mime('gmail',addresses.gmail,'gmail-first-answer').replace('Customer <customer@example.com>','Owner <owner-mailboxes@example.test>').replaceAll('header.d=example.com','header.d=example.test').replaceAll('header.from=example.com','header.from=example.test').replace('Content-Type:','In-Reply-To: <gmail-first@example.com>\r\nContent-Type:').replace('Please replace the damaged shipment.','A new one leaves today.'))})
   if(url.pathname.endsWith('/messages/18f-message-001-later'))return Response.json({id:'18f-message-001-later',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'451',raw:b64(mime('gmail',addresses.gmail,'gmail-first-later').replace('Please replace the damaged shipment.','Any news?'))})
   if(url.pathname.endsWith('/messages/18f-message-001'))return Response.json({id:'18f-message-001',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'452',raw:b64(mime('gmail',addresses.gmail,'gmail-first'))})
+  if(url.pathname.endsWith('/messages/18f-message-002')&&slowDown.length)return Response.json({error:{errors:[{domain:'usageLimits',reason:'rateLimitExceeded'}]}},{status:slowDown.shift()})
   if(url.pathname.endsWith('/messages/18f-message-002'))return Response.json({id:'18f-message-002',threadId:'18f-thread-002',labelIds:['INBOX'],historyId:'453',raw:b64(mime('gmail',addresses.gmail,'gmail-second').replace('<customer@example.com>','<second.customer@example.com>'))})
   if(url.pathname.endsWith('/messages/18f-message-005'))return Response.json({id:'18f-message-005',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'454',raw:b64(mime('gmail',addresses.gmail,'gmail-teammate-late').replace('Customer <customer@example.com>','Owner <owner-mailboxes@example.test>').replaceAll('header.d=example.com','header.d=example.test').replaceAll('header.from=example.com','header.from=example.test').replace('To: '+addresses.gmail,'To: customer@example.com\r\nCc: '+addresses.gmail).replace('Content-Type:','In-Reply-To: <gmail-first@example.com>\r\nContent-Type:').replace('Please replace the damaged shipment.','It arrived, thank you for waiting.'))})
   if(url.pathname.endsWith('/history')&&closed)return Response.json({history:[{id:'454',messagesAdded:[{message:{id:'18f-message-005',labelIds:['INBOX']}}]}],historyId:'454'})
@@ -79,7 +80,12 @@ export async function mailboxProviderJourney(){
    assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,0,'cursor redelivery creates no second message')
    await app.drainJobs()
    if(provider==='gmail'){
-    later=true;assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,1)
+    later=true
+    while(slowDown.length){
+     await app.call(`${base}/${row.id}/poll`,{token,body:{}})
+     assert.equal((await app.ok(base,{token})).data.find(m=>m.id===row.id).status,'connected','a request to slow down is no lost permission')
+    }
+    assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,1)
     await app.until(async()=>{await app.drainJobs();await app.scheduled();return receipts.length},{message:'new mail is acknowledged'})
     // A teammate's own answer, with the office in copy, to a ticket that is Closed by now.
     await app.db.prepare("UPDATE conversations SET status_category='closed' WHERE id=?").bind(message.conversation_id).run()

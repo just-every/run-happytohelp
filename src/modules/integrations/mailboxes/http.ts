@@ -25,7 +25,12 @@ export async function providerBytes(url:string,init:RequestInit={},limit=MIME_LI
  providerUrl(url)
  if(typeof init.body==='string'&&new TextEncoder().encode(init.body).length>36*1024*1024)throw new HTTPException(413)
  const response=await notificationFetch(url,{...init,redirect:'manual',signal:AbortSignal.timeout(20000)})
- if(!response.ok){await response.body?.cancel();throw new MailboxProviderError(response.status)}
+ if(!response.ok){
+  // Gmail also asks callers to slow down with a 403, which says nothing about the authorization.
+  const slower=response.status===403&&/LimitExceeded/.test((await response.text().catch(()=>'')).slice(0,4096))
+  await response.body?.cancel().catch(()=>{})
+  throw new MailboxProviderError(slower?429:response.status)
+ }
  if(Number(response.headers.get('content-length'))>limit){await response.body?.cancel();throw new MailboxResponseTooLarge('Mailbox response exceeds size limit')}
  const reader=response.body?.getReader(),parts:Uint8Array[]=[];let length=0
  if(reader)try{while(true){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>limit)throw new MailboxResponseTooLarge('Mailbox response exceeds size limit');parts.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}

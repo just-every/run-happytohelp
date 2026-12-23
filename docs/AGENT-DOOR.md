@@ -1263,10 +1263,14 @@ that customer and the people who help them:
   closed while something in it still waits. A mail leaves that is untrue or not wanted.
 - `new`: something that went wrong then, or cost work, would not have happened here.
 - `same`: neither. A receipt or a solved notice alone changes nothing for the customer.
+- `unknown`: nobody can tell. It hangs on something no record holds: whether a warning or a reminder
+  would have brought an answer sooner, how long a message would have waited in Suspended mail, or a
+  fact of today that nobody can take back to that day. Say in `why` what it hangs on. An honest
+  `unknown` helps the owner more than a guess, and it is counted apart.
 
 Read `lands`, `told`, `mail` and `notes` of the message before you judge it. Judge a message
 nobody answered too: leaving it alone may have been right. Tell the owner first where the old
-service did better.
+service did better, then what nobody can tell, and only then the rest.
 
 ### What HappyToHelp itself does with a message
 
@@ -1330,8 +1334,8 @@ a yes under the policy in force, and how many would wait. A reply about money al
 counts as waiting: HappyToHelp reads the recorded words as it would read the real reply, except
 that it does not apply a rule of the owner's that lets small sums go. Before the owner's first yes to replies, the
 count is for the time after that yes, and `not_compared` says so. `headline` and `examples` start with
-the messages the old service served better. An example's `better` is your judgement of the whole
-service. Where you recorded only a verdict on the words, `wrong` reads as `old` and `well` as `same`. An example repeats no customer's words. `note` is
+the messages the old service served better, then those where nobody can tell. An example's `better` is your judgement of the whole
+service. It is `null` where nobody can tell, and `note` then begins with **Nobody can tell**. Where you recorded only a verdict on the words, `wrong` reads as `old` and `well` as `same`. An example repeats no customer's words. `note` is
 the reason you recorded, so keep names out of it if you pass it on, and `url` opens that pair on the page.
 
 Agents that use the public

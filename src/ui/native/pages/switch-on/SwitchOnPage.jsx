@@ -8,6 +8,7 @@ import './switch-on.css';
 const views = [
     ['looked', 'Everything your manager looked at'],
     ['better_old', 'What you had served better'],
+    ['nobody_can_tell', 'Nobody can tell who served better'],
     ['better_new', 'HappyToHelp would have served better'],
     ['better_same', 'Both served as well'],
     ['not_judged', 'Not judged yet who served better'],
@@ -60,7 +61,7 @@ export default function SwitchOnPage({projectId}) {
         {report && <>
             <SwitchOnSummary endpoint={endpoint} totals={totals} needs={report.needs} handling={report.happytohelp} days={report.days} onShow={show}/>
             {(totals.looked_at > 0 || view !== 'looked') && <section aria-labelledby="switch-on-messages">
-                <div className="switch-on-heading"><h2 id="switch-on-messages">{view === 'looked' && totals.well + totals.different + totals.wrong + totals.better_old + totals.better_new + totals.better_same > 0 ? 'Message by message, worst first' : 'Message by message'}</h2>
+                <div className="switch-on-heading"><h2 id="switch-on-messages">{view === 'looked' && totals.well + totals.different + totals.wrong + totals.better_old + totals.better_new + totals.better_same + totals.nobody_can_tell > 0 ? 'Message by message, worst first' : 'Message by message'}</h2>
                     <label>Show<select className="form-select" value={view} onChange={event => show(event.target.value)}>{views.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div>
                 {!report.turns.length && !loading && <p role="status" className="switch-on-none">No messages here.</p>}
                 <ol className="switch-on-turns">{report.turns.map(turn => <li key={turn.message_id} id={`turn-${turn.message_id}`} className={named === `turn-${turn.message_id}` ? 'is-named' : undefined}><SwitchOnTurn projectId={projectId} turn={turn} onMark={mark}/></li>)}</ol>

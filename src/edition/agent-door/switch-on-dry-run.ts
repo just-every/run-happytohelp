@@ -12,8 +12,8 @@ import {staffProject} from './support-reads'
 // page does not show, and keeps nothing.
 const object=(properties:Record<string,JsonSchema>):JsonSchemaObject=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 const day=86400000,most=12
-// Where the old service did better comes first, then what is only different, then the rest.
-const order=['better_old','wrong','different','better_new','better_same','well'] as const
+// Where the old service did better comes first, then what nobody can tell, then what is only different, then the rest.
+const order=['better_old','wrong','nobody_can_tell','different','better_new','better_same','well'] as const
 const better={well:'same',different:null,wrong:'old'} as const
 const happened={answered_here:'Answered by the team',answered_outside:'Answered in another place',not_answered:'Nobody answered',unknown:'No answer is known here'} as const
 const sides={reply:'Would have replied',act:'Would have done something without replying',hold:'Would have waited for the owner',none:'Would have left it alone'} as const
@@ -34,11 +34,12 @@ export function dryRunTool(env:Env):ToolDefinition{
   const totals=pages[0]!.totals,[on,handling,ids]=await Promise.all([readSwitchedOn(env,actor.projectId,actor.id,permission.state,days,now),readHandling(env,actor.projectId,actor.id,days,now),turnIds(env,actor.projectId,actor.id,days,now)]),itself=handlingTotals(ids,handling)
   const url=`${env.APP_ORIGIN}/projects/${actor.projectId}/switch-on?days=${days}`,compared=totals.well+totals.different+totals.wrong,looked=totals.looked_at
   const left=totals.turns-looked-totals.left_out,open=totals.to_compare+totals.no_answer
-  const {better_old:older,better_new:newer,better_same:same}=totals,judged=older+newer+same
+  const {better_old:older,better_new:newer,better_same:same,nobody_can_tell:open_ended}=totals,judged=older+newer+same+open_ended
   const measures=looked?[
    ...judged?[
     {label:`Served the customer better, of ${judged} judged`,old:String(older),new:String(newer),better:older>newer?'old' as const:newer>older?'new' as const:'same' as const},
-    {label:`Served the customer as well as each other, of ${judged} judged`,old:String(same),new:String(same),better:'same' as const}]:[],
+    {label:`Served the customer as well as each other, of ${judged} judged`,old:String(same),new:String(same),better:'same' as const},
+    {label:`Nobody can tell who served better, of ${judged} judged`,old:String(open_ended),new:String(open_ended),better:null}]:[],
    {label:'Got a reply',old:String(totals.here+totals.outside),new:String(totals.reply),better:null},
    {label:'Replies that go out without a yes',old:null,new:String(on.by_itself),better:null},
    {label:'Answers that wait for the owner',old:null,new:String(on.waits),better:null},
@@ -61,11 +62,11 @@ export function dryRunTool(env:Env):ToolDefinition{
   const examples=[...new Set(shown)].slice(0,most).map(id=>{
    const {view,turn}=found.get(id)!,{verdict,better:served,why}=turn.compared!,at=new Date(turn.created_at).toISOString()
    return {at,title:`Customer message of ${at.slice(0,16).replace('T',' ')} (UTC)`,old:happened[turn.actual.state as keyof typeof happened],new:sides[turn.manager!.would as keyof typeof sides],
-    better:served as 'old'|'new'|'same'|null??better[verdict as keyof typeof better],note:String(why).slice(0,500),url:`${url}&view=${view}#turn-${encodeURIComponent(turn.message_id)}`}
+    better:served==='unknown'?null:served as 'old'|'new'|'same'|null??better[verdict as keyof typeof better],note:`${served==='unknown'?'Nobody can tell: ':''}${why}`.slice(0,500),url:`${url}&view=${view}#turn-${encodeURIComponent(turn.message_id)}`}
   })
   const wording=`${compared} of your manager’s answers could be compared with the old one: ${totals.well} as good, ${totals.different} different and ${totals.wrong} wrong.`
   return redacted({basis:'replay' as const,period:{from:new Date(now-days*day).toISOString(),to:new Date(now).toISOString()},ran_at:new Date(now).toISOString(),cases:looked,
-   headline:!looked?'Nothing is recorded for this period yet.':judged?`Of ${plural(looked,'customer message')} looked at, the old service served ${older} better, HappyToHelp ${newer}, and ${same} were served as well by both.${looked>judged?` ${looked-judged} are not judged yet.`:''}${compared?` By the words alone, ${wording}`:''}`
+   headline:!looked?'Nothing is recorded for this period yet.':judged?`Of ${plural(looked,'customer message')} looked at, the old service served ${older} better, for ${open_ended} nobody can tell, HappyToHelp would have served ${newer} better, and both serve ${same} as well as each other.${looked>judged?` ${looked-judged} are not judged yet.`:''}${compared?` By the words alone, ${wording}`:''}`
     :!compared?`Of ${plural(totals.turns,'customer message')}, ${looked} were looked at and none is compared yet.`
     :`Of ${plural(looked,'customer message')} looked at, ${compared} could be compared with the old answer: ${totals.well} as good, ${totals.different} different and ${totals.wrong} wrong.`,
    measures,examples,
@@ -85,8 +86,8 @@ export function dryRunTool(env:Env):ToolDefinition{
    +'Record and compare first. It sends nothing, saves nothing and changes no ticket. No customer\'s words are in the answer: note is your own sentence, and url opens the pair on the page.',
   inputSchema:{...object({days:{enum:[7,14,30,90],description:'How far back, default 14. The page offers the same periods.'}}),required:[]},
   outputSchema:object({basis:{enum:['replay']},period:object({from:{type:'string'},to:{type:'string'}}),ran_at:{type:'string'},cases:{type:'integer',description:'How many customer messages you looked at.'},headline:{type:'string'},
-   measures:{type:'array',maxItems:16,items:object({label:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]}})},
-   examples:{type:'array',maxItems:most,description:'Where you found the old service better or your answer wrong comes first, then the different ones. better is your judgement of the two services as a whole, or what your verdict on the words says where you gave no other.',items:object({at:{type:'string'},title:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]},note:{type:'string'},url:{type:'string'}})},
+   measures:{type:'array',maxItems:24,items:object({label:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]}})},
+   examples:{type:'array',maxItems:most,description:'Where you found the old service better or your answer wrong comes first, then what nobody can tell, then the different ones. better is your judgement of the two services as a whole, or what your verdict on the words says where you gave no other. It is null where nobody can tell, which note then says, and for an answer that is only different.',items:object({at:{type:'string'},title:{type:'string'},old:{type:['string','null']},new:{type:['string','null']},better:{enum:['old','new','same',null]},note:{type:'string'},url:{type:'string'}})},
    not_compared:{type:'array',maxItems:16,description:'What this cannot show.',items:{type:'string'}},url:{type:'string',description:'The page with every pair, for the owner.'}}),
   async classify(args,ctx){const classes=readClasses(await compare(args,ctx));decided.set(args,new Set(classes.map(item=>item.class)));return classes},
   async run(args,ctx){

@@ -8,7 +8,7 @@ import {oneTurnSql,orderOf,person,readableTurnSql,turnsSql,views,type View} from
 
 export const pageSize=20
 const day=86400000
-type Totals=Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'here'|'outside'|'not_answered'|'unknown'|'reply_here'|'reply_outside'|'reply_unknown'|'needs'|'well'|'different'|'wrong'|'to_compare'|'no_answer'|'money'|'money_wrong'|'rewritten'|'left_out'|'better_old'|'better_new'|'better_same'|'not_judged',number>
+type Totals=Record<'turns'|'looked_at'|'reply'|'act'|'hold'|'none'|'here'|'outside'|'not_answered'|'unknown'|'reply_here'|'reply_outside'|'reply_unknown'|'needs'|'well'|'different'|'wrong'|'to_compare'|'no_answer'|'money'|'money_wrong'|'rewritten'|'left_out'|'better_old'|'better_new'|'better_same'|'nobody_can_tell'|'not_judged',number>
 interface Row {message_id:string;conversation_id:string;created_at:number;subject:string;channel:string;reply_id:string|null
  would:string|null;left_out:number|null;reply:string;action:string;needs:string;proposed_at:number|null;rewritten:number|null;verdict:string|null;verdict_why:string|null;better:string|null;money:number
  outside:'answered'|'not_answered'|null;outside_text:string;outside_at:number|null;outside_by:string|null;customer:string;before:string|null}
@@ -22,7 +22,7 @@ const totalsSql=`count(*) turns,${[
  count('not_answered',known+"reply_id IS NULL AND outside='not_answered'"),count('unknown',views.unknown),
  count('reply_here',"would='reply' AND reply_id IS NOT NULL"),count('reply_outside',views.outside),
  count('reply_unknown',"would='reply' AND reply_id IS NULL AND outside IS NULL"),"count(DISTINCT nullif(needs,'')) needs",
- ...(['well','different','wrong','to_compare','money','better_old','better_new','better_same','not_judged'] as const).map(view=>count(view,views[view])),count('money_wrong',"money=1 AND verdict='wrong'"),
+ ...(['well','different','wrong','to_compare','money','better_old','better_new','better_same','nobody_can_tell','not_judged'] as const).map(view=>count(view,views[view])),count('money_wrong',"money=1 AND verdict='wrong'"),
  count('no_answer',"would IN ('reply','act','none') AND verdict IS NULL AND reply_id IS NULL AND outside_text=''"),count('rewritten','would IS NOT NULL AND rewritten=1'),count('left_out',views.left_out),
 ].join(',')}`
 

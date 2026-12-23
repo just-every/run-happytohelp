@@ -49,7 +49,7 @@ export async function uploadFollowJourney(){
   assert.equal((await f.waiting())[fresh]?.excerpt,'Written here')
   const both=desk.file([fresh]),{plan,job}=await f.upload(both);assert.equal(job.state,'completed')
   assert.deepEqual(plan.tickets,{new:0,changed:1,replies:1,notes:0,statuses:0,list:[{sourceId:String(fresh),replies:1,notes:0,refusedComments:[{sourceId:String(entry.comments[0].id),reason:'source_changed_conflict'}],differs:['tags']}]})
-  assert.deepEqual(plan.rejected.map(row=>row.kind),['ticket_comment']);assert.match(plan.whatToDo.source_changed_conflict,/only that comment is left out/)
+  assert.deepEqual(plan.rejected.map(row=>row.kind),['ticket_comment']);assert.match(plan.whatToDo.source_changed_conflict,/only that message is left out/)
   const kept=(await f.waiting())[fresh];assert.deepEqual([kept?.excerpt,kept?.status],['Written here',status])
   assert.match((await f.upload(both)).plan.alreadyApplied,/changes nothing/);assert.equal((await f.waiting())[fresh].revision,kept.revision)
   assert.equal(f.left().length,0)

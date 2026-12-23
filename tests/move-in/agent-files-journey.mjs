@@ -116,7 +116,7 @@ export async function agentFilesJourney(){
   const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
 
   // A company that lived in Intercom: its agent sends the API's own answers through the same door.
-  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[['close','admin','<p>Goodbye</p>'],['open','user','<p>It broke again</p>'],['close','admin',null]]),talker('visitor',null),talk(2,'visitor',[],{attachments:[{type:'upload',name:'plan.pdf',url:'https://files.example.test/plan.pdf',content_type:'application/pdf',filesize:4}]}),talk(3,'ada',[],{body:null,attachments:[{type:'upload',name:'error.png',url:'https://files.example.test/error.png',content_type:'image/png',filesize:4}]})]
+  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[['close','admin','<p>Goodbye</p>'],['open','user','<p>It broke again</p>'],['close','admin',null]]),talker('visitor',null),talker('nameless-a',''),talker('nameless-b',''),talk(2,'visitor',[],{attachments:[{type:'upload',name:'plan.pdf',url:'https://files.example.test/plan.pdf',content_type:'application/pdf',filesize:4}]}),talk(3,'ada',[],{body:null,attachments:[{type:'upload',name:'error.png',url:'https://files.example.test/error.png',content_type:'image/png',filesize:4}]})]
   const chats=await review(Buffer.from(lines(intercom)),'intercom');assert.deepEqual([chats.refused,chats.rejected],[undefined,[]])
   assert.equal((await apply(chats,'intercom')).job?.state,'completed')
   const {arrived}=await call('import.status',{vendor:'intercom',planId:chats.planId});assert.equal(arrived.same,arrived.records)

@@ -124,10 +124,10 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
  const name={intercom:'Intercom',freshdesk:'Freshdesk'}[vendor],said31=[['sam','Answer 31'],['mira','It broke again'],['sam','Look at the cable first',true],['mira','And here is the photo'],['mira',null,false,'cable.pdf'],['mira','The cable was it']]
  // So does one that was rewritten inside its conversation, the first message too.
  const said33=[['mira','Never mind'],['sam','Glad to hear it works']]
- const fourth=await file([desk.alone(ticket(31,'finished',[['sam','Answer 31, in better words']])),ticket(31,'finished',said31,{copy:4}),desk.began(ticket(33,'finished',said33,{copy:4}),'Question 33, asked again'),ticket(38,'finished',[['sam','Answer 38']])])
+ const fourth=await file([desk.alone(ticket(31,'finished',[['sam','Answer 31, in better words']])),ticket(31,'finished',said31,{copy:4}),desk.began(ticket(33,'finished',said33,{copy:4}),'Question 33, asked again'),ticket(39,'finished',[['sam','Answer 39']])])
  assert.deepEqual(fourth.rejected.map(row=>[row.sourceId,row.reason]),[['3100','source_changed_conflict'],['33:3301','source_changed_conflict'],[desk.opening(33),'source_changed_conflict']])
  assert.ok(fourth.whatToDo.source_changed_conflict.includes(`reads otherwise in ${name} now`)&&!JSON.stringify(fourth.whatToDo).includes('Zendesk'),'the help names the service the file came from')
- assert.deepEqual(fourth.tickets,{new:1,changed:2,replies:1,notes:0,statuses:1,list:[{sourceId:'31',replies:1,notes:0,refusedComments:[{sourceId:'3100',reason:'source_changed_conflict'}],status:{from:'open',to:'solved'}},{sourceId:'33',replies:0,notes:0,refusedComments:['33:3301',desk.opening(33)].map(sourceId=>({sourceId,reason:'source_changed_conflict'}))},{sourceId:'38',new:true,messages:2,notes:0,status:desk.states.finished}]})
+ assert.deepEqual(fourth.tickets,{new:1,changed:2,replies:1,notes:0,statuses:1,list:[{sourceId:'31',replies:1,notes:0,refusedComments:[{sourceId:'3100',reason:'source_changed_conflict'}],status:{from:'open',to:'solved'}},{sourceId:'33',replies:0,notes:0,refusedComments:['33:3301',desk.opening(33)].map(sourceId=>({sourceId,reason:'source_changed_conflict'}))},{sourceId:'39',new:true,messages:2,notes:0,status:desk.states.finished}]})
  await apply(fourth,vendor);assert.deepEqual([(await words(31))[1],(await words(31)).at(-1),(await words(31)).length,(await here(31)).status],['Answer 31','The cable was it',6,'solved'])
  assert.equal((await undo(fourth,vendor)).job?.state,'undone')
 

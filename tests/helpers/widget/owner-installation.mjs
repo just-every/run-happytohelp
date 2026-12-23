@@ -42,8 +42,9 @@ export async function ownerInstallationBrowser() {
   const followupProof=[];
   for(const viewport of Object.values(viewports)){
    await page.setViewportSize(viewport);await trial.setViewportSize(viewport);
-   followupProof.push({width:viewport.width,trialLinkVisible:await trialLink.isVisible(),liveComposerVisible:await trial.locator('textarea[name="content"]').isVisible(),supportAvatar:await trialHeader.locator('.happytohelp-agent-avatar').innerText(),responseLine:await trialHeader.locator('.happytohelp-insight-agent-info').innerText()});
+   followupProof.push({width:viewport.width,trialLinkVisible:await trialLink.isVisible(),liveComposerVisible:await trial.locator('textarea[name="content"]').isVisible(),supportAvatar:await trialHeader.locator('.happytohelp-agent-avatar').innerText(),responseLines:await trialHeader.locator('.happytohelp-insight-agent-info').count()});
   }
+  assert.ok(followupProof.every(seen=>seen.responseLines===0),'the header promises no answer time before the company enters one');
   await page.setViewportSize(viewports.desktop);await trial.setViewportSize(viewports.desktop);
   await trialEmail.fill('synthetic-trial-visitor@example.test');
   const trialMessage='My local test message';

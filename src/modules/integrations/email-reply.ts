@@ -65,6 +65,11 @@ export function visibleEmailReply(raw:string){
  const lines=split(raw)
  return aboveQuote(lines)||belowQuote(lines)||''
 }
+/** Whether the mail repeats earlier mail. Its subject then belongs to that mail too. */
+export function repeatsEarlierMail(raw:string){
+ const lines=split(raw)
+ return lines.some((line,index)=>quoted(line)||quoteHeader(lines,index)>0)
+}
 /** Text that may hold an answer which nothing sets apart from the quoted mail: a person has to read it. */
 export function unclearEmailReply(raw:string){
  const lines=split(raw)

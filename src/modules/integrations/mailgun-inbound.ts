@@ -76,7 +76,6 @@ async function admit(c:Context<AppEnv>,form:FormData,partner?:MailgunHook){
  const headerFrom=headerFromAddress(headers,text(form,'from')),from=headerFrom||emailAddress(sender)
  if(!from)throw new HTTPException(400,{message:'Mailgun inbound payload has no sender'})
  const html=text(form,'body-html'),body=plainEmail(text(form,'body-plain'),html),content=body.trim()||(attachments.length?'':subject.trim())
- if(!content&&!attachments.length)throw new HTTPException(400,{message:'Mailgun inbound payload is missing a body'})
  const to=mailboxes(headerValues(headers,'to')),cc=mailboxes(headerValues(headers,'cc')),replyTo=mailboxes(headerValues(headers,'reply-to'))[0]
  const recipients=text(form,'recipient').split(',').map(value=>value.trim()).filter(Boolean)
  const verdict=mailgunVerdict({headers,envelopeFrom:sender,from:headerFrom})
@@ -90,7 +89,7 @@ async function admit(c:Context<AppEnv>,form:FormData,partner?:MailgunHook){
  const results=[]
  let alreadyReceived=false,refused:ClosedTicketRefusal|null=null
  for(const recipient of targets){
-  try{results.push(await receiveEmail(c.env,{messageId,to:routingCandidates({envelope:recipient?[recipient]:[],headers,to}),from,text:content,cc,replyTo,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(headers,text(form,'from')),evidence,attachments}))}
+  try{results.push(await receiveEmail(c.env,{messageId,to:routingCandidates({envelope:recipient?[recipient]:[],headers,to}),from,text:content,subject,cc,replyTo,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(headers,text(form,'from')),evidence,attachments}))}
   catch(error){
    // 409: this Message-ID already holds this mailbox's copy. It is mail already received, so Mailgun gets its 200 and stops retrying.
    if(error instanceof HTTPException&&error.status===409){console.error('Inbound email already received',error.message);alreadyReceived=true;continue}

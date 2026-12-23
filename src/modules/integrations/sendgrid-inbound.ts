@@ -70,9 +70,8 @@ sendgridInbound.post('/email/sendgrid/inbound',async c=>{
  const list=(entries:any[]|undefined)=>(entries||[]).flatMap((entry:any)=>entry.group?entry.group.map((member:any)=>member.address):[entry.address]).filter(Boolean) as string[]
  const headerFrom=headerFromAddress(parsedHeaders.headers,field(body,'from')),from=headerFrom||emailAddress(envelopeFrom)
  if(!from)throw new HTTPException(400,{message:'SendGrid inbound payload has no sender'})
- // A subject-only email is its subject; only a message with nothing at all is refused.
+ // A subject-only email is its subject; a message with nothing at all waits in Suspended (inbound-service.ts).
  const content=text.trim()||(attachments.length?'':field(body,'subject').trim())
- if(!content&&!attachments.length)throw new HTTPException(400,{message:'SendGrid inbound payload is missing a body'})
  const cc=list(parsedHeaders.cc),verdict=sendGridVerdict({dkim:field(body,'dkim'),spf:field(body,'SPF'),envelopeFrom,from:headerFrom})
  const evidence=emailEvidence({envelopeFrom,headerFrom:field(body,'from'),subject:field(body,'subject'),headers})
  const fallback=await hashToken(JSON.stringify({to:envelopeRecipients,from,subject:field(body,'subject'),content,cc,attachments:await Promise.all(attachments.map(async file=>({filename:file.filename,type:file.contentType,size:file.content.byteLength,hash:await contentHash(file.content)})))}))
@@ -81,7 +80,7 @@ sendgridInbound.post('/email/sendgrid/inbound',async c=>{
  const results=[]
  let alreadyReceived=false
  for(const recipient of targets){
-  try{results.push(await receiveEmail(c.env,{messageId:messageId(headerBlock,fallback),to:routingCandidates({envelope:recipient?[recipient]:[],headers,to:list(parsedHeaders.to)}),from,text:content,cc,replyTo:list(parsedHeaders.replyTo)[0],senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(parsedHeaders.headers,field(body,'from')),evidence,attachments}))}
+  try{results.push(await receiveEmail(c.env,{messageId:messageId(headerBlock,fallback),to:routingCandidates({envelope:recipient?[recipient]:[],headers,to:list(parsedHeaders.to)}),from,text:content,subject:field(body,'subject'),cc,replyTo:list(parsedHeaders.replyTo)[0],senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(parsedHeaders.headers,field(body,'from')),evidence,attachments}))}
   catch(error){
    // 409: this Message-ID already holds this mailbox's copy, as when a reply-all names a reply address and the
    // bare mailbox. It is mail already received, as on the Worker path (email-worker.ts): no second write, and a

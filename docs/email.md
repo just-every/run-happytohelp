@@ -501,6 +501,8 @@ Disconnecting removes local provider credentials and routing aliases, stops new 
 
 Open **Suspended mail** to inspect held messages. The view shows the reason, sender, authentication information, headers and plain text. Its count and oldest-message age help operators review mail before retention expires. Suspended mail creates no ticket, automatic reply, AI work or customer notification while held.
 
+A mail with a subject and no text of its own is taken in with its subject as its words. A mail that says nothing, such as one with no subject, text or attachment, or only a quote of earlier mail, waits here as `message_empty`.
+
 Held mail that names one of your tickets may be the answer you wait for, for example when a customer's colleague replies from another address. The ticket's assignee is then told once, in the notification inbox and by email, that mail waits; for an unassigned ticket its group and the teammates who hear of unassigned tickets are. The notice repeats nothing of the mail. More held mail for the same ticket brings no second notice, and machine mail, mail from a blocked sender and mail that names no ticket bring none. While such mail waits, scheduled rules send the customer of a pending ticket no reminder and leave its status alone. They go on once the mail is recovered, deleted or expired.
 
 Treat the message's claimed sender and header text as evidence to review. Preview is plain text; HTML, remote images and other active content are not executed. Attachment inspection returns filename, type and size. Small plain-text and JSON attachments can be inspected as text; other files remain metadata-only, so do not assume their contents have been inspected.

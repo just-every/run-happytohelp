@@ -32,13 +32,13 @@ export async function handleEmail(message:ForwardableEmailMessage,env:Env,execut
  // under its envelope sender, as an unverified sender (inbound-service.ts).
  const envelopeFrom=String(message.from||'').trim(),headerFrom=headerFromAddress(parsed.headers),from=headerFrom||emailAddress(envelopeFrom)
  if(!from){message.setReject('Sender address required');return}
- // A subject-only email is its subject; only a message with nothing at all is refused.
- const body=plainEmail(parsed.text||'',parsed.html||'').trim()||(parsed.attachments.length?'':String(parsed.subject||'').trim());if(!body&&!parsed.attachments.length){message.setReject('A message body is required');return}
+ // A subject-only email is its subject; a message with nothing at all waits in Suspended (inbound-service.ts).
+ const body=plainEmail(parsed.text||'',parsed.html||'').trim()||(parsed.attachments.length?'':String(parsed.subject||'').trim())
  const rawId=parsed.messageId||await hashToken(new TextDecoder().decode(raw)),messageId=rawId.length>200?await hashToken(rawId):rawId
  const verdict=authenticationVerdict(parsed.headers,headerFrom,envelopeFrom)
  const evidence=emailEvidence({envelopeFrom,headerFrom:parsed.from?.address,subject:parsed.subject,headers:parsed.headers})
  try{
- const result=await receiveEmail(env,{messageId,from,to:routingCandidates({envelope:[message.to],headers:parsed.headers,to:addressList(parsed.to)}),text:body,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(parsed.headers),replyTo:addressList(parsed.replyTo)[0],cc:addressList(parsed.cc),evidence,attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))})
+ const result=await receiveEmail(env,{messageId,from,to:routingCandidates({envelope:[message.to],headers:parsed.headers,to:addressList(parsed.to)}),text:body,subject:parsed.subject,senderAuthenticated:verdict.verified,senderFailed:verdict.failed,fromUnusable:!headerFrom,fromName:headerFromName(parsed.headers),replyTo:addressList(parsed.replyTo)[0],cc:addressList(parsed.cc),evidence,attachments:parsed.attachments.map(file=>({filename:file.filename||'attachment',contentType:file.mimeType,content:file.content as ArrayBuffer}))})
  scheduleInboundEffects(env,execution,result)
  }catch(error){
   // 409: this Message-ID already holds different content (another copy of mail

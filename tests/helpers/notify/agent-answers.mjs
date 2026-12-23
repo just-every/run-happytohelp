@@ -36,7 +36,7 @@ export async function agentAnswersJourney(t){
  const use=async(name,args)=>{
   if(Date.now()-renewed>minute){await f.renew();renewed=Date.now()}
   const tool='happytohelp.conversations.'+name,version='2026-07-28'
-  const {data}=await app.call('/mcp',{token:await f.boundBearer(['read','reply','note','assign'].map(item=>'happytohelp.conversations.'+item),context.consent),
+  const {data}=await app.call('/mcp',{token:await f.boundBearer(['list','read','reply','note','assign'].map(item=>'happytohelp.conversations.'+item),context.consent),
    headers:{'Mcp-Method':'tools/call','Mcp-Name':tool,'MCP-Protocol-Version':version,Accept:'application/json, text/event-stream'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:tool,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
   assert.ok(data.result,JSON.stringify(data))
@@ -85,15 +85,35 @@ export async function agentAnswersJourney(t){
  assert.equal((await app.first('SELECT assigned_to FROM conversations WHERE id=?',second.id)).assigned_to,owner.userId)
  assert.equal(mailed().length,0,'an answered message mails nobody')
 
- // Silence reaches the owner once for the wait, and a new wait counts afresh.
+ // A message no agent has opened reaches the owner after an hour and says so. A look at the queue opens nothing.
+ const unseen=await customer()
+ await unseen.say('The export fails.')
+ await pass(30*minute)
+ await use('list',{needs_reply:true})
+ await pass(28*minute)
+ assert.equal(mailed().length,0,'nothing within the hour')
+ await pass(3*minute)
+ const [unopened,...twice]=mailed()
+ assert.equal(twice.length,0)
+ for(const body of [unopened.text,unopened.html])assert.ok(body.includes('No AI agent has opened this conversation')&&body.includes('The export fails.'))
+ await ticket(unseen.id)
+ await pass(9*hour)
+ assert.equal(mailed().length,0,'once for the wait, also when an agent opens it afterwards')
+
+ // Opened and then forgotten reaches the owner after eight hours, once for the wait, and a new wait counts afresh.
  const third=await customer()
  await third.say('Is anybody there?')
+ await ticket(third.id)
  await pass(4*hour)
  await third.say('Hello?')
- await pass(4*hour+minute)
+ await ticket(third.id)
+ await pass(3*hour+58*minute)
+ assert.equal(mailed().length,0,'nothing before eight hours')
+ await pass(3*minute)
  const [silent,...more]=mailed()
  assert.equal(more.length,0)
  assert.ok(silent.text.includes('Is anybody there?')&&silent.text.includes('Hello?'))
+ for(const body of [silent.text,silent.html])assert.ok(body.includes('An AI agent has opened this conversation'))
  await third.say('Still waiting.')
  await pass(9*hour)
  assert.equal(mailed().length,0,'once for the conversation')
@@ -104,6 +124,23 @@ export async function agentAnswersJourney(t){
   `INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) SELECT 'late-answer',project_id,id,'late-answer','${owner.userId}','owner','Here it is.',revision+1,updated_at FROM conversations WHERE id='${third.id}'`})
  assert.ok(await app.first("SELECT 1 FROM messages WHERE id='late-answer'"),'the answer went out in between')
  assert.equal(mailed().length,0)
+
+ // An agent that answers nobody for days but comes by still looks after what it opens. Once it stays away, the owner hears at once.
+ for(let day=0;day<8;day++){await pass(24*hour);await use('list',{needs_reply:true})}
+ mailed()
+ const quiet=await customer()
+ await quiet.say('A question after a quiet week.')
+ await ticket(quiet.id)
+ await pass(7*hour)
+ assert.equal(mailed().length,0,'opened by an agent whose last reply is old')
+ await reply(quiet.id,'Here you are.')
+ await pass(8*24*hour)
+ const alone=await customer()
+ await alone.say('Who is there now?')
+ await pass(2*minute)
+ const [plain,...extra]=mailed()
+ assert.equal(extra.length,0)
+ assert.match(plain.text,/^Unread customer messages:/)
 
  // Handing over, to its own sponsor too, mails that person after a minute as before.
  await second.say('I want to speak to a person.')

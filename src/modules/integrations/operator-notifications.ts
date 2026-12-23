@@ -12,7 +12,8 @@ import {emailConfigured,type EmailInput} from './email'
 import {recipientReplyAddress} from './email-reply-address'
 import {renderConversationDigest} from './email-content'
 import {batchOperatorActivity} from './operator-activity'
-import {answeredSql,settledSql,waitingAnswerSql,withAgentSql} from './agent-answers'
+import {agentWaitSql,answeredSql,settledSql,waitingAnswerSql,withAgentSql} from './agent-answers'
+import {agentWaitWords} from './agent-answer-rule'
 import {deliverNotification,loopSuppressionHeaders,recordedNotification} from './notification-delivery'
 import {customerAiSql} from '../ai-support/reply-mode'
 import {serviceSuffix} from '../identity/installation-name'
@@ -36,11 +37,11 @@ type Notification=OperatorNotification
 export const operatorNotificationCost={assignment:23,unread:20}
 export const operatorPendingSql="SELECT o.*,(SELECT id FROM notification_trigger_claims WHERE id='operator-recovery:'||o.id) recovery_id FROM operator_notifications o"
 export const operatorAdmission=(row:OperatorNotification)=>operatorNotificationCost[row.kind]+(row.recovery_id?1:0)
-type Recipient={email:string;assigned_to:string|null;assignment_preference:number;unassigned_preference:number;read_revision:number;inbound_address:string|null;is_enabled:number|null;waiting_answer:string|null}
+type Recipient={email:string;assigned_to:string|null;assignment_preference:number;unassigned_preference:number;read_revision:number;inbound_address:string|null;is_enabled:number|null;waiting_answer:string|null;agent_wait:keyof typeof agentWaitWords|null}
 async function recipient(env:Env,row:Notification){
  return env.DB.prepare(`SELECT u.email,c.assigned_to,coalesce(s.is_notifiable_on_conversation_assignment,1) assignment_preference,
  coalesce(p.is_notified_on_unassigned_activity,0) unassigned_preference,coalesce(r.revision,0) read_revision,e.inbound_address,e.is_enabled,
- ${waitingAnswerSql('u.id')} waiting_answer
+ ${waitingAnswerSql('u.id')} waiting_answer,${agentWaitSql('?')} agent_wait
  FROM conversations c JOIN users u ON u.id=? JOIN memberships m ON m.user_id=u.id AND m.project_id=c.project_id
  LEFT JOIN user_settings s ON s.user_id=u.id LEFT JOIN user_project_preferences p ON p.project_id=m.project_id AND p.user_id=u.id
  LEFT JOIN conversation_reads r ON r.conversation_id=c.id AND r.user_id=u.id LEFT JOIN email_settings e ON e.project_id=c.project_id
@@ -49,7 +50,7 @@ async function recipient(env:Env,row:Notification){
  AND (c.assigned_to=u.id OR (?='unread' AND c.assigned_to IS NULL AND p.is_notified_on_unassigned_activity=1
  AND NOT (EXISTS(SELECT 1 FROM conversation_ai ai WHERE ai.conversation_id=c.id AND ai.ai_id IS NOT NULL) AND ${customerAiSql('c.project_id')})))
  AND (?='assignment' OR NOT ${withAgentSql} OR EXISTS(SELECT 1 FROM operator_notification_activity a WHERE a.batch_id=? AND a.conversation_id=c.id AND NOT ${answeredSql('a')}))`)
- .bind(row.user_id,row.conversation_id,row.project_id,row.kind,row.kind,row.kind,row.batch_id).first<Recipient>()
+ .bind(row.batch_id,row.user_id,row.conversation_id,row.project_id,row.kind,row.kind,row.kind,row.batch_id).first<Recipient>()
 }
 async function sendNotification(env:Env,row:Notification){
  if(row.kind==='assignment'){
@@ -88,6 +89,10 @@ async function sendNotification(env:Env,row:Notification){
   const words=`An AI agent has written an answer. It waits for ${answer.mine?'your':'the owner’s'} approval, and the customer has not received it.`
   text=`${words}${url?`\n\nRead it and decide: ${url}`:''}\n\n${text}`
   if(rich.html)rich.html=`<p>${words}</p>${url?`<p>Read it and decide: <a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>`:''}${rich.html}`
+ }else if(current.agent_wait){
+  const words=agentWaitWords[current.agent_wait]
+  text=`${words}\n\n${text}`
+  if(rich.html)rich.html=`<p>${words}</p>${rich.html}`
  }
  await deliverNotification(env,{projectId:row.project_id,to:user.email,subject:`${answer?'An answer waits for approval':'Unread customer messages'}${await serviceSuffix(env)}`,text,...rich,replyTo,headers:loopSuppressionHeaders({}),idempotencyKey:row.id})
 }

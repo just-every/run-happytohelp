@@ -11,6 +11,9 @@ import {smtpSend,SmtpRejection} from './socket'
 import type {ImapCredential,MailboxSendInput} from './types'
 import {auditStatement} from '../../audit/record'
 
+const REFUSED='The mail provider refused this email, so it was not sent. Check the address and write again.'
+const UNCONFIRMED='The mail provider did not confirm this email, so it is unknown whether it was sent. Look for it in the sent mail of the mailbox, and write again only if it is not there.'
+
 /** Shared sender identity/signatures for forwarding mail sent by the installation
  * adapter. The caller must still validate its verified sender-domain policy. */
 export async function mailboxSender(env:Env,input:MailboxSendInput){
@@ -39,7 +42,7 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:(
  if(prior){
   if(prior.intent_hash!==intent||prior.mailbox_id!==row.id||prior.project_id!==row.project_id)throw new HTTPException(409,{message:'Mailbox send identity conflict'})
   if(prior.state==='sent')return {id:prior.provider_id,state:'sent'}
-  throw new HTTPException(409,{message:`Mailbox delivery ${prior.state}; reconcile before retrying`})
+  throw new HTTPException(409,{message:prior.state==='failed'?REFUSED:UNCONFIRMED})
  }
  const raw=buildMime(expanded,sender.fromAddress,sender.displayName,row.provider!=='imap'),r=recipients(input),now=Date.now()
  const claimed=await env.DB.batch([env.DB.prepare(`INSERT OR IGNORE INTO mailbox_sends(id,project_id,mailbox_id,intent_hash,state,created_at,updated_at)
@@ -74,6 +77,6 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:(
   }
   const definitive=error instanceof SmtpRejection||error instanceof MailboxProviderError&&error.status>=400&&error.status<500&&error.status!==408
   await env.DB.batch([env.DB.prepare('UPDATE mailbox_sends SET state=?,error_code=?,updated_at=? WHERE id=? AND state=\'sending\'').bind(definitive?'failed':'uncertain',definitive?`${error instanceof SmtpRejection?'smtp':'provider'}_${error.status}`:'outcome_unknown',Date.now(),input.idempotencyKey),auditStatement(env.DB,{projectId:input.projectId,category:'integration',action:definitive?'mailbox.send_rejected':'mailbox.send_uncertain',outcome:'failed',actor:{type:'system'},source:'system',target:{type:'mailbox_delivery',id:input.idempotencyKey}})])
-  throw new HTTPException(502,{message:definitive?'Mailbox provider rejected delivery':'Mailbox delivery outcome unknown; reconcile before retrying'})
+  throw new HTTPException(502,{message:definitive?REFUSED:UNCONFIRMED})
  }
 }

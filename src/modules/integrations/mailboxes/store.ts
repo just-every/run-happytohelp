@@ -3,6 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../../platform/env'
 import {encryptToken,decryptToken} from '../secrets'
 import type {MailboxRow,MailboxAddress,MailboxProvider} from './types'
+import {ticketReference} from '../../tickets/reference'
 
 export function address(value:unknown):string {
  if(typeof value!=='string'||value.length>320||!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/i.test(value.trim()))throw new HTTPException(400,{message:'Valid mailbox address required'})
@@ -61,15 +62,18 @@ export async function publicMailbox(env:Env,row:MailboxRow){
   env.DB.prepare(`SELECT count(*) n FROM mailbox_message_attempts WHERE mailbox_id=? AND reason LIKE '{%' AND reason NOT LIKE '%"place"%'`).bind(row.id).first<{n:number}>(),
   // Forwarding and connected accounts share durable email delivery outcomes.
   // Show the latest reply's refusal/uncertainty even when incoming sync works.
-  env.DB.prepare(`SELECT d.state FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
+  env.DB.prepare(`SELECT d.state,c.id ticket FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
    LEFT JOIN email_message_options o ON o.project_id=m.project_id AND o.conversation_id=m.conversation_id AND o.local_id=m.local_id
    JOIN email_deliveries d ON d.project_id=m.project_id AND (d.id='message:'||m.id||':notification' OR substr(d.id,1,length('message:'||m.id||':notification:'))='message:'||m.id||':notification:')
    WHERE m.project_id=? AND coalesce(o.mailbox_id,c.mailbox_id)=?
    ORDER BY m.created_at DESC,CASE d.state WHEN 'uncertain' THEN 0 WHEN 'failed' THEN 1 ELSE 2 END,d.updated_at DESC LIMIT 1`)
-   .bind(row.project_id,row.id).first<{state:string}>(),
+   .bind(row.project_id,row.id).first<{state:string;ticket:string}>(),
  ])
  const mode=mailboxMode(row),cursor=row.cursor_json?JSON.parse(row.cursor_json):null
  // A mark for the next sync, not a position (sync.ts).
  if(cursor)delete cursor.away
- return {mode,waiting:waiting?.n??0,id:row.id,provider:row.provider,address:row.address,display_name:row.display_name,sender_address:row.sender_address||row.address,status:row.status,last_sync_at:row.last_sync_at,error_code:row.error_code||(delivery?.state==='failed'?'Mailbox provider rejected delivery':delivery?.state==='uncertain'?'Mailbox delivery outcome unknown; reconcile before retrying':null),cursor:mode==='follow'?{sent:cursor.sent??null,left_out:cursor.left_out??0,reading:cursor.whole!==true||!!cursor.batch}:cursor,addresses:aliases.results.map((a:any)=>({...a,can_send:Boolean(a.can_send),is_primary:Boolean(a.is_primary)})),signatures:signatures.results}
+ const reply=delivery&&`the last reply from this mailbox, on ticket ${ticketReference(delivery.ticket)}`
+ const unsent=delivery?.state==='failed'?`The mail provider refused ${reply}, so the customer did not get it. Check the customer's address on the ticket and write again.`
+  :delivery?.state==='uncertain'?`The mail provider did not confirm ${reply}, so it is unknown whether it was sent. HappyToHelp does not send it again. Look for it in ${row.provider==='forwarding'?'your email sender\'s log':'the sent mail of this mailbox'}, and write again only if it is not there.`:null
+ return {mode,waiting:waiting?.n??0,id:row.id,provider:row.provider,address:row.address,display_name:row.display_name,sender_address:row.sender_address||row.address,status:row.status,last_sync_at:row.last_sync_at,error_code:row.error_code||unsent,error_ticket:!row.error_code&&unsent?delivery!.ticket:null,cursor:mode==='follow'?{sent:cursor.sent??null,left_out:cursor.left_out??0,reading:cursor.whole!==true||!!cursor.batch}:cursor,addresses:aliases.results.map((a:any)=>({...a,can_send:Boolean(a.can_send),is_primary:Boolean(a.is_primary)})),signatures:signatures.results}
 }

@@ -11,6 +11,8 @@ const at=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'mediu
  * None of these states substitutes an MX lookup or acceptance for delivery. */
 export default function ManagedEmail({managed,field,role,projectId,onRefresh}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ // Coming back from Google or Microsoft, the mailbox that was connected is in here.
+ const [returned]=useState(()=>new URLSearchParams(window.location.search).has('mailbox'));
  const reconcile=async()=>{setBusy(true);setError('');try{await nativeRequest(`/api/management/projects/${projectId}/email-settings/managed/reconcile`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deliveryId:managed.outbound.id})});await onRefresh();}catch{setError('The retained send receipt is unavailable. No message was sent again.');}finally{setBusy(false);}};
  const retry=async()=>{setBusy(true);setError('');try{await nativeRequest(`/api/management/projects/${projectId}/email-settings/managed/retry`,{method:'POST'});await onRefresh();}catch{setError('The connection could not be retried. Please try again.');}finally{setBusy(false);}};
  return <>
@@ -37,6 +39,6 @@ export default function ManagedEmail({managed,field,role,projectId,onRefresh}){
    {managed.state==='active'&&<div className="mt-3">{field('is_enabled','Email customers and your team about conversations','checkbox')}<p className="settings-note">Turning conversation email off also stops new intake. Account recovery email remains available.</p></div>}
   </Section>
   {role==='owner'&&managed.state==='active'&&managed.configured&&<OwnerTestMail projectId={projectId} onComplete={onRefresh} showResult={false}/>}
-  <details className="sh-guide"><summary>Use your own email domain later</summary><div className="sh-steps"><p>Connect a mailbox on your domain when you are ready. Your managed address and existing conversations stay available; a domain check never replaces this sender.</p><Mailboxes projectId={projectId} role={role}/></div></details>
+  <details className="sh-guide" open={returned}><summary>Use your own email domain later</summary><div className="sh-steps"><p>Connect a mailbox on your domain when you are ready. Your managed address and existing conversations stay available; a domain check never replaces this sender.</p><Mailboxes projectId={projectId} role={role}/></div></details>
  </>;
 }

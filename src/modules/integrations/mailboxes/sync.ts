@@ -148,7 +148,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   await env.DB.batch([env.DB.prepare(`UPDATE mailbox_connections SET error_code=?,status=CASE WHEN status IN ('disconnected','reconnect_required') THEN status ELSE ? END,updated_at=? WHERE id=? AND sync_lock=?`)
   .bind(expired?'cursor_expired':auth?'provider_authorization_rejected':refused?SIGN_IN_REFUSED:'sync_failed',expired?'needs_backfill':auth?'reconnect_required':'connected',Date.now(),mailboxId,lease),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfill_failed':'mailbox.poll_failed',outcome:'failed',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{reason:expired?'cursor_expired':auth?'authorization_rejected':'sync_failed'}})])
   if(error instanceof HTTPException)throw error
-  throw new HTTPException(502,{message:expired?'Mailbox cursor expired; start backfill':auth?'Mailbox authorization rejected; reconnect':'Mailbox synchronization failed; cursor retained'})
+  throw new HTTPException(502,{message:expired?'The mailbox no longer remembers how far HappyToHelp had read. Use Backfill history.':auth?'The mailbox no longer lets HappyToHelp in. Reconnect it.':refused?'The mail server refused the sign-in. HappyToHelp tries once more; if the password has changed, reconnect the mailbox.':'The mail provider did not hand over new mail. HappyToHelp tries again by itself, and the mail stays safe in the mailbox.'})
  }finally{await env.DB.prepare('UPDATE mailbox_connections SET sync_lock=NULL,sync_lock_until=NULL WHERE id=? AND sync_lock=?').bind(mailboxId,lease).run()}
 }
 export async function syncConnectedMailboxes(env:Env,receive:MailboxReceiver,options:{limit?:number}={}){

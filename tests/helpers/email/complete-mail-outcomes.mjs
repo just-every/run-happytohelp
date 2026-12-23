@@ -159,7 +159,7 @@ async function quietMailOutcomes(m,{id,path,dashboard,reply,counts}){
  edge.loseSend=true
  const lost=await reply(kind+'-lost','Do not repeat this uncertain answer')
  await app.until(async()=>(await ok(dashboard+`/buckets/${id}`)).data.messages.find(row=>row.id===lost.message.id)?.email_status?.state==='uncertain',{message:kind+' lost provider response remains uncertain'})
- assert.match((await m.mailbox()).error_code,/unknown.*reconcile/i)
+ const unsure=await m.mailbox();assert.match(unsure.error_code,new RegExp('did not confirm the last reply.*ticket #'+id.slice(0,8)+'.*write again only if it is not there','i'));assert.equal(unsure.error_ticket,id)
  const lostBefore=await counts();await reply(kind+'-lost','Do not repeat this uncertain answer');await app.drainJobs()
  assert.deepEqual(await counts(),lostBefore,kind+' uncertain delivery cannot be replayed')
  edge.loseSend=false
@@ -168,7 +168,7 @@ async function quietMailOutcomes(m,{id,path,dashboard,reply,counts}){
  assert.equal((await m.mailbox()).error_code,null,kind+' a later successful reply clears the displayed delivery failure')
  if(kind!=='forwarding'){
   const cursor=(await m.mailbox()).cursor;edge.permission=true
-  const result=await app.call(`${boxes}/${box.id}/poll`,{token,body:{}});assert.equal(result.status,502);assert.match(JSON.stringify(result.data),/reconnect|synchronization failed/i)
+  const result=await app.call(`${boxes}/${box.id}/poll`,{token,body:{}});assert.equal(result.status,502);assert.match(JSON.stringify(result.data),/reconnect|tries again by itself/i)
   const boxError=await m.mailbox();assert.ok(boxError.error_code);assert.deepEqual(boxError.cursor,cursor)
   edge.permission=false
  }

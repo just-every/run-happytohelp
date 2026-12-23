@@ -1,8 +1,10 @@
 import React, {useId, useState} from 'react';
 import {Field} from '../forms';
+import {Link} from '@tanstack/react-router';
 import {jsonBody, readableDate, safeJson} from './mail-api';
+import {mailboxProblem} from './mailbox-words';
 
-export default function MailboxDetails({mailbox,agents,act,busy,onReconnect,onDisconnect}) {
+export default function MailboxDetails({mailbox,projectId,agents,act,busy,onReconnect,onDisconnect}) {
  const [senderAddress,setSenderAddress] = useState(mailbox.sender_address&&mailbox.sender_address!==mailbox.address?mailbox.sender_address:''), [name,setName] = useState(mailbox.display_name || ''), [alias,setAlias] = useState(''), [scope,setScope] = useState('default'), [error,setError] = useState('');
  const signatures = mailbox.signatures || [], signature = signatures.find(row=>row.agent_id===scope || (scope==='default'&&!row.agent_id));
  const [text,setText] = useState(signature?.text || '');const id = useId();
@@ -12,7 +14,8 @@ export default function MailboxDetails({mailbox,agents,act,busy,onReconnect,onDi
  const [syncResult,setSyncResult]=useState(null);
  const addAlias = async () => {setError('');if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(alias)){setError('Enter a valid alias address.');return;}if(await act(`${prefix}/aliases`,jsonBody('POST',{address:alias}),'Alias added.'))setAlias('');};
  return <div className="email-mailbox-detail">
-  <dl className="email-facts"><div><dt>Last sync</dt><dd>{readableDate(mailbox.last_sync_at)}</dd></div><div><dt>Connection</dt><dd>{mailbox.status?.replaceAll('_',' ')}</dd></div>{mailbox.error_code && <div><dt>Sync error</dt><dd role="alert">{mailbox.error_code}</dd></div>}</dl>
+  <dl className="email-facts"><div><dt>Last sync</dt><dd>{readableDate(mailbox.last_sync_at)}</dd></div><div><dt>Connection</dt><dd>{mailbox.status?.replaceAll('_',' ')}</dd></div></dl>
+  {mailbox.error_code&&<p role="alert" className="alert alert-danger">{mailboxProblem(mailbox.error_code)}{mailbox.error_ticket&&<> <Link to={`/projects/${projectId}/conversations/${mailbox.error_ticket}`}>Open the ticket</Link></>}</p>}
   {mailbox.waiting>0&&<p role="status">{mailbox.waiting===1?'One message is':`${mailbox.waiting} messages are`} still waiting at the mail provider, which lists {mailbox.waiting===1?'it but did not hand it':'them but did not hand them'} over. HappyToHelp keeps asking; Sync now asks at once.</p>}
   {mailbox.provider==='forwarding'&&mailbox.status==='disconnected'&&<button type="button" className="btn btn-white" disabled={busy} onClick={()=>onReconnect(mailbox)}>Reconnect mailbox</button>}
   {mailbox.provider!=='forwarding' && <><p className="settings-note">Each sync reads one bounded page from the Inbox. Sync now continues from the saved cursor. Backfill history starts the scan again; already received emails are deduplicated.</p><details><summary>Sync and backfill cursors</summary><pre className="email-safe-preview">{JSON.stringify(safeJson(mailbox.cursor),null,2) || 'No cursor recorded.'}</pre></details><div className="email-actions"><button type="button" className="btn btn-white" disabled={busy||mailbox.status==='disconnected'} onClick={()=>sync(false)}>Sync now</button><button type="button" className="btn btn-white" disabled={busy||mailbox.status==='disconnected'} onClick={()=>sync(true)}>Backfill history</button><button type="button" className="btn btn-white" disabled={busy} onClick={()=>onReconnect(mailbox)}>Reconnect</button></div>{syncResult&&<p className="settings-note" role="status">Received {syncResult.received} emails in this sync page. {syncResult.more?'More history remains; choose Sync now to continue from the saved cursor.':'This scan reached the end of the available page.'}</p>}</>}

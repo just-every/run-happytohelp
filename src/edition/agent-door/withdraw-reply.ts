@@ -9,7 +9,8 @@ import {REPLAY_WINDOW_MS} from '../../vendor/agent-base/modules/agent-door/erasu
 import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 import type {CallResult} from '../../vendor/agent-base/modules/agent-door/types'
 import {actorFor} from './read'
-import {targetId} from './input'
+import {conversationId,targetId} from './input'
+import {unknownConversation} from './conversation-id'
 
 export const WITHDRAW_TOOL='happytohelp.conversations.withdraw'
 /** The recorded end of a request that the agent took back. */
@@ -23,7 +24,8 @@ export function withdrawTool(env:Env):ToolDefinition{
   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
   const actor=await actorFor(env,ctx,'conversations.reply')
   const ticket=await env.DB.prepare(`SELECT c.id,c.subject FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}`).bind(args.id,actor.projectId,actor.id).first<{id:string;subject:string}>()
-  const row=ticket&&await env.DB.prepare(`SELECT * FROM agent_door_approvals WHERE id=? AND json_extract(saved,'$.tombstone') IS NULL`).bind(args.approval_id).first<ApprovalRecord>()
+  if(!ticket)throw await unknownConversation(env,ctx,actor,String(args.id))
+  const row=await env.DB.prepare(`SELECT * FROM agent_door_approvals WHERE id=? AND json_extract(saved,'$.tombstone') IS NULL`).bind(args.approval_id).first<ApprovalRecord>()
   const saved=row&&JSON.parse(row.saved) as SavedApproval
   if(!saved||saved.tool!==REPLY_TOOL||saved.args.id!==ticket.id||saved.principal.agent.id!==ctx.agent.id||saved.principal.person.id!==ctx.person.id)
    throw new ToolRefusal('not_found',undefined,{reason:'approval_id: no reply of yours on this ticket waits under this id. Take it from ticket.asked_owner in happytohelp.conversations.read or from the answer to the held call'})
@@ -52,7 +54,7 @@ export function withdrawTool(env:Env):ToolDefinition{
  return {name:WITHDRAW_TOOL,scope:REPLY_TOOL,title:'Withdraw your own reply that waits for the owner',
   description:'Take back a reply of yours that still waits for the owner\'s yes, for example because the customer has settled it or asked not to be written to. Only your own, and only while he has not answered. Nothing is sent and the customer is not told. approval_id stands under ticket.asked_owner in happytohelp.conversations.read, and as approval.id in the answer to the held call. Uses the grant for happytohelp.conversations.reply.',
   readOnly:false,classes:['standard'],clauses:['CONVERSATION-001'],
-  inputSchema:{type:'object',properties:{id:{...targetId,description:'The ticket.'},approval_id:{...targetId,description:'The waiting request.'}},required:['id','approval_id'],additionalProperties:false},
+  inputSchema:{type:'object',properties:{id:conversationId,approval_id:{...targetId,description:'The waiting request.'}},required:['id','approval_id'],additionalProperties:false},
   outputSchema:{type:'object',properties:{withdrawn:{type:'object',properties:{id:targetId,approval_id:targetId,next:{type:'string'}},required:['id','approval_id','next'],additionalProperties:false},operation:targetId},required:['withdrawn','operation'],additionalProperties:false},
   async classify(args,ctx){await own(args,ctx);return [{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){return {kind:'conversation',id:(await own(args,ctx)).ticket.id}},

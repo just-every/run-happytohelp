@@ -3,6 +3,7 @@ import supportFixtures from './support-phase-fixtures.mjs'
 import {readFile} from 'node:fs/promises'
 import {draftUpgradeJourney} from './draft-upgrade.mjs'
 import {starterHelpJourney} from './starter-help.mjs'
+import {conversationIds} from './conversation-ids.mjs'
 import {agentStepsJourney,queueStepsJourney} from './agent-steps.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -96,6 +97,8 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  const foreignTicket=await app.ok('/api/conversations',{token:other.tokens.owner,body:{projectId:other.projectId,contactId:foreignContact.id}})
  assert.equal((await call(newNames[3],{id:foreignTicket.id})).code,'not_found')
  assert.equal((await call(newNames[4],{id:foreignTicket.id,content:'Cannot draft across tenants',draft_id:null,revision:foreignTicket.revision,last_message_id:foreignTicket.last_message_id,idempotency_key:randomUUID()})).code,'not_found')
+ const full=async(name,args)=>{const {structuredContent:content,_meta:meta}=(await rpc('tools/call',{name,arguments:args})).data.result;return {content,error:meta?.['com.runeditrun/error']}}
+ await conversationIds({app,call:full,owner,foreign:foreignTicket.id})
  const erased=await create('erase-draft'),retained=await create('retain-draft'),C=id=>D+'/conversations/'+id
  const args=(ticket,content,draft_id=null)=>({id:ticket.id,content,draft_id,revision:ticket.revision,last_message_id:ticket.last_message_id,idempotency_key:randomUUID()})
  await restrictedDraft({app,native,owner,member,memberCall,create,adopt,P,C,args,group,shared})

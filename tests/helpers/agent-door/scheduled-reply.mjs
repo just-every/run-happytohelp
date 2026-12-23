@@ -39,7 +39,7 @@ export async function scheduledReplyJourney(t){
  assert.match(shown.agent,/^Agent door conformance for /)
  assert.equal((await change(waits.id,{body:'Reworded'})).status,409)
  await due()
-  assert.equal(await mailed(first.content),1)
+ assert.equal(await mailed(first.content),1)
  assert.equal(await mailed(first.content),1)
  const transcript=(await call(read,{id:ann})).content,[sent]=transcript.ticket.scheduled_replies,message=transcript.messages.at(-1)
  assert.deepEqual([sent.state,sent.message_id,sent.yours,message.content,message.prepared_by.agent],['sent',message.id,true,first.content,'Agent door conformance'])

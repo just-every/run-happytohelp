@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
-import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {unknownTurn} from './conversation-id'
 import {audienceChanged} from '../../modules/integrations/notification-publication'
 import {agentRecipientsChanged} from '../../modules/integrations/notification-recipients'
 import {agentMessageMailSql} from '../../modules/integrations/message-mail-status'
@@ -62,7 +63,7 @@ export async function stoppedReplyRead(env:Env,ctx:ToolContext,id:string,message
   LEFT JOIN message_authorship a ON a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent'
   LEFT JOIN h2h_agent_operations op ON ${sponsoredOperationSql} AND m.erased_at IS NULL
   WHERE ${visibleTicketSql} AND c.id=? AND m.id=?`).bind(actor.projectId,'',actor.id,id,messageId).first<Record<string,any>>()
- if(!row?.stop_json)throw new ToolRefusal('not_found')
+ if(!row?.stop_json)throw await unknownTurn(env,ctx,actor,id,'stopped_message_id','no reply of this ticket whose email stopped has this id now. List again with mail_stopped, and read the ticket with id alone for what was said')
  const {message_id,content,message_revision,actor_id,actor_role,message_created_at,turn_json,author_json,recorded_mail,agent_name,sponsor_name,approvers_json,stop_json,...ticket}=row
  const message=withTurn({turn_json,author_json,id:message_id,content,revision:message_revision,actor_id,actor_role,created_at:message_created_at})
  return redacted({ticket,messages:[{...message,...(author_json?{}:{actor_id:null}),

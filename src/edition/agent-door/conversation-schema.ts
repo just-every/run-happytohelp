@@ -1,4 +1,4 @@
-import {targetId} from './input'
+import {conversationId,targetId} from './input'
 import {scheduledFilter,scheduledRowSchema} from './scheduled-read'
 
 export const mailStopFilters=['requester_changed'] as const
@@ -55,7 +55,7 @@ export const listOutput={
  next_cursor:{...nullableId,description:'Null at the end of this visible queue. Continue with cursor otherwise.'},
 }
 export const readInput={
- id:targetId,
+ id:conversationId,
  include_history:{type:'boolean',description:'Add ticket.history, the latest 200 changes to the ticket\'s fields, newest first. Without it ticket.history_count says how many there are. Only for a full transcript.'},
  needs_reply_message_id:{...targetId,description:'From conversations.list. Read only that still-waiting message in messages[0], including its content, revision, created_at, author, actor_id and actor_role, even outside the latest 1,000 turns. Includes customer_turn provenance and reporting state, a ticket summary and only public file metadata for this turn. No file access, activity or jobs. Refresh list on not_found.'},
  q:{...q,description:'Optional subject filter to recheck with needs_reply_message_id.'},

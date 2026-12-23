@@ -2,7 +2,8 @@ import {authorEvidence,originalRequesterSql} from '../../modules/conversations/a
 import {operatorTurnSql,withTurn} from '../../modules/conversations/turn-read'
 import {publicFileSql} from '../../modules/conversations/public-files'
 import type {Env} from '../../platform/env'
-import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {unknownTurn} from './conversation-id'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {writableConversationSql} from '../../modules/conversation-actions/merge-read'
@@ -113,7 +114,7 @@ export async function waitingTurnRead(env:Env,ctx:ToolContext,id:string,messageI
   FROM conversations c JOIN messages m ON m.conversation_id=c.id AND m.project_id=c.project_id
   WHERE ${visibleTicketSql} AND c.id=? AND m.id=? AND m.id=(${waitingTurnSql(await waitsSince(env))})`)
   .bind(actor.projectId,q,actor.id,id,messageId).first()
- if(!row)throw new ToolRefusal('not_found')
+ if(!row)throw await unknownTurn(env,ctx,actor,id,'needs_reply_message_id','this message does not wait for an answer now, or is not on this ticket. List again with needs_reply, and read the ticket with id alone for what was said')
  const {message_id,content,message_revision,actor_id,actor_role,message_created_at,tag_names,requester_json,turn_json,author_json,files,...ticket}=row
  const attachments=JSON.parse(String(files)).map((file:{filename:string;content_type:string;size:number})=>({
   filename:/[\\/:@\x00-\x1f]|(?:token|password|secret|api[_-]?key)=/i.test(file.filename)?'attachment':file.filename,

@@ -1039,6 +1039,12 @@ A refusal for `invalid_arguments` names each argument, what is accepted and an e
 where the form is not obvious, in `reason` and `arguments`. It never repeats the value
 that was given.
 
+Every tool that takes a ticket takes its `id` from a row of `happytohelp.conversations.list`.
+A `not_found` says so. When what was given names one ticket you can read in another way,
+as the number people see, the number it had in the product it came from, or one of its
+messages, the refusal gives that ticket's id in `conversation_id`. Call again with it. A
+ticket you may not see gets the same words as one that does not exist.
+
 ## Mail nobody waits on
 
 An out-of-office or other automatic answer that says so stays on its ticket, also when

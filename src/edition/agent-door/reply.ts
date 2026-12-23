@@ -21,7 +21,8 @@ import {markedNote} from './do-not-write'
 import {tellStatements} from '../../modules/customers/facts/write'
 import {tellsInput} from './facts-shape'
 import {factsToTell,type ToldFact} from './facts-told'
-import {targetId} from './input'
+import {conversationId,targetId} from './input'
+import {unknownConversation} from './conversation-id'
 import {invalidArgument} from './refusals'
 import {repeatedReply,replyAlreadySent} from './repeated-reply'
 import {channelRefusal,requireAsked,requireMailedRequester} from './reply-refusals'
@@ -60,7 +61,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
  async function target(actor:Actor,id:string){
   const conversation=await env.DB.prepare(`SELECT c.id,c.contact_id,c.mailbox_id,c.channel,c.subject,c.revision,c.last_message_id,c.status_category
    FROM conversations c WHERE c.id=? AND c.project_id=? AND ${ticketScopeSql('?')} AND ${contactAvailableSql()}`).bind(id,actor.projectId,actor.id).first<Conversation>()
-  if(!conversation)throw new ToolRefusal('not_found')
+  if(!conversation)throw await unknownConversation(env,{},actor,id)
   return conversation
  }
  const written=(args:Record<string,unknown>):TicketState=>({revision:Number(args.revision),last_message_id:args.last_message_id as string|null})
@@ -70,7 +71,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
   name:'conversations.reply',title:'Send a customer reply',
   description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. When a reply waits for a yes, it is sent by itself once it is approved: nothing more needs to be done. Sending the same words again before the customer writes returns the reply already sent. With send_at the reply goes out by itself at a later time instead. happytohelp.integrations.read says under replies what one yes covers. '+markToAsk+' For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote: where they have written nothing since asking and wait for no answer, the reply is refused. The result says that the mark is there, and so does the approval when the owner is asked.',
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
-  input:{id:{...targetId,description:'The ticket, as id in happytohelp.conversations.list.'},content:{type:'string',maxLength:100000,description:'The words the customer receives.'},revision:{type:'integer',minimum:0,description:'ticket.revision from happytohelp.conversations.read, read just before.'},
+  input:{id:conversationId,content:{type:'string',maxLength:100000,description:'The words the customer receives.'},revision:{type:'integer',minimum:0,description:'ticket.revision from happytohelp.conversations.read, read just before.'},
    last_message_id:{type:['string','null'],maxLength:200,description:'ticket.last_message_id from the same read.'},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...sendAtInput,...askOwnerInput,...moneyInput,...followUpInput,...tellsInput},
   required:['id','content','revision','last_message_id'],
   output:{scheduled:scheduledOutput,message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},do_not_write:{type:'string',description:'Present when a recipient asked not to be written to.'},already_sent:{type:'string',description:'Present when these words had already gone out, so nothing was sent again. The message is that earlier reply.'},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},

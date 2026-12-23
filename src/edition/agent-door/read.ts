@@ -2,6 +2,7 @@ import {transcriptFilesSql} from '../../modules/conversations/public-files'
 import {doNotWriteView,readDoNotWrite} from '../../modules/customers/do-not-write'
 import {START_TOOL} from '../../platform/agent-message-tools'
 import {startedPeople} from './start-read'
+import {unknownConversation} from './conversation-id'
 import {ticketHistory} from './ticket-history'
 import {requesterSql,seesPeople} from './requester'
 import {livePortalContact} from '../../modules/portal/identity'
@@ -67,7 +68,7 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
  const actor=await actorFor(env,who)
  await selectedTarget(env,who,'conversations',id)
  let ticket:any
- try{ticket=await getTicket(env,actor,id)}catch{throw new ToolRefusal('not_found')}
+ try{ticket=await getTicket(env,actor,id)}catch{throw await unknownConversation(env,who,actor,id)}
  await ticketHistory(env,ticket)
  if(!history){const {history:changes,...rest}=ticket;ticket={...rest,history_count:changes.length}}
  if(seesPeople(who))ticket.requester=JSON.parse((await env.DB.prepare(`SELECT ${requesterSql('?')} requester`).bind(ticket.id).first<{requester:string|null}>())?.requester??'null')

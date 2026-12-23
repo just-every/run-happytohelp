@@ -113,9 +113,9 @@ imports and installation retain their native credentials and authority.
 ## Send a reply or publish a draft
 
 What mails a customer who has an address: a receipt for the first message on a
-ticket, a copy of each public reply, and a notice when the ticket is solved or
-closed. **Settings → Email → Email customers and your team about conversations**
-stops those. Surveys, workflow notices and follow-ups that the workspace set up can
+ticket unless it is already answered, a copy of each public reply, and a notice
+when the ticket is solved or closed. **Settings → Email → Email customers and your
+team about conversations** stops those. Surveys, workflow notices and follow-ups that the workspace set up can
 mail too. A visitor with no address gets no mail and reads replies in the
 chat. A reply that waits for no more answer can stay answered; solving it is a
 separate act that can mail.

@@ -51,13 +51,14 @@ export async function door(f,grants=scopes){
 
 export async function automaticJourney(){
  const attempts=[],unexpected=[]
- let lose=false,waitForAcceptance
+ let lose=false,refuse=false,waitForAcceptance
  const f=await sponsorBindingFixture({withTicket:false,outbound:async request=>{
   if(request.url.startsWith('https://cloudflare-dns.com/dns-query?'))return Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})
   if(request.url!=='https://api.resend.com/emails'){unexpected.push(request.url);return new Response(null,{status:403})}
   attempts.push(await request.json())
   if(waitForAcceptance)await waitForAcceptance
   if(lose)return new Response(null,{status:503})
+  if(refuse)return Response.json({message:'Synthetic refusal'},{status:422})
   return Response.json({id:randomUUID()})
  }})
  const {app,owner,native}=f,project=owner.projectId,base=admin(project),d=desk(app,native,project)
@@ -266,6 +267,32 @@ export async function automaticJourney(){
   assert.equal((await d.state()).activity.open_scheduled_replies,1)
   assert.equal(attempts.length,10)
   assert.equal((await claims(app,project)).length,7)
+  // A receipt that comes to be sent after an answer is not sent and leaves no claim.
+  const got=label=>attempts.filter(mail=>[mail.to].flat().includes(label+'@sender.example.test')).map(mail=>['Private template marker','Staff answer','Explicit workflow'].find(words=>mail.text.includes(words))).sort()
+  const late=async label=>{
+   await inbound(label,{'x-test-fault':'db-interrupt','x-test-statement':'INSERT INTO conversation_outbox'})
+   return (await app.first('SELECT id FROM conversations WHERE project_id=? ORDER BY rowid DESC LIMIT 1',project)).id
+  }
+  await d.reply(await late('answered'));await app.scheduled();await app.scheduled()
+  assert.deepEqual(got('answered'),['Staff answer'])
+  // Also when the answer lands between the check and the claim. The workflow's own notice still goes.
+  await late('crossed')
+  await app.scheduled({'x-test-statement':'INSERT OR IGNORE INTO notification_trigger_claims','x-test-before-statement':
+   `INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) SELECT 'crossing',project_id,id,'crossing','${owner.userId}','owner','Here it is.',revision+1,updated_at FROM conversations WHERE project_id='${project}' ORDER BY rowid DESC LIMIT 1`})
+  await app.scheduled()
+  assert.ok(await app.first("SELECT 1 FROM messages WHERE id='crossing'"))
+  assert.deepEqual(got('crossed'),['Explicit workflow'])
+  assert.equal((await claims(app,project)).length,7)
+  // An answer whose email was refused never reached the customer, so the receipt goes.
+  const refused=await late('refused')
+  refuse=true
+  const {data:open}=await native(dashboard+'/conversations/'+refused+'/ticket')
+  await native('/api/conversations/'+refused+'/messages',{body:{localId:randomUUID(),content:'Staff answer that bounces.',expectedRevision:open.revision,expectedLastMessageId:open.last_message_id}})
+  await app.until(async()=>(await app.first("SELECT 1 FROM email_deliveries d JOIN messages m ON d.id='message:'||m.id||':notification' WHERE m.conversation_id=? AND d.state='failed'",refused)),{message:'the refused answer'})
+  refuse=false
+  await app.scheduled();await app.scheduled()
+  assert.deepEqual(got('refused'),['Private template marker','Staff answer'])
+  assert.equal((await claims(app,project)).length,8)
   assert.deepEqual(unexpected,[])
   console.log('Direct notice claims',await claims(app,project),'intercepted attempts including staff, workflow and other project',attempts.length)
  }finally{await app.close()}

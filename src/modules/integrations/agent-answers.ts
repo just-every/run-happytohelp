@@ -59,8 +59,8 @@ const keptByAgent=`EXISTS(SELECT 1 FROM (SELECT e.id,e.created_at FROM context_t
 
 export const withAgentSql=`(${agentComesBy} AND (c.assigned_to IS NULL OR ${keptByAgent}))`
 
-/** A later answer to activity row `a` went out to the customer. An answer whose email failed leaves them waiting. */
-const laterAnswerSql=(a:string,author='')=>`EXISTS(SELECT 1 FROM messages later ${author} WHERE later.project_id=${a}.project_id
+/** A later answer to activity row or message `a` went out to the customer. An answer whose email failed leaves them waiting. */
+export const laterAnswerSql=(a:string,author='')=>`EXISTS(SELECT 1 FROM messages later ${author} WHERE later.project_id=${a}.project_id
   AND later.conversation_id=${a}.conversation_id AND later.revision>${a}.revision AND later.actor_role NOT IN ('contact','system') AND NOT ${mailNotSentSql('later.id')})`
 const machineSql=(a:string)=>`EXISTS(SELECT 1 FROM messages asked JOIN inbound_emails ie ON ie.project_id=asked.project_id AND ie.conversation_id=asked.conversation_id AND (ie.message_id=asked.id OR ie.local_id=asked.local_id)
   WHERE asked.id=${a}.message_id AND ie.automatic=1)`

@@ -188,7 +188,8 @@ export async function switchOnJourney(){
   assert.deepEqual([served.totals.better_old,served.totals.better_same,served.totals.better_new,served.totals.not_judged,served.totals.well],[1,1,0,served.totals.looked_at-2,1])
   assert.deepEqual([served.turns[0].message_id,first.map(row=>[row.message_id,row.compared])],['old-parcel-1',[['old-parcel-1',{verdict:null,better:'old',why:'The parcel leaves while the ticket reads solved.',money:false}]]])
   const whole=await call(dryRun,{days:14},await f.bearer([read]))
-  assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have waited for the owner'])
+  assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have handed it to a person'])
+  assert.ok(whole.headline.includes('Mail the old service had set aside as spam is not among them.'),whole.headline)
   // What nobody can know is an answer of its own, never a guess or a silence.
   await record(propose,{id:'old-parcel',message_id:'old-parcel-3',would:'hold'})
   assert.ok((await serve('old-parcel','old-parcel-3','unknown',{why:'It hangs on how soon somebody looks in Suspended mail.'})).recorded)

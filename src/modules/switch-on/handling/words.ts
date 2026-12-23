@@ -5,7 +5,7 @@ export const landsWords:Record<Lands,string>={
  refused:'HappyToHelp refuses it. Nobody sees it.',duplicate:'HappyToHelp takes it as a second copy and opens nothing.',cannot_tell:'Nobody can tell where it would go.',
 }
 export const noteWords={
- no_words:'It has no text and no file, and HappyToHelp does not take a mail for its subject alone.',
+ no_words:'It holds nothing but quoted mail or a signature. If a file came with it, HappyToHelp takes it: an import does not always bring files.',
  quote_unclear:'Nothing tells the customer’s words from the quoted mail, so a person has to read it first.',
  not_on_ticket:'Somebody else wrote it, from an address that is not in this ticket. If your team had that address in copy, it goes into the ticket: the import does not say.',
  same_words:'The same person sent the same words at the same moment. This takes it for one mail to two addresses. Only its Message-ID proves it, and the import has none.',

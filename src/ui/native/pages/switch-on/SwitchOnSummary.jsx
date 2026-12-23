@@ -14,7 +14,7 @@ export default function SwitchOnSummary({endpoint, totals, needs, handling, days
         <Served {...{totals, onShow}}/>
         <Compared {...{totals, onShow}}/>
         <div className="switch-on-totals">
-            <Totals title="Your manager would have" rows={[['Replied', totals.reply], ['Done something without replying', totals.act], ['Waited for you', totals.hold], ['Left it alone', totals.none]]}/>
+            <Totals title="Your manager would have" rows={[['Replied', totals.reply], ['Done something without replying', totals.act], ['Waited for you or your team', totals.hold], ['Left it alone', totals.none]]}/>
             <Totals title="What happened" rows={[['Answered', totals.here], ['Answered somewhere else', totals.outside], ['Nobody answered', totals.not_answered], ['We don’t know', totals.unknown]]}/>
         </div>
         <SwitchedOn {...{endpoint, days}}/>

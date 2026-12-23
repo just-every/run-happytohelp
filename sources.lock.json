@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a57222c34b0ea7d98511aa058a1ca6ab0eda48884f0fae7f28794594e3e30359",
+      "sha256": "0cd6b9bdb2d13cf1849f534b9b74f83674224f2e66bc7db39b5881ac1bcacf28",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -4977,7 +4977,7 @@
       "executable": false
     },
     "src/edition/agent-door/plain-answers.ts": {
-      "sha256": "117efdbe4fb263f6e525977fb1c9db7efcd2ff9a6aeb0ffbae78163d2b5a93a9",
+      "sha256": "8f744ee90194c76e990d4a81af1044d8be32b17b189ff9bc06c90351872b69d4",
       "executable": false
     },
     "src/edition/agent-door/plan-repeat.ts": {
@@ -18237,7 +18237,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/first-days.mjs": {
-      "sha256": "27404a28ee5589eab1160c693daea11ef92ede570046bded1acc3d22faea3d63",
+      "sha256": "e79d7592b086c5a9988b88d1041315459a71bad09beb4bf6f89966100e735d61",
       "executable": false
     },
     "tests/helpers/agent-door/follow-up.mjs": {

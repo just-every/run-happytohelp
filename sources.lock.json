@@ -20381,7 +20381,7 @@
       "executable": false
     },
     "tests/move-in/catchup-journey.mjs": {
-      "sha256": "340965ea4cf555b5ce1b69d36575f90b6f7641bb999c355b46a3fd25d8b1b874",
+      "sha256": "0da734b00bf2e9c2ba3d8f2b7583c4b58ba02eae67ecdcbcf02bdfe1930c7c43",
       "executable": false
     },
     "tests/move-in/configuration-review.mjs": {

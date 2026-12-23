@@ -38,6 +38,8 @@ export async function catchupJourney(t,{keys,deployment,bindings},{sized=false,c
  const owner=await ok('/api/identity/bootstrap',json({setupToken:bindings.H2H_SETUP_TOKEN,email,password:randomBytes(24).toString('base64url'),allowedOrigin:'https://synthetic-hh.example.test',ownerName:'Synthetic Owner'}))
  const session={Authorization:'Bearer '+owner.token},project=owner.projectId,imports=`/api/move-in/projects/${project}/imports`
  const [{claim_id:reviewer}]=await t.rows('SELECT claim_id FROM owner_setup WHERE singleton=1')
+ // This company was at work before its Business, so its first policy is not a new company's quiet start.
+ await t.rows("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.automatic_messages')")
  const upload=async(name,body)=>(await ok(imports+'?vendor=zendesk',{method:'POST',headers:{...session,'X-Import-Filename':name+'.ndjson','Content-Type':'application/octet-stream'},body})).data
  async function settle(id,state){
   for(let i=0;i<1500;i++){await t.drain();const {data}=await ok(imports+'/'+id,{headers:session});assert.equal(data.error,null);if(data.state===state)return data;await sleep(100)}

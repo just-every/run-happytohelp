@@ -1,6 +1,7 @@
 import {ticketResidualScopeAssertions} from './ticket-scope-residual.mjs'
 import {ticketDataScopeAssertions} from './ticket-scope.mjs'
 import {mobileTicketWork} from '../mobile.mjs'
+import {lostResponse} from '../email/app.mjs'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {ticketFixture} from './ticket-fixture.mjs'
@@ -19,7 +20,7 @@ export async function ticketsJourney(){
   const host=new URL(request.url).hostname
   if(host==='api.resend.com'){
    const mail=await request.json();sent.push(mail)
-   if(mail.text?.includes('Scheduled replacement lost'))throw new TypeError('Connection lost after accepting scheduled mail')
+   if(mail.text?.includes('Scheduled replacement lost'))return lostResponse()
    if(mail.text?.includes('Scheduled replacement refused'))return new Response('Mailbox refused the reply',{status:422})
    return Response.json({id:'desk-mail-'+sent.length})
   }

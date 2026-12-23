@@ -6,6 +6,7 @@ import {resendReplyJourney} from '../helpers/email/resend-reply.mjs'
 import {heldMailJourney} from '../helpers/agent-door/held-mail.mjs'
 import {mailboxFollowJourney,mailboxHistoryJourney} from '../helpers/email/mailbox-history.mjs'
 import {mailboxAnswersJourney} from '../helpers/email/mailbox-answers.mjs'
+import {movedMailJourney,teammateMailJourney} from '../helpers/email/mailbox-everyday.mjs'
 import test from 'node:test'
 import {completeMailOutcomes} from '../helpers/email/complete-mail-outcomes.mjs'
 import {localMailJourney} from '../helpers/email/local-mail.mjs'
@@ -47,6 +48,11 @@ test('read-only mailbox history uses reviewed inert imports, deduplicates select
 
 test('an answer that the office writes in Gmail, Microsoft 365 or an IMAP mailbox itself stands in its ticket as the team\'s, is mailed to nobody and leaves a later question open, and private mail stays out',async()=>{
  await mailboxAnswersJourney()
+})
+
+test('a teammate\'s mail to a client with the office in copy opens the client\'s ticket, and mail put into the Inbox after it arrived comes in once',async()=>{
+ await teammateMailJourney()
+ await movedMailJourney()
 })
 
 test('Resend reports delivery and a delayed bounce on one agent answer, then a customer reply reopens it once, and an agent turns held mail into one ticket that never claims an unproven sender',async()=>{

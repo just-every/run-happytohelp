@@ -393,7 +393,7 @@ Connecting a mailbox does not configure installation sign-in and invitation mail
 
 An answer to an automatic message, such as “Request received”, comes back to the mailbox the customer wrote to.
 
-A teammate can also answer from their own mailbox and copy the support address. The answer joins the ticket. HappyToHelp does not mail it to anyone the teammate's own mail names in To or Cc; other people on the ticket get it from HappyToHelp once. An answer that the first sync of a connected mailbox finds is old and is mailed to nobody.
+A teammate can also answer from their own mailbox and copy the support address. The answer joins the ticket. HappyToHelp does not mail it to anyone the teammate's own mail names in To or Cc; other people on the ticket get it from HappyToHelp once. An answer that the first sync of a connected mailbox finds is old and is mailed to nobody. When a teammate writes to a client and the mail belongs to no ticket yet, the first person outside your company in To, then Cc, is the customer, and each such mail opens its own ticket.
 
 An answer somebody writes in Gmail, Outlook or another mail program, straight from the connected mailbox, joins its ticket too. HappyToHelp reads the mailbox's sent mail for this: Gmail from the conversations it finds in the Inbox and from then on, Microsoft 365 and IMAP from 30 days before the first sync on. The answer counts as the team's and is mailed to nobody. It names the teammate when their own address sent it, and otherwise the mailbox's address. A solved ticket stays solved. Sent mail that answers no open ticket, or that went to nobody on the ticket, is not kept: HappyToHelp notes only that it has seen it. An IMAP server must name its Sent folder.
 

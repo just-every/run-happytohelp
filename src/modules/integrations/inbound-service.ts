@@ -23,6 +23,7 @@ import {resolveEmailThreadCandidates,emailThreadingStatements} from './email-thr
 import {inboundIntent,sameInboundIntent,legacyInboundIntentMatches} from './inbound-intent'
 import {markPreMigrationReply} from './email-migration-reply'
 import {suspendRefusedEmail} from './refused-email'
+import {teammateTicket} from './teammate-mail'
 /** `to` lists the recipient addresses in routing order (envelope, forwarding headers,
  * To); the first configured mailbox selects the project. `from` is the header From and
  * `senderAuthenticated` whether the ingress verified it; `senderFailed` that the
@@ -159,6 +160,12 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    if(actor)conversation=addressedConversation
   }
   if(addressed&&!actor)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:'thread_identity_mismatch',candidateId:addressed})
+  // A teammate's own mail to a client, with this desk in copy, opens the client's ticket.
+  if(!actor&&trusted&&!quiet&&!report){
+   const team=await teammateTicket(env,{projectId:project.project_id,mailboxId:project.mailbox_id,from,own:[target.mailbox,project.from_address],addressed:[...(input.headerTo||[]),...to,...(input.cc||[])].map(emailAddress).filter(Boolean),recordId,claimToken,retryId:prior?.conversation_id})
+   if(team&&!team.conversation)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:'contact_unavailable'})
+   if(team)({actor,conversation}=team)
+  }
   // That contact's reply to a Closed ticket is admitted into the ticket's linked follow-up
   // (workflows/followups.ts; a retry returns to it), never another open ticket of theirs.
   // With no addressed thread, only the sender's own contact can take this mail.

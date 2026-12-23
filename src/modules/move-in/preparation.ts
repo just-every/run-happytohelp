@@ -15,6 +15,7 @@ import {STAFF_REQUESTER} from './readers/staff-requesters'
 import {nativeId} from './readers/common'
 import {staffGrantAccess} from './staff-target'
 import {settleStatuses,TICKET_STATUS} from './ticket-status'
+import {settleMailHere} from './mail-here'
 import {ownTickets,type OwnTickets} from './own-tickets'
 import {settleStaffReview} from './staff-review'
 import {mailboxOf} from './mailbox-follow-authority'
@@ -93,6 +94,7 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  const {nativeById,claimById,nativeIds,collisions,staffCollisions,sourceClaims}=await planningState(env,run,source.records,prepared,existing,earlier),kept=new Set<string>()
  const legacy=await legacyPackingMatches(env,run,source.records,sourceClaims)
  await settleReplies(env,run,source.records,prepared,claimById,own)
+ await settleMailHere(env,run,source.records,prepared)
  await settleStatuses(env,run,source.records,prepared,claimById,own)
  function compareNative(records:SourceBundle['records']){
   for(const record of records){const key=recordKey(record),claim=claimById.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId));if(record.kind==='tag-name'&&claim){const tagId=existing.find(t=>t.normalized_name===record.sourceId)?.id,tag=tagId?nativeById.get(`tag/${tagId}`):undefined;if(tag)prepared.effects.set(key,[{targetKind:'tag',targetId:tag.targetId,value:tag.value}])}const emptyClaim=sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===rejectedClaim,mapped=(prepared.effects.get(key)??[]).length>0

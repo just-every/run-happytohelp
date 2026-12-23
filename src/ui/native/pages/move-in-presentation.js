@@ -21,6 +21,7 @@ const patterns=[
  [/^configuration_condition_unsupported:([^:]*):(.*)$/,([,name])=>`The “${name}” condition cannot be translated safely. The whole rule or view is set aside, so its scope is never broadened.`],
 
  [/^copy_of_conversation_here:/,()=>'A copy of a conversation that is already here. The copy is left out.'],
+ [/^same_mail_here:/,()=>'A conversation here began with the same mail. Both stay. Look at the two, and merge them if they are one question.'],
  [/^copy_of_message_here:/,()=>'A copy of a message that is already here. The copy is left out.'],
  [/^messages_brought_in:(.*)$/,([,count])=>`Written on the copy in Zendesk since and added to the conversation here: ${count}.`],
  [/^messages_not_brought_in:(.*)$/,([,count])=>`Written on the copy in Zendesk since and refused: ${count}. See Refused records.`],

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import {nativeHarness} from './harness.mjs'
 import {apply as applyRun,encode,review as reviewFile} from './journey-kit.mjs'
 
@@ -35,7 +36,26 @@ export async function renewedLinksJourney(){
   assert.equal(row.rejection,undefined,'a link signed anew is no change');assert.deepEqual(row.omissions.map(item=>item.reason).at(-1),'earlier_import_already_holds_record')
   assert.deepEqual((await h.snapshot()).messages,before.messages)
   const said=await reviewFile(h,'intercom',copy(3,'Other words'),'said.jsonl');assert.equal(said.plan.decisions.find(row=>row.sourceId==='41').rejection,'source_changed_conflict')
+  await earlierAuthors(h,start)
  }finally{await h.close()}
+}
+
+/** Versions before this one took no notice of `incoming`: an agent who left, whom Freshdesk keeps as a contact, was
+ * stored as the customer. The same ticket in a later file is what is here already, and what was stored stays. */
+async function earlierAuthors(h,start){
+ const desk=desks.freshdesk,left={contact:{id:901,name:'Gone Teammate',email:'gone@freshdesk.example.test',active:true,created_at:'2026-12-01T09:00:00Z',updated_at:'2026-12-01T09:00:00Z'}}
+ const held=desk.conversation({id:51,state:'open',said:[['ghost','It is in the post'],['ghost','Call her on Monday',true],['mira','Thank you']],start,at:start+4*minute}),before=structuredClone(held)
+ for(const part of before.ticket.conversations)part.incoming=true
+ await applyRun(h,await reviewFile(h,'freshdesk',encode([...desk.people(),left,before]),'before.jsonl'))
+ const sorted=value=>Array.isArray(value)?value.map(sorted):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])])):value
+ const hash=row=>createHash('sha256').update(JSON.stringify(sorted(row.ticket))).digest('hex')
+ assert.ok((await h.db.prepare('UPDATE ik_sources SET source_hash=? WHERE source_hash=?').bind(hash(held),hash(before)).run()).meta.changes,'the store holds this ticket under the bytes of the file')
+ const stored=async()=>{const {messages,move_in_notes,move_in_message_sources}=await h.snapshot();return {messages,move_in_notes,move_in_message_sources}},was=await stored()
+ const later=(id,name)=>reviewFile(h,'freshdesk',encode([...desk.people(),left,held,desk.conversation({id,state:'open',said:[],start,at:start})]),name),refusal=plan=>plan.plan.decisions.filter(row=>row.rejection).map(row=>[row.sourceId,row.rejection])
+ const again=await later(52,'later.jsonl');assert.deepEqual(refusal(again),[],'the author alone does not make an unchanged ticket another one');assert.deepEqual(await stored(),was)
+ // Words changed here since are still a difference.
+ await h.db.prepare("UPDATE messages SET content='Other words' WHERE content='It is in the post'").run()
+ assert.deepEqual(refusal(await later(53,'edited.jsonl')).find(([id])=>id==='51'),['51','native_target_conflict'])
 }
 
 /** A company imported its conversations and people went on writing in the other product. A later file that holds a changed

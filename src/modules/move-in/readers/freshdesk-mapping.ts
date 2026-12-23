@@ -13,6 +13,7 @@ import {leftBehind,replyTables,withoutWords,wordless} from './reply'
 import {TICKET_STATUS} from '../ticket-status'
 import {statusTarget} from '../status-order'
 import {sourceCategory} from '../ticket-state'
+import type {NativeValue} from './normalise'
 
 // Freshdesk API v2 numeric codes (https://developers.freshdesk.com/api/#tickets).
 const statuses:Record<number,string>={2:'open',3:'pending',4:'resolved',5:'closed'}
@@ -29,6 +30,22 @@ const spokenBody=async(html:unknown,plain:unknown,label:string)=>{
  return words.trim()?words:wordless(plain)?'':text(plain,label)
 }
 export function freshdeskTags(record:SourceRecord):string[]{return array((record.payload as any)?.tags).filter(v=>typeof v==='string'&&v.trim())}
+/** Earlier versions took an agent who left for a customer. An unchanged ticket they brought in keeps the authors they
+ * stored, so that it still matches its own file. Any other difference stays one. */
+export function keepStoredAuthors({tables}:NativeValue,stored:NativeValue){
+ const by=(rows:any[]|undefined,column:string)=>new Map((rows??[]).map(row=>[row[column],row]))
+ const asCustomer=(author:string)=>JSON.stringify({...JSON.parse(author),role:'contact'})
+ const messages=by(tables.messages,'id'),before=by(stored.tables.messages,'id')
+ for(const [table,column] of [['move_in_message_sources','message_id'],['move_in_notes','id']]){
+  const prior=by(stored.tables[table],column)
+  for(const row of tables[table]??[]){
+   const was=prior.get(row[column])?.author_json;if(!was||was===row.author_json||was!==asCustomer(row.author_json))continue
+   row.author_json=was
+   const message=messages.get(row[column]),held=before.get(row[column])
+   if(message&&held?.actor_role==='contact'&&held.actor_id===nativeId(message.project_id,'freshdesk','contact',JSON.parse(was).id)){message.actor_role=held.actor_role;message.actor_id=held.actor_id}
+  }
+ }
+}
 
 /** Tickets keep their description as the first message and every conversation after it: public
  * replies become messages, private notes stay notes. People are Freshdesk contacts (customers)

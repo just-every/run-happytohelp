@@ -8,7 +8,7 @@ import {PRESENCE_IDLE_MINUTES,presenceSettings} from './availability'
 import {teamAvailability,visitorAssistant} from './live-availability'
 import {onlineTeammates} from '../collaboration/presence-store'
 import {auditStatement,requestSource} from '../audit/record'
-import {parseReplyMode,replyMode} from '../ai-support/reply-mode'
+import {parseReplyMode,replyMode,replyModeBecause} from '../ai-support/reply-mode'
 import {saveAiSettings} from './reply-mode-change'
 import {speaksForBusiness} from '../../edition/agent-door/ai-rule'
 import {saveSettings as save} from './settings-save'
@@ -30,8 +30,8 @@ projectPolicy.put('/projects/:projectId/availability',async c=>{
 projectPolicy.get('/projects/:projectId/ai',async c=>{
  const a=await scope(c)
  const [assistant,row]=await Promise.all([visitorAssistant(c.env,a.projectId),c.env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(a.projectId).first<{settings_json:string}>()])
- const ai_reply_mode=replyMode(JSON.parse(row?.settings_json||'{}'))
- return c.json({data:assistant?{assistant,...modelReadiness(c.env,assistant.model),ai_reply_mode}:{assistant:null,ready:false,ai_reply_mode}})
+ const settings=JSON.parse(row?.settings_json||'{}'),mode={ai_reply_mode:replyMode(settings),ai_reply_because:replyModeBecause(settings)}
+ return c.json({data:assistant?{assistant,...modelReadiness(c.env,assistant.model),...mode}:{assistant:null,ready:false,...mode}})
 })
 // Who counts as online for presence-based away now, and the visitor assistant that keeps the team available when it answers.
 projectPolicy.get('/projects/:projectId/presence',async c=>{
@@ -42,5 +42,5 @@ projectPolicy.get('/projects/:projectId/presence',async c=>{
  return c.json({data:{online,availability,assistant:assistant&&replyMode(settings)==='auto'&&modelReadiness(c.env,assistant.model).ready?{id:assistant.id,name:assistant.name}:null}})
 })
 // The responder defaults and the AI reply mode; a mode change is audited and ends AI work the new mode refuses.
-projectPolicy.put('/projects/:projectId/ai',async c=>{const a=await scope(c,true),b=await c.req.json(),patch:Record<string,unknown>={};if('ai_reply_mode' in b)patch.ai_reply_mode=parseReplyMode(b.ai_reply_mode);for(const key of ['default_visitor_ai_id','default_verified_user_ai_id'])if(key in b){const ai=b[key]==='-'?null:b[key];if(ai&&!await c.env.DB.prepare('SELECT id FROM ai_profiles WHERE id=? AND project_id=? AND is_enabled=1').bind(ai,a.projectId).first())throw new HTTPException(400);patch[key]=ai}if('is_human_response_enabled' in b)patch.is_human_response_enabled=Boolean(b.is_human_response_enabled);if('default_visitor_ai_id' in patch)patch.default_responder=patch.default_visitor_ai_id;const speaks=patch.ai_reply_mode==='auto'&&await speaksForBusiness(c.env,a.projectId,a.id);return c.json({data:await saveAiSettings(c.env,{projectId:a.projectId,actorId:a.id,source:requestSource(c),speaksForBusiness:speaks},patch)})})
+projectPolicy.put('/projects/:projectId/ai',async c=>{const a=await scope(c,true),b=await c.req.json(),patch:Record<string,unknown>={};if('ai_reply_mode' in b)patch.ai_reply_mode=parseReplyMode(b.ai_reply_mode);for(const key of ['default_visitor_ai_id','default_verified_user_ai_id'])if(key in b){const ai=b[key]==='-'?null:b[key];if(ai&&!await c.env.DB.prepare('SELECT id FROM ai_profiles WHERE id=? AND project_id=? AND is_enabled=1').bind(ai,a.projectId).first())throw new HTTPException(400);patch[key]=ai}if('is_human_response_enabled' in b)patch.is_human_response_enabled=Boolean(b.is_human_response_enabled);if('default_visitor_ai_id' in patch)patch.default_responder=patch.default_visitor_ai_id;const speaks=patch.ai_reply_mode==='auto'&&await speaksForBusiness(c.env,a.projectId,a.id);const saved=await saveAiSettings(c.env,{projectId:a.projectId,actorId:a.id,source:requestSource(c),speaksForBusiness:speaks},patch);return c.json({data:{...saved,ai_reply_because:replyModeBecause(saved)}})})
 projectPolicy.put('/projects/:projectId/agents/:userId/primary',async c=>{const a=await scope(c);if(c.req.param('userId')!==a.id)throw new HTTPException(403);const b=await c.req.json();await c.env.DB.batch([c.env.DB.prepare('UPDATE user_project_preferences SET is_primary=0 WHERE user_id=?').bind(a.id),c.env.DB.prepare('INSERT INTO user_project_preferences(project_id,user_id,is_primary) VALUES(?,?,?) ON CONFLICT(project_id,user_id) DO UPDATE SET is_primary=excluded.is_primary').bind(a.projectId,a.id,b.is_primary?1:0)]);return c.json({updated:true})})

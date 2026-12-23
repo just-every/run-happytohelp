@@ -43,7 +43,9 @@ export async function aiRepliesJourney(){
   const {id:ruled}=await f.intake('Can I send it back?'),answering=app.drainJobs()
   await written;writing=null
   await f.advanceRevision(asks);release();await answering
-  assert.equal((await now()).mode,'draft')
+  const held=await now()
+  assert.deepEqual([held.mode,held.because],['draft','Draft, because your Business asks before customer messages.'])
+  assert.equal((await native(settings+'/ai')).data.ai_reply_because,held.because,'the screen says the same')
   const alsoRuled=await chat('Can I swap it?')
   assert.deepEqual([await answers(ruled),await answers(alsoRuled)],[0,0],'no answer passes the rule')
   assert.deepEqual(await app.sql('SELECT ai,assigned_to FROM inbox_entries WHERE conversation_id IN (?,?)',ruled,alsoRuled),[{ai:0,assigned_to:null},{ai:0,assigned_to:null}],'both wait for the team')

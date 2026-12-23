@@ -1875,9 +1875,11 @@ as **AI replies** on the AI page does. The classes differ on purpose: a policy t
 lets internal work run and asks before anything goes to a customer lets an agent
 quiet AI at once and asks before AI may write again.
 
-1. Call `happytohelp.ai_replies.read` with `{}`. `since` is null when nobody ever
-   changed the mode. `assistant_ready` says whether the default assistant for new
-   chats can work. An assistant put on a ticket can answer there either way.
+1. Call `happytohelp.ai_replies.read` with `{}`. `because` names the mode in force and
+   why, in the words of the AI page: "Draft, because your Business asks before customer
+   messages." `since` is null when nobody ever changed the mode. `assistant_ready` says
+   whether the default assistant for new chats can work. An assistant put on a ticket
+   can answer there either way.
    `happytohelp.notices.read` shows the same under `ai_replies`.
 2. Call the tool for the mode you want with `project_id`, `revision` and a fresh
    `idempotency_key`. The change is the one the screen makes: it is recorded in
@@ -1911,7 +1913,8 @@ rule ends, auto comes back and new messages are answered again. Older ones are n
 
 An installation that is updated or linked while such a rule already stands follows it
 within a minute. Receipts, solved notices, surveys and workflow notices are not the
-assistant: their holds are above.
+assistant: their holds are above. As always in draft, a visitor who writes while the
+team is away gets the workspace's away message.
 
 ## Find held mail and release it into a ticket
 
@@ -1968,7 +1971,9 @@ ticket instead. A person can delete held mail on the Suspended page.
 1. `happytohelp.integrations.read`: `email.receiving.ready` is true and
    `inbound_address` is the address the copy goes to.
 2. `happytohelp.ai_replies.read`: the mode is `draft` or `off`, unless the company
-   wants AI to answer from the first message. A new workspace starts in auto.
+   wants AI to answer from the first message. A new workspace starts in auto, and is in
+   draft while the company's policy
+   [asks before customer messages](#when-the-business-asks-before-customer-messages).
 3. `happytohelp.notices.read`: hold the automatic, workflow and survey notices while
    another tool still answers the same mail, or customers hear from both.
 4. Send one test message from an address outside the company through the copy, then

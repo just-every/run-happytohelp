@@ -4,6 +4,7 @@ import React from 'react';
 import OwnerTestMail from '../activation/OwnerTestMail';
 import { Section } from './forms';
 import Mailboxes from './email/Mailboxes';
+import EmailAiAnswersNote from './AiAnswersNote';
 import DeveloperHandoff from '../setup-help/DeveloperHandoff';
 import LocalMailBanner from '../setup-help/LocalMailBanner';
 
@@ -96,6 +97,7 @@ export default function EmailSettings({data, status, field, role, projectId,onRe
   </Section>
   <Section title="Receive Email">
    {field('inbound_address', 'Receiving address', 'email')}
+   <EmailAiAnswersNote projectId={projectId}/>
    <div className="sh-state" data-receiving={receivingShown(receiving)}><span className={`h2h-chip${receivingShown(receiving) === 'ready' ? '' : ' h2h-chip--muted'}`}>{receivingShown(receiving) === 'ready' && <i className="fe fe-check" aria-hidden="true"/>}{chip}</span><p>{copy}</p></div>
    {!receiving.ready && !localTrial && <p className="settings-note">Until receiving is ready, emails to customers carry no reply address: they ask the customer to answer in the chat on your website.</p>}
    {localTrial && <RoutingSteps receiving={receiving} installation={status?.installation} localTrial/>}

@@ -2,7 +2,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
 import {agentOperation,nativeAgentAuthority} from '../../platform/agent-authority'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
-import {replyMode,type AiReplyMode} from '../../modules/ai-support/reply-mode'
+import {replyMode,replyModeBecause,type AiReplyMode} from '../../modules/ai-support/reply-mode'
 import {saveAiSettings} from '../../modules/management/reply-mode-change'
 import {visitorAssistant} from '../../modules/management/live-availability'
 import {modelReady} from '../../modules/management/provisioning/index'
@@ -24,6 +24,7 @@ export const aiRepliesSchema={type:'object',additionalProperties:false,required:
  properties:{project_id:targetId,mode:{enum:['auto','draft','off']},
   since:{type:['integer','null'],description:'When this mode was set, in Unix milliseconds. Null when nobody ever changed it: a workspace starts in auto.'},
   revision:{...targetId,description:'Pass it to happytohelp.ai_replies.auto, .draft or .off.'},
+  because:{type:'string',description:'The mode in force and why, as the AI page says it. The Business can make it draft. Reads only.'},
   assistant_ready:{type:'boolean',description:'Whether the default assistant for new chats can work now. The mode still decides whether it may.'},
   meaning:{type:'array',items:{type:'string'}}}} satisfies JsonSchema
 
@@ -37,7 +38,7 @@ async function manager(env:Env,ctx:ToolContext,project?:unknown){
 }
 const view=(projectId:string,settings:any,ready:boolean)=>{
  const mode=replyMode(settings),since:number|null=settings.ai_reply_mode_since??null
- return {project_id:projectId,mode,since,revision:`${mode}:${since??0}`,assistant_ready:ready,meaning:[means[mode],...(mode==='auto'&&!ready?[notReady]:[]),waits]}
+ return {project_id:projectId,mode,since,revision:`${mode}:${since??0}`,because:replyModeBecause(settings),assistant_ready:ready,meaning:[means[mode],...(mode==='auto'&&!ready?[notReady]:[]),waits]}
 }
 export async function readAiReplies(env:Env,projectId:string){
  const [row,assistant]=await Promise.all([env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(projectId).first<{settings_json:string}>(),visitorAssistant(env,projectId)])
@@ -51,7 +52,7 @@ function readTool(env:Env):ToolDefinition{
   return {ai_replies:await readAiReplies(env,(await actorFor(env,ctx)).projectId)}
  }
  return withSupportReadEffects(env,{name:readName,scope:readName,title:'Read whether AI answers customers by itself',
-  description:'Says the mode in force (auto, draft or off), since when, and what it means for customers. Read it before customer mail is pointed at HappyToHelp: a new workspace starts in auto, and the notice holds do not stop AI.',
+  description:'Says the mode in force (auto, draft or off), since when, why, and what it means for customers. Read it before customer mail is pointed at HappyToHelp: a new workspace starts in auto, and the notice holds do not stop AI.',
   readOnly:true,classes:['standard'],clauses,inputSchema:{type:'object',properties:{},required:[],additionalProperties:false},
   outputSchema:{type:'object',properties:{ai_replies:aiRepliesSchema},required:['ai_replies'],additionalProperties:false},
   async classify(args,ctx){prepared.set(args,{person:ctx.person.id,record:await read(ctx)});return [{class:'standard',facts:{measure:1}}]},

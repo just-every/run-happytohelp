@@ -301,6 +301,10 @@ and Setup say a key is missing.
    keep it **Enabled**. Then, under **Responder defaults**, choose which assistant
    answers visitors, and with **AI replies** whether its replies are sent
    automatically, kept as drafts for your team to send, or turned off.
+   If your Business asks before anything goes to a customer, AI replies are drafts
+   while that rule stands, and the page says so. When you lift the rule, new messages
+   are answered automatically again. Your own later choice here counts too: see
+   [When the Business asks before customer messages](docs/AGENT-DOOR.md#when-the-business-asks-before-customer-messages).
    In draft, a reply your local computer agent prepares waits in its report for
    you to use and send, and a visitor who writes while your team is away gets
    your away message, as if no assistant were assigned. Such a visitor's

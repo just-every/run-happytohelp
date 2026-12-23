@@ -16,6 +16,7 @@ export async function replyModeBrowserJourney({runtime,browser,shot}){
   await select.selectOption('draft');assert.equal((await saved).status(),200)
   await page.waitForFunction(()=>!document.querySelector('#ai_reply_mode').disabled)
   assert.equal(await select.inputValue(),'draft')
+  await page.getByText('Draft, because that was chosen here.',{exact:true}).waitFor()
   await page.reload();await select.waitFor();assert.equal(await select.inputValue(),'draft','the successful choice persists')
   await context.addCookies([{name:'h2h_session',value:other.token,url:runtime.origin}])
   const refused=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==='PUT')

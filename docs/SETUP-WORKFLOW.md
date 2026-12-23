@@ -72,8 +72,11 @@ registration; never a demo workspace) is provisioned in one step with:
   read on your website, within the daily AI ceilings, once an AI provider key exists on the installation. With no key, no
   assistant is assigned to a new conversation, so it stays with your team and
   nothing fails or pretends to succeed. The AI page and Setup say a key is missing
-  and which secret it needs. The key is an installation secret: add it to `.dev.vars`
-  locally, or as a Worker secret, as in [Install](INSTALLER.md#private-setup-answers)
+  and which secret it needs. While AI replies are automatic, the places where the key
+  and the support address are connected say that the assistant then answers customers
+  by itself, with a link to the switch. Setup names the mode in force and why, for
+  example a rule of your Business that asks first. The key is an installation secret:
+  add it to `.dev.vars` locally, or as a Worker secret, as in [Install](INSTALLER.md#private-setup-answers)
   and the README's [AI replies](../README.md#set-up-ai-replies) section;
 - a reply-by-email mailbox, when the installation holds `INBOUND_EMAIL_TOKEN`,
   on `in.` plus your website's host or on `INBOUND_EMAIL_DOMAIN`;

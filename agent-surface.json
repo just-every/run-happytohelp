@@ -69,6 +69,10 @@
             "maxLength": 200,
             "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
           },
+          "because": {
+            "type": "string",
+            "description": "The mode in force and why, as the AI page says it. The Business can make it draft. Reads only."
+          },
           "assistant_ready": {
             "type": "boolean",
             "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
@@ -152,6 +156,10 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+          },
+          "because": {
+            "type": "string",
+            "description": "The mode in force and why, as the AI page says it. The Business can make it draft. Reads only."
           },
           "assistant_ready": {
             "type": "boolean",
@@ -237,6 +245,10 @@
             "maxLength": 200,
             "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
           },
+          "because": {
+            "type": "string",
+            "description": "The mode in force and why, as the AI page says it. The Business can make it draft. Reads only."
+          },
           "assistant_ready": {
             "type": "boolean",
             "description": "Whether the default assistant for new chats can work now. The mode still decides whether it may."
@@ -312,6 +324,10 @@
                 "minLength": 1,
                 "maxLength": 200,
                 "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+              },
+              "because": {
+                "type": "string",
+                "description": "The mode in force and why, as the AI page says it. The Business can make it draft. Reads only."
               },
               "assistant_ready": {
                 "type": "boolean",
@@ -4589,6 +4605,10 @@
                     "minLength": 1,
                     "maxLength": 200,
                     "description": "Pass it to happytohelp.ai_replies.auto, .draft or .off."
+                  },
+                  "because": {
+                    "type": "string",
+                    "description": "The mode in force and why, as the AI page says it. The Business can make it draft. Reads only."
                   },
                   "assistant_ready": {
                     "type": "boolean",

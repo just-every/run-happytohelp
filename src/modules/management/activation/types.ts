@@ -1,4 +1,5 @@
 import type {Receiving} from '../../integrations/inbound-capability'
+import type {AiReplyMode} from '../../ai-support/reply-mode'
 export const stepLabels = {
  owner_mail: 'Check a test email arrives', sender_dns: 'Verify your sending address', inbound_address: 'Receive replies by email',
  model_key: 'Connect an AI provider', spend_ceilings: 'Set limits for AI use', published_article: 'Publish a help article',
@@ -51,7 +52,8 @@ export type ActivationFacts = {
  /** The assistant the `model_key` step validates (the default visitor assistant) and its provider's secret name.
   * `keyInstalled` is true when the installation holds any supported provider key (presence only, never the key).
   * `checkable` is true when that provider's key can be checked automatically (`modelProbeProviders` in model-probe.ts). */
- ai:{assistantId:string|null; provider:string|null; secretName:string|null; keyInstalled:boolean; checkable:boolean}
+ /** `replies`: the AI reply mode in force; `because`: the same with its reason, as one sentence. */
+ ai:{replies:AiReplyMode; because:string; assistantId:string|null; provider:string|null; secretName:string|null; keyInstalled:boolean; checkable:boolean}
  /** The provisioned starter assistant (`starter_ai`), while it exists. `edited` once it differs from what it was created with. */
  starterAssistant:{id:string; name:string; model:string; provider:string|null; edited:boolean}|null
  inboundAddress:string|null

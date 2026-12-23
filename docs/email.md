@@ -4,6 +4,10 @@ Use **Settings → Email** to configure sending, forwarding and connected mailbo
 
 Forwarding uses the installation's email provider. Connected mailboxes receive and send through the account you authorize. Disconnecting stops intake and sending while keeping ticket history.
 
+While AI replies are automatic, an assistant that is put on an email ticket answers the
+customer by itself. The page says so beside the support address and links to
+**AI replies**, where you can keep AI to drafts or turn it off.
+
 ## Who receives a delayed answer
 
 Check the requester and participants **before** replying or scheduling. A staff

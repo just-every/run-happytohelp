@@ -19,6 +19,14 @@ export type BusinessRule='approval'|'blocked'
 /** The effective mode of a workspace settings object. */
 export const replyMode=(settings:any):AiReplyMode=>settings?.ai_reply_mode??'auto'
 
+/** The mode in force and why, in one sentence: the same words for an agent, the AI page and Setup. */
+export function replyModeBecause(settings:any):string{
+ const mode=replyMode(settings),rule=settings?.ai_reply_rule as {rule:BusinessRule;held:boolean}|undefined
+ const asks=rule?.rule==='blocked'?'your Business does not allow customer messages':'your Business asks before customer messages'
+ if(mode==='auto')return rule?`Automatic, because that was chosen here, although ${asks}.`:'Automatic, because no rule asks before customer messages.'
+ return `${mode==='draft'?'Draft':'Off'}, because ${rule?.held?asks:'that was chosen here'}.`
+}
+
 /** The effective mode of the project named by the SQL expression, read inside the guarded statement. */
 export const replyModeSql=(projectIdExpr:string)=>`COALESCE((SELECT json_extract(settings_json,'$.ai_reply_mode') FROM project_settings WHERE project_id=${projectIdExpr}),'auto')`
 /** AI may write to a customer (replies, proactive help, AI-authored mail). */

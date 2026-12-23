@@ -3,6 +3,7 @@ import React,{useState} from 'react';
 import {Section} from '../forms';
 import OwnerTestMail from '../../activation/OwnerTestMail';
 import Mailboxes from './Mailboxes';
+import EmailAiAnswersNote from '../AiAnswersNote';
 import {nativeRequest} from '../../transport';
 const at=value=>value?new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Not observed yet';
 
@@ -15,6 +16,7 @@ export default function ManagedEmail({managed,field,role,projectId,onRefresh}){
  return <>
   <Section title="Managed email" description="Your support address is provided by Run Edit Run. No email service account or DNS setup is needed.">
    <p className="sh-state"><b style={{overflowWrap:'anywhere'}}>{managed.address||(managed.state==='failed'?'Support address unavailable':'Assigning your support address…')}</b></p>
+   <EmailAiAnswersNote projectId={projectId}/>
    <dl className="settings-grid" aria-label="Managed email status">
     <div><dt>Configuration</dt><dd>{managed.configured?'Configured':'Waiting for Run Edit Run'}</dd></div>
     <div><dt>Receiving route</dt><dd>{managed.routeActive?(managed.routeUncertain?'Active at last check':'Active'):'Not active'}</dd></div>

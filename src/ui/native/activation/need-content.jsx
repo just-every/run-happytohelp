@@ -3,6 +3,7 @@ import {Link} from '@tanstack/react-router';
 import {buildAnonymousEmbedCode} from '../../dashboard/components/widget-settings/code/anonymousEmbedCode';
 import CopyCommand from '../setup-help/CopyCommand';
 import AiKeyHandoff from '../setup-help/AiKeyHandoff';
+import {AiAnswersNote} from '../pages/AiAnswersNote';
 import {aiBilling} from '../setup-help/ai-billing';
 import {hostOf, modelKeyState} from './setup-model';
 // Serves a test page on a port nothing else is using, and prints its address.
@@ -15,13 +16,13 @@ export function installationOf(data) {
  const origin = data.facts?.widget?.apiOrigin || '', host = hostOf(origin);
  return {environment: data.environment === 'local' ? 'local' : 'hosted', origin, worker: host.endsWith('.workers.dev') ? host.split('.')[0] : null};
 }
-function aiNeed({data}) {
+function aiNeed({data, projectId}) {
  const blocked = modelKeyState(data) === 'blocked';
  return {
   title: blocked ? 'Let us check your AI key' : 'Connect an AI service',
   copy: <>{blocked ? 'Your AI provider refused the key check. Ask your technical person to review its access.' : 'Without a key, every conversation stays with your team.'} {aiBilling}</>,
   actions: [{kind: 'how'}],
-  how: <AiKeyHandoff secretName={data.facts?.ai?.secretName} installation={installationOf(data)}/>,
+  how: <>{data.facts?.ai?.replies === 'auto' && data.facts.ai.assistantId && <AiAnswersNote projectId={projectId} connected={false}/>}<AiKeyHandoff secretName={data.facts?.ai?.secretName} installation={installationOf(data)}/></>,
  };
 }
 

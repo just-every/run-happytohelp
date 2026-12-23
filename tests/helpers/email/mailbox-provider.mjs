@@ -39,7 +39,9 @@ export async function mailboxProviderJourney(){
   if(failures[provider])return new Response(null,{status:401})
   if(url.pathname.endsWith('/messages/delta'))return Response.json({'@odata.context':'https://graph.microsoft.com/v1.0/$metadata#Collection(message)','@odata.deltaLink':"https://graph.microsoft.com/v1.0/me/mailfolders('inbox')/messages/delta?$deltatoken=opaque",value:[{id:'AAMk-message-001'}]})
   if(url.pathname.endsWith('/$value'))return new Response(mime('microsoft',addresses.microsoft,'graph-first'),{headers:{'Content-Type':'message/rfc822'}})
-  if(url.href.startsWith(base+'/messages?'))return Response.json({messages:[{id:'18f-message-001-later',threadId:'18f-thread-001'},{id:'18f-message-001',threadId:'18f-thread-001'}],resultSizeEstimate:2})
+  if(url.href.startsWith(base+'/messages?'))return Response.json({messages:[{id:'18f-message-001-answer',threadId:'18f-thread-001'},{id:'18f-message-001-later',threadId:'18f-thread-001'},{id:'18f-message-001',threadId:'18f-thread-001'}],resultSizeEstimate:3})
+  // A teammate answered long ago from their own address, and told only the office.
+  if(url.pathname.endsWith('/messages/18f-message-001-answer'))return Response.json({id:'18f-message-001-answer',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'451',raw:b64(mime('gmail',addresses.gmail,'gmail-first-answer').replace('Customer <customer@example.com>','Owner <owner-mailboxes@example.test>').replaceAll('header.d=example.com','header.d=example.test').replaceAll('header.from=example.com','header.from=example.test').replace('Content-Type:','In-Reply-To: <gmail-first@example.com>\r\nContent-Type:').replace('Please replace the damaged shipment.','A new one leaves today.'))})
   if(url.pathname.endsWith('/messages/18f-message-001-later'))return Response.json({id:'18f-message-001-later',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'451',raw:b64(mime('gmail',addresses.gmail,'gmail-first-later').replace('Please replace the damaged shipment.','Any news?'))})
   if(url.pathname.endsWith('/messages/18f-message-001'))return Response.json({id:'18f-message-001',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'452',raw:b64(mime('gmail',addresses.gmail,'gmail-first'))})
   if(url.pathname.endsWith('/messages/18f-message-002'))return Response.json({id:'18f-message-002',threadId:'18f-thread-002',labelIds:['INBOX'],historyId:'453',raw:b64(mime('gmail',addresses.gmail,'gmail-second').replace('<customer@example.com>','<second.customer@example.com>'))})
@@ -62,8 +64,14 @@ export async function mailboxProviderJourney(){
    assert.equal((await app.first('SELECT credential_cipher FROM mailbox_connections WHERE id=?',row.id)).credential_cipher.includes('refresh-fixture'),false)
    await app.ok(`${base}/${row.id}/signatures/default`,{token,method:'PUT',body:{text:'Parcel Support team'}})
    await app.ok(`${base}/${row.id}/signatures/${workspace.users.owner}`,{token,method:'PUT',body:{text:'Alex | Parcel Support'}})
-   const sync=await app.ok(`${base}/${row.id}/poll`,{token,body:{}});assert.equal(sync.received,provider==='gmail'?2:1)
-   if(provider==='gmail')assert.deepEqual((await app.sql('SELECT m.content FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.mailbox_id=? ORDER BY m.revision',row.id)).map(message=>message.content),['Please replace the damaged shipment.','Any news?'],'a page listed newest first is admitted in the order it was written')
+   const sync=await app.ok(`${base}/${row.id}/poll`,{token,body:{}});assert.equal(sync.received,provider==='gmail'?3:1)
+   if(provider==='gmail'){
+    const old=await app.sql('SELECT m.id,m.content,m.actor_role FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.mailbox_id=? ORDER BY m.revision',row.id)
+    assert.deepEqual(old.map(message=>message.content),['Please replace the damaged shipment.','Any news?','A new one leaves today.'],'a page listed newest first is admitted in the order it was written')
+    assert.equal(old[2].actor_role,'owner')
+    await app.drainJobs();await app.scheduled();await app.drainJobs()
+    assert.deepEqual([sent,(await app.first("SELECT disposition FROM notification_publications WHERE kind='message' AND work_id=?",old[2].id)).disposition],[[],'sent_directly'],'an old answer is mailed to nobody')
+   }
    const message=await app.first('SELECT m.*,c.mailbox_id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.mailbox_id=?',row.id)
    assert.ok(message,provider+' provider-authenticated mail becomes a ticket: '+JSON.stringify(await app.sql('SELECT state,error,conversation_id FROM inbound_emails')));assert.match(message.content,/damaged shipment/)
    assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,0,'cursor redelivery creates no second message')

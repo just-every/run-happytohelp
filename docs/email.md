@@ -391,7 +391,7 @@ A reply carries `In-Reply-To` and `References` naming the newest mail of the con
 
 Connecting a mailbox does not configure installation sign-in and invitation mail. Keep the installation's sending provider configured as described at the start of this guide. A provider account, permission to use the mailbox and a deployed configuration are prerequisites, not supplied by a local trial.
 
-A teammate can also answer from their own mailbox and copy the support address. The answer joins the ticket. HappyToHelp does not mail it to anyone the teammate's own mail names in To or Cc; other people on the ticket get it from HappyToHelp once.
+A teammate can also answer from their own mailbox and copy the support address. The answer joins the ticket. HappyToHelp does not mail it to anyone the teammate's own mail names in To or Cc; other people on the ticket get it from HappyToHelp once. An answer that the first sync of a connected mailbox finds is old and is mailed to nobody.
 
 ## Connect Gmail or Microsoft 365
 

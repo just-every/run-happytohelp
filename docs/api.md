@@ -762,6 +762,29 @@ erased skips and a manual pull. Secrets, destination URLs, provider error bodies
 and customer text never enter the catalog. Unattended scheduled pulls and
 automatic apply are not implemented; imports remain person-reviewed.
 
+## Your help desk: Zendesk or Freshdesk that stays
+
+These routes take a workspace **owner or admin session**, as the Move in routes below do, not a
+workspace API token. The one exception is the webhook address, which takes no session. They never
+return a key. `PROJECT_ID` is the workspace. See [Keep your help desk](keep-your-desk.md).
+Without a connected desk they answer 404, except the first four. When the desk itself does not
+answer, refuses or asks to wait, they answer 503, and 409 when it does not accept the key.
+
+| Method and path | What it does |
+| --- | --- |
+| `GET /api/outside-desk/projects/PROJECT_ID` | Without a desk `{"connected":false,"callback":"…","scopes":"read tickets:write"}`: the redirect URL and scopes for the Zendesk client. Otherwise `connected`, `paused`, `client_id`, `vendor`, `desk`, `account`, `state` (`connected` or `reconnect`), `answers_as` (`{id, name}`), `looked_at`, `look_error`, `hook_seen_at`, `rules`, `report` and `keep_days`. |
+| `POST /api/outside-desk/projects/PROJECT_ID/zendesk/connect` | Body `{"account":"acme","client_id":"…"}`. Returns `{"url":"https://acme.zendesk.com/oauth/authorizations/new?…"}` with a single-use `state` bound to this session and workspace, valid for ten minutes, and an S256 `code_challenge`. 409 while another desk or account is connected. |
+| `POST /api/outside-desk/projects/PROJECT_ID/freshdesk/connect` | Body `{"account":"acme","key":"…"}`. Asks Freshdesk whose key it is, stores it encrypted and returns `{"connected":true}`. 409 while another desk or account is connected. |
+| `GET /api/outside-desk/zendesk/callback` | Zendesk's redirect target. Checks `state` and the session, exchanges the code with its PKCE verifier (no client secret), stores the tokens encrypted and redirects to the page with `?zendesk=connected` (or `denied`, `expired`, `failed`). |
+| `GET /api/outside-desk/projects/PROJECT_ID/people` | `{"people":[{id, name}]}` from the desk: whose name an answer can carry. The connected account comes first. |
+| `PUT /api/outside-desk/projects/PROJECT_ID/name` | Body `{"id":"…"}`, one of these people. Later answers go out in that name. |
+| `POST /api/outside-desk/projects/PROJECT_ID/hook` | Makes the webhook address, returns it this once as `{"address":"…"}` and ends the one before. Only its hash is stored. |
+| `POST /api/outside-desk/hook/TOKEN` | That address, for the desk. No session. Brings the next look forward and takes a ticket number from `detail.id` (Zendesk's events) or `ticket_id`. Nothing else in the body is used. 204, or 404 for an address that is not in force. |
+| `POST /api/outside-desk/projects/PROJECT_ID/look` | Looks for open tickets now, in the background: 202 `{"looking":true}`. While agents are paused nothing is looked at. |
+| `POST /api/outside-desk/projects/PROJECT_ID/rules` | Body `{"content":"…"}`, at most 500 characters. Adds one of the owner's rules (201). 409 when there are 100. |
+| `DELETE /api/outside-desk/projects/PROJECT_ID/rules/RULE_ID` | Removes a rule, also one the agent kept: `{"removed":true}`. |
+| `DELETE /api/outside-desk/projects/PROJECT_ID` | Disconnects and deletes everything kept of the desk. Returns `{"connected":false,"key":"…"}`, where `key` says what became of the key there: `revoked`, `refused`, `unreachable`, or `by_hand` for Freshdesk, where only a person can end it. |
+
 ## Move in: Zendesk connection and pull
 
 These routes take a workspace **owner or admin session** (the dashboard's

@@ -1,5 +1,12 @@
 # Move in your support history
 
+There are two ways to begin with a help desk you already have:
+
+1. **Keep it.** If you want to stay with Zendesk or Freshdesk, start with
+   [Keep your help desk](keep-your-desk.md). Your agent answers the open tickets there, and
+   nothing is moved.
+2. **Move in.** If you want to leave it, bring your history here as this page describes.
+
 Open **Settings → Move in existing support history**, or use the optional **Move in** link on the Setup page. A workspace owner or admin can use this page. The company’s Business agent can also move Zendesk, Help Scout, Intercom or Freshdesk history through its own installation credential. Original files, plans and reports are private to the installation.
 
 Choose the format, follow the steps the page shows for it, upload the file, and wait for **Ready for review**. The review appears on the page straight away: how many records will be imported, which records **need fixing** first (with the file, line and reason), and what is **imported with notes**, such as fields that stay in your original file. **Approve and import** appears only when the file has something to import. Processing continues in bounded background batches. The report links to imported conversations, contacts, saved replies and articles. If processing stops, resolve the reported issue and choose **Resume import**; committed progress is retained. An import is finished when its own row under **Your imports** reads `<file> — Complete` (a space, an em dash and a space between them); while it runs the row reads `<file> — Importing`. The reviewer must still have a current owner/admin session and membership when a batch executes.
@@ -813,7 +820,8 @@ when it is exactly the ID of a conversation here.
 While the business still answers its customers in Zendesk, its agent can see here who
 is waiting there and prepare answers. HappyToHelp only reads Zendesk. Nothing is sent
 from here, and nothing there changes: no reply, status, tag or read mark. Customers
-hear nothing.
+hear nothing. If the agent should leave its answers in Zendesk itself, or send them there,
+[keep your help desk](keep-your-desk.md) instead.
 
 **What the owner does, once.** It takes a Zendesk admin about five minutes.
 

@@ -100,6 +100,15 @@ contact, and those waiting under its address, with
 | Email delivery log | `email_deliveries` (recipient, subject and delivery state; no message body) | Notification and transcript emails. |
 | Inbound email evidence | `inbound_emails.evidence_json` (envelope sender, header From, subject and a fixed set of headers; the body itself becomes a message) | Each inbound email, so HappyToHelp can tell automatic mail from mail a person sent. Also whether an agent marked the message as automatic. |
 
+### A help desk you keep
+
+| What | Stored in | When it is collected |
+| --- | --- | --- |
+| The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and the times to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
+| Open tickets there | `outside_tickets` (number, address, subject, the customer's name, a SHA-256 hash of the customer's email address and, while they wait, one line of the last message) | At each look. Never the conversation. |
+| Notes and answers | `outside_writes` (what your agent wrote there, and what a person sent instead) | When your agent writes in that desk. |
+| Rules for the answers | `outside_rules` | When you write one, or your agent keeps one from a correction. |
+
 ### Request counters and imports
 
 | What | Stored in | When it is collected |
@@ -143,11 +152,13 @@ anything already sent by email.
 ## How long data is kept
 
 HappyToHelp does not delete customer data on a schedule. Records stay until an
-owner or admin erases them. There are two exceptions:
+owner or admin erases them. There are three exceptions:
 
 - Raw widget activity is replaced by summaries once a context model has analysed it.
 - Widget sessions stop working after 30 days. The session row stays until the
   contact is erased.
+- What is kept of a ticket in [a help desk you keep](keep-your-desk.md) is deleted 7 days
+  after nobody waits for your answer there.
 
 Request counters are also short-lived; see the table above.
 

@@ -1,0 +1,320 @@
+# Keep your help desk
+
+You keep Zendesk or Freshdesk, and your agent, for example Claude, answers the open
+tickets there through HappyToHelp. Your team goes on working where it works today.
+Nothing is moved, and your customers notice no change of address.
+
+If you want to leave your old help desk instead, [move in](moving-in.md).
+
+## What you get
+
+- Your agent sees which customers wait, the longest first.
+- For each one it reads the ticket and looks up how you answered the same question before.
+- It leaves its answer on the ticket as a private note. You or a teammate send it, change
+  it or throw it away, in your own desk.
+- If you say yes, it sends the answer to the customer itself.
+- When somebody changes a note before sending it, your agent can keep a rule from that.
+- You see counts of all this, and how long customers waited before and since.
+
+**What you need.** You are an owner or admin of the HappyToHelp workspace. Your agent works
+for your Run Edit Run Business, which is by invitation for now. It works in the workspace
+that is linked to that Business. The connection itself takes a few minutes.
+
+## Connect Zendesk
+
+You need a Zendesk admin for the first step.
+
+1. In HappyToHelp, open **Settings → Your help desk** and keep **Zendesk** selected. The page
+   shows the address you need in step 2.
+2. In Zendesk Admin Center, open **Apps and integrations → APIs → OAuth clients** and add a
+   client:
+   - **Client kind:** choose **Public**. No secret exists that could leak.
+   - **Redirect URL:** paste the address from the page. It is
+     `https://<your HappyToHelp>/api/outside-desk/zendesk/callback`.
+   - **Allowed scopes**, if Zendesk asks: `read tickets:write`.
+3. Save, and copy the client's **Identifier**.
+4. Back in HappyToHelp, enter your account name (`acme` for `acme.zendesk.com`) and the
+   Identifier, and choose **Connect**. Zendesk asks you to allow the access. Sign in there as
+   somebody who may see the tickets your agent should answer.
+
+If somebody else manages your Zendesk, open **Does somebody else manage your Zendesk?** on the
+page. It has the steps ready to send.
+
+**Why it asks for `read`.** `read` covers everything the person who connects can see in
+Zendesk. HappyToHelp finds the open tickets with Zendesk's search, and that search takes no
+narrower permission. HappyToHelp asks for tickets, their messages, the people on them, your
+staff list and the times to the first answer. `tickets:write` lets it write notes and answers.
+
+**No API token.** Zendesk is ending its API tokens, so HappyToHelp does not use one. The key it
+gets instead lasts two days and is renewed by itself. HappyToHelp stores it encrypted. When it
+cannot be renewed, the page asks you to connect again. Your rules and counts are kept.
+
+## Connect Freshdesk
+
+You need a Freshdesk plan with API access.
+
+1. In Freshdesk, choose your picture at the top right, then **Profile settings**, then
+   **View API key**. Copy the key.
+2. In HappyToHelp, open **Settings → Your help desk**, choose **Freshdesk**, enter your account
+   name (`acme` for `acme.freshdesk.com`) and the key, and choose **Connect**.
+
+**The key can do everything that agent can do in Freshdesk.** Freshdesk has no narrower one.
+Take the key of a person who has only the rights this needs. HappyToHelp stores it encrypted,
+and uses it to read tickets, their messages and people, and to write notes and answers.
+
+## Whose name is on the answers
+
+Answers go out in the name of the person who connected. Choose **Change the name** to take
+another person from your desk. Private notes always come from the account that connected.
+
+## How soon it sees a new message
+
+HappyToHelp looks for open tickets every five minutes. **Look now** does it at once.
+
+**Wake at once (optional).** Under this heading, choose **Make the address** and give the
+address to your desk as a webhook. The page shows the steps for your desk. HappyToHelp then
+looks within a minute or two of a new message. While the webhook is in use, the regular look
+runs once an hour. If the webhook falls silent for a day, the look every five minutes returns.
+
+The address is a secret and is shown once. Making a new one ends the old one. HappyToHelp
+believes nothing in the message that arrives there: it only takes a ticket number from it and
+reads that ticket in your desk.
+
+**Your agent hears of it too.** When a customer writes, HappyToHelp tells your Business that
+somebody did. It says neither who nor what. Your Business can start your agent with that. If it
+does not, let your agent look on a timer.
+
+## What your agent does
+
+Give it this, for example:
+
+> We keep our help desk. Call `happytohelp.outside_desk.list`. For each customer who waits
+> and has no draft yet, read the ticket, look for earlier answers and leave a private note with
+> your answer. Follow my rules. Then tell me what you could not answer.
+
+It has eight tools:
+
+| Tool | What it does |
+| --- | --- |
+| `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, and what became of answers that waited for your yes |
+| `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment |
+| `happytohelp.outside_desk.earlier` | Finds up to three finished tickets with the same words, and your last answer on each |
+| `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
+| `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
+| `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
+| `happytohelp.outside_desk.learn` | Keeps one short rule from a note that a person changed |
+| `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
+
+Each tool has a permission of its own, except `withdraw`, which goes with `answer`. **If you want
+only private notes, do not give your agent `happytohelp.outside_desk.answer`.** Then it cannot
+write to a customer there at all. Without `happytohelp.people.read` it does not see customers'
+email addresses.
+
+For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-the-desk-the-company-keeps).
+
+## The private note
+
+The note begins with “Draft answer from HappyToHelp. The customer does not see this note.”
+The second line says what the answer rests on:
+
+- an earlier answer of yours, with its ticket number, or one of your rules; or
+- “Rests on no earlier answer and on no rule. Check it with care.”
+
+The words for the customer stand below a line of dashes. Everything below it comes from your agent.
+
+Your agent can name only what HappyToHelp really showed it for this ticket. The same note is
+never written twice. When your agent has something better, it adds a new note, and the older one
+stays on the ticket.
+
+Under **Rules for the answers** you write your own rules, such as “Never promise a refund date.”
+Your agent gets them with every list. The rules it kept from corrections stand there too, and you
+can remove any of them. There is room for 100.
+
+## Say yes to an answer
+
+The first answer that your agent wants to send waits for you. You see the customer, the ticket,
+the exact words, the name they go out in and what they rest on. The words go out only after your
+yes.
+
+**One yes can last.** Your yes sends this answer, and it lets your agent send later answers in
+that desk without asking. It ends after 90 days, or after 30 or 365 if you choose so. You take it
+back on the **Agents** page at any time. It does not cover replies to tickets that HappyToHelp
+keeps itself, and a yes to those does not cover your other desk. If your company's policy asks
+each time, limits messages to customers or blocks them, the policy decides.
+
+**Money always asks.** HappyToHelp holds each answer that gives, promises, refuses or changes
+money, or names a price that is not in your published help articles. That yes covers one answer.
+A rule for small sums does not apply here. HappyToHelp reads the words, and your agent has to say
+as well whether they are about money. See
+[Money needs the owner's own yes](AGENT-DOOR.md#money-needs-the-owners-own-yes).
+
+## When somebody writes in between
+
+HappyToHelp reads the ticket in your desk again before it writes, also after your yes.
+
+- **The customer wrote again:** nothing is written. Your agent reads what is new and starts over.
+- **A teammate answered first:** nothing is written, so the customer does not hear twice.
+- **The ticket was solved or closed:** nothing is written.
+
+An answer that waits for you is then useless. Your agent sees that in its list and can take it
+back. A private note by a teammate does not stop an answer.
+
+**A lost connection.** If your desk's reply to a note or answer is lost, HappyToHelp asks the desk
+whether the words are there before anything else is written to that ticket. In Zendesk it can send
+the same words again safely, because Zendesk refuses the second one. In Freshdesk it never sends
+them again by itself.
+
+## Pause and Stop
+
+**Pause agents** on the **Agents** page, a Pause from your Business and **Stop** in your Business
+all end the work in your other desk: no look, no note, no answer. If you say yes to an answer
+while agents are paused, nothing is sent. A note or answer that is already on its way to the desk
+can still arrive. After you resume, HappyToHelp looks again by itself.
+
+## What is kept, and how long
+
+Your tickets stay in your desk. For the open ones, HappyToHelp keeps what it needs to know who waits:
+
+- the ticket's number, address and subject, and the customer's name;
+- a fingerprint of the customer's email address, not the address;
+- one line of the last message, at most 200 characters, while the customer waits;
+- the numbers of the earlier tickets it found;
+- the notes and answers your agent wrote, and what a person sent when they changed one.
+
+**All of this is deleted 7 days after nobody waits for your answer on that ticket any more.** The
+copies in the records of your agent's calls and approvals go with it. If the ticket is then still
+open in your desk, the next look notes its number, address, subject, the customer's name and the
+fingerprint again, without any words of the conversation.
+
+If HappyToHelp cannot look at your desk for 7 days, for example while agents are paused, it deletes
+what it kept of every ticket. Your rules and the counts stay until you disconnect.
+
+**Never copied:** whole conversations, your history, files and closed tickets. The tickets do not
+become tickets here, and the customers do not become contacts. What your agent reads comes from
+your desk at that moment. The connection and everything kept of the desk also stay out of
+`rer export`, so a restored copy has to be connected again.
+
+If you erase a contact in HappyToHelp, what is kept here of the other desk's tickets under the same
+email address is deleted too. Only the ticket's number stays, so that HappyToHelp does not read that
+ticket again: your agent no longer sees it, also when the person writes there again. Your desk keeps
+its own record, and that is yours to erase there.
+
+## What the numbers mean
+
+| On the page | What is counted |
+| --- | --- |
+| Waiting for you now | Tickets on which the customer wrote last and nobody has answered |
+| Open in your desk | What your desk itself counted at the last look |
+| Answers sent by your agent | Public answers your agent sent itself |
+| Drafts written | Private notes your agent left |
+| … sent as written | The next public answer had the same words |
+| … sent with changes | It had at least half of the words |
+| … not used | It was another answer, or the ticket was finished without one |
+| … overtaken | The customer wrote again before anybody answered |
+| … replaced | Your agent left a newer note, or sent an answer in other words |
+| … still waiting | Nobody has acted on it |
+
+A note counts as sent as written also when your agent sent the same words itself afterwards.
+
+**Time to the first answer** comes from your desk's own times. Half of the tickets got their first
+answer within it. It counts nights and weekends, and looks at up to 100 of the newest tickets: once
+for the time before you connected, and once a day for the time since. It does not say why a time
+changed.
+
+## Disconnect
+
+Choose **Disconnect** at the bottom of the page. HappyToHelp deletes the key and everything it kept
+of that desk, with your rules and the counts. The copies in the records of your agent's calls and
+approvals follow within a minute or so. Notes and answers that are already in your desk stay.
+
+- **Zendesk:** HappyToHelp asks Zendesk to end the key, and the page says what Zendesk answered. If
+  Zendesk did not end it, delete the OAuth client in Admin Center.
+- **Freshdesk:** the API key still works there. To end it, reset it in your Freshdesk profile.
+  Anything else that uses the same key then needs the new one.
+- If you made a webhook, delete it in your desk.
+
+## Limits
+
+- **One desk for each workspace.** Disconnect the first before you connect another.
+- **The status stays as it is.** HappyToHelp never solves, assigns or tags a ticket. After an answer,
+  the ticket stays open in your desk until somebody or a rule of your own changes that.
+- **Files are not read and not sent.** Your agent sees text only, and it writes text only.
+- **Your desk's own rules run.** The mail to the customer comes from your desk. Zendesk may also tell
+  the assignee about a note or an answer, by a trigger of its own.
+- **It is not instant.** With the webhook, allow a minute or two. Without it, allow five minutes and
+  the time your desk's search needs: a new message can take some minutes to show in Zendesk's search.
+- **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
+  In Freshdesk only the status **Open** is searched, not a status you added. One look reads up to 19
+  changed tickets in Zendesk and 17 in Freshdesk, fewer when they are long, and the rest from a minute later.
+- **Long tickets.** Your agent sees the newest 50 messages of a ticket, and up to 10,000 characters of
+  each. A Freshdesk ticket with 300 messages or more is left to people, because Freshdesk shows the
+  oldest messages first.
+- **Teammates with limited access.** Somebody whose role in HappyToHelp shows only some tickets cannot
+  use the other desk through an agent.
+- **Earlier answers.** In Zendesk, the search looks through the words of your earlier tickets. In
+  Freshdesk, it compares the subjects of the 100 tickets that changed last, at most 90 days back.
+
+## Cloudflare's free plan
+
+Moving in needs a paid Cloudflare plan. Keeping your desk is built to stay within the free one, but
+nobody has proven that on a free account yet: see **Processor time** below. A look asks your desk for
+the open tickets and then reads only those that changed. It stores a few lines, not your history.
+
+The free plan allows 50 requests to other services and 50 calls to the database in one run of the
+Worker, and 10 milliseconds of processor time. We counted a desk with 30 open tickets, on a local
+Worker with an invented Zendesk:
+
+| One run | Requests to the desk | Database calls |
+| --- | --- | --- |
+| A look when nothing changed | 1 | 6 |
+| The first look | 38 | 24 |
+| The fullest look, with two lost answers and a new key | 38 | 13 |
+| `list` | 0 | 25 |
+| `read` | 2 | 25 |
+| `earlier` | 4 | 26 |
+| `draft` | 3 to 7 | 33 or 34 |
+| `answer` that waits for your yes | 2 | 39 |
+| `answer` that a lasting yes covers | 3 | 35 |
+| Your yes, which sends the answer | 3 | 48 |
+
+**Where the limit lies.**
+
+- **A look** stops asking your desk after about 40 requests and goes on in the next run, a minute
+  later. More open tickets make it take longer, not fail.
+- **Your yes** is the nearest to the limit, with 48 of 50. If the key has to be renewed at that very
+  moment, or the ticket changed in the same second, it can go over. Then the answer counts as lost:
+  HappyToHelp asks your desk whether it is there before it tries again.
+- **Processor time** is the open question. In our measurement a minute with nothing to do took about
+  3 milliseconds and one call of your agent 30 to 45, with the local database in the same count. The
+  Worker's own part is smaller, but can be above the 10 that the free plan allows. The older agent
+  tools take as much. If Cloudflare stops calls with error 1102, the free plan is not enough.
+- **Other agent tools.** This section counts the tools for the desk you keep. Some of the older tools,
+  for tickets that HappyToHelp keeps itself, need more than 50 database calls.
+
+## What another desk needs
+
+Zendesk and Freshdesk are built. For developers: everything above the desk is written once, and
+each desk is one file that fulfils the contract in
+[`src/modules/outside-desk/contract.ts`](../src/modules/outside-desk/contract.ts). A desk has to:
+
+- list the open tickets and say how many there are;
+- say what became of given tickets;
+- read one ticket, with who wrote each message, by their role there, and whether it was public;
+- find earlier answers by words;
+- write a private note and a public answer, in the name of a chosen person;
+- find a note or answer again whose reply was lost;
+- name the people who can answer;
+- give the times to the first answer.
+
+Two things make it safe that nothing is written twice: a **conditional write**, which the desk
+refuses when the ticket changed since it was read, and a **mark** of our own on what we wrote.
+
+| Desk | State | What is missing or different |
+| --- | --- | --- |
+| Zendesk | Built | Nothing. It has both. |
+| Freshdesk | Built | No conditional write: HappyToHelp reads the ticket just before it writes, and a message that arrives in that moment is not noticed. No mark: a lost answer is found again by its words and is not sent again. No search for words: earlier answers are found by subject. |
+| Intercom | Not built | A private note and a public reply go to the same address and differ in one field, so one mistake there would reach the customer. Search covers only the first message of a conversation. There is no conditional write. |
+| Gmail | Not built | There are no private notes, so a Gmail draft would take their place. The permission to write drafts can also send, so “drafts only” would have to be kept by HappyToHelp's own code. Google calls these permissions restricted and asks for a security assessment every year. The notice of new mail has to be renewed every week. |
+
+HappyToHelp can already read a Gmail mailbox that you still answer from. See
+[Work beside a mailbox that is still in use](moving-in.md#work-beside-a-mailbox-that-is-still-in-use).

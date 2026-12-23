@@ -353,6 +353,9 @@ When you are done, delete the demo workspace from its settings.
 
 ## Support history, feedback, Reports and connections
 
+Staying with Zendesk or Freshdesk? [Keep your help desk](docs/keep-your-desk.md): your
+agent answers the open tickets there through HappyToHelp, and nothing is moved.
+
 Owner/admin **Move in** reviews five kinds: conversations, contacts, tags, saved
 replies and articles. Inspect per-kind plans, rejections, omissions, conflicts and
 publication changes; approve, resume a stopped batch, follow report links, repeat

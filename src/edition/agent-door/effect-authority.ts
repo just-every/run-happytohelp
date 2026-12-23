@@ -8,6 +8,7 @@ import {receiverFence,type ReceiverClaim} from '../../vendor/agent-base/modules/
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {ARTICLE} from './customer-kinds'
+import {ANSWER_TOOL,OUTSIDE_ANSWER} from './outside-desk-names'
 import {confirmedPublication} from './publication-standing'
 
 export interface V2Grant {
@@ -22,6 +23,7 @@ const customerSurfaces:Record<string,string>={
  'happytohelp.conversations.reply':'happytohelp.conversations.reply.customer',
  'happytohelp.conversations.start':'happytohelp.conversations.start.customer',
  'happytohelp.articles.publish':'happytohelp.articles.publish.public',
+ [ANSWER_TOOL]:OUTSIDE_ANSWER,
 }
 export const customerSurface=(tool:string)=>Object.hasOwn(customerSurfaces,tool)?customerSurfaces[tool]:undefined
 // The surface this grant may use. A customer delivery is only ever bound to an approved plan.

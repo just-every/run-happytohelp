@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import type {TicketWords} from '../../modules/conversations/money/judge'
 import {shownMoney} from '../../modules/conversations/money/shown'
 import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {addsPerson,asksOwner} from './ask-owner'
@@ -13,13 +14,14 @@ export const moneyInput={money:{type:'string',enum:['none','decides'],descriptio
 /** Whose answer decides about money, settled once as the call first arrives and saved with it. The manager says what its words do. A sum
  * the company has published nowhere goes by the company's own policy instead: a hold stands as `ask_owner` and waits like a reply the
  * manager marked, and the owner's rule for small sums as `money_rule`. The manager can send neither: a mark of its own is text. The
- * owner can have every mention of money held. Without that, words that only look like money make the tool ask the manager once more. */
-export async function decideMoney(env:Env,tool:string,args:Record<string,unknown>,ctx:ToolContext,projectId:string,words:string|null):Promise<Record<string,unknown>>{
+ * owner can have every mention of money held. Without that, words that only look like money make the tool ask the manager once more.
+ * `outside`: a ticket in a desk that is not kept here, with what was said on it. */
+export async function decideMoney(env:Env,tool:string,args:Record<string,unknown>,ctx:ToolContext,projectId:string,words:string|null,outside?:{id:string;said:TicketWords}):Promise<Record<string,unknown>>{
  if(words===null)return args
  const ticket=tool===REPLY_TOOL?String(args.id):null
- const judged:Judged={projectId,tool,target:ticket===null?null:{type:'conversation',id:ticket},words:ticket===null?[words,args.people??null]:[words]}
+ const judged:Judged={projectId,tool,target:ticket!==null?{type:'conversation',id:ticket}:outside?{type:'outside_ticket',id:outside.id}:null,words:ticket===null&&!outside?[words,args.people??null]:[words]}
  if(asksOwner(tool,args))return {...args,...await firstAnswer(env,ctx,judged)}
- const {reading,sum,mentions}=await shownMoney(env,projectId,ticket,words)
+ const {reading,sum,mentions}=await shownMoney(env,projectId,ticket,words,outside?.said)
  // What waits for later is not counted yet, so his rule for small sums cannot weigh it.
  const rule=ticket!==null&&reading.gives&&reading.counted&&args.send_at===undefined?await ruleForSmallSums(env,ctx,projectId,ticket,reading.amounts):null
  if(rule)return {...args,money_rule:rule}

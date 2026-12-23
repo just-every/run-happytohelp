@@ -1,4 +1,5 @@
 import type {ClassAndFacts} from '../../vendor/agent-base/modules/agent-door/index'
+import {OUTSIDE_ANSWER} from './outside-desk-names'
 
 /** HappyToHelp's customer-reaching kinds, each with what the owner's first yes means, shown on that first ask. */
 export const REPLY='happytohelp.conversations.reply.customer'
@@ -6,6 +7,7 @@ export const ARTICLE='happytohelp.articles.publish.public'
 export const WORKFLOW_NOTICE='happytohelp.workflows.notice.customer'
 export const CUSTOMER_KINDS:Readonly<Record<string,string>>={
  [REPLY]:'Your yes sends this reply and lets your manager send replies to customers without asking you, until the end date shown with it. You are still asked about each reply that your manager says gives, promises, refuses or changes money, and about each sum you have not published. Your manager is told to ask you about anything else you have not promised. You can take your yes back at any time.',
+ [OUTSIDE_ANSWER]:'Your yes sends this answer in your other desk and lets your manager answer customers there without asking you, until the end date shown with it. You are still asked about each answer that your manager says gives, promises, refuses or changes money, and about each sum you have not published. Nothing goes out if the customer wrote again or somebody else answered. You can take your yes back at any time.',
  [ARTICLE]:'If this exact draft publishes successfully, your yes lets your manager publish help articles from now on without asking you. You are still asked about each article that your manager says decides something about money, such as a price or a refund, and about each sum you have not published. Your policy still applies. You can take this permission back at any time.',
  [WORKFLOW_NOTICE]:'Your yes makes this change and lets the workflow mail the customer, and lets your manager’s changes trigger customer notices from now on without asking you. You can take it back at any time.',
 }
@@ -16,7 +18,7 @@ const ONCE:Readonly<Record<string,string>>={
  [START_ONCE]:'Your yes sends this text to the people listed here, once. Your manager asks you again for every other message it starts.',
 }
 /** A yes to ordinary replies ends by itself. Three months unless he picks another of these days. */
-const ENDS:Readonly<Record<string,{days:number;choices:readonly number[]}>>={[REPLY]:{days:90,choices:[30,90,365]}}
+const ENDS:Readonly<Record<string,{days:number;choices:readonly number[]}>>={[REPLY]:{days:90,choices:[30,90,365]},[OUTSIDE_ANSWER]:{days:90,choices:[30,90,365]}}
 export const standsOnce=(kind:string)=>Object.hasOwn(ONCE,kind)
 
 /** A reply or an article reaches a customer whenever the tool classes the call external. */

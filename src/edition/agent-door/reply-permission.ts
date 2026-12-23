@@ -9,6 +9,7 @@ import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
 import {allowArticles} from './article-hold'
 import {moneyRuleAt} from './money-rule'
+import {OUTSIDE_ANSWER} from './outside-desk-names'
 import {addsPerson,asksOwner,holdSentence,markToAsk,toolHold} from './ask-owner'
 import {happyPeople} from './people'
 import {FOLLOW} from '../../modules/move-in/follow-authority'
@@ -18,6 +19,8 @@ import {installationTrust} from './trust'
 const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}>>={
  [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers that decide nothing about money: they are sent without asking, until the end date the owner chooses or until he takes the yes back.',
   does_not_cover:markToAsk+' Conversations you start, help articles and workflow notices to customers each ask separately. A limit, a review or an ask in the company\'s policy still applies.'},
+ [OUTSIDE_ANSWER]:{covers:'This yes sends this answer in the other desk and also covers your later answers to customers there that decide nothing about money: they are sent without asking, until the end date the owner chooses or until he takes the yes back.',
+  does_not_cover:markToAsk+' Replies to tickets kept in HappyToHelp have a yes of their own.'},
  [ARTICLE]:{covers:'This yes publishes this exact draft and also covers later help articles, until the owner takes it back.',
   does_not_cover:'An article that you say decides something about money, such as a price or a refund, still asks each time, and so does a sum that no published article names, unless the company\'s policy has a rule for it. Replies to customers, conversations you start and workflow notices each ask separately.'},
  [WORKFLOW_NOTICE]:{covers:'This yes makes this change and also covers later customer notices your changes trigger, until the owner takes it back.',
@@ -54,7 +57,7 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  if(addsPerson(saved.tool,saved.args))return {covers:(why?holdSentence(saved.tool,why)+' ':'')+'This yes adds this one person and sends them this text once.',does_not_cover:'Every other person you ask for asks again.',tell_owner,after_approval:after}
  if(why&&saved.tool==='happytohelp.articles.publish')return {covers:holdSentence(saved.tool,why)+' This yes publishes this one article.',
   does_not_cover:'It allows no other article. An article that decides nothing about money and names no unpublished sum needs only the owner\'s lasting yes to articles, given once on the first of them.',how_to_allow_articles:allowArticles(await moneyRuleAt(env,origin)),tell_owner,after_approval:after}
- if(why&&saved.tool!==REPLY_TOOL)return {covers:holdSentence(saved.tool,why)+' This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner,after_approval:after}
+ if(asksOwner(saved.tool,saved.args)&&saved.tool!==REPLY_TOOL)return {covers:(why?holdSentence(saved.tool,why)+' ':'')+'This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner,after_approval:after}
  if(asksOwner(saved.tool,saved.args))return {covers:why?holdSentence(saved.tool,why)+' This yes sends this one reply.':'This yes sends this one reply, which you marked with ask_owner.',
   does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner,after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the sum, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
  const {rt}=runtime(env,origin),howTo=async(rules:string[])=>({how_to_allow_replies:allowReplies(rules,setupUrl(rt,await policyState(rt)))})

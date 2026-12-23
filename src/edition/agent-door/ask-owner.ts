@@ -1,6 +1,7 @@
 import type {AgentDoorOptions,ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {REPLY_TOOL,START_TOOL} from '../../platform/agent-message-tools'
+import {ANSWER_TOOL} from './outside-desk-names'
 import {invalidArgument} from './refusals'
 import type {MoneyRule} from './money-rule'
 
@@ -12,7 +13,7 @@ export const markToAsk='A yes to ordinary replies does not cover money. You judg
 
 /** Waits for the owner's own yes: marked by the manager with its reason, or held by HappyToHelp itself, which says why. */
 export const asksOwner=(tool:unknown,args:unknown)=>Object.hasOwn(nouns,String(tool))&&!!args&&typeof args==='object'&&Object.hasOwn(args,'ask_owner')
-const nouns:Readonly<Record<string,readonly [string,string]>>={[REPLY_TOOL]:['reply','sends'],[START_TOOL]:['message','sends'],'happytohelp.articles.publish':['article','publishes']}
+const nouns:Readonly<Record<string,readonly [string,string]>>={[REPLY_TOOL]:['reply','sends'],[START_TOOL]:['message','sends'],[ANSWER_TOOL]:['answer','sends'],'happytohelp.articles.publish':['article','publishes']}
 /** Why HappyToHelp holds it, or null for the manager's own mark. */
 export const toolHold=(args:Record<string,unknown>)=>args.ask_owner&&typeof args.ask_owner==='object'?(args.ask_owner as {why:string}).why:null
 export const holdSentence=(tool:string,why:string)=>`HappyToHelp holds this ${nouns[tool]![0]} for the owner because ${why}.`

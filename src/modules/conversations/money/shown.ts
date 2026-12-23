@@ -31,9 +31,10 @@ async function paid(env:Env,projectId:string,conversationId:string):Promise<Amou
  const {facts}=await customerFacts(env,projectId,ticket.contact_id,100)
  return facts.flatMap(fact=>fact.kind==='payment'&&fact.amount&&fact.currency?[{value:Number(fact.amount),currency:fact.currency}]:[])
 }
-export async function shownMoney(env:Env,projectId:string,conversationId:string|null,words:string):Promise<ShownMoney>{
+/** `said`: what was said on a ticket that is not kept here. */
+export async function shownMoney(env:Env,projectId:string,conversationId:string|null,words:string,said:TicketWords={customer:[],asks:false}):Promise<ShownMoney>{
  const named=amounts(plain(words))
- const [ticket,published,payments]=await Promise.all([conversationId?ticketWords(env,projectId,conversationId):{customer:[],asks:false} as TicketWords,
+ const [ticket,published,payments]=await Promise.all([conversationId?ticketWords(env,projectId,conversationId):said,
   publishedPrices(env,projectId,named),conversationId&&named.length?paid(env,projectId,conversationId):[]])
  // A customer who waits for an answer about money named the sum they want, so repeating it can be a yes. The reading still shows a
  // repeated sum, because it can be given in words no list knows.

@@ -1,0 +1,95 @@
+import type {Actor,Env} from '../../platform/env'
+import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-desk/contract'
+import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketRow,type WriteRow} from '../../modules/outside-desk/store'
+import {stillFits} from '../../modules/outside-desk/write'
+import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {targetId} from './input'
+import {accessFor} from './read'
+import {invalidArgument} from './refusals'
+
+export const deskTool=(verb:string)=>'happytohelp.outside_desk.'+verb
+export const LIST=deskTool('list'),READ=deskTool('read'),EARLIER=deskTool('earlier'),DRAFT=deskTool('draft')
+export const clauses=['CONVERSATION-001','ACCESS-001']
+export const object=(properties:Record<string,JsonSchema>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
+export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there.`}
+export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. If anybody wrote in public since, nothing is written.`}
+export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
+export const restsOnInput={type:'object',description:'What these words rest on. The owner sees it, the customer never does. Leave both lists empty when nothing earlier fits: that is said too.',
+ properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket.`},
+  rules:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of rules from ${LIST}.`}},required:['answers','rules'],additionalProperties:false}
+
+const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
+ desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
+ desk_busy:'The other desk asks to wait a moment. Try again in a minute.',desk_refused:'The other desk refused this for the account that is connected.',
+ desk_too_long:'This ticket has more than 300 messages, more than can be read from the other desk at once. A person has to answer it there.'}
+/** What the desk's own failure means for the agent. */
+export async function asking<T>(ask:()=>Promise<T>){
+ try{return await ask()}catch(error){
+  if(error instanceof DeskError)throw new ToolRefusal(error.code,undefined,{reason:failures[error.code],...(error.retryAfter?{retry_after:error.retryAfter}:{})})
+  throw error
+ }
+}
+/** An application connected by a workspace key has no owner's grant, so it never gets another desk's tickets. */
+export async function deskActor(env:Env,ctx:ToolContext):Promise<Actor>{
+ if(!ctx.consent||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
+ const {actor,access}=await accessFor(env,ctx,'conversations.reply')
+ // The other desk has no groups that HappyToHelp knows, so a teammate limited to some tickets here gets none there.
+ if(access.ticketScope)throw new ToolRefusal('not_found',undefined,{reason:'Whoever connected this agent may read only some tickets. The other desk is for people who may read all.'})
+ return actor
+}
+export interface Opened {actor:Actor;row:DeskRow;ticket:TicketRow;rules:RuleRow[]}
+/** One stage of one call reads the same ticket once. The door gives every later stage, and the run itself, a context of its
+ * own, so what was read before the decision is never what the write rests on. */
+export function oncePerStage<T>(read:(env:Env,ctx:ToolContext,id:string)=>Promise<T>){
+ const stages=new WeakMap<ToolContext,Map<string,Promise<T>>>()
+ return (env:Env,ctx:ToolContext,id:unknown)=>{
+  const key=String(id),stage=stages.get(ctx)??new Map<string,Promise<T>>();stages.set(ctx,stage)
+  if(!stage.has(key))stage.set(key,read(env,ctx,key))
+  return stage.get(key)!
+ }
+}
+export const openTicket=oncePerStage<Opened>(async(env,ctx,id)=>{
+ const actor=await deskActor(env,ctx),{desk:row,ticket,rules}=await deskAndTicket(env,actor.projectId,id)
+ if(!row)throw new ToolRefusal('no_desk_connected',undefined,{reason:'No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk.'})
+ if(!ticket)throw new ToolRefusal('not_found',undefined,{reason:`id: no ticket of the other desk is kept under this id. Take it from ${LIST}. A ticket nobody waits on is forgotten after a week`})
+ return {actor,row,ticket,rules}
+})
+/** The ticket as it stands in the desk now, or a refusal when it is gone or somebody wrote since `base`. */
+export async function threadNow(desk:OutsideDesk,ticket:TicketRow,base:string):Promise<DeskThread>{
+ const thread=await desk.read(ticket.number)
+ if(!thread)throw new ToolRefusal('not_found',undefined,{reason:`Ticket #${ticket.number} is no longer in the other desk.`})
+ if(!stillFits(thread,base))throw moved(thread.ticket.status==='finished')
+ return thread
+}
+export const moved=(finished=false)=>new ToolRefusal('revision_conflict',undefined,{reason:finished?'The ticket was finished in the other desk in the meantime. Nothing was written.':'Somebody wrote on this ticket in the other desk since you read it: the customer, or a teammate who answered. Nothing was written.',
+ next:`Read the ticket as it is now with ${READ}. If the customer still waits, write to what they said last, with a new idempotency_key.`})
+export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
+
+/** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
+export function written(row:Pick<WriteRow,'id'|'state'|'kind'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
+ const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
+ if(row.state==='changed')throw moved()
+ if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused})
+ if(row.state==='failed')throw new ToolRefusal('desk_unreachable',undefined,{reason:`${desk} did not take it, and it is not on the ticket. Send it again with a new idempotency_key.`})
+ const done=row.state==='done'
+ return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',
+  next:done?row.kind==='note'?'It is on the ticket as a private note. A person sends it, changes it or throws it away there. HappyToHelp sees which.':`${desk} has it as the public answer.`
+   :`${noun} was sent to ${desk}, but its answer was lost. Do not send it again. HappyToHelp asks ${desk} within minutes whether it is there, and the next call for this ticket asks first.`}
+}
+export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})
+
+interface RestsOn {answers:string[];rules:string[]}
+export interface Named {answers:string[];rules:Pick<RuleRow,'id'|'content'>[]}
+/** Only what the agent was really shown for this ticket can be named. */
+export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
+ const {answers,rules}=given as RestsOn,shown=JSON.parse(ticket.earlier_json) as string[],named=answers.map(number=>number.replace(/^#/,''))
+ if(named.some(number=>!shown.includes(number)))throw invalidArgument('rests_on.answers',`numbers of earlier answers that ${EARLIER} gave for this ticket. Ask it first, or leave the list empty`,[])
+ const found=kept.filter(rule=>rules.includes(rule.id)).map(({id,content})=>({id,content}))
+ if(found.length!==rules.length)throw invalidArgument('rests_on.rules',`ids of rules as ${LIST} gives them now, or an empty list`,[])
+ return {answers:named,rules:found}
+}
+/** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and his rules: a
+ * subject there is somebody else's text and could pass for a rule. */
+export const groundsLine=({answers,rules}:Named)=>answers.length||rules.length
+ ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}`),...rules.map(rule=>`your rule “${rule.content}”`)].join(', and on ')+'.'
+ :'Rests on no earlier answer and on no rule. Check it with care.'

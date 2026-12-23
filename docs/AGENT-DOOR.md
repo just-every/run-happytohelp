@@ -1757,7 +1757,9 @@ waits to be reconnected, or was disconnected and nothing has come in since, `arr
 is false and the explanation names it. The same holds once the mail provider has not let
 the mailbox be read for ten minutes; then `next_step` is to wait. When mail of the last 24 hours was
 held back because its sender check failed, which a forward can cause, it says that too:
-such mail arrives but makes no ticket. `replies` says whether an
+such mail arrives but makes no ticket. The warning ends once a new message became a
+ticket. `email.not_leaving` appears while the provider confirmed none of the newest
+messages: how many, since when, and what to check before more replies go out. `replies` says whether an
 ordinary reply needs a yes now, under the policy in force, what one yes covers and what
 the owner can change. `email.inbound_address` is the address they write to;
 `email.is_enabled` is the owner's switch; `email.receiving` says whether that address

@@ -43,7 +43,7 @@ const message=object({id:targetId,written_at:{type:'string',description:'The tru
  private:{type:'boolean',description:'true: a note the team wrote for itself. No customer has seen it.'},
  author:object({kind:{enum:['customer','staff','agent','ai','automatic','unknown'],description:'agent: written by an agent for the person named. automatic: a machine wrote it, such as an out-of-office mail.'},id:targetId,name:nullable('string'),email:nullable('string'),agent:{type:'string'}},['id','agent']),
  text:{type:['string','null'],description:'The words as written. Null when erased.'},erased:{type:'boolean'},
- brought_from:{type:['object','null'],description:'Set when an import brought this message here: the product and its own id there. If you go back to that product, it holds this message already.'},
+ brought_from:{type:['object','null'],description:'Set when an import brought this message here: the product and its own id there, null for a private note that came with its whole ticket. If you go back to that product, it holds this message already.'},
  files:{type:'array',items:file,description:'Read the bytes with happytohelp.conversations.export_file.'}},['erased'])
 const conversation=object({id:targetId,mark:{type:'string',description:'Write this into the copy’s external id. When the company moves here again, the copy is recognised by it and not imported twice.'},
  came_from:{type:['object','null'],description:'The product, ticket_id and status_there of the ticket this was imported from. Null when it began here.'},

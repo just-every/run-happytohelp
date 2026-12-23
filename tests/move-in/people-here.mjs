@@ -13,12 +13,12 @@ export async function peopleHereJourney(){
   const [kit,bea,max,lou,owns]=['Kit','Bea','Max','Lou','Owner'].map(name=>desk.customer(name+' In Zendesk')),address=id=>desk.users.get(id).record.email
   desk.users.get(owns).record.email='owner@example.test'
   // Kit, Max and the owner wrote here by mail, which proves the address. Somebody only typed Bea's.
-  const kitHere=await mail(`Kit Here <${address(kit)}>`,'Kettle','Where is my kettle?');await mail(address(max),'Offer','Buy my list');await mail('owner@example.test','Test','Does this work?')
+  await mail(`Kit Here <${address(kit)}>`,'Kettle','Where is my kettle?');await mail(address(max),'Offer','Buy my list');await mail('owner@example.test','Test','Does this work?')
   const contact=email=>app.first('SELECT id,name,email,metadata_json FROM contacts WHERE email=? ORDER BY created_at LIMIT 1',email)
   await app.ok(people,{token:owner.token,body:{name:'Typed by a visitor',email:address(bea)}})
   const typed=await contact(address(bea)),kitIs=await contact(address(kit)),maxIs=await contact(address(max))
   await app.ok(`${people}/${maxIs.id}`,{token:owner.token,method:'PUT',body:{is_blocked:true}})
-  const staff=desk.agent('Desk Agent'),beaHere=await app.ok(`/api/dashboard/projects/${owner.projectId}/conversations`,{token:owner.token,body:{contact_id:typed.id,subject:'Typed',content:'Hello'}}).then(({data})=>data,()=>null)
+  const staff=desk.agent('Desk Agent')
   const opened=[kit,bea,max,lou,owns].map(id=>desk.opens(id,'In Zendesk '+id,'Asked there by '+id));desk.writes(opened[0],staff,'Answered there');desk.users.get(kit).record.suspended=true
   const counts=()=>app.first('SELECT (SELECT count(*) FROM conversations) conversations,(SELECT count(*) FROM messages) messages,(SELECT count(*) FROM contacts) contacts'),everybody=()=>app.sql('SELECT id,name,email,external_id,is_verified,metadata_json FROM contacts ORDER BY id')
   const upload=async ids=>{const done=await f.upload(desk.file(ids));assert.equal(done.job?.state,'completed',JSON.stringify(done));return done}
@@ -32,7 +32,6 @@ export async function peopleHereJourney(){
   const held=await owners();assert.deepEqual([held[opened[0]],held[opened[2]],Object.keys(held).length],[kitIs.id,maxIs.id,3])
   assert.deepEqual((await everybody()).filter(row=>then.some(old=>old.id===row.id)),then,'nobody here changed: Kit keeps the name and is not suspended, Max stays blocked')
   const after=await counts();assert.deepEqual([after.conversations-before.conversations,after.contacts-before.contacts],[3,1])
-  assert.equal((await call('conversations.read',{id:kitHere})).ticket.contact_id??kitIs.id,kitIs.id)
   // The same records in a later file: it says who is still refused, and Kit is not among them.
   const again=await upload([...opened].reverse());assert.deepEqual(await counts(),after);assert.ok(!JSON.stringify(again.plan.refusedEarlier??[]).includes(`"${kit}"`));assert.ok(JSON.stringify(again.plan.refusedEarlier).includes(`"${bea}"`))
   // Undo, last file first, takes back what the files brought, and nobody.

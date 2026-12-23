@@ -36,6 +36,8 @@ export async function thereAndBackJourney(){
   // Before the first move: one ticket of Ann's that waits, one of Carl's that is closed, one nobody touches again.
   const [ann,carl,dora]=['Ann','Carl','Dora'].map(name=>desk.customer(name+' Synthetic')),address=id=>desk.users.get(id).record.email
   const annThere=desk.opens(ann,'Teapot','Is the teapot back?',{at:'2024-01-01T09:00:00Z',status:'pending'}),carlThere=desk.opens(carl,'Lid','Lid lost',{at:'2024-02-01T09:00:00Z',status:'closed'}),quiet=desk.opens(dora,'Old','Old question',{at:'2024-03-01T09:00:00Z',status:'solved'})
+  // A note of the team comes with its ticket. Zendesk has it, so it never goes back as a new one.
+  desk.writes(annThere,zendesk.admin,'Ann may have 10 off',{open:false})
   await upload([annThere,carlThere,quiet])
   const held=async number=>(await f.ticket(number)).id,annHere=await held(annThere)
 
@@ -55,7 +57,7 @@ export async function thereAndBackJourney(){
    [[false,'customer','Where is my kettle?',null,[]],[false,'agent','It left today',null,[]],[true,'agent','Refund agreed on the phone',null,['label.txt']]])
   assert.deepEqual([mine.mark,mine.came_from,mine.requester.email,mine.requester.address_proven,mine.facts[0].due],['happytohelp:'+asked,null,eve,true,'2099-01-01'])
   const anns=page.conversations.find(row=>row.id===annHere)
-  assert.deepEqual([anns.came_from.ticket_id,anns.messages.map(row=>row.brought_from?.product??null)],[String(annThere),['zendesk',null]])
+  assert.deepEqual([anns.came_from.ticket_id,anns.messages.map(row=>row.brought_from?.product??null).sort()],[String(annThere),[null,'zendesk','zendesk']])
   const few=[];let cursor;do{const next=await call('conversations.export',{limit:1,...(cursor?{cursor}:{})});few.push(...next.conversations.map(row=>row.id));cursor=next.next_cursor}while(cursor)
   assert.deepEqual(few,page.conversations.map(row=>row.id),'pages miss and repeat nothing')
   const scopes=f.context.surface;f.context.surface={...scopes,tools:scopes.tools.filter(tool=>tool.scope!=='happytohelp.notes.read')}
@@ -76,7 +78,7 @@ export async function thereAndBackJourney(){
    [[true,'Where is my kettle?'],[true,'It left today'],[false,'Refund agreed on the phone'],[false,`Copied from HappyToHelp on ${new Date().toISOString().slice(0,10)}: what no message says. [happytohelp:conversation]`],[false,'Files from HappyToHelp, sent with the private note [happytohelp:files]']])
   assert.match(eveThere.comments[3].body,/promise, due 2099-01-01: We pay the postage back/);assert.equal(eveThere.comments[4].attachments[0].file_name,'label.txt')
   assert.equal(eveThere.comments[0].created_at,mine.messages[0].written_at.replace(/\.\d+Z/,'Z'),'the true time')
-  const annNow=desk.tickets.get(annThere);assert.deepEqual([annNow.comments.length,annNow.comments[1].public,annNow.record.external_id],[2,false,null]);assert.match(annNow.comments[1].body,/\nIt is back on Monday$/)
+  const annNow=desk.tickets.get(annThere);assert.deepEqual([annNow.comments.length,annNow.comments[2].public,annNow.record.external_id],[3,false,null]);assert.match(annNow.comments[2].body,/\nIt is back on Monday$/)
   const settled=zendesk.writes.length,again=await script('return-to-zendesk','--send',first.to);assert.deepEqual([again.code,zendesk.writes.length],[0,settled],'a second run writes nothing')
   assert.deepEqual(zendesk.mails,[],'no customer had a mail')
   assert.deepEqual(await counts(),before,'nothing changed here')
@@ -94,13 +96,16 @@ export async function thereAndBackJourney(){
   const late=await back('late','--since',returned,'--customer-wrote'),carried=await script('return-to-zendesk','--send',late.to);assert.equal(carried.code,0,JSON.stringify(carried.data))
   assert.deepEqual([carried.data.new_tickets,carried.data.messages],[0,1]);assert.match(eveThere.comments.at(-1).body,/^Copied from HappyToHelp\. .*\(customer\) wrote on .*\nIt arrived broken$/);assert.equal(eveThere.record.status,'open')
   assert.deepEqual(zendesk.mails,[],'and the copy of a late answer mailed nobody')
-  desk.writes(eveThere.record.id,zendesk.admin,'A new one is on its way')
+  desk.writes(eveThere.record.id,zendesk.admin,'A new one is on its way');desk.writes(eveThere.record.id,eveThere.record.requester_id,'And the lid?')
 
   // Here again, with everything Zendesk holds.
   const second=await upload([...desk.tickets.keys()]),after=await counts()
   assert.deepEqual(second.plan.rejected,[])
-  assert.deepEqual(after,{...before,messages:before.messages+4,notes:before.notes+1},'three messages from Zendesk, the late answer and the note written here, nobody and nothing twice')
-  assert.deepEqual(await texts(asked),['Where is my kettle?','It left today','It arrived broken','Did it arrive?','A new one is on its way'])
+  assert.deepEqual(after,{...before,messages:before.messages+5,notes:before.notes+1},'four messages from Zendesk, the late answer and the note written here, nobody and nothing twice')
+  assert.deepEqual(await texts(asked),['Where is my kettle?','It left today','It arrived broken','Did it arrive?','A new one is on its way','And the lid?'])
+  // Who is still waiting, a customer whose conversation began here among them.
+  const waiting=await call('conversations.list',{moved_in:true});assert.equal(waiting.refused,undefined,JSON.stringify(waiting))
+  assert.deepEqual((({at,...rest})=>rest)(waiting.conversations.find(row=>row.id===asked).moved_in),{last_turn:'customer',source:'zendesk'})
   assert.deepEqual(await texts(annHere),['Is the teapot back?','It is back on Monday','Monday is fine'])
   await upload([...desk.tickets.keys()]);assert.deepEqual(await counts(),after)
  }finally{gate.close();await zendesk.close();await app.close();await rm(folder,{recursive:true,force:true})}

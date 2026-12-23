@@ -68,7 +68,8 @@ const linesSql=`SELECT m.conversation_id,m.id,0 private,m.created_at at,CASE WHE
   LEFT JOIN h2h_agent_operations op ON op.project_id=?1 AND op.target_type='conversation' AND op.target_id=n.conversation_id AND json_extract(op.result_json,'$.note_id')=n.id
  UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',n.name,NULL,NULL,NULL,NULL,NULL,0,0 FROM json_each(?2) w CROSS JOIN api_notes n ON n.conversation_id=w.value
  UNION ALL SELECT n.conversation_id,n.id,1,n.created_at,n.content,'operator',NULL,NULL,NULL,
-  (SELECT json_object('product',o.vendor,'id',o.source_id,'author',json(n.author_json)) FROM move_in_origins o WHERE o.project_id=n.project_id AND o.target_id=n.id LIMIT 1),NULL,NULL,0,0
+  json_object('product',coalesce((SELECT o.vendor FROM move_in_origins o WHERE o.project_id=n.project_id AND o.target_kind='reply' AND o.target_id=n.id),(SELECT d.vendor FROM move_in_conversations d WHERE d.conversation_id=n.conversation_id)),
+   'id',(SELECT o.source_id FROM move_in_origins o WHERE o.project_id=n.project_id AND o.target_kind='reply' AND o.target_id=n.id),'author',json(n.author_json)),NULL,NULL,0,0
   FROM json_each(?2) w CROSS JOIN move_in_notes n ON n.conversation_id=w.value AND n.project_id=?1
  ORDER BY 1,4,private,place,2`
 
@@ -101,8 +102,8 @@ export async function takenConversations(env:Env,projectId:string,ids:string[]){
    requester:requester?JSON.parse(requester) as object:null,assigned_to:assigned?JSON.parse(assigned) as object:null,also_in_it:JSON.parse(others) as object[],tags:JSON.parse(tags) as string[],
    created_at:iso(created_at),updated_at:iso(updated_at),solved_at:resolved_at===null?null:iso(resolved_at),status_changed_here_at:status_changed_at===null?null:iso(status_changed_at),
    messages:lines.results.filter(line=>line.conversation_id===id).map(line=>{
-    const source=line.source?JSON.parse(line.source) as {product:string;id:string;author?:object}:null
-    return {id:line.id,written_at:iso(line.at),private:line.private===1,author:authorOf(line,source),text:line.text,...(line.text===null?{erased:true}:{}),brought_from:source?{product:source.product,id:source.id}:null,files:filesOf(line)}
+    const source=line.source?JSON.parse(line.source) as {product:string|null;id:string|null;author?:object}:null
+    return {id:line.id,written_at:iso(line.at),private:line.private===1,author:authorOf(line,source),text:line.text,...(line.text===null?{erased:true}:{}),brought_from:source?.product?{product:source.product,id:source.id}:null,files:filesOf(line)}
    })}}]
  })
 }

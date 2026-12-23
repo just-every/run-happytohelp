@@ -78,8 +78,10 @@ async function main(){
   if(!rules)throw new Error(`Zendesk does not show its ${kind}, so nobody can say whether a copy would mail a customer.`)
   for(const rule of rules)if(mailsCustomer(rule))mailing.push({kind:kind.slice(0,-1),id:rule.id,title:rule.title,stops:kind==='triggers'&&!quietOnNotes(rule)?'everything':'new and solved tickets'})
  }
+ const inTheWay=new Set()
  const quiet=what=>{
-  const rules=mailing.filter(rule=>rule.stops==='everything'||what!=='note').map(rule=>`"${rule.title}"`)
+  const stopping=mailing.filter(rule=>rule.stops==='everything'||what!=='note'),rules=stopping.map(rule=>`"${rule.title}"`)
+  for(const rule of stopping)inTheWay.add(rule)
   if(send&&rules.length)throw Object.assign(new Error(`Not copied, because Zendesk could mail the customer about it. Switch off ${rules.join(', ')} there, run this again, and switch on again after it.`),{status:400})
  }
 
@@ -228,7 +230,7 @@ async function main(){
   }
  }
  if(send&&tickets.length)await appendFile(join(folder,'returned.ndjson'),tickets.map(row=>JSON.stringify(row)+'\n').join(''),{mode:0o600})
- console.log(JSON.stringify({sent:send,...(stopped?{stopped:true}:{}),conversations:conversations.length,...count,people_created:created.length,...(mailing.length?{switch_off_first:mailing}:{}),
+ console.log(JSON.stringify({sent:send,...(stopped?{stopped:true}:{}),conversations:conversations.length,...count,people_created:created.length,...(inTheWay.size?{switch_off_first:[...inTheWay]}:{}),
   ...(taken.left_out.length?{left_out:taken.left_out}:{}),...(taken.held_mail?{held_mail:taken.held_mail}:{}),failed,tickets},null,2))
  if(failed.length)process.exitCode=1
 }

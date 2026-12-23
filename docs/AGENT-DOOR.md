@@ -911,6 +911,16 @@ Both work with `needs_reply`, `q`, `limit` and `cursor`, cover every status, and
 need `happytohelp.people.read`; without it they return `insufficient_scope`.
 `q` still searches subjects only.
 
+To ask what changed since you last looked, list with
+`{"updated_since":"2026-12-01T09:00:00Z"}`. It gives every ticket, in any status, where
+something happened at or after that moment: a message from a customer or a teammate, a
+private note, a new status, priority or assignee. What an import brought in counts from
+when it came here, however old the message is, and may show for ten minutes longer. Give the moment with its zone. Note the
+time before each call and pass it, a minute earlier, in the next one: a ticket may then
+come twice, and none is missed. It works with the other filters and with `cursor`. Who
+still waits for an answer is `needs_reply`, not this: a question from before that moment
+may be unanswered.
+
 To assign a ticket, call `happytohelp.teammates.list` with the ticket's `id`, then
 pass the chosen teammate's `id` as `user_id` to `happytohelp.conversations.assign`.
 It returns only `id` and `name` of current members. With a ticket it lists those

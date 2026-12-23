@@ -57,6 +57,10 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
   // Its customer wrote after it was closed here.
   ticket(35,'open',[['sam','Answer 35'],['mira','One more thing']],{start:Math.ceil(Date.now()/1000)*1000-minute}),
   ticket(36,'open',[])]
+ // A weekend goes by, then its agent asks again what changed.
+ await app.db.prepare('UPDATE ik_door_approvals SET approved_at=?').bind(new Date(Date.now()-60*60*minute).toISOString()).run()
+ const looked=new Date().toISOString(),changed=async since=>(await call('conversations.list',{updated_since:since})).conversations.filter(row=>row.other_desk?.source===vendor).map(row=>row.other_desk.source_ticket_id).sort()
+ assert.deepEqual(await changed(looked),[])
  const second=await file(monday)
  assert.equal(second.refused,undefined)
  // One that is not whole, or holds words of nobody the file names, brings nothing of its news and says why.
@@ -71,6 +75,10 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
  assert.deepEqual(await words(34),['Question 34']);assert.equal((await here(34)).status,'open','nothing of a conversation comes in while one of its new messages cannot')
  const closed=await here(35);assert.equal(closed.status,'closed');assert.deepEqual(await words(35),['Question 35','Answer 35','One more thing'])
  assert.ok(await here(36))
+ // An agent that asks what changed since it last looked finds what came in since, however old the messages are.
+ assert.deepEqual(await changed(looked),['31','33','35','36']);assert.deepEqual(await changed(looked.replace('Z','+00:00')),['31','33','35','36']);assert.deepEqual(await changed(new Date(Date.now()+20*minute).toISOString()),[])
+ assert.equal((await call('conversations.note',{id:(await here(32)).id,content:'Synthetic note'})).refused,undefined);assert.ok((await changed(looked)).includes('32'),'a private note is a change')
+ assert.equal((await call('conversations.list',{updated_since:'2026-12-01 09:00:00'})).refused.code,'invalid_arguments')
  // Whoever wrote there since waits for an answer, in a ticket that is closed here for good too.
  const waiting=(await call('conversations.list',{needs_reply:true})).conversations.filter(row=>row.other_desk?.source===vendor).map(row=>row.other_desk.source_ticket_id)
  for(const id of ['31','35'])assert.ok(waiting.includes(id),`${id} waits: ${waiting}`);assert.ok(!waiting.includes('33'))

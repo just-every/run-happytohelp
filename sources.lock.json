@@ -18369,7 +18369,7 @@
       "executable": false
     },
     "tests/helpers/ai/suggestion-network.mjs": {
-      "sha256": "8fddcf35bfd41e57cced25f92638281574c17006b02455274bf0795dec912342",
+      "sha256": "ed75c114a69cff992b8c9d1a6ba0e73dcebec5b71bd03855864cfceb8186c07d",
       "executable": false
     },
     "tests/helpers/ai/ticket-scope.mjs": {

@@ -18,7 +18,7 @@ export default async request=>{
    const rows=JSON.parse(output.slice(output.indexOf('[')))
    return openaiToolCall('cite_knowledge',{sources:rows.slice(0,1).map(r=>({id:r.id,sourceVersion:r.sourceVersion}))},'trace-cite')
   }
-  return openaiStream('Refund advice: a human can review your request.')
+  return openaiStream('Refund requests require a human review within thirty days.')
  }
  if(JSON.stringify(body).includes('Isolated synthetic procedure simulation')){
   if(JSON.stringify(body).includes('synthetic-hh-provider-error'))return new Response(JSON.stringify({error:{message:'Synthetic provider unavailable',type:'server_error'}}),{status:503,headers:{'content-type':'application/json'}})

@@ -91,6 +91,43 @@ export async function quietStartJourney(){
   assert.deepEqual(await d.on(),{...all(false),ticket_solved:true,survey:false},'what a person chose stays')
  }finally{await g.app.close()}
 
+ // A workspace at work chooses to be asked first later. Nothing changes behind its owner's back. He is shown what still
+ // goes out by itself, turns it off in one step and keeps what he wants. His agent reads and does the same.
+ const busy=[],h=await sponsorBindingFixture({withTicket:false,fresh:true,document:autonomousPolicy(),outbound:edge(busy)})
+ try{
+  await h.connect();await h.adopt()
+  const d=await desk(h.app,h.owner.token,h.owner.projectId,busy),project_id=h.owner.projectId
+  const mode=ai_reply_mode=>d.call(d.manage+'/ai',{method:'PUT',body:{ai_reply_mode}}),answer=turn_off=>d.call(d.manage+'/automatic-messages',{method:'PUT',body:{turn_off}})
+  const asked=async()=>{const {asks_first,answered}=await d.read();return asks_first&&!answered}
+  assert.equal(await asked(),false)
+  await mode('draft')
+  assert.deepEqual([await asked(),await d.on()],[true,{...all(true),survey:false}],'he is asked, and nothing went off by itself')
+  await answer(['away_reply','request_received','chat_rating'])
+  assert.deepEqual([await asked(),await d.on()],[false,{...all(false),ticket_solved:true,survey:false}])
+  assert.deepEqual(await d.chat(),[]);assert.deepEqual(await d.mail(),{received:0,solved:1},'what he kept goes out')
+  await mode('auto');assert.equal(await asked(),false)
+  await d.turn('away_reply',true)
+
+  const quiet='happytohelp.ai_replies.draft',read='happytohelp.ai_replies.read',{call,done,inspect}=await door(h,[read,quiet,'happytohelp.notices.read'])
+  const still=async()=>(await done(read)).goes_out_by_itself.map(row=>row.message)
+  assert.deepEqual(await still(),['away_reply','ticket_solved','ai_replies'])
+  const args=async more=>({project_id,revision:(await done(read)).ai_replies.revision,idempotency_key:randomUUID(),...more})
+  const partly=await args({turn_off:['ticket_solved']}),drafted=await done(quiet,partly)
+  assert.deepEqual([drafted.mode,drafted.goes_out_by_itself.map(row=>row.message)],['draft',['away_reply']],'the agent is told what is left')
+  assert.match(drafted.goes_out_by_itself[0].turn_off,/away_message\.set/)
+  assert.deepEqual((await inspect()).goes_out_by_itself,drafted.goes_out_by_itself)
+  assert.equal(await asked(),true,'the owner still sees what his agent left on')
+  assert.equal((await call(quiet,await args({turn_off:['welcome']}))).data.result?.isError??true,true)
+  await done(quiet,await args({turn_off:['away_reply']}))
+  assert.deepEqual([await still(),await d.on()],[[],{...all(false),survey:false}])
+  assert.deepEqual(await d.chat(),[]);assert.deepEqual(await d.mail(),{received:0,solved:0})
+  // A rule of the company that comes later asks again, of a workspace that has something on.
+  await mode('auto');await d.turn('request_received',true)
+  await h.app.db.prepare('UPDATE projects SET created_at=0').run();await h.advanceRevision(askFirst())
+  assert.deepEqual([await asked(),(await d.on()).request_received],[true,true])
+  await answer([]);assert.deepEqual([await asked(),(await d.on()).request_received],[false,true],'kept on purpose')
+ }finally{await h.app.close()}
+
  // A local installation has no Business yet, so its installing agent gives the rule as a set-up answer.
  const origin='http://localhost:8787',app=await startApp({origin,bindings:{H2H_LOCAL:'true'}})
  try{

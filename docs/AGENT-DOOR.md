@@ -1994,6 +1994,14 @@ Notifications**; see [Messages that go out by themselves](SETUP-WORKFLOW.md#mess
 An agent can ask to turn the away message on with
 [`happytohelp.away_message.set`](#set-the-away-message).
 
+`goes_out_by_itself` in `happytohelp.notices.read` and `happytohelp.ai_replies.read`
+names **every** message that customers still get without a person or an agent sending
+it, and in `turn_off` what stops it: the away message, the received and solved emails,
+the rating request, the survey, workflow emails, AI answers and offers of help. A
+message you hold is not listed. An empty list means none goes. A rule to ask before
+customer messages holds what agents send. It does not hold these, so read the list
+whenever an owner says that every message waits for his yes.
+
 Use the same procedure separately for each family. Each write takes the
 top-level `project_id`, the indicated value as `revision` and its own fresh
 `idempotency_key`. A hold never grants the matching restore scope.
@@ -2075,6 +2083,13 @@ quiet AI at once and asks before AI may write again.
    the audit, and AI work the new mode refuses is cancelled.
 3. A mode that is set already is refused with `already_set`, and an old `revision`
    with `revision_conflict`. Read again in both cases.
+4. Draft and off stop AI only. Show the owner `goes_out_by_itself` and ask which of
+   those messages to keep. Name the others in `turn_off`, for example
+   `["away_reply","request_received","ticket_solved"]`, on the draft or off call. They
+   go off in the same step, for good, as their switches in Settings do. A hold ends
+   with its restore; this does not. The answer lists what is left. With `turn_off` the
+   call also works when the mode is set already. What you do not name stays on, and
+   the owner still sees it on his AI page.
 
 A message a customer wrote before the latest change is never answered by AI later,
 also not after a return to auto. Find those people with `needs_reply` and answer them.

@@ -18,6 +18,15 @@ export async function replyModeBrowserJourney({runtime,browser,shot}){
   assert.equal(await select.inputValue(),'draft')
   await page.getByText('Draft, because that was chosen here.',{exact:true}).waitFor()
   await page.reload();await select.waitFor();assert.equal(await select.inputValue(),'draft','the successful choice persists')
+  // Beside the choice stands what still goes to customers by itself, until the owner answers.
+  const still=page.getByTestId('still-by-themselves'),automatic=async()=>Object.fromEntries((await (await fetch(runtime.origin+path.replace(/ai$/,'automatic-messages'),{headers:{Authorization:`Bearer ${owner.token}`}})).json()).data.messages.map(message=>[message.id,message.on]))
+  await still.waitFor();assert.equal((await automatic()).away_reply,true,'nothing goes off before he answers')
+  for(const width of [390,1440]){await page.setViewportSize({width,height:1000});await page.screenshot({path:shot(`still-by-themselves-${width}.png`),fullPage:true})}
+  await still.getByLabel('Keep: “Request solved” email').check()
+  await still.getByRole('button',{name:'Turn off 3, keep 1'}).click()
+  await page.getByText(/^Turned off: Away message in chat, “Request received” email, Rating request in chat\./).waitFor()
+  assert.deepEqual(await automatic(),{away_reply:false,request_received:false,ticket_solved:true,chat_rating:false,survey:false})
+  await page.reload();await select.waitFor();await page.getByText('Draft, because that was chosen here.',{exact:true}).waitFor();assert.equal(await still.count(),0,'answered once')
   await context.addCookies([{name:'h2h_session',value:other.token,url:runtime.origin}])
   const refused=page.waitForResponse(response=>new URL(response.url()).pathname===path&&response.request().method()==='PUT')
   await select.selectOption('off');assert.equal((await refused).status(),403)

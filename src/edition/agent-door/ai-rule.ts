@@ -19,6 +19,15 @@ export function customerRule(document:PolicyDocument|null):BusinessRule|null{
  return said.includes('blocked')?'blocked':said.includes('approval')?'approval':null
 }
 
+/** The company's rule on messages to customers as it stands for this workspace: the one its Business signed, or without a
+ * Business the one its owner set under Agents. */
+export async function companyRule(env:Env,projectId:string):Promise<BusinessRule|null>{
+ const row=await env.DB.prepare(`SELECT s.local_document,json_extract(p.settings_json,'$.ai_reply_rule.rule') rule FROM h2h_business_project b
+  LEFT JOIN agent_door_state s ON s.id=1 LEFT JOIN project_settings p ON p.project_id=b.project_id WHERE b.singleton=1 AND b.project_id=?`).bind(projectId).first<{local_document:string|null;rule:BusinessRule|null}>()
+ if(!row)return null
+ return env.RER_OWNER_CLAIM_ISSUER?row.rule:row.local_document?customerRule(JSON.parse(row.local_document)):null
+}
+
 interface Standing{envelope:string;project_id:string;settings_json:string|null}
 /** The Business's rule reaches the assistant through the one mode every automatic path already reads. A rule that begins
  * turns auto into draft; the end of the rule gives auto back, unless somebody chose a mode here meanwhile. In between

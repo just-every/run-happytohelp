@@ -5,6 +5,7 @@ import {replyMode,type AiReplyMode} from '../ai-support/reply-mode'
 import type {Env} from '../../platform/env'
 import {workflowNow} from '../workflows/clock'
 import {saveSettings,type SettingsGuard} from './settings-save'
+import {turnedOff,type AutomaticMessage} from './automatic-messages/state'
 
 /** A mode change also records when it happened (`ai_reply_mode_since`, the message clock), so automatic
  * replies answer only visitor turns written after the latest switch: a turn from a draft or off period is
@@ -36,10 +37,12 @@ export function replyModeChange(db:D1Database,input:{projectId:string;actorId:st
 
 /** The one way Settings → AI is saved, by a person or by an agent for one. An agent's save commits only under the
  * authority it was admitted with, and leaves its native receipt in the same transaction. `speaksForBusiness`: this is
- * the Business owner's own word, or somebody he lets decide said yes to it. */
-export function saveAiSettings(env:Env,input:{projectId:string;actorId:string;source:AuditSource;speaksForBusiness:boolean},patch:Record<string,unknown>,
+ * the Business owner's own word, or somebody he lets decide said yes to it. `turnOff`: automatic messages to customers
+ * that whoever chooses the mode turns off in the same step. */
+export function saveAiSettings(env:Env,input:{projectId:string;actorId:string;source:AuditSource;speaksForBusiness:boolean;turnOff?:readonly AutomaticMessage[]},patch:Record<string,unknown>,
  agent?:SettingsGuard&{receipt(value:any,guard:SettingsGuard):D1PreparedStatement}){
- return saveSettings(env,input.projectId,old=>withReplyModeSince(old,chosenHere(old,patch,input.speaksForBusiness),workflowNow(env)),(old,value,guard)=>[
-  ...(agent?[agent.receipt(value,guard)]:[]),...replyModeChange(env.DB,input,replyMode(old),replyMode(value),guard),
+ const off=turnedOff(env,input,input.turnOff??[])
+ return saveSettings(env,input.projectId,old=>({...withReplyModeSince(old,chosenHere(old,patch,input.speaksForBusiness),workflowNow(env)),...off.patch}),(old,value,guard)=>[
+  ...(agent?[agent.receipt(value,guard)]:[]),...replyModeChange(env.DB,input,replyMode(old),replyMode(value),guard),...off.statements(guard),
  ],agent)
 }

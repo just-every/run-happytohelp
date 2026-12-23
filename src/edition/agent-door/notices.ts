@@ -6,6 +6,7 @@ import {inspectNotices,noticeLimits} from '../../modules/integrations/triggers/i
 import {changeNoticeControl,type NoticeFamily} from '../../modules/integrations/triggers/control'
 import {actorFor} from './read'
 import {aiRepliesSchema,readAiReplies} from './ai-replies'
+import {stillSent,stillSentSchema} from './still-sent'
 import {targetId} from './input'
 
 export const noticeClauses=['NOTIFY-001','ACCESS-001']
@@ -14,7 +15,7 @@ export const noticeReport={
  type:'object',additionalProperties:false,
  required:['project_id','revision','held','through','owned','can_restore','mail','events','activity','workflow','survey','limits','ai_replies'],
  properties:{
-  ai_replies:aiRepliesSchema,project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
+  goes_out_by_itself:stillSentSchema,ai_replies:aiRepliesSchema,project_id:targetId,revision:targetId,held:flag,through:{type:['integer','null'],description:'Inclusive event cutoff in Unix milliseconds.'},
   owned:flag,can_restore:{...flag,description:'This caller holds the matching restore scope and hold. Policy must still allow execution.'},
   workflow:{type:'object'},survey:{type:'object'},mail:{type:'object'},activity:{type:'object'},limits:{type:'array',items:{type:'string'}},
   events:{type:'array',items:{type:'object',additionalProperties:false,required:['event','stored','effective','claims','summary'],
@@ -37,7 +38,8 @@ export async function readNotices(env:Env,ctx:ToolContext){
   const state=family==='automatic'?notices:notices[family]
   state.can_restore=state.owned&&ctx.scopes.includes(toolName(family,'restore'))
  }
- return {notices:{...notices,ai_replies:await readAiReplies(env,actor.projectId)}}
+ const [ai_replies,goes_out_by_itself]=await Promise.all([readAiReplies(env,actor.projectId),stillSent(env,actor.projectId)])
+ return {notices:{...notices,ai_replies,goes_out_by_itself}}
 }
 
 const toolName=(family:NoticeFamily,action:string)=>'happytohelp.notices.'+(family==='automatic'?'':family+'.')+action

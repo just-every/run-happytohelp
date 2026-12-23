@@ -10,6 +10,8 @@ import {actorFor} from './read'
 import {targetId} from './input'
 import {withSupportReadEffects} from './read-effects'
 import {committedReceipt,writeAuthority} from './write-guard'
+import type {AutomaticMessage} from '../../modules/management/automatic-messages/state'
+import {stillSent,stillSentSchema,turnOffInput} from './still-sent'
 
 const clauses=['AI-001','ACCESS-001'],readName='happytohelp.ai_replies.read'
 const means:Record<AiReplyMode,string>={
@@ -49,12 +51,13 @@ function readTool(env:Env):ToolDefinition{
  const prepared=new WeakMap<Record<string,unknown>,{person:string;record:unknown}>()
  const read=async(ctx:ToolContext)=>{
   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
-  return {ai_replies:await readAiReplies(env,(await actorFor(env,ctx)).projectId)}
+  const {projectId}=await actorFor(env,ctx),[ai_replies,goes_out_by_itself]=await Promise.all([readAiReplies(env,projectId),stillSent(env,projectId)])
+  return {ai_replies,goes_out_by_itself}
  }
  return withSupportReadEffects(env,{name:readName,scope:readName,title:'Read whether AI answers customers by itself',
-  description:'Says the mode in force (auto, draft or off), since when, why, and what it means for customers. Read it before customer mail is pointed at HappyToHelp: a new workspace starts in auto, and the notice holds do not stop AI.',
+  description:'Says the mode in force (auto, draft or off), since when, why, and what it means for customers, and names every message that still goes to customers by itself. Read it before customer mail is pointed at HappyToHelp: a new workspace starts in auto, and the notice holds do not stop AI.',
   readOnly:true,classes:['standard'],clauses,inputSchema:{type:'object',properties:{},required:[],additionalProperties:false},
-  outputSchema:{type:'object',properties:{ai_replies:aiRepliesSchema},required:['ai_replies'],additionalProperties:false},
+  outputSchema:{type:'object',properties:{ai_replies:aiRepliesSchema,goes_out_by_itself:stillSentSchema},required:['ai_replies','goes_out_by_itself'],additionalProperties:false},
   async classify(args,ctx){prepared.set(args,{person:ctx.person.id,record:await read(ctx)});return [{class:'standard',facts:{measure:1}}]},
   async run(args,ctx){
    const saved=prepared.get(args),current=await read(ctx)
@@ -69,22 +72,23 @@ const titles:Record<AiReplyMode,string>={auto:'Let AI answer customers by itself
 function modeTool(env:Env,mode:AiReplyMode):ToolDefinition{
  const name='happytohelp.ai_replies.'+mode,louder=mode==='auto'
  const effects=[means[mode],mode==='auto'?'Only messages written after this change are answered.':'AI work that this mode refuses stops now. Messages AI already sent stay sent.',waits]
+ const chosen=(args:Record<string,unknown>)=>(args.turn_off??[]) as AutomaticMessage[]
  const current=async(args:Record<string,unknown>,ctx:ToolContext)=>{
   const actor=await manager(env,ctx,args.project_id),now=await readAiReplies(env,actor.projectId)
   if(now.revision!==args.revision)throw new ToolRefusal('revision_conflict',undefined,{reason:`AI replies changed since you read them. Read ${readName} again.`})
-  if(now.mode===mode)throw new ToolRefusal('already_set',undefined,{reason:`AI replies are ${mode} already. Nothing was changed.`})
+  if(now.mode===mode&&!chosen(args).length)throw new ToolRefusal('already_set',undefined,{reason:`AI replies are ${mode} already. Nothing was changed.`})
   return actor
  }
  const answer=async(projectId:string,receipt:{since:string},operation:string)=>{
-  const now=await readAiReplies(env,projectId),since=Number(receipt.since)
-  return {project_id:projectId,mode,since,revision:`${mode}:${since}`,assistant_ready:now.assistant_ready,meaning:effects,operation}
+  const [now,goes_out_by_itself]=await Promise.all([readAiReplies(env,projectId),stillSent(env,projectId)]),since=receipt.since?Number(receipt.since):null
+  return {project_id:projectId,mode,since,revision:`${mode}:${since??0}`,assistant_ready:now.assistant_ready,meaning:effects,goes_out_by_itself,operation}
  }
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:{sql:string;values:(string|number|null)[]})=>{
   const actor=await current(args,ctx),authority=await writeAuthority(env,actor,ctx,name,'settings.manage',fence),{sql,params,operationId}=authority[nativeAgentAuthority]
   let saved:any
   try{
-   saved=await saveAiSettings(env,{projectId:actor.projectId,actorId:actor.id,source:'rer',speaksForBusiness:ctx.approvers.length>0},{ai_reply_mode:mode},{sql:`EXISTS(${sql})`,params,
-    receipt:(value,guard)=>agentOperation(env,authority,'settings',actor.projectId,guard,{since:String(value.ai_reply_mode_since),mode})})
+   saved=await saveAiSettings(env,{projectId:actor.projectId,actorId:actor.id,source:'rer',speaksForBusiness:ctx.approvers.length>0,turnOff:chosen(args)},{ai_reply_mode:mode},{sql:`EXISTS(${sql})`,params,
+    receipt:(value,guard)=>agentOperation(env,authority,'settings',actor.projectId,guard,{since:String(value.ai_reply_mode_since??''),mode})})
   }catch(error){
    if(error instanceof HTTPException&&error.status===403)throw new ToolRefusal('permission_denied',undefined,{reason:error.message+'.'})
    if(error instanceof HTTPException)throw new ToolRefusal('revision_conflict',undefined,{reason:`The workspace settings or your access changed meanwhile. Read ${readName} again.`})
@@ -92,15 +96,15 @@ function modeTool(env:Env,mode:AiReplyMode):ToolDefinition{
   }
   const uri=`happytohelp://projects/${actor.projectId}/operations/${operationId}`
   ctx.emit('settings.changed',uri,{operation:operationId,id:actor.projectId})
-  return {result:await answer(actor.projectId,{since:String(saved.ai_reply_mode_since)},operationId),resources:[{uri,name:'Native operation'}]}
+  return {result:await answer(actor.projectId,{since:String(saved.ai_reply_mode_since??'')},operationId),resources:[{uri,name:'Native operation'}]}
  }
  return {name,scope:name,title:titles[mode],
-  description:`${effects.join(' ')} Use project_id and revision from ${readName}. The same change as Settings → AI, by the owner or an admin.`,
+  description:`${effects.join(' ')} Use project_id and revision from ${readName}. The same change as Settings → AI, by the owner or an admin.${louder?'':' It stops AI only. The away message, the received and solved emails, the rating request and the survey go on unless turn_off names them; goes_out_by_itself says what is left.'}`,
   readOnly:false,classes:[louder?'external':'standard'],clauses,
-  inputSchema:{type:'object',properties:{project_id:targetId,revision:targetId},required:['project_id','revision'],additionalProperties:false},
-  outputSchema:{...aiRepliesSchema,properties:{...aiRepliesSchema.properties,mode:{const:mode},operation:targetId},required:[...aiRepliesSchema.required,'operation']},
+  inputSchema:{type:'object',properties:{project_id:targetId,revision:targetId,...(louder?{}:{turn_off:turnOffInput})},required:['project_id','revision'],additionalProperties:false},
+  outputSchema:{...aiRepliesSchema,properties:{...aiRepliesSchema.properties,mode:{const:mode},goes_out_by_itself:stillSentSchema,operation:targetId},required:[...aiRepliesSchema.required,'operation']},
   async classify(args,ctx){await manager(env,ctx,args.project_id);return [louder?{class:'external',facts:{measure:1,counterparty:'public'}}:{class:'standard',facts:{measure:1}}]},
-  async summary(args,ctx){const actor=await current(args,ctx);return {target:{id:actor.projectId,name:'AI replies to customers'},items:[titles[mode],...effects]}},
+  async summary(args,ctx){const actor=await current(args,ctx);return {target:{id:actor.projectId,name:'AI replies to customers'},items:[titles[mode],...effects,...(chosen(args).length?['Turn off for good: '+chosen(args).join(', ')]:[])]}},
   run:execute,
   async committedResult(args,ctx){
    const actor=await manager(env,ctx,args.project_id),done=await committedReceipt<{since:string}>(env,actor,ctx,name)
@@ -108,7 +112,7 @@ function modeTool(env:Env,mode:AiReplyMode):ToolDefinition{
   },
   effectPolicy:{surfaces:[name],async prepare(args,ctx){
    await manager(env,ctx,args.project_id)
-   return {surfaceId:name,surface:'business-tool',operation:'ordinary',complete:true,effects:[louder?{kind:'delivery',customerRecipients:1,write:name}:{kind:'internal',write:name}],evidence:{project:args.project_id,revision:args.revision,mode}}
+   return {surfaceId:name,surface:'business-tool',operation:'ordinary',complete:true,effects:[louder?{kind:'delivery',customerRecipients:1,write:name}:{kind:'internal',write:name}],evidence:{project:args.project_id,revision:args.revision,mode,...(chosen(args).length?{turn_off:chosen(args)}:{})}}
   },execute},
  }
 }

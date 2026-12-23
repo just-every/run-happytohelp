@@ -72,6 +72,14 @@ This decides only how a workspace starts, within its first 30 days: a message
 somebody already turned on or off stays that way, and an earlier installation
 keeps its settings.
 
+When you choose to be asked first later, nothing goes off by itself. That is so when
+you set **AI replies** to **Draft for my team**, and when your company's rule comes to a
+workspace already at work. The AI page and **Notifications** then show which messages
+still go to customers by themselves. **Turn all off** ends them in one step; tick the
+ones to keep first. The question stays until you answer it, and comes back only when
+such a choice is made again. Emails that a workflow you published sends are named
+there too. You change those in the workflow.
+
 ## After setup
 
 The first check after a new install is one test conversation: signed out, open `/contact` on

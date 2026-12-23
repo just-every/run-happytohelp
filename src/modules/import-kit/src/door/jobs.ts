@@ -10,6 +10,7 @@ import { assertion, authorized, fenced, lineage, loadSnapshot, planRow, snapshot
 import { text } from './uploads.ts';
 import { approvalCaption, failedPlan, recordApplyFailure, requireNewPlan } from './failures.ts';
 import { sizeLimitError } from './limits.ts';
+import { undoRefusal } from './undo-refusals.ts';
 import { D1RequestLimitError } from '../d1/budget.ts';
 
 /** Whether this kit job holds the plan the owner reviewed. A person's erasure
@@ -159,16 +160,7 @@ export async function undo(request: DoorRequest, input: Record<string,unknown>) 
     return {planId:id,state:'cancelled'};
   }
   const context = await jobContext(request,{...row,job_id:row.job_id}), job = await readD1ImportJob(row.job_id,context);
-  const result = await (['completed','undoing','undone'].includes(job.state)?undoD1Import(job.id,context):rollbackD1Import(job.id,context)).catch(error=>{throw undoRefusal(error) ?? error;});
+  const result = await (['completed','undoing','undone'].includes(job.state)?undoD1Import(job.id,context):rollbackD1Import(job.id,context)).catch(async error=>{throw await undoRefusal(request,job.id,error) ?? error;});
   await lineage(request);
   return {planId:id,job:result};
-}
-/** The kit's undo refusals an owner can act on, by name, never a bare conflict. */
-const undoRefusals: Record<string,[string,string]> = {
-  IMPORT_SUPERSEDED: ['import_superseded','A newer import of this source still holds records this import wrote. Undo the newer import first.'],
-  NATIVE_EDIT_CONFLICT: ['native_edit_conflict','Records this import wrote were changed in the seed since, and its undo is strict, so nothing more was undone.'],
-};
-function undoRefusal(error: unknown): DoorError | undefined {
-  const known = error instanceof Error && !(error instanceof DoorError) && Object.hasOwn(undoRefusals,error.message) ? undoRefusals[error.message] : undefined;
-  return known && new DoorError(known[0],409,{reason:known[1]});
 }

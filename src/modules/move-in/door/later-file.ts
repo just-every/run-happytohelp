@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {planD1Import} from '../../import-kit/src/d1/jobs'
 import {kitContext} from '../../import-kit/src/door/authority'
 import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
-import {recordKey} from '../../import-kit/src/door/inventory'
+import {recordKey,withdrawn,withdrawnPlans} from '../../import-kit/src/door/inventory'
 import {preview,refuseErased} from '../../import-kit/src/door/planning'
 import {readRawSource} from '../../import-kit/src/door/raw'
 import {sourceRefusal} from '../../import-kit/src/door/refusals'
@@ -12,12 +12,12 @@ import {bundleBytes,uploadRow} from '../../import-kit/src/door/uploads'
 import {canonicalJson,sha256} from '../../import-kit/src/provenance/identity'
 import type {ImportPlan,MappingResult} from '../../import-kit/src/types'
 
-/** Every record the earlier files brought in must still be held by the file that did. One undone out of turn
- * leaves records listed here that are gone, and a plan on top of those would call them unchanged. Counted per
- * file, so the question costs the same small read whatever those files hold. */
-async function earlierFilesStand({options,access}:DoorRequest,previous:DoorSnapshot){
+/** Every record the earlier files brought in must still be held by the file that did, or a plan on top of it would
+ * call a record unchanged that is gone. Counted per file, so the question costs the same small read whatever those
+ * files hold. */
+async function earlierFilesStand({options,access}:DoorRequest,previous:DoorRecord[]){
  const wanted=new Map<string,number>()
- for(const {ownerPlanId} of previous.records.flatMap(record=>record.targets))wanted.set(ownerPlanId,(wanted.get(ownerPlanId)??0)+1)
+ for(const {ownerPlanId} of previous.flatMap(record=>record.targets))wanted.set(ownerPlanId,(wanted.get(ownerPlanId)??0)+1)
  const files=new Map((await options.database.prepare('SELECT id,job_id FROM ik_door_plans WHERE id IN (SELECT value FROM json_each(?)) AND installation_id=? AND namespace=? AND complete=1').bind(JSON.stringify([...wanted.keys()]),access.installationId,access.namespace).all<{id:string;job_id:string|null}>()).results.map(row=>[row.id,row.job_id]))
  const held=new Map((await options.database.prepare('SELECT job_id,COUNT(*) records FROM ik_provenance WHERE reversed=0 AND destination=? GROUP BY job_id').bind(options.destination).all<{job_id:string;records:number}>()).results.map(row=>[row.job_id,row.records]))
  for(const [id,records] of wanted){
@@ -40,11 +40,13 @@ export async function planLaterFile(request:DoorRequest,uploadId:string){
   if(pending_id)throw new DoorError('namespace_has_pending_import',409)
   if(!head_id)throw new DoorError('catchup_requires_baseline',409)
   const previous=await loadSnapshot(request,await planRow(request,head_id))
-  await earlierFilesStand(request,previous)
+  // What an undone earlier file brought in left with it, so this file may bring it in again.
+  const undone=await withdrawnPlans(request,previous.records),earlier=previous.records.filter(record=>!withdrawn(record,undone))
+  await earlierFilesStand(request,earlier)
   const id=randomUUID(),kitNamespace='door:'+sha256(canonicalJson([access.namespace,upload.bundle_sha256,id]))
   const source=await readRawSource(options,upload,await bundleBytes(request,upload),kitNamespace,{...options.limits,
    maxBytes:Math.min(options.limits?.maxBytes??access.maxBytes,access.maxBytes),maxRecords:Math.min(options.limits?.maxRecords??access.maxRecords,access.maxRecords)})
-  const prior=new Map(previous.records.map(record=>[recordKey(record),record])),unchanged=new Set<string>()
+  const prior=new Map(earlier.map(record=>[recordKey(record),record])),unchanged=new Set<string>()
   const differences:DoorSnapshot['differences']={additions:[],replacements:[],unchanged:[],gone:[],conflicts:[]}
   const mapping={version,map(record:typeof source.records[number]):MappingResult{
    const key=recordKey(record),old=prior.get(key)

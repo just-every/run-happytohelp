@@ -7,7 +7,7 @@ import { erasedSourcePredicates } from '../d1/erasure-claims.ts';
 import type { ImportPlan, MappingResult, SourceBundle } from '../types.ts';
 import type { DoorPlanRow, DoorRecord, DoorRequest, DoorSnapshot } from './types.ts';
 import { kitContext } from './authority.ts';
-import { importedTargets, recordKey } from './inventory.ts';
+import { importedTargets, recordKey, withdrawn, withdrawnPlans } from './inventory.ts';
 import { DoorError } from './protocol.ts';
 import { assertion, lineage, loadSnapshot, planRow, saveSnapshot, sql, statement, transact } from './store.ts';
 import { bundleBytes, text, uploadRow, type UploadRow } from './uploads.ts';
@@ -83,13 +83,19 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
   const previous = head ? await loadSnapshot(request,head) : null;
   if (previous && input.catchup !== true) throw new DoorError('catchup_required',409);
   if (!previous && (input.catchup === true || request.access.catchup === 'bounded')) throw new DoorError('catchup_requires_baseline',409);
-  // A catch-up reads the destination's whole native set, which a large destination
-  // refuses (413); an upload holding an erased record is refused and goes first.
+  // An upload holding an erased record is refused before anything is compared.
   if (previous) await screen(request,upload);
   const planId = randomUUID(), options = request.options, {kitNamespace,source,retainedFrom} = await readUpload(request,upload,planId);
-  const prior = new Map((previous?.records ?? []).map(r=>[recordKey(r),r]));
+  // What an undone earlier file brought in left the seed with it: the same
+  // record in this file is an addition, and one it leaves out is not carried on.
+  const undone = await withdrawnPlans(request,previous?.records ?? []);
+  const prior = new Map((previous?.records ?? []).filter(record=>!withdrawn(record,undone)).map(r=>[recordKey(r),r]));
+  const sameSource = (old: DoorRecord, record: {payloadHash:string}): boolean =>
+    (old.targets.length>0 || !!old.explanation) && old.sourceHash === record.payloadHash && previous?.plan.mappingVersion === options.mapping.version;
+  // Only the earlier records this file changes are read back and compared.
   const revisions = new Map<string,{revision:string;matches:boolean}>();
-  const priorTargets = [...prior.values()].flatMap(record=>record.targets), found = await importedTargets(request,priorTargets);
+  const priorTargets = source.records.flatMap(record=>{ const old=prior.get(recordKey(record)); return !old || sameSource(old,record) ? [] : old.targets; });
+  const found = await importedTargets(request,priorTargets);
   priorTargets.forEach((target,i)=>revisions.set(canonicalJson([target.kind,target.id]),{revision:found[i].provenance.appliedRevision,matches:found[i].matches}));
   const snapshot: DoorSnapshot = {id:planId,namespace:request.access.namespace,bundleSha256:upload.bundle_sha256,kitNamespace,
     previous:previous?.id ?? null,records:[],sourceCount:0,plan:{} as ImportPlan,
@@ -98,7 +104,7 @@ async function planUpload(request: DoorRequest, input: Record<string, unknown>, 
   const mapping = {version:options.mapping.version,map(record:typeof source.records[number]):MappingResult {
     const key = recordKey(record), old = prior.get(key);
     let result: MappingResult;
-    if (old && (old.targets.length || old.explanation) && old.sourceHash === record.payloadHash && previous?.plan.mappingVersion === options.mapping.version) {
+    if (old && sameSource(old,record)) {
       result = {effects:[],unmapped:[{reason:'Unchanged source; previous imported targets retained.'}]};
       snapshot.differences.unchanged.push(key);
     } else {

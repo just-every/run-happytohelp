@@ -141,12 +141,16 @@ export const erasures = async (database: D1Database, destination: string): Promi
 export const erasedSince = async (request: DoorRequest): Promise<boolean> => await erasures(request.options.database, request.options.destination) !== request.epoch;
 /** What every batch of a door request asserts, whoever admitted it: the
  * destination's erasure count at admission (an erasure committed meanwhile
- * wins), and that the logical namespace belongs to this destination alone. */
+ * wins), and that the logical namespace belongs to this destination alone.
+ * The first upload binds the namespace under this same fence and the binding
+ * never leaves, so once it exists it answers alone, at one row however many
+ * files the namespace holds. Only a namespace no upload has bound yet (a door
+ * from before the binding) still reads its plans' kit jobs. */
 export function doorFence(key: string, namespace: string, destination: string, epoch: number): D1Sql {
+  const elsewhere = (job: string) => `NOT EXISTS(SELECT 1 FROM ik_door_plans p JOIN ik_jobs j ON ${job}
+      WHERE p.installation_id=? AND p.namespace=? AND j.destination<>?)`;
   return sql(`(SELECT count(*) FROM ik_d1_erasure_journal WHERE destination=?)=?
-    AND NOT EXISTS(SELECT 1 FROM ik_door_scopes WHERE installation_id=? AND namespace=? AND destination<>?)
-    AND NOT EXISTS(SELECT 1 FROM ik_door_plans p JOIN ik_jobs j
-      ON j.id=p.job_id OR (p.job_id IS NULL AND j.operation_key='door:'||p.id)
-      WHERE p.installation_id=? AND p.namespace=? AND j.destination<>?)`,
-    destination, epoch, key, namespace, destination, key, namespace, destination);
+    AND coalesce((SELECT destination=? FROM ik_door_scopes WHERE installation_id=? AND namespace=?),
+      ${elsewhere('j.id=p.job_id')} AND ${elsewhere("p.job_id IS NULL AND j.operation_key='door:'||p.id")})`,
+    destination, epoch, destination, key, namespace, key, namespace, destination, key, namespace, destination);
 }

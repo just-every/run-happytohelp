@@ -65,7 +65,12 @@ export async function protectPlan(request:DoorRequest,action:'apply'|'undo',id:s
   // changed record is late in the dependency order. Records that earlier files
   // brought in stay, so an edit to one of those does not hold this undo.
   const snapshot=await loadSnapshot(request,row)
-  if((await compareImported(request,snapshot.records.flatMap(record=>record.targets).filter(target=>target.ownerPlanId===id))).some(target=>!target.matches))throw new DoorError('native_edit_conflict',409)
+  // A record that a newer file wrote again is not this file's any more. The undo itself then names the newer file.
+  const own=await compareImported(request,snapshot.records.flatMap(record=>record.targets).filter(target=>target.ownerPlanId===id)).catch(error=>{
+   if(error instanceof DoorError&&error.code==='import_attribution_missing')return []
+   throw error
+  })
+  if(own.some(target=>!target.matches))throw new DoorError('native_edit_conflict',409)
  }
  return [undoReferencesClear({project_id:destination} as Run,row.job_id)]
 }

@@ -17,7 +17,7 @@ import {importDoorSource,type DoorVendor} from './source'
 import {compareImported,protectPlan} from './publication'
 import {contactKeysClear,fillContactKeys} from '../contact-keys'
 import type {NativeValue} from '../readers/normalise'
-import {recordKey} from '../../import-kit/src/door/inventory'
+import {recordKey,withdrawn,withdrawnPlans} from '../../import-kit/src/door/inventory'
 import {earlierFiles} from './earlier-files'
 import {explainPending} from './pending-import'
 import {planLaterFile} from './later-file'
@@ -64,7 +64,8 @@ async function filesBefore(request:DoorRequest){
  if(!head_id)return
  const row=await planRow(request,head_id),snapshot=await loadSnapshot(request,row).catch(error=>{if(error instanceof DoorError&&error.code==='snapshot_withdrawn')return null;throw error})
  if(!snapshot||snapshot.plan.mappingVersion!==MAPPING_VERSION)return
- return earlierFiles(snapshot,row.job_id??'')
+ const undone=await withdrawnPlans(request,snapshot.records)
+ return earlierFiles({...snapshot,records:snapshot.records.filter(record=>!withdrawn(record,undone))},row.job_id??'')
 }
 
 /** One kit request under the acting person's native authority. The lane's gate

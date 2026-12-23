@@ -75,13 +75,14 @@ export function businessOpenDoor(env,limit){
  }
 }
 
-/** Whether a signed Open from the running Business began this very session, for the owner it links now. */
-export async function openedFromBusiness(env,request){
+/** Whether a signed Open from the running Business began this very session, for the owner it links now, no longer than
+ * `within` ago. */
+export async function openedFromBusiness(env,request,within=OWNER_SESSION_MS){
  const token=nativeToken(request)
  if(!token||!request.headers.get('cookie').includes('__Host-business-open-proof='))return false
  const hash=await hashToken(token),open=await openFrom({hash:keyed(env)},request,{hash})
  if(!open)return false
  const session=await env.DB.prepare(`SELECT s.expires_at FROM sessions s JOIN h2h_first_owner o ON o.id=s.actor_id AND o.project_id=s.project_id
-  WHERE s.token_hash=? AND s.role='owner' AND s.revoked_at IS NULL AND s.expires_at>?`).bind(hash,Date.now()).first()
+  WHERE s.token_hash=? AND s.role='owner' AND s.revoked_at IS NULL AND s.expires_at>?`).bind(hash,Date.now()+OWNER_SESSION_MS-within).first()
  return !!session&&await openProof(env)?.verify(open.signed,{openId:open.openId,at:Math.floor((session.expires_at-OWNER_SESSION_MS)/1000)})!=null
 }

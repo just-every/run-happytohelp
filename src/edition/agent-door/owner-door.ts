@@ -49,7 +49,7 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
 export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']>=>async(rt,request,person)=>{
  const path=new URL(request.url).pathname,shown=request.method==='GET'?requestPath.exec(path)?.[1]:undefined
  const keys=path===OWN_KEYS_PAGE
- if(person&&keys&&person.role==='owner'&&await personProven(rt,request))return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email))
+ if(person&&keys&&person.role==='owner'&&await personProven(rt,request))return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
  if(person)return withDraftSources(env,person,shown,await agentPage(rt,request,person))
  const owner=await unprovenOwner(env,request)
  if(!owner){

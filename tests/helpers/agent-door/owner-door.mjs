@@ -63,6 +63,14 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
  assert.equal((await answer(custody+'; '+cookie.split('; ')[1])).status,401,'a statement beside a session its Open did not begin')
 
  assert.match((await as(cookie,page)).data,/data-approval-action="approve"/)
+ // His yes stands for the day of this sign-in. A key outlives it, so twenty minutes later he opens again to make one.
+ const makesKeys=async()=>/data-own-key-form/.test((await as(cookie,'/agents/keys')).data)
+ assert.equal(await makesKeys(),true)
+ app.ahead=20*60000
+ assert.match((await as(cookie,page)).data,/data-approval-action="approve"/)
+ assert.equal(await makesKeys(),false)
+ assert.equal((await as(cookie,'/agents/api/keys',{name:'Late',access:'look',days:7})).data.code,'step_up_required')
+ app.ahead=0
  await app.sql('UPDATE bs_settings SET stopped=1')
  assert.equal((await answer(cookie)).status,401,'a stopped Business vouches for nobody')
  await app.sql('UPDATE bs_settings SET stopped=0')

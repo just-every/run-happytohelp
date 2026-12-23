@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
 import type {OwnKeyOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import type {KeyGate} from '../../vendor/agent-base/modules/agent-door/own-keys-page'
-import {recentStepUp} from '../../modules/identity/two-factor/state'
+import {recentStepUp,STEP_UP_MS} from '../../modules/identity/two-factor/state'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 import {escape,mailLink,linkScript} from './hosted-management-page'
@@ -22,10 +22,10 @@ export const ownKeyScopes:OwnKeyOptions={
 }
 
 /** A key outlives the session that makes it, so making one asks for the same recent step-up as an API token or an export.
- * An owner who just opened HappyToHelp from the Business has shown who he is. */
+ * An owner who opened HappyToHelp from the Business in that time has shown who he is. */
 export async function provenNow(env:Env,request:Request){
  const security=(await nativeSession(env,request))?.security
- return !!security&&recentStepUp(security)||await openedFromBusiness(env,request)
+ return !!security&&recentStepUp(security)||await openedFromBusiness(env,request,STEP_UP_MS)
 }
 
 const confirmScript=`
@@ -44,8 +44,9 @@ for (const form of document.querySelectorAll('[data-step-up]')) form.addEventLis
 });
 `
 
-/** In place of the form for an owner whose last proof is older than a step-up: his code or password, or a link by mail. */
-export async function confirmFirst(env:Env,request:Request,email:string):Promise<KeyGate|null>{
+/** In place of the form for an owner whose last proof is older than a step-up: his code or password, a new Open from his
+ * `business`, or a link by mail. */
+export async function confirmFirst(env:Env,request:Request,email:string,business:string|null):Promise<KeyGate|null>{
  if(await provenNow(env,request))return null
  const actor=await nativeSession(env,request),factor=!!actor?.security?.hasFactor
  const password=!factor&&!!actor&&!!await env.DB.prepare('SELECT 1 FROM credentials WHERE user_id=?').bind(actor.id).first()
@@ -54,6 +55,7 @@ export async function confirmFirst(env:Env,request:Request,email:string):Promise
  const entry=factor?field('code','Code from your authenticator app','inputmode="numeric" autocomplete="one-time-code"')+'<p class="meta">With a passkey, sign out and sign in again. Then come back to this page.</p>':
   password?field('password','Your password','type="password" autocomplete="current-password"'):''
  return {script:confirmScript+linkScript,html:`<section aria-labelledby="confirm-title" data-own-key-confirm><h2 id="confirm-title">To make a key, confirm it is you</h2>
-  <p>A key works longer than this sign-in. After you confirm, you can make keys for 15 minutes.</p>${entry}${mail?`<div class="actions">${mailLink(escape(email))}</div>`:''}
-  ${entry||mail?'':'<p>Sign out and sign in again. Then come back to this page.</p>'}</section>`}
+  <p>A key works longer than this sign-in. After you confirm, you can make keys for 15 minutes.</p>${entry}
+  ${business?`<p>${entry?'Or open':'Open'} HappyToHelp from your Business again. Then come back to this page.</p>`:entry||mail?'':'<p>Sign out and sign in again. Then come back to this page.</p>'}
+  ${business||mail?`<div class="actions">${business?`<a class="button" href="${escape(business)}">Go to your Business</a>`:''}${mail?mailLink(escape(email)):''}</div>`:''}</section>`}
 }

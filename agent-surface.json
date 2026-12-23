@@ -708,7 +708,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           }
         },
         "required": [
@@ -753,7 +754,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "version": {
             "type": "integer",
@@ -809,7 +811,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "content": {
             "type": "string",
@@ -879,7 +882,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "version": {
             "type": "integer",
@@ -987,6 +991,14 @@
             "minLength": 1,
             "maxLength": 200,
             "description": "Only the tickets of this problem, in any status: the tracking ticket itself and every ticket linked to it with happytohelp.conversations.link. not_a_problem when that ticket tracks no problem."
+          },
+          "scheduled_reply": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "not_sent"
+            ],
+            "description": "waiting: only tickets with a reply that waits for its time, yours or a teammate's. not_sent: only tickets where a scheduled reply of an agent was not sent, or its outcome is unknown, in the last 30 days, nobody took it back, and the team has written nothing since. ticket.scheduled_replies in happytohelp.conversations.read says why."
           },
           "limit": {
             "type": "integer",
@@ -1221,6 +1233,32 @@
                   ],
                   "additionalProperties": false
                 },
+                "scheduled_reply": {
+                  "type": "object",
+                  "description": "Only while a reply waits on the ticket for its time. The customer has no answer yet, but do not write another: sending one cancels it. Read the ticket to see its words.",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "send_at": {
+                      "type": "integer",
+                      "description": "Unix milliseconds."
+                    },
+                    "by": {
+                      "type": "string",
+                      "enum": [
+                        "agent",
+                        "teammate"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "send_at",
+                    "by"
+                  ],
+                  "additionalProperties": false
+                },
                 "needs_reply_message_revision": {
                   "type": [
                     "integer",
@@ -1406,7 +1444,7 @@
               "meaning"
             ],
             "additionalProperties": false,
-            "description": "Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either."
+            "description": "Only when mail waits in Suspended, or a ticket released from it has no answer yet. Nobody else is told about either, except the team of a ticket that held mail names."
           },
           "owner_answers": {
             "type": "object",
@@ -1547,7 +1585,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "message_id": {
             "type": "string",
@@ -1602,7 +1641,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "content": {
             "type": "string",
@@ -1662,7 +1702,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "include_history": {
             "type": "boolean",
@@ -1886,7 +1927,14 @@
                 "items": {
                   "type": "object"
                 },
-                "description": "Present when a reply on this ticket was marked with ask_owner, or held by HappyToHelp because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                "description": "Present when a reply on this ticket was marked with ask_owner, or held by HappyToHelp because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+              },
+              "scheduled_replies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                },
+                "description": "Present when a reply on this ticket was scheduled with send_at or by a teammate, newest first. state is waiting, sending, sent, cancelled, failed or uncertain. reason says why it was not sent and next what to do. by names who scheduled it, and yours is true for your own: take that back with happytohelp.conversations.unschedule and its id as scheduled_id."
               },
               "draft_waiting": {
                 "type": "object",
@@ -1966,7 +2014,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket, as id in happytohelp.conversations.list."
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "content": {
             "type": "string",
@@ -1995,6 +2043,14 @@
             },
             "maxItems": 20,
             "uniqueItems": true
+          },
+          "send_at": {
+            "type": "string",
+            "maxLength": 40,
+            "examples": [
+              "2026-03-09T09:00:00+01:00"
+            ],
+            "description": "Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule."
           },
           "ask_owner": {
             "type": "string",
@@ -2039,6 +2095,38 @@
       "outputSchema": {
         "type": "object",
         "properties": {
+          "scheduled": {
+            "type": "object",
+            "description": "Present instead of message when send_at was given and the reply now waits for its time.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "conversation_id": {
+                "type": "string"
+              },
+              "send_at": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "do_not_write": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "conversation_id",
+              "send_at",
+              "state",
+              "note"
+            ],
+            "additionalProperties": false
+          },
           "message": {
             "type": "object",
             "properties": {
@@ -2223,7 +2311,6 @@
           }
         },
         "required": [
-          "message",
           "operation"
         ],
         "additionalProperties": false
@@ -2246,7 +2333,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "version": {
             "type": "integer",
@@ -2455,7 +2543,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "version": {
             "type": "integer",
@@ -2471,6 +2560,57 @@
           "id",
           "version",
           "status_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "object"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "ticket",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.conversations.unschedule",
+      "scope": "happytohelp.conversations.reply",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
+          },
+          "scheduled_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "id of your waiting reply, from ticket.scheduled_replies in happytohelp.conversations.read or from the scheduled result."
+          }
+        },
+        "required": [
+          "id",
+          "scheduled_id"
         ],
         "additionalProperties": false
       },
@@ -2510,7 +2650,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "version": {
             "type": "integer",
@@ -2593,7 +2734,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket."
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           },
           "approval_id": {
             "type": "string",
@@ -2750,7 +2891,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           }
         },
         "required": [
@@ -4278,7 +4420,8 @@
           "id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "The ticket, as id in a row of happytohelp.conversations.list. Not the number people see, and not a message."
           }
         },
         "required": [
@@ -5953,6 +6096,186 @@
         },
         "required": [
           "recorded"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.switch_on.dry_run",
+      "scope": "happytohelp.conversations.read",
+      "readOnly": true,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "enum": [
+              7,
+              14,
+              30,
+              90
+            ],
+            "description": "How far back, default 14. The page offers the same periods."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "enum": [
+              "replay"
+            ]
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "ran_at": {
+            "type": "string"
+          },
+          "cases": {
+            "type": "integer",
+            "description": "How many customer messages you looked at."
+          },
+          "headline": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "new": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "better": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "old",
+                "new",
+                "better"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "examples": {
+            "type": "array",
+            "maxItems": 12,
+            "description": "Those you found wrong come first, then the different ones.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "new": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "better": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same",
+                    null
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "title",
+                "old",
+                "new",
+                "better",
+                "note",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "not_compared": {
+            "type": "array",
+            "maxItems": 6,
+            "description": "What this cannot show.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "The page with every pair, for the owner."
+          }
+        },
+        "required": [
+          "basis",
+          "period",
+          "ran_at",
+          "cases",
+          "headline",
+          "measures",
+          "examples",
+          "not_compared",
+          "url"
         ],
         "additionalProperties": false
       }
@@ -7756,6 +8079,35 @@
       }
     },
     {
+      "id": "unschedule-customer-reply",
+      "tool": "happytohelp.conversations.unschedule",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/later/ticket_id"
+        },
+        "scheduled_id": {
+          "$fixture": "external",
+          "pointer": "/later/scheduled_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/later/ticket_id"
+        }
+      }
+    },
+    {
       "id": "start-conversation",
       "tool": "happytohelp.conversations.start",
       "args": {
@@ -8309,7 +8661,7 @@
           "pointer": "/message_id"
         },
         "verdict": "well",
-        "why": "It names the same day."
+        "why": "It names the same day as synthetic record 321-54-6789."
       },
       "target": {
         "kind": "conversation",
@@ -8323,6 +8675,28 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "switch-on-dry-run",
+      "tool": "happytohelp.switch_on.dry_run",
+      "args": {
+        "days": 90
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
           }
         }
       ]

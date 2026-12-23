@@ -30,6 +30,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.conversations.spam` | `happytohelp.conversations.spam` | Write | standard |
 | `happytohelp.conversations.start` | `happytohelp.conversations.start` | Write | external, sensitive |
 | `happytohelp.conversations.status` | `happytohelp.conversations.status` | Write | standard |
+| `happytohelp.conversations.unschedule` | `happytohelp.conversations.reply` | Write | standard |
 | `happytohelp.conversations.update` | `happytohelp.conversations.update` | Write | standard |
 | `happytohelp.conversations.withdraw` | `happytohelp.conversations.reply` | Write | standard |
 | `happytohelp.drafts.context` | `happytohelp.drafts.context` | Read | standard, sensitive |
@@ -79,6 +80,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.settings.read` | `happytohelp.settings.read` | Read | standard, sensitive |
 | `happytohelp.settings.update` | `happytohelp.settings.update` | Write | standard |
 | `happytohelp.switch_on.compare` | `happytohelp.conversations.draft` | Write | standard |
+| `happytohelp.switch_on.dry_run` | `happytohelp.conversations.read` | Read | standard, sensitive |
 | `happytohelp.switch_on.outside` | `happytohelp.conversations.draft` | Write | standard |
 | `happytohelp.switch_on.propose` | `happytohelp.conversations.draft` | Write | standard |
 | `happytohelp.switch_on.read` | `happytohelp.conversations.read` | Read | standard, sensitive |

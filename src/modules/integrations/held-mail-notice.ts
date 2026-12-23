@@ -10,16 +10,20 @@ import {deliverNotification,loopSuppressionHeaders} from './notification-deliver
  * was held before the last one that left has been told. The mail stays held for the same reason as before.
  *
  * Automatic mail is left out, as in the notice about tickets. So is what the company blocked, and mail from the
- * workspace's own address, because a notice that comes back would be announced again. */
+ * workspace's own address, because a notice that comes back would be announced again. A member who was mailed that mail
+ * for a ticket waits (held-answer.ts) hears of that mail again only before it is deleted. */
 const quietMs=60_000,hourMs=3_600_000,lastDaysMs=2*24*hourMs,shown=10
 const id=(kind:string)=>`'held-mail:'||m.project_id||':'||m.user_id||':${kind}'`
 /** The time a notice looked at the held mail ends its id. */
 const told=(kind:string)=>`coalesce((SELECT CAST(substr(max(d.id),-13) AS INTEGER) FROM email_deliveries d WHERE d.id>=${id(kind+':')} AND d.id<${id(kind+';')} AND d.state<>'failed'),0)`
+/** The ticket this mail names already told the member, by email, that such mail waits. One notice stands for all of it. */
+const heardOnTicket=`EXISTS(SELECT 1 FROM suspended_emails named JOIN notification_inbox heard ON heard.id='held-mail:'||named.id||':'||m.user_id
+  WHERE named.project_id=s.project_id AND named.candidate_conversation_id=s.candidate_conversation_id AND named.created_at<=s.created_at AND heard.email=1 AND heard.state NOT IN ('complete','failed'))`
 type Kind='new'|'last'
 const untold=(kind:Kind,now:string)=>`s.project_id=m.project_id AND s.expires_at>${now} AND s.reason NOT IN ('blocked_sender','mail_loop')
  AND NOT EXISTS(SELECT 1 FROM inbound_emails i WHERE i.id=s.receipt_id AND i.automatic=1)
  AND NOT EXISTS(SELECT 1 FROM contacts leaving WHERE leaving.project_id=s.project_id AND lower(leaving.email)=lower(s.from_address) AND json_extract(leaving.metadata_json,'$.is_erasing')=1)
- AND ${kind==='new'?`s.created_at<=${now}-${quietMs} AND s.created_at>${told('new')}-${quietMs}`:`s.expires_at<=${now}+${lastDaysMs} AND s.expires_at>${told('last')}+${lastDaysMs}`}`
+ AND ${kind==='new'?`s.created_at<=${now}-${quietMs} AND s.created_at>${told('new')}-${quietMs} AND NOT ${heardOnTicket}`:`s.expires_at<=${now}+${lastDaysMs} AND s.expires_at>${told('last')}+${lastDaysMs}`}`
 const due=(kind:Kind,now:string)=>`EXISTS(SELECT 1 FROM suspended_emails s WHERE ${untold(kind,now)})`
 const recipients=(now:string)=>`FROM memberships m JOIN users u ON u.id=m.user_id JOIN user_project_preferences p ON p.project_id=m.project_id AND p.user_id=m.user_id AND p.is_notified_on_unassigned_activity=1
  WHERE EXISTS(SELECT 1 FROM suspended_emails any_held WHERE any_held.project_id=m.project_id) AND coalesce(u.email,'')<>''

@@ -121,6 +121,11 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
      // in a different order, including records created before this comparison.
      if(prior&&JSON.parse(contact.metadata_json).help_section_follows&&canonicalJson(JSON.parse(prior.metadata_json))===canonicalJson(JSON.parse(contact.metadata_json)))contact.metadata_json=prior.metadata_json
     }
+    if(run.vendor==='freshdesk'&&effect.targetKind==='contact'&&existing&&claim===record.payloadHash){
+     // An import from before the telephone number was kept still matches its own file.
+     const contact=(effect.value as any).tables.contacts[0],prior=(existing.value as any).tables.contacts[0],{phone,...rest}=JSON.parse(contact.metadata_json)
+     if(phone&&prior?.metadata_json===JSON.stringify(rest))contact.metadata_json=prior.metadata_json
+    }
     const differs=!prepared.rejections.has(key)&&nativeIds.get(effect.targetKind)?.has(effect.targetId)&&(!claim||!existing||canonicalJson(existing.value)!==canonicalJson(effect.value))
     // The same person, group or field from an earlier file or pull, edited here since: the
     // edit stays, and the later tickets and replies still belong to them.

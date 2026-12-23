@@ -64,6 +64,7 @@ export const otherDeskSql=`(SELECT json_object('source',desk.vendor,'source_tick
 
 export interface OtherDesk {source:string;source_ticket_id?:string;status:string;written_at:number|null}
 const names:Record<string,string>={zendesk:'Zendesk',helpscout:'Help Scout',intercom:'Intercom',freshdesk:'Freshdesk',mailbox:'the mailbox'}
+export const deskName=(vendor:string)=>names[vendor]??vendor
 
 /** For the owner's yes to a reply: people still answer this customer in another product that is followed here. */
 export async function answeredThereToo(env:Env,ticketId:string){
@@ -76,7 +77,7 @@ export function otherDeskView(json:string|null|undefined,here:string){
  const desk=json?JSON.parse(json) as OtherDesk:null
  // History read from a mailbox once is closed. Only a mailbox that is followed says whether somebody waits there.
  if(!desk||desk.source==='mailbox'&&desk.status==='closed')return undefined
- const name=names[desk.source]??desk.source,there=sourceCategory(desk.source,desk.status)
+ const name=deskName(desk.source),there=sourceCategory(desk.source,desk.status)
  if(desk.source==='mailbox'){
   const {source_ticket_id:_,...mail}=desk
   return {...mail,...(there&&there!==here?{status_note:`In the mailbox it is ${desk.status==='open'?'waiting for an answer':'answered or out of the inbox'}. Here it is ${here}, because it was changed here.`}:{}),

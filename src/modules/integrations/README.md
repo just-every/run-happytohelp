@@ -71,8 +71,9 @@ Once a provider is configured, all of these go through it:
   teammates receive these alerts independently of their assignment preference.
   Unassigned conversations alert only workspace members who enabled unassigned
   activity notifications, and AI-owned conversations stay with the assistant.
-  A conversation an outside agent looks after alerts only when a message has
-  waited 8 hours without an answer (`agent-answers.ts`).
+  A conversation an outside agent looks after alerts only when the agent has not
+  opened it within 1 hour of a message, or the message has waited 8 hours without
+  an answer (`agent-answers.ts`).
   The owner who creates a workspace has these alerts on, so a team of one hears
   about every new conversation; anyone can turn theirs off or on under
   **Agents** or in their account. Installing this update turns them on for the

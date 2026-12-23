@@ -23,8 +23,9 @@ export function freshdeskTags(record:SourceRecord):string[]{return array((record
  * or agents (historical staff, never given access). Nothing is sent, assigned or activated. */
 export async function prepareFreshdesk({projectId,actorId,source,tagIds}:MappingInput):Promise<PreparedMapping>{
  const result:PreparedMapping={known:new Set(),effects:new Map(),rejections:new Map(),omissions:new Map()},records=new Map(source.records.map(r=>[recordKey(r),r])),id=(kind:string,sid:string)=>nativeId(projectId,'freshdesk',kind,sid)
- const person=(userId:unknown)=>{const sid=sourceId(userId,'freshdesk'),contact=records.get(`contact/${sid}`)?.payload as any,agent=records.get(`agent/${sid}`)?.payload as any
-  if(contact)return {id:sid,name:typeof contact.name==='string'?contact.name:null,role:'contact'}
+ // Freshdesk turns an agent who left into a contact. What they wrote as an agent is still not incoming.
+ const person=(userId:unknown,incoming?:unknown)=>{const sid=sourceId(userId,'freshdesk'),contact=records.get(`contact/${sid}`)?.payload as any,agent=records.get(`agent/${sid}`)?.payload as any
+  if(contact)return {id:sid,name:typeof contact.name==='string'?contact.name:null,role:incoming===false?'operator':'contact'}
   if(agent)return {id:sid,name:typeof agent.contact?.name==='string'?agent.contact.name:null,role:'operator'}
   throw new Error('conversation_author_unknown')}
  for(const record of source.records){const key=recordKey(record),p=record.payload as any,issues=auditShape('freshdesk',record.kind,p).issues.filter(issue=>issue.reason!=='record_kind_not_understood'),omissions:string[]=issues.map(shapeReason),tables:Record<string,any[]>={};let kind=record.kind,target=id(kind,record.sourceId)
@@ -62,7 +63,7 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
     if(outbound)omissions.push('outbound_first_message_author_unrecorded')
     for(const part of p.conversations){
      if(!object(part)||typeof part.private!=='boolean')throw new Error('conversation_visibility_required')
-     const author=person(part.user_id),sid=sourceId(part.id,'freshdesk')
+     const author=person(part.user_id,part.incoming),sid=sourceId(part.id,'freshdesk')
      add(sid,await body(part.body,part.body_text,'message_body_missing'),!part.private,time(part.created_at,'iso'),author,author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,part.created_at,part.attachments)
     }
     rows.sort((a,b)=>a.created_at-b.created_at||a.local_id.localeCompare(b.local_id));rows.forEach((row,index)=>{row.revision=index+1})

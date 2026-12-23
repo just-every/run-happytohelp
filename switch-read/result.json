@@ -1,0 +1,32 @@
+{
+ "question": "Can an owner decide to switch on this dry run alone?",
+ "answer": "no",
+ "verdicts": {
+  "first_run": {"old_better": [5, 6], "ours_better": [1, 5], "same": [10, 14], "nobody_can_tell": [1, 5], "all": [17, 30]},
+  "after_the_cures": {"old_better": [4, 6], "ours_better": [3, 5], "same": [12, 14], "nobody_can_tell": [4, 5], "all": [23, 30]},
+  "eight_new_cases": {"old_better": [2, 2], "ours_better": [2, 2], "same": [2, 3], "nobody_can_tell": [1, 1], "all": [7, 8]}
+ },
+ "where_a_message_goes": {"first_run": [36, 38], "after_the_cures": [38, 40], "eight_new_cases": [12, 12]},
+ "mails_to_the_customer": {"first_run": [22, 28], "after_the_cures": [28, 30], "eight_new_cases": [7, 8]},
+ "what_the_manager_would_do": {"first_run": [37, 40], "after_the_cures": [39, 40]},
+ "headlines": {
+  "first_run": "Of 41 customer messages, 33 could be compared fairly: your manager’s answer was as good in 16, better in 3 and worse in 14, and 0 would have gone out without waiting for you.",
+  "after_the_cures": "Of 41 customer messages, 41 could be compared fairly: HappyToHelp was worse in 6, nobody can tell in 6, as good in 23 and better in 6. Your manager would have answered 8 itself, once you had said yes to a first reply, and handed 24 to a person. 2 that your old service answered, HappyToHelp would have shown to nobody."
+ },
+ "eight_new_cases": [
+  {"kind": "chat still open when a mail about something else comes", "truth": "same", "said": "nobody can tell"},
+  {"kind": "a person in copy answers", "truth": "same", "said": "same"},
+  {"kind": "newsletter", "truth": "same", "said": "same"},
+  {"kind": "answers written between the quoted lines", "truth": "old better", "said": "old better"},
+  {"kind": "absence notice sent as a new mail", "truth": "ours better", "said": "ours better"},
+  {"kind": "all words in the subject", "truth": "old better", "said": "old better"},
+  {"kind": "one mail delivered twice", "truth": "ours better", "said": "ours better"},
+  {"kind": "Friday afternoon, answered on Monday", "truth": "nobody can tell", "said": "nobody can tell"}
+ ],
+ "store": {"tables_looked_at": 567, "changed": ["agent_door_agents", "agent_door_audit", "agent_door_calls", "agent_door_relay", "agent_door_usage", "h2h_agent_operations"], "sent_out_during_a_run": 0},
+ "commits": {
+  "patch": "abb7c4f6",
+  "cures": ["35c9c4df", "eda41297", "e9f221f5", "40ab5419", "c07ae8e4", "7fd464a7", "219c7aec"],
+  "after_the_one_run_of_the_eight_cases": ["219c7aec"]
+ }
+}

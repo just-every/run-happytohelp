@@ -7,6 +7,7 @@ import {writeArticle} from '../../modules/knowledge/article-write'
 import type {ExternalAction} from './external-tools'
 import {askOwnerItems,requireOwnerYes} from './ask-owner'
 import {moneyInput} from './money-hold'
+import {decideArticleMoney} from './article-hold'
 import {targetId} from './input'
 import {hashToken} from '../../platform/auth'
 import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/document'
@@ -40,19 +41,16 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
 
  return {
   name:'articles.publish',title:'Publish a help article',
-  description:'Publish the current draft to the public help center under its existing collection settings. HappyToHelp holds an article that gives, refuses or changes money, or names a price that is not in the published articles yet, for the owner\'s own yes.',
+  description:'Publish the current draft to the public help center under its existing collection settings. HappyToHelp holds an article that states or changes something about money, for the owner\'s own yes: a sum that no published article names, a refund, a credit, a price or its change, a promise about a payment. An article that explains invoices, refunds or discounts as things the product does is not held for that.',
   kind:'article',permission:'knowledge.publish',clauses:['KNOWLEDGE-001','SURFACE-001','SURFACE-002'],
-  input:{id:targetId,source_revision:{type:'integer',minimum:1},money:{...moneyInput.money,description:'decides: this article gives, refuses or changes money, or names a price that is not published yet, so the owner is asked. HappyToHelp also reads the words itself.'}},required:['id','source_revision'],
+  input:{id:targetId,source_revision:{type:'integer',minimum:1},money:{...moneyInput.money,description:'decides: this article states or changes something about money between the company and its readers, so the owner is asked. Leave it out for an article that only explains what the product does with invoices, payments or discounts. HappyToHelp also reads the words itself.'}},required:['id','source_revision'],
   output:{article:{type:'object',properties:{id:targetId,status:{const:'published'}},required:['id','status'],additionalProperties:false}},
   target,
-  async words(actor,args){
-   const article=await target(actor,String(args.id))
-   // Another revision than the one named is refused below, so only the words that can go out are read.
-   return article.source_revision===args.source_revision?[article.title,article.summary,article.content].join('\n'):null
-  },
   async amend(actor,args){
    const article=await target(actor,String(args.id))
-   return article.source_revision===args.source_revision?{...args,words_sha256:await digest(article)}:args
+   // Another revision than the one named is refused below, so only the words that can go out are read.
+   if(article.source_revision!==args.source_revision)return args
+   return {...await decideArticleMoney(env,args,actor.projectId,[article.title,article.summary,readableText(article.content)]),words_sha256:await digest(article)}
   },
   async prepare(actor,args){
    const article=await target(actor,String(args.id))

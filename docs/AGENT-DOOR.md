@@ -306,9 +306,10 @@ to answer, when the agent works for somebody else, or under policy catalogue 2.
 
 ### Money needs the owner's own yes
 
-HappyToHelp itself holds each reply, each message you start and each help article that gives,
+HappyToHelp itself holds each reply and each message you start that gives,
 promises, refuses or changes money, or that names a price which is not in a published help
-article. It waits for the owner's own yes to those words, also while a lasting yes is in
+article. It also holds each help article that states something about money, as
+[the next part](#help-articles-that-state-something-about-money) says. It waits for the owner's own yes to those words, also while a lasting yes is in
 force and under a policy that lets customer messages go. You are told why in one sentence. The
 request behaves as one you marked with `ask_owner`, as the next section says.
 
@@ -325,6 +326,25 @@ It decides in two ways:
    is then asked. Say `none` when it does not. Without it nothing is sent and the call is
    refused with `invalid_arguments`; send it again with `money` and a new `idempotency_key`.
    Words that show money are held whatever `money` says.
+
+#### Help articles that state something about money
+
+A product for invoices, orders or bookings names money on every page. A word such as invoice,
+bill, refund or discount therefore holds no article by itself. HappyToHelp reads each sentence
+for who does what, and holds the article when one of them states or changes something about
+money between the company and its readers:
+
+- a sum that no published article names;
+- a refund, a credit or a discount, also a refusal of one;
+- a price, a fee or something free, or a change of these;
+- a promise about when or whether money is paid.
+
+"Open the payment and choose Refund" goes out under the owner's lasting yes to articles.
+"If you cancel within 14 days, we refund the whole amount" waits. You are told the first
+sentence the hold rests on. It reads the same twelve languages as replies. In any other language
+an article with the plainest words for giving money is held. Set `money` to `decides` on an
+article that states something about money in words HappyToHelp may not see through, such as "your
+wallet stays shut for the first month".
 
 **A rule for small sums.** The company's policy can let small sums go. Only a rule that names
 the `money` class, lets it run and has a limit counts:

@@ -1,4 +1,5 @@
-/** What a company says when it gives, promises, refuses or changes money, by language, on text that `plain` has folded.
+/** What a company says in a message to a customer when it gives, promises, refuses or changes money, by language, on text that `plain`
+ * has folded. A help article is read in article.ts.
  * `gives` decides alone. `price` beside `change` in one sentence does too. `paid` is a sentence about a payment that has already
  * happened, whose amount is a fact. `about` names the company's own rules, which a reply may point to. `common` are everyday words that
  * show the reply is in this language: a reply in none of these languages cannot be read here. */
@@ -97,12 +98,12 @@ const sums='refund(?:ed|ing|s)?|credit(?:ed)?|voucher|gift card|money back|back 
 const beyond="not|no|cannot|\\w+n't|unable|unfortunately|sorry|each|every|per|both|twice|double|times|x|up to|at least|about|around|more|also|plus|another|rest|all|full|half|free|month\\w*|week\\w*|year\\w*|nicht|kein\\w*|leider|je|jede\\w*|pro|beide\\w*|doppelt\\w*|mal|bis|mehr|auch|plus|rest\\w*|alle\\w*|ganz\\w*|halb\\w*|monat\\w*|woche\\w*|jahr\\w*|pas|ne|non|malheureusement|chaque|par|deux|fois|double|jusqu\\w*|aussi|tout\\w*|reste|mois|semaine\\w*|an\\w*|sin|lamentablemente|cada|por|ambos|dos|veces|doble|hasta|tambien|todo\\w*|resto|mes\\w*|semana\\w*|ano\\w*|purtroppo|ogni|per|entrambi|due|volte|doppio|fino|anche|tutt\\w*|mese|mesi|settiman\\w*|ann\\w*|niet|geen|helaas|elke|beide|twee|keer|dubbel\\w*|tot|ook|alles|maand\\w*|jaar|weken|nao|infelizmente|ambos|vezes|dobro|ate|inte|ikke|tyvarr|desvaerre|dessverre|varje|hver|bada|begge|dubbelt|ocksa|ogsa|alla|alle|manad\\w*|maned\\w*|nie|niestety|kazd\\w*|oba|razy|do|takze|wszystk\\w*|miesi\\w*|ei|emme|valitettavasti|joka|molem\\w*|kaksi|myos|kaikki|kuukau\\w*"
 
 const starts='(?<![\\p{L}\\p{N}])'
-const read=Object.values(languages).map(one=>({
+const read=Object.entries(languages).map(([language,one])=>({language,
  gives:new RegExp(`${starts}(?:${one.gives})`,'u'),price:new RegExp(`${starts}(?:${one.price})(?![\\p{L}])`,'u'),change:new RegExp(`${starts}(?:${one.change})`,'u'),
 paid:new RegExp(`${starts}(?:${one.paid})`,'u'),about:new RegExp(`${starts}(?:${one.about})(?![\\p{L}])`,'gu'),common:new Set(one.common.split('|')),
 }))
 const sumWords=new RegExp(`${starts}(?:${sums})(?![\\p{L}])`,'gu'),beyondWords=new RegExp(`${starts}(?:${beyond})(?![\\p{L}\\p{N}])`,'u')
-const foreign=new RegExp(elsewhere,'u')
+export const foreign=new RegExp(elsewhere,'u')
 
 /** The languages this text may be in: the ones whose everyday words it uses most. Empty when it is in none that can be read here. */
 export function languagesOf(text:string){
@@ -115,10 +116,10 @@ export function languagesOf(text:string){
  return best<Math.max(1,words.length/8)?[]:read.filter((_,index)=>score[index]!>=Math.max(1,best*.6))
 }
 export type Reading=ReturnType<typeof languagesOf>
-const words=(one:Reading[number],sentence:string)=>sentence.replace(one.about,' ')
+export const withoutRules=(one:Reading[number],sentence:string)=>sentence.replace(one.about,' ')
 /** The words with which a sentence gives, promises, refuses or changes money. */
 export const givesIn=(sentence:string)=>{
- for(const one of read){const text=words(one,sentence),match=one.gives.exec(text);if(match)return match[0].trim()}
+ for(const one of read){const text=withoutRules(one,sentence),match=one.gives.exec(text);if(match)return match[0].trim()}
  return foreign.exec(sentence)?.[0]??null
 }
 /** A giving sentence that, with its sums taken out, gives exactly those sums and nothing else. */
@@ -127,7 +128,7 @@ export const givesOnlySums=(rest:string)=>{
  return bare!==rest&&!/\d|%/.test(bare)&&!beyondWords.test(bare)&&!givesIn(bare)
 }
 export const changesPrice=(sentence:string,reading:Reading)=>{
- for(const one of reading){const text=words(one,sentence),price=one.price.exec(text);if(price&&one.change.test(text))return price[0].trim()}
+ for(const one of reading){const text=withoutRules(one,sentence),price=one.price.exec(text);if(price&&one.change.test(text))return price[0].trim()}
  return null
 }
 export const tellsOfPayment=(sentence:string)=>read.some(one=>one.paid.test(sentence))

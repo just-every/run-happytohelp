@@ -33,9 +33,10 @@ export interface ExternalAction<State> {
  /** A first-ask kind the owner's yes never stands for, when every call needs its own yes. */
  once?:string
  target(actor:Actor,id:string):Promise<unknown>
- /** Every word that would reach a customer, for the tool's own decision about money. Null when the call can send nothing. */
- words(actor:Actor,args:Record<string,unknown>):Promise<string|null>
- /** What this action itself adds to a call as it first arrives. It is saved with the call; a caller can send none of it. */
+ /** Every word a message would bring to a customer, for the tool's own decision about money. Null when the call can send nothing. */
+ words?(actor:Actor,args:Record<string,unknown>):Promise<string|null>
+ /** What an action that is no message adds to a call as it first arrives, its own decision about money among it. It is saved with the
+  * call; a caller can send none of it. */
  amend?(actor:Actor,args:Record<string,unknown>,ctx:ToolContext):Promise<Record<string,unknown>>
  prepare(actor:Actor,args:Record<string,unknown>,ctx:ToolContext,waits?:boolean):Promise<{
   state:State
@@ -74,8 +75,8 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   },
   async amend(args,ctx){
    const actor=await access(ctx)
-   const decided=await decideMoney(env,name,args,ctx,actor.projectId,await action.words(actor,args))
-   return action.amend?action.amend(actor,decided,ctx):decided
+   if(action.amend)return action.amend(actor,args,ctx)
+   return decideMoney(env,name,args,ctx,actor.projectId,await action.words?.(actor,args)??null)
   },
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)

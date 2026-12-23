@@ -260,6 +260,25 @@ export async function askOwnerJourney(t){
  assert.equal((await page2()).status,404)
  await runs(publish,publication,article1,true)
  assert.equal((await page2()).data.content,guide.content)
+ // Under that yes the help of a product for invoices goes out by itself. An article that states something about money waits, and
+ // the request names the sentence.
+ const publishes=async(slug,content)=>{
+  const {id}=await native(`/api/knowledge/${owner.projectId}/articles`,{title:'Help',slug,content,status:'draft'})
+  const {source_revision}=(await call('happytohelp.articles.read',{id})).content.article
+  return call(publish,{id,source_revision,idempotency_key:randomUUID()})
+ }
+ for(const [slug,content] of [['cancel','You can cancel under Settings. Then open the invoice and send it again.'],['bills','A credit note reverses a bill you have sent. Enter the discount on the invoice line.'],
+  ['refund-customer','If your customer sends goods back, open the payment and choose Refund.'],['rechnung','Öffnen Sie die Rechnung und wählen Sie Stornieren. Die Gutschrift finden Sie unter Belege.']]){
+  const free=await publishes(slug,content)
+  assert.equal(free.content?.article.status,'published',JSON.stringify([slug,free]))
+ }
+ for(const [slug,sentence,step='Open the invoice under Settings.'] of [['refunds','If you cancel within 14 days, we refund the whole amount'],['price','The Team plan costs €29 a month'],['raise','Our prices rise in March'],
+  ['payout','Payouts reach your bank account within two days'],['erstattung','Wir erstatten den Rest Ihres Abos','Öffnen Sie die Rechnung.']]){
+  const held=await publishes(slug,step+'\n\n'+sentence+'.')
+  assert.ok(held.words?.covers.includes(`in the sentence “${sentence}”`),JSON.stringify([slug,held]))
+  assert.equal((await view(held.approval)).yes,'once')
+  assert.equal(await decide(held.approval,'reject'),'rejected')
+ }
  const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,true)
  assert.deepEqual([started.ask.text,started.ask.to],[letter.content,['bob@example.test']])
  assert.equal(await mailed(letter.content),0)

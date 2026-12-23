@@ -772,7 +772,7 @@
               "none",
               "decides"
             ],
-            "description": "decides: this article gives, refuses or changes money, or names a price that is not published yet, so the owner is asked. HappyToHelp also reads the words itself."
+            "description": "decides: this article states or changes something about money between the company and its readers, so the owner is asked. Leave it out for an article that only explains what the product does with invoices, payments or discounts. HappyToHelp also reads the words itself."
           }
         },
         "required": [

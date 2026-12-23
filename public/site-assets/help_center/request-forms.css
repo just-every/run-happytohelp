@@ -1,6 +1,6 @@
 .customer-request {display:grid;gap:1.4rem;max-width:40rem;margin:1.5rem 0 3rem;}
 .request-field {display:grid;gap:.45rem;}
-.request-field[hidden] {display:none;}
+.customer-request[hidden],.request-field[hidden] {display:none;}
 .request-field label {font-weight:600;}
 .request-required {font-weight:400;color:#4c5f55;font-size:.85em;}
 .customer-request input,.customer-request select,.customer-request textarea,.customer-request button {font:inherit;box-sizing:border-box;max-width:100%;padding:.65rem .8rem;border:1px solid #9ba6a2;border-radius:4px;background:#fff;color:#263b32;min-height:44px;}

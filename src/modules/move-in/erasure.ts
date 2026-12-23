@@ -2,7 +2,7 @@ import {retirementScope} from '../import-kit/src/d1/retirement-scope'
 import {fieldVisibilityErasure} from './field-visibility-erasure'
 import {HTTPException} from 'hono/http-exception'
 import {auditLegacyCustody} from './legacy-identities'
-import {messages as erasedMessages} from '../management/contact-erasure/scope'
+import {messages as erasedMessages,wroteNote} from '../management/contact-erasure/scope'
 import type {Env} from '../../platform/env'
 import {contactDigests,sourceDigest} from './identities'
 import {clearedIncompleteRuns} from './uninterpreted-identities'
@@ -72,7 +72,7 @@ export async function importErasureStatements(env:Env,projectId:string,contactId
  return [
   ...await fieldVisibilityErasure(env,projectId,fieldJobs),
   bind(`DELETE FROM move_in_message_sources WHERE project_id=?1 AND message_id IN (SELECT id FROM messages WHERE ${erasedMessages})`),
-  bind(`DELETE FROM move_in_notes WHERE project_id=?1 AND (conversation_id IN (${conversations}) OR (json_extract(author_json,'$.role')='contact' AND EXISTS(SELECT 1 FROM move_in_origins o JOIN move_in_conversations c ON c.conversation_id=move_in_notes.conversation_id AND c.project_id=o.project_id AND c.vendor=o.vendor WHERE o.project_id=?1 AND o.target_kind='contact' AND o.target_id=?2 AND o.source_id=json_extract(move_in_notes.author_json,'$.id'))))`),
+  bind(`DELETE FROM move_in_notes WHERE project_id=?1 AND (conversation_id IN (${conversations}) OR EXISTS(SELECT 1 FROM move_in_origins o JOIN move_in_conversations c ON c.conversation_id=move_in_notes.conversation_id AND c.project_id=o.project_id AND c.vendor=o.vendor WHERE o.project_id=?1 AND o.target_kind='contact' AND o.target_id=?2 AND o.source_id=json_extract(move_in_notes.author_json,'$.id') AND ${wroteNote('move_in_notes.author_json','o')}))`),
   bind(`DELETE FROM move_in_origins WHERE project_id=?1 AND ((target_kind='contact' AND target_id=?2) OR (target_kind='conversation' AND target_id IN (${conversations})) OR (NOT(target_kind='field' AND revision='erased-visibility') AND NOT(target_kind='contact' AND target_id<>?2) AND (target_kind,target_id) IN (SELECT target_kind,target_id FROM ik_provenance WHERE job_id IN (${jobs}))))`),
   bind(`UPDATE ik_d1_creation_plans SET released=1 WHERE released=0 AND job_id IN (${jobs})`),
   ...['ik_d1_plan_index','ik_d1_indexed_jobs','ik_d1_stream_pages','ik_d1_reversal_reports','ik_d1_creation_plans','ik_d1_history','ik_d1_entries','ik_provenance','ik_stages','ik_sources','ik_batches','ik_d1_plan_chunks','ik_d1_original_chunks','ik_originals','ik_original_sets'].map(table=>bind(`DELETE FROM ${table} WHERE job_id IN (${jobs})`)),

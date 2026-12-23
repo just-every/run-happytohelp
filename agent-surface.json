@@ -1475,6 +1475,7 @@
                   "type": "string",
                   "enum": [
                     "up_to_date",
+                    "newest_only",
                     "reading",
                     "not_reached",
                     "sign_in_ended",
@@ -1490,6 +1491,10 @@
                 },
                 "left_out": {
                   "type": "integer"
+                },
+                "refused": {
+                  "type": "integer",
+                  "description": "Only when there are any: messages that could not be brought in. The owner sees why under Move in. Somebody may wait in one of them."
                 },
                 "meaning": {
                   "type": "string"

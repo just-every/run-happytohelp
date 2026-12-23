@@ -11,5 +11,5 @@ export function mailboxAuthority(run:{id?:string;project_id:string;actor_id:stri
  sql:`NOT EXISTS(SELECT 1 FROM move_in_runs WHERE id=? AND state='erased')
   AND EXISTS(SELECT 1 FROM memberships m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND m.role IN ('owner','admin'))
   AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=? AND (json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL OR json_extract(ps.settings_json,'$.suspended_at') IS NOT NULL))
-  AND EXISTS(SELECT 1 FROM mailbox_connections b WHERE b.id=? AND b.project_id=? AND b.connected_by=? AND b.status='connected' AND json_extract(b.cursor_json,'$.mode')='follow')`,
+  AND EXISTS(SELECT 1 FROM mailbox_connections b WHERE b.id=? AND b.project_id=? AND b.connected_by=? AND b.status='connected' AND json_extract(b.cursor_json,'$.follow')=1)`,
  params:[run.id??'',run.project_id,run.actor_id,run.project_id,mailbox,run.project_id,run.actor_id]}}

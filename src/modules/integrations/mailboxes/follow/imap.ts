@@ -72,7 +72,8 @@ export function imapReader(env:Env,credential:ImapCredential,sent:string,own:Rea
     const {all,answered,state}=folders[index];if(!all.length)continue
     for(const head of await open(folder,session=>heads(session,folder,state.split(':')[0],all,new Set(answered))))mails.push(readMail(head,own,now))
    }
-   return {seen:print,threads:threadsOf(mails,own),whole:true,leftOut:mails.filter(mail=>mail.machine).length}
+   const cut=folders.some(folder=>folder.cut)
+   return {seen:print,threads:threadsOf(mails,own),whole:!cut,cut,leftOut:mails.filter(mail=>mail.machine&&mail.inbox).length}
   },
   async earlier(thread){
    const here=new Set(thread.mails.map(mail=>mail.id)),missing=[...new Set(thread.mails.flatMap(mail=>mail.related))].filter(id=>!here.has(id)&&!/["\\\r\n]/.test(id)).slice(-EARLIER)

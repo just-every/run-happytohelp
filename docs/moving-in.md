@@ -733,19 +733,27 @@ unread.
 lies in the Inbox, and no mail program marked it as answered. `happytohelp.conversations.list` with
 `{"needs_reply":true,"oldest_first":true}` lists them, and
 `happytohelp.conversations.read` gives the whole exchange. Newsletters, automatic
-answers and notices nobody can reply to are left out. `followed_mailboxes` on the first
-page says when each mailbox was last read, whether the list is complete, and how many
-such messages were left out.
+answers and notices nobody can reply to are left out. A message from a contact form
+counts even when the form writes from the mailbox's own address. `followed_mailboxes` on
+the first page says when each mailbox was last read, whether the list is complete, how
+many such messages were left out, and in `refused` how many could not be brought in.
 
 **What clears it.** An answer among the sent mail, from the mailbox itself or from a
 colleague with an address at the same company. So does moving the message out of the
-Inbox, deleting it, or marking it as junk. A customer who writes again waits again, in
+Inbox, deleting it, or marking it as junk. Your own absence notice does not, and neither
+does passing the message on to a colleague or a supplier. A customer who writes again waits again, in
 the same ticket. The mailbox is read every five minutes, and **Read now** in
 **Settings → Email** reads it at once.
 
 **Somebody answers outside this mailbox?** An answer sent from another program or
 account that keeps no copy in this mailbox's sent mail cannot be seen here. Move such
 messages out of the Inbox once they are answered.
+
+**More than 5,000 messages in 30 days** in one folder are not read at once. Then only the
+newest are looked at, and `state` says `newest_only`.
+
+**The person who connected it leaves?** Reading stops once they are no longer an owner or
+admin here. Another owner or admin opens the mailbox and chooses **Connect again**.
 
 **What an app password can do.** At most providers an app password opens the whole
 mailbox, and could also send. HappyToHelp uses it for reading alone and knows no

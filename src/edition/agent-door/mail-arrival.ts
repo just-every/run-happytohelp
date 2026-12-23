@@ -27,7 +27,7 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  const row=await env.DB.prepare(`SELECT (SELECT e.inbound_address FROM email_settings e WHERE e.project_id=?1) address,
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
-  (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.mode')='follow') followed,
+  (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
   .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null}>()
  const last=row?.last??null,seen={last_received_at:last}

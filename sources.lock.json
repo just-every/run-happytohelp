@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "29049c597100e5237691ae0b5c381e389f3a292cc52066511276229bf0bd3e6c",
+      "sha256": "2098d550c959e77264d538af11ae5a42e9e6de43d4b66d4a5c0604be489c9557",
       "executable": false
     },
     "AGENTS.md": {
@@ -1801,7 +1801,7 @@
       "executable": false
     },
     "docs/moving-in.md": {
-      "sha256": "30486dbb44f574d504b909dfda2c3b4da7239ea0e95420153ff395ec8a0df7af",
+      "sha256": "6ade9b8aadab3ba81e5f48d7afd5e9c6999aceb3825a4a1bec9d4d4ec55ec893",
       "executable": false
     },
     "docs/NAVIGATION.md": {
@@ -1897,7 +1897,7 @@
       "executable": false
     },
     "importers.json": {
-      "sha256": "c19eb99bf05261a7111060501150f3f284345c58bccbf2c8879c8dfd2c72376f",
+      "sha256": "8f520667f92e3a47ac4deb75e0922ec2efb04e3aa8a265a14333d8eafcb76893",
       "executable": false
     },
     "LICENSE": {
@@ -4813,7 +4813,7 @@
       "executable": false
     },
     "src/edition/agent-door/followed-mailboxes.ts": {
-      "sha256": "09de3c9447707baa03903db0053ad2e8628efe0e3c44030ded1c793dc3c9c08c",
+      "sha256": "f38b04a9b78508e818adee3c3f3e6d5b99ad032c21303a0e0e15b25a8e1dcd3d",
       "executable": false
     },
     "src/edition/agent-door/held-mail.ts": {
@@ -4881,7 +4881,7 @@
       "executable": false
     },
     "src/edition/agent-door/mail-arrival.ts": {
-      "sha256": "b6d86aeddffa3eddd46f2ac6355d67df2e7f12ec5295fb5a5613c85f47bf59d4",
+      "sha256": "3a8702dfaec0510a2329e577425db1e231ec3c77d265de0df8f09987eb806183",
       "executable": false
     },
     "src/edition/agent-door/marked-read.ts": {
@@ -8069,15 +8069,15 @@
       "executable": false
     },
     "src/modules/integrations/mailboxes/follow/imap.ts": {
-      "sha256": "a24bad6afa9cf65326baf2473cca4e4c2ff90c46524955906f7960d3f7286783",
+      "sha256": "8c501e5b6596a9427ef9886b20de84dcf419c4a37d99ae0eee68831bb0002e82",
       "executable": false
     },
     "src/modules/integrations/mailboxes/follow/mail.ts": {
-      "sha256": "1087e713157bdcaeff645008c08293c736ce9e2ab9f7d9b7ced1d01186773a22",
+      "sha256": "2a9d94914692ee41c6e49e2d5f86245f3460b49ae36b3afe088dc94ad63a41bc",
       "executable": false
     },
     "src/modules/integrations/mailboxes/follow/reader.ts": {
-      "sha256": "744802adb25a0a423d17401ca0055304b0de69c1ab757052ea56423055fa845d",
+      "sha256": "3067996dd21fa44d20210e9aea82b4163bd8bb85c543116e5b358225937fbfec",
       "executable": false
     },
     "src/modules/integrations/mailboxes/follow/records.ts": {
@@ -8085,7 +8085,7 @@
       "executable": false
     },
     "src/modules/integrations/mailboxes/follow/sync.ts": {
-      "sha256": "60d47e26b94a72b7a63f74ef5cdf072ac06cf413df167ae2ea7422fb8cb35d37",
+      "sha256": "cb7b8659347bb9ffddd0bc9fd38bc3a7fa518b9295f13137fd2081061f7ca023",
       "executable": false
     },
     "src/modules/integrations/mailboxes/history-provider.ts": {
@@ -8113,11 +8113,11 @@
       "executable": false
     },
     "src/modules/integrations/mailboxes/mode.ts": {
-      "sha256": "f8456282831f1dd8b37b54aaef634ec94af232b81cc1178aedbc35a8f7a316dd",
+      "sha256": "1ee42b1c140c06c823153988eee9a79bec61248b53ffd89274dfbe8f038ecfeb",
       "executable": false
     },
     "src/modules/integrations/mailboxes/oauth-provider.ts": {
-      "sha256": "84b10c112256ad9f7f6f9bb8b296424bfb3c90b854234dcc7edcf6864882670d",
+      "sha256": "8c08919d69be2e3cf6220b7dd68f2b67b339a6b1c9d62abbddf43e3ebe7ccc5a",
       "executable": false
     },
     "src/modules/integrations/mailboxes/oauth-routes.ts": {
@@ -8137,7 +8137,7 @@
       "executable": false
     },
     "src/modules/integrations/mailboxes/store.ts": {
-      "sha256": "8950c57bc1ad49f48401c8ca0962cf2496d1edff1d8a1cea92458ec3545d6ce4",
+      "sha256": "d2c168abd0e5f93d93ec9f7fa93020c6946253f30512dbe5cdc66d80d491ae8b",
       "executable": false
     },
     "src/modules/integrations/mailboxes/sync-providers.ts": {
@@ -8145,11 +8145,11 @@
       "executable": false
     },
     "src/modules/integrations/mailboxes/sync.ts": {
-      "sha256": "321982cf27405e55af66e8898131ef133dc878ef353ce858dcba80d04830721b",
+      "sha256": "715963faf200b614d1a71886d5dd9c7e1b8990bf0302620a1a35dcd094d386e7",
       "executable": false
     },
     "src/modules/integrations/mailboxes/types.ts": {
-      "sha256": "9d3ff5d2257ef58ad6a3cd4efef74dd7dfff357edcca5a69e343cfd2acc17ebc",
+      "sha256": "3b7787dae7f356ed0e4613879fae44c61c73ffe767d603e38b7286df01eb54f1",
       "executable": false
     },
     "src/modules/integrations/mailgun-configuration.mjs": {
@@ -10061,7 +10061,7 @@
       "executable": false
     },
     "src/modules/move-in/mailbox-follow-authority.ts": {
-      "sha256": "c849ed7556cb02a08f6954ef95a74759ccc1b6b09d143ec3b67a21e5037d1227",
+      "sha256": "069ce6e3b71dc5ccce102dc315550b42b36bdb58294a7fa38543377156813440",
       "executable": false
     },
     "src/modules/move-in/mailbox-privacy.ts": {
@@ -10069,7 +10069,7 @@
       "executable": false
     },
     "src/modules/move-in/other-desk.ts": {
-      "sha256": "7d73565dc886b2644c5540726ff187f51d3853bc14093b7601ec8278359bc778",
+      "sha256": "3b884036c20edf4c1057c2bb2f396fbee5d0dee4af6652b6adeb9c8599bfad16",
       "executable": false
     },
     "src/modules/move-in/ownership.ts": {
@@ -12537,7 +12537,7 @@
       "executable": false
     },
     "src/platform/scheduled-due.ts": {
-      "sha256": "44bcb4a8c5668d6e9d97adf8aa49a70a2c1f5d1fbd544d0b67381174969463e1",
+      "sha256": "a427b72e271e98c51e7c0a9afe5e911212ff0357c451de22205e67dcc0304ca8",
       "executable": false
     },
     "src/platform/scheduled-maintenance-due.ts": {

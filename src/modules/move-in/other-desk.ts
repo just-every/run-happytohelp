@@ -26,7 +26,7 @@ const LOOK_BACK=30*86400000
  * whole list, read once before it. */
 export async function waitsSince(env:Env):Promise<string>{
  const {results}=await env.DB.prepare(`SELECT value vendor,${began('value')} at,CASE value WHEN 'zendesk' THEN EXISTS(SELECT 1 FROM move_in_zendesk_pulls WHERE session_hash>='follow:' AND session_hash<'follow;')
-  WHEN 'mailbox' THEN EXISTS(SELECT 1 FROM mailbox_connections WHERE json_extract(cursor_json,'$.mode')='follow') ELSE 0 END followed FROM json_each(?)`)
+  WHEN 'mailbox' THEN EXISTS(SELECT 1 FROM mailbox_connections WHERE json_extract(cursor_json,'$.follow')=1) ELSE 0 END followed FROM json_each(?)`)
   .bind(JSON.stringify(Object.keys(names))).all<{vendor:string;at:number|null;followed:number}>()
  const known=results.filter(row=>row.at!==null).map(row=>`WHEN '${row.vendor}' THEN ${Number(row.at)-(row.followed?LOOK_BACK:0)}`)
  return known.length?`CASE desk.vendor ${known.join(' ')} END`:'NULL'

@@ -25,7 +25,7 @@ export async function exchangeToken(env:Env,provider:OAuthProvider,params:Record
  const token=await providerJson(config.token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.clientId,client_secret:config.clientSecret,...params,...(mode==='live'?{}:{scope:config.scope})}).toString()},65536)
  if(typeof token.access_token!=='string'||!token.access_token||(token.refresh_token!==undefined&&typeof token.refresh_token!=='string')||(!token.refresh_token&&!prior?.refreshToken)||!Number.isFinite(Number(token.expires_in))||Number(token.expires_in)<=0)throw new HTTPException(502,{message:'Mailbox provider did not issue an offline credential'})
  if(mode!=='live'&&typeof token.scope==='string'&&token.scope.split(/\s+/).some((scope:string)=>!config.scope.split(' ').includes(scope)))throw new HTTPException(502,{message:'Mailbox provider granted permissions beyond reading. Remove its earlier grant and authorize read access again.'})
- return {...(mode==='live'?{}:{mode}),accessToken:token.access_token,refreshToken:token.refresh_token||prior!.refreshToken,expiresAt:Date.now()+Number(token.expires_in)*1000}
+ return {...(mode==='live'?{}:{mode:'history' as const}),accessToken:token.access_token,refreshToken:token.refresh_token||prior!.refreshToken,expiresAt:Date.now()+Number(token.expires_in)*1000}
 }
 export async function accessToken(env:Env,row:MailboxRow){
  const credential=await readCredential<OAuthCredential>(env,row)

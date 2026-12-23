@@ -57,7 +57,7 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN (${recoveryDueSql(now)}) THEN 1
  WHEN EXISTS(SELECT 1 FROM email_deliveries WHERE state='sending' AND (+id GLOB 'message:*:notification' OR +id GLOB 'message:*:notification:*') AND updated_at<${now}-120000 AND error IS NOT 'Sending authority is being restored; this email will be sent again automatically') THEN 1
  WHEN EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.status='connected' AND m.provider<>'forwarding'
-   AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')<>'history' AND (m.sync_lock_until IS NULL OR m.sync_lock_until<${now})
+   AND (coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' OR json_extract(m.cursor_json,'$.follow')=1 AND (coalesce(m.last_sync_at,0)<=${now}-300000 OR json_extract(m.cursor_json,'$.whole') IS NOT 1 OR json_extract(m.cursor_json,'$.batch') IS NOT NULL)) AND (m.sync_lock_until IS NULL OR m.sync_lock_until<${now})
    AND (m.error_code IS NULL OR m.updated_at<=${now}-300000)
    AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=m.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)) THEN 1
  WHEN (?9 AND (

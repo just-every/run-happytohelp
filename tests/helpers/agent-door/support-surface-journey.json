@@ -384,6 +384,45 @@
       ]
     },
     {
+      "id": "away-message-off",
+      "tool": "happytohelp.away_message.set",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "on": false
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "away-message-on",
+      "tool": "happytohelp.away_message.set",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "on": true
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
+          }
+        }
+      ]
+    },
+    {
       "id": "ai-replies-draft",
       "tool": "happytohelp.ai_replies.draft",
       "args": {

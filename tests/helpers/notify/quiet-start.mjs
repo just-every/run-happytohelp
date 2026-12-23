@@ -3,6 +3,8 @@ import {randomUUID} from 'node:crypto'
 import {startApp} from '../../journeys/kit/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {sponsorBindingFixture} from '../agent-door/sponsor-binding-fixture.mjs'
+import {resultOf} from '../agent-door/effect-workflow-assertions.mjs'
+import {door} from './automatic.mjs'
 
 const askFirst=()=>{const free=autonomousPolicy();return {...free,rules:[...free.rules,{id:'outside',class:'external',do:'approval',approver:['sponsor'],wait:'PT1H'}]}}
 const sender='staff@desk.example.test',inbox='intake@desk.example.test'
@@ -23,7 +25,7 @@ async function desk(app,token,project,sent){
    const chat=await app.ok('/api/conversations',{token:visitor.token,body:{projectId:project}})
    await app.ok(`/api/conversations/${chat.id}/messages`,{token:visitor.token,body:{localId:randomUUID(),content:'Is anyone there?',expectedRevision:0}})
    await app.drainJobs();await app.scheduled()
-   return (await app.ok(`/api/conversations/${chat.id}/messages`,{token:visitor.token})).messages.filter(message=>message.actor_role!=='contact').length
+   return (await app.ok(`/api/conversations/${chat.id}/messages`,{token:visitor.token})).messages.filter(message=>message.actor_role!=='contact').map(message=>message.content)
   },
   async mail(){
    const id=randomUUID(),before=sent.length
@@ -52,15 +54,24 @@ export async function quietStartJourney(){
   const d=await desk(f.app,f.owner.token,f.owner.projectId,quiet)
   assert.deepEqual(await d.on(),{...all(false),survey:false})
   assert.equal((await d.read()).started_off,true)
-  assert.equal(await d.chat(),0)
+  assert.deepEqual(await d.chat(),[])
   assert.deepEqual(await d.mail(),{received:0,solved:0})
   await d.turn('away_reply',true);await d.turn('request_received',true)
   await f.advanceRevision(askFirst())
-  assert.equal(await d.chat(),1)
+  assert.equal((await d.chat()).length,1)
   assert.deepEqual(await d.mail(),{received:1,solved:0})
   const next=await d.call('/api/management/projects',{body:{name:'Second desk',allowed_origin:'https://second.example.test'}})
   const second=(await d.call(`/api/management/projects/${next.id}/automatic-messages`)).data
   assert.ok(second.messages.every(message=>!message.on),'the same owner gets the next workspace the same way')
+  // The company's agent quiets it at once, and asks its owner once, with the words, to let it go again.
+  const away='happytohelp.away_message.set',{call,done}=await door(f,[away]),args={project_id:f.owner.projectId},words='We are at the workshop until four.'
+  assert.equal((await done(away,{...args,on:false,idempotency_key:randomUUID()})).on,false)
+  const pending=resultOf(await call(away,{...args,on:true,nobody_online:words,idempotency_key:randomUUID()})),path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
+  assert.deepEqual(await d.chat(),[],'nothing goes while the owner is asked')
+  const person=(route,body)=>f.app.ok(route,{body,headers:{Origin:f.app.origin,Cookie:'h2h_session='+f.owner.token}}),{approval}=await person(path)
+  assert.ok(approval.summary.items.join(' ').includes(words))
+  await person(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes})
+  assert.equal(await d.chat().then(messages=>messages.join().includes(words)),true)
  }finally{await f.app.close()}
 
  // Without the rule nothing changes, and a rule that comes to a workspace already here changes nothing either.
@@ -69,7 +80,7 @@ export async function quietStartJourney(){
   await g.connect();await g.adopt()
   const d=await desk(g.app,g.owner.token,g.owner.projectId,usual)
   assert.deepEqual(await d.on(),{...all(true),survey:false})
-  assert.equal(await d.chat(),1)
+  assert.equal((await d.chat()).length,1)
   assert.deepEqual(await d.mail(),{received:1,solved:1})
   await d.turn('ticket_solved',true)
   await g.app.db.prepare('UPDATE projects SET created_at=0').run()

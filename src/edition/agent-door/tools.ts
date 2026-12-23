@@ -55,6 +55,7 @@ import {optOutTools} from './opt-outs'
 import {scheduledRepliesSchema,withScheduledReplies} from './scheduled-read'
 import {unschedule} from './unschedule'
 import {aiReplyTools} from './ai-replies'
+import {awayMessageTools} from './away-message'
 import {heldMailSchema,heldMailTools} from './held-mail'
 import {ownerAnswersSchema} from './owner-waiting'
 import {olderWaitingSchema} from './older-waiting'
@@ -249,5 +250,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   mutation('conversations.unschedule','Take back a reply you scheduled',['CONVERSATION-001'],schema({id:conversationId,scheduled_id:{...string,description:'id of your waiting reply, from ticket.scheduled_replies in happytohelp.conversations.read or from the scheduled result.'}}),'conversations.reply',(a,ctx,actor,authority)=>unschedule(env,ctx,actor,a,authority),' Only a reply you scheduled with send_at that still waits. Nothing is sent and the customer is not told.','happytohelp.conversations.reply'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:conversationId,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].map(toolWithTimes).sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...awayMessageTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].map(toolWithTimes).sort((a,b)=>a.name.localeCompare(b.name))
 }

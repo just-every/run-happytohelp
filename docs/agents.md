@@ -20,6 +20,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.articles.publish` | `happytohelp.articles.publish` | Write | external, sensitive |
 | `happytohelp.articles.read` | `happytohelp.articles.read` | Read | standard, sensitive |
 | `happytohelp.articles.revise` | `happytohelp.articles.revise` | Write | standard |
+| `happytohelp.away_message.set` | `happytohelp.away_message.set` | Write | standard, external |
 | `happytohelp.context.read` | `happytohelp.context.read` | Read | standard, sensitive |
 | `happytohelp.conversations.assign` | `happytohelp.conversations.assign` | Write | standard |
 | `happytohelp.conversations.draft` | `happytohelp.conversations.draft` | Write | standard |

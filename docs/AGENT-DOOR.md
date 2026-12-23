@@ -1857,7 +1857,8 @@ A new installation under a rule to ask before customer messages starts with
 `request_received` and `ticket_solved` configured off, and with the away message
 and rating request off. The owner turns each on under **Settings → Workspace →
 Notifications**; see [Messages that go out by themselves](SETUP-WORKFLOW.md#messages-that-go-out-by-themselves).
-No tool here turns them on.
+An agent can ask to turn the away message on with
+[`happytohelp.away_message.set`](#set-the-away-message).
 
 Use the same procedure separately for each family. Each write takes the
 top-level `project_id`, the indicated value as `revision` and its own fresh
@@ -1894,6 +1895,21 @@ Stop, withdrawal and detachment never lift a hold. A native owner can recover
 it in [Notifications](email.md#inspect-or-hold-automatic-customer-notices).
 Read that guide for the precise cutoff and exceptions. No notice write changes
 inbound routing, sends mail itself or recalls a previously claimed attempt.
+
+## Set the away message
+
+`happytohelp.away_message.set` turns the message posted once in a chat that starts
+while the team is away on or off with `project_id`, `on` and a fresh
+`idempotency_key`. Add `outside_hours`, `nobody_online` or `closed` to set the words
+for that reason, or an empty string for the standard words. Read what stands with
+`happytohelp.settings.read`: `away_reply_enabled`, `availability_schedule.message`,
+`presence_away_message` and `unavailable_message`. It needs its own name as a scope,
+`settings.manage` and the owner or admin role.
+
+Turning it off is `standard`. Turning it on or changing its words is `external`, or
+`customer-send` under catalogue 2, so a rule to ask before customer messages asks
+the owner once, with the exact words, and his yes lasts. Words that promise money
+are refused, as for the welcome message. Opening hours stay with people.
 
 ## Decide whether AI answers customers by itself
 

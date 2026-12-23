@@ -727,6 +727,88 @@
       }
     },
     {
+      "name": "happytohelp.away_message.set",
+      "scope": "happytohelp.away_message.set",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "external"
+      ],
+      "clauses": [
+        "WIDGET-001",
+        "ACCESS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "outside_hours": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Outside opening hours. An empty string gives the standard words back."
+          },
+          "nobody_online": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "When nobody is online. An empty string gives the standard words back."
+          },
+          "closed": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "While new conversations are off. An empty string gives the standard words back."
+          }
+        },
+        "required": [
+          "project_id",
+          "on"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "outside_hours": {
+            "type": "string"
+          },
+          "nobody_online": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "string"
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "project_id",
+          "on",
+          "outside_hours",
+          "nobody_online",
+          "closed",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.context.read",
       "scope": "happytohelp.context.read",
       "readOnly": true,
@@ -7840,6 +7922,45 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "away-message-off",
+      "tool": "happytohelp.away_message.set",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "on": false
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "away-message-on",
+      "tool": "happytohelp.away_message.set",
+      "args": {
+        "project_id": {
+          "$from": "ai-replies-read",
+          "pointer": "/ai_replies/project_id"
+        },
+        "on": true
+      },
+      "expect": [
+        {
+          "class": "external",
+          "facts": {
+            "measure": 1,
+            "counterparty": "public"
           }
         }
       ]

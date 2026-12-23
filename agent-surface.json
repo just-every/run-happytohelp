@@ -988,6 +988,12 @@
             "maxLength": 200,
             "description": "Only the tickets of this problem, in any status: the tracking ticket itself and every ticket linked to it with happytohelp.conversations.link. not_a_problem when that ticket tracks no problem."
           },
+          "updated_since": {
+            "type": "string",
+            "minLength": 17,
+            "maxLength": 40,
+            "description": "Only tickets, in any status, where something happened at or after this moment: a message, a private note, a new status, priority or assignee, or what an import brought in since, however old it is. ISO 8601 with its zone, such as 2026-12-01T09:00:00Z. Note the time before each call and pass it, a minute earlier, in the next one: a ticket may come twice, and none is missed."
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,

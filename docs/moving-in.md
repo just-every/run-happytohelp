@@ -1018,6 +1018,8 @@ Separate documented supplements are supported:
 - [Macros 2.16](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/macros/macro): `type: "macro"`, `id`, `name`, body, ISO8601 creation/update strings, `visible_to: "everyone"`, and an `available_on` list containing `inbox`. Team-restricted macros are rejected. Both original HTML and plain text are inspected before conversion. Dynamic placeholders, including XML-like `<attribute>` elements and their fallback values, are rejected explicitly because native saved replies cannot preserve their behavior. The API's `{type:"list",data:[...]}` envelope is accepted. Unsupported sibling collections and unknown fields receive source-located omissions; their records count in the review.
 - [Articles](https://developers.intercom.com/docs/references/rest-api/api.intercom.io/articles): `type: "article"`, source ID, title, body, Unix creation/update times and explicit `state: "published"` or `"draft"`. Unsupported audience restrictions are rejected. Publication state is preserved. HTML is converted to native Markdown; a provided article `body_markdown` is preserved.
 
+A conversation comes in once. If somebody writes in it in Intercom after its import, a later file that holds it again is refused as `source_changed_conflict` and the new messages stay out. While Intercom is still in use, bring the finished conversations first and the open ones at the moment you switch.
+
 Conversation exports do not establish that contacts, macros or articles are included automatically. Obtain the appropriate supplemental records through their documented APIs and permissions.
 
 ## Freshdesk

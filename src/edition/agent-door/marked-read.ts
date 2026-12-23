@@ -117,7 +117,7 @@ async function policyRecord(rt: Runtime, { approval, decision, manager, business
   if (!row) return null
   const saved: SavedApproval = JSON.parse(row.saved), { principal, evidence } = saved, { grant } = principal, rule = askingRule(saved)
   if (saved.standing || evidence.effect || evidence.company_policy || saved.door !== 'mcp' || principal.source !== 'business' || !rule || !grant ||
-    principal.agent.id !== manager || grant.business !== business ||grant.subject !== owner || grant.installation !== rt.options.trust!.installationId) return null
+    principal.agent.id !== manager || grant.business !== business || grant.subject !== owner || grant.installation !== rt.options.trust!.installationId) return null
   return { ...row, saved, grant, rule, answered: (JSON.parse(row.approvals) as ApprovalMark[]).map(mark => Date.parse(mark.at)), named: 'person:' + grant.subject, held: true }
 }
 

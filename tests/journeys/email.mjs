@@ -41,20 +41,14 @@ test('a Business\'s HappyToHelp on its conversation mailbox sends a customer an 
  await sponsoredAudience()
 })
 
-test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP, and a mailbox that people still answer from shows who waits without a change in it',async()=>{
+test('read-only mailbox history uses reviewed inert imports, deduplicates selected folders, refuses sending and undoes unchanged records for Gmail, Microsoft and IMAP, and a mailbox that people still answer from shows who waits without a change in it, while a live mailbox brings the office\'s own answers, a teammate\'s mail and moved mail to their tickets once and mails nobody twice',async()=>{
  await mailboxHistoryJourney()
  await mailboxHistoryFilesJourney()
  await mailboxFollowJourney('imap')
  await mailboxFollowJourney('gmail')
  await mailboxFollowJourney('microsoft')
  await mailboxFollowJourney('microsoft',{shared:true})
-})
-
-test('an answer that the office writes in Gmail, Microsoft 365 or an IMAP mailbox itself stands in its ticket as the team\'s, is mailed to nobody and leaves a later question open, and private mail stays out',async()=>{
  await mailboxAnswersJourney()
-})
-
-test('a teammate\'s mail to a client with the office in copy opens the client\'s ticket, mail put into the Inbox after it arrived comes in once, and receipts leave from the mailbox the customer wrote to',async()=>{
  await teammateMailJourney()
  await movedMailJourney()
  await mailboxNoticesJourney()

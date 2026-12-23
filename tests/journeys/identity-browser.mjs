@@ -18,8 +18,7 @@ test('an owner records a deployment profile and executed evidence, sees activati
 import {builtOutcomes} from '../helpers/first-run/outcomes.mjs'
 import {activationBrowserJourney} from '../helpers/first-run/activation-browser.mjs'
 test('a first owner and a signed-in owner reach Setup and install a working widget',async()=>{await builtOutcomes();await localEmailSetupBrowser()})
-test('an owner coming back from Google or Microsoft sees that the mailbox is connected, and a stopped mailbox says what helps',mailboxWordsBrowser)
-test('Setup observes receipts, protects keys and preserves uncertain mail across restarts',activationBrowserJourney)
+test('Setup observes receipts, protects keys and preserves uncertain mail across restarts, and a mailbox says whether it is connected and what helps when it stopped',async t=>{await activationBrowserJourney(t);await mailboxWordsBrowser(t)})
 
 import {widgetIdentitySwitchBrowser} from '../helpers/widget/identity-switch-browser.mjs'
 test('in one browser the widget keeps every visitor to its own conversation across sign-in, sign-out, account switches and shutdown',async()=>{

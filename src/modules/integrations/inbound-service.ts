@@ -86,7 +86,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
  // A report is the outcome of mail to its recipient, so it is kept as mail about them.
  const sender=report?.recipient??from
  const consumedGrant=possessed?{recipient:from,token_hash:await hashToken(target.replyToken!)}:undefined
- const refusal=(closed:{id:string;subject:string|null}|null)=>new ClosedTicketRefusal(trusted&&closed?{projectId:project.project_id,conversationId:closed.id,member:from,subject:closed.subject||'',receiptId:recordId}:null)
+ const refusal=(closed:{id:string;subject:string|null}|null)=>new ClosedTicketRefusal(trusted&&closed?{projectId:project.project_id,conversationId:closed.id,member:from,subject:closed.subject||'',receiptId:recordId,addressed:[...to,...cc,...(input.headerTo||[])]}:null)
  if(prior){
   if(prior.project_id!==project.project_id||!sameInboundIntent(prior.intent_hash,intentHash)&&!recovering&&!await legacyInboundIntentMatches(env,project.project_id,prior.intent_hash,intent,target.mailbox,addressed)){
    await suspendRefusedEmail(env,input,{projectId:project.project_id,identity:intentHash,reason:'message_identity_conflict'})

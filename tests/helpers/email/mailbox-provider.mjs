@@ -12,11 +12,11 @@ const mime=(provider,address,id)=>`From: Customer <customer@example.com>\r\nTo: 
 
 export async function mailboxProviderJourney(){
  const sent=[],notices=[],receipts=[],authorization=[],failures={gmail:false,microsoft:false},accounts=new Map(),polls=[]
- let noticeFailure=false,later=false
+ let noticeFailure=false,later=false,closed=false
  const addresses={gmail:'gmail.support@example.test',microsoft:'m365.support@example.test'}
  const app=await startApp({captureQueue:true,bindings:{APP_ORIGIN:'https://app.example',INBOUND_EMAIL_TOKEN:'gateway-fixture',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'installation-fixture',EMAIL_FROM:'support@example.test',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),GOOGLE_MAIL_CLIENT_ID:'google-client-fixture',GOOGLE_MAIL_CLIENT_SECRET:'google-secret-fixture',MICROSOFT_MAIL_CLIENT_ID:'microsoft-client-fixture',MICROSOFT_MAIL_CLIENT_SECRET:'microsoft-secret-fixture'},outbound:async request=>{
   const url=new URL(request.url),provider=url.hostname.includes('google')?'gmail':'microsoft',base='https://gmail.googleapis.com/gmail/v1/users/me'
-  if(url.hostname==='api.resend.com'){const body=await request.json();if(body.subject.startsWith('Not delivered:')){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/^Request \S+ received$/.test(body.subject))receipts.push(body);return Response.json({id:crypto.randomUUID()})}
+  if(url.hostname==='api.resend.com'){const body=await request.json();if(/^Not (delivered|added):/.test(body.subject)){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/^Request \S+ received$/.test(body.subject))receipts.push(body);return Response.json({id:crypto.randomUUID()})}
   if(url.pathname.endsWith('/token')){const body=new URLSearchParams(await request.text());authorization.push(body);assert.ok(body.get('code_verifier')||body.get('grant_type')==='refresh_token');const account=accounts.get(body.get('code'));return Response.json({access_token:account?.code||provider+'-access-fixture',refresh_token:provider+'-refresh-fixture',expires_in:3600,token_type:'Bearer',scope:provider==='gmail'?'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.settings.basic':'Mail.Read Mail.Send User.Read'})}
   const account=accounts.get(request.headers.get('authorization')?.replace(/^Bearer /,''))
   if(account){
@@ -45,6 +45,8 @@ export async function mailboxProviderJourney(){
   if(url.pathname.endsWith('/messages/18f-message-001-later'))return Response.json({id:'18f-message-001-later',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'451',raw:b64(mime('gmail',addresses.gmail,'gmail-first-later').replace('Please replace the damaged shipment.','Any news?'))})
   if(url.pathname.endsWith('/messages/18f-message-001'))return Response.json({id:'18f-message-001',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'452',raw:b64(mime('gmail',addresses.gmail,'gmail-first'))})
   if(url.pathname.endsWith('/messages/18f-message-002'))return Response.json({id:'18f-message-002',threadId:'18f-thread-002',labelIds:['INBOX'],historyId:'453',raw:b64(mime('gmail',addresses.gmail,'gmail-second').replace('<customer@example.com>','<second.customer@example.com>'))})
+  if(url.pathname.endsWith('/messages/18f-message-005'))return Response.json({id:'18f-message-005',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'454',raw:b64(mime('gmail',addresses.gmail,'gmail-teammate-late').replace('Customer <customer@example.com>','Owner <owner-mailboxes@example.test>').replaceAll('header.d=example.com','header.d=example.test').replaceAll('header.from=example.com','header.from=example.test').replace('To: '+addresses.gmail,'To: customer@example.com\r\nCc: '+addresses.gmail).replace('Content-Type:','In-Reply-To: <gmail-first@example.com>\r\nContent-Type:').replace('Please replace the damaged shipment.','It arrived, thank you for waiting.'))})
+  if(url.pathname.endsWith('/history')&&closed)return Response.json({history:[{id:'454',messagesAdded:[{message:{id:'18f-message-005',labelIds:['INBOX']}}]}],historyId:'454'})
   if(url.pathname.endsWith('/history'))return Response.json(later?{history:[{id:'453',messagesAdded:[{message:{id:'18f-message-002',labelIds:['INBOX']}}]}],historyId:'453'}:{history:[],historyId:'452'})
   if(url.hostname==='cloudflare-dns.com')return Response.json({Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})
   throw new Error('Unexpected provider edge '+url)
@@ -79,6 +81,10 @@ export async function mailboxProviderJourney(){
    if(provider==='gmail'){
     later=true;assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).received,1)
     await app.until(async()=>{await app.drainJobs();await app.scheduled();return receipts.length},{message:'new mail is acknowledged'})
+    // A teammate's own answer, with the office in copy, to a ticket that is Closed by now.
+    await app.db.prepare("UPDATE conversations SET status_category='closed' WHERE id=?").bind(message.conversation_id).run()
+    closed=true;assert.equal((await app.ok(`${base}/${row.id}/poll`,{token,body:{}})).failed,1);closed=false
+    assert.equal(notices.length,1);assert.match(notices[0].text,/Your own mailbox sent it to customer@example\.com, so there is nothing to send again/)
    }
    const ticket=await app.ok(`/api/dashboard/projects/${workspace.projectId}/tickets`,{token,body:{kind:'email',localId:provider+'-operator-ticket',requesterEmail:'new.customer@example.com',subject:'Replacement shipment',content:'Your replacement ships today.',mailboxId:row.id,cc:['finance@example.com'],bcc:['archive@example.com']}})
    await app.until(()=>sent.some(wire=>wire.provider===provider),{message:provider+' send'})

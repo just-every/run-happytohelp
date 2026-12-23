@@ -11,10 +11,14 @@ export async function importErasureJourney(){
   const peer=ticket(5002);peer.ticket.requester_id=8
   peer.ticket.attachments=[attachment(82,'peer-receipt.txt',publicBytes)]
   peer.ticket.conversations=[{...peer.ticket.conversations[0],user_id:7,attachments:[attachment(83,'cross-private.txt',privateBytes)]}]
-  const original=encode([...suppliedFreshdesk(),peerContact,peer]),ready=await review(h,'freshdesk',original)
+  // The customer was an agent of that Freshdesk once and answered the peer there.
+  const answered=ticket(5003);answered.ticket.requester_id=8;answered.ticket.conversations=[{...answered.ticket.conversations[0],id:6003,user_id:7,private:false,incoming:false,body:'<p>Answered by Ada before leaving</p>',body_text:'Answered by Ada before leaving'}]
+  const original=encode([...suppliedFreshdesk(),peerContact,peer,answered]),ready=await review(h,'freshdesk',original)
   await apply(h,ready)
   const own=(await rows(h,"SELECT c.id,c.contact_id FROM conversations c JOIN move_in_conversations m ON m.conversation_id=c.id WHERE m.source_id='5001'"))[0]
   const other=(await rows(h,"SELECT c.id,c.contact_id FROM conversations c JOIN move_in_conversations m ON m.conversation_id=c.id WHERE m.source_id='5002'"))[0]
+  const byAda=()=>rows(h,"SELECT m.actor_role,m.content FROM messages m JOIN move_in_conversations s ON s.conversation_id=m.conversation_id WHERE s.source_id='5003' ORDER BY m.revision")
+  assert.deepEqual((await byAda()).at(-1),{actor_role:'operator',content:'Answered by Ada before leaving'})
   await h.contactSession('visitor','p',own.contact_id)
   const visitor=JSON.stringify(await h.call(`/api/conversations/${own.id}/messages`,{actor:'visitor'}))
   assert.ok(visitor.includes('Refund sent.'));assert.ok(visitor.includes('public-receipt.txt'))
@@ -44,6 +48,7 @@ export async function importErasureJourney(){
   assert.equal((await rows(h,"SELECT COUNT(*) n FROM messages WHERE conversation_id=? AND content<>''",own.id))[0].n,0)
   assert.deepEqual((await rows(h,'SELECT * FROM contacts WHERE id=?',other.contact_id))[0],peerBefore)
   assert.deepEqual(await rows(h,'SELECT * FROM messages WHERE conversation_id=?',other.id),peerMessages)
+  assert.deepEqual((await byAda()).map(row=>!!row.content),[true,false],'the peer keeps their own words')
   const remaining=await rows(h,'SELECT * FROM media')
   assert.equal(remaining.length,1);assert.equal(remaining[0].filename,'peer-receipt.txt')
   assert.deepEqual((await h.download(`/api/conversations/${other.id}/media/${remaining[0].id}`)).bytes,publicBytes)

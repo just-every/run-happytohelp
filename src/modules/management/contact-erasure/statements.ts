@@ -16,7 +16,7 @@ import {emailErasureStatements} from '../../integrations/email-erasure'
 import {workflowErasureCount,workflowErasureStatements} from '../../workflows/erasure'
 import type {Env} from '../../../platform/env'
 import {erasureInboundEvidenceStatements} from './inbound-evidence'
-import {attempts,contextJobs,contextTables,conversations,generations,localJobs,messages,projectConversations,staged,subject,trackedTables} from './scope'
+import {attempts,contextJobs,contextTables,conversations,generations,localJobs,messages,projectConversations,staged,subject,trackedTables,wroteAsAgent} from './scope'
 import {contactDoorErasure} from '../../../edition/agent-door/erasure'
 import {factErasureStatements} from '../../customers/facts/erasure'
 
@@ -114,6 +114,7 @@ export async function erasureStatements(env: Env, request: ErasureRequest) {
     ...customerErasureStatements(env,projectId,contactId),
     ...csvCustomerErasureStatements(env,projectId,contactId,request.csvIdentities??request.emails),
     ...portalErasureStatements(env,projectId,contactId,request.emails),
+    withTime(`UPDATE messages SET content='',intent_hash=NULL,local_id=${erasedLocalId},erased_at=?3 WHERE project_id=?1 AND ${wroteAsAgent} AND erased_at IS NULL`, now),
     // Copies of the contact's data held outside the canonical rows, removed while those rows still identify them
     // (the legacy journal's copies are cleared before this batch: contact-erasure/archive.ts).
     ...await importErasureStatements(env,projectId,contactId,request.emails),

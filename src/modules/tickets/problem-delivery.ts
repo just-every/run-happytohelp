@@ -2,7 +2,7 @@ import type {Actor,Env} from '../../platform/env'
 import {memberAccess} from '../access/gate'
 import {doNotWriteSql} from '../customers/do-not-write'
 import {sendEmail,resendHeldEmails,emailConfigured,emailOffMessage,type EmailInput} from '../integrations/email'
-import {rerMailHeld,openRerMailHolds} from '../integrations/rer-mail-hold'
+import {mailHeld,mailHeldSql,openMailHolds} from '../integrations/mail-holds'
 import {renderConversationEmail} from '../integrations/email-content'
 import {recipientReplyAddress} from '../integrations/email-reply-address'
 import {loopSuppressionHeaders} from '../integrations/notification-delivery'
@@ -33,13 +33,13 @@ async function problemEmail(env:Env,row:any,item:any,message:any):Promise<EmailI
  const replyTo=settings?await recipientReplyAddress(env,settings.inbound_address,row.project_id,row.incident_id,item.destination.recipient):undefined
  return {...content,to:item.destination.recipient,replyTo,projectId:row.project_id,subject:'Reply to your support conversation',headers:loopSuppressionHeaders(message),idempotencyKey:`message:${message.id}:notification`}
 }
-/** A reply refused at authenticate after a MAIL_API_KEY rotation is held, whatever its
- * attempt became. Replay fails it after the hold's bound, or resends a sending
+/** A reply refused at authenticate after a MAIL_API_KEY rotation, or by the installation's
+ * own provider for now, is held, whatever its attempt became. Replay fails it after the hold's bound, or resends a sending
  * attempt's command once while the reviewed destination is unchanged; that attempt
  * then settles from the delivery's outcome. */
 async function heldProblemReply(env:Env,row:any,message:any){
  const id=`message:${message.id}:notification`,sending=row.state==='sending'&&row.message_id===message.id
- if(await openRerMailHolds(env,id)&&sending){
+ if(await openMailHolds(env,id)&&sending){
   const item=JSON.parse(row.plan_json).tickets.find((entry:any)=>entry.id===row.incident_id)
   const ticket=await env.DB.prepare(`SELECT c.*,${problemRequesterSql()} problem_requester_json FROM conversations c WHERE c.id=? AND c.project_id=? AND ${problemAvailableSql()}`).bind(row.incident_id,row.project_id).first<any>()
   if(item&&ticket&&sameDestination(await problemDestination(env,row.project_id,ticket,JSON.parse(ticket.problem_requester_json)),item.destination))await resendHeldEmails(env,[await problemEmail(env,row,item,message)])
@@ -47,7 +47,7 @@ async function heldProblemReply(env:Env,row:any,message:any){
  if(!sending)return {state:row.state,reason:row.reason??undefined}
  const delivery=await env.DB.prepare('SELECT state,error FROM email_deliveries WHERE id=?').bind(id).first<{state:string;error:string|null}>()
  // Still held, or another worker's resend is in flight: that worker settles the attempt.
- if(delivery?.state==='sending')return {state:'sending',reason:delivery.error===rerMailHeld?rerMailHeld:'Delivery is uncertain and will not be replayed'}
+ if(delivery?.state==='sending')return {state:'sending',reason:mailHeld(delivery.error)?delivery.error!:'Delivery is uncertain and will not be replayed'}
  const state=delivery?.state==='sent'?'sent':delivery?.state==='failed'?'failed':'uncertain',reason=state==='failed'?rejected:state==='uncertain'?unconfirmed:null
  await env.DB.prepare("UPDATE ticket_problem_attempts SET state=?,reason=?,updated_at=? WHERE id=? AND state='sending'").bind(state,reason,Date.now(),row.id).run()
  return {state,...(reason?{reason}:{})}
@@ -59,7 +59,7 @@ export async function problemMessageDelivery(env:Env,message:any,actor:Actor):Pr
  if(typeof message.local_id!=='string'||!message.local_id.startsWith('problem:'))return null
  const row=await env.DB.prepare('SELECT a.*,p.actor_id,p.plan_json,p.state preview_state,p.problem_ticket_version,p.problem_revision,p.problem_last_message_id FROM ticket_problem_attempts a JOIN ticket_problem_previews p ON p.id=a.preview_id WHERE a.project_id=? AND a.local_id=? AND a.incident_id=?').bind(actor.projectId,message.local_id,message.conversation_id).first<any>()
  if(!row)return {state:'blocked',reason:'Problem reply receipt is unavailable; no automatic delivery'}
- if(row.state!=='ready'&&await env.DB.prepare("SELECT 1 FROM email_deliveries WHERE id=? AND state='sending' AND error=?").bind(`message:${message.id}:notification`,rerMailHeld).first())return heldProblemReply(env,row,message)
+ if(row.state!=='ready'&&await env.DB.prepare(`SELECT 1 FROM email_deliveries WHERE id=? AND state='sending' AND ${mailHeldSql('error')}`).bind(`message:${message.id}:notification`).first())return heldProblemReply(env,row,message)
  if(row.message_id!==message.id||!['ready','sending','sent'].includes(row.state))return {state:row.state,reason:row.reason??undefined}
  if(row.state!=='ready')return {state:row.state,reason:row.state==='sending'?'Delivery is uncertain and will not be replayed':row.reason??undefined}
  const plan=JSON.parse(row.plan_json),item=plan.tickets.find((entry:any)=>entry.id===row.incident_id)
@@ -85,7 +85,7 @@ export async function problemMessageDelivery(env:Env,message:any,actor:Actor):Pr
  }catch{
   const delivery=await env.DB.prepare('SELECT state,error FROM email_deliveries WHERE id=?').bind(`message:${message.id}:notification`).first<{state:string;error:string|null}>()
   // A held send stays pending for replay to resend once or fail after the hold's bound.
-  if(delivery?.state==='sending'&&delivery.error===rerMailHeld)return {state:'sending',reason:rerMailHeld}
+  if(delivery?.state==='sending'&&mailHeld(delivery.error))return {state:'sending',reason:delivery.error!}
   const state=delivery?.state==='failed'?'failed':'uncertain',reason=state==='failed'?rejected:unconfirmed
   await env.DB.prepare("UPDATE ticket_problem_attempts SET state=?,reason=?,updated_at=? WHERE id=? AND state='sending'").bind(state,reason,Date.now(),row.id).run()
   return {state,reason}

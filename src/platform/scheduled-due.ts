@@ -12,6 +12,7 @@ import {emailConfigured} from '../modules/integrations/email-config'
 import {surveySigningConfigured} from '../modules/outcomes/survey-links'
 import {rerMail} from '../modules/integrations/rer-mail-contract'
 import {abandonedControlSql} from '../modules/integrations/rer-mailbox-control'
+import {sendingDueSql} from '../modules/integrations/provider-mail-hold'
 
 const now='?6'
 const intents=`JOIN native_integration_events e ON e.id=i.event_id AND e.project_id=i.project_id
@@ -55,7 +56,7 @@ const minuteWork=(maintenance:string)=>`SELECT coalesce((${workflowScopeSql}),CA
  WHEN EXISTS(SELECT 1 FROM knowledge_upgrade_reports r LEFT JOIN knowledge_upgrade_progress p ON p.project_id=r.project_id
    WHERE r.completed_at IS NULL AND (p.queued_at IS NULL OR p.queued_at<=${now}-120000) AND (p.lease_token IS NULL OR p.lease_expires_at<=${now})) THEN 1
  WHEN (${recoveryDueSql(now)}) THEN 1
- WHEN EXISTS(SELECT 1 FROM email_deliveries WHERE state='sending' AND (+id GLOB 'message:*:notification' OR +id GLOB 'message:*:notification:*') AND updated_at<${now}-120000 AND error IS NOT 'Sending authority is being restored; this email will be sent again automatically') THEN 1
+ WHEN EXISTS(${sendingDueSql(now)}) THEN 1
  -- A mailbox that stopped a moment ago is due too: its owner is told (mailboxes/stopped-notice.ts).
  WHEN EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.provider<>'forwarding' AND (m.status IN ('reconnect_required','needs_backfill') AND m.updated_at>${now}-600000 OR m.status='connected'
    AND (coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' OR json_extract(m.cursor_json,'$.follow')=1 AND (coalesce(m.last_sync_at,0)<=${now}-300000 OR json_extract(m.cursor_json,'$.whole') IS NOT 1 OR json_extract(m.cursor_json,'$.batch') IS NOT NULL)) AND (m.sync_lock_until IS NULL OR m.sync_lock_until<${now})

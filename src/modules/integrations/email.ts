@@ -6,6 +6,7 @@ import {enforceRateLimit,RateLimitExceeded} from '../../platform/rate-limits'
 import {rerMail,managedMailbox} from './rer-mail-contract'
 import {sendRerMail,RerMailFailure} from './rer-mail'
 import {holdRerMail,claimRerMailHold} from './rer-mail-hold'
+import {ProviderMailRefused,providerRefusedForNow,holdProviderMail,claimProviderHold,settleProviderTry} from './provider-mail-hold'
 import {hashToken} from '../../platform/auth'
 import {localMailOrigin} from '../../edition/local-mail/configuration'
 import {sendDevelopment} from '../../edition/local-mail/sender.mjs'
@@ -50,7 +51,7 @@ async function senderFor(env:Env,input:EmailInput){
 async function updateDelivery(env:Env,id:string,state:'sent'|'failed'|'uncertain',error:string|null,providerId:string|null=null){
  await env.DB.prepare('UPDATE email_deliveries SET state=?,provider_id=coalesce(?,provider_id),error=?,updated_at=? WHERE id=?').bind(state,providerId,error,Date.now(),id).run()
 }
-async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,holdable:boolean):Promise<string|null|{resendId:string}>{
+async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,hold?:{since?:number}):Promise<string|null|{resendId:string}>{
  if((input[legacyWorkflowNotice]||input[delegatedNoticeMail])&&input.mailboxId||input[delegatedNoticeMail]&&selectedEmailProvider(env)!=='resend'){
   await updateDelivery(env,input.idempotencyKey,'failed','Delegated notification transport is unavailable')
   throw new Error('Delegated notification transport is unavailable')
@@ -64,7 +65,7 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
   input={...input,text:sender.text,html:sender.html}
  }
  const send=input[legacyWorkflowNotice]?legacyWorkflowFetch(env,input.idempotencyKey):notificationFetch
- if(rerMail(env))return sendRerMail(env,input,holdable,send)
+ if(rerMail(env))return sendRerMail(env,input,Boolean(hold),send)
  await claimSubmission(env,input)
  if(selectedEmailProvider(env)==='sendgrid'){
   const receipt=await sendGridDelivery(env,input,from,send)
@@ -81,7 +82,12 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
  }
  const response=await send(...request)
  if((input[delegatedNoticeMail]||selectedEmailProvider(env)==='mailgun')&&response.status>=300&&response.status<400)throw new Error('Email provider redirect refused; delivery outcome unknown')
- if(!response.ok){await updateDelivery(env,input.idempotencyKey,response.status>=500?'uncertain':'failed',`Provider HTTP ${response.status}`);throw new HTTPException(502,{message:'Email provider rejected delivery'})}
+ const provider=selectedEmailProvider(env)
+ if(hold&&providerRefusedForNow(provider,response.status))throw new ProviderMailRefused(response.status>=500)
+ // Resend answers a second try with 409 while the first still runs there, or when it took the first with other content.
+ const earlier=hold?.since!==undefined&&provider==='resend'&&response.status===409
+ if(earlier&&(await response.json().catch(()=>null) as {name?:string}|null)?.name==='concurrent_idempotent_requests')throw new ProviderMailRefused(true)
+ if(!response.ok){await updateDelivery(env,input.idempotencyKey,response.status>=500||earlier?'uncertain':'failed',`Provider HTTP ${response.status}`);throw new HTTPException(502,{message:'Email provider rejected delivery'})}
  const receipt=providerReceipt(env,await response.json(),input.to)
  if(!receipt.accepted){await updateDelivery(env,input.idempotencyKey,'failed','Recipient permanently rejected');throw new HTTPException(502,{message:'Email recipient permanently rejected'})}
  if(receipt.id&&selectedEmailProvider(env)==='resend'&&/^message:[^:]+:notification(:|$)/.test(input.idempotencyKey))return {resendId:receipt.id}
@@ -120,7 +126,8 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
      await updateDelivery(env,input.idempotencyKey,'failed','Requester unavailable or email notices disabled')
      return {id:null,state:'failed'}
     }
-    try{if(!hasNoticeRoom(env,first[1]))await enforceRateLimit(env,'outboundNoticesPerProjectMinute',input.projectId)}
+    // A held first message had its place at its first try.
+    try{if(hold?.since===undefined&&!hasNoticeRoom(env,first[1]))await enforceRateLimit(env,'outboundNoticesPerProjectMinute',input.projectId)}
     catch(error){
      if(!(error instanceof RateLimitExceeded))throw error
      await updateDelivery(env,input.idempotencyKey,'failed','Outbound notice rate limit reached; this notice was not sent. No automatic retry.')
@@ -129,7 +136,7 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
    }
   }
   // In a demo copy the send is mocked: it completes with a provider id and nothing leaves.
-  const receipt=await demoEffect(()=>sendThroughSelectedProvider(env,input,from,Boolean(hold)),()=>{
+  const receipt=await demoEffect(()=>sendThroughSelectedProvider(env,input,from,hold),()=>{
    if(input[delegatedNoticeMail])throw new Error('Delegated notification transport is unavailable')
    return `demo_${crypto.randomUUID()}`
   })
@@ -151,6 +158,12 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
    notificationSendSignal()
    await holdRerMail(env,input,hold?.since??Date.now())
    throw new HTTPException(503,{message:error.message})
+  }
+  const limited=error instanceof SendGridSendError&&error.outcome==='rate_limited'
+  if(hold&&(limited||error instanceof ProviderMailRefused)){
+   notificationSendSignal()
+   await holdProviderMail(env,input,{taken:error instanceof ProviderMailRefused&&error.taken})
+   throw new HTTPException(503,{message:'Email provider refused delivery for now'})
   }
   const classified=error instanceof RerMailFailure&&error.state!=='held'?{state:error.state,message:error.message}:sendGridFailure(error)
   if(classified){
@@ -245,7 +258,11 @@ export async function resendHeldEmails(env:Env,inputs:readonly EmailInput[]){
    const from=await senderFor(env,input)
    validateEmailInput(input,from)
    const started=Date.now(),since=await claimRerMailHold(env,input)
-   if(since!==null)await withNotificationSendWindow([input.idempotencyKey],started,()=>submitClaimed(env,input,from,{since}))
-  }catch{console.error('Held managed mail remains pending')}
+   if(since!==null){await withNotificationSendWindow([input.idempotencyKey],started,()=>submitClaimed(env,input,from,{since}));continue}
+   const first=await claimProviderHold(env,input)
+   if(first===null)continue
+   try{await withNotificationSendWindow([input.idempotencyKey],started,()=>submitClaimed(env,input,from,{since:first}))}
+   finally{await settleProviderTry(env,input.idempotencyKey)}
+  }catch{console.error('Held mail remains pending')}
  }
 }

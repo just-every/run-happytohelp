@@ -244,6 +244,16 @@ The mailbox needs every setting and both keys. Nothing makes up a key. A Worker 
 
 The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies its return route, **Settings → Email** shows the receiving route as not active and customer replies are not sent; the owner signs in with a password or `node scripts/hosted-signin.mjs` meanwhile. After qualification, use **Retry connection** or wait for the next route check. Replies an agent prepares keep the approvals the owner set: a reply waiting for approval sends nothing, and an approved reply is sent once.
 
+### When the provider refuses an answer for now
+
+A provider can refuse mail for a while, for example because its quota is used up or it has an outage. HappyToHelp then keeps the answer and sends the same email again: after a minute at first, later every half hour, for up to 23 hours. The message shows that it is still being sent. Do not write the answer again.
+
+- With Resend this covers HTTP 429 and 5xx. Every try carries the same idempotency key, which Resend keeps for 24 hours, so an email it took the first time is not sent twice.
+- With SendGrid, Mailgun and Cloudflare it covers HTTP 429 only, which says that nothing was taken. They document no such key, so a 5xx stays uncertain: check there before you send it again.
+- A timeout or a lost response stays uncertain with every provider.
+
+HappyToHelp stops when the customer has had a later answer in that ticket, asked not to be written to, or the message was removed. An answer that never left is marked as failed, and the owner and the admins get a notice.
+
 ### Resend delivery events
 
 For an installation sending through Resend, subscribe to `email.delivered`

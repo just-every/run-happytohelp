@@ -1,4 +1,5 @@
 import type {Env} from '../../platform/env'
+import {providerMailHeld} from '../../modules/integrations/provider-mail-hold'
 import {receivingState,resolveMx,type Receiving} from '../../modules/integrations/inbound-capability'
 
 type Step={next_step:string;who:string}
@@ -69,11 +70,11 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  * message; this says it once for all, where an agent looks first. The newest rows of the installation bound the read. */
 export async function mailNotLeaving(env:Env,projectId:string){
  const rows=(await env.DB.prepare('SELECT state,error,created_at FROM (SELECT project_id,state,error,created_at FROM email_deliveries ORDER BY rowid DESC LIMIT 200) WHERE project_id=?').bind(projectId).all<{state:string;error:string|null;created_at:number}>()).results
- const left=rows.findIndex(row=>row.state==='sent'),stuck=rows.slice(0,left<0?undefined:left).filter(row=>row.state==='uncertain'||row.state==='failed'&&row.error?.startsWith('Provider HTTP'))
+ const left=rows.findIndex(row=>row.state==='sent'),stuck=rows.slice(0,left<0?undefined:left).filter(row=>row.state==='uncertain'||row.state==='sending'&&row.error===providerMailHeld||row.state==='failed'&&/^Provider HTTP (401|403|429|5\d\d)$/.test(row.error??''))
  if(!stuck.length)return {}
  return {not_leaving:{messages:stuck.length,since:stuck[stuck.length-1].created_at,
-  explanation:'The mail provider has not confirmed these messages, and none has left since. Customers may not have them. HappyToHelp does not send them again by itself.',
-  next_step:'Read email_status on the replies sent since then. Before more replies go out, find out whether the mail provider works. A reply marked uncertain may still have arrived, so check before sending it again.',
+  explanation:'The mail provider has not confirmed these messages, and none has left since. Customers may not have them. HappyToHelp sends a reply again by itself only while its email_status is sending, for up to 23 hours after the provider refused it.',
+  next_step:'Read email_status on the replies sent since then. Before more replies go out, find out whether the mail provider works. Do not write a reply again while it is marked sending. A reply marked uncertain may still have arrived, so check before sending it again.',
   who:'Whoever runs the mail provider account of this installation. Tell the owner.'}}
 }
 const words={type:['string','null']}

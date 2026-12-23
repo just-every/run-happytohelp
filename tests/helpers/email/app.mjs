@@ -10,6 +10,10 @@ async function providerBody(request){
  return {from:form.get('from'),to:form.getAll('to'),subject:form.get('subject'),text:form.get('text'),html:form.get('html'),reply_to:form.get('h:Reply-To'),headers:Object.fromEntries([...form].filter(([name])=>name.startsWith('h:')).map(([name,value])=>[name.slice(2),value]))}
 }
 
+/** A provider took the mail and its answer was cut off on the way. (An `outbound` that throws reaches the
+ * application as a plain HTTP 500, which is an answer.) */
+export const lostResponse=()=>new Response('{"id":',{headers:{'Content-Type':'application/json'}})
+
 export async function mailApp({bindings={},projectId='p',inbound='inbound@example.com',outbox='support@example.com'}={}){
  // Each provider answers as it does on acceptance; `mail.respond(entry)` may answer instead (a refusal,
  // a bounce, or a response held open), and `mail.mode='lost'` loses the response after the request.
@@ -17,7 +21,7 @@ export async function mailApp({bindings={},projectId='p',inbound='inbound@exampl
  const mail={sent:[],mode:'deliver',attempts:0,respond:null}
  const app=await startApp({captureQueue:true,origin:'https://app.example',bindings:{APP_ORIGIN:'https://app.example',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'fixture-resend',EMAIL_FROM:outbox,INBOUND_EMAIL_TOKEN:'fixture-gateway',...bindings},outbound:async request=>{
   if(request.url.startsWith('https://cloudflare-dns.com/'))return Response.json({Status:0,Answer:new URL(request.url).searchParams.get('name')==='unrouted.example'?[]:[{type:15,data:'10 mx.example.com.'}]})
-  mail.attempts++;if(mail.mode==='lost')throw new Error('response lost')
+  mail.attempts++;if(mail.mode==='lost')return lostResponse()
   const entry={url:request.url,host:new URL(request.url).hostname,headers:Object.fromEntries(request.headers),body:await providerBody(request)};mail.sent.push(entry)
   return (await mail.respond?.(entry))??accepted(entry)
  }})

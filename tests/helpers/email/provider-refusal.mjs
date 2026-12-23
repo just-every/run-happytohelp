@@ -37,7 +37,11 @@ export async function providerRefusalJourney(){
   const bob=await write('bob'),replaced=await answer(bob,'Replaced answer.')
   const cat=await write('cat'),unwanted=await answer(cat,'Unwanted answer.')
   const dan=await write('dan');provider='answer lost';const lost=await answer(dan,'Answer whose receipt was lost.')
-  provider='down';const eve=await write('eve'),never=await answer(eve,'Answer that never leaves.')
+  provider='down';const eve=await write('eve'),never=await answer(eve,'Answer that never leaves.'),also=await answer(eve,'Another that never leaves.')
+  const hal=await write('hal'),third=await answer(hal,'A third that never leaves.')
+  // Bob's ticket came in by an import, and the answer to it was written here.
+  await app.sql("INSERT INTO move_in_conversations(conversation_id,project_id,vendor,source_id,subject,source_state,source_channel) VALUES(?,'p','zendesk','7','Question of bob','open','email')",bob)
+  await app.sql("INSERT INTO move_in_message_sources(message_id,project_id,author_json,source_id,time_provenance) SELECT id,'p','{}','7-1','source' FROM messages WHERE conversation_id=? AND actor_role='contact'",bob)
   for(const id of [first,second,replaced,unwanted,lost,never])assert.deepEqual(await delivery(id),{state:'sending',error:waiting})
 
   // Back to the previous version for a while: its upkeep retires every waiting mail as of unknown outcome. After the
@@ -81,12 +85,22 @@ export async function providerRefusalJourney(){
   assert.match((await delivery(replaced)).error,/later answer/)
   assert.ok(![...taken.values()].some(content=>/Replaced|Unwanted/.test(content)))
 
-  // The provider keeps the key for a day. Before that the answer fails for good, and the owner hears of it once.
+  // The owner reads of the ticket that came in by an import too: the answer was written here.
+  const owner=()=>[...taken.values()].map(content=>JSON.parse(content)).filter(body=>recipients(body).includes('boss@example.com')&&body.text.includes('did not take'))
+  assert.deepEqual(owner().map(body=>[body.text.includes(bob),body.text.includes('the customer may not have it')]),[[true,true]])
+
+  // The provider keeps the key for a day. Before that the answers fail for good. While it takes nothing, the owner's mail
+  // waits too, and then one mail names every answer.
+  provider=body=>body.text.includes('never leaves')||recipients(body).includes('boss@example.com')
   await later(24*HOUR);const last=tries('never leaves').length
-  assert.equal((await delivery(never)).state,'failed');provider='up'
-  await later(25*HOUR);assert.equal(tries('never leaves').length,last)
-  const told=await app.sql("SELECT user_id,conversation_id FROM notification_inbox WHERE kind='answer_not_sent' ORDER BY created_at")
-  assert.deepEqual(told,[{user_id:'boss',conversation_id:bob},{user_id:'boss',conversation_id:eve}])
-  assert.equal(mail.sent.filter(entry=>recipients(entry.body).includes('boss@example.com')&&entry.body.text.includes('the customer may not have it')).length,2)
+  assert.deepEqual([(await delivery(never)).state,(await delivery(also)).state,(await delivery(third)).state],['failed','failed','failed'])
+  assert.equal(owner().length,1);assert.equal(tries('did not take').length,2,'a refused mail to the owner is not tried again within the hour')
+  provider='up'
+  await later(26*HOUR);assert.equal(tries('never leaves').length,last)
+  const told=await app.sql("SELECT DISTINCT user_id,conversation_id FROM notification_inbox WHERE kind='answer_not_sent' ORDER BY conversation_id")
+  assert.deepEqual(told,[bob,eve,hal].sort().map(conversation_id=>({user_id:'boss',conversation_id})))
+  await later(28*HOUR);const [,named,...more]=owner()
+  assert.deepEqual(more,[]);assert.equal(named.subject,'3 answers were not sent')
+  assert.ok(named.text.includes(hal));assert.match(named.text,new RegExp(`\\(2 answers\\): \\S*${eve}`))
  }finally{await close()}
 }

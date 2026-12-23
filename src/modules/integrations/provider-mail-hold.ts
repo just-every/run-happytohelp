@@ -96,15 +96,14 @@ export function returnHeldMail(env:Env,now:number){
 }
 
 /** The owner and the admins who may read the ticket learn that an answer did not leave. One notice stands in their
- * list for each answer; an outage that stops many answers sends each of them one mail an hour. */
+ * list for each answer; the mail about them goes once an hour and names them all (answer-not-sent.ts). */
 function tellNotSent(env:Env,deliveryId:string,now=Date.now()){
  return env.DB.prepare(`INSERT OR IGNORE INTO notification_inbox(id,project_id,conversation_id,user_id,kind,inbox,email,email_address,created_at)
-  SELECT 'answer-not-sent:'||m.id||':'||u.id,m.project_id,m.conversation_id,u.id,'answer_not_sent',1,
-   NOT EXISTS(SELECT 1 FROM notification_inbox told WHERE told.project_id=m.project_id AND told.user_id=u.id AND told.kind='answer_not_sent' AND told.created_at>?-3600000),u.email,?
+  SELECT 'answer-not-sent:'||m.id||':'||u.id,m.project_id,m.conversation_id,u.id,'answer_not_sent',1,1,u.email,?
   FROM messages m JOIN memberships member ON member.project_id=m.project_id AND member.role IN ('owner','admin') JOIN users u ON u.id=member.user_id
   JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
   WHERE m.id=? AND m.actor_role<>'contact' AND m.erased_at IS NULL AND ${ticketScopeSql('u.id')}
-  AND EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id=? AND d.state IN ('failed','uncertain') AND d.error<>'${consentRefused}')`).bind(now,now,deliveryId.split(':')[1],deliveryId)
+  AND EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id=? AND d.state IN ('failed','uncertain') AND d.error<>'${consentRefused}')`).bind(now,deliveryId.split(':')[1],deliveryId)
 }
 
 type Held={id:string;project_id:string;updated_at:number}

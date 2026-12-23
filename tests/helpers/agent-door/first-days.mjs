@@ -109,7 +109,12 @@ export async function firstDaysJourney(t){
  assert.equal(sent().length,1)
  assert.equal((await app.first("SELECT count(*) n FROM messages WHERE conversation_id=? AND content=?",ann,words)).n,1)
  assert.equal((await call(integrations)).content.replies.state,'allowed')
- await app.db.prepare("UPDATE email_deliveries SET state='failed' WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
+ assert.match(again.content.message.already_sent,/already went to the customer/)
+ // While the mail provider refuses the reply for now, a repeat does not say that it has gone.
+ await app.db.prepare("UPDATE email_deliveries SET state='sending',error='The mail provider refused this email for now; it will be sent again automatically' WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
+ const refused=(await answer(ann,words)).content.message
+ assert.match(refused.already_sent,/still on its way/);assert.match(refused.email_status.detail,/refused this email for now/)
+ await app.db.prepare("UPDATE email_deliveries SET state='failed',error=NULL WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
  assert.equal((await answer(ann,words)).content.message.already_sent,undefined,'a reply whose email failed can be sent again')
 
  // A customer hears no time nobody chose, and a supplier's receipt gets no automatic answer.

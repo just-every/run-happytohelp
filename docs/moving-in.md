@@ -31,6 +31,64 @@ attachments and articles and compare them with the originals. In particular,
 make sure you can open the files you expected, and that files from private
 notes are still private. Keep your original export until you finish checking.
 
+## Move while your old service still runs
+
+Most teams use both for some days. This order keeps a customer from being missed
+or told twice, whichever service you come from. It is the same whether you or
+your agent makes the move.
+
+1. Import the history first. Mark people who asked never to be written to after
+   that: a mark creates the customer, and an import refuses a customer who is
+   already here under the same address, with their history. A Business agent
+   brings these wishes with `happytohelp.opt_outs.bring`.
+2. Add HappyToHelp to your mail forwarding beside the old service. Send a test to
+   your public address and check that it arrives here.
+3. Keep one automatic receipt. Hold the automatic notices here until the old
+   service's receipt is off. Then restore them, and test with one new mail. Test
+   again a few days later.
+4. Switch the chat on your website. A customer sees only what was written in the
+   chat that is shown.
+5. Keep reading the old service. An answer to a mail it sent goes there, also
+   after the switch.
+
+## Move back to your old service
+
+You can go back. The old service keeps what it held, but it lacks everything
+written here since the move, and HappyToHelp writes nothing into it. You or your
+agent carries that over.
+
+1. Agree an hour at which the team stops answering here.
+2. In the old service, set the people who must never be written to. A Business
+   agent lists them with `happytohelp.opt_outs.changes`. Keep its automatic mails
+   off for now: the receipt, the notices about a new or solved ticket, and
+   reminder and closing rules. A ticket created through a service's API can mail
+   the customer.
+3. Put the old service's chat back on your website.
+4. Carry over what exists only here. **Reports → Export workspace conversations
+   (JSON)** holds every conversation with its private notes and the names of its
+   files; save the files from the conversation page. A Business agent reads the
+   same with `happytohelp.conversations.list` and `happytohelp.conversations.read`,
+   `happytohelp.notes.read` and `happytohelp.held_mail.list`. Write each
+   conversation into its old ticket as a private note, or into a new ticket for a
+   new customer. If the old service refuses old dates, put the real date in the
+   text. Keep a list of what you copied. When an answer from the old service is
+   lost, read the old ticket before you send the same thing again.
+5. Hold the automatic notices here. A Business agent uses
+   `happytohelp.notices.hold`. Then point the support address and the website form
+   back to the old service, and take HappyToHelp out of your mail forwarding.
+6. Test with your own mail until it arrives in the old service. Then turn on its
+   receipt, and read here once more for anything that came in meanwhile.
+7. Keep this installation running for some weeks and look every day, in the list
+   and in held mail. A customer's answer to a mail sent from here goes to that
+   mail's own reply address and arrives here without your forwarding.
+8. Carry over by hand what you promised customers, and articles and saved replies
+   that you changed here.
+
+If you move here again later, conversations that are new to HappyToHelp come in.
+An import refuses a customer who first wrote to this workspace, together with that
+customer's tickets; carry those over as private notes. For a conversation imported
+before and changed since, read the part about your service below.
+
 ## Files and limits
 
 Hosted imports require the Workers Paid D1 query budget. D1 Free permits only 50 queries per invocation and is not supported by this importer. Local trials use the local runtime. The importer enforces at most 1,000 statements per invocation, 100 bound values and 100 KB SQL per statement, and 2 MB values/parameter payloads. See the [D1 platform limits](https://developers.cloudflare.com/d1/platform/limits/); D1 also bounds query/batch duration at 30 seconds.

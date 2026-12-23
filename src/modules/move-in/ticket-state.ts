@@ -8,7 +8,9 @@ const states:Record<string,Record<string,string>>={
  helpscout:{active:'open',pending:'pending',closed:'solved',spam:'solved'},
  intercom:{open:'open',snoozed:'on_hold',closed:'solved'},
 }
-export const sourceCategory=(vendor:string,state:string):string|undefined=>states[vendor]?.[state]
+/** Freshdesk lets a company name statuses of its own, such as "Waiting for parts". Only Resolved and
+ * Closed finish a ticket there, so somebody still waits in one of these. */
+export const sourceCategory=(vendor:string,state:string):string|undefined=>states[vendor]?.[state]??(vendor==='freshdesk'&&state.startsWith('custom_status:')?'open':undefined)
 
 /** Source lifecycle categories are explicit. Help Scout and Intercom use Closed
  * for a reopenable resolution, so they map to Solved. Zendesk/Freshdesk also

@@ -20,6 +20,7 @@ import type {NativeValue} from '../readers/normalise'
 import {recordKey} from '../../import-kit/src/door/inventory'
 import {earlierFiles} from './earlier-files'
 import {explainPending} from './pending-import'
+import {planLaterFile} from './later-file'
 import {doorReviewDispositions} from '../staff-review'
 
 export const agentImportScope='happytohelp.import'
@@ -106,7 +107,7 @@ export type AgentImportAction=keyof typeof actions
 async function planFile(request:DoorRequest,input:Record<string,unknown>){
  try{return await plan(request,input)}catch(error){
   if(!(error instanceof DoorError)||error.code!=='catchup_required')throw error
-  return plan(request,{...input,catchup:true})
+  return planLaterFile(request,String(input.uploadId))
  }
 }
 

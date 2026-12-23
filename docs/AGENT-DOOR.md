@@ -1027,7 +1027,7 @@ since then. A company that went back asks that every working day, because
 | `mark` | `happytohelp:<conversation ID>`. Write it into the copy's external ID. When the company moves here again, the copy is recognised by it |
 | `came_from` | the product and ticket number it was imported from, or null when it began here |
 | `messages` | everything said, oldest first: `written_at` is the true time, `private` is true for the team's own notes, `author` says who wrote, and whether it was a customer, a teammate, an agent, an AI reply or a machine |
-| `brought_from` | on a message an import brought here: the product and the message's ID there. That product holds it already |
+| `brought_from` | on a message an import brought here: the product and the message's ID there, null for a private note that came with its whole ticket. That product holds it already |
 | `files` | name, type and size of each attachment. `happytohelp.conversations.export_file` gives the bytes, 512 KiB a call |
 | `status`, `status_changed_here_at`, `solved_at` | how it stands here, and when somebody last chose that |
 | `requester`, `also_in_it` | who asked, whether anything proves that the address is theirs, and who else is in it |

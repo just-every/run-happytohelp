@@ -1130,7 +1130,7 @@
                           "object",
                           "null"
                         ],
-                        "description": "Set when an import brought this message here: the product and its own id there. If you go back to that product, it holds this message already."
+                        "description": "Set when an import brought this message here: the product and its own id there, null for a private note that came with its whole ticket. If you go back to that product, it holds this message already."
                       },
                       "files": {
                         "type": "array",
@@ -1612,7 +1612,7 @@
                 },
                 "moved_in": {
                   "type": "object",
-                  "description": "Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. An imported claim, not a delivery or answer recorded here.",
+                  "description": "Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. Without source_ticket_id the ticket began here, and its copy there brought the message back. An imported claim, not a delivery or answer recorded here.",
                   "properties": {
                     "last_turn": {
                       "type": "string",

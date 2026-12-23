@@ -51,9 +51,10 @@ export const waitingTurnSql=`CASE WHEN (${openHere} OR ${openInOtherDeskSql})
 export const movedInTurnSql=`CASE WHEN c.status_category NOT IN ('solved','closed') AND c.resolved_at IS NULL
  AND ${writableConversationSql()} THEN (
  SELECT CASE WHEN m.erased_at IS NULL AND EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=m.id)
-  THEN json_object('last_turn',CASE WHEN m.actor_role='contact' THEN 'customer' ELSE 'staff' END,'at',m.created_at,
-   'source',(SELECT vendor FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id),
-   'source_ticket_id',(SELECT source_id FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id)) END
+  -- A conversation that began here has no ticket ID there: its copy brought the message back. The patch leaves an absent one out.
+  THEN json_patch('{}',json_object('last_turn',CASE WHEN m.actor_role='contact' THEN 'customer' ELSE 'staff' END,'at',m.created_at,
+   'source',coalesce((SELECT vendor FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id),(SELECT vendor FROM move_in_origins o WHERE o.project_id=c.project_id AND o.target_kind='reply' AND o.target_id=m.id)),
+   'source_ticket_id',(SELECT source_id FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id))) END
  FROM messages m WHERE m.conversation_id=c.id AND m.project_id=c.project_id AND m.actor_role<>'system'
  AND ${humanTurn}
  ORDER BY m.revision DESC,m.id DESC LIMIT 1) END`

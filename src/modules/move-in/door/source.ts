@@ -12,8 +12,10 @@ import {uploadIdentities,erasedUpload} from '../identities'
 import type {EarlierFiles} from './earlier-files'
 import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
 
-export type DoorVendor=Extract<Vendor,'zendesk'|'helpscout'>
-export const doorVendor=(namespace:string):namespace is DoorVendor=>namespace==='zendesk'||namespace==='helpscout'
+/** The products whose files a Business agent can bring in. */
+export const DOOR_VENDORS=['zendesk','helpscout','intercom'] as const satisfies readonly Vendor[]
+export type DoorVendor=typeof DOOR_VENDORS[number]
+export const doorVendor=(namespace:string):namespace is DoorVendor=>(DOOR_VENDORS as readonly string[]).includes(namespace)
 
 /** Whole-bundle mapping is prepared asynchronously once, before Base calls the
  * synchronous mapper. No provider, timer or second HTML converter is involved. */

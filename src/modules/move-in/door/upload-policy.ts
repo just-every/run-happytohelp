@@ -3,6 +3,7 @@ import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../../vendor/
 import {agentImportAccess,agentImportScope} from './agent-run'
 import {catchupAccess} from './catchup/access'
 import {historyTool} from './catchup/effect-policy'
+import {DOOR_VENDORS} from './source'
 import {catchupScope} from './catchup/order'
 
 export const uploadAdmissionName='happytohelp.import.upload'
@@ -12,28 +13,28 @@ const hex={type:'string',pattern:'^[a-f0-9]{64}$'},chunk={type:'integer',minimum
 /** Public MCP declaration. The transport consumes raw arguments before the
  * shared policy engine, whose separate admitted tool accepts only a digest. */
 export function uploadTransportTool(env:Env):ToolDefinition{
- return transportTool(uploadAdmissionTool(env),['zendesk','helpscout'])
+ return transportTool(uploadAdmissionTool(env),DOOR_VENDORS)
 }
 export function catchupUploadTransportTool(env:Env):ToolDefinition{
  return transportTool(catchupUploadAdmissionTool(env),['zendesk'])
 }
-function transportTool(admission:ToolDefinition,vendors:string[]):ToolDefinition{
+function transportTool(admission:ToolDefinition,vendors:readonly string[]):ToolDefinition{
  const properties={vendor:{enum:vendors},name:{type:'string',minLength:1,maxLength:256},uploadId:{type:'string',minLength:1,maxLength:256},
   bundleSha256:hex,totalBytes:{type:'integer',minimum:1,maximum:2_097_152},totalChunks:chunk,index:chunk,chunkSha256:hex,base64:{type:'string',maxLength:87384}}
- return {...admission,description:'Stage a private '+(vendors.length>1?'Zendesk or Help Scout':'Zendesk')+' export chunk. The policy audit retains only its digest.',
+ return {...admission,description:'Stage a private '+(vendors.length>1?'Zendesk, Help Scout or Intercom':'Zendesk')+' export chunk. The policy audit retains only its digest.',
   inputSchema:{type:'object',properties,required:Object.keys(properties).filter(key=>key!=='uploadId'),additionalProperties:false}}
 }
 
 /** Approved arguments retain only a digest. The actual request must send the
  * matching bytes through the separately bounded upload transport. */
 export function uploadAdmissionTool(env:Env):ToolDefinition{
- return admissionTool(uploadAdmissionName,agentImportScope,['zendesk','helpscout'],ctx=>agentImportAccess(env,ctx))
+ return admissionTool(uploadAdmissionName,agentImportScope,DOOR_VENDORS,ctx=>agentImportAccess(env,ctx))
 }
 /** The same digest-only admission under a signed catch-up order. */
 export function catchupUploadAdmissionTool(env:Env):ToolDefinition{
  return historyTool(env,admissionTool(catchupUploadName,catchupScope,['zendesk'],ctx=>catchupAccess(env,ctx)))
 }
-function admissionTool(name:string,scope:string,vendors:string[],access:(ctx:ToolContext)=>Promise<unknown>):ToolDefinition{
+function admissionTool(name:string,scope:string,vendors:readonly string[],access:(ctx:ToolContext)=>Promise<unknown>):ToolDefinition{
  return {
   name,title:'Stage a private import chunk',description:'Authorize the exact body of a private import upload request.',scope,readOnly:false,
   inputSchema:{type:'object',properties:{vendor:{enum:vendors},digest:{type:'string',pattern:'^[a-f0-9]{64}$'}},required:['vendor','digest'],additionalProperties:false},

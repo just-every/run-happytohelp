@@ -10,7 +10,7 @@ import {DoorError,type DoorRequest} from '../../import-kit/src/door/index'
 import {sql} from '../../import-kit/src/door/store'
 import {canonicalJson,sha256} from '../../import-kit/src/provenance/identity'
 import {agentImportRequest,agentUploadPrefix} from './agent-run'
-import {doorVendor,type DoorVendor} from './source'
+import {DOOR_VENDORS,doorVendor,type DoorVendor} from './source'
 import {discardUnreadRequest,doorBody} from './request-body'
 import {catchupUploadAdmissionTool,catchupUploadName,uploadAdmissionName,uploadAdmissionTool} from './upload-policy'
 import {catchupAccess,catchupRequest,catchupUploadPrefix} from './catchup/access'
@@ -23,10 +23,10 @@ const headers={'Cache-Control':'no-store'}
 /** The general import lane, or one signed catch-up order's lane. Each has its
  * own admission tool, custody prefix and authority; neither reaches the other. */
 const lanes={
- general:{name:uploadAdmissionName,tool:uploadAdmissionTool,vendors:['zendesk','helpscout'],
+ general:{name:uploadAdmissionName,tool:uploadAdmissionTool,vendors:DOOR_VENDORS as readonly string[],
   prefix:async(_env:Env,ctx:ToolContext,installationId:string,vendor:DoorVendor)=>agentUploadPrefix(ctx,installationId,vendor),
   request:(env:Env,ctx:ToolContext,vendor:DoorVendor)=>agentImportRequest(env,ctx,vendor,'uploads')},
- catchup:{name:catchupUploadName,tool:catchupUploadAdmissionTool,vendors:['zendesk'],
+ catchup:{name:catchupUploadName,tool:catchupUploadAdmissionTool,vendors:['zendesk'] as readonly string[],
   prefix:async(env:Env,ctx:ToolContext)=>catchupUploadPrefix(await catchupAccess(env,ctx),ctx),
   request:(env:Env,ctx:ToolContext)=>catchupRequest(env,ctx,'uploads',catchupUploadName,undefined)},
 }

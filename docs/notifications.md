@@ -3,6 +3,8 @@
 Your workspace includes editable **request received** and **solved** email notices. Open **Settings → Workspace → Notifications** to change their text, expected reply time and channel or brand scope. The received notice includes the ticket reference. It promises no reply time until you fill in **Expected reply time**. In your own text, `{{expected_reply | We will get back to you.}}` becomes a sentence with that time when one is set, and `{{expected_reply_time}}` is the time alone. Text you saved yourself stays as it is. Use the same [placeholders as saved replies](macros-and-teamwork.md); a missing value is shown as a template failure in the outcomes list instead of being sent literally.
 
 A new customer request receives at most one acknowledgement per ticket.
+If your team, an agent or AI has already answered it, no acknowledgement is sent,
+unless the email with that answer failed.
 The first customer message determines its audience, even when a queue or
 scheduled recovery processes it later. Message-triggered workflows use the
 same publication evidence. Reassigning the requester cannot redirect these

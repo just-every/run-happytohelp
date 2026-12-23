@@ -1,6 +1,7 @@
 import {audienceChanged,publicationMail,publicationSql} from '../notification-publication'
 import {noticeAllowedSql} from './control'
 import {asksForNoMoreMail} from '../../customers/asks-no-mail'
+import {laterAnswerSql} from '../agent-answers'
 import {selectedTriggerSql} from './inspection'
 import {notificationTemplateContext} from './context'
 import type {Env} from '../../../platform/env'
@@ -18,6 +19,10 @@ import {defaultTriggers,renderNotificationTemplate} from './templates'
 import {legacyWorkflowNotice} from '../legacy-workflow-mail'
 import {delegatedNoticeMail,noticeAssertions,type DelegatedNoticeMail} from '../delegated-notice-mail'
 
+/** Whether the request `?` already has a public answer, from staff, an agent or AI. "We will get back to you" is then untrue.
+ * An answer whose email failed did not reach the customer, so the receipt still goes. */
+const requestAnsweredSql=`EXISTS(SELECT 1 FROM messages request WHERE request.id=? AND ${laterAnswerSql('request')})`
+
 export async function customerTicketNotification(env:Env,event:TicketNotificationEvent & {publicationId?:string;[legacyWorkflowNotice]?:boolean;delegated?:DelegatedNoticeMail;claimEvent?:string;template?:{subject:string;body:string};guard?:{sql:string;params:unknown[]}}){
  const claimEvent=event.claimEvent??event.event
  const id=`ticket-notice:${event.projectId}:${event.conversationId}:${claimEvent}`
@@ -26,14 +31,16 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  const ticket=await notificationTicket(env,event.projectId,event.conversationId)
  if(!ticket||event.event==='ticket_solved'&&!['solved','closed'].includes(ticket.status_category))return {state:'suppressed'}
  // Acknowledgement belongs to the ticket's first customer message, never to empty widget admission.
- if(!event.template&&event.event==='request_received'){
-  const first=await env.DB.prepare("SELECT id FROM messages WHERE conversation_id=? AND project_id=? AND actor_role='contact' ORDER BY revision,id LIMIT 1").bind(ticket.id,event.projectId).first<{id:string}>()
+ const receipt=!event.template&&event.event==='request_received'
+ if(receipt){
+  const first=await env.DB.prepare(`SELECT id,${requestAnsweredSql} answered FROM messages WHERE conversation_id=? AND project_id=? AND actor_role='contact' ORDER BY revision,id LIMIT 1`).bind(event.eventId,ticket.id,event.projectId).first<{id:string;answered:number}>()
   if(first?.id!==event.eventId)return {state:'not_new_request'}
   // Somebody already wrote to the customer from a mail program: in the mailbox itself, or with the office in copy.
   if(await env.DB.prepare(`SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id JOIN inbound_emails i ON i.project_id=m.project_id AND i.local_id=m.local_id WHERE m.conversation_id=? AND m.project_id=? AND m.actor_role='operator'
    AND (json_extract(i.evidence_json,'$.sent')=1 OR c.contact_id IN (SELECT value FROM json_each(i.evidence_json,'$.copied'))) LIMIT 1`).bind(ticket.id,event.projectId).first())return {state:'not_new_request'}
   // Mail that was already in the Inbox when live mail was turned on or backfilled is old news to its sender.
   if(await env.DB.prepare("SELECT 1 FROM customer_turns WHERE message_id=? AND project_id=? AND origin='mailbox_history'").bind(first.id,event.projectId).first())return {state:'not_new_request'}
+  if(first.answered)return {state:'already_answered'}
  }
  // Their latest words asking for no more mail stop the receipt and solved notices before anybody marks them.
  if(!event.template){
@@ -89,13 +96,14 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
   return {state:'template_error',error:message}
  }
  // This fence owns the complete immutable recipient set, including development suppression.
- // Recheck the overlay, winning template and routing in the same statement as
- // the once-per-ticket claim. Explicit workflow actions have their own guard.
+ // Recheck the overlay, winning template, routing and that nobody has answered in the same statement
+ // as the once-per-ticket claim. Explicit workflow actions have their own guard.
  const automatic=event.template?null:{
   sql:`${allowed} AND NOT EXISTS(SELECT 1 FROM email_settings WHERE project_id=? AND is_enabled=0)
    AND EXISTS(SELECT 1 FROM (SELECT 1) LEFT JOIN (${selectedTriggerSql}) ON true
-    WHERE event IS ? AND enabled IS ? AND subject IS ? AND body IS ? AND expected_reply_time IS ?)`,
-  params:[...identity,event.projectId,...scope,custom.event,custom.enabled,custom.subject,custom.body,custom.expected_reply_time]
+    WHERE event IS ? AND enabled IS ? AND subject IS ? AND body IS ? AND expected_reply_time IS ?)
+   ${receipt?`AND NOT ${requestAnsweredSql}`:''}`,
+  params:[...identity,event.projectId,...scope,custom.event,custom.enabled,custom.subject,custom.body,custom.expected_reply_time,...(receipt?[event.eventId]:[])]
  }
  const snapshot=contacts.results.filter(contact=>recipients.some(r=>r.id===contact.id))
  const bound=event.delegated
@@ -116,6 +124,7 @@ export async function customerTicketNotification(env:Env,event:TicketNotificatio
  .bind(id,event.projectId,ticket.id,claimEvent,JSON.stringify({recipients:recipients.map(r=>r.id)}),Date.now(),ticket.id,event.projectId,...(automatic?[...scope.slice(2),...automatic.params]:[]),...(event.guard?[ticket.id,event.projectId,...event.guard.params]:[]),JSON.stringify(snapshot),event.projectId,ticket.id,ticket.contact_id,ticket.id).run()
  if(!claim.meta.changes){const saved=await env.DB.prepare('SELECT state,outcome_json FROM notification_trigger_claims WHERE id=?').bind(id).first<any>();if(saved)return {state:saved.state,outcome:JSON.parse(saved.outcome_json)}
   if(publication&&!await env.DB.prepare(`SELECT 1 WHERE ${authorized}`).first())return stop()
+  if(receipt&&await env.DB.prepare(`SELECT 1 WHERE ${requestAnsweredSql}`).bind(event.eventId).first())return {state:'already_answered'}
   return {state:'cancelled'}}
  try{
   const outcomes=await sendEmails(env,inputs)

@@ -30,7 +30,7 @@ nobody is online.
 **Settings → Business hours → Right now** uses the same availability
 as the server and widget and identifies the governing SLA calendar. Away
 notices, headers and replies show the next reopening when known, otherwise
-**Human response time** from **Settings → Widget**. With acceptance on, a
+**Human response time** from **Settings → Chat widget → Texts**. With acceptance on, a
 calendar closure uses the widget's **Away message outside hours**, or the
 standard message if that field is empty; it never uses the message for paused
 new conversations. See [When your team is away](away.md) for visitor behavior

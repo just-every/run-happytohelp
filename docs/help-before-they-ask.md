@@ -25,7 +25,7 @@ as a chat or dismiss it. It is off until you turn it on.
 3. Choose **Update**.
 
 To make the chat button glow when a card appears, turn on **Glow effects → On
-insight** in **Settings → Widget → Settings**.
+insight** in **Settings → Chat widget → Settings**.
 
 ## When it fires
 
@@ -53,7 +53,7 @@ in your workspace and is never shown to other visitors. See
 
 ## Configured campaigns
 
-For a message you write yourself, open **Settings → Widget → Campaigns** and
+For a message you write yourself, open **Settings → Chat widget → Campaigns** and
 choose **New campaign**. These cards use no model requests and need no AI key.
 Both Project switches above and the visitor's consent are still required.
 

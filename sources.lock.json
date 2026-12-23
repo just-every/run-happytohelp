@@ -1749,7 +1749,7 @@
       "executable": false
     },
     "docs/INSTALLER.md": {
-      "sha256": "77b77bea3471961d9c60624a49372bae1c99b75462f494274ca2dfa2effc069d",
+      "sha256": "f0d8a86e2e49b933627a93d1965014ac52bfbef93c9ce79dc10268a6d3f33a40",
       "executable": false
     },
     "docs/keep-your-desk.md": {
@@ -4261,7 +4261,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "3c4875eb22dd99261d3b2bb78c46722bac8d5b6b2301dac2564acfc878bf87bf",
+      "sha256": "1d6fd0ad45a2b64a9255cdafabf25e5f927acd13841b9e20c41597915e5878b0",
       "executable": false
     },
     "scripts/installer/migration-ledger.mjs": {
@@ -20621,7 +20621,7 @@
       "executable": false
     },
     "tests/journeys/deploy-nightly.mjs": {
-      "sha256": "a01759982658a061dfe177a2779e79102f5eba61647f23a220a77d77e963378e",
+      "sha256": "d63f6dde7b1a7172443dbd7c8b5a4c3b5cfffdf204053ac23a0113c5c4d2697a",
       "executable": false
     },
     "tests/journeys/email.mjs": {

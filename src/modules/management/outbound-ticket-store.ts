@@ -35,7 +35,7 @@ export async function reserveOutboundTicket(env:Env,actor:Actor,caller:TicketAut
  if(!channel&&selected&&input.requesterEmail&&selected.email?.toLowerCase()!==input.requesterEmail)throw new HTTPException(409,{message:'Requester email does not match the selected contact'})
  const toAddress=emailAddress(selected?.email??input.requesterEmail)
  if(input.kind==='email'&&!toAddress)throw new HTTPException(400,{message:'Requester needs an email address'})
- const contactId=selected?.id??`outbound-${await hashToken(JSON.stringify([actor.projectId,input.requesterEmail]))}`,statements:D1PreparedStatement[]=[]
+ const contactId=selected?.id??`outbound-${await hashToken(JSON.stringify(input.requesterEmail?[actor.projectId,input.requesterEmail]:[actor.projectId,actor.id,input.localId]))}`,statements:D1PreparedStatement[]=[]
  if(!selected){const guard=apiContactIdentityGuard(actor.projectId,{email:input.requesterEmail},authority)
   statements.push(env.DB.prepare(`INSERT OR IGNORE INTO contacts(id,project_id,name,email,created_at,is_verified) SELECT ?,?,?,?,?,0 WHERE EXISTS(${guard.sql}) AND NOT EXISTS(SELECT 1 FROM contacts WHERE project_id=? AND lower(email)=?)`).bind(contactId,actor.projectId,input.requesterName||input.requesterEmail,input.requesterEmail,now,...guard.params,actor.projectId,input.requesterEmail))
  }

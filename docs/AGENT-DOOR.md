@@ -1923,7 +1923,7 @@ What a release makes is decided by the message, never by the caller:
 | Held message | Becomes | In `needs_reply` |
 | --- | --- | --- |
 | Sender not proven, sender blocked, or too large | A private note on a new ticket of its own, files included. Its `requester_email` says `unauthenticated_mail` | No |
-| Sender proven, held as spam, because of its thread or because its quote is unclear | The customer's message: in the ticket it answers if they take part in it, otherwise in a new one | Yes |
+| Sender proven, held as spam, because of its thread, because its quote is unclear or because it says nothing | The customer's message: in the ticket it answers if they take part in it, otherwise in a new one | Yes |
 | Request from a connected form | The customer's message in a new ticket. The address was typed | Yes |
 
 An unproven sender never speaks as a customer, so `needs_reply` cannot show that

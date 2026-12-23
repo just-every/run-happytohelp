@@ -11,7 +11,7 @@ import {receivingMailbox} from './inbound-receiving'
 import {writableConversationSql} from '../conversation-actions/merge-read'
 import {routingAddresses} from './inbound-sender'
 import {inboundLocalId,legacyInboundLocalId,scopedInboundId} from './inbound-identity'
-import {unclearEmailReply,visibleEmailReply} from './email-reply'
+import {repeatsEarlierMail,unclearEmailReply,visibleEmailReply} from './email-reply'
 import {issuedReplyGrant,replyGrant} from './email-reply-address'
 import {deliveryReport,deliveryFailureStatements,isReportPart} from './delivery-report'
 import {inboundAuthority,emailContact,answeredEmailConversation,nameContact,emailActor,preferredAddressActor,openEmailConversation,freshMailThreadSql,ccContacts} from './inbound-authority'
@@ -33,8 +33,9 @@ import {suspendRefusedEmail} from './refused-email'
  * has no name yet and is not part of the delivery identity.
  * `headerTo` is the header To of an ingress that routes by other addresses, so `to` does not hold it.
  * `replyTo` is a reply target only. `evidence` is what the ingress retained for automatic-mail classification. It
- * is not part of the delivery identity, so a redelivery keeps its first classification. */
-export interface IncomingEmail {messageId:string;to:string|readonly string[];from:string;text:string;conversationId?:string;cc?:string[];headerTo?:string[];replyTo?:string;senderAuthenticated?:boolean;senderFailed?:boolean;fromUnusable?:boolean;fromName?:string;evidence?:EmailEvidence;attachments?:{filename:string;contentType:string;content:ArrayBuffer}[]}
+ * is not part of the delivery identity, so a redelivery keeps its first classification.
+ * `subject` is the whole subject, which `evidence` cuts short. It speaks for mail with no other words. */
+export interface IncomingEmail {messageId:string;to:string|readonly string[];from:string;text:string;subject?:string;conversationId?:string;cc?:string[];headerTo?:string[];replyTo?:string;senderAuthenticated?:boolean;senderFailed?:boolean;fromUnusable?:boolean;fromName?:string;evidence?:EmailEvidence;attachments?:{filename:string;contentType:string;content:ArrayBuffer}[]}
 // A receipt still `processing` this long after it was written belongs to an attempt
 // that ended without admitting (a crashed or killed Worker). The retry reclaims it;
 // the claim token fences admission, so even a live slow attempt cannot admit twice.
@@ -44,6 +45,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
  // Routing candidates are deduplicated and bounded; only a message with no valid
  // recipient at all is refused.
  const to=routingAddresses(Array.isArray(input.to)?input.to:[input.to])
+ if((input.text as unknown)==null)input={...input,text:''}
  const messageId=requiredString(input.messageId,'messageId',200),from=emailAddress(requiredString(input.from,'from',320)),raw=typeof input.text==='string'?input.text.slice(0,100000):undefined;if(raw===undefined)throw new HTTPException(400,{message:'Invalid text'})
  if(!from||!to.length)throw new HTTPException(400,{message:'Inbound email address is invalid'})
  if(!Array.isArray(input.cc||[]))throw new HTTPException(400,{message:'Invalid CC recipients'})
@@ -72,7 +74,12 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
  // Words that nothing sets apart from the quoted mail wait for a person, whose recovery admits the whole text.
  const unclear=!content&&!attachments.length&&unclearEmailReply(raw)
  if(unclear)content=raw.trim()
- if(!content.trim()&&!attachments.length)throw new HTTPException(400,{message:'Invalid message content'})
+ // A customer may write all they have to say in the subject. Beside a quote, the subject is that of the earlier mail.
+ const subject=(typeof input.subject==='string'?input.subject:input.evidence?.subject??'').trim().slice(0,100000)
+ if(!content&&!report&&!repeatsEarlierMail(raw))content=subject
+ // Mail that says nothing waits for a person too, whose recovery admits what there is.
+ const empty=!content&&!attachments.length
+ if(empty)content=raw.trim()||subject||'(Empty email)'
  if(report)content=`${report.text}\n\n${content}`.trim().slice(0,100000)
  const hashes=await Promise.all(attachments.map(async f=>({filename:f.filename,type:f.contentType,hash:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',f.content))).map(x=>x.toString(16).padStart(2,'0')).join('')})))
  const intent={from,content:raw,conversationId:direct||null,attachments:hashes,...(cc.length?{cc}:{})}
@@ -149,7 +156,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
    if(automatic)return {id:messageId,state:'ignored',conversationId:addressedConversation.id,duplicate:false,automatic}
    throw refusal(addressedConversation)
   }
-  const suspensionReason=overLimit?'message_too_large':rule?.action==='block'||blocked?'blocked_sender':selfLoop?'mail_loop':threadConflict&&!recovering?'conflicting_thread_keys':isolated?(unusable?'unusable_from':input.senderFailed?'authentication_failed':'sender_unproven'):spam&&!report&&!recovering&&rule?.action!=='allow'?'spam':unclear&&!recovering?'quote_unclear':null
+  const suspensionReason=overLimit?'message_too_large':rule?.action==='block'||blocked?'blocked_sender':selfLoop?'mail_loop':threadConflict&&!recovering?'conflicting_thread_keys':isolated?(unusable?'unusable_from':input.senderFailed?'authentication_failed':'sender_unproven'):spam&&!report&&!recovering&&rule?.action!=='allow'?'spam':unclear&&!recovering?'quote_unclear':empty&&!recovering?'message_empty':null
   if(suspensionReason)return suspendEmail(env,input,{projectId:project.project_id,receiptId:recordId,claimToken,reason:suspensionReason,candidateId:addressed})
   if(addressedConversation&&!isolated&&(trusted||!grant)){
    actor=await emailActor(env,project.project_id,addressedConversation,sender,trusted&&!report,Boolean(held))||(held?await preferredAddressActor(env,project.project_id,addressedConversation,sender):null)

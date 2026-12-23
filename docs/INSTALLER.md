@@ -422,15 +422,12 @@ the `--set-secret` step that switches it.
 
 ### Isolated deploy
 
-`rer deploy` from the checkout, with no `RER_DEPLOY_TRUST`, offers the isolated
-route: it prints the private deploy folder to make (the checkout's `deploy.json`,
-`rer-setup.json`, a `target.json` and a `settings.env`) and the commands that check
-and then run the deploy. The deploy hook is rer's own `ownerDeploy`, so the same
-declarations and settings serve an isolated and an operator-trusted deploy. The
-settings file chooses mail: `MAIL_PROVIDER=none`, a Business's relay sender
-(`MAIL_PROVIDER=rer`, `MAIL_FROM`, `MAIL_RELAY_URL`, `MAIL_API_KEY`) or your own
-provider (`MAIL_PROVIDER=resend`, `sendgrid` or `cloudflare` with `MAIL_FROM` and
-`MAIL_API_KEY`). With mail off, the owner signs in with `rer signin`.
+Since rer 0.2.212 `rer deploy` has one route, the one described above: it builds the
+checkout on this computer and uploads with the Cloudflare credentials you give it. The
+separate isolated route is gone. `RER_DEPLOY_TRUST` in an older command is accepted
+and changes nothing. Keep the Cloudflare token and the settings file private to the
+person who deploys, and run the same command with `--dry-run` first: it builds and
+lists what is still missing without calling a provider.
 
 ### Custom application origin
 

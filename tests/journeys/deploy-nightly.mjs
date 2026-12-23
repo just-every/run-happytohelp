@@ -17,19 +17,15 @@ test('a native owner whose mail provider has no key is told by the real rer depl
   const network=join(root,'network.mjs'),calls=join(root,'requests.txt')
   await writeFile(calls,'');await writeFile(network,`import {appendFileSync} from 'node:fs';globalThis.fetch=async()=>{appendFileSync(${JSON.stringify(calls)},'request\\n');throw Error('Deploy checks make no provider requests')}`)
   const inputs={OWNER_EMAIL:'owner@dry-run.example.com',MAIL_PROVIDER:'resend',EMAIL_PROVIDER:'resend',EMAIL_FROM:'Support <synthetic-happytohelp-channel@thread.tacv>',EMAIL_API_KEY:'',CLOUDFLARE_ACCOUNT_ID:'',CLOUDFLARE_API_TOKEN:'',NODE_OPTIONS:[process.env.NODE_OPTIONS,`--import=${pathToFileURL(network).href}`].filter(Boolean).join(' ')}
-  const noAuthority={...inputs,RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:undefined,GITHUB_ACTIONS:undefined}
-  const isolated=(await rer(checkout,['deploy','--dry-run'],4,{env:noAuthority})).events.find(event=>event.event==='error')
-  assert.equal(isolated.code,'safety_refusal')
-  assert.match(isolated.message,/\bRER_DEPLOY_CONTROL\b/)
-  // Exercise this release fixture's native mail hook with its frozen dependencies and blocked provider transport.
-  const trusted={...noAuthority,RER_DEPLOY_TRUST:'operator-trusted'}
-  const dry=(await rer(checkout,['deploy','--dry-run','--allow-seed-defaults'],0,{env:trusted})).events.at(-1)
+  // rer deploys with the credentials it is given and asks for no declared trust.
+  const plain={...inputs,RER_DEPLOY_CONTROL:undefined,RER_DEPLOY_TRUST:undefined,GITHUB_ACTIONS:undefined}
+  const dry=(await rer(checkout,['deploy','--dry-run','--allow-seed-defaults'],0,{env:plain})).events.at(-1)
   assert.deepEqual([dry.ok,dry.dryRun,dry.deployed,dry.providerChecked],[true,true,false,false])
   assert.match(dry.neededForRealDeploy.join('\n'),/\bEMAIL_API_KEY\b/)
   // rer's own production-mail check refuses the real deploy, naming the provider key under Base's name.
-  const refused=(await rer(checkout,['deploy','--allow-seed-defaults'],4,{env:trusted})).events.find(event=>event.event==='error')
+  const refused=(await rer(checkout,['deploy','--allow-seed-defaults'],4,{env:plain})).events.find(event=>event.event==='error')
   assert.match(refused.message,/\bMAIL_API_KEY\b/)
-  assert.equal(await readFile(calls,'utf8'),'','neither door makes a provider request')
+  assert.equal(await readFile(calls,'utf8'),'','neither run makes a provider request')
  }finally{await rm(root,{recursive:true,force:true})}
 })
 
@@ -39,7 +35,7 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
  const held=join(fixture,'held.json'),inputs=join(fixture,'deploy.env'),loader=join(fixture,'loader.mjs')
  const ownerModule=import.meta.resolve('@runeditrun/rer/internal/modules/deploy-kit/owner-cli.mjs')
  const mailInputsModule=import.meta.resolve('@runeditrun/rer/internal/modules/deploy-kit/mail-inputs.mjs')
- const accountId='0'.repeat(32)
+ const accountId='a1'.repeat(16)
  try{
   const {project}=JSON.parse(await readFile(join(root,'deploy.json'),'utf8'))
   const state=await readOwnerState(record,{accountId,project,environment,worker:ownerWorkerName(project,environment)})
@@ -103,7 +99,7 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
   const onRelay=await switchTo(relay)
   assert.equal(onRelay.live.MAIL_API_KEY,'fixture-relay');assert.equal(onRelay.live.MAIL_PROVIDER,'rer')
   // Leaving the relay is the same one step, named by the owner: the provider's settings in, the relay's URL out.
-  const backOnOwn=(await deploy(own,['--set-secret','MAIL_PROVIDER,MAIL_FROM,MAIL_API_KEY,MAIL_PROVIDER_API_KEY'])).worker
+  const backOnOwn=(await deploy(own,['--set-secret','MAIL_MODE,MAIL_PROVIDER,MAIL_FROM,MAIL_API_KEY,MAIL_PROVIDER_API_KEY'])).worker
   assert.equal(backOnOwn.live.MAIL_API_KEY,'fixture-sendgrid-2');assert.equal(backOnOwn.live.MAIL_PROVIDER,'sendgrid')
   assert.ok(!('MAIL_RELAY_URL' in backOnOwn.live),'leaving the relay removes its URL')
  }finally{

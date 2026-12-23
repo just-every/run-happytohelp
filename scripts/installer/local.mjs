@@ -123,7 +123,7 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
 // Local setup keeps the entered-password hook (adapter.run); hosted deploy has no installer input.
 // Give rer its standard claim contract so it observes 303/409 and retires the token.
 const hostedLifecycle={...adapter,mailOffSignIn,hooks:{...adapter.hooks,owner:{path:'/auth/bootstrap',tokenKey:'H2H_SETUP_TOKEN',returnTo:'/conversations'}}};
-// Deploy is rer's own ownerDeploy, in operator-trusted and isolated mode alike. Mail, the owner-only relay and a
+// Deploy is rer's own ownerDeploy. Mail, the owner-only relay and a
 // custom public origin are declared settings in deploy.json that the Worker applies at start (docs/INSTALLER.md).
 // A fresh local install binds localhost: passkeys need a domain name as their
 // relying party, and 127.0.0.1 cannot hold one. A saved origin keeps its host.

@@ -6,9 +6,11 @@ interface Intent {from:string;content:string;conversationId:string|null;attachme
  * it first. Resolved candidates can change after admission, so only an explicit
  * native address/grant belongs in the immutable intent. */
 export async function inboundIntent(projectId:string,intent:Intent,mailbox:string){
- const [payload,recipient]=await Promise.all([hashToken(JSON.stringify({projectId,...intent})),hashToken(JSON.stringify({projectId,mailbox}))])
+ const [payload,recipient]=await Promise.all([hashToken(JSON.stringify({projectId,...intent})),recipientBinding(projectId,mailbox)])
  return `v2:${payload}:${recipient}`
 }
+/** The address a receipt was observed at, as its intent keeps it. */
+export const recipientBinding=(projectId:string,mailbox:string)=>hashToken(JSON.stringify({projectId,mailbox}))
 /** Copies share the payload identity. Keep the first recipient binding on the
  * receipt separately, so Setup can still prove the address actually observed
  * at ingress rather than a later settings snapshot. */

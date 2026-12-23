@@ -13,7 +13,7 @@ import {listGithubRepositories} from './github-discovery'
 import {sendEmail,emailConfigured} from './email'
 import {emailMode,selectedEmailProvider} from './email-provider'
 import {ownerSigninAddress} from '../identity/owner-signin-mail'
-import {receivingState} from './inbound-capability'
+import {lastReceivedAt,receivingState} from './inbound-capability'
 import {installation} from '../management/installation'
 import {mailbox} from './inbound-routing'
 import {updateEmailSettings} from './mailbox-settings'
@@ -36,7 +36,7 @@ integrations.get('/projects/:projectId/email-settings',async c=>{const a=await s
  const publicEmail=await c.env.DB.prepare("SELECT json_extract(settings_json,'$.support_email') AS address FROM project_settings WHERE project_id=?").bind(a.projectId).first<{address:string|null}>()
  return c.json({managed,publicSupportEmail:publicEmail?.address||null,data:row?{...row,email_to_address:row.inbound_address||null}:{email_to_address:null},configured,
   sending:{mode:emailMode(c.env),ownerSignin:Boolean(ownerSigninAddress(c.env)),provider:configured?(emailMode(c.env)==='local'?'development':selectedEmailProvider(c.env)):null,from:configured?mailbox(rerMail(c.env)?row?.from_address||c.env.MAIL_FROM:c.env.EMAIL_FROM):null},
-  receiving:await receivingState(c.env,row?.inbound_address),legacyMailS3:await legacyMailS3Status(c.env,row?.inbound_address),installation:installation(c.env,c.req.url)})})
+  receiving:{...await receivingState(c.env,row?.inbound_address),lastReceivedAt:await lastReceivedAt(c.env,a.projectId,row?.inbound_address)},legacyMailS3:await legacyMailS3Status(c.env,row?.inbound_address),installation:installation(c.env,c.req.url)})})
 integrations.put('/projects/:projectId/email-settings',async c=>{
  const a=await scope(c,true),b=await c.req.json()
  const managed=await rerMailboxStatus(c.env,a.projectId)

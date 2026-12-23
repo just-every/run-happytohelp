@@ -85,7 +85,8 @@ export async function builtOutcomes(){
   await api(P+'/email-settings',{from_name:'Acme Care',from_address:'support@installation.test',inbound_address:'support@in.acme.example.com',is_enabled:true},'PUT')
   await page.goto(`${runtime.origin}/projects/${first.projectId}/email-settings`)
   await page.locator('[data-sending="ready"]').waitFor()
-  await page.locator('[data-receiving="ready"]').waitFor()
+  // The domain has a mail server and nothing has arrived: Settings does not call that receiving.
+  await page.locator('[data-receiving="unconfirmed"]').waitFor()
   assert.equal(await page.locator('.developer-handoff').count(),0,'an installation with working sending and a receiving route needs no hand-off')
   const mailProof=[]
   for(const viewport of Object.values(viewports)){

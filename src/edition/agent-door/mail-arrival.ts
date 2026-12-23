@@ -37,7 +37,7 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  if(row?.address&&!row.enabled&&!row.connected)return {arriving:false,...seen,explanation:'Email is switched off for this workspace, so customer mail is not taken in.',next_step:'Switch email on in Settings, Email.',who:admin+'.'}
  if(!row?.connected&&state.reason!=='ready')
   return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...orRead(steps[state.reason],last)}
- if(last===null)return {arriving:false,...seen,explanation:'HappyToHelp is ready to receive, but no customer mail has ever arrived here. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
+ if(last===null)return {arriving:false,...seen,explanation:'No customer mail has ever arrived here, and settings that look ready do not prove that it can. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
  return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
 }
 const words={type:['string','null']}

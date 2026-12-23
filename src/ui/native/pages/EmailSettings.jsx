@@ -7,6 +7,7 @@ import Mailboxes from './email/Mailboxes';
 import DeveloperHandoff from '../setup-help/DeveloperHandoff';
 import LocalMailBanner from '../setup-help/LocalMailBanner';
 
+const receivingShown = receiving => receiving.ready && !receiving.lastReceivedAt ? 'unconfirmed' : receiving.reason;
 const providers = {rer:'Run Edit Run',resend: 'Resend', sendgrid: 'SendGrid', cloudflare: 'Cloudflare Email Sending', mailgun: 'Mailgun'};
 const domainOf = address => String(address || '').split('@')[1] || '';
 
@@ -22,15 +23,17 @@ function Sending({sending, installation, role, projectId}) {
 
 }
 
+// A mail server for the domain is not a route to HappyToHelp: only mail that arrived proves one.
 const receivingCopy = (receiving, domain) => ({
- ready: ['Mail server found', <>Mail to <b>{receiving.address}</b> reaches a mail server. Send it a test email: Setup confirms the first one that arrives.</>],
+ ready: ['Receiving', <>Email to <b>{receiving.address}</b> arrives here. The last one came {new Date(receiving.lastReceivedAt).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}.</>],
+ unconfirmed: ['Not confirmed yet', <>No email to <b>{receiving.address}</b> has reached HappyToHelp yet. Its domain has a mail server, which may not send mail on to here. Send it a test email. If it does not appear in your inbox, follow the <a href="/docs/integrations#receive-email">receiving setup guide</a>.</>],
  no_address: ['Not set up', <>Enter the address customers will write to. Changes save automatically.</>],
  local: ['Local trial', null],
  no_token: ['Not available', <>Receiving email needs to be connected. Send the steps above to your technical person.</>],
  workers_dev: ['Not available', <>This address can’t receive email. Use an address on a domain you own; send the setup steps to your technical person.</>],
  no_mx: ['Not set up', <><b>{receiving.address}</b> is not connected to a mail service yet. Send the setup steps to your technical person.</>],
  dns_unknown: ['Unknown', <>We couldn’t check the mail records for <code>{domain}</code> just now. Reload the page to try again.</>],
-})[receiving.reason] || ['Waiting', 'The receiving route is being activated.'];
+})[receivingShown(receiving)] || ['Waiting', 'The receiving route is being activated.'];
 
 function RoutingSteps({receiving, installation, localTrial}) {
  if (localTrial || receiving.reason === 'local') return <details className="sh-guide" data-guide="receiving">
@@ -77,7 +80,7 @@ export default function EmailSettings({data, status, field, role, projectId,onRe
  return <>
   {publicAddress}
   {localTrial && <LocalMailBanner/>}
-  {emailReady ? <p>Sending email is set up. A mail server was found for <b>{receiving.address}</b>.</p> : <>
+  {emailReady ? <p>Sending email is set up. {receiving.lastReceivedAt ? <>Email to <b>{receiving.address}</b> arrives here.</> : <>No email to <b>{receiving.address}</b> has arrived yet.</>}</p> : <>
   <p>{localTrial ? 'To send and receive email, first put HappyToHelp online.' : <>{status?.sending?.mode !== 'remote' && 'Sending email needs to be connected. '}{!receiving.ready && <>To receive email at {receiving.address ? <b>{receiving.address}</b> : 'your support address'}, ask your technical person to connect it.</>}</>}</p>
   <DeveloperHandoff what={receiving.ready ? 'Sending email needs to be connected.' : 'Your domain’s email needs to be connected.'} unlocks={receiving.ready ? 'This lets you send email from HappyToHelp.' : 'This lets customers write to your support address.'} subject="Connect our support email to HappyToHelp" steps={steps}>
    <pre tabIndex={0}>{steps}</pre><p><a href="/docs/email#hosted-installation">Complete email setup guide</a></p>
@@ -93,7 +96,7 @@ export default function EmailSettings({data, status, field, role, projectId,onRe
   </Section>
   <Section title="Receive Email">
    {field('inbound_address', 'Receiving address', 'email')}
-   <div className="sh-state" data-receiving={receiving.reason}><span className={`h2h-chip${receiving.ready ? '' : ' h2h-chip--muted'}`}>{receiving.ready && <i className="fe fe-check" aria-hidden="true"/>}{chip}</span><p>{copy}</p></div>
+   <div className="sh-state" data-receiving={receivingShown(receiving)}><span className={`h2h-chip${receivingShown(receiving) === 'ready' ? '' : ' h2h-chip--muted'}`}>{receivingShown(receiving) === 'ready' && <i className="fe fe-check" aria-hidden="true"/>}{chip}</span><p>{copy}</p></div>
    {!receiving.ready && !localTrial && <p className="settings-note">Until receiving is ready, emails to customers carry no reply address: they ask the customer to answer in the chat on your website.</p>}
    {localTrial && <RoutingSteps receiving={receiving} installation={status?.installation} localTrial/>}
   </Section>

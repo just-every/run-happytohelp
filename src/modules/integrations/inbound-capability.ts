@@ -3,6 +3,7 @@ import type {Env} from '../../platform/env'
 import {localMailOrigin} from '../../edition/local-mail/configuration'
 import {inboundNeedsCustomDomain} from '../management/activation/inbound-domain'
 import {mailbox} from './inbound-routing'
+import {recipientBinding} from './inbound-intent'
 
 export type MxResolver=(domain:string)=>Promise<string[]>
 /** Mail exchangers for a domain; a null MX (`.`, RFC 7505) means the domain accepts no mail. */
@@ -19,6 +20,14 @@ export type Receiving={address:string|null;ready:boolean;reason:'ready'|'no_addr
 const cache=new Map<string,{exchangers:string[]|null;at:number}>()
 const CACHE_MS=5*60*1000
 
+/** When mail sent to this very address last reached the installation, null before any did. Only this proves the route: a
+ * domain's mail server can belong to somebody else, or have no rule for this Worker, and mail to another mailbox of the
+ * workspace says nothing about this one. Walks back from the newest receipt. */
+export async function lastReceivedAt(env:Env,projectId:string,address:unknown){
+ const base=mailbox(address)
+ if(!base)return null
+ return (await env.DB.prepare("SELECT created_at at FROM inbound_emails NOT INDEXED WHERE project_id=? AND intent_hash LIKE 'v2:%' AND substr(intent_hash,-64)=? ORDER BY rowid DESC LIMIT 1").bind(projectId,await recipientBinding(projectId,base)).first<{at:number}>())?.at??null
+}
 /** Whether mail sent to the workspace's receiving address can reach this installation.
  * Cloudflare Email Routing and SendGrid Inbound Parse both receive through the domain's MX
  * records, so a domain without one (a workers.dev host, an unrouted `in.` subdomain) cannot. */

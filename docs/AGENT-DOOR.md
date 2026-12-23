@@ -1488,8 +1488,9 @@ Settings that look ready are not proof: until a first message arrives it says th
 company's public address may still have to be forwarded. `replies` says whether an
 ordinary reply needs a yes now, under the policy in force, what one yes covers and what
 the owner can change. `email.inbound_address` is the address they write to;
-`email.is_enabled` is the owner's switch; `email.receiving` says whether mail to
-that address can arrive (`ready`) and why not (`reason`: `no_address`, `no_token`,
+`email.is_enabled` is the owner's switch; `email.receiving` says whether that address
+looks set up to take mail (`ready`, which no message has proven) and if not, why
+(`reason`: `no_address`, `no_token`,
 `workers_dev`, `no_mx`, `dns_unknown`, `managed_pending`, `managed_failed` or
 `local`). `email.from_address` and `email.from_name` are the sender.
 `email.sending` is `remote`, `local` for development, or `unavailable` when no

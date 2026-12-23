@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {startApp} from '../journeys/kit/app.mjs'
+import {conversationsWentOn} from './went-on.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,seconds,signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const run=promisify(execFile),at='2026-12-01T09:00:00Z',split=new URL('../../scripts/split-zendesk-export.mjs',import.meta.url).pathname
@@ -105,10 +106,12 @@ export async function agentFilesJourney(){
   assert.equal(chatted[1].excerpt,'It broke again','what a customer wrote to reopen a conversation came along');assert.equal(arrived.public_messages,5)
   assert.equal(chatted[3].excerpt,'File left in Intercom: error.png','a message that was only a file names it')
   assert.match(chatted[2].excerpt,/^Synthetic question 2\s+File left in Intercom: plan\.pdf$/,'a message with words names the file that stayed behind too')
-  // As the plan tool says: a conversation that went on in Intercom is refused by name, and what is here stays.
-  const wentOn=await review(Buffer.from(lines([talk(2,'visitor',[['comment','user','<p>Anybody there?</p>']])])),'intercom')
-  assert.deepEqual(wentOn.rejected.map(({sourceId,reason})=>[sourceId,reason]),[['2','source_changed_conflict']])
-  assert.equal((await talks())[2].excerpt,chatted[2].excerpt)
+  // As the plan tool says: what was written in Intercom since comes with a later file.
+  const wentOn=await review(Buffer.from(lines([talker('visitor',null),talk(2,'visitor',[['comment','user','<p>Anybody there?</p>']])])),'intercom')
+  assert.deepEqual(wentOn.rejected,[]);assert.equal((await apply(wentOn,'intercom')).job?.state,'completed')
+  assert.equal((await talks())[2].excerpt,'Anybody there?')
+  const undo=async(plan,vendor)=>{let result;do result=await call('import.undo',{vendor,planId:plan.planId});while(!result.refused&&result.job.state!=='undone');return result}
+  for(const vendor of ['intercom','freshdesk'])await conversationsWentOn(vendor,{app,owner,call,apply,undo,review})
   assert.equal(app.requests.length,0,'a move sends nothing')
  }finally{await app.close();await rm(dir,{recursive:true,force:true})}
 }

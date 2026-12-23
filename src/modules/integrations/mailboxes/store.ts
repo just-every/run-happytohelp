@@ -55,9 +55,10 @@ export async function saveConnection(env:Env,input:{id:string;projectId:string;p
  ]);if(!results[0].meta.changes)throw new HTTPException(409,{message:'Mailbox connection or authority changed'})}catch(error){if(/constraint|unique/i.test(String(error)))throw new HTTPException(409,{message:'Mailbox address already connected'});throw error}
 }
 export async function publicMailbox(env:Env,row:MailboxRow){
- const [aliases,signatures,delivery]=await Promise.all([
+ const [aliases,signatures,waiting,delivery]=await Promise.all([
   env.DB.prepare('SELECT address,can_send,is_primary FROM mailbox_addresses WHERE mailbox_id=? ORDER BY is_primary DESC,address').bind(row.id).all(),
   env.DB.prepare('SELECT agent_id,text,html FROM mailbox_signatures WHERE mailbox_id=? ORDER BY agent_id').bind(row.id).all(),
+  env.DB.prepare("SELECT count(*) n FROM mailbox_message_attempts WHERE mailbox_id=? AND reason LIKE '{%'").bind(row.id).first<{n:number}>(),
   // Forwarding and connected accounts share durable email delivery outcomes.
   // Show the latest reply's refusal/uncertainty even when incoming sync works.
   env.DB.prepare(`SELECT d.state FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
@@ -68,5 +69,5 @@ export async function publicMailbox(env:Env,row:MailboxRow){
    .bind(row.project_id,row.id).first<{state:string}>(),
  ])
  const mode=mailboxMode(row),cursor=row.cursor_json?JSON.parse(row.cursor_json):null
- return {mode,id:row.id,provider:row.provider,address:row.address,display_name:row.display_name,sender_address:row.sender_address||row.address,status:row.status,last_sync_at:row.last_sync_at,error_code:row.error_code||(delivery?.state==='failed'?'Mailbox provider rejected delivery':delivery?.state==='uncertain'?'Mailbox delivery outcome unknown; reconcile before retrying':null),cursor:mode==='follow'?{sent:cursor.sent??null,left_out:cursor.left_out??0,reading:cursor.whole!==true||!!cursor.batch}:cursor,addresses:aliases.results.map((a:any)=>({...a,can_send:Boolean(a.can_send),is_primary:Boolean(a.is_primary)})),signatures:signatures.results}
+ return {mode,waiting:waiting?.n??0,id:row.id,provider:row.provider,address:row.address,display_name:row.display_name,sender_address:row.sender_address||row.address,status:row.status,last_sync_at:row.last_sync_at,error_code:row.error_code||(delivery?.state==='failed'?'Mailbox provider rejected delivery':delivery?.state==='uncertain'?'Mailbox delivery outcome unknown; reconcile before retrying':null),cursor:mode==='follow'?{sent:cursor.sent??null,left_out:cursor.left_out??0,reading:cursor.whole!==true||!!cursor.batch}:cursor,addresses:aliases.results.map((a:any)=>({...a,can_send:Boolean(a.can_send),is_primary:Boolean(a.is_primary)})),signatures:signatures.results}
 }

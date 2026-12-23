@@ -1,7 +1,7 @@
 import type {Env} from '../../../platform/env'
 import {bearer,providerBytes,providerJson,graphPageUrl,unbase64,MIME_LIMIT,MailboxProviderError,MailboxResponseTooLarge} from './http'
 import {accessToken} from './oauth-provider'
-import {openImap} from './socket'
+import {openImap,type ImapSession} from './socket'
 import {readCredential} from './store'
 import type {MailboxRow,ImapCredential} from './types'
 export type Cursor=
@@ -36,14 +36,30 @@ export async function gmailPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:
   next=page?{...cursor,page}:{kind:'gmail-history',historyId:result.historyId}
  }
  if(ids.length>200)throw new Error('Mailbox page exceeds message limit')
- for(const id of ids){if(typeof id!=='string'||id.length>512)throw new Error('Invalid Gmail message identity');await admit(id,async()=>{
-  const message=await providerJson(`${base}/messages/${encodeURIComponent(id)}?format=raw`,{headers},Math.ceil(MIME_LIMIT*1.4))
-  if(inboxOnly&&Array.isArray(message.labelIds)&&!message.labelIds.includes('INBOX'))throw new NotInInbox()
-  if(typeof message.raw!=='string')throw new Error('Gmail omitted raw message')
-  const raw=unbase64(message.raw);if(raw.length>MIME_LIMIT)throw new MailboxResponseTooLarge('Mailbox message exceeds size limit');return raw
- })}
+ for(const id of ids){if(typeof id!=='string'||id.length>512)throw new Error('Invalid Gmail message identity');await admit(id,()=>gmailMessage(token,id,inboxOnly))}
  return {cursor:next,more:Boolean(page)||next.kind==='gmail-backfill'}
 }
+async function gmailMessage(token:string,id:string,inboxOnly=false){
+ const message=await providerJson(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=raw`,{headers:bearer(token)},Math.ceil(MIME_LIMIT*1.4))
+ if(inboxOnly&&Array.isArray(message.labelIds)&&!message.labelIds.includes('INBOX'))throw new NotInInbox()
+ if(typeof message.raw!=='string')throw new Error('Gmail omitted raw message')
+ const raw=unbase64(message.raw);if(raw.length>MIME_LIMIT)throw new MailboxResponseTooLarge('Mailbox message exceeds size limit');return raw
+}
+/** Single messages by the identity a page gave them. */
+export async function openMessages(env:Env,row:MailboxRow):Promise<{load(id:string):Promise<Uint8Array>;close():Promise<void>}>{
+ if(row.provider!=='imap'){
+  const token=await accessToken(env,row)
+  return {load:id=>row.provider==='gmail'?gmailMessage(token,id):graphMessage({...bearer(token),Prefer:'IdType="ImmutableId"'},id),close:async()=>{}}
+ }
+ const {session,uidValidity}=await openImap(env,await readCredential<ImapCredential>(env,row))
+ return {close:()=>session.wire.close(),load:async id=>{
+  const [validity,uid]=id.split(':')
+  // The server has numbered its mail anew: this number means nothing now, and a backfill reads the mail again.
+  if(validity!==uidValidity)throw new MailboxProviderError(404)
+  return imapMessage(session,Number(uid))
+ }}
+}
+const graphMessage=async(headers:Record<string,string>,id:string)=>(await providerBytes(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(id)}/$value`,{headers})).bytes
 export async function graphPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:Admit):Promise<SyncPage>{
  const token=await accessToken(env,row),headers={...bearer(token),Prefer:'IdType="ImmutableId", odata.maxpagesize=20'}
  if(cursor&&cursor.kind!=='graph')throw new Error('Invalid Microsoft cursor')
@@ -53,11 +69,18 @@ export async function graphPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:
  for(const message of result.value){
   if(message['@removed'])continue
   if(typeof message.id!=='string'||message.id.length>2048)throw new Error('Invalid Microsoft message identity')
-  await admit(message.id,async()=>(await providerBytes(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(message.id)}/$value`,{headers})).bytes)
+  await admit(message.id,()=>graphMessage(headers,message.id))
  }
  const next=result['@odata.nextLink']||result['@odata.deltaLink']
  if(typeof next!=='string')throw new Error('Microsoft omitted delta cursor')
  return {cursor:{kind:'graph',url:graphPageUrl(next)},more:Boolean(result['@odata.nextLink'])}
+}
+async function imapMessage(session:ImapSession,uid:number){
+ const {literals}=await session.command(`UID FETCH ${uid} (UID BODY.PEEK[])`)
+ // The server answers OK without any content for a message that is gone (RFC 3501, 6.4.8).
+ if(!literals.length)throw new MailboxProviderError(404)
+ if(literals.length>1)throw new Error('IMAP sent more than one message')
+ return literals[0]
 }
 export async function imapPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:Admit):Promise<SyncPage>{
  if(cursor&&cursor.kind!=='imap')throw new Error('Invalid IMAP cursor')
@@ -73,11 +96,7 @@ export async function imapPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:A
   const selected=uids.slice(0,20)
   for(const uid of selected){
    let oversized=false
-   await admit(`${uidValidity}:${uid}`,async()=>{
-   const result=await session.command(`UID FETCH ${uid} (UID BODY.PEEK[])`).catch(error=>{oversized=error instanceof MailboxResponseTooLarge;throw error})
-   if(result.literals.length!==1)throw new Error('IMAP omitted message content')
-   return result.literals[0]
-  })
+   await admit(`${uidValidity}:${uid}`,()=>imapMessage(session,uid).catch(error=>{oversized=error instanceof MailboxResponseTooLarge;throw error}))
    // An oversized literal leaves unread bytes on this connection. Its visible
    // hold is durable; resume at the next UID with a fresh TLS session next run.
    if(oversized)return {cursor:{kind:'imap',uidValidity,lastUid:uid},more:uid<uidNext-1}

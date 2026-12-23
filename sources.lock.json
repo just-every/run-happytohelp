@@ -1645,11 +1645,11 @@
       "executable": false
     },
     "docs/account-security.md": {
-      "sha256": "15ff02b2a86c7bf70148ce66e5767f23fdedab0bd357659efeca06bff5103437",
+      "sha256": "a673f4d606108a7b371416cab1d6db8c8af4ae0a8df080ccb3850975138a00ac",
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "25de6c527ff1f48939fb03d4ae05b3d2afd0a400c2d21b2fd4784b674d4d233f",
+      "sha256": "795a52941737f73b09b425bbf8529e11db1742224a13356af36502006258b424",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -4837,7 +4837,7 @@
       "executable": false
     },
     "src/edition/agent-door/hosted-management-page.ts": {
-      "sha256": "a4b867de5c025c7ce79c2ef437caecbf38b8a342290318d7f91e2d66a140a171",
+      "sha256": "1bc7f17c2ab1007ffef09d70c038fd9bd1b29ca7304863f07c3207d685b40abe",
       "executable": false
     },
     "src/edition/agent-door/hosted-management-scope.ts": {
@@ -4857,7 +4857,7 @@
       "executable": false
     },
     "src/edition/agent-door/index.ts": {
-      "sha256": "9f6fccc7d9c9f341fe50fa27885a3a2ca787b0471beaa9a8422d6286802798e8",
+      "sha256": "594cec051911d9d4237ab1d1039a2cd84818087c9cacc6437588ad10fec05d92",
       "executable": false
     },
     "src/edition/agent-door/input.ts": {
@@ -4897,7 +4897,7 @@
       "executable": false
     },
     "src/edition/agent-door/marked-read.ts": {
-      "sha256": "843ad8b1e1eed353799c02e62f186caa69b94ee9473814dd64c107971a89ca72",
+      "sha256": "cf2569754858dbc5736f781cf3c45dc06deabf7b13fe87d11549ff7cc2e71511",
       "executable": false
     },
     "src/edition/agent-door/member-business-erasure.ts": {
@@ -4953,7 +4953,7 @@
       "executable": false
     },
     "src/edition/agent-door/owner-today.ts": {
-      "sha256": "65b819db79210a4380377555d0e0deafa15129a8e5f8e404d8d49d410b5b3306",
+      "sha256": "54dbbfdbb4dec13d2dcebda7737fa9c1a2fc6b1ec97e76923fb1ca842c5d9b66",
       "executable": false
     },
     "src/edition/agent-door/owner-waiting.ts": {
@@ -4969,7 +4969,7 @@
       "executable": false
     },
     "src/edition/agent-door/plain-answers.ts": {
-      "sha256": "2c0492969a0f44588481fc04c1e5e87feca15cfd466395baeaa5851e2ed9d99a",
+      "sha256": "117efdbe4fb263f6e525977fb1c9db7efcd2ff9a6aeb0ffbae78163d2b5a93a9",
       "executable": false
     },
     "src/edition/agent-door/plan-repeat.ts": {
@@ -5037,7 +5037,7 @@
       "executable": false
     },
     "src/edition/agent-door/reply-permission.ts": {
-      "sha256": "7de35e0c36b9e8ccdf152b6a499ed5d6a82df50932489e5c6cada175ad81d698",
+      "sha256": "b4d4479b7211e1f539e5cbcd1c50fe1efe73a42ba9e68a4337d60bb63e16b1dc",
       "executable": false
     },
     "src/edition/agent-door/reply-refusals.ts": {
@@ -5133,7 +5133,7 @@
       "executable": false
     },
     "src/edition/agent-door/today-request.ts": {
-      "sha256": "14946f22582ac9949b0b8aa90fd0e683993768a6c3da365259be859bf57ab8d0",
+      "sha256": "75632f1c302164894ac516d60a153dbfb9bc44db01237ad0beb97e87e6deac0e",
       "executable": false
     },
     "src/edition/agent-door/tools.ts": {
@@ -5161,7 +5161,7 @@
       "executable": false
     },
     "src/edition/agent-door/workflow-notice-kind.ts": {
-      "sha256": "4438113f8eeab07d4b6f34181c5d0c0e7617059ffcb2415288a74f2e8640a2d7",
+      "sha256": "99434f847c6a7d348e58ce34c07890396ed062db33aa0adc72e74e6d90c60948",
       "executable": false
     },
     "src/edition/agent-door/write-guard.ts": {
@@ -6881,7 +6881,7 @@
       "executable": false
     },
     "src/modules/identity/magic-link.ts": {
-      "sha256": "e4b20300cc47e9b61bfd28ecfaa2af9f1413b24d563e50d8a0f56c6e1821a532",
+      "sha256": "d393ca3bdd80ec4e8d3eb708598ef87c7b6668f95db0c5a138c760c8d464d0e0",
       "executable": false
     },
     "src/modules/identity/mail-proof.ts": {
@@ -12612,6 +12612,10 @@
       "sha256": "11cc9e266b1653a65478bef469bf90f1f847d8ee36b4b9c5f97ab60420fe0b7f",
       "executable": false
     },
+    "src/platform/mail-off-sign-in.ts": {
+      "sha256": "ec38705210df88d4062690c9d95388dffaa6b7553814e031bdb680c4c229f116",
+      "executable": false
+    },
     "src/platform/mailbox.ts": {
       "sha256": "844d6f3ec7da1035c920852e553432f62030bdfa773c8078e19ee9caffab4a99",
       "executable": false
@@ -14401,11 +14405,11 @@
       "executable": false
     },
     "src/ui/identity/Login.tsx": {
-      "sha256": "2b9fdf181b526208a72b275f204ae3fde99110552001ac8dfc1e97e830a1a776",
+      "sha256": "595247f9124cef0f45e6b45829d6bbebfa1c2df03768fab0f69d9849cefcd8a2",
       "executable": false
     },
     "src/ui/identity/MagicLogin.tsx": {
-      "sha256": "955473fc7b6afa0ef6105bd62b540c94a091b2ecf0aecdfeb12e3b2117e20f27",
+      "sha256": "cbb3a8d2e942a1b374412c8941f192c7ba9a8971b8790fa2d5758d27056c28fe",
       "executable": false
     },
     "src/ui/identity/OwnerRecovery.tsx": {
@@ -18069,7 +18073,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/ask-owner.mjs": {
-      "sha256": "dea56cd4b6ed3890f4149777a81fa6f7cfb2318d7b09cdfe714c64a0fa1fcd09",
+      "sha256": "7c45f5e19c37f621966c0b14028f5030ec64082fdc62bbbd48f4d3ee90bd137c",
       "executable": false
     },
     "tests/helpers/agent-door/catchup-surface-journey.json": {
@@ -19005,7 +19009,7 @@
       "executable": false
     },
     "tests/helpers/identity/mail-off.mjs": {
-      "sha256": "7d1b67deb41711310a422d991a88c0d74a657ad968c3377177a96098345a982a",
+      "sha256": "747c33a2fcc7e41e8481104fce2f6b63c9067c0b0f89af169effeb3654ad9b1d",
       "executable": false
     },
     "tests/helpers/identity/managed-mail-proof.mjs": {
@@ -20313,7 +20317,7 @@
       "executable": false
     },
     "tests/move-in/follow-installation.mjs": {
-      "sha256": "507688e6bdd559eab9fa317b81bd13898a498a49741bdc06ec32403db84c999c",
+      "sha256": "c76fa54ace5dc5d4b6cb550af03574e1c3b8a85b2d09390092efebbc344df65c",
       "executable": false
     },
     "tests/move-in/follow-interruptions.mjs": {
@@ -20321,7 +20325,7 @@
       "executable": false
     },
     "tests/move-in/follow-journey.mjs": {
-      "sha256": "9e6b69f3e47bab4e1b5792b709f5a796d71b43fca4c826dba341dd70c0c1b633",
+      "sha256": "6193155c66dba2025bf67644b99add492b1b9d20ebd9cfad8399a7dc1695454a",
       "executable": false
     },
     "tests/move-in/fresh-mail.mjs": {

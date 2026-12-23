@@ -18,6 +18,14 @@ export function joinedStatement(env:Env,recordId:string,claimToken:string,messag
   WHERE id=?1 AND claim_token=?2 AND EXISTS(SELECT 1 FROM messages WHERE id=?3)`).bind(recordId,claimToken,messageId)
 }
 
+/** The first customer message here that a later import's answer `m` came too late for. The other product gave that
+ * answer before the customer wrote here, and it arrives after, with the newest revision. It answers only what
+ * stood before that message, so it is never the latest turn. */
+export const overtakenBySql=(m:string)=>`(SELECT asked.revision FROM messages asked WHERE ${m}.actor_role<>'contact'
+ AND EXISTS(SELECT 1 FROM move_in_message_sources imported WHERE imported.message_id=${m}.id)
+ AND asked.conversation_id=${m}.conversation_id AND asked.project_id=${m}.project_id
+ AND asked.actor_role='contact' AND asked.revision<${m}.revision AND asked.created_at>${m}.created_at ORDER BY asked.revision LIMIT 1)`
+
 interface Turn {id:string|null;subject:string|null;at:number;reply:boolean;matter:boolean}
 interface Row {id:string;revision:number;created_at:number;reply:number;joined:number;subject:string|null;merged_after:number|null;ticket:string;reached:number;visible:number}
 
@@ -58,13 +66,13 @@ export async function unansweredQuestions(env:Env,projectId:string,id:string,{re
    WHERE merged.project_id=?1 AND merged.target_id=?2 AND merged.undone_at IS NULL
     AND NOT EXISTS(SELECT 1 FROM conversation_resolutions done WHERE done.conversation_id=c.id
      AND (done.resolved_revision>merged.target_revision OR done.resolved_revision=merged.target_revision AND done.resolved_at>=merged.created_at)))
-  SELECT m.id,m.revision,m.created_at,m.actor_role<>'contact' reply,coalesce(json_extract(mail.evidence_json,'$.joined'),0) joined,
+  SELECT m.id,coalesce(${overtakenBySql('m')}-0.5,m.revision) revision,m.created_at,m.actor_role<>'contact' reply,coalesce(json_extract(mail.evidence_json,'$.joined'),0) joined,
    coalesce(nullif(trim(json_extract(mail.evidence_json,'$.subject')),''),nullif(trim(t.subject),'')) subject,t.merged_after,t.id ticket,t.reached,t.visible
   FROM thread t JOIN messages m ON m.project_id=t.project_id AND m.conversation_id=t.id
   LEFT JOIN inbound_emails mail ON mail.project_id=m.project_id AND mail.message_id=m.id
   WHERE m.actor_role<>'system' AND m.id IS NOT t.refused AND coalesce(mail.automatic,0)=0 AND (m.actor_role<>'contact' OR m.erased_at IS NULL)
    AND t.resolved_at IS NULL AND m.revision>coalesce((SELECT max(done.resolved_revision) FROM conversation_resolutions done WHERE done.conversation_id=t.id),0)
-  ORDER BY m.revision,m.id`).bind(projectId,id,viewer).all<Row>()
+  ORDER BY 2,m.revision,m.id`).bind(projectId,id,viewer).all<Row>()
  const turn=(row:Row):Turn=>({id:row.visible?row.id:null,subject:row.visible?row.subject??'No subject':null,at:row.created_at,reply:Boolean(row.reply),matter:Boolean(row.joined)})
  const turns=results.filter(row=>row.ticket===id).map(row=>({after:row.revision,turn:turn(row)})),apart:Turn[]=[]
  for(const source of new Set(results.filter(row=>row.ticket!==id).map(row=>row.ticket))){

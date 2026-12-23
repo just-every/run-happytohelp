@@ -23,12 +23,12 @@ import type {Vendor} from './types'
 const requesterOf=(vendor:Vendor,p:any)=>String(vendor==='zendesk'||vendor==='freshdesk'||vendor==='mailbox'?p.requester_id:vendor==='helpscout'?p.primaryCustomer?.id:p.contacts?.contacts?.[0]?.id)
 // A record the kit rejected before this fix kept its ID with no effects. Undoing that import releases it.
 const rejectedClaim=sha256(canonicalJson([]))
-// A later import keeps what an earlier one holds: a person, company or field that changed in Zendesk since (a
-// sign-in there is enough) is left as imported, and new tickets and replies link to it. Refusing it would refuse them too.
-export const keepsChanged=(kind:string)=>['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
+// A later import keeps what an earlier one holds: a person, company or field that changed there since (a
+// sign-in at Zendesk is enough) is left as imported, and new tickets and replies link to it. Refusing it would refuse them too.
+export const keepsChanged=(kind:string)=>['user','contact','organization','ticket_field',STAFF_REQUESTER].includes(kind)
 // Every read of a followed mailbox names its people again.
-const followsPerson=(run:Run,kind:string)=>kind==='contact'&&!!mailboxOf(run.session_hash)
-const keptAsImported=(run:Run,kind:string,laterFile:boolean)=>followsPerson(run,kind)||(run.source==='zendesk-pull'?kind==='ticket'||keepsChanged(kind):laterFile&&run.vendor==='zendesk'&&keepsChanged(kind))
+const followsPerson=(run:Run,kind:string)=>run.vendor==='mailbox'&&kind==='contact'&&!!mailboxOf(run.session_hash)
+const keptAsImported=(run:Run,kind:string,laterFile:boolean)=>followsPerson(run,kind)||(run.source==='zendesk-pull'?kind==='ticket'||keepsChanged(kind):laterFile&&keepsChanged(kind))
 // So is one that is the same there and was edited here: its tickets and replies still belong to it.
 const carriesOn=(run:Run,kind:string)=>followsPerson(run,kind)||run.source==='zendesk-pull'&&['user','organization','ticket_field',STAFF_REQUESTER].includes(kind)
 // The record that holds a ticket's requester: the person, or for staff their inert contact.

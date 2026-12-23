@@ -221,12 +221,23 @@ export async function businessAgentMove(h,privateKey,projectId,appOrigin=origin)
  for(let i=0;undone.job.state!=='undone'&&i<10;i++)undone=await rpc('undo',{planId:preview.planId})
  assert.equal(undone.job.state,'undone');assert.equal(await contacts(),0)
  // The same agent brings in a Freshdesk file: its ticket, both people and what they wrote.
- const desk={vendor:'freshdesk'},deskBytes=Buffer.from([freshdeskContact,freshdeskAgent,freshdeskTicket(5001,2)].map(row=>JSON.stringify(row)).join('\n')),deskHash=sha(deskBytes)
+ // It waits in a status the company named itself, and its answer is by an agent who left: Freshdesk keeps them as a contact.
+ const waiting=freshdeskTicket(5001,6),left={contact:{...freshdeskContact.contact,id:901,name:'Departed Teammate',email:'departed@example.test',other_emails:[]}}
+ waiting.ticket.conversations.find(part=>!part.private&&!part.incoming).user_id=901
+ const desk={vendor:'freshdesk'},deskBytes=Buffer.from([freshdeskContact,left,freshdeskAgent,waiting].map(row=>JSON.stringify(row)).join('\n')),deskHash=sha(deskBytes)
  const {uploadId}=await rpc('upload',{...desk,...upload,name:'freshdesk-move-in-1.ndjson',bundleSha256:deskHash,totalBytes:deskBytes.length,chunkSha256:deskHash,base64:deskBytes.toString('base64')})
  const deskPlan=await rpc('plan',{...desk,uploadId});assert.deepEqual(deskPlan.rejected,[])
  let moved;do moved=await rpc('apply',{...desk,planId:deskPlan.planId,reviewedFingerprint:deskPlan.fingerprint});while(moved.job.state!=='completed')
  const wrote=async()=>(await h.db.prepare("SELECT m.actor_role role,m.content body FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.project_id=? AND c.subject='Refund question' ORDER BY m.created_at,m.id").bind(projectId).all()).results
- const lines=await wrote();assert.ok(lines.some(line=>line.role==='contact'&&line.body==='Where is my refund?'));assert.ok(lines.some(line=>line.role==='operator'))
+ const lines=await wrote();assert.ok(lines.some(line=>line.role==='contact'&&line.body==='Where is my refund?'));assert.equal(lines.find(line=>line.body==='Refund sent.').role,'operator')
+ // A later file brings a new ticket of the same customer, whose card changed in Freshdesk since the first.
+ const later=freshdeskTicket(5002,2),edited={contact:{...freshdeskContact.contact,mobile:'+31 20 555 0199',updated_at:'2024-01-05T09:00:00Z'}};later.ticket.subject='Second question'
+ const laterBytes=Buffer.from([edited,freshdeskAgent,later].map(row=>JSON.stringify(row)).join('\n')),laterHash=sha(laterBytes)
+ const sent=await rpc('upload',{...desk,...upload,name:'freshdesk-move-in-2.ndjson',bundleSha256:laterHash,totalBytes:laterBytes.length,chunkSha256:laterHash,base64:laterBytes.toString('base64')})
+ const laterPlan=await rpc('plan',{...desk,uploadId:sent.uploadId});assert.deepEqual(laterPlan.rejected,[])
+ do moved=await rpc('apply',{...desk,planId:laterPlan.planId,reviewedFingerprint:laterPlan.fingerprint});while(moved.job.state!=='completed')
+ assert.deepEqual((await h.db.prepare("SELECT c.subject,p.email FROM conversations c JOIN contacts p ON p.id=c.contact_id WHERE c.project_id=? AND c.subject IN ('Refund question','Second question') ORDER BY c.subject").bind(projectId).all()).results.map(row=>[row.subject,row.email]),[['Refund question','ada@example.test'],['Second question','ada@example.test']])
+ do moved=await rpc('undo',{...desk,planId:laterPlan.planId});while(moved.job.state!=='undone')
  do moved=await rpc('undo',{...desk,planId:deskPlan.planId});while(moved.job.state!=='undone')
  assert.deepEqual(await wrote(),[])
  assert.ok(await h.db.prepare("SELECT 1 FROM agent_door_audit WHERE agent=? AND json_extract(row,'$.tool')='happytohelp.import.apply'").bind(context.agentId).first())

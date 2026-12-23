@@ -1242,12 +1242,31 @@ conversation read and draft scopes, and work with sending off.
    use the `id` of the message it answered. If you do not know, record nothing:
    the page says so.
 5. When you have finished recording, `happytohelp.switch_on.read` with
-   `{"view":"to_compare"}` returns your answers beside the real ones, with `before`, what your team had last
-   told that customer. Record each
-   with `happytohelp.switch_on.compare`: `verdict` is `well`, `different` or
-   `wrong`, and `why` is one sentence for the owner. An answer you would have held
-   is not compared. HappyToHelp marks by itself an answer that speaks of money in a
+   `{"view":"not_judged"}` returns every recorded message with your answer, the real one, `before`, what your team had last
+   told that customer, and `happytohelp`, what HappyToHelp itself would have done. Record each
+   with `happytohelp.switch_on.compare`: `better` says which service served the customer
+   better, and `why` is one sentence for the owner. Give `verdict` in the same call for
+   the messages that `{"view":"to_compare"}` also lists: `well`, `different` or
+   `wrong`, for the words of your answer beside the real one. An answer you would have held
+   has no verdict. Each call replaces your earlier judgement of that message.
+   HappyToHelp marks by itself an answer that speaks of money in a
    way the real one does not, whatever your verdict is.
+
+### Judge which service served better
+
+An owner decides on the whole service, not on your words. `better` is about what each service did for
+that customer and the people who help them:
+
+- **The same people work in HappyToHelp, and they know the same.** A message you `hold` reaches them
+  as it did before, so it is not worse for that. Better words of yours alone are no better service either.
+- `old`: they would be worse off here. A message the team answered is shown to nobody. A ticket is
+  closed while something in it still waits. A mail leaves that is untrue or not wanted.
+- `new`: something that went wrong then, or cost work, would not have happened here.
+- `same`: neither. A receipt or a solved notice alone changes nothing for the customer.
+
+Read `lands`, `told`, `mail` and `notes` of the message before you judge it. Judge a message
+nobody answered too: leaving it alone may have been right. Tell the owner first where the old
+service did better.
 
 ### What HappyToHelp itself does with a message
 
@@ -1310,8 +1329,9 @@ It returns `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`, `exampl
 a yes under the policy in force, and how many would wait. A reply about money always
 counts as waiting: HappyToHelp reads the recorded words as it would read the real reply, except
 that it does not apply a rule of the owner's that lets small sums go. Before the owner's first yes to replies, the
-count is for the time after that yes, and `not_compared` says so. `examples` starts with
-the answers you found wrong. An example repeats no customer's words. `note` is
+count is for the time after that yes, and `not_compared` says so. `headline` and `examples` start with
+the messages the old service served better. An example's `better` is your judgement of the whole
+service. Where you recorded only a verdict on the words, `wrong` reads as `old` and `well` as `same`. An example repeats no customer's words. `note` is
 the reason you recorded, so keep names out of it if you pass it on, and `url` opens that pair on the page.
 
 Agents that use the public

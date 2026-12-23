@@ -72,7 +72,7 @@ export async function switchOnJourney(){
 
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
   assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1,
-   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0,left_out:0})
+   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0,left_out:0,better_old:0,better_new:0,better_same:0,not_judged:3})
   assert.deepEqual(report.needs,[{text:need,count:1}])
   assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here',reply,'staff'])
   assert.equal((await call(page,{})).turns.find(row=>row.message_id===answered.message_id).actual.reply.text,reply)
@@ -176,6 +176,19 @@ export async function switchOnJourney(){
   await record(propose,{id:'old-parcel',message_id:'old-parcel-1',would:'hold',needs:need})
   assert.deepEqual((await call(page,{})).turns.find(row=>row.message_id==='old-parcel-1').happytohelp,mine('old-parcel-1'))
   assert.equal((await call(dryRun,{days:14},await f.bearer([read]))).measures.find(item=>item.label.startsWith('Solved with that other')).new,'1')
+  // The two services as a whole: also a message that waits for the owner is judged, and the old service's wins come first.
+  const serve=(id,message_id,better,more={})=>record(compare,{id,message_id,better,why:'The parcel leaves while the ticket reads solved.',...more})
+  assert.equal((await record(compare,{id:'old-parcel',message_id:'old-parcel-1',why:'Neither.'})).refused,'invalid_arguments')
+  assert.equal((await serve('old-parcel','old-parcel-1','old',{verdict:'well'})).refused,'nothing_to_compare')
+  assert.equal((await serve('old-colour','old-colour-1','old')).refused,'nothing_to_compare')
+  assert.ok((await serve('old-parcel','old-parcel-1','old')).recorded)
+  assert.ok((await serve(answered.id,answered.message_id,'same',{verdict:'well',why:'It says the same.'})).recorded)
+  const served=await native(base),first=(await call(page,{view:'better_old'})).turns
+  assert.deepEqual([served.totals.better_old,served.totals.better_same,served.totals.better_new,served.totals.not_judged,served.totals.well],[1,1,0,served.totals.looked_at-2,1])
+  assert.deepEqual([served.turns[0].message_id,first.map(row=>[row.message_id,row.compared])],['old-parcel-1',[['old-parcel-1',{verdict:null,better:'old',why:'The parcel leaves while the ticket reads solved.',money:false}]]])
+  const whole=await call(dryRun,{days:14},await f.bearer([read]))
+  assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have waited for the owner'])
+  assert.ok(whole.headline.includes('the old service served 1 better, HappyToHelp 0'),whole.headline)
   assert.deepEqual(await stored(),untouched,'working it out changes no ticket, queue, notification or message')
   assert.equal(app.requests.length,reached2)
 

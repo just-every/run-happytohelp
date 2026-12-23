@@ -10,6 +10,7 @@ import {auditShape,shapeReason} from './shapes'
 import {helpScoutListIssues} from './helpscout-lists'
 import {helpScoutHistory,helpScoutCustomer,helpScoutArticleStatus} from './helpscout-history'
 import {closedAt} from './closed-state'
+import {withoutWords,wordless} from './reply'
 const markdown=async(body:string)=>/<[a-z][^>]*>/i.test(body)?htmlToMarkdown(body):body
 export function helpScoutTags(record:SourceRecord):string[]{const p=record.payload as any;return record.kind==='tag'&&typeof p.name==='string'?[p.name]:Array.isArray(p.tags)?p.tags.filter((t:any)=>object(t)&&typeof t.tag==='string').map((t:any)=>t.tag):[]}
 export async function prepareHelpScout({projectId,source,tagIds}:MappingInput):Promise<PreparedMapping>{
@@ -47,7 +48,7 @@ export async function prepareHelpScout({projectId,source,tagIds}:MappingInput):P
      if(!object(person)||!['customer','user','system_user'].includes(person.type))throw new Error('thread_author_required')
      const sid=sourceId(person.id,'helpscout'),role=person.type==='customer'?'contact':person.type==='user'?'operator':'system'
      if(role==='contact'&&sid!==contactSource)throw new Error('additional_thread_customer_unsupported')
-     const author={id:sid,name:[person.first,person.last].filter(v=>typeof v==='string').join(' ')||null,role,type:person.type},when=time(thread.createdAt,'iso'),body=await markdown(text(thread.body,'thread_body_required')),messageId=id('message',`${record.sourceId}:${sourceId(thread.id,'helpscout')}`)
+     const author={id:sid,name:[person.first,person.last].filter(v=>typeof v==='string').join(' ')||null,role,type:person.type},when=time(thread.createdAt,'iso'),words=thread.body!==undefined&&wordless(thread.body)?'':await markdown(text(thread.body,'thread_body_required')),body=words.trim()?words:withoutWords(thread._embedded?.attachments),messageId=id('message',`${record.sourceId}:${sourceId(thread.id,'helpscout')}`)
      if(thread.type==='note')notes.push({id:messageId,project_id:projectId,conversation_id:target,author_json:JSON.stringify(author),content:body,created_at:when,source_time:JSON.stringify(thread.createdAt)})
      else {messages.push({id:messageId,project_id:projectId,conversation_id:target,local_id:`import:${thread.id}`,actor_id:role==='contact'?id('contact',sid):`import:helpscout:${sid}`,actor_role:role,content:body,revision:messages.length+1,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'});sources.push({message_id:messageId,project_id:projectId,author_json:JSON.stringify(author),source_id:String(thread.id),source_time:JSON.stringify(thread.createdAt),time_provenance:'source'})}
      if(thread._embedded?.attachments?.length)omissions.push(`attachments_metadata_retained_bytes_not_imported:${thread.id}`)

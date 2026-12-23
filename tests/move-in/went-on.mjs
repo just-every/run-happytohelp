@@ -44,8 +44,17 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
  const notes=async id=>(await app.db.prepare('SELECT n.content FROM move_in_notes n JOIN move_in_conversations d ON d.conversation_id=n.conversation_id WHERE d.vendor=?1 AND d.source_id=?2 ORDER BY n.created_at').bind(vendor,String(id)).all()).results.map(row=>row.content.trim())
  const set=async(id,status_id)=>{const row=await here(id);await app.ok(`/api/dashboard/projects/${owner.projectId}/conversations/${row.id}/ticket`,{token:owner.token,method:'PATCH',body:{expected_version:row.ticket_version,status_id}})}
 
- const friday=[ticket(31,'finished',[['sam','Answer 31']]),ticket(32,'open',[['mira','More on 32',false,'photo.pdf']]),ticket(33,'open',[]),ticket(34,'open',[]),ticket(35,'finished',[['sam','Answer 35']])]
+ // This one began with a mail that was only a file, and so was the next: empty markup is no text either.
+ const mute=copy=>{const row=ticket(38,'finished',[['mira',null,false,'back.pdf']],{copy}),file=name=>[{id:3800,type:'upload',name,url:`https://files.example.test/${name}?expires=${copy}`,content_type:'application/pdf',size:4}]
+  if(vendor==='intercom'){Object.assign(row.source,{body:'<div></div>',attachments:file('front.pdf')});row.conversation_parts.conversation_parts[0].body='<div><br></div>'}
+  else{Object.assign(row.ticket,{description:'<div></div>',description_text:'',attachments:file('front.pdf')});Object.assign(row.ticket.conversations[0],{body:'<div></div>',body_text:''})}
+  return row}
+ const friday=[mute(1),ticket(31,'finished',[['sam','Answer 31']]),ticket(32,'open',[['mira','More on 32',false,'photo.pdf']]),ticket(33,'open',[]),ticket(34,'open',[]),ticket(35,'finished',[['sam','Answer 35']]),ticket(37,'finished',[['mira',null,false,'plan.pdf'],['sam',null,true],['mira',null]])]
  const first=await file(friday);assert.deepEqual([first.refused,first.rejected],[undefined,[]]);await apply(first,vendor)
+ // A message without text keeps its place in the conversation and says so.
+ const silent=['Question 37',`(No words in this message.)\n\n${vendor==='intercom'?'File left in Intercom':'Files'}: plan.pdf`,'(No words in this message.)']
+ assert.deepEqual(await words(37),silent);assert.deepEqual(await notes(37),['(No words in this message.)'])
+ const files=['front.pdf','back.pdf'].map(name=>`(No words in this message.)\n\n${vendor==='intercom'?'File left in Intercom':'Files'}: ${name}`);assert.deepEqual(await words(38),files)
  // Here somebody finished one question, and closed another for good.
  await set(32,'solved');await set(35,'closed')
 
@@ -56,7 +65,7 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
   desk.broken(ticket(34,'finished',[['mira','Still waiting'],['ghost','Passed on',true]])),
   // Its customer wrote after it was closed here.
   ticket(35,'open',[['sam','Answer 35'],['mira','One more thing']],{start:Math.ceil(Date.now()/1000)*1000-minute}),
-  ticket(36,'open',[])]
+  ticket(36,'open',[]),mute(2),ticket(37,'finished',[['mira',null,false,'plan.pdf'],['sam',null,true],['mira',null]],{copy:2})]
  // A weekend goes by, then its agent asks again what changed.
  await app.db.prepare('UPDATE ik_door_approvals SET approved_at=?').bind(new Date(Date.now()-60*60*minute).toISOString()).run()
  const looked=new Date().toISOString(),changed=async since=>(await call('conversations.list',{updated_since:since})).conversations.filter(row=>row.other_desk?.source===vendor).map(row=>row.other_desk.source_ticket_id).sort()
@@ -68,13 +77,13 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
  assert.ok(second.rejected.some(row=>row.reason===desk.refusal),JSON.stringify(second.rejected))
  await apply(second,vendor)
 
- assert.deepEqual(await words(31),['Question 31','Answer 31','It broke again','And here is the photo',`File left in ${vendor==='intercom'?'Intercom':'Freshdesk'}: cable.pdf`],'new messages follow the old ones, once each');assert.deepEqual(await notes(31),['Look at the cable first'])
+ assert.deepEqual(await words(31),['Question 31','Answer 31','It broke again','And here is the photo',`(No words in this message.)\n\nFile left in ${vendor==='intercom'?'Intercom':'Freshdesk'}: cable.pdf`],'new messages follow the old ones, once each');assert.deepEqual(await notes(31),['Look at the cable first'])
  const reopened=await here(31);assert.equal(reopened.status,'open');assert.equal(reopened.other_desk.status,desk.states.open);assert.equal(reopened.requester.email,`mira@${vendor}.example.test`)
  assert.equal((await words(32)).length,2);assert.equal((await here(32)).status,'solved','what somebody finished here stays finished')
  assert.deepEqual(await words(33),['Question 33','Never mind','Glad to hear it']);assert.equal((await here(33)).status,'solved')
  assert.deepEqual(await words(34),['Question 34']);assert.equal((await here(34)).status,'open','nothing of a conversation comes in while one of its new messages cannot')
  const closed=await here(35);assert.equal(closed.status,'closed');assert.deepEqual(await words(35),['Question 35','Answer 35','One more thing'])
- assert.ok(await here(36))
+ assert.ok(await here(36));assert.deepEqual(await words(37),silent);assert.deepEqual(await words(38),files)
  // An agent that asks what changed since it last looked finds what came in since, however old the messages are.
  assert.deepEqual(await changed(looked),['31','33','35','36']);assert.deepEqual(await changed(looked.replace('Z','+00:00')),['31','33','35','36']);assert.deepEqual(await changed(new Date(Date.now()+20*minute).toISOString()),[])
  assert.equal((await call('conversations.note',{id:(await here(32)).id,content:'Synthetic note'})).refused,undefined);assert.ok((await changed(looked)).includes('32'),'a private note is a change')

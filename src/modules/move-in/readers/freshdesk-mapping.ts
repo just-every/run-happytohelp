@@ -9,7 +9,7 @@ import {htmlToMarkdown} from '../../knowledge/importers'
 import {nativeId,object,sourceId,tagKey,text,time} from './common'
 import {auditShape,shapeReason} from './shapes'
 import {closedAt} from './closed-state'
-import {leftBehind,replyTables,wordless} from './reply'
+import {leftBehind,replyTables,withoutWords,wordless} from './reply'
 import {TICKET_STATUS} from '../ticket-status'
 import {statusTarget} from '../status-order'
 import {sourceCategory} from '../ticket-state'
@@ -22,6 +22,12 @@ const channels:Record<number,string>={1:'email',2:'portal',3:'phone',7:'chat',9:
 const email=(value:unknown)=>typeof value==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)?value:null
 const array=(value:unknown):any[]=>Array.isArray(value)?value:[]
 const body=async(html:unknown,plain:unknown,label:string)=>typeof html==='string'&&html.trim()?/<[a-z][^>]*>/i.test(html)?htmlToMarkdown(html):html:text(plain,label)
+/** What a message says, or nothing when it came without text. One without either text field is not whole. */
+const spokenBody=async(html:unknown,plain:unknown,label:string)=>{
+ if(wordless(html)&&wordless(plain)&&(html!==undefined||plain!==undefined))return ''
+ const words=await body(html,plain,label)
+ return words.trim()?words:wordless(plain)?'':text(plain,label)
+}
 export function freshdeskTags(record:SourceRecord):string[]{return array((record.payload as any)?.tags).filter(v=>typeof v==='string'&&v.trim())}
 
 /** Tickets keep their description as the first message and every conversation after it: public
@@ -67,12 +73,12 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
     // The description is the ticket's opening message, written when the ticket was created. An outbound
     // email is written by an agent Freshdesk does not record, so its author stays unknown.
     const outbound=p.source===10,opening=outbound?{id:null,name:null,role:'operator',unrecorded:true}:{...person(p.requester_id),role:'contact'}
-    add(`description:${record.sourceId}`,await body(p.description,p.description_text,'ticket_description_required'),true,created,opening,outbound?'import:freshdesk:unrecorded-agent':id('contact',contactSource),p.created_at,p.attachments)
+    add(`description:${record.sourceId}`,await spokenBody(p.description,p.description_text,'ticket_description_required')||withoutWords(p.attachments),true,created,opening,outbound?'import:freshdesk:unrecorded-agent':id('contact',contactSource),p.created_at,p.attachments)
     if(outbound)omissions.push('outbound_first_message_author_unrecorded')
     for(const part of p.conversations){
      if(!object(part)||typeof part.private!=='boolean')throw new Error('conversation_visibility_required')
      const author=person(part.user_id,part.incoming),sid=sourceId(part.id,'freshdesk')
-     add(sid,await body(part.body,part.body_text,'message_body_missing'),!part.private,time(part.created_at,'iso'),author,author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,part.created_at,part.attachments)
+     add(sid,await spokenBody(part.body,part.body_text,'message_body_missing')||withoutWords(part.attachments),!part.private,time(part.created_at,'iso'),author,author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,part.created_at,part.attachments)
     }
     rows.sort((a,b)=>a.created_at-b.created_at||a.local_id.localeCompare(b.local_id));rows.forEach((row,index)=>{row.revision=index+1})
     const closed=p.status===4||p.status===5||p.spam===true
@@ -87,9 +93,9 @@ export async function prepareFreshdesk({projectId,actorId,source,tagIds}:Mapping
     // One later message or note on a ticket an earlier import holds, with the ID the ticket's own conversations use.
     if(typeof p.private!=='boolean')throw new Error('conversation_visibility_required')
     const ticket=sourceId(p.ticket_id,'freshdesk'),sid=sourceId(p.id,'freshdesk'),conversation=id('conversation',ticket),author=person(p.user_id,p.incoming)
-    const file=leftBehind('Freshdesk',p.attachments),said=wordless(p.body)&&wordless(p.body_text)&&file?'':await body(p.body,p.body_text,'message_body_missing')
+    const file=leftBehind('Freshdesk',p.attachments),said=await spokenBody(p.body,p.body_text,'message_body_missing')
     kind='reply';target=id('message',`${ticket}:${sid}`);later={conversation}
-    Object.assign(tables,replyTables({projectId,conversation,target,sid,visible:!p.private,person:author,actor:author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,content:[said,file].filter(part=>part.trim()).join('\n\n'),when:time(p.created_at,'iso'),original:p.created_at}))
+    Object.assign(tables,replyTables({projectId,conversation,target,sid,visible:!p.private,person:author,actor:author.role==='contact'?id('contact',author.id):`import:freshdesk:${author.id}`,content:!said?withoutWords(p.attachments,file):file?`${said}\n\n${file}`:said,when:time(p.created_at,'iso'),original:p.created_at}))
     if(file)omissions.push('attachments_metadata_retained_bytes_not_imported')
    }else if(kind===TICKET_STATUS){
     const conversation=id('conversation',sourceId(p.ticket_id,'freshdesk'))

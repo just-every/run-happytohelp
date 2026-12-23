@@ -24,7 +24,7 @@ import {auditShape,shapeReason,systemAuthor} from './shapes'
 import {TICKET_STATUS} from '../ticket-status'
 import {statusTarget} from '../status-order'
 import {sourceCategory} from '../ticket-state'
-import {leftBehind,replyTables,spoken,wordless} from './reply'
+import {leftBehind,replyTables,spoken,withoutWords,wordless} from './reply'
 import {STAFF_REQUESTER,staffRequesters,staffRequesterContact,staffRole} from './staff-requesters'
 import {htmlToMarkdown} from '../../knowledge/importers'
 import { nativeId, object, sourceId, sourceRecord, tagKey, text, time } from './common'
@@ -50,13 +50,18 @@ export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:R
  return {...source,records:sorted}
 }
 const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','mailbox'].includes(kind)?0.75:['schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:kind===TICKET_STATUS?5:4
-/** What an Intercom message says. Files stay in Intercom: a message that had one names it, and a message that was only
- * a file has no other words. */
+/** What an Intercom message says. Files stay in Intercom: a message that had one names it. */
 const intercomWords=async(part:any)=>{
  const file=leftBehind('Intercom',part.attachments)
- if(file&&wordless(part.body))return file
+ if(wordless(part.body)&&(file||part.body!==undefined))return withoutWords(part.attachments,file)
  const raw=text(part.body,'message_body_missing'),words=/<[a-z][^>]*>/i.test(raw)?await htmlToMarkdown(raw):raw
- return file?`${words}\n\n${file}`:words
+ return !words.trim()?withoutWords(part.attachments,file):file?`${words}\n\n${file}`:words
+}
+/** What a Zendesk comment says. One without any text field, or whose markup shows words the text lacks, is not whole. */
+const zendeskWords=(comment:any)=>{
+ const said=[comment.plain_body,comment.body].find(value=>!wordless(value))
+ if(said!==undefined||comment.plain_body===undefined&&comment.body===undefined||!wordless(String(comment.html_body??'').replace(/<[^>]*>|&nbsp;/gi,'')))return text(said,'message_body_missing')
+ return withoutWords(comment.attachments)
 }
 export async function prepareMapping(input:MappingInput):Promise<PreparedMapping> {
  const result=await (input.vendor==='mailbox'?prepareMailbox(input):input.vendor==='helpscout'?prepareHelpScout(input):input.vendor==='freshdesk'?prepareFreshdesk(input):prepareStandard(input))
@@ -129,8 +134,8 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(vendor==='zendesk'&&staffRole(requesterRole))omissions.push('staff_requester_imported_as_inert_contact')
     const state=vendor==='zendesk'?p.status:p.state;if(!(vendor==='zendesk'?['new','open','pending','hold','solved','closed']:['open','closed','snoozed']).includes(state))throw new Error('conversation_state_unsupported')
     const rows:Record<string,any>[]=[],notes:Record<string,any>[]=[],sources:Record<string,any>[]=[],seen=new Set<string>()
-    const add=async(part:any,sid:string,content:unknown,visible:boolean,when:number,person:any,original:unknown,provenance:string)=>{
-     if(seen.has(sid))throw new Error('duplicate_message_id');seen.add(sid);const body=vendor==='intercom'?await intercomWords(part):text(content,'message_body_missing'),messageId=id('message',`${record.sourceId}:${sid}`)
+    const add=async(part:any,sid:string,visible:boolean,when:number,person:any,original:unknown,provenance:string)=>{
+     if(seen.has(sid))throw new Error('duplicate_message_id');seen.add(sid);const body=vendor==='intercom'?await intercomWords(part):zendeskWords(part),messageId=id('message',`${record.sourceId}:${sid}`)
      if(!visible){notes.push({id:messageId,project_id:projectId,conversation_id:target,author_json:JSON.stringify(person),content:body,created_at:when,source_time:JSON.stringify(original)});return}
      rows.push({id:messageId,project_id:projectId,conversation_id:target,local_id:`import:${sid}`,actor_id:person.role==='contact'?contactOf(person.id):`import:${vendor}:${person.id}`,actor_role:person.role,content:body,revision:rows.length+1,created_at:when,intent_hash:null,bucket_id:null,erased_at:null,citations_json:'[]'})
      sources.push({message_id:messageId,project_id:projectId,author_json:JSON.stringify(person),source_id:sid,source_time:original===null?null:JSON.stringify(original),time_provenance:provenance})
@@ -138,15 +143,15 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     if(vendor==='zendesk'){
      if(p.via?.channel!=null&&typeof p.via.channel!=='string')throw new Error('conversation_source_channel_invalid')
      if(!Array.isArray(p.comments)||!p.comments.length)throw new Error('ticket_comments_required')
-     for(const part of p.comments){if(!object(part)||typeof part.public!=='boolean')throw new Error('comment_visibility_required');await add(part,sourceId(part.id,vendor),part.plain_body??part.body,part.public,time(part.created_at,'iso'),author(part.author_id),part.created_at,'source')}
+     for(const part of p.comments){if(!object(part)||typeof part.public!=='boolean')throw new Error('comment_visibility_required');await add(part,sourceId(part.id,vendor),part.public,time(part.created_at,'iso'),author(part.author_id),part.created_at,'source')}
 
     }else{
      if(!object(p.source)||!['email','messenger'].includes(p.channel?.initial))throw new Error('conversation_source_channel_unsupported')
      if(p.conversation_parts?.type!=='conversation_part.list'||!Array.isArray(p.conversation_parts.conversation_parts))throw new Error('conversation_parts_required')
      if(Object.hasOwn(p.conversation_parts,'total_count')&&(!Number.isSafeInteger(p.conversation_parts.total_count)||p.conversation_parts.total_count<0||p.conversation_parts.total_count!==p.conversation_parts.conversation_parts.length))throw new Error('conversation_parts_count_invalid_or_incomplete')
-     await add(p.source,`source:${sourceId(p.source.id,vendor)}`,p.source.body,true,created,author(p.source.author),null,'conversation-created-context')
+     await add(p.source,`source:${sourceId(p.source.id,vendor)}`,true,created,author(p.source.author),null,'conversation-created-context')
      omissions.push('initial_message_time_unavailable_conversation_created_context_shown')
-     for(const part of p.conversation_parts.conversation_parts){if(!object(part))throw new Error('conversation_part_invalid');if(part.part_type!=='note'&&!spoken(part)){omissions.push(`unsupported_part_type:${typeof part.part_type==='string'?part.part_type:'malformed'}`);continue}await add(part,sourceId(part.id,vendor),part.body,part.part_type!=='note',time(part.created_at,'unix'),author(part.author),part.created_at,'source')}
+     for(const part of p.conversation_parts.conversation_parts){if(!object(part))throw new Error('conversation_part_invalid');if(part.part_type!=='note'&&!spoken(part)){omissions.push(`unsupported_part_type:${typeof part.part_type==='string'?part.part_type:'malformed'}`);continue}await add(part,sourceId(part.id,vendor),part.part_type!=='note',time(part.created_at,'unix'),author(part.author),part.created_at,'source')}
      if(array(p.source.attachments).length||p.conversation_parts.conversation_parts.some((v:any)=>array(v.attachments).length))omissions.push('attachments_metadata_retained_bytes_not_imported')
     }
     rows.sort((a,b)=>a.created_at-b.created_at||(vendor==='zendesk'?0:a.local_id.localeCompare(b.local_id)));rows.forEach((row,index)=>{row.revision=index+1})
@@ -164,7 +169,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
     // never imported twice; the conversation itself is left as imported.
     const ticket=sourceId(p.ticket_id,vendor),conversation=conversationOf(ticket),person=author(p.author_id)
     if(typeof p.public!=='boolean')throw new Error('comment_visibility_required')
-    const body=text(p.plain_body??p.body,'message_body_missing'),when=time(p.created_at,'iso')
+    const body=zendeskWords(p),when=time(p.created_at,'iso')
     kind='reply';target=id('message',`${ticket}:${record.sourceId}`)
     Object.assign(tables,replyTables({projectId,conversation,target,sid:record.sourceId,visible:p.public,person,actor:person.role==='contact'?contactOf(person.id):`import:${vendor}:${person.id}`,content:body,when,original:p.created_at}))
     if(array(p.attachments).length)omissions.push('attachments_metadata_retained_bytes_not_imported')

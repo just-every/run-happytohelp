@@ -4,6 +4,7 @@ import {id} from '../../platform/db'
 import {hashToken} from '../../platform/auth'
 import {mayReplySql} from '../access/reply-sql'
 import {admitMessage,messageAuthorship,officeAnswer,preserveAssignment} from '../conversations/admission'
+import {NO_WORDS} from '../conversations/no-words'
 import {writableConversationSql} from '../conversation-actions/merge-read'
 import {emailEvidence,evidenceJson} from './email-classification'
 import {inboundAttachmentsOverLimit} from './email-limits'
@@ -47,7 +48,7 @@ export async function recordOfficeAnswer(env:Env,message:MailboxIncoming):Promis
  // Several people write from an office address, and the mail does not say which of them it was.
  const actor:Actor=member?{...member,projectId}:{id:'mailbox:'+mailboxId,role:'operator',projectId}
  const files=parsed.attachments.map(file=>({filename:file.filename||'attachment',type:file.mimeType,content:file.content as ArrayBuffer})),tooLarge=inboundAttachmentsOverLimit(files.map(file=>file.content.byteLength))
- const words=plainEmail(parsed.text||'',parsed.html||'').trim(),content=[visibleEmailReply(words).trim()||(files.length?'':'(No words in this message.)'),
+ const words=plainEmail(parsed.text||'',parsed.html||'').trim(),content=[visibleEmailReply(words).trim()||(files.length?'':NO_WORDS),
   ...(tooLarge?[`(Files in the mailbox, not copied here: ${files.map(file=>file.filename).join(', ')})`]:[])].filter(Boolean).join('\n\n').slice(0,100000)
  const mediaIds:string[]=[]
  for(const [index,file] of (tooLarge?[]:files).entries()){

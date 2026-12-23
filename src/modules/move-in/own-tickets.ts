@@ -121,7 +121,8 @@ export async function ownTickets(env:Env,run:Run,bundle:SourceBundle,conflicts:R
    :held.status==='closed'&&!['solved','closed'].includes(ticket.status)&&rest.some(comment=>comment.public!==false)?'conversation_closed_here':undefined
   if(reason)for(const reply of news)refused.set(recordKey(reply),reason)
   note(['copy_of_conversation_here:'+held.id,...(news.length?[(reason?'messages_not_brought_in:':'messages_brought_in:')+news.length]:[])],reason?[]:news.map(reply=>reply.sourceId))
-  return [...news,...(reason||typeof ticket.updated_at!=='string'?[]:[from(record,TICKET_STATUS,...status({...ticket,comments:rest}))])]
+  // The status counts what an earlier file brought too, so it is the same record when the ticket comes again.
+  return [...news,...(reason||typeof ticket.updated_at!=='string'?[]:[from(record,TICKET_STATUS,...status({...ticket,comments:[...before,...rest]}))])]
  })
  return {bundle:{...bundle,records},conversations,contacts,behind,copies,finish(prepared,all){
   for(const [key,reason] of refused){prepared.rejections.set(key,reason)}

@@ -59,6 +59,8 @@ export async function readExport(folder){
    if(Array.isArray(value?.comments)&&/^comments-[0-9]+/.test(basename(path))){
     const held=comments.get(ticket)??{rows:[],pages:0,unfinished:0};held.pages++;held.unfinished+=more(value)?1:0;held.rows.push(...value.comments.map(cleanRecord));comments.set(ticket,held);continue
    }
+   // Skipping a record that does not say what it is would lose it without a word.
+   if(object(value)&&value.id!=null)throw Error(`${path} holds a record that does not say what it is. Write each one on a line of its own as {"ticket":{…}}, {"user":{…}} or another kind, or as an API list such as {"tickets":[…]}.`)
    const name=object(value)&&Object.keys(value).find(key=>Array.isArray(value[key])||object(value[key]))||basename(path)
    unsupported.set(name,(unsupported.get(name)??0)+(Array.isArray(value?.[name])?value[name].length:1))
   }

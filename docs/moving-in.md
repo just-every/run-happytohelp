@@ -678,10 +678,13 @@ Zendesk.
 
 **4. Change over the automatic mails, and answer only in Zendesk.** Hold the receipts, solved
 notices, workflow mails and surveys here, with
-[the notice holds](AGENT-DOOR.md#control-automatic-customer-notices), and set AI replies to off.
-Switch on again in Zendesk the rules from step 2, and no others. Then run the commands of step 2
-once more with a new folder, for what customers wrote here while you copied. From now on nobody
-answers here.
+[the notice holds](AGENT-DOOR.md#control-automatic-customer-notices), and set AI replies to off. Note
+what was set before. Then run the commands of step 2 once more with a new folder, for what customers
+wrote here while you copied. From now on nobody answers here.
+
+Last, switch on again in Zendesk the triggers from step 2, and no others. Leave an automation off that
+writes some hours after a ticket was solved, such as a request for a rating: it would also write about
+the solved copies. It can go on again when the copies are closed there. The owner decides about it.
 
 **5. Look here every working day.** The mails customers got from HappyToHelp carry its own reply
 address. The mail host never sees it, so moving the support address back does not change where those
@@ -725,6 +728,11 @@ A company that went back to Zendesk as above took its HappyToHelp conversations 
 Each copy names its conversation in the ticket's `external_id`, as
 `happytohelp:<conversation ID>`. When the company moves here again, use the same steps as
 the first time. For step 5, `--previous` is the last export that was imported here.
+
+The holds from step 4 of the way back are still on here. When the owner has pointed the address back
+here and the last file is in, restore the notices you held. That sends nothing about the time in
+between. Set AI replies as the owner wants them. Before that, turn off Zendesk's own mails to customers,
+as step 5 of the first move says.
 
 - A copy is not imported as a second conversation. The review lists it as `own_ticket`,
   with `copy_of_conversation_here:<conversation ID>`, and in `own_conversations` with its

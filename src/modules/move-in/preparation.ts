@@ -20,6 +20,7 @@ import {settleStaffReview} from './staff-review'
 import {mailboxOf} from './mailbox-follow-authority'
 import type {EarlierFiles} from './door/earlier-files'
 import {legacyPackingMatches} from './legacy-packing'
+import {rewrittenComments} from './held-differences'
 import {recordKey,type Run,type SourceClaim} from './types'
 import type {Vendor} from './types'
 const requesterOf=(vendor:Vendor,p:any)=>String(vendor==='zendesk'||vendor==='freshdesk'||vendor==='mailbox'?p.requester_id:vendor==='helpscout'?p.primaryCustomer?.id:p.contacts?.contacts?.[0]?.id)
@@ -95,6 +96,8 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  await settleStatuses(env,run,source.records,prepared,claimById,own)
  function compareNative(records:SourceBundle['records']){
   for(const record of records){const key=recordKey(record),claim=claimById.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId));if(record.kind==='tag-name'&&claim){const tagId=existing.find(t=>t.normalized_name===record.sourceId)?.id,tag=tagId?nativeById.get(`tag/${tagId}`):undefined;if(tag)prepared.effects.set(key,[{targetKind:'tag',targetId:tag.targetId,value:tag.value}])}const emptyClaim=sourceClaims.get(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))?.effects_hash===rejectedClaim,mapped=(prepared.effects.get(key)??[]).length>0
+   // A comment that is here was compared with its message above.
+   if(record.kind==='ticket_comment'&&prepared.known.has(key)){kept.add(key);continue}
    if(emptyClaim&&record.kind!=='tag-name'&&mapped&&!prepared.rejections.has(key)){prepared.rejections.set(key,'earlier_rejection_holds_source_id');continue}
    // A changed copy of a record that never had native effects (historical staff, unsupported kinds) has nothing to replace.
    if(claim&&prepared.heldBack?.has(key)){prepared.heldBack.delete(key);prepared.rejections.set(key,'source_changed_conflict');continue}
@@ -220,11 +223,17 @@ function settleNews(run:Run,records:SourceBundle['records'],prepared:Awaited<Ret
 }
 /** A reply attaches to the conversation an earlier import holds for its ticket, and
  * only once: a comment that ticket already carries (or an earlier reply import
- * holds under another review) is refused by name. */
+ * holds under another review) is refused by name, or left out of an agent's file. */
 async function settleReplies(env:Env,run:Run,records:SourceBundle['records'],prepared:Awaited<ReturnType<typeof prepareMapping>>,claims:Map<string,string>,own?:OwnTickets){
- const ours=new Set(own?.conversations.values())
+ const ours=new Set(own?.conversations.values()),holds=(row:{held:number;conversation:string})=>!!row.held||ours.has(row.conversation)
  const wanted=records.filter(record=>record.kind==='ticket_comment'&&!prepared.rejections.has(recordKey(record))).flatMap(record=>{const effect=prepared.effects.get(recordKey(record))?.[0];return effect?[{key:recordKey(record),id:effect.targetId,conversation:(effect.value as any).source.conversation,claimed:claims.has(sourceIdentity(run.project_id,run.vendor,record.kind,record.sourceId))}]:[]})
  if(!wanted.length)return
  const rows=(await env.DB.prepare("SELECT json_extract(w.value,'$.key') key,json_extract(w.value,'$.conversation') conversation,EXISTS(SELECT 1 FROM move_in_origins o WHERE o.project_id=?1 AND o.target_kind='conversation' AND o.target_id=json_extract(w.value,'$.conversation')) held,(EXISTS(SELECT 1 FROM messages m WHERE m.project_id=?1 AND m.id=json_extract(w.value,'$.id')) OR EXISTS(SELECT 1 FROM move_in_notes n WHERE n.project_id=?1 AND n.id=json_extract(w.value,'$.id'))) present,json_extract(w.value,'$.claimed') claimed FROM json_each(?2) w").bind(run.project_id,JSON.stringify(wanted)).all<{key:string;conversation:string;held:number;present:number;claimed:number}>()).results
- for(const row of rows){if(!row.held&&!ours.has(row.conversation))prepared.rejections.set(row.key,'comment_conversation_unavailable');else if(row.present&&!row.claimed)prepared.rejections.set(row.key,'comment_already_imported')}
+ // An agent's file may give a comment again that is here: it brings nothing, unless the other service now says something else in it.
+ const again=run.source==='agent-file'?rows.filter(row=>holds(row)&&row.present):[],given=new Map(records.map(record=>[recordKey(record),record.payload])),targets=new Map(wanted.map(({key,id})=>[key,id]))
+ // Zendesk gives a comment with and without its markup. Elsewhere the words are those this file would bring in.
+ const said=(key:string)=>{if(run.vendor==='zendesk')return given.get(key);const {messages,move_in_notes}=(prepared.effects.get(key)![0].value as any).tables;return {plain_body:(messages?.[0]??move_in_notes[0]).content,public:!!messages?.length}}
+ const rewritten=await rewrittenComments(env.DB,run.project_id,again.map(({key})=>({id:targets.get(key)!,comment:said(key)})))
+ for(const {key} of again)if(rewritten.has(targets.get(key)!))prepared.rejections.set(key,'source_changed_conflict');else{prepared.known.add(key);prepared.omissions.set(key,[...(prepared.omissions.get(key)??[]),ALREADY_HERE])}
+ for(const row of rows){if(!holds(row))prepared.rejections.set(row.key,'comment_conversation_unavailable');else if(row.present&&!row.claimed&&run.source!=='agent-file')prepared.rejections.set(row.key,'comment_already_imported')}
 }

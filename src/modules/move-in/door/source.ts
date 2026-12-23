@@ -11,6 +11,7 @@ import {readHeldTickets} from '../held-ticket'
 import {readHeldConversations} from '../held-conversation'
 import {uploadIdentities,erasedUpload} from '../identities'
 import type {EarlierFiles} from './earlier-files'
+import {TICKET_DIFFERS} from './ticket-review'
 import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
 
 /** The products whose files a Business agent can bring in. */
@@ -68,9 +69,10 @@ export function importDoorSource(env:Env,projectId:string,ownerId:string,vendor:
     duplicates.push(record)
     if(prior.payloadHash!==record.payloadHash)conflicts.add(key)
    }
-   const earlier=await earlierFiles(),given=[...unique.values()],{records,deleted=[],same=[]}:{records:SourceRecord[];deleted?:SourceRecord[];same?:SourceRecord[]}=vendor==='zendesk'?await readHeldTickets(env,projectId,given,conflicts,earlier)
+   const earlier=await earlierFiles(),given=[...unique.values()],{records,deleted=[],same=[],differs=new Map()}:{records:SourceRecord[];deleted?:SourceRecord[];same?:SourceRecord[];differs?:Map<string,string[]>}=vendor==='zendesk'?await readHeldTickets(env,projectId,given,conflicts,earlier)
     :vendor==='intercom'||vendor==='freshdesk'?await readHeldConversations(env,projectId,vendor,given,conflicts,earlier):{records:given}
    const result=await prepareBundle(env,run,{...bundle,records},conflicts,statements=>env.DB.batch(statements),grantor,earlier)
+   for(const [key,names] of differs)if(names.length)result.prepared.omissions.set(key,[...(result.prepared.omissions.get(key)??[]),...names.map(name=>TICKET_DIFFERS+name)])
    result.source.records.push(...duplicates)
    if(earlier)result.source.records=earlier.settle(result.source.records,result.prepared)
    for(const note of deleted){result.source.records.push(note);result.prepared.omissions.set(recordKey(note),['ticket_deleted_there'])}

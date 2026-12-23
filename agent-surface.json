@@ -5383,6 +5383,12 @@
             "minLength": 1,
             "maxLength": 217,
             "description": "Pass next_cursor with the same other arguments. Each call applies current access. On queue_restart_required start again without cursor."
+          },
+          "email": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 320,
+            "description": "Only the person with exactly this email address, ignoring case. An empty answer means nobody here has it."
           }
         },
         "required": [],

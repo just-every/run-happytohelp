@@ -678,6 +678,7 @@ mark is there, as does the approval when the owner is asked. It is refused, with
 `asked_not_to_be_written_to`, on a ticket where they wait for no answer and have written
 nothing since they asked, so news or a fact is never a reason to start writing again.
 `happytohelp.conversations.read` and `happytohelp.people.read` show `do_not_write`.
+Give `happytohelp.people.read` an `email` to ask about one person.
 When it is null, nobody has set the mark. It does not say that nobody asked, so an
 agent that reads such a wish in a message still has to act on it.
 

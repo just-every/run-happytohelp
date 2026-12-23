@@ -64,6 +64,10 @@ export async function firstDaysJourney(t){
  await app.db.prepare("INSERT INTO mailbox_connections(id,project_id,provider,address,display_name,status,connected_by,created_at,updated_at) VALUES('stopped-box',?,'gmail','office@example.test','Office','reconnect_required','owner',1,1)").bind(owner.projectId).run()
  const stopped=(await call(integrations)).content.mail_arrival
  assert.equal(stopped.arriving,false);assert.match(stopped.explanation,/office@example\.test/);assert.match(stopped.next_step,/Reconnect/)
+ await app.db.prepare("UPDATE mailbox_connections SET status='disconnected',updated_at=? WHERE id='stopped-box'").bind(Date.now()+hour).run()
+ assert.equal((await call(integrations)).content.mail_arrival.arriving,false,'nothing has come in since the mailbox was disconnected')
+ await app.db.prepare("UPDATE mailbox_connections SET updated_at=1 WHERE id='stopped-box'").run()
+ assert.equal((await call(integrations)).content.mail_arrival.arriving,true,'mail that came in another way since then does arrive')
  await app.db.prepare("DELETE FROM mailbox_connections WHERE id='stopped-box'").run()
 
  // A refused call names the argument and what is accepted, and repeats nothing it was given.

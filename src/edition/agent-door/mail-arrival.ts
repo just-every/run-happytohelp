@@ -28,7 +28,9 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
   (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
-  (SELECT m.address FROM mailbox_connections m WHERE m.project_id=?1 AND m.status IN ('reconnect_required','needs_backfill') AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' ORDER BY m.updated_at DESC LIMIT 1) stopped,
+  (SELECT m.address FROM mailbox_connections m WHERE m.project_id=?1 AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' AND (m.status IN ('reconnect_required','needs_backfill')
+   OR m.status='disconnected' AND NOT EXISTS(SELECT 1 FROM mailbox_connections other WHERE other.project_id=?1 AND other.status='connected')
+   AND NOT EXISTS(SELECT 1 FROM inbound_emails e WHERE e.project_id=?1 AND e.created_at>m.updated_at)) ORDER BY m.updated_at DESC LIMIT 1) stopped,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
   .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;stopped:string|null;last:number|null}>()
  const last=row?.last??null,seen={last_received_at:last}

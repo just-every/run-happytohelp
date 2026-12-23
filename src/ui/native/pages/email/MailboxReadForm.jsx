@@ -1,12 +1,13 @@
 import React from 'react';
 
 /** The shortest way to have a mailbox read that people still answer from: its address, its server and a password. */
-export default function MailboxReadForm({id,draft,field,busy,error,reconnect,oauth,onGoogle,onSave,onCancel}) {
+export default function MailboxReadForm({id,draft,field,busy,error,reconnect,oauth,onGoogle,onMicrosoft,onSave,onCancel}) {
  const google=/(^|\.)(gmail|googlemail)\.com$/i.test(draft.imapHost.trim())||/@(gmail|googlemail)\.com$/i.test(draft.address.trim());
  return <fieldset className="email-editor" disabled={busy} onKeyDown={event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();onSave();}}}>
   <legend>{reconnect?'Connect this mailbox again':'Read a mailbox you still answer from'}</legend>
   <p>You keep answering customers in your mailbox. HappyToHelp reads it and shows who still waits. It sends nothing, and it changes nothing there: no reply, no read mark, no label.</p>
   {error&&<p className="alert alert-danger" role="alert">{error}</p>}
+  {!reconnect&&<p className="settings-note">Is it a Microsoft 365 mailbox? Microsoft takes no password for this, and no app password either. <button type="button" className="btn btn-link" onClick={onMicrosoft}>Sign in with Microsoft instead</button>.</p>}
   {!reconnect&&field('address','Mailbox address','email')}
   {field('imapHost','Mail server (IMAP)','text','Your mail provider’s help page names it. For Gmail and Google Workspace it is imap.gmail.com.')}
   {field('password','Password','password','Use an app password where your provider has them. It is encrypted and never shown again.')}

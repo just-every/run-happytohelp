@@ -38,10 +38,12 @@ export async function ruleForSmallSums(env:Env,ctx:ToolContext,projectId:string,
 /** The owner's own policy rule that lets articles about money go: it names money for the public, lets it run and has no limit, because
  * a price or a refund rule is no single sum. */
 export const articleRule={id:'article-prices',class:'money',do:'autonomous',counterparty:'public'} as const
+/** A price has no size a limit could weigh, so a rule that asks or blocks from a limit on counts for every article. */
+const limitsPublic=(rule:Rule)=>rule.class==='money'&&rule.do!=='autonomous'&&(rule.counterparty??'public')==='public'&&(rule.max!==undefined||rule.max_per_day!==undefined)
 const letsArticlesGo=(rule:Rule)=>rule.class==='money'&&rule.do==='autonomous'&&rule.counterparty==='public'&&rule.max===undefined&&rule.max_per_day===undefined
 export async function ruleForArticles(env:Env,ctx:ToolContext):Promise<MoneyRule|null>{
  const {rt}=runtime(env,ctx.origin),{document,revision,effectAdoption}=await policyState(rt)
- if(effectAdoption||revision===null||!document?.rules.some(letsArticlesGo))return null
+ if(effectAdoption||revision===null||!document?.rules.some(letsArticlesGo)||document.rules.some(limitsPublic))return null
  // A narrower rule that lets other money run says nothing about articles. One that asks or blocks still counts, and a policy that
  // leaves the rest of the class open answers no more than this rule.
  const rules:Rule[]=[...document.rules.filter(rule=>rule.do!=='autonomous'||letsArticlesGo(rule)||!scopeFields.some(field=>rule[field]!==undefined)),

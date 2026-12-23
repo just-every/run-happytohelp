@@ -21,7 +21,8 @@ export async function gmailPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:
  if(cursor.kind==='gmail-backfill'){
   const params=new URLSearchParams({maxResults:'20',labelIds:'INBOX',...(cursor.page?{pageToken:cursor.page}:{})})
   const result=await providerJson(`${base}/messages?${params}`,{headers})
-  ids=(result.messages||[]).map((m:any)=>m.id);page=result.nextPageToken
+  // Gmail lists the newest first. Admit a page in the order it was written, so that a question comes before its answer.
+  ids=(result.messages||[]).map((m:any)=>m.id).reverse();page=result.nextPageToken
   next=page?{...cursor,page}:{kind:'gmail-history',historyId:cursor.baseline}
  }else{
   const params=new URLSearchParams({startHistoryId:cursor.historyId,historyTypes:'messageAdded',maxResults:'20',labelId:'INBOX',...(cursor.page?{pageToken:cursor.page}:{})})

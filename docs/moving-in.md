@@ -449,8 +449,9 @@ pnpm --silent run move-in --vendor zendesk apply PLAN_ID REVIEW_FINGERPRINT
   `happytohelp.import.discard`, correct the file and review it again. A record that
   was refused in an applied file comes in with a later file, once what stood in its way
   is there, such as a missing person or group. Until then the review names it in
-  `refusedEarlier`. Access for a staff member is never granted by such a repeat: undo
-  that file and apply a corrected one.
+  `refusedEarlier`. The very same file only gets its old review again
+  (`alreadyApplied`), so send the refused records in another one. Access for a staff
+  member is never granted by such a repeat: undo that file and apply a corrected one.
 - `whatToDo` gives, for each reason in the review, the step or tool that helps.
 - `tickets` in a later review says what is new on each ticket: how many `replies` and
   `notes`, and its `status`. `differs` names the fields that are otherwise in Zendesk.

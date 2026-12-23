@@ -154,6 +154,10 @@ export async function agentFilesJourney(){
   // Words that stand there now where there were none are a change, and only that comment is left out.
   const filled=await review(Buffer.from(lines([pia,ticket(62,'solved',[...more.slice(0,3),[42,'It came'],...more.slice(4)],42)])));assert.deepEqual(filled.rejected.map(({kind,sourceId,reason})=>[kind,sourceId,reason]),[['ticket_comment','6203','source_changed_conflict']])
   assert.equal((await call('import.discard',{vendor:'zendesk',id:filled.planId})).refused,undefined)
+  // The very same file says that what it refused is still missing. In another file the ticket comes in, whole and once.
+  const lacking=[person(44,'Spare Seven'),ticket(63,'open',[[43,'And this?'],[43,'',true,'lid.png']],43)],turned=await review(Buffer.from(lines(lacking)));assert.deepEqual(turned.rejected.map(row=>row.sourceId),['63']);assert.equal((await apply(turned)).job?.state,'completed')
+  const same=await review(Buffer.from(lines(lacking)));assert.equal(same.planId,turned.planId);assert.match(same.alreadyApplied,/refused did not come in with it, and may now: send those records again in another file/)
+  for(const more of [[],[person(45,'Spare Eight')]]){assert.equal((await brings([...lacking,person(43,'Quin Synthetic'),...more])).refusedEarlier,undefined);assert.deepEqual(await stands('63'),[['And this?',1],[`${none}\n\nFiles: lid.png`,1]])}
   // Help Scout keeps the names of its files elsewhere.
   const scout=history(901,8);Object.assign(scout.page._embedded.threads[2],{body:'',_embedded:{attachments:[{id:1,filename:'kettle.png',mimeType:'image/png',size:4}]}});scout.page._embedded.threads[1].body=null
   const helped=await review(Buffer.from(lines([customer(8,'person8@example.test'),scout.conversation,scout.page])),'helpscout');assert.deepEqual([helped.refused,helped.rejected],[undefined,[]]);assert.equal((await apply(helped,'helpscout')).job?.state,'completed')

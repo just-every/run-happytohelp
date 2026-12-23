@@ -53,8 +53,15 @@ export async function memberCopies({app,owner,project,native,person,context,call
  assert.equal((await app.call(`/api/management/projects/${project}/agents/${stranger.users.operator}/erase`,{token:owner.token,body:{}})).status,409,'an owner cannot erase another tenant account')
  assert.ok(await app.first('SELECT 1 FROM memberships WHERE project_id=? AND user_id=?',stranger.projectId,stranger.users.operator),'other tenant membership survives denied erasure')
  assert.equal((await app.first('SELECT email FROM users WHERE id=?',taylor.id)).email,email,'denied erasures leave personal data unchanged')
+ // While Taylor was an owner they made a key for an agent of their own. Nothing ever called with it.
+ const {role}=await app.first('SELECT role FROM memberships WHERE project_id=? AND user_id=?',project,taylor.id),hasRole=value=>app.sql('UPDATE memberships SET role=? WHERE project_id=? AND user_id=?',value,project,taylor.id)
+ await hasRole('owner')
+ await app.sql(`INSERT INTO agent_door_installer_grants(id,token_hash,request_jti,kid,agent,agent_name,job,scopes,sponsor,issued_at,expires_at)
+  VALUES('taylor-key','taylor-key','own:taylor-key','ended','own:taylor-key','Night helper of Taylor Support','look','[]',?,1,2)`,taylor.id)
+ await hasRole(role)
  return async()=>{
   await app.configure({})
+  assert.equal((await app.first("SELECT agent_name FROM agent_door_installer_grants WHERE id='taylor-key'")).agent_name,'Night helper of Former teammate')
   assert.deepEqual(await listed(sub),{row:null,entry:false},'erasing a teammate retires them from the Business roster and its stored document')
   const afterBuckets=await buckets(),afterReviews=await reviews(),review=afterReviews.find(row=>row.id===reviewId)
   const exported=await memberExport(app)

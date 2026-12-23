@@ -98,7 +98,7 @@ export async function memberDoorErasure(env:Env,userId:string,now:number,erasure
    `SELECT json_extract(saved,'$.principal.person.name') value FROM agent_door_reviews WHERE json_extract(saved,'$.principal.person.id')=?1`]),
   read([`SELECT email value FROM users WHERE id=?1`,
    ...['agent_door_approvals','agent_door_reviews'].map(table=>`SELECT json_extract(saved,'$.principal.person.email') value FROM ${table} WHERE json_extract(saved,'$.principal.person.id')=?1`)]),
-  read([`SELECT id,name value FROM agent_door_agents WHERE sponsor=?1`,`SELECT agent_id id,agent_name value FROM h2h_agent_operations WHERE sponsor_id=?1`,
+  read([`SELECT id,name value FROM agent_door_agents WHERE sponsor=?1`,`SELECT agent id,agent_name value FROM agent_door_installer_grants WHERE sponsor=?1`,`SELECT agent_id id,agent_name value FROM h2h_agent_operations WHERE sponsor_id=?1`,
    `SELECT json_extract(row,'$.agent.id') id,json_extract(row,'$.agent.name') value FROM agent_door_audit WHERE json_extract(row,'$.sponsor.id')=?1`,
    `SELECT json_extract(event,'$.actor.agent.id') id,json_extract(event,'$.actor.agent.name') value FROM agent_door_events WHERE json_extract(event,'$.actor.for.id')=?1`,
    ...['agent_door_approvals','agent_door_reviews'].map(table=>`SELECT json_extract(saved,'$.principal.agent.id') id,json_extract(saved,'$.principal.agent.name') value FROM ${table} WHERE json_extract(saved,'$.principal.person.id')=?1`)]),
@@ -144,6 +144,7 @@ export async function memberDoorErasure(env:Env,userId:string,now:number,erasure
   ...renamed.flatMap(({id,from,to})=>[
    statement('UPDATE h2h_agent_operations SET agent_name=?4 WHERE sponsor_id=?1 AND agent_id=?3 AND agent_name=?5',id,to,from),
    statement('UPDATE agent_door_agents SET name=?4 WHERE sponsor=?1 AND id=?3 AND name=?5',id,to,from),
+   statement('UPDATE agent_door_installer_grants SET agent_name=?4 WHERE sponsor=?1 AND agent=?3 AND agent_name=?5',id,to,from),
    statement(`UPDATE agent_door_events SET event=json_set(event,'$.actor.agent.name',?4,'$.actor.label',?4||' for '||?2) WHERE json_extract(event,'$.actor.for.id')=?1 AND json_extract(event,'$.actor.agent.id')=?3 AND json_extract(event,'$.actor.agent.name')=?5`,id,to,from),
    statement(`UPDATE agent_door_audit SET row=json_set(row,'$.agent.name',?4,'$.label',?4||' for '||?2) WHERE json_extract(row,'$.sponsor.id')=?1 AND json_extract(row,'$.agent.id')=?3 AND json_extract(row,'$.agent.name')=?5`,id,to,from),
    ...['agent_door_approvals','agent_door_reviews'].map(table=>statement(`UPDATE ${table} SET saved=json_set(saved,'$.principal.agent.name',?4) WHERE json_extract(saved,'$.principal.person.id')=?1 AND json_extract(saved,'$.principal.agent.id')=?3 AND json_extract(saved,'$.principal.agent.name')=?5`,id,to,from)),

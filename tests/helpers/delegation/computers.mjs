@@ -20,7 +20,10 @@ export async function computersApp({operators=['u'],conversations=['c']}={}){
  // A task session authorized through the device flow; its device is backed by a revocable grant.
  const grantDevice=async(session,operator='operator')=>{
   const auth=await request('/api/local-agents/device-authorizations',{client_session_id:session,name:'Fixture skill',provider:'codex',capabilities:['computer']})
+  const state=async()=>(await request('/api/projects/p/local-agent-authorizations/'+auth.data.user_code,undefined,operator)).data.state
+  assert.equal(await state(),'pending')
   assert.equal((await request('/api/projects/p/local-agent-authorizations/decision',{user_code:auth.data.user_code,decision:'approve'},operator)).status,200)
+  assert.equal(await state(),'approved','an approved code no longer asks for a decision')
   const grant=await request('/api/local-agents/device-authorizations/token',{device_code:auth.data.device_code});assert.equal(grant.status,200)
   const task=await request('/api/local-agents/task-sessions',{client_session_id:session,name:'Fixture skill',capabilities:[]},grant.data.grant_token);assert.equal(task.status,200,JSON.stringify(task))
   return {grantToken:grant.data.grant_token,grantId:task.data.device.grant_id,token:task.data.token,id:task.data.device.id}

@@ -340,8 +340,9 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
             message.resolve = true;
         }
 
+        let sent;
         try {
-            await sendAction('sendMessage', message, conversationProjectId);
+            sent = await sendAction('sendMessage', message, conversationProjectId);
             // An acknowledgement owns only the draft it sent. Edits made while
             // the request was pending belong to the next reply.
             clearSentReplyEdit(savedEditKey, sentEdit);
@@ -372,7 +373,7 @@ function Conversation({ projectId, conversationId, conversation, buckets }) {
             settleSend();
             if (activeDraftViewRef.current?.key === savedEditKey) setIsSending(false);
         }
-        if (sendAndClose) {
+        if (sendAndClose && !sent.unanswered) {
             sendPluginEvent('resolveConversation', conversation);
         }
 

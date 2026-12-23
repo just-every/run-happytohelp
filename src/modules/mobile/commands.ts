@@ -31,7 +31,7 @@ export async function mobileReply(env:Env,a:MobileAuthority,ticketId:string,body
   try{await applyMessageEffects(env,result.message,a.actor)}catch{return {status:202 as const,data:{accepted:true,messageId:result.message.id,effects:'unconfirmed',replay:false}}}
  }
  await stillAuthorized(env,a)
- return {status:result.accepted?200 as const:409 as const,data:{accepted:result.accepted,duplicate:result.duplicate??false,messageId:result.message?.id,...(result.reason?{reason:result.reason}:{}),...(!result.accepted?{refresh:true}:{})}}
+ return {status:result.accepted?200 as const:409 as const,data:{accepted:result.accepted,duplicate:result.duplicate??false,messageId:result.message?.id,...(result.unanswered?{unanswered:result.unanswered}:{}),...(result.reason?{reason:result.reason}:{}),...(!result.accepted?{refresh:true}:{})}}
 }
 
 /** Notes and assignments claim a stable command before effects. An interrupted

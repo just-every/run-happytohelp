@@ -8,7 +8,7 @@ import {problemAvailableSql,type ProblemFrontier} from './problem-model'
 /** Resolution happens only after confirmed channel delivery. Native field/schema
  * checks and the link/preview receipt share the resolution transaction. */
 export async function solveProblemTicket(env:Env,actor:Actor,expected:ProblemFrontier,preview:any,authority:TicketAuthority,attemptId?:string){
- const {current,guard,predicates,params}=await prepareTicketChange(env,actor,expected.id,{status_id:'solved',expected_version:expected.expected_version,expected_revision:expected.expected_revision,expected_last_message_id:expected.expected_last_message_id},authority)
+ const {current,guard,predicates,params}=await prepareTicketChange(env,actor,expected.id,{status_id:'solved',expected_version:expected.expected_version,expected_revision:expected.expected_revision,expected_last_message_id:expected.expected_last_message_id,...(attemptId?{}:{leave_unanswered:true})},authority)
  if(current.status_category==='solved')return
  const receipt=attemptId?`${attemptId}:solve`:`${preview.id}:solve`,now=Math.max(Date.now(),current.updated_at+1),accepted='EXISTS(SELECT 1 FROM ticket_history WHERE id=?)'
  const condition=attemptId?"EXISTS(SELECT 1 FROM ticket_problem_attempts a JOIN ticket_problem_incidents link ON link.project_id=a.project_id AND link.incident_id=a.incident_id AND link.problem_id=a.problem_id WHERE a.id=? AND a.state='sent' AND a.message_id=c.last_message_id)":"c.id=?"

@@ -17,6 +17,7 @@ import {scheduledAdmission,type ScheduledAdmission} from '../workflows/schedule-
 import {assignmentHistoryStatement} from '../outcomes/assignment-history.ts'
 import {inboundAuthority,mailboxOwnerSql,type InboundAuthority} from '../integrations/inbound-authority.ts'
 import {contactAvailableSql} from './contact-privacy.ts'
+import {joinedMatterSql,unansweredQuestions,type UnansweredQuestion} from './unanswered'
 import {tokenGuard,type TokenAuthority} from '../../platform/integration-authority.ts'
 import {authoringSource,authorshipStatement,type Authoring,type Authorship} from '../outcomes/provenance.ts'
 import {trackingStatement} from '../outcomes/tracking.ts'
@@ -49,7 +50,7 @@ export const staffFollowup=Symbol('staffFollowup')
 export const officeAnswer=Symbol('officeAnswer')
 export const sharedChannelParticipant=Symbol('sharedChannelParticipant')
 export interface MessageInput {[officeAnswer]?:true;[customerTurn]?:Intake;[messageAuthorship]?:Authorship;[preserveAssignment]?:true;[staffFollowup]?:true;[sharedChannelParticipant]?:true;[messageCommitStatements]?:(messageId:string)=>D1PreparedStatement[];[messageCommit]?:(messageId:string,conversationId:string,now:number)=>D1PreparedStatement[];[companyPortalReply]?:true;[messageAuthority]?:{sql:string;args:unknown[]};requireAvailableRequester?:true;[scheduledAdmission]?:ScheduledAdmission;[inboundAuthority]?:InboundAuthority;projectId:string;conversationId:string;actor:Actor;localId:string;content:string;expectedRevision:number;expectedLastMessageId?:string|null;mediaIds?:string[];resolve?:boolean;generationId?:string;citations?:PublicReference[];authoring?:Authoring;sessionHash?:string;tokenAuthority?:TokenAuthority}
-export interface MessageResult {accepted:boolean;duplicate?:boolean;message?:any;reason?:string;content?:string;blockedReferences?:unknown[];followupConversationId?:string;[messageOutbox]?:number}
+export interface MessageResult {accepted:boolean;duplicate?:boolean;message?:any;reason?:string;content?:string;blockedReferences?:unknown[];followupConversationId?:string;/** The reply was to solve the ticket, but these questions keep it open. */unanswered?:UnansweredQuestion[];[messageOutbox]?:number}
 export const atomicMessage=Symbol('atomicMessage')
 export interface AtomicMessageInput {
  [atomicMessage]:true;projectId:string;conversationId:string;operatorId:string;newRequesterId?:string;
@@ -92,7 +93,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  // and keep every live-authority and frontier predicate in the write itself.
  const membership=checkMembership?'EXISTS(SELECT 1 FROM memberships WHERE project_id=c.project_id AND user_id=? AND role=?)':'1'
  const observations=await env.DB.batch<any>([
-  env.DB.prepare(`SELECT c.contact_id,c.resolved_at,c.assigned_to,c.group_id,c.status_id,c.status_category,c.ticket_version,c.subject,c.channel,${checkMembership?ticketScopeSql('?'):'1'} native_scope_allowed,${membership} member_allowed,${resolutionOrdinal} ordinal FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(checkMembership?[actor.id,actor.id,actor.role]:[]),conversationId,projectId),
+  env.DB.prepare(`SELECT c.contact_id,c.resolved_at,c.assigned_to,c.group_id,c.status_id,c.status_category,c.ticket_version,c.subject,c.channel,${checkMembership?ticketScopeSql('?'):'1'} native_scope_allowed,${membership} member_allowed,${resolutionOrdinal} ordinal,${input.resolve?joinedMatterSql('c'):'0'} joined_matter FROM conversations c WHERE c.id=? AND c.project_id=? ${actor.role==='contact'?`AND ${customerMailboxHistorySql()}`:''}`).bind(...(checkMembership?[actor.id,actor.id,actor.role]:[]),conversationId,projectId),
   env.DB.prepare(`SELECT * FROM messages WHERE conversation_id=? AND project_id=? AND local_id=? ${replayPredicate}`).bind(conversationId,projectId,localId,...replayArgs),
   ...(input.generationId?[env.DB.prepare('SELECT ai_id FROM ai_generations WHERE id=? AND project_id=? AND conversation_id=?').bind(input.generationId,projectId,conversationId)]:[])
  ])
@@ -153,7 +154,11 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  if(autoAssign&&scope.group_id){predicates.push('EXISTS(SELECT 1 FROM ticket_group_members WHERE project_id=c.project_id AND group_id=c.group_id AND user_id=?)');args.push(actor.id)}
  if(input.resolve&&!input.generationId){frontier.push('c.resolved_at IS ?','(SELECT MAX(ordinal) FROM conversation_resolutions WHERE conversation_id=c.id) IS ?');frontierArgs.push(scope.resolved_at,scope.ordinal)}
  // Reply-and-resolve is a transition into solved: the same required-to-solve fields as every ticket door (tickets/mutate-validation.ts).
- if(input.resolve&&actor.role!=='contact'&&!input.generationId&&solving(scope.status_category,'solved')){
+ const solves=input.resolve&&actor.role!=='contact'&&!input.generationId&&solving(scope.status_category,'solved')
+ // One reply answers one matter. It is sent, but a question that waits beside it keeps the ticket open.
+ const unanswered=solves&&scope.joined_matter?await unansweredQuestions(env,projectId,conversationId,{replying:true,viewer:input.tokenAuthority?null:actor.id}):[]
+ const resolves=input.resolve&&!unanswered.length
+ if(solves&&resolves){
   const [definitions,stored]=await env.DB.batch<any>([env.DB.prepare('SELECT * FROM ticket_fields WHERE project_id=?').bind(projectId),env.DB.prepare('SELECT field_id,value_json FROM ticket_field_values WHERE project_id=? AND conversation_id=?').bind(projectId,conversationId)])
   for(const field of requiredToSolve(definitions.results,Object.fromEntries(stored.results.map((v:any)=>[v.field_id,JSON.parse(v.value_json)])),{},input.tokenAuthority?null:await memberAccess(env.DB,projectId,actor.id))){predicates.push('EXISTS(SELECT 1 FROM ticket_field_values WHERE project_id=c.project_id AND conversation_id=c.id AND field_id=?)');args.push(field)}
  }
@@ -184,7 +189,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const knowledge=referenceAdmissionPolicy([...new Set([...copiedReferences,...referenceIds(content)])],literal(projectId),currentTicketReaders(projectId,conversationId,{contacts:email?.cc,localId}))
  predicates.push(knowledge.sql,...(indexedContent?[`NOT EXISTS(SELECT 1 FROM knowledge_index_dirty)`]:[]))
  const citationColumns=',citations_json'+(email?',content_raw':''),citationValues=',?'+(email?',?':'')
- const nextCategory=machine?scope.status_category:followup?'open':actor.role!=='contact'&&input.resolve?'solved':actor.role==='contact'?['pending','on_hold','solved'].includes(scope.status_category)?'open':scope.status_category:(office?['new']:['solved','new']).includes(scope.status_category)?'open':scope.status_category
+ const nextCategory=machine?scope.status_category:followup||unanswered.length?'open':actor.role!=='contact'&&resolves?'solved':actor.role==='contact'?['pending','on_hold','solved'].includes(scope.status_category)?'open':scope.status_category:(office?['new']:['solved','new']).includes(scope.status_category)?'open':scope.status_category
  const nextStatusId=!followup&&nextCategory===scope.status_category?scope.status_id:nextCategory
  const conditions=[...predicates,...frontier],params=[...args,...frontierArgs]
  const outbox=env.DB.prepare('INSERT INTO conversation_outbox(project_id,conversation_id,message_id,created_at) SELECT project_id,conversation_id,id,created_at FROM messages WHERE id=? RETURNING id').bind(messageId)
@@ -192,7 +197,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  const changes:unknown[]=[messageId,now,writerId,actor.role==='contact'?'contact':input.tokenAuthority?'api':input.generationId?'system':'user',
   email?'email':input[scheduledAdmission]?'schedule':actor.role==='contact'?'customer_reply':input.tokenAuthority?'api':input.generationId?'system':'dashboard']
  const assignedTo=followup?null:scope.assigned_to
- const resolvedAt=machine||office?scope.resolved_at:actor.role!=='contact'&&input.resolve?now:null
+ const resolvedAt=machine||office?scope.resolved_at:actor.role!=='contact'&&resolves?now:null
  if(!followup&&scope.resolved_at!==resolvedAt){writes.push('resolved_at=?');changes.push(resolvedAt)}
  if(!followup&&scope.status_id!==nextStatusId){writes.push('status_id=?');changes.push(nextStatusId)}
  if(!followup&&scope.status_category!==nextCategory){writes.push('status_category=?');changes.push(nextCategory)}
@@ -239,5 +244,5 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
   const stale=await env.DB.prepare(`${knowledge.prefix}SELECT 1 FROM conversations c WHERE NOT EXISTS(SELECT 1 FROM messages WHERE id=?) AND ${predicates.join(' AND ')} AND NOT (${frontier.join(' AND ')})`).bind(...knowledge.params,messageId,...args,...frontierArgs).first()
   return {accepted:false,reason:stale?'conversation_changed':'admission_denied'}
  }
- return {accepted:true,duplicate:false,message,[messageOutbox]:Number(committed[statements.indexOf(outbox)].results[0].id),...(followup?{followupConversationId:targetId}:{})}
+ return {accepted:true,duplicate:false,message,[messageOutbox]:Number(committed[statements.indexOf(outbox)].results[0].id),...(followup?{followupConversationId:targetId}:{}),...(unanswered.length?{unanswered}:{})}
 }

@@ -84,6 +84,16 @@ export async function ticketsBrowser({count=8,installation}={}){
   assert.equal((await fixture.api(`${base}/conversations/${open.id}/ticket`)).data.status_category,unchanged)
   await capture('17-refused-close')
   await fixture.api(`${base}/ticket-fields/${required.id}`,undefined,'DELETE')
+  // Solve asks when a merged ticket's question has no reply. A no leaves the ticket open, a yes solves it.
+  const joined=fixture.tickets.find(ticket=>ticket.status_category==='on_hold'),version=async id=>(await fixture.api(`${base}/conversations/${id}/ticket`)).data.ticket_version
+  await fixture.api(`${base}/conversations/${open.id}/merge`,{source_id:joined.id,source_version:await version(joined.id),target_version:await version(open.id)})
+  const solveAnd=async answer=>{const [asked]=await Promise.all([page.waitForEvent('dialog').then(async dialog=>{await dialog[answer]();return dialog.message()}),page.locator('.conversation-header-close').click()]);return asked}
+  await page.reload();await page.locator('.conversation-header-close').waitFor()
+  assert.ok((await solveAnd('dismiss')).includes(joined.subject))
+  await page.getByRole('alert').filter({hasText:'Could not close this conversation'}).waitFor()
+  assert.equal((await fixture.api(`${base}/conversations/${open.id}/ticket`)).data.status_category,unchanged)
+  await solveAnd('accept');await page.locator('.conversation-header-reopen').waitFor()
+  await fixture.api(`${base}/conversations/${open.id}/ticket`,{status_id:'open'},'PATCH')
   await page.goto(`${runtime.origin}/projects/${projectId}/workflow-settings?tab=rules`)
   // The lead's normal settings screen configures and publishes the same
   // versioned actions that the provider-edge workflow journeys execute.

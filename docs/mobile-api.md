@@ -60,7 +60,9 @@ D1 write as well.
 - `GET /tickets/:ticketId/knowledge?q=...&locale=...` returns published knowledge
   for that customer; private collection and locale rules remain in force.
 - `POST /tickets/:ticketId/reply` accepts `localId`, `frontier`, `content`,
-  optional `mediaIds` and optional `resolve`. The call itself is an explicit
+  optional `mediaIds` and optional `resolve`. When other customer questions on the
+  ticket may still wait, `resolve` sends the reply, leaves the ticket Open and
+  returns those questions as `unanswered`. The call itself is an explicit
   human send; it grants no future or scheduled authority. External mail effects
   use the native outbox and retain unknown outcomes as unknown.
 

@@ -16,6 +16,7 @@ import { isOlderConversationSnapshot } from '../components/conversationRequestLi
 import Favcount from '../favcount';
 
 const PROJECT_SOCKET_SETTLE_MS = 50;
+const unansweredList = (questions, separator = '\n') => questions.map(question => question.subject === null ? 'a question on a merged ticket' : `“${ question.subject }”`).join(separator);
 
 export const ChatContext = createContext({});
 
@@ -202,7 +203,14 @@ export const Provider = (props) => {
         if (pending) return pending;
         setResolutionErrors(({ [conversation.id]: _, ...rest }) => rest);
 
-        const request = Api.update(`/projects/${ conversation.project_id }/conversations/${ conversation.id }`, { resolved })
+        const change = extra => Api.update(`/projects/${ conversation.project_id }/conversations/${ conversation.id }`, { resolved, ...extra });
+        const request = change()
+            .catch(error => {
+                // The server names each question that would close without a reply. The person who solves decides.
+                if (error.code !== 'unanswered_questions') throw error;
+                if (!window.confirm(`These customer messages may still wait for an answer:\n\n${ unansweredList(error.unanswered) }\n\nSolve the ticket anyway?`)) throw error;
+                return change({ leave_unanswered: true });
+            })
             .then(data => {
                 updateConversation(data.data.id, data.data);
                 sendPluginEvent('resolveConversation', data.data);
@@ -211,7 +219,7 @@ export const Provider = (props) => {
                 // The response can fail after the write commits. Re-read the ticket without sending the mutation again.
                 setLastConnected(Date.now());
                 const message = error.committed ? 'The change was saved, but the server could not confirm the latest ticket status.'
-                    : `Could not ${ resolved ? 'close' : 'reopen' } this conversation: ${ error.message || 'the server refused the change' }.`;
+                    : `Could not ${ resolved ? 'close' : 'reopen' } this conversation: ${ (error.message || 'the server refused the change').replace(/\.$/, '') }.`;
                 setResolutionErrors(errors => ({ ...errors, [conversation.id]: message }));
                 throw Object.assign(error, { displayMessage: message });
             })
@@ -393,6 +401,7 @@ export const Provider = (props) => {
             // Render only the server's persisted, enriched acknowledgement. Socket replay
             // merges by message identity, so it cannot duplicate this message.
             handleMessageEvent(result.dashboardMessage, targetProjectId);
+            if (result.unanswered) setResolutionErrors(errors => ({ ...errors, [conversationId]: `Your reply was sent. The ticket stays open because these customer messages may still wait for an answer: ${ unansweredList(result.unanswered, ', ') }.` }));
             setLastConnected(Date.now());
             refreshInboxData();
         }

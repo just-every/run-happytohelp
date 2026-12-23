@@ -18,6 +18,24 @@ export async function followUpChecks({app,native,owner,context,rpc,call,adopt,ch
  }
  const messages=async id=>(await native(`/api/conversations/${id}/messages`)).messages
 
+ await check('solving a ticket with two questions and one reply first names the messages, then follows the agent\'s word',async()=>{
+  await adopt()
+  const status='happytohelp.conversations.status',{id,from}=await emailTicket('two-matters')
+  const second=await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer safety-test-inbound'},
+   body:{from,to:'safety-inbound@example.test',subject:'Wrong name on my bill',messageId:'<safety-second-matter@example.test>',text:'Can you change it?'}})
+  assert.equal(second.conversationId,id)
+  assert.equal((await call(reply,await argsFor(id,'It ships on Friday.'))).outcome,'done')
+  const {ticket}=(await call(read,{id})).result,solve={id,version:ticket.ticket_version,status_id:'solved'}
+  const {data}=await rpc('tools/call',{name:status,arguments:{...solve,idempotency_key:randomUUID()}}),error=data.result._meta['com.runeditrun/error']
+  assert.equal(error.code,'invalid_arguments')
+  const questions=(await messages(id)).filter(message=>message.actor_role==='contact')
+  assert.equal(questions.length,2);for(const question of questions)assert.ok(JSON.stringify(error).includes(question.id))
+  assert.ok(!JSON.stringify(error).includes('Wrong name'),'the refusal carries ids, not the customer\'s words')
+  assert.equal((await native(`/api/conversations/${id}`)).status_category,'open')
+  assert.equal((await call(status,{...solve,leave_unanswered:true,idempotency_key:randomUUID()})).outcome,'done')
+  assert.equal((await native(`/api/conversations/${id}`)).status_category,'solved')
+ })
+
  await check('a reply to a closed ticket waits for approval, then reaches the customer once on its one linked follow-up',async()=>{
   await adopt()
   const {id,from}=await emailTicket('closed-followup'),content='The parcel label is fixed now.'

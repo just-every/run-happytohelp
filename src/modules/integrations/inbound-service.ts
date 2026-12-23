@@ -20,6 +20,7 @@ import {automaticAnswer,classifyInboundEmail,evidenceJson,type EmailEvidence} fr
 import {CLOSED_TICKET_FINAL,ClosedTicketRefusal,isMemberAddress} from './closed-ticket-mail'
 import {suspendEmail,senderRule} from './suspended-store'
 import {resolveEmailThreadCandidates,emailThreadingStatements} from './email-threading'
+import {joinedStatement} from '../conversations/unanswered'
 import {inboundIntent,sameInboundIntent,legacyInboundIntentMatches} from './inbound-intent'
 import {markPreMigrationReply} from './email-migration-reply'
 import {suspendRefusedEmail} from './refused-email'
@@ -136,6 +137,8 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   let conversation:any=null,actor:Actor|null=null
   // The reply address that lets this mail onto the ticket, whether it came through it or not.
   let held=report?.grant??consumedGrant?.token_hash
+  // It names no ticket and is filed on one the customer already has open: possibly another matter.
+  let joined=false
   const absence=automatic&&!report&&authenticated&&input.evidence!==undefined&&automaticAnswer(input.evidence)
   // An unauthenticated From naming a widget-verified customer, or one the provider
   // reported as failing, may be forged: it never writes as that customer or into
@@ -186,6 +189,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
     held=await issuedReplyGrant(env,project.project_id,conversation.id,from)
     actor={id:conversation.contact_id,contactId:conversation.contact_id,projectId:project.project_id,role:'contact'}
    }
+   const answered=Boolean(conversation)
    conversation??=thread.possiblePreMigrationReply
     ?await migrationReplyConversation(env,project.project_id,contact.id,recordId,claimToken,prior?.conversation_id)
     :await openEmailConversation(env,project.project_id,contact.id,project.mailbox_id,prior?.conversation_id)
@@ -199,6 +203,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
     ])
     conversation=await openEmailConversation(env,project.project_id,contact.id,project.mailbox_id)
    }
+   joined=!answered&&Boolean(conversation.last_message_id)
   }
   await env.DB.prepare('UPDATE inbound_emails SET conversation_id=? WHERE id=? AND claim_token=?').bind(conversation.id,recordId,claimToken).run()
   if(trusted&&!report&&actor.contactId)await nameContact(env,project.project_id,actor.contactId,from,input.fromName)
@@ -225,7 +230,7 @@ export async function receiveEmail(env:Env,input:IncomingEmail,recovery?:{recove
   const named=automatic||actor.role==='contact'?[]:[...new Set([...to,...(input.cc||[]),...(input.headerTo||[])].map(value=>emailAddress(value)).filter((value):value is string=>Boolean(value)&&value!==from&&value!==project.from_address&&inboundTarget(value)?.mailbox!==target.mailbox))]
   const preference=await replyPreference(env,project.project_id,actor,{authenticated,automatic:quiet,workspace,recordId,claimToken,evidence:prior?.local_id?prior.evidence_json:evidence})
   const result=await admitMessage(env,{[customerTurn]:{origin:'email',receiptId:recordId,claimToken,sender,releasedAt:recovering?recovery?.releasedAt:undefined},
-   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...preference?.(id)??[],...named.length?[copiedStatement(env,named,recordId,claimToken,id)]:[],...failure?deliveryFailureStatements(env,failure,recordId,id):[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(automatic?{automatic}:{}),...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(held?{grant:held}:{})}})
+   [messageCommitStatements]:id=>[...claimMailbox?.(id)??[],...joined?[joinedStatement(env,recordId,claimToken,id)]:[],...preference?.(id)??[],...named.length?[copiedStatement(env,named,recordId,claimToken,id)]:[],...failure?deliveryFailureStatements(env,failure,recordId,id):[]],projectId:project.project_id,conversationId:conversation.id,actor,localId,content,expectedRevision:conversation.revision,expectedLastMessageId:conversation.last_message_id,mediaIds,[inboundAuthority]:{sender,receiptId:recordId,claimToken,raw,cc:participants,authenticated,...(automatic?{automatic}:{}),...(project.mailbox_id?{mailboxId:project.mailbox_id,mailboxAddress:target.mailbox}:{}),...(held?{grant:held}:{})}})
   // Closed between routing and admission: a temporary failure, so the retry opens the new ticket.
   if(result.reason==='ticket_closed_followup_required')throw new HTTPException(503,{message:'The addressed ticket was closed; retry later'})
   if(!result.accepted)throw new Error(result.reason)

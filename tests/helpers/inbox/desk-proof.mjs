@@ -90,7 +90,9 @@ export async function deskQueueProof(f,{second,tag,field,foreignVisitor,foreignT
   if(at['x-test-statement'])assert.equal(refused.data.error.code,'unavailable','the API answers in its own error shape')
   const wait=Number(refused.headers.get('retry-after'));assert.ok(Number.isInteger(wait)&&wait>=1&&wait<=30)
  }
- await patch(id,{status_id:'solved'})
+ // The merged duplicate brought another customer's question, which nobody answered: solving names it first.
+ await assert.rejects(patch(id,{status_id:'solved'}),/unanswered_questions/)
+ await patch(id,{status_id:'solved',leave_unanswered:true})
  await exact('resolved')
  assert.deepEqual(selected(await list({view:'closed'})),[id])
  assert.deepEqual(selected(await list({view:'open'})),[second])

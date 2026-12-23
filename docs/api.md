@@ -89,6 +89,10 @@ header = "Authorization: Bearer $H2H_TOKEN"
 EOF_CURL
 ```
 
+A ticket on which fewer replies went out than customer questions came in answers
+400 and names the questions. Send `{"leave_unanswered":true}` to resolve it anyway.
+The same field goes with a `status_id` change.
+
 List contacts (`contacts:read`):
 
 ```sh

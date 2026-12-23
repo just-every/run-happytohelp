@@ -174,3 +174,50 @@ export async function conversationActionsJourney(){
   await preserved()
  }finally{await m.close()}
 }
+
+// EMAIL-001: a customer's second question on one ticket is not closed with the first. Whoever solves
+// is shown it, a reply that solves leaves the ticket open, and a rule hands the ticket back to the team.
+export async function twoMattersJourney(){
+ const start=Date.now(),m=await mailApp({bindings:{H2H_LOCAL:'true',H2H_WORKFLOW_NOW:String(start)}}),{app,operator}=m,base='/api/dashboard/projects/p'
+ const ask=(path,body,method)=>app.call(path,{headers:operator,...(body===undefined?{}:{body}),...(method?{method}:{})})
+ const at=id=>app.first('SELECT status_category,ticket_version,revision,last_message_id FROM conversations WHERE id=?',id)
+ const answers=name=>({headers:{'In-Reply-To':`<${name}@example.com>`}})
+ const write=async(key,name,subject,extra={})=>{const messageId=`<${key}@example.com>`;assert.equal((await m.gateway({messageId,to:'inbound@example.com',from:name+'@example.com',subject,text:subject+'?',...extra})).status,201);return (await m.claim(messageId)).conversation_id}
+ const reply=async(id,content,resolve=true)=>{const {revision,last_message_id}=await at(id),{status,data}=await ask(`/api/conversations/${id}/messages`,{localId:crypto.randomUUID(),content,resolve,expectedRevision:revision,expectedLastMessageId:last_message_id});assert.equal(status,200,JSON.stringify(data));return data}
+ const solve=(id,extra={})=>ask(`${base}/conversations/${id}`,{resolved:true,...extra},'PUT')
+ const waits=answer=>{assert.equal(answer.status,400,JSON.stringify(answer.data));assert.equal(answer.data.code,'unanswered_questions');return answer.data.unanswered.map(question=>question.subject)}
+ try{
+  await app.db.batch([app.db.prepare("UPDATE memberships SET role='owner' WHERE user_id='op'"),app.db.prepare("UPDATE sessions SET role='owner' WHERE actor_id='op'")])
+  const parcel='Where is parcel 77',bill='Wrong name on my bill'
+  // One question, and its follow-ups in the same thread, solve as ever.
+  const one=await write('one-a','ann',parcel)
+  assert.equal(await write('one-b','ann','Re: '+parcel,answers('one-a')),one)
+  assert.equal((await reply(one,'It arrives on Friday.')).unanswered,undefined);assert.equal((await at(one)).status_category,'solved')
+  // Two questions, one reply: it is sent, the ticket stays open and both are named, here and at Solve.
+  const two=await write('two-a','dora',parcel);assert.equal(await write('two-b','dora',bill),two)
+  assert.deepEqual((await reply(two,'It arrives on Friday.')).unanswered.map(question=>question.subject),[parcel,bill]);assert.equal((await at(two)).status_category,'open')
+  assert.deepEqual(waits(await solve(two)),[parcel,bill])
+  const bulk=(await ask(base+'/tickets/bulk/apply',{tickets:[{id:two,expected_version:(await at(two)).ticket_version}],changes:{status_id:'solved'}})).data.data.results[0]
+  assert.equal(bulk.status,'invalid');assert.match(bulk.reason,/Wrong name on my bill/);assert.equal((await at(two)).status_category,'open')
+  assert.equal((await reply(two,'Your bill has the right name now.')).unanswered,undefined);assert.equal((await at(two)).status_category,'solved')
+  // A person who saw them may go on. What was settled then is not asked again.
+  const seen=await write('seen-a','eve',parcel);await write('seen-b','eve',bill);await reply(seen,'Friday, and the bill is right now.')
+  assert.equal((await solve(seen,{leave_unanswered:true})).status,200);assert.equal((await at(seen)).status_category,'solved')
+  assert.equal(await write('seen-c','eve','Re: '+parcel,answers('seen-a')),seen);assert.equal((await reply(seen,'You are welcome.')).unanswered,undefined);assert.equal((await at(seen)).status_category,'solved')
+  // A machine's mail beside a question is no question.
+  const away=await write('away-a','fay',parcel);await write('away-b','fay','Automatic reply: away',{headers:{'Auto-Submitted':'auto-replied'}})
+  assert.equal((await reply(away,'It arrives on Friday.')).unanswered,undefined)
+  // A merged ticket brings its question along. A reply here never reaches its other customer.
+  const kept=await write('kept','gus',parcel),same=await write('same','hal',bill)
+  await reply(kept,'It arrives on Friday.',false)
+  assert.equal((await ask(`${base}/conversations/${kept}/merge`,{source_id:same,source_version:(await at(same)).ticket_version,target_version:(await at(kept)).ticket_version})).status,201)
+  assert.deepEqual((await reply(kept,'It arrives on Friday.')).unanswered.map(question=>question.subject),[bill]);assert.deepEqual(waits(await solve(kept)),[bill])
+  // No person sees a rule solve, so the ticket goes back to the team.
+  const quiet=await write('quiet-a','ida',parcel),plain=await write('plain-a','jon',parcel);await write('quiet-b','ida',bill)
+  const {data:{rule}}=await ask(base+'/workflow-rules',{name:'Pending 96h solve',kind:'time',position:10,conditions:{all:[{field:'status_category',op:'eq',value:'pending'}],any:[]},time:{field:'pending_at',hours:96},actions:[{type:'status',status_id:'solved'}]})
+  assert.equal((await ask(`${base}/workflow-rules/${rule.id}/publish`,{})).status,200)
+  for(const id of [quiet,plain]){await reply(id,'Which address?',false);assert.equal((await ask(`${base}/conversations/${id}/ticket`,{expected_version:(await at(id)).ticket_version,status_id:'pending'},'PATCH')).status,200)}
+  await app.scheduled();await app.configure({H2H_WORKFLOW_NOW:String(start+97*3600000)});await app.scheduled();await app.scheduled()
+  assert.equal((await at(plain)).status_category,'solved');assert.equal((await at(quiet)).status_category,'open')
+ }finally{await m.close()}
+}

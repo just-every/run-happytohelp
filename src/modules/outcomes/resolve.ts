@@ -3,7 +3,7 @@ import type {Actor,Env} from '../../platform/env'
 import type {TokenAuthority} from '../../platform/integration-authority'
 import {mutateTicket} from '../tickets/mutate'
 import {resolutionState} from './state'
-export interface ConversationTransition {resolved?:boolean;agent_id?:string|null;ai_id?:string|null}
+export interface ConversationTransition {resolved?:boolean;leave_unanswered?:boolean;agent_id?:string|null;ai_id?:string|null}
 /** Legacy assignment/resolution doors share the ticket authority and atomic frontier. */
 export async function transitionConversation(env:Env,actor:Actor,conversationId:string,change:ConversationTransition,sessionHash?:string,tokenAuthority?:TokenAuthority){
  if(actor.role==='contact')throw new HTTPException(403)

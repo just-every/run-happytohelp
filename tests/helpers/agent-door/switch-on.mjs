@@ -72,7 +72,7 @@ export async function switchOnJourney(){
 
   const report=await native(base),turn=target=>report.turns.find(row=>row.message_id===target.message_id)
   assert.deepEqual(report.totals,{turns:3,looked_at:3,reply:2,act:0,hold:1,none:0,here:1,outside:1,not_answered:0,unknown:1,reply_here:1,reply_outside:1,reply_unknown:0,needs:1,
-   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0,left_out:0,better_old:0,better_new:0,better_same:0,not_judged:3})
+   well:0,different:0,wrong:0,to_compare:2,money:0,money_wrong:0,no_answer:0,rewritten:0,left_out:0,better_old:0,better_new:0,better_same:0,nobody_can_tell:0,not_judged:3})
   assert.deepEqual(report.needs,[{text:need,count:1}])
   assert.deepEqual([turn(answered).actual.state,turn(answered).actual.reply.text,turn(answered).actual.reply.by],['answered_here',reply,'staff'])
   assert.equal((await call(page,{})).turns.find(row=>row.message_id===answered.message_id).actual.reply.text,reply)
@@ -188,7 +188,13 @@ export async function switchOnJourney(){
   assert.deepEqual([served.turns[0].message_id,first.map(row=>[row.message_id,row.compared])],['old-parcel-1',[['old-parcel-1',{verdict:null,better:'old',why:'The parcel leaves while the ticket reads solved.',money:false}]]])
   const whole=await call(dryRun,{days:14},await f.bearer([read]))
   assert.deepEqual([whole.examples[0].better,whole.examples[0].note,whole.examples[0].new],['old','The parcel leaves while the ticket reads solved.','Would have waited for the owner'])
-  assert.ok(whole.headline.includes('the old service served 1 better, HappyToHelp 0'),whole.headline)
+  // What nobody can know is an answer of its own, never a guess or a silence.
+  await record(propose,{id:'old-parcel',message_id:'old-parcel-3',would:'hold'})
+  assert.ok((await serve('old-parcel','old-parcel-3','unknown',{why:'It hangs on how soon somebody looks in Suspended mail.'})).recorded)
+  const unsure=await call(dryRun,{days:14},await f.bearer([read]))
+  assert.deepEqual([unsure.examples[1].better,unsure.examples[1].note],[null,'Nobody can tell: It hangs on how soon somebody looks in Suspended mail.'])
+  assert.ok(unsure.headline.includes('the old service served 1 better, for 1 nobody can tell, HappyToHelp would have served 0 better'),unsure.headline)
+  assert.deepEqual((await call(page,{view:'nobody_can_tell'})).turns.map(row=>row.message_id),['old-parcel-3'])
   assert.deepEqual(await stored(),untouched,'working it out changes no ticket, queue, notification or message')
   assert.equal(app.requests.length,reached2)
 
@@ -211,6 +217,6 @@ export async function switchOnJourney(){
   // Erasing the customer removes what was recorded about them.
   const {contact_id}=await app.first('SELECT contact_id FROM conversations WHERE id=?',burst.id)
   await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
-  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id,'old-parcel-1'].sort())
+  assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id,late.message_id,'old-parcel-1','old-parcel-3'].sort())
  }finally{await app.close()}
 }

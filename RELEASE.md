@@ -1,65 +1,55 @@
-# HappyToHelp 0.4.121
+# HappyToHelp 0.4.122
 
-See who waits in Zendesk or a mailbox your people still answer from, compare your agent's own answers with the last 90 days before it writes to anybody, and give your own yes to every reply about money.
+See what your agent would have sent by itself before you switch it on, keep every answer a customer writes under a quoted mail, let your agent send a reply at a set time, and find every call that waits for you on your Today.
 
 **What you can do now**
 
-- **See who waits, in the first hour.** Keep answering in Zendesk or in your mailbox. Your agent sees who waits there, longest first, and can prepare drafts. HappyToHelp only reads: it sends nothing, answers nothing and marks nothing as read there. Connect Zendesk under **Move in**, or a mailbox under **Settings → Email**, with its IMAP server and an app password or with Google sign-in.
-- **Compare before you switch on.** After importing your old tickets, your agent can write what it would have answered to up to 90 days of messages, without seeing what your people wrote. **Reports → Before you switch on** then shows both side by side, wrong answers first, with a line for answers that speak of money when your people did not.
-- **Decide about money yourself.** HappyToHelp itself now holds each reply, message or help article from your agent that gives, promises, refuses or changes money, or names a price you have not published. It waits for your yes to exactly those words, also when you have allowed ordinary replies. Before, this depended on your agent marking the reply.
-- **Give a yes that ends.** A yes to ordinary replies now has a last day: 90 days ahead, or 30 days or a year if you choose. After that day the next reply asks you again. The Agents page shows the day.
-- **Know what you are answering.** The approval page says at the top when the customer has written again, has asked for no more mail, or is still waiting in the desk where your people answer. It also says why a reply was not sent, and when your agent has taken its question back.
-- **Trust the mail settings.** Settings says **Receiving** only once a mail has arrived at that address.
+- **See what would leave without you.** **Reports → Before you switch on** has a new panel, "If you switch on". It takes the answers your agent recorded against your old tickets and counts them under the rules you have now: what would go out by itself, what would wait for your yes, and what would get no reply. It sends nothing and saves nothing.
+- **Find everything that waits on your Today.** When you use HappyToHelp with a Business, your agent can now put every held call on your Today, with the words you are asked about: a first reply, a help article, a conversation it wants to start, a ticket notice, and whatever your company's policy holds. Before, that worked only for replies the agent itself had marked.
+- **Say yes to a reply that goes out later.** The approval page shows the words and the time. On the ticket, **Schedules** shows what waits and which agent scheduled it, and anybody on the team can cancel it there.
+- **Sign in when mail is not set up yet.** The sign-in page now names the command that prints a one-time link for you.
 
 **What an agent can now do**
 
-- Take back a question you have not answered, with `happytohelp.conversations.withdraw`.
-- Open a list of who waits with `oldest_first`, read `older_waiting` and `followed_mailboxes`, and give you each ticket's own link in `url`.
-- See that a draft is already waiting, in `ticket.draft_waiting`.
-- Record how its answers compare, with `happytohelp.switch_on.compare`.
-
-**What changes for agents and connected applications**
-
-- **An agent must say what a reply does about money.** `happytohelp.conversations.reply` and `happytohelp.conversations.start` take `money`, `none` or `decides`. Where nobody reads the message first, a call without it is refused, nothing is sent and the refusal says what to add.
-- **A reply over the API cannot decide about money.** It returns 409 `owner_yes_required`, or 409 `money_unstated` when the customer asked for money and the reply does not say. `reply` on the API's own `/mcp` needs `money` on every call. Send such a reply from the inbox, or let the company's agent send it.
-- **Replies by the built-in AI and by a connected computer** go to a person when they are about money. The built-in AI may still repeat what a published help article says for everybody.
+- Give a reply a time with `send_at`, see what became of it, and take it back with `happytohelp.conversations.unschedule`. A reply scheduled now needs the same yes as one sent now. One about money, or marked `ask_owner`, always asks.
+- Read what would go out by itself with `happytohelp.switch_on.dry_run`.
+- Name a ticket by its visible number, its old number or one of its messages. The refusal then gives the right id.
 
 **Mended**
 
-- When a teammate answers from their own mailbox and copies support, the customer no longer gets the same answer twice.
-- When your policy asks you about every ticket change, your yes now also sends the customer notice named on the request.
-- A dependency that reads HTML mail was updated. The weaknesses reported for the older version could not be reached here.
+- An answer a customer wrote below the quoted mail was refused and lost. It now comes in.
+- The team is told about every ticket on which a person waits, also when the subject reads like a payment notice.
+- When mail that names a ticket waits in **Suspended**, the ticket's team is told once, and reminders to that customer pause.
+- A plain wish for no more mail is understood in nine languages.
+- A reviewed import can be applied after new customers have written. It failed every time.
+- A later import file no longer reads back everything brought in before it, which could fail in a workspace with thousands of conversations. A preview that failed can be run again, and a refused import says what is in the way and who can change it.
+- The sender's name is kept when a mail gateway passes on "Name <address>" as JSON.
 
 **Before you rely on it**
 
-- HappyToHelp reads words about money in twelve languages, and only the plainest ones in others. Some promises can be said in ways no list knows. Then it depends on what your agent says in `money`.
-- A company policy can still let small sums go: only a rule for `money` that lets it run and has a limit. See [Money needs the owner's own yes](docs/AGENT-DOOR.md#money-needs-the-owners-own-yes).
-- A followed mailbox is read back 30 days, at most the newest 5,000 messages, every five minutes. An answer sent from a program that keeps no copy among the sent mail is not seen. Newsletters and automatic mail are left out and counted.
-- A reply sent from HappyToHelp to somebody who waits in another desk leaves from another address and does not show there. The approval page says so. Let your people send the draft instead.
-- Google sign-in needs your own Google app. An app password is quicker. It could itself send mail, but HappyToHelp stores no sending server for such a mailbox. Following a Microsoft 365 mailbox is not possible.
-- Your agent judges its own answers, and one model can judge the same answer differently twice. Read the wrong ones and the ones about money yourself. HappyToHelp cannot know who is still your customer: give your agent today's list.
+- **A scheduled reply leaves at its time without another tap.** When it is due, HappyToHelp asks again whether agents are stopped, whether the agent still has its access and your yes, whether your policy is the same, whether anybody has written on the ticket, who would receive it, and whether one of them has asked for no more mail. If anything has changed, nothing is sent and nothing tries again; the agent finds it under `not_sent`. A rule that lets small sums go is not used for scheduled replies: they ask.
+- **Mail that was refused before is now a customer's message**, so your ordinary automatic answers apply to it. Mail whose own words cannot be told from the quoted ones waits in **Suspended**. A signature or footer below a quote can come in with the message.
+- The panel counts under your policy for an ordinary support agent. A rule that names one agent can change its real numbers, and replies about small sums are counted as waiting.
+- Your Business has to know these requests to show them on Today. The approval link works without it. A call held for somebody other than you, or under a newer kind of policy (`/2`), has only the link.
 - All of this was tried on synthetic data and played providers.
 
 **What the update changes for what is already there**
 
-- Requests that wait keep waiting, with or without `ask_owner`, and your yes sends them.
-- A lasting yes you gave before keeps working without a last day. Replies about money are now asked under it too. To give it a last day, take it back; the next reply asks you again.
-- If your agent already follows your Zendesk, its list now also shows who wrote in the 30 days before you began.
+- Requests that wait keep waiting, and your yes sends them once. A lasting yes stays as it is, with its last day.
+- If your agent may write to customers without a yes only through a rule for everything (`*`), it now asks you once, at its first message.
 
-**One migration**, and no new grant.
+**No migration**, and no new grant.
 
-**You can undo** to 0.4.120 on the same stores. It was tried on synthetic data. Read below what 0.4.120 does not hold.
+**You can undo** to 0.4.121 on the same stores. It was tried on synthetic data. **First cancel replies that agents have scheduled**; read below why.
 
-### Upgrading from 0.4.120
+### Upgrading from 0.4.121
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Apply `377_switch_on_verdicts.sql` once after 376, then start 0.4.121 on the same stores. It adds columns to `switch_on_turns`, changes no existing row and needs no backfill.
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. There is no migration: start 0.4.122 on the same stores.
 
-Refresh tool discovery with `tools/list` before an agent writes to customers again: it must now send `money` with each reply. No grant needs renewing: `happytohelp.conversations.withdraw` comes with the grant for replies and `happytohelp.switch_on.compare` with the one for drafts. If your own code replies over the API, let it handle 409 `owner_yes_required` and `money_unstated`. See [Money needs the owner's own yes](docs/AGENT-DOOR.md#money-needs-the-owners-own-yes).
+Refresh tool discovery with `tools/list`. `happytohelp.conversations.reply` takes `send_at`, and there are two new tools: `happytohelp.conversations.unschedule`, which comes with the grant for replies, and `happytohelp.switch_on.dry_run`, which comes with the one for reading conversations. No grant needs renewing. An agent whose policy lets it write to customers only through a rule for everything (`*`) asks the owner once, at its first message; he says yes, or the policy names `external`. If an import stayed stuck when it was applied, apply it again.
 
-### Returning to 0.4.120
+### Returning to 0.4.121
 
-**0.4.120 does not hold replies about money by itself, and a yes to ordinary replies has no last day there.** Take that yes back on the Agents page before you return if you do not want this.
+**First cancel the replies that agents have scheduled and that still wait.** Let the agent list those tickets with `happytohelp.conversations.list` and `{"scheduled_reply":"waiting"}` and take each back with `happytohelp.conversations.unschedule`, or cancel them on each ticket under **Schedules**. 0.4.121 would send them at their time as if a teammate had scheduled them, without asking again whether agents are stopped, whether the owner's yes still stands or whether somebody asked for no more mail.
 
-Pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.120 Worker and bindings over the same stores and refresh tool discovery. Keep migration 377 and its ledger entry; 0.4.120 does not use its columns.
-
-Replies marked `ask_owner` by an agent keep waiting, and your yes sends them once. A request that HappyToHelp itself held because of money is refused when approved in 0.4.120, and nothing is sent; the agent asks again. A followed mailbox is not read in 0.4.120 and cannot send. It goes on being read when you upgrade again. A lasting yes keeps the last day you chose, which counts again after an upgrade. Never replay jobs, approvals or provider requests.
+Then pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.121 Worker and bindings over the same stores and refresh tool discovery. Answer or decline waiting requests for a reply at a set time before you return: 0.4.121 does not know the time. Other requests keep waiting, and the owner's yes sends them once. A notice that mail waits in Suspended stays in the team's inbox without a label. A lasting yes keeps its last day. An answer written below a quoted mail is refused again there. Never replay jobs, approvals or provider requests.

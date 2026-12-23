@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "de4c62500946505fb3164d432125d12a5dd8c17712bd3d97d620d60cc470fa4d",
+      "sha256": "530524a28ca69e3b935e75bb0e64e8a2fb1b81aaaf33f751e6824b27f4d5a148",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3089,7 +3089,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "0e9daf26447a3ce0c7ac00a86f57a489fe915d9a6f32f8d12d7f39b4adf6506f",
+      "sha256": "39526a766807163f9b0eeb34f98ecb63854a1103c8f4e61694e81d2c09559b5f",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3177,11 +3177,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "3e474e4ff7530f8b9b75f73a7e80b74a98d31f70f60f59538e5066baaaab524e",
+      "sha256": "bca7d93544596bb7ff501d832f44c08f461e9665a72aabcfdc9f3d9a3595417b",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "91cef4c466e86b3dfb47b89c2a90bee37dd37d00946c8116751fa24305184427",
+      "sha256": "5dae26ca85b2dfec3dbe38af01753435c05f176de899de39730c9598adbfce16",
       "executable": false
     },
     "rer-project.json": {
@@ -4549,7 +4549,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "aad9cb658169e335f292834e119f2cf4385c45b6b6f761cd21616771adb4e54f",
+      "sha256": "4446e21e0b1bcfa94e93da538f773aacbdd567086f09bebb25f880d6de9b8871",
       "executable": false
     },
     "size-check.json": {
@@ -19921,7 +19921,7 @@
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {
-      "sha256": "b86f8cf0d1f13282bd6a548d1e4ee91ac27ff5604612e11beba8f6cf7d313936",
+      "sha256": "d8cde8da6414765bc3e56c54dd2d6e343b896ec14c22a12da5919daf45c2d1ad",
       "executable": false
     },
     "tests/journeys/ai-live.mjs": {
@@ -19937,7 +19937,7 @@
       "executable": false
     },
     "tests/journeys/connections.mjs": {
-      "sha256": "a019bf800b75baafe31e359691e33fc996d8f8a74230569169e5c2e7ae986026",
+      "sha256": "7251a064c6f711646e23c194a5ba480f71b51c01864093ba32e40761ffeaf09d",
       "executable": false
     },
     "tests/journeys/connector.mjs": {

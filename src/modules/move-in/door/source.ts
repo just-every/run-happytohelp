@@ -12,7 +12,7 @@ import type {EarlierFiles} from './earlier-files'
 import {LIMITS,MAPPING_VERSION,recordKey,type PreparedMapping,type Run,type Vendor} from '../types'
 
 /** The products whose files a Business agent can bring in. */
-export const DOOR_VENDORS=['zendesk','helpscout','intercom'] as const satisfies readonly Vendor[]
+export const DOOR_VENDORS=['zendesk','helpscout','intercom','freshdesk'] as const satisfies readonly Vendor[]
 export type DoorVendor=typeof DOOR_VENDORS[number]
 export const doorVendor=(namespace:string):namespace is DoorVendor=>(DOOR_VENDORS as readonly string[]).includes(namespace)
 

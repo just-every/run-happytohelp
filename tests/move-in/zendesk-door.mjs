@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises'
 import {nativeHarness} from './harness.mjs'
 import {generateDoorZendesk} from './generator.mjs'
 import {customer as helpScoutCustomer} from './helpscout-fixtures.mjs'
+import {contact as freshdeskContact,agent as freshdeskAgent,ticket as freshdeskTicket} from './freshdesk-fixtures.mjs'
 import {accessToken,autonomousPolicy,policyEnvelope,signJws,seconds} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 const origin='https://app.example',issuer='https://business.example.test',installation='synthetic-hh-installation',email='synthetic-hh-owner@example.test',password='synthetic-hh-password-12345'
 const json=body=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),sha=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -219,6 +220,15 @@ export async function businessAgentMove(h,privateKey,projectId,appOrigin=origin)
  let undone=await rpc('undo',{planId:preview.planId})
  for(let i=0;undone.job.state!=='undone'&&i<10;i++)undone=await rpc('undo',{planId:preview.planId})
  assert.equal(undone.job.state,'undone');assert.equal(await contacts(),0)
+ // The same agent brings in a Freshdesk file: its ticket, both people and what they wrote.
+ const desk={vendor:'freshdesk'},deskBytes=Buffer.from([freshdeskContact,freshdeskAgent,freshdeskTicket(5001,2)].map(row=>JSON.stringify(row)).join('\n')),deskHash=sha(deskBytes)
+ const {uploadId}=await rpc('upload',{...desk,...upload,name:'freshdesk-move-in-1.ndjson',bundleSha256:deskHash,totalBytes:deskBytes.length,chunkSha256:deskHash,base64:deskBytes.toString('base64')})
+ const deskPlan=await rpc('plan',{...desk,uploadId});assert.deepEqual(deskPlan.rejected,[])
+ let moved;do moved=await rpc('apply',{...desk,planId:deskPlan.planId,reviewedFingerprint:deskPlan.fingerprint});while(moved.job.state!=='completed')
+ const wrote=async()=>(await h.db.prepare("SELECT m.actor_role role,m.content body FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE c.project_id=? AND c.subject='Refund question' ORDER BY m.created_at,m.id").bind(projectId).all()).results
+ const lines=await wrote();assert.ok(lines.some(line=>line.role==='contact'&&line.body==='Where is my refund?'));assert.ok(lines.some(line=>line.role==='operator'))
+ do moved=await rpc('undo',{...desk,planId:deskPlan.planId});while(moved.job.state!=='undone')
+ assert.deepEqual(await wrote(),[])
  assert.ok(await h.db.prepare("SELECT 1 FROM agent_door_audit WHERE agent=? AND json_extract(row,'$.tool')='happytohelp.import.apply'").bind(context.agentId).first())
  assert.equal(h.outbound,outbound)
 }

@@ -12,9 +12,11 @@ const read='happytohelp.ai_replies.read',tool=mode=>'happytohelp.ai_replies.'+mo
  * real answering path, only the model faked. */
 export async function aiRepliesJourney(){
  const prompts=[]
- const f=await sponsorBindingFixture({withTicket:false,outbound:async request=>{
+ let writing=null
+ const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,outbound:async request=>{
   assert.equal(new URL(request.url).hostname,'api.openai.com',request.url)
   prompts.push(await request.text())
+  await writing?.()
   return openaiStream('Your parcel leaves today.')
  }})
  const {app,native,owner}=f,project_id=owner.projectId,settings='/api/management/projects/'+project_id
@@ -34,8 +36,24 @@ export async function aiRepliesJourney(){
   assert.deepEqual((await inspect()).ai_replies,first,'the notices report carries the mode no hold covers')
   assert.equal(await answers(await chat('Where is my parcel?')),1)
 
+  // "Ask me before anything goes to a customer" binds the built-in assistant as it binds an agent, a reply in the making
+  // included. The end of the rule gives automatic replies back, for new messages only.
+  const free=autonomousPolicy(),asks={...free,rules:[...free.rules,{id:'outside',class:'external',do:'approval',approver:['sponsor'],wait:'PT1H'}]}
+  let release;const written=new Promise(resolve=>{writing=()=>{resolve();return new Promise(go=>{release=go})}})
+  const {id:ruled}=await f.intake('Can I send it back?'),answering=app.drainJobs()
+  await written;writing=null
+  await f.advanceRevision(asks);release();await answering
+  assert.equal((await now()).mode,'draft')
+  const alsoRuled=await chat('Can I swap it?')
+  assert.deepEqual([await answers(ruled),await answers(alsoRuled)],[0,0],'no answer passes the rule')
+  assert.deepEqual(await app.sql('SELECT ai,assigned_to FROM inbox_entries WHERE conversation_id IN (?,?)',ruled,alsoRuled),[{ai:0,assigned_to:null},{ai:0,assigned_to:null}],'both wait for the team')
+  await f.advanceRevision(free)
+  assert.equal((await now()).mode,'auto')
+  await app.scheduled();await app.drainJobs()
+  assert.deepEqual([await answers(ruled),await answers(alsoRuled)],[0,0],'and are not answered late')
+  assert.equal(await answers(await chat('Do you ship abroad?')),1)
+
   // Policy tells the two directions apart: quieter runs, letting AI write waits for the owner.
-  await f.advanceRevision({...autonomousPolicy(),rules:[...autonomousPolicy().rules,{id:'outside',class:'external',do:'approval',approver:['sponsor'],wait:'PT1H'}]})
   const quiet=await args(),drafting=await done(tool('draft'),quiet)
   assert.equal(drafting.mode,'draft');assert.ok(drafting.since>0)
   assert.deepEqual(await done(tool('draft'),quiet),drafting,'a repeated call is one change')
@@ -43,6 +61,7 @@ export async function aiRepliesJourney(){
   assert.equal(errorCode(await call(tool('draft'),await args())),'already_set')
   const asked=await chat('Can I change my address?')
   assert.equal(await answers(asked),0,'in draft nothing AI writes reaches the customer')
+  await f.advanceRevision(asks)
 
   const pending=resultOf(await call(tool('auto'),await args())),path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
   assert.equal((await now()).mode,'draft')
@@ -57,12 +76,13 @@ export async function aiRepliesJourney(){
   assert.equal(await answers(await chat('Is the shop open today?')),1)
 
   await done(tool('off'),await args())
-  const asks=prompts.length
+  const prompted=prompts.length
   assert.equal(await answers(await chat('Anyone there?')),0)
-  assert.equal(prompts.length,asks,'off asks the model nothing')
+  assert.equal(prompts.length,prompted,'off asks the model nothing')
   assert.equal((await native(settings+'/ai')).data.ai_reply_mode,'off','the screen shows the agent’s change')
   const changes=(await native(settings+'/audit?category=data&limit=200')).data.filter(row=>row.action==='ai.reply_mode_changed')
-  assert.deepEqual(changes.map(row=>[row.detail.to,row.source,row.actor_id]).sort(),['auto','draft','off'].map(to=>[to,'rer',owner.userId]))
+  assert.deepEqual(changes.filter(row=>row.actor_id).map(row=>[row.detail.to,row.source,row.actor_id]).sort(),['auto','draft','off'].map(to=>[to,'rer',owner.userId]))
+  assert.deepEqual(changes.filter(row=>!row.actor_id).map(row=>[row.detail.to,row.source]).sort(),[['auto','rer'],['draft','rer']],'the rule is on record beside them')
   assert.equal(errorCode(await call(tool('auto'),await args(),await f.bearer([read]))),'insufficient_scope')
  }finally{await app.close()}
 }

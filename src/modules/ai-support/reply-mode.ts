@@ -12,6 +12,10 @@ export function parseReplyMode(value:unknown):AiReplyMode{
  throw new HTTPException(400,{message:'AI replies must be auto, draft or off'})
 }
 
+/** What the linked Business's policy says of messages to customers, kept beside the mode as `ai_reply_rule:{rule,held}`
+ * by edition/agent-door/ai-rule: it asks first, or allows none. `held`: the rule, and nobody here, made the mode draft. */
+export type BusinessRule='approval'|'blocked'
+
 /** The effective mode of a workspace settings object. */
 export const replyMode=(settings:any):AiReplyMode=>settings?.ai_reply_mode??'auto'
 

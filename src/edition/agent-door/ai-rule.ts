@@ -1,0 +1,64 @@
+import {HTTPException} from 'hono/http-exception'
+import type {Env} from '../../platform/env'
+import {decide} from '../../vendor/agent-base/modules/agent-door/policy/decide'
+import {CATALOGUE_V2} from '../../vendor/agent-base/modules/agent-door/policy/catalogue'
+import type {PolicyDocument} from '../../vendor/agent-base/modules/agent-door/policy/document'
+import {replyMode,type BusinessRule} from '../../modules/ai-support/reply-mode'
+import {replyModeChange,withReplyModeSince} from '../../modules/management/reply-mode-change'
+import {saveSettings} from '../../modules/management/settings-save'
+import {workflowNow} from '../../modules/workflows/clock'
+import {linkedProject,nativeProjectPerson} from './people'
+
+/** What a signed policy says of an ordinary message to a known customer, the question an agent's reply is asked too:
+ * it asks first, it allows none, or it lets them go. The assistant is no agent of the Business, so a rule for one named
+ * agent does not name it, and nobody counts its messages, so a number a day frees nothing. */
+function customerRule(document:PolicyDocument|null):BusinessRule|null{
+ const cls=document?.catalogue===CATALOGUE_V2?'customer-send' as const:'external' as const
+ const said=[0,Infinity].map(used=>decide({document,revision:null,usageToday:()=>used,
+  call:{seed:'happytohelp',specialist:null,agent:'',classes:[{class:cls,facts:{measure:1,counterparty:'known'}}]}}).result)
+ return said.includes('blocked')?'blocked':said.includes('approval')?'approval':null
+}
+
+interface Standing{envelope:string;project_id:string;settings_json:string|null}
+/** The Business's rule reaches the assistant through the one mode every automatic path already reads. A rule that begins
+ * turns auto into draft; the end of the rule gives auto back, unless somebody chose a mode here meanwhile. In between
+ * nothing is written, so a later choice of the owner stands until his rule changes. Without a Business nothing happens.
+ * It runs when a policy is delivered, and each minute for a store that was updated or linked with a rule already there. */
+export async function followBusinessRule(env:Env):Promise<void>{
+ for(let attempt=0;attempt<17;attempt++){
+  const row=await env.DB.prepare(`SELECT s.envelope,b.project_id,p.settings_json FROM agent_door_state s JOIN h2h_business_project b ON b.singleton=1
+   LEFT JOIN project_settings p ON p.project_id=b.project_id WHERE s.id=1 AND s.envelope IS NOT NULL`).first<Standing>()
+  if(!row)return
+  const policy=JSON.parse(row.envelope),settings=JSON.parse(row.settings_json??'{}')
+  if(!env.RER_OWNER_CLAIM_ISSUER||policy.iss!==env.RER_OWNER_CLAIM_ISSUER||policy.sub!==env.RER_OWNER_CLAIM_INSTALLATION_ID)return
+  const rule=customerRule(policy.document),known:BusinessRule|null=settings.ai_reply_rule?.rule??null
+  if(rule===known)return
+  // An update can find a rule that already stood when its owner chose a mode here. That choice is the later word.
+  const chosen=rule&&!known&&replyMode(settings)==='auto'&&settings.ai_reply_mode_since>=(policy.adopted_at+1)*1000&&await ownerChose(env,row.project_id)
+  const follow=(old:any)=>{
+   const mode=replyMode(old),held=old.ai_reply_rule?.held===true
+   if(!rule)return {ai_reply_rule:undefined,...(held&&mode==='draft'?{ai_reply_mode:'auto'}:{})}
+   const holds=mode==='auto'&&!chosen
+   return {ai_reply_rule:{rule,held:holds||held&&mode==='draft'},...(holds?{ai_reply_mode:'draft'}:{})}
+  }
+  try{
+   await saveSettings(env,row.project_id,old=>withReplyModeSince(old,follow(old),workflowNow(env)),
+    (old,value,guard)=>replyModeChange(env.DB,{projectId:row.project_id,actorId:null,source:'rer'},replyMode(old),replyMode(value),guard),
+    // Both what was decided and what it was decided from: a newer policy or choice is read again.
+    {sql:"EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope=?) AND COALESCE((SELECT settings_json FROM project_settings WHERE project_id=?),'{}')=?",params:[row.envelope,row.project_id,row.settings_json??'{}']})
+   return
+  }catch(error){if(!(error instanceof HTTPException))throw error}
+ }
+ throw new Error('AI replies could not follow the Business policy')
+}
+
+async function ownerChose(env:Env,projectId:string){
+ const last=await env.DB.prepare("SELECT actor_id FROM audit_events WHERE project_id=? AND action='ai.reply_mode_changed' ORDER BY at DESC,rowid DESC LIMIT 1").bind(projectId).first<{actor_id:string|null}>()
+ return !!last?.actor_id&&last.actor_id===(await linkedProject(env))?.owner_user_id
+}
+
+/** Only the owner's own word outweighs his Business's rule, from a sign-in that shows it is he, as for an approval. */
+export async function speaksForBusiness(env:Env,projectId:string,userId:string){
+ const link=await linkedProject(env)
+ return link?.project_id===projectId&&link.owner_user_id===userId&&!!await nativeProjectPerson(env,userId,false)
+}

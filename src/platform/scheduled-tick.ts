@@ -2,6 +2,7 @@ import type {Env} from './env'
 import {workflowEnvironment,workflowNow} from '../modules/workflows/clock'
 import {rerMail} from '../modules/integrations/rer-mail-contract'
 import {expireRerMailOrphans} from '../modules/integrations/rer-mail-retention'
+import {followBusinessRule} from '../edition/agent-door/ai-rule'
 import {scheduledWork} from './scheduled-due'
 import {pruneCounters} from './scheduled-recovery'
 import {requestScheduledPass} from './scheduled-door'
@@ -13,6 +14,8 @@ export async function scheduledTick(event:ScheduledController,env:Env){
  const now=Date.now(),minute=Math.floor(event.scheduledTime/60000)
  const maintenance=minute%15===0
  const clock=await workflowEnvironment(env)
+ // Before any work that could write to a customer. A failure here must not stop the minute.
+ try{await followBusinessRule(clock)}catch(error){console.error('AI replies could not follow the Business policy',error)}
  const {work,counters}=await scheduledWork(clock,now,workflowNow(clock),minute)
  if(work){
   await requestScheduledPass(env,{maintenance,workflowScope:work===1?null:work})

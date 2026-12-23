@@ -82,9 +82,10 @@ function modeTool(env:Env,mode:AiReplyMode):ToolDefinition{
   const actor=await current(args,ctx),authority=await writeAuthority(env,actor,ctx,name,'settings.manage',fence),{sql,params,operationId}=authority[nativeAgentAuthority]
   let saved:any
   try{
-   saved=await saveAiSettings(env,{projectId:actor.projectId,actorId:actor.id,source:'rer'},{ai_reply_mode:mode},{sql:`EXISTS(${sql})`,params,
+   saved=await saveAiSettings(env,{projectId:actor.projectId,actorId:actor.id,source:'rer',speaksForBusiness:ctx.approvers.length>0},{ai_reply_mode:mode},{sql:`EXISTS(${sql})`,params,
     receipt:(value,guard)=>agentOperation(env,authority,'settings',actor.projectId,guard,{since:String(value.ai_reply_mode_since),mode})})
   }catch(error){
+   if(error instanceof HTTPException&&error.status===403)throw new ToolRefusal('permission_denied',undefined,{reason:error.message+'.'})
    if(error instanceof HTTPException)throw new ToolRefusal('revision_conflict',undefined,{reason:`The workspace settings or your access changed meanwhile. Read ${readName} again.`})
    throw error
   }

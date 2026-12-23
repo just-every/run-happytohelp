@@ -1889,6 +1889,30 @@ A message a customer wrote before the latest change is never answered by AI late
 also not after a return to auto. Find those people with `needs_reply` and answer them.
 To undo a change, set the earlier mode again.
 
+### When the Business asks before customer messages
+
+The built-in assistant follows the company's policy as an agent does. If the policy
+would hold or refuse an ordinary message to a known customer (`external`, or
+`customer-send` under catalogue 2), auto becomes draft when that policy arrives. A
+reply being written then is cancelled, and the ticket waits with the team. When the
+rule ends, auto comes back and new messages are answered again. Older ones are not.
+
+- The answer the policy gives is what counts, whichever rule gives it: a general
+  "everything else asks" does it too. A rule for one named agent does not. A number a
+  day frees nothing here, because nobody counts the assistant's messages.
+- The latest word counts. The Business owner may choose **Send automatically** on the
+  AI page after the rule, or approve `happytohelp.ai_replies.auto`. That stands until
+  the rule on customer messages changes. A change to another rule does not touch it.
+- Nobody else outweighs the rule. An admin on the AI page, or a call nobody approved,
+  is refused with the reason. The owner needs a sign-in here with a password or passkey.
+- A draft or off that somebody chose here stays when the rule ends.
+- Pause, Stop and detaching change nothing by themselves. Without a Business, or with a
+  policy that lets customer messages go, everything stays as it was.
+
+An installation that is updated or linked while such a rule already stands follows it
+within a minute. Receipts, solved notices, surveys and workflow notices are not the
+assistant: their holds are above.
+
 ## Find held mail and release it into a ticket
 
 Mail that fails its sender check, carries too much or matches a rule waits in

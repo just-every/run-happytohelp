@@ -124,6 +124,10 @@ export async function agentFilesJourney(){
   const chatted=await talks();assert.deepEqual(Object.keys(chatted).sort(),['1','2','3'],'a visitor who never left an address came along too')
   assert.equal(chatted[1].excerpt,'It broke again','what a customer wrote to reopen a conversation came along');assert.equal(arrived.public_messages,5)
   assert.equal(chatted[3].excerpt,'File left in Intercom: error.png','a message that was only a file names it')
+  // As the plan tool says: a conversation that went on in Intercom is refused by name, and what is here stays.
+  const wentOn=await review(Buffer.from(lines([talk(2,'visitor',[['comment','user','<p>Anybody there?</p>']])])),'intercom')
+  assert.deepEqual(wentOn.rejected.map(({sourceId,reason})=>[sourceId,reason]),[['2','source_changed_conflict']])
+  assert.equal((await talks())[2].excerpt,'Synthetic question 2')
 
   // The database gives up on a preview, and on noting that it failed. The same call is told to wait, then runs.
   const file={vendor:'zendesk',uploadId:await upload(Buffer.from(lines([person(10,'Synthetic Customer'),ticket(5,'open',[[10,'Is it on its way?']])])))},key=randomUUID()

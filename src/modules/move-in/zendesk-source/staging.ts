@@ -3,7 +3,7 @@ import {sourceId} from '../readers/common'
 import {ZendeskError} from '../zendesk-connection/errors'
 import type {PullContext} from './context'
 import {ticketStatusRecord} from '../ticket-status'
-import {heldStates} from '../held-ticket'
+import {heldTickets} from '../held-ticket'
 import {sanitize} from './sanitize'
 export type StagedKind='ticket'|'ticket_comment'|'user'|'organization'|'ticket_field'|'article'
 /** A ticket's row is `missing` once nothing of it is left to import but its status. */
@@ -21,9 +21,9 @@ export function refuse(ctx:PullContext,kind:StagedKind,id:string,reason:string){
  * and does not already know it of. A ticket's row carries it until it is packed. */
 export async function heldStatuses(ctx:PullContext,tickets:{id:unknown;updated_at?:unknown}[],status:'deleted'|'unavailable'){
  const found=new Map<string,ReturnType<typeof ticketStatusRecord>>();if(!tickets.length)return found
- const states=await heldStates(ctx.env.DB,ctx.pull.project_id,tickets.map(ticket=>String(ticket.id)))
+ const held=await heldTickets(ctx.env.DB,ctx.pull.project_id,tickets.map(ticket=>String(ticket.id)))
  for(const ticket of tickets){
-  const id=String(ticket.id),state=states.get(id)
+  const id=String(ticket.id),state=held.get(id)?.source_state
   if(state!==undefined&&state!==status)found.set(id,ticketStatusRecord(ticket.id as number,status,typeof ticket.updated_at==='string'?ticket.updated_at:new Date(ctx.pull.created_at).toISOString()))
  }
  return found

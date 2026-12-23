@@ -82,9 +82,9 @@ export async function mailboxLiveJourney(){
     const notice=page.locator('.happytohelp-away-notice')
     await notice.waitFor()
     assert.match(await notice.innerText(),/We're away right now/)
-    assert.match(await notice.innerText(),point==='P1'?/We're back .+ at/:/Responds within 24 hours/)
+    if(point==='P1')assert.match(await notice.innerText(),/We're back .+ at/);else assert.doesNotMatch(await notice.innerText(),/Responds/,'no time is promised until the company enters one')
     const both=async phase=>{for(const [size,viewport] of Object.entries({desktop:viewports.desktop})){await page.setViewportSize(viewport);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:join(output,`${point}-${phase}-${size}.png`),fullPage:true})}}
-    await page.locator('.happytohelp-insight-agent-info').filter({hasText:point==='P1'?'Away until':'Responds within 24 hours'}).first().waitFor()
+    await page.locator('.happytohelp-insight-agent-info').filter({hasText:point==='P1'?'Away until':/^\s*Away\s*$/}).first().waitFor()
     await both('email-ask')
     await page.locator('input[name=email]').fill(process.env.WIDGET_LIVE_MAIL_TO)
     await page.locator('input[name=email]').press('Enter')
@@ -101,7 +101,7 @@ export async function mailboxLiveJourney(){
      await new Promise(done=>setTimeout(done,200))
     }
     assert.deepEqual(transcript.messages.map(message=>message.actor_role),['contact','system'],'the inbox receives the visitor question and one away reply')
-    if(point==='P2')assert.ok(transcript.messages[1].content.includes('Responds within 24 hours'),'the away reply includes the expected response time')
+    if(point==='P2')assert.doesNotMatch(transcript.messages[1].content,/Responds/,'the away reply promises no time the company did not enter')
     const contact=await call(`/api/management/projects/${p}/contacts/${session.contactId}`)
     assert.equal(contact.data.email,process.env.WIDGET_LIVE_MAIL_TO)
     const answer=`${point==='P1'?'Your replacement ships today.':'Your order arrives tomorrow.'} HH widget reference ${marker}.`

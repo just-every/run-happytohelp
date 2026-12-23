@@ -1,6 +1,6 @@
 import {defaultText} from './js/context/defaults.js';
 
-// One lead-configured estimate for the notice, header and durable away reply.
+// One lead-configured estimate for the notice, header and durable away reply. Empty until the company enters one.
 export function humanResponseTime(text) {
   return String(text?.ai?.human_response || defaultText.ai.human_response);
 }

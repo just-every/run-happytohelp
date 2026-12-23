@@ -12,7 +12,7 @@ const mime=(provider,address,id)=>`From: Customer <customer@example.com>\r\nTo: 
 
 export async function mailboxProviderJourney(){
  const sent=[],notices=[],receipts=[],stops=[],authorization=[],failures={gmail:false,microsoft:false},slowDown=[429,403,429,429],accounts=new Map(),polls=[]
- let noticeFailure=false,later=false,closed=false
+ let noticeFailure=false,later=false,closed=false,away='',listed=0
  const addresses={gmail:'gmail.support@example.test',microsoft:'m365.support@example.test'}
  const app=await startApp({captureQueue:true,bindings:{APP_ORIGIN:'https://app.example',INBOUND_EMAIL_TOKEN:'gateway-fixture',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'installation-fixture',EMAIL_FROM:'support@example.test',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),GOOGLE_MAIL_CLIENT_ID:'google-client-fixture',GOOGLE_MAIL_CLIENT_SECRET:'google-secret-fixture',MICROSOFT_MAIL_CLIENT_ID:'microsoft-client-fixture',MICROSOFT_MAIL_CLIENT_SECRET:'microsoft-secret-fixture'},outbound:async request=>{
   const url=new URL(request.url),provider=url.hostname.includes('google')?'gmail':'microsoft',base='https://gmail.googleapis.com/gmail/v1/users/me'
@@ -39,6 +39,11 @@ export async function mailboxProviderJourney(){
   if(failures[provider])return new Response(null,{status:401})
   if(url.pathname.endsWith('/messages/delta'))return Response.json({'@odata.context':'https://graph.microsoft.com/v1.0/$metadata#Collection(message)','@odata.deltaLink':"https://graph.microsoft.com/v1.0/me/mailfolders('inbox')/messages/delta?$deltatoken=opaque",value:[{id:'AAMk-message-001'}]})
   if(url.pathname.endsWith('/$value'))return new Response(mime('microsoft',addresses.microsoft,'graph-first'),{headers:{'Content-Type':'message/rfc822'}})
+  // Two customers wrote while the mailbox was disconnected; the office archived one of them.
+  if(url.pathname.endsWith('/history')&&away==='forgotten')return new Response(null,{status:404})
+  if(url.pathname.endsWith('/history')&&away)return Response.json({history:['004','006'].map((id,at)=>({id:String(460+at),messagesAdded:[{message:{id:'18f-message-'+id,labelIds:['INBOX']}}]})),historyId:'461'})
+  if(/18f-message-00[467]$/.test(url.pathname)){const id=url.pathname.slice(-3);return Response.json({id:'18f-message-'+id,threadId:'18f-thread-'+id,labelIds:id==='006'?[]:['INBOX'],historyId:'46'+id.at(-1),raw:b64(mime('gmail',addresses.gmail,'gmail-away-'+id).replace('<customer@example.com>',`<away-${id}@example.com>`))})}
+  if(url.href.startsWith(base+'/messages?')&&away){listed++;return Response.json({messages:['007','004','001'].map(id=>({id:'18f-message-'+id})),resultSizeEstimate:3})}
   if(url.href.startsWith(base+'/messages?'))return Response.json({messages:[{id:'18f-message-001-answer',threadId:'18f-thread-001'},{id:'18f-message-001-later',threadId:'18f-thread-001'},{id:'18f-message-001',threadId:'18f-thread-001'}],resultSizeEstimate:3})
   // A teammate answered long ago from their own address, and told only the office.
   if(url.pathname.endsWith('/messages/18f-message-001-answer'))return Response.json({id:'18f-message-001-answer',threadId:'18f-thread-001',labelIds:['INBOX'],historyId:'451',raw:b64(mime('gmail',addresses.gmail,'gmail-first-answer').replace('Customer <customer@example.com>','Owner <owner-mailboxes@example.test>').replaceAll('header.d=example.com','header.d=example.test').replaceAll('header.from=example.com','header.from=example.test').replace('Content-Type:','In-Reply-To: <gmail-first@example.com>\r\nContent-Type:').replace('Please replace the damaged shipment.','A new one leaves today.'))})
@@ -113,6 +118,23 @@ export async function mailboxProviderJourney(){
    await app.ok(`${base}/${row.id}`,{token,method:'DELETE'})
    assert.equal((await app.call(`${base}/${row.id}/poll`,{token,body:{}})).status,409)
    assert.equal((await app.first('SELECT credential_cipher FROM mailbox_connections WHERE id=?',row.id)).credential_cipher,null)
+   if(provider==='gmail'){
+    const again=async()=>{
+     const {url}=await app.ok(`${base}/${row.id}/reconnect`,{token,body:{}})
+     assert.equal((await app.call(`/api/management/mailboxes/oauth/gmail/callback?state=${new URL(url).searchParams.get('state')}&code=back-code`,{token})).status,302)
+     return app.ok(`${base}/${row.id}/poll`,{token,body:{}})
+    }
+    const known=async()=>(await app.sql("SELECT email FROM contacts WHERE project_id=? AND email LIKE 'away-%' ORDER BY email",workspace.projectId)).map(contact=>contact.email)
+    away='yes';assert.equal((await again()).received,1)
+    assert.equal(listed,0,'the saved position is used and the whole Inbox is not read again')
+    assert.deepEqual(await known(),['away-004@example.com'],'what the office archived meanwhile stays out')
+    await app.ok(`${base}/${row.id}`,{token,method:'DELETE'})
+    // A position the provider has forgotten starts over by itself.
+    away='forgotten';assert.equal((await again()).received,1);assert.equal(listed,1)
+    assert.deepEqual(await known(),['away-004@example.com','away-007@example.com'])
+    assert.equal((await app.ok(base,{token})).data.find(mailbox=>mailbox.id===row.id).status,'connected')
+    away='';await app.ok(`${base}/${row.id}`,{token,method:'DELETE'})
+   }
   }
   assert.ok(authorization.length>0)
   await app.drainJobs();await app.scheduled();await app.drainJobs()

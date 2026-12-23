@@ -4,7 +4,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../../platform/env'
 import {getMailbox,mailboxForDelivery} from './store'
 import {MailboxProviderError,MailboxResponseTooLarge} from './http'
-import {gmailPage,graphPage,imapPage,BackfillRequired,type Cursor} from './sync-providers'
+import {gmailPage,graphPage,imapPage,BackfillRequired,NotInInbox,type Cursor} from './sync-providers'
 import {signInRefused} from './socket'
 import type {MailboxReceiver,MailboxSyncOptions} from './types'
 import {auditStatement} from '../../audit/record'
@@ -13,6 +13,7 @@ import {followedSql} from './mode'
 
 const FAILURE_BACKOFF_MS=5*60000
 const SIGN_IN_REFUSED='sign_in_refused'
+const positionExpired=(error:unknown)=>error instanceof BackfillRequired||error instanceof MailboxProviderError&&error.status===410
 const permanentMessageError=(error:unknown):error is HTTPException=>error instanceof HTTPException&&[400,409,413,422].includes(error.status)
 
 /** One durable cursor page per invocation. Message failures get bounded retries,
@@ -61,6 +62,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   }
   let raw:Uint8Array
   try{raw=await load()}catch(error){
+   if(error instanceof NotInInbox)return
    // The provider can delete a message after listing it. There is no content to
    // admit and the provider's stable id can be safely recorded as observed.
    if(error instanceof MailboxProviderError&&error.status===404){await env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now()).run();return}
@@ -88,11 +90,20 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   await env.DB.prepare('INSERT OR IGNORE INTO mailbox_sync_receipts VALUES(?,?,?)').bind(mailboxId,id,Date.now()).run();received++
  }
  try{
-  const cursor:(Cursor&{baselineComplete?:boolean})|null=options.backfill?null:row.cursor_json?JSON.parse(row.cursor_json):null
-  incremental=cursor?.kind==='gmail-history'||cursor?.baselineComplete===true
-  const page=await (row.provider==='gmail'?gmailPage:row.provider==='microsoft'?graphPage:imapPage)(env,row,cursor,admit)
+  // `away` marks a mailbox that was connected again (store.ts): until its saved position has caught up, what
+  // came in meanwhile is history. People answered it in the mailbox itself.
+  const {away,...cursor}:Partial<Cursor>&{baselineComplete?:boolean;away?:1}=options.backfill?{}:JSON.parse(row.cursor_json||'{}')
+  let baseline=cursor.kind==='gmail-history'||cursor.baselineComplete===true
+  incremental=baseline&&!away
+  const read=(at:Cursor|null)=>(row.provider==='gmail'?gmailPage:row.provider==='microsoft'?graphPage:imapPage)(env,row,at,admit,{inboxOnly:Boolean(away)})
+  const page=await read(cursor.kind?cursor as Cursor:null).catch(error=>{
+   // A position the provider has forgotten in the meantime needs nobody's decision: this is a first sync again.
+   if(!away||!positionExpired(error))throw error
+   baseline=false;return read(null)
+  })
+  const saved={...page.cursor,...(baseline||!page.more?{baselineComplete:true}:{}),...(away&&baseline&&page.more?{away:1}:{})}
   const results=await env.DB.batch([env.DB.prepare(`UPDATE mailbox_connections SET cursor_json=?,last_sync_at=?,error_code=NULL,updated_at=? WHERE id=? AND sync_lock=? AND status='connected' AND credential_version=?`)
-  .bind(JSON.stringify(incremental||!page.more?{...page.cursor,baselineComplete:true}:page.cursor),Date.now(),Date.now(),mailboxId,lease,row.credential_version),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfilled':'mailbox.polled',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{received,failed,more:page.more}})])
+  .bind(JSON.stringify(saved),Date.now(),Date.now(),mailboxId,lease,row.credential_version),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfilled':'mailbox.polled',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{received,failed,more:page.more}})])
   const result=results[0]
   if(!result.meta.changes)throw new HTTPException(409,{message:'Mailbox connection changed during sync'})
   return {received,failed,cursor:page.cursor,more:page.more}
@@ -100,7 +111,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   // A partially read page keeps its cursor and per-message receipts. No failure
   // attempt or provider claim is charged for work that did not fit this tick.
   if(error instanceof CronDeferred)return {received,failed,deferred:true,more:true}
-  const expired=error instanceof BackfillRequired||error instanceof MailboxProviderError&&error.status===410
+  const expired=positionExpired(error)
   // A mail server can refuse a good password for a moment. The second refusal in a row is believed.
   const refused=signInRefused(error)
   const auth=error instanceof MailboxProviderError&&[401,403].includes(error.status)||refused&&row.error_code===SIGN_IN_REFUSED

@@ -12,8 +12,11 @@ export type Cursor=
 export interface SyncPage {cursor:Cursor;more:boolean}
 type Admit=(id:string,load:()=>Promise<Uint8Array>)=>Promise<void>
 export class BackfillRequired extends Error {}
+/** The message is not in the Inbox any more, so nobody is asked to look at it. */
+export class NotInInbox extends Error {}
 
-export async function gmailPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:Admit):Promise<SyncPage>{
+/** `inboxOnly`: leave out what has left the Inbox since. Microsoft and IMAP list only what is in it. */
+export async function gmailPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:Admit,{inboxOnly=false}={}):Promise<SyncPage>{
  const token=await accessToken(env,row),headers=bearer(token),base='https://gmail.googleapis.com/gmail/v1/users/me'
  if(cursor&&cursor.kind!=='gmail-backfill'&&cursor.kind!=='gmail-history')throw new Error('Invalid Gmail cursor')
  if(!cursor){const profile=await providerJson(`${base}/profile`,{headers});if(typeof profile.historyId!=='string')throw new Error('Gmail omitted history cursor');cursor={kind:'gmail-backfill',baseline:profile.historyId}}
@@ -35,6 +38,7 @@ export async function gmailPage(env:Env,row:MailboxRow,cursor:Cursor|null,admit:
  if(ids.length>200)throw new Error('Mailbox page exceeds message limit')
  for(const id of ids){if(typeof id!=='string'||id.length>512)throw new Error('Invalid Gmail message identity');await admit(id,async()=>{
   const message=await providerJson(`${base}/messages/${encodeURIComponent(id)}?format=raw`,{headers},Math.ceil(MIME_LIMIT*1.4))
+  if(inboxOnly&&Array.isArray(message.labelIds)&&!message.labelIds.includes('INBOX'))throw new NotInInbox()
   if(typeof message.raw!=='string')throw new Error('Gmail omitted raw message')
   const raw=unbase64(message.raw);if(raw.length>MIME_LIMIT)throw new MailboxResponseTooLarge('Mailbox message exceeds size limit');return raw
  })}

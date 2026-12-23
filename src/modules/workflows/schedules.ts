@@ -12,7 +12,8 @@ import {workflowNow} from './clock'
 import type {Spent} from './budget'
 import {boundedDatabase} from '../../platform/d1-budget'
 import {liveScheduleTicketSql,wakeDueSnoozes} from './schedules-snoozes'
-import {openRerMailHold,rerMailHoldOpen,rerMailHeld} from '../integrations/rer-mail-hold'
+import {openRerMailHold} from '../integrations/rer-mail-hold'
+import {mailHeld,mailHoldOpen} from '../integrations/mail-holds'
 import {scheduledMailHeld,scheduledMailFailed,scheduledMailUncertain,scheduledMailOutcome} from './schedule-mail'
 const liveScheduleSql=`EXISTS(SELECT 1 FROM workflow_schedules ws JOIN memberships wm ON wm.project_id=ws.project_id AND wm.user_id=ws.sender_id WHERE ws.id=? AND ws.conversation_id=c.id AND ws.state='sending' AND ws.expected_revision=c.revision AND ws.expected_last_message_id IS c.last_message_id AND ws.expected_assignee IS c.assigned_to AND ws.expected_group_id IS c.group_id AND ${ticketScopeSql('wm.user_id','c','c.group_id',false)} AND wm.role=ws.sender_role AND (SELECT role_key FROM member_roles WHERE project_id=wm.project_id AND user_id=wm.user_id) IS ws.sender_role_key AND (SELECT pr.updated_at FROM member_roles mr JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=wm.project_id AND mr.user_id=wm.user_id) IS ws.sender_role_updated_at AND EXISTS(SELECT 1 FROM memberships owner WHERE owner.project_id=ws.project_id AND owner.user_id=ws.owner_id))`
 // A reply scheduled after the mark is a deliberate answer. One scheduled before it is not sent.
@@ -57,7 +58,7 @@ async function sendScheduledReply(env:Env,row:any,now:number,refresh:Set<string>
   const deliveries=(await env.DB.prepare("SELECT state,error FROM email_deliveries WHERE id=? OR substr(id,1,?)=?").bind(`message:${messageId}:notification`,`message:${messageId}:notification:`.length,`message:${messageId}:notification:`).all<{state:string;error:string|null}>()).results
   // A held managed send is pending, never an unknown outcome: the schedule stays
   // sending until the hold's resend or expiry settles it (schedule-mail.ts).
-  const held=deliveries.some(d=>d.state==='sending'&&d.error===rerMailHeld),uncertain=deliveries.some(d=>d.state==='uncertain'||d.state==='sending'&&d.error!==rerMailHeld),failed=deliveries.some(d=>d.state==='failed')
+  const held=deliveries.some(d=>d.state==='sending'&&mailHeld(d.error)),uncertain=deliveries.some(d=>d.state==='uncertain'||d.state==='sending'&&!mailHeld(d.error)),failed=deliveries.some(d=>d.state==='failed')
   await settle(env,row.id,uncertain?'uncertain':failed?'failed':held?'sending':'sent',uncertain?scheduledMailUncertain:failed?(deliveries.some(d=>d.error===audienceChanged)?refusal:scheduledMailFailed):held?scheduledMailHeld:null,now,messageId)
  }catch(error){
   // Even a DB exception can hide a successful commit. No automatic replay.
@@ -72,7 +73,7 @@ export async function runWorkflowSchedules(env:Env,now=workflowNow(env),spent?:S
  // A held reply waits only while its message has an open hold; once none is, a stopped
  // resend's schedule settles from its deliveries (schedule-mail.ts).
  await env.DB.batch([
-  env.DB.prepare(`UPDATE workflow_schedules SET updated_at=?,version=version+1,${scheduledMailOutcome} WHERE state='sending' AND attempted_at<=? AND reason=? AND NOT ${rerMailHoldOpen('workflow_schedules.message_id')}`).bind(now,now-120000,scheduledMailHeld),
+  env.DB.prepare(`UPDATE workflow_schedules SET updated_at=?,version=version+1,${scheduledMailOutcome} WHERE state='sending' AND attempted_at<=? AND reason=? AND NOT ${mailHoldOpen('workflow_schedules.message_id')}`).bind(now,now-120000,scheduledMailHeld),
   env.DB.prepare("UPDATE workflow_schedules SET state='uncertain',reason='The worker stopped during a send. Check the transcript and delivery before composing a new reply.',updated_at=?,version=version+1 WHERE state='sending' AND attempted_at<=? AND reason IS NOT ?").bind(now,now-120000,scheduledMailHeld),
  ])
  const refresh=new Set<string>()

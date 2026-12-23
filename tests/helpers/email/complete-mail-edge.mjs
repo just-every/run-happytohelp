@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {startApp} from '../../journeys/kit/app.mjs'
+import {lostResponse} from './app.mjs'
 import {mailSocket,mailSocketEdge} from './complete-mail-socket.mjs'
 
 // Official wire schemas, synthetic identities, real application routes/storage:
@@ -23,7 +24,7 @@ export async function completeMailEdge(kind,{outbound}={}){
   if(url.hostname==='api.resend.com'){
    const body=await request.json();edge.attempts++
    if(edge.rejectSend)return Response.json({message:'Sender permission revoked'},{status:403})
-   edge.sent.push({body});if(edge.loseSend)return new Response(null,{status:503})
+   edge.sent.push({body});if(edge.loseSend)return lostResponse()
    return Response.json({id:'synthetic-'+edge.sent.length})
   }
   assert.ok(['oauth2.googleapis.com','gmail.googleapis.com','login.microsoftonline.com','graph.microsoft.com'].includes(url.hostname),'unexpected network edge '+url.hostname)

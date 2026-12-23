@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sha} from '../../journeys/kit/app.mjs'
 import {desk,answer} from './publication.mjs'
-import {recipients} from './app.mjs'
+import {lostResponse,recipients} from './app.mjs'
 
 // The staff transcript answers whether the requester recorded at publication
 // had their own copy, from that copy's own claim. Aggregate fields stay as they were.
@@ -63,7 +63,7 @@ export async function requesterCopies(){
   // A lost acknowledgement keeps the requester's copy uncertain. Nothing is resent.
   const lostId=await receive({from:'lost@sender.example.test',cc:[cy]});await app.scheduled()
   const lostBody=answer('An answer whose acknowledgement is lost')
-  mail.respond=entry=>{if(recipients(entry.body).includes('lost@sender.example.test'))throw new Error('accepted; response lost')}
+  mail.respond=entry=>recipients(entry.body).includes('lost@sender.example.test')?lostResponse():undefined
   await reply(lostId,lostBody)
   await app.until(async()=>(await status(lostId,lostBody.content))?.state==='uncertain')
   mail.respond=null

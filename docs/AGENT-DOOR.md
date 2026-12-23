@@ -469,6 +469,12 @@ the provider outcome is unknown. A reply can also report `not_recorded` when
 there is no recorded mail attempt, or `unavailable` when it was saved and the
 status lookup failed. During the original reply, the managed relay can confirm
 a temporary pre-dispatch refusal and authorize one retry of the same email.
+`sending` with a `detail` that says it will be sent again means that the
+installation’s own mail provider refused it for now, for example because its
+quota is used up. HappyToHelp tries the same email again for up to 23 hours; do
+not write the reply a second time. It stops when the customer has had a later
+answer in that ticket, asked not to be written to, or the reply was removed. A
+reply that never left ends as `failed`, and the owner and the admins are told.
 Reading the status performs no provider work.
 
 Use a fresh read after a delay. Retrying the same command can return the

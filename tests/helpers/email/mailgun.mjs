@@ -123,9 +123,10 @@ export async function mailgunJourney(){
   await app.drainJobs()
   assert.equal((await ok('/api/conversations')).conversations.length,1)
   assert.equal((await ok(path+'/messages')).messages.at(-1).actor_role,'contact')
-  // Public inbox status and its stored outcome agree; none of these terminal
-  // commands can be replayed by retrying the owner door or the ordinary queue.
-  for(const [mode,expected]of [['rejected','failed'],['rate-limited','failed'],['server-error','uncertain'],['lost','uncertain'],['missing-id','uncertain'],['redirect','uncertain']]){
+  // Public inbox status and its stored outcome agree; none of these commands can be
+  // replayed by retrying the owner door or the ordinary queue. Only a 429, which proves
+  // that nothing was taken, waits to be sent again (provider-refusal.mjs).
+  for(const [mode,expected]of [['rejected','failed'],['rate-limited','sending'],['server-error','uncertain'],['lost','uncertain'],['missing-id','uncertain'],['redirect','uncertain']]){
    responseMode=mode
    const prior=wires.length,failed=await reply('synthetic-mailgun-'+mode,'A distinct later answer '+mode)
    await app.until(async()=>await status(failed.message.id)===expected,{message:'Mailgun '+mode+' is '+expected})

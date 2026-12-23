@@ -3,7 +3,7 @@ import {createHmac,randomBytes,randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {answer,interrupt} from '../email/publication.mjs'
-import {recipients} from '../email/app.mjs'
+import {lostResponse,recipients} from '../email/app.mjs'
 import {validateSchema} from '../../../src/vendor/agent-base/modules/agent-door/json-schema.ts'
 
 const list='happytohelp.conversations.list',read='happytohelp.conversations.read',version='2026-07-28'
@@ -22,8 +22,7 @@ export async function stoppedMailJourney(){
   assert.equal(request.url,'https://api.resend.com/emails')
   const body=await request.json(),id=randomUUID()
   wires.push({...body,provider_id:id})
-  await onSend?.(body)
-  return Response.json({id})
+  return await onSend?.(body)??Response.json({id})
  }}),{app,owner,native,bearer}=f
  try{
   await f.connect();await f.adopt()
@@ -168,7 +167,7 @@ export async function stoppedMailJourney(){
     if(!body.text.includes(content)||!recipients(body).includes(label+'@buyer.example.test'))return
     onSend=null
     await patch(id,{requester_id:second})
-    if(lose)throw new Error('accepted; response lost')
+    if(lose)return lostResponse()
    }
    const revision=(await ticket(id)).revision
    await app.ok('/api/conversations/'+id+'/messages',{token:owner.token,body:answer(content,revision)})

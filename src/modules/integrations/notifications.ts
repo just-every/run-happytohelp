@@ -3,7 +3,7 @@ import {problemMessageDelivery} from '../tickets/problem-delivery'
 import {notifyTicketEvent} from './triggers'
 import type {Actor,Env} from '../../platform/env'
 import {sendEmails,resendHeldEmails,emailConfigured,type EmailInput,type EmailOutcome,type DeferEmailDelivery} from './email'
-import {openRerMailHolds,endRerMailHolds} from './rer-mail-hold'
+import {openMailHolds,endMailHolds} from './mail-holds'
 import {workspaceReplyMode} from '../ai-support/reply-mode'
 import {auditStatement} from '../audit/record'
 import {settleHeldSchedule,resendHeldSchedule} from '../workflows/schedule-mail'
@@ -37,7 +37,7 @@ async function recorded(env:Env,id:string,observed?:Recorded){
 }
 /** Called after commit. The historical primary ID fences the entire fan-out;
  * edited addresses or newly added participants cannot turn replay into new mail.
- * Replay only resends a held managed command, to the recipient it recorded. */
+ * Replay only resends a held command (mail-holds.ts), to the recipient it recorded. */
 export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:DeferEmailDelivery){
  const problem=await problemMessageDelivery(env,message,actor);if(problem)return problem
  const deliveryId=`message:${message.id}:notification`,configured=emailConfigured(env)
@@ -66,12 +66,12 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  ])
  const observed=data[0].results[0],prior=observed.state?observed:undefined
  if(!prior&&observed.sibling)return {state:'uncertain'}
- if(prior&&!await openRerMailHolds(env,deliveryId)){await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId,prior)}
+ if(prior&&!await openMailHolds(env,deliveryId)){await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId,prior)}
  // An AI-authored message is emailed to a customer only while the workspace's AI replies are
  // automatic. Otherwise its customer email ends for good, a held send included, so neither outbox
  // replay nor a later switch back to auto sends it. Teammates' notices are unaffected.
  const withheld=message.actor_role==='ai'&&await workspaceReplyMode(env.DB,actor.projectId)!=='auto'
- if(withheld&&prior){await endRerMailHolds(env,deliveryId,aiMailWithheld,aiMailWithheldEvent);return recorded(env,deliveryId)}
+ if(withheld&&prior){await endMailHolds(env,deliveryId,aiMailWithheld,aiMailWithheldEvent);return recorded(env,deliveryId)}
  if(!data[1].results[0])return {state:'project_deleted'}
  const operatorActivity=!prior&&message.actor_role==='contact'?await queueOperatorActivity(env,message,actor.projectId):null
  if(operatorActivity?.state==='automatic')return operatorActivity
@@ -110,7 +110,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  const recipients=selected.recipients.filter(person=>!direct.has(person.id)),state=selected.recipients.length&&!recipients.length?'sent_directly':selected.state
  if(!observed.authorized||observed.source_kind&&observed.recipient_digest!==await notificationRecipientDigest(conversation.channel,recipients)){
   const reason=!observed.work_id?audienceUnknown:observed.authorized?agentRecipientsChanged:audienceChanged
-  if(prior){await endRerMailHolds(env,deliveryId,reason,{action:'email.recipients_changed',outcome:'refused',detail:{reason:'recipient_changed'}});await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId)}
+  if(prior){await endMailHolds(env,deliveryId,reason,{action:'email.recipients_changed',outcome:'refused',detail:{reason:'recipient_changed'}});await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId)}
   const now=Date.now()
   await env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,'','','consent-refused','failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,reason,now,now).run()
   return {id:null,state:'consent_refused'}

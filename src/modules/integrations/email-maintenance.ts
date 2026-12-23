@@ -4,6 +4,7 @@ import {cronConsumer,inCron} from '../../platform/cron-budget'
 import type {Env} from '../../platform/env'
 import {expireSuspendedEmails} from './suspended-store'
 import {syncConnectedMailboxes} from './mailboxes'
+import {noticeStoppedMailboxes} from './mailboxes/stopped-notice'
 import {receiveMailboxMessage} from './mailbox-ingress'
 import {MAILGUN_CLAIM_RETENTION_MS} from './mailgun-window'
 
@@ -17,5 +18,6 @@ export async function maintainEmail(env:Env){
  await env.DB.prepare("UPDATE email_deliveries SET state='uncertain',error=?,updated_at=? WHERE state='sending' AND (+id GLOB 'message:*:notification' OR +id GLOB 'message:*:notification:*') AND updated_at<? AND error IS NOT ?").bind(abandonedNotificationReason,now,now-abandonedNotificationMs,rerMailHeld).run()
  await env.DB.prepare('DELETE FROM mailgun_inbound_tokens WHERE received_at<?').bind(now-MAILGUN_CLAIM_RETENTION_MS).run()
  await expireSuspendedEmails(inCron(env)?cronConsumer(env,6):env)
+ await noticeStoppedMailboxes(env)
  await syncConnectedMailboxes(env,message=>receiveMailboxMessage(env,message))
 }

@@ -11,12 +11,12 @@ const b64=value=>Buffer.from(value).toString('base64url')
 const mime=(provider,address,id)=>`From: Customer <customer@example.com>\r\nTo: ${address}\r\nSubject: Shipment arrives damaged\r\nMessage-ID: <${id}@example.com>\r\nAuthentication-Results: ${provider==='gmail'?'mx.google.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com':'spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass action=none header.from=example.com; compauth=pass reason=100'}\r\nContent-Type: text/plain\r\n\r\nPlease replace the damaged shipment.`
 
 export async function mailboxProviderJourney(){
- const sent=[],notices=[],receipts=[],authorization=[],failures={gmail:false,microsoft:false},slowDown=[429,403,429,429],accounts=new Map(),polls=[]
+ const sent=[],notices=[],receipts=[],stops=[],authorization=[],failures={gmail:false,microsoft:false},slowDown=[429,403,429,429],accounts=new Map(),polls=[]
  let noticeFailure=false,later=false,closed=false
  const addresses={gmail:'gmail.support@example.test',microsoft:'m365.support@example.test'}
  const app=await startApp({captureQueue:true,bindings:{APP_ORIGIN:'https://app.example',INBOUND_EMAIL_TOKEN:'gateway-fixture',EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'installation-fixture',EMAIL_FROM:'support@example.test',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),GOOGLE_MAIL_CLIENT_ID:'google-client-fixture',GOOGLE_MAIL_CLIENT_SECRET:'google-secret-fixture',MICROSOFT_MAIL_CLIENT_ID:'microsoft-client-fixture',MICROSOFT_MAIL_CLIENT_SECRET:'microsoft-secret-fixture'},outbound:async request=>{
   const url=new URL(request.url),provider=url.hostname.includes('google')?'gmail':'microsoft',base='https://gmail.googleapis.com/gmail/v1/users/me'
-  if(url.hostname==='api.resend.com'){const body=await request.json();if(/^Not (delivered|added):/.test(body.subject)){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/^Request \S+ received$/.test(body.subject))receipts.push(body);return Response.json({id:crypto.randomUUID()})}
+  if(url.hostname==='api.resend.com'){const body=await request.json();if(/^Not (delivered|added):/.test(body.subject)){notices.push(body);if(noticeFailure)return new Response(null,{status:503})}if(/^Request \S+ received$/.test(body.subject))receipts.push(body);if(/has stopped bringing mail/.test(body.subject))stops.push(body);return Response.json({id:crypto.randomUUID()})}
   if(url.pathname.endsWith('/token')){const body=new URLSearchParams(await request.text());authorization.push(body);assert.ok(body.get('code_verifier')||body.get('grant_type')==='refresh_token');const account=accounts.get(body.get('code'));return Response.json({access_token:account?.code||provider+'-access-fixture',refresh_token:provider+'-refresh-fixture',expires_in:3600,token_type:'Bearer',scope:provider==='gmail'?'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.settings.basic':'Mail.Read Mail.Send User.Read'})}
   const account=accounts.get(request.headers.get('authorization')?.replace(/^Bearer /,''))
   if(account){
@@ -101,6 +101,8 @@ export async function mailboxProviderJourney(){
    assert.equal(repeated.conversation.id,ticket.conversation.id);assert.equal(sent.filter(wire=>wire.provider===provider).length,1)
    failures[provider]=true;assert.equal((await app.call(`${base}/${row.id}/poll`,{token,body:{}})).status,502)
    assert.equal((await app.ok(base,{token})).data.find(m=>m.id===row.id).status,'reconnect_required')
+   stops.length=0;await app.scheduled();await app.scheduled()
+   assert.deepEqual(stops.map(body=>[[body.to].flat(),body.subject]),[[['owner-mailboxes@example.test'],addresses[provider]+' has stopped bringing mail into HappyToHelp']],'the owner hears once that mail has stopped')
    failures[provider]=false
    const receivingAlias=`${provider}+returns@example.test`
    await app.ok(`${base}/${row.id}/aliases`,{token,body:{address:receivingAlias}})

@@ -146,9 +146,9 @@ export function happyTools(env:Env):ToolDefinition[]{
    reportCutoffs.set(a,cutoff)
    return redacted({report:await readConversationReport(env,actor.projectId,askedRange(a,timezone),actor.id,cutoff)})
   },'Dates are calendar days in the workspace timezone. end is the first day left out: start 2026-03-08 with end 2026-03-09 is one day. Omit end for the one day in start. '),
-  read('people.read','Read customer identities',['IDENTITY-001','ACCESS-001'],schema({cursor:pageCursor,email:{type:'string',minLength:3,maxLength:320,description:'Only the person with exactly this email address, ignoring case. An empty answer means nobody here has it.'}},[]),async(a,ctx)=>{
+  read('people.read','Read customer identities',['IDENTITY-001','ACCESS-001'],schema({cursor:pageCursor,email:{type:'string',minLength:3,maxLength:320,description:'Only who has exactly this email address, ignoring case, as their own or as the address replies go to. An empty answer means nobody here has it.'}},[]),async(a,ctx)=>{
    const after=await afterId('people',a.cursor),actor=await projectRead(ctx)
-   const rows=await env.DB.prepare(`SELECT id,name,email,${doNotWriteMarkSql('contacts')} do_not_write FROM contacts WHERE project_id=? AND id>? AND ${contactWritable}${a.email===undefined?'':' AND lower(email)=lower(trim(?))'} ORDER BY id LIMIT ?`)
+   const rows=await env.DB.prepare(`SELECT id,name,email,${doNotWriteMarkSql('contacts')} do_not_write FROM contacts WHERE project_id=? AND id>? AND ${contactWritable}${a.email===undefined?'':" AND lower(trim(?)) IN (lower(email),lower(json_extract(metadata_json,'$.provided_email')))"} ORDER BY id LIMIT ?`)
     .bind(actor.projectId,after,...(a.email===undefined?[]:[a.email]),pageSize+1).all<{id:string;do_not_write:string|null}>()
    const {page,next_cursor}=await idPage('people',rows.results)
    return {people:page.map(person=>({...person,do_not_write:doNotWriteView(JSON.parse(person.do_not_write??'null'))})),next_cursor}

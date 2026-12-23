@@ -14,6 +14,12 @@ const person=(id,name)=>({user:{id,name,email:`customer-${id}@example.test`,role
 const ticket=(id,status,comments,requester=10)=>({ticket:{id,requester_id:requester,submitter_id:requester,subject:`Synthetic order ${id}`,status,created_at:at,updated_at:`2026-12-0${comments.length}T09:00:00Z`,via:{channel:'email'},
  comments:comments.map(([author_id,body,open=true],index)=>({id:id*100+index,author_id,body,public:open,created_at:`2026-12-0${index+1}T09:00:00Z`}))}})
 
+// Intercom's documented shapes (Data API 2.16): the opening message is the source, everything after it a part.
+const talker=(id,email,name=null)=>({type:'contact',id,name,email,created_at:1796115600,updated_at:1796115600})
+const talk=(id,who,parts,opening={})=>({type:'conversation',id:String(id),created_at:1796115600,updated_at:1796115600+parts.length*60,title:null,state:'open',channel:{initial:'messenger'},
+ source:{id:`source-${id}`,type:'messenger',subject:'',body:`<p>Synthetic question ${id}</p>`,author:{type:'user',id:who},attachments:[],...opening},contacts:{type:'contact.list',contacts:[{type:'contact',id:who}]},
+ conversation_parts:{type:'conversation_part.list',total_count:parts.length,conversation_parts:parts.map(([part_type,type,body],index)=>({type:'conversation_part',id:`${id}-${index}`,part_type,body,author:{type,id:type==='user'?who:'staff-1'},attachments:[],created_at:1796115660+index*60,updated_at:1796115660+index*60}))}})
+
 /** A company's own agent moves an account that needs more than one file. Every file
  * after the first adds to the earlier ones, what arrived is compared with what was
  * there, the customers still waiting can be found, and mail that reached the old
@@ -37,13 +43,13 @@ export async function agentFilesJourney(){
    return refused?{refused}:data.result.structuredContent
   }
   const sha=bytes=>createHash('sha256').update(bytes).digest('hex'),CHUNK=65536
-  const upload=async bytes=>{
+  const upload=async(bytes,vendor='zendesk')=>{
    const totalChunks=Math.ceil(bytes.length/CHUNK);let uploadId
-   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor:'zendesk',...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')}))}
+   for(let index=0;index<totalChunks;index++){const part=bytes.subarray(index*CHUNK,(index+1)*CHUNK);({uploadId}=await call('import.upload',{vendor,...(uploadId?{uploadId}:{}),name:'batch.ndjson',bundleSha256:sha(bytes),totalBytes:bytes.length,totalChunks,index,chunkSha256:sha(part),base64:part.toString('base64')}))}
    return uploadId
   }
-  const review=async bytes=>call('import.plan',{vendor:'zendesk',uploadId:await upload(bytes)})
-  const apply=async plan=>{let result;do result=await call('import.apply',{vendor:'zendesk',planId:plan.planId,reviewedFingerprint:plan.fingerprint});while(!result.refused&&result.job.state!=='completed');return result}
+  const review=async(bytes,vendor='zendesk')=>call('import.plan',{vendor,uploadId:await upload(bytes,vendor)})
+  const apply=async(plan,vendor='zendesk')=>{let result;do result=await call('import.apply',{vendor,planId:plan.planId,reviewedFingerprint:plan.fingerprint});while(!result.refused&&result.job.state!=='completed');return result}
   const move=async folder=>{const plans=[];for(const {file} of JSON.parse(await readFile(join(folder,'report.json'),'utf8')).batches){const plan=await review(await readFile(join(folder,file)));assert.deepEqual([plan.refused,plan.rejected],[undefined,[]],file);assert.equal((await apply(plan)).job?.state,'completed',file);plans.push(plan)}return plans}
 
   // Two batches: the second repeats the customer the first one brought in.
@@ -88,6 +94,14 @@ export async function agentFilesJourney(){
   assert.deepEqual(Object.keys(now).sort(),['3','4'],'solved there after a last thank you, so finished here too');const [done]=(await call('conversations.list',{source_ticket_id:'1'})).conversations;assert.deepEqual([done.status,done.other_desk.status,done.requester.name,done.excerpt],['solved','solved','Renamed Here','It came, thank you.'])
   for(const plan of later.toReversed())assert.equal((await call('import.undo',{vendor:'zendesk',planId:plan.planId})).job?.state,'undone')
   const undone=await waiting();assert.deepEqual(Object.keys(undone).sort(),['1','3']);assert.equal(undone[1].excerpt,'Any news?');assert.equal(undone[1].requester.name,'Renamed Here')
+
+  // A company that lived in Intercom: its agent sends the API's own answers through the same door.
+  const intercom=[talker('ada','ada@example.test'),talk(1,'ada',[])]
+  const chats=await review(Buffer.from(lines(intercom)),'intercom');assert.deepEqual([chats.refused,chats.rejected],[undefined,[]])
+  assert.equal((await apply(chats,'intercom')).job?.state,'completed')
+  const {arrived}=await call('import.status',{vendor:'intercom',planId:chats.planId});assert.equal(arrived.same,arrived.records)
+  const talks=async()=>Object.fromEntries((await call('conversations.list',{moved_in:true})).conversations.filter(row=>row.moved_in.source==='intercom').map(row=>[row.moved_in.source_ticket_id,row]))
+  const chatted=await talks();assert.deepEqual(Object.keys(chatted),['1'])
   assert.equal(app.requests.length,0,'a move sends nothing')
  }finally{await app.close();await rm(dir,{recursive:true,force:true})}
 }

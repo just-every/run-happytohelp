@@ -3668,7 +3668,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           },
           "planId": {
@@ -3710,7 +3711,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           },
           "id": {
@@ -3903,7 +3905,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           },
           "uploadId": {
@@ -3939,7 +3942,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           }
         },
@@ -3969,7 +3973,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           },
           "planId": {
@@ -4005,7 +4010,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           },
           "planId": {
@@ -4040,7 +4046,8 @@
           "vendor": {
             "enum": [
               "zendesk",
-              "helpscout"
+              "helpscout",
+              "intercom"
             ]
           },
           "name": {

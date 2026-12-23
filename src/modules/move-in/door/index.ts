@@ -26,7 +26,8 @@ export async function handleImportDoor(request:Request,env:Env):Promise<Response
  const targets=nativeTargetsFor(binding.owner_id)
  const handler=createImportDoorHandler({database,targets,claim,installationId:claim.installationId,ownerPrincipalId:binding.owner_id,destination:binding.project_id,format:'raw',reversalPolicy:'strict',limits:{maxBytes:LIMITS.inputBytes,maxRecords:LIMITS.records,maxRecordBytes:RECORD_LIMITS.recordBytes},
   async source(namespace){
-   if(!doorVendor(namespace))return null
+   // A Business grant is issued for Zendesk or Help Scout. Intercom comes in through the company's own agent.
+   if(!doorVendor(namespace)||namespace==='intercom')return null
    const reader=importDoorSource({...env,DB:database as D1Database},binding.project_id,binding.owner_id,namespace,hash=>{sourceHash=hash;prepared=true;extra.push(freshIndex)})
    selected.vendor=namespace
    selected.reader=reader

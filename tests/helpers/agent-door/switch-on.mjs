@@ -158,13 +158,15 @@ export async function switchOnJourney(){
 
   // What HappyToHelp itself would have done with imported mail stands beside each message, for the owner and for the agent alike.
   const start=Date.now()-5*day,minute=60000,old=async(id,subject,events)=>{
-   await app.sql("INSERT INTO conversations(id,project_id,contact_id,requester_id,channel,status_id,status_category,subject,revision,last_message_id,created_at,updated_at,resolved_at) VALUES(?,?,'old-robin','old-robin','email','solved','solved',?,?,?,?,?,?)",id,owner.projectId,subject,events.length,`${id}-${events.length}`,start,start+9*60*minute,start+9*60*minute)
+   await app.sql("INSERT INTO conversations(id,project_id,contact_id,requester_id,channel,status_id,status_category,subject,revision,last_message_id,created_at,updated_at,resolved_at) VALUES(?,?,?,?,'email','solved','solved',?,?,?,?,?,?)",id,owner.projectId,events[0][1],events[0][1],subject,events.length,`${id}-${events.length}`,start,start+9*60*minute,start+9*60*minute)
    for(const [index,[after,who,content]] of events.entries())await app.sql('INSERT INTO messages(id,project_id,conversation_id,local_id,actor_id,actor_role,content,revision,created_at) VALUES(?,?,?,?,?,?,?,?,?)',`${id}-${index+1}`,owner.projectId,id,`import:${id}-${index}`,who??'import:zendesk:9',who?'contact':'operator',content,index+1,start+after*minute)
    await app.sql("INSERT INTO move_in_conversations(conversation_id,project_id,vendor,source_id,subject,source_state,source_channel) VALUES(?,?,'zendesk',?,?,'solved','email')",id,owner.projectId,id,subject)
   }
-  for(const [id,name] of [['old-robin','Robin'],['old-sasha','Sasha']])await app.sql('INSERT INTO contacts(id,project_id,name,email,external_id,created_at) VALUES(?,?,?,?,?,?)',id,owner.projectId,name,`${name.toLowerCase()}@customer.example`,`import:zendesk:${id}`,start)
+  for(const [id,name] of [['old-robin','Robin'],['old-sasha','Sasha'],['old-noor','Noor']])await app.sql('INSERT INTO contacts(id,project_id,name,email,external_id,created_at) VALUES(?,?,?,?,?,?)',id,owner.projectId,name,`${name.toLowerCase()}@customer.example`,`import:zendesk:${id}`,start)
   await old('old-colour','Frame colour',[[0,'old-robin','Which colours do the frames come in?'],[60,null,'Blue and green.']])
   await old('old-parcel','Stop my parcel',[[20,'old-robin','Please stop the parcel, the address is wrong.'],[300,null,'It is stopped.'],[400,'old-sasha','Send it to me instead.'],[460,null,'Done.']])
+  await old('old-size','The wrong size',[[0,'old-noor','My frame is too small.'],[10,null,'Which size do you need?'],[200,'old-noor','Medium, please.'],[210,null,'It is on its way.']])
+  await old('old-hours','Opening hours',[[20,'old-noor','Are you open on Sunday?'],[30,null,'No, from Monday.']])
   const untouched=await stored(),reached2=app.requests.length,itself=await native(base+'?view=not_looked'),mine=id=>itself.turns.find(row=>row.message_id===id).happytohelp
   assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>[mine(id).lands,mine(id).with?.message_id??null]),[['new',null],['joined','old-colour-1'],['held',null]])
   assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>mine(id).mail.map(mail=>mail.kind)),[['received','answer'],['solved','answer'],[]],'the answer about the colour says that the parcel is solved')
@@ -172,11 +174,12 @@ export async function switchOnJourney(){
   assert.deepEqual(mine('old-parcel-3').told.map(told=>told.why),['held'])
   assert.deepEqual((await call(page,{message_id:'old-parcel-3'})).turn.messages.map(message=>message.another_person),[undefined,undefined,true],'whoever answers sees that somebody else wrote')
   assert.equal(itself.turns.find(row=>row.conversation_id===quiet.id).happytohelp,null,'a message that came in here has its own ticket to show')
-  assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[3,1,1,1])
+  assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[6,2,1,2])
+  assert.deepEqual(['old-size-1','old-size-3','old-hours-1'].map(id=>mine(id).notes.some(note=>note.includes('before your team was done with this one'))),[true,false,false],'a question back to the customer does not finish a matter')
   assert.ok((await call(page,{view:'not_looked'})).turns.every(turn=>!('happytohelp' in turn)),'the queue does not give it away')
   await record(propose,{id:'old-parcel',message_id:'old-parcel-1',would:'hold',needs:need})
   assert.deepEqual((await call(page,{})).turns.find(row=>row.message_id==='old-parcel-1').happytohelp,mine('old-parcel-1'))
-  assert.equal((await call(dryRun,{days:14},await f.bearer([read]))).measures.find(item=>item.label.startsWith('Solved with that other')).new,'1')
+  assert.equal((await call(dryRun,{days:14},await f.bearer([read]))).measures.find(item=>item.label.startsWith('Solved with that other')).new,'2')
   // The two services as a whole: also a message that waits for the owner is judged, and the old service's wins come first.
   const serve=(id,message_id,better,more={})=>record(compare,{id,message_id,better,why:'The parcel leaves while the ticket reads solved.',...more})
   assert.equal((await record(compare,{id:'old-parcel',message_id:'old-parcel-1',why:'Neither.'})).refused,'invalid_arguments')

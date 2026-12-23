@@ -54,7 +54,7 @@ export function dryRunTool(env:Env):ToolDefinition{
     {label:'Set aside or refused by HappyToHelp, in no ticket',old:null,new:String(itself.held+itself.refused),better:null},
     {label:'Taken by HappyToHelp as a second copy',old:null,new:String(itself.copies),better:null},
     {label:'Put into another open ticket of the same customer',old:null,new:String(itself.together),better:null},
-    {label:'Solved with that other matter while still waiting',old:null,new:String(itself.solved_early),better:null},
+    {label:'Solved with that other matter before it was done',old:null,new:String(itself.solved_early),better:null},
     {label:'The team is warned that the customer waits too long',old:null,new:String(itself.late),better:null},
     {label:'Mails HappyToHelp sends customers by itself',old:null,new:String(itself.mails),better:null}]:[],
   ]:[]

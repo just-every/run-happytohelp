@@ -20,6 +20,7 @@ export const noteWords={
  merged:'Your team put the two tickets together by hand. Here there is nothing to put together.',
  perhaps_solved:'If your team had already solved that ticket, it gets a ticket of its own. The import does not say.',
  solved_early:'The answer to the other message solves the shared ticket while this one still waits. No late warning comes after that, and the customer can be told that it is solved.',
+ solved_unfinished:'The answer to the other message solves the shared ticket before your team was done with this one. The customer can be told too early that it is solved.',
  looks_like_machine:'HappyToHelp takes the subject or the address for a program’s, so the customer gets no automatic mail. The team is told as usual.',
  no_more_mail:'The customer asks for no more mail. HappyToHelp reads that by itself and sends nothing automatic.',
  marked:'This person is marked as somebody who wants no mail, so nothing automatic goes out.',

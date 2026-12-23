@@ -27,7 +27,7 @@ export default function SwitchOnSummary({endpoint, totals, needs, handling, days
 function Itself({totals, limits}) {
     if (!totals.messages) return null;
     const rows = [['Set aside or refused, in no ticket', totals.held + totals.refused], ['Taken as a second copy', totals.copies], ['Put together with another open matter of the same customer', totals.together],
-        ['Solved with that other matter while still waiting', totals.solved_early], ['Messages your team is warned about, because the customer waits too long', totals.late], ['Mails customers get from HappyToHelp by itself', totals.mails]];
+        ['Solved with that other matter before it was done', totals.solved_early], ['Messages your team is warned about, because the customer waits too long', totals.late], ['Mails customers get from HappyToHelp by itself', totals.mails]];
     return <section className="switch-on-panel switch-on-on"><h2>What HappyToHelp itself would have done with {plural(totals.messages, 'imported message')}</h2>
         <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
         <h3>What nobody can tell from an import</h3>

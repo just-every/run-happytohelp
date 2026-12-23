@@ -5,12 +5,14 @@ import type {Env} from '../../../platform/env'
 import {getMailbox,mailboxForDelivery} from './store'
 import {MailboxProviderError,MailboxResponseTooLarge} from './http'
 import {gmailPage,graphPage,imapPage,BackfillRequired,type Cursor} from './sync-providers'
+import {signInRefused} from './socket'
 import type {MailboxReceiver,MailboxSyncOptions} from './types'
 import {auditStatement} from '../../audit/record'
 import {LOOK_AGAIN_MS,followMailbox} from './follow/sync'
 import {followedSql} from './mode'
 
 const FAILURE_BACKOFF_MS=5*60000
+const SIGN_IN_REFUSED='sign_in_refused'
 const permanentMessageError=(error:unknown):error is HTTPException=>error instanceof HTTPException&&[400,409,413,422].includes(error.status)
 
 /** One durable cursor page per invocation. Message failures get bounded retries,
@@ -99,9 +101,11 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
   // attempt or provider claim is charged for work that did not fit this tick.
   if(error instanceof CronDeferred)return {received,failed,deferred:true,more:true}
   const expired=error instanceof BackfillRequired||error instanceof MailboxProviderError&&error.status===410
-  const auth=error instanceof MailboxProviderError&&[401,403].includes(error.status)
+  // A mail server can refuse a good password for a moment. The second refusal in a row is believed.
+  const refused=signInRefused(error)
+  const auth=error instanceof MailboxProviderError&&[401,403].includes(error.status)||refused&&row.error_code===SIGN_IN_REFUSED
   await env.DB.batch([env.DB.prepare(`UPDATE mailbox_connections SET error_code=?,status=CASE WHEN status IN ('disconnected','reconnect_required') THEN status ELSE ? END,updated_at=? WHERE id=? AND sync_lock=?`)
-  .bind(expired?'cursor_expired':auth?'provider_authorization_rejected':'sync_failed',expired?'needs_backfill':auth?'reconnect_required':'connected',Date.now(),mailboxId,lease),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfill_failed':'mailbox.poll_failed',outcome:'failed',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{reason:expired?'cursor_expired':auth?'authorization_rejected':'sync_failed'}})])
+  .bind(expired?'cursor_expired':auth?'provider_authorization_rejected':refused?SIGN_IN_REFUSED:'sync_failed',expired?'needs_backfill':auth?'reconnect_required':'connected',Date.now(),mailboxId,lease),auditStatement(env.DB,{projectId,category:'integration',action:options.backfill?'mailbox.backfill_failed':'mailbox.poll_failed',outcome:'failed',actor:auditActor,source:auditSource,target:{type:'mailbox',id:mailboxId},detail:{reason:expired?'cursor_expired':auth?'authorization_rejected':'sync_failed'}})])
   if(error instanceof HTTPException)throw error
   throw new HTTPException(502,{message:expired?'Mailbox cursor expired; start backfill':auth?'Mailbox authorization rejected; reconnect':'Mailbox synchronization failed; cursor retained'})
  }finally{await env.DB.prepare('UPDATE mailbox_connections SET sync_lock=NULL,sync_lock_until=NULL WHERE id=? AND sync_lock=?').bind(mailboxId,lease).run()}

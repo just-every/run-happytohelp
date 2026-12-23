@@ -60,6 +60,8 @@ export const quote=(value:string)=>{if(/[\r\n\0]/.test(value)||value.length>2048
 export class ImapRejection extends Error {
  constructor(readonly answer:string){super('IMAP command rejected')}
 }
+/** The server says the user name or password is wrong, rather than that it has no room or time just now. */
+export const signInRefused=(error:unknown)=>error instanceof ImapRejection&&/AUTHENTICATIONFAILED|invalid credentials|login failed/i.test(error.answer)
 export class ImapSession {
  private counter=0
  wire:MailSocket

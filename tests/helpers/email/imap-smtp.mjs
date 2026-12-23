@@ -17,6 +17,7 @@ export function fakeTlsConnect(address,options){
 }
 export async function imapSmtpJourney(){
  const sessions=new Map(),commands=[],sent=[],messages=[]
+ let changed=false
  const raw=(id,automatic=false)=>`From: synthetic-happytohelp-1 <synthetic-happytohelp-1@customer.example>\r\nTo: synthetic-happytohelp-2@support.example\r\nMessage-ID: <${id}@customer.example>\r\nSubject: Damaged café parcel\r\nAuthentication-Results: mx.customer.example; dkim=pass header.d=customer.example; dmarc=pass header.from=customer.example\r\n${automatic?'Auto-Submitted: auto-replied\r\n':''}Content-Type: text/plain; charset=utf-8\r\n\r\nPlease replace the café parcel.\r\n`
  const app=await startApp({captureQueue:true,socketModule:`export const connect=${fakeTlsConnect.toString()}`,bindings:{APP_ORIGIN:'https://app.example',INTEGRATION_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64'),MAILBOX_SOCKET_HOSTS:'imap.synthetic.example,smtp.synthetic.example',MAILBOX_IMAP_AUTHSERV:'mx.customer.example',EMAIL_FROM:'synthetic-happytohelp-2@support.example'},outbound:async request=>{
   assert.equal(new URL(request.url).hostname,'synthetic-mail-edge.example','mail never leaves the TLS edge')
@@ -33,6 +34,7 @@ export async function imapSmtpJourney(){
    assert.equal(text,'DATA\r\n');session.data=true;return new Response('354 end with dot\r\n')
   }
   const [,tag,command]=text.match(/^(A\d+) (.*)\r\n$/)||[];assert.ok(tag)
+  if(command.startsWith('LOGIN ')&&changed)return new Response(`${tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n`)
   if(command.startsWith('LOGIN ')){assert.equal(command,'LOGIN "synthetic-happytohelp-1" "synthetic-happytohelp-2"');return new Response(`${tag} OK authenticated\r\n`)}
   if(command==='EXAMINE INBOX')return new Response(`* OK [UIDVALIDITY 73] stable\r\n* OK [UIDNEXT ${messages.length+1}] next\r\n${tag} OK examined\r\n`)
   const search=command.match(/^UID SEARCH UID (\d+):(\d+)$/)
@@ -69,5 +71,9 @@ export async function imapSmtpJourney(){
   assert.deepEqual(await app.takeJobs(),[],'automatic-mail redelivery remains inert')
   assert.equal(sent.length,1,'automatic incoming mail cannot start an SMTP auto-reply loop')
   assert.equal((await app.first('SELECT count(*) n FROM inbound_emails WHERE id=?','<synthetic-happytohelp-3@customer.example>')).n,1)
+  // The password was changed at the provider. One refusal may be a hiccup of the server; the next one asks for a person.
+  const status=async()=>(await app.ok(base,{token})).data.find(row=>row.id===box.id).status,refused=async()=>assert.equal((await app.call(`${base}/${box.id}/poll`,{token,body:{}})).status,502)
+  changed=true;await refused();assert.equal(await status(),'connected');changed=false;await poll()
+  changed=true;await refused();assert.equal(await status(),'connected');await refused();assert.equal(await status(),'reconnect_required')
  }finally{await app.close()}
 }

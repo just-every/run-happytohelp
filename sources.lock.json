@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "cd668b4f56707f550ca8bee69e28aee5070a1408d79dc39c659c4566994487a9",
+      "sha256": "2a8d5b4f89234fc0e5fbcf524e0257746012270b41f6dbfd18b719e9a60ca898",
       "executable": false
     },
     "AGENTS.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "7a49ee2295cf095b2cf726116977ec95cd75cbcbc8c61852543276885ca29ff2",
+      "sha256": "f9efe3f56ab15d9937f0bc20e807ce1197eb8d867d75dd977d26e2c3cac6c1a7",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5121,7 +5121,7 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
-      "sha256": "a68905c23270931aaf1561c6a57276f10f81e165dc136928210616576f36840a",
+      "sha256": "ecc3f06d32aecf8618026019e6095cd419e26bd01e81fd9a8febd7b13bd79faf",
       "executable": false
     },
     "src/edition/agent-door/teammates.ts": {
@@ -11433,7 +11433,7 @@
       "executable": false
     },
     "src/modules/switch-on/read.ts": {
-      "sha256": "85d3381117a82be0a250f758a189325c6f89ddf3bd8cdf968938632fb084adb0",
+      "sha256": "0dd4b64e04fbe53db4f7bcb9a2533fe195670701b6a3e16f4247b603b50021ba",
       "executable": false
     },
     "src/modules/switch-on/routes.ts": {
@@ -18365,7 +18365,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "79da69b0e0f43fd9f6bbb1397a50388449cfc4f27dbf81f2c7a1b4c33a8fe0ae",
+      "sha256": "a5e8e4f87b8dfe24b0a861cf86dcedd6a7b9d53685eb65e56095c901690e2bc0",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

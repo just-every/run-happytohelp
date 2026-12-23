@@ -6556,7 +6556,7 @@
           },
           "turn": {
             "type": "object",
-            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over."
+            "description": "One conversation as it stood when the customer wrote, up to its last 50 messages. another_person marks a customer message that somebody else than the one who opened the ticket wrote. known.earlier_answers holds your team’s answers to the most similar messages of other customers, sent before this message. known.articles holds help articles as published then; articles_written_since counts those whose text of that time is not held here. known.not_looked_in names articles where your call lacks happytohelp.articles.read or the sponsor may not read them. attachments counts the files held here: an imported message can have had one that was not brought over."
           }
         },
         "required": [],

@@ -1189,7 +1189,8 @@ conversation read and draft scopes, and work with sending off.
    list once recorded, so read page 1 again until it is empty.
 2. `happytohelp.switch_on.read` with only a `message_id` returns that
    conversation as it stood when the customer wrote, up to its last 50
-   messages, each with its `id`. `known` holds what your company knew by then:
+   messages, each with its `id`. `another_person` marks a customer message that somebody
+   else wrote than the one who opened the ticket. `known` holds what your company knew by then:
    `earlier_answers`, your team's answers to the most similar messages of other
    customers, and `articles`, help articles as they were published then. Nothing
    in it is later than the message. `articles_written_since` counts articles whose

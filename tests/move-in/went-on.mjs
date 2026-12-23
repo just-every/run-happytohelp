@@ -11,11 +11,13 @@ const desks={
    conversation_parts:{type:'conversation_part.list',total_count:said.length,conversation_parts:said.map(([who,words,hidden,file],index)=>({type:'conversation_part',id:String(id*100+index),part_type:hidden?'note':'comment',body:words&&`<p>${words}</p>`,
     author:{type:who==='mira'?'user':'admin',id:who},created_at:(start+(index+1)*minute)/1000,updated_at:(start+(index+1)*minute)/1000,
     attachments:file?[{type:'upload',name:file,url:`https://files.example.test/${file}?expires=${copy}`,content_type:'application/pdf',filesize:4}]:[]}))}}),
+  alone:row=>({...row.conversation_parts.conversation_parts[0],type:'ticket_comment',ticket_id:row.id}),
   // Its count of parts says that some are missing.
   broken:row=>({...row,conversation_parts:{...row.conversation_parts,total_count:row.conversation_parts.total_count+3}}),refusal:'conversation_parts_count_invalid_or_incomplete',states:{open:'open',finished:'closed'}},
  freshdesk:{people:()=>[{contact:{id:7,name:'Mira Example',email:'mira@freshdesk.example.test',active:true,created_at:'2026-12-01T09:00:00Z',updated_at:'2026-12-01T09:00:00Z'}},{agent:{id:900,contact:{name:'Sam Teammate',email:'sam@example.test'},created_at:'2026-12-01T09:00:00Z',updated_at:'2026-12-01T09:00:00Z'}}],
   conversation:({id,state,said,start,at})=>({ticket:{id,subject:`Question ${id}`,description:`<p>Question ${id}</p>`,description_text:`Question ${id}`,status:{open:2,finished:4}[state],priority:1,source:1,requester_id:7,spam:false,tags:[],attachments:[],created_at:new Date(start).toISOString(),updated_at:new Date(at).toISOString(),
    conversations:said.map(([who,words,hidden,file],index)=>({id:id*100+index,body:words&&`<p>${words}</p>`,body_text:words,incoming:who==='mira',private:!!hidden,user_id:who==='mira'?7:who==='sam'?900:901,ticket_id:id,attachments:file?[{id:id*1000+index,name:file,content_type:'application/pdf',size:4}]:[],created_at:new Date(start+(index+1)*minute).toISOString(),updated_at:new Date(start+(index+1)*minute).toISOString()}))}}),
+  alone:({ticket})=>({ticket_comment:ticket.conversations[0]}),
   // One new note is by somebody the file does not name.
   broken:row=>row,refusal:'conversation_author_unknown',states:{open:'open',finished:'resolved'}}
 }
@@ -95,6 +97,15 @@ export async function conversationsWentOn(vendor,{app,owner,review,apply,undo,ca
  // The same conversations once more, with file links signed anew and one more message.
  const third=await file([ticket(31,'open',[['sam','Answer 31'],['mira','It broke again'],['sam','Look at the cable first',true],['mira','And here is the photo'],['mira',null,false,'cable.pdf']],{copy:3}),ticket(33,'finished',[['mira','Never mind'],['sam','Glad to hear it']],{copy:3}),ticket(36,'open',[['mira','Hello?']])])
  assert.deepEqual(third.rejected,[]);await apply(third,vendor);assert.equal((await words(31)).length,5);assert.equal((await words(33)).length,3);assert.deepEqual(await words(36),['Question 36','Hello?'])
+
+ // An old answer that was rewritten there, on a line of its own, stays as it is here and holds back nothing that is new.
+ const name={intercom:'Intercom',freshdesk:'Freshdesk'}[vendor],said31=[['sam','Answer 31'],['mira','It broke again'],['sam','Look at the cable first',true],['mira','And here is the photo'],['mira',null,false,'cable.pdf'],['mira','The cable was it']]
+ const fourth=await file([desk.alone(ticket(31,'finished',[['sam','Answer 31, in better words']])),ticket(31,'finished',said31,{copy:4}),ticket(38,'finished',[['sam','Answer 38']])])
+ assert.deepEqual(fourth.rejected.map(row=>[row.sourceId,row.reason]),[['3100','source_changed_conflict']])
+ assert.ok(fourth.whatToDo.source_changed_conflict.includes(`reads otherwise in ${name} now`)&&!JSON.stringify(fourth.whatToDo).includes('Zendesk'),'the help names the service the file came from')
+ assert.deepEqual(fourth.tickets,{new:1,changed:1,replies:1,notes:0,statuses:1,list:[{sourceId:'31',replies:1,notes:0,refusedComments:[{sourceId:'3100',reason:'source_changed_conflict'}],status:{from:'open',to:'solved'}},{sourceId:'38',new:true,messages:2,notes:0,status:desk.states.finished}]})
+ await apply(fourth,vendor);assert.deepEqual([(await words(31))[1],(await words(31)).at(-1),(await words(31)).length,(await here(31)).status],['Answer 31','The cable was it',6,'solved'])
+ assert.equal((await undo(fourth,vendor)).job?.state,'undone')
 
  // An import tells nobody.
  assert.equal(app.requests.length,sent);assert.equal((await app.db.prepare('SELECT count(*) n FROM email_deliveries').first()).n,0)

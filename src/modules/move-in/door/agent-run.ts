@@ -194,7 +194,7 @@ export async function reviewedResult(request:DoorRequest,action:string,result:an
  const {unmapped,counts,diagnostics}=doorReviewDispositions(snapshot.plan),refused=refusedEarlier(snapshot)
  // The kit answers a file it knows with the review it had then.
  const applied=action==='plan'&&row.job_id&&await request.options.database.prepare("SELECT 1 FROM ik_jobs WHERE id=? AND state='completed'").bind(row.job_id).first()
- return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refused,...recordHelp([...result.rejected,...refused.refusedEarlier??[]].map(({reason})=>reason)),...ownConversations(snapshot.plan),...(applied?{alreadyApplied:result.rejected.length?REFUSED_THEN:ALREADY_APPLIED}:ticketReview(snapshot))}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
+ return fittedReview({...result,...(action==='status'&&result.job?.state==='completed'?await arrived(request,snapshot):{}),...(action==='plan'?{counts,diagnostics,...refused,...recordHelp(request.access.namespace as DoorVendor,[...result.rejected,...refused.refusedEarlier??[]].map(({reason})=>reason)),...ownConversations(snapshot.plan),...(applied?{alreadyApplied:result.rejected.length?REFUSED_THEN:ALREADY_APPLIED}:ticketReview(snapshot))}:{}),...('job' in result&&result.job?{job:{...result.job,counts}}:{}),
   unmapped:unmapped.map(entry=>({kind:entry.source.kind,sourceId:entry.source.sourceId,reasons:entry.unmapped.map(item=>item.reason)}))})
 }
 
@@ -265,7 +265,7 @@ export async function executeImport({request,extra,reader,actor}:Awaited<ReturnT
   }
   // One more arrived while this ran: nothing of the refused step was written.
   if(action==='apply'&&!(error instanceof DoorError)&&await contactsArrived(database,destination))error=contactsChanging()
-  if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,{...error.details,...(error.code==='source_raw_reader_failed'?reader.problem:error.code==='plan_staging_interrupted_cancel_and_replan'?interrupted:callHelp(error.code))})
+  if(error instanceof DoorError)throw new ToolRefusal(error.code,error.code,{...error.details,...(error.code==='source_raw_reader_failed'?reader.problem:error.code==='plan_staging_interrupted_cancel_and_replan'?interrupted:callHelp(vendor as DoorVendor,error.code))})
   throw error
  }
 }

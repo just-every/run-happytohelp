@@ -22,7 +22,8 @@ export const LIMITS = { inputBytes: 2 * 1024 * 1024, expandedBytes: 2 * 1024 * 1
  * plan. Larger reviewed children amortize job creation; apply still publishes at
  * most 20 entries per transaction and retains the 750 native-statement bound. */
 export const RECORD_LIMITS = { recordBytes: 960 * 1024, shapeNodes: 32768, recordReviewBytes: 4 * 1024 * 1024, planBytes: 4 * 1024 * 1024, planBatch:100 } as const
-export type RunSource = 'upload' | 'zendesk-pull'
+/** An agent's file has no stored run: its reader names itself so the shared review knows whose rules apply. */
+export type RunSource = 'upload' | 'zendesk-pull' | 'agent-file'
 export interface Run { id:string; source?:RunSource; identity_audited:number; project_id:string; actor_id:string; session_hash:string; vendor:Vendor; filename:string; artifact_hash:string; object_key:string; bytes:number; state:string; cursor:number; file_index:number; files_json:string; diagnostics_json:string; parsed_total:number; kit_job_id:string|null; review_fingerprint:string|null; total:number; plan_json:string|null; report_json:string|null; error:string|null; created_at:number; updated_at:number }
 /** conversations and contacts: what this workspace already holds under its own id, by the Zendesk ticket or person that stands for it. */
 export interface MappingInput { projectId:string; actorId:string; vendor:Vendor; source:SourceBundle; tagIds:Map<string,string>; agentIds?:Map<string,string>; conflicts?:ReadonlySet<string>; unavailableGroupTickets?:ReadonlySet<string>; conversations?:ReadonlyMap<string,string>; contacts?:ReadonlyMap<string,string> }

@@ -19,6 +19,7 @@ import {contactKeysClear,fillContactKeys} from '../contact-keys'
 import type {NativeValue} from '../readers/normalise'
 import {recordKey,withdrawn,withdrawnPlans} from '../../import-kit/src/door/inventory'
 import {earlierFiles} from './earlier-files'
+import {ALREADY_HERE,KEPT_AS_IMPORTED} from '../preparation'
 import {explainPending} from './pending-import'
 import {planLaterFile} from './later-file'
 import {OWN_TICKET,PERSON_HERE} from '../own-tickets'
@@ -159,7 +160,9 @@ async function arrived(request:DoorRequest,snapshot:DoorSnapshot){
 const CARRIED=new Set(['ticket','ticket_comment','ticket_status','conversation','user','customer','organization','macro','view','trigger','automation','article'])
 const refusedEarlier=(snapshot:DoorSnapshot)=>{
  const unchanged=new Set(snapshot.differences.unchanged)
- const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&!record.explanation.split('; ').includes(PERSON_HERE)&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))
+ // One a pull or the Move in page brought in, and a person who first wrote here, is here, though no file holds it.
+ const here=(explanation:string)=>explanation.split('; ').some(reason=>[ALREADY_HERE,KEPT_AS_IMPORTED,PERSON_HERE].includes(reason))
+ const refused=snapshot.records.filter(record=>CARRIED.has(record.kind)&&!record.targets.length&&record.explanation&&!here(record.explanation)&&unchanged.has(recordKey(record))).map(({kind,sourceId,explanation})=>({kind,sourceId,reason:explanation}))
  return refused.length?{refusedEarlier:refused}:{}
 }
 

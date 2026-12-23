@@ -20,6 +20,7 @@ import {approvalPeople} from './installer-approval'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import {installationTrust} from './trust'
 import {followBusinessRule} from './ai-rule'
+import {startUnderCompanyRule} from './quiet-start'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
 import {isAgentPath,ownerSponsorPath} from './path'
@@ -128,5 +129,7 @@ async function agentResponse(request:Request,env:Env,path:string){
  const response=await handleAgentMcpUpload(request,env)??await handleDoor(env,origin,request)
  // The Business hears that its policy is in force once the assistant follows it too. A signed retry heals the second commit.
  if(path==='/api/rer/agent-policy'&&(response?.ok||response?.status===409))await followBusinessRule(env)
+ // A new installation starts quiet under a rule to ask first. A signed retry heals a delivery whose second write was lost.
+ if(path==='/api/rer/agent-policy'&&(response?.ok||response?.status===409)||path==='/agents/api/policy'&&request.method==='PUT'&&response?.ok)await startUnderCompanyRule(env)
  return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }

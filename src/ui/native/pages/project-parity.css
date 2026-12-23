@@ -55,3 +55,8 @@
 .proactive-help-settings ol li + li { margin-top: 8px; }
 .proactive-help-settings { scroll-margin-top: 24px; }
 .proactive-help-settings .form-switch { margin: 12px 0; }
+
+/* One switch per automatic message (AutomaticMessages.jsx): its explanation belongs to the switch above it. */
+.automatic-messages .form-switch { margin: 0 0 16px; }
+.automatic-messages .form-text { margin-top: -10px; }
+.project-parity-narrow > .h2h-card + .h2h-card { margin-top: 24px; }

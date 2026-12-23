@@ -284,6 +284,11 @@
       "binding": "WELCOME_MESSAGE",
       "environment": "WELCOME_MESSAGE",
       "optional": true
+    },
+    {
+      "binding": "AUTOMATIC_MESSAGES",
+      "environment": "AUTOMATIC_MESSAGES",
+      "optional": true
     }
   ],
   "vars": {

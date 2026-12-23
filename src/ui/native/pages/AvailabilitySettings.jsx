@@ -41,6 +41,7 @@ export default function AvailabilitySettings({ data, change, field, saved }) {
     return <>
         <Section title="When your team is away" description="Outside your hours, with “Accept new conversations” off, or when no teammate who can reply is online, the chat widget says your team is away, shows the reopening time or your Human response time, and asks for the visitor’s email so your reply reaches them. Their conversation still reaches your inbox, and the away message is posted once in it. An AI assistant that answers visitors keeps answering.">
             <AvailabilityNow data={data} saved={saved} />
+            {data.away_reply_enabled === false && <p className="settings-note">The away message is off, so none is posted. Turn it on in <Link to={`/projects/${data.id}/edit?tab=notifications`}>Notifications</Link>.</p>}
         </Section>
         <Section title="Schedule" description="A matching SLA calendar overrides these opening hours, including its holidays and closed dates. Manage calendars and policy order in Settings → Advanced → Workflows. These hours apply when no SLA calendar matches.">
             {field('is_availability_schedule_enabled', 'Use opening hours', 'checkbox')}

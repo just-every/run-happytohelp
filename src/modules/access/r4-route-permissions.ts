@@ -5,7 +5,7 @@ export function r4RouteRule(method:string,path:string):Rule|undefined{
  const base='/api/(?:management|dashboard)/projects/:projectId'
  if(!new RegExp(`^${base}/`).test(path))return
  const tail=path.replace(new RegExp(`^${base}`),'')
- if(tail==='/automatic-notices')return 'settings.manage'
+ if(tail==='/automatic-notices'||tail==='/automatic-messages')return 'settings.manage'
  if(tail==='/notification-triggers')return method==='GET'?'self':'settings.manage'
  if(/^\/notification-(?:preferences|inbox)(?:\/:id\/read)?$/.test(tail))return 'self'
  if(tail==='/teammate-slack/consent')return 'integrations.install'

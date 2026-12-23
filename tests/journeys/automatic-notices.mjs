@@ -1,6 +1,7 @@
 import test from 'node:test'
 import {automaticJourney,managedAutomaticJourney,effectNoticeJourney,noticeAuthorityJourney} from '../helpers/notify/automatic.mjs'
 import {aiRepliesJourney} from '../helpers/agent-door/ai-replies.mjs'
+import {quietStartJourney} from '../helpers/notify/quiet-start.mjs'
 
 test('sponsored notice controls preserve routing, ticket work and edits across restore',automaticJourney)
 test('managed notice controls preserve signed inbound, threaded replies and future choices',managedAutomaticJourney)
@@ -9,6 +10,7 @@ test('sponsorship requires a live manager, respects approval and ends with withd
  await noticeAuthorityJourney()
  await aiRepliesJourney()
 })
+test('a new installation under a rule to ask first writes to no customer by itself until its owner turns a message on, and otherwise starts as before',quietStartJourney)
 
 import {managerJourney} from '../helpers/notify/manager.mjs'
 import {workflowJourney} from '../helpers/notify/workflow.mjs'

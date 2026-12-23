@@ -87,7 +87,7 @@ export async function nativeOwner(context){
  const input=context.demo?{...context.vars,...context.input}:context.input;
  // Optional answers that were not given are left out, so the server derives them. Base fills an unanswered OWNER_NAME with its
  // declared default, which is empty here, so an empty answer means not given.
- const answers={name:input.WORKSPACE_NAME,ownerName:input.OWNER_NAME,email:input.OWNER_EMAIL,password:input.OWNER_PASSWORD,allowedOrigin:input.WIDGET_ORIGIN,primaryColor:input.PRIMARY_COLOR,welcomeMessage:input.WELCOME_MESSAGE,setupToken:context.vars.H2H_SETUP_TOKEN};
+ const answers={name:input.WORKSPACE_NAME,ownerName:input.OWNER_NAME,email:input.OWNER_EMAIL,password:input.OWNER_PASSWORD,allowedOrigin:input.WIDGET_ORIGIN,primaryColor:input.PRIMARY_COLOR,welcomeMessage:input.WELCOME_MESSAGE,automaticMessages:input.AUTOMATIC_MESSAGES,setupToken:context.vars.H2H_SETUP_TOKEN};
  const supplied=Object.fromEntries(Object.entries(answers).filter(([,value])=>typeof value==='string'&&value!==''));
  const result=await request('/api/identity/bootstrap',{...supplied,useSetupAnswers:true});
  if(result.status!==201)throw context.fail('setup');

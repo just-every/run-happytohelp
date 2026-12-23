@@ -87,7 +87,10 @@ a disabled setting or sends a backlog. Other owners or admins cannot overwrite
 an active hold with a second one. A native owner can explicitly release the
 displayed hold, including after a sponsoring manager loses access.
 
-Each event starts **on** without a saved default. A matching channel and brand
+Each event starts **on** without a saved default. A new installation whose
+company asks before messages to customers starts with both saved as off. One
+switch each under **Automatic messages to customers**, on the same page, turns
+an event on or off for every channel. A matching channel and brand
 wins, then channel alone, then brand alone, then the saved all-channel,
 all-brand default. The workspace is the default brand. An inbound email record
 selects email even on a widget ticket. Unmatched channels use wildcard rules.

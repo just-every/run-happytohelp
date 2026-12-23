@@ -7,6 +7,7 @@ import {brands} from './brands'
 import {recentMailboxProof} from '../identity/two-factor/state'
 import {inboxCounts} from './inbox-counts'
 import {validTimezone} from '../reports/calendar'
+import {startedOffBeforeSql} from './automatic-messages/start'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { AppEnv } from '../../platform/env'
@@ -79,8 +80,8 @@ projects.get('/projects',async c=>{const a=await scope(c);return c.json({data:(a
 projects.post('/projects',async c=>{
  const a=await requireActor(c);if(a.role==='contact')throw new HTTPException(403);await enforceRateLimits(c.env,[['projectsPerAccountDay',a.id],['projectsPerIpDay',clientAddress(c.req)]])
  const b=await c.req.json(),projectId=id(),name=requiredString(b.name,'name',200),origin=new URL(url(b.allowed_origin||b.allowedOrigin)).origin
- const owner=await c.env.DB.prepare('SELECT email FROM users WHERE id=?').bind(a.id).first<{email:string}>()
- const defaults=workspaceDefaults(c.env,{projectId,name,website:origin,ownerEmail:owner?.email||''})
+ const owner=await c.env.DB.prepare(`SELECT email,${startedOffBeforeSql} started_off FROM users WHERE id=?`).bind(a.id).first<{email:string;started_off:number}>()
+ const defaults=workspaceDefaults(c.env,{projectId,name,website:origin,ownerEmail:owner?.email||'',...(owner?.started_off?{automaticMessages:'off' as const}:{})})
  await c.env.DB.batch<any>([c.env.DB.prepare('INSERT INTO projects(id,name,widget_key,allowed_origin,created_at,verification_secret) VALUES(?,?,?,?,?,?)').bind(projectId,name,id(),origin,Date.now(),serverSecret()),c.env.DB.prepare("INSERT INTO memberships VALUES(?,?,'owner')").bind(projectId,a.id),...defaults.statements])
  await defaults.after()
  return c.json({id:projectId,name,allowed_origin:origin},201)

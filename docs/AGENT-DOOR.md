@@ -1721,8 +1721,9 @@ default_responder, unavailable_message, presence_away_message, brand_name,
 welcome_message, primary_color, support_phone, support_address, support_hours,
 support_email, support_website, is_enabled,
 collect_email, is_human_response_enabled, is_available,
-is_availability_schedule_enabled, is_presence_away_enabled and
-presence_idle_minutes. `availability_schedule` contains only days, time_from,
+is_availability_schedule_enabled, is_presence_away_enabled,
+away_reply_enabled and presence_idle_minutes. `away_reply_enabled: false` means no
+away message is posted. `availability_schedule` contains only days, time_from,
 time_to and message. Missing values remain absent, as in native Settings.
 The native Settings GET allows current staff to read; editing authority is
 separate. This projection omits raw settings JSON, widget keys, notification
@@ -1851,6 +1852,12 @@ installer, specialist, local computer and owner-binding grants gain no rights.
    A stale revision conflicts. Retry a lost response with the **same** key
    and arguments. A replayed receipt describes the original transition.
    Read again for current state.
+
+A new installation under a rule to ask before customer messages starts with
+`request_received` and `ticket_solved` configured off, and with the away message
+and rating request off. The owner turns each on under **Settings → Workspace →
+Notifications**; see [Messages that go out by themselves](SETUP-WORKFLOW.md#messages-that-go-out-by-themselves).
+No tool here turns them on.
 
 Use the same procedure separately for each family. Each write takes the
 top-level `project_id`, the indicated value as `revision` and its own fresh

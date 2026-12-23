@@ -11,7 +11,7 @@ const standardPolicy = {schema:'rer-agent-policy/1', catalogue:CATALOGUE, rules:
 
 export async function sponsorBindingFixture({document = standardPolicy, business = randomUUID(), sub = randomUUID(),
   outbound, issuer = 'https://business.example.test', origin = 'https://support.example.test',
-  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys, migrate = true, withTicket = true, start = startApp} = {}) {
+  email = 'owner@support.example.test', installationId = randomUUID(), policyKeys, migrate = true, withTicket = true, fresh = false, start = startApp} = {}) {
   const setupToken = randomUUID(), password = randomUUID(), kid = randomUUID()
   const key = await webcrypto.subtle.generateKey({name:'ECDSA', namedCurve:'P-256'}, true, ['sign','verify'])
   const publicKeys = {[kid]:await webcrypto.subtle.exportKey('jwk', key.publicKey)}
@@ -27,6 +27,8 @@ export async function sponsorBindingFixture({document = standardPolicy, business
   }})
   try {
     const owner = await app.ok('/api/identity/bootstrap', {body:{setupToken, email, password, allowedOrigin:origin}})
+    // The workspace was at work before its Business, unless a test follows a new one: a new one takes its first settings from the policy.
+    if (!fresh) await app.db.prepare("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.automatic_messages')").run()
     const native = (path, options = {}) => app.ok(path, {token:owner.token, ...options})
     const {widget_key} = await native(`/api/identity/projects/${owner.projectId}`)
     const intake = async content => {

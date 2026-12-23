@@ -90,8 +90,13 @@ The following answers are optional.
 | `PRIMARY_COLOR` | a colour is chosen for you; change it in Widget settings |
 | `OWNER_NAME` | taken from the first part of the owner email |
 | `WELCOME_MESSAGE` | the default chat greeting is used |
+| `AUTOMATIC_MESSAGES` | `on`: away messages, received and solved emails and the rating request go out by themselves. `off` starts with none of them |
 | `OWNER_PASSWORD` | a private local password is generated. An owner who supplies their own password can still use it |
 | `AI_PROVIDER` | `later`: no AI key is stored and no provider is contacted |
+
+If the company's rule is to ask before messages to customers, the installing agent gives `"AUTOMATIC_MESSAGES": "off"` and
+tells the owner that none of these goes to a customer until they turn it on under **Settings → Workspace → Notifications**,
+**Automatic messages to customers**, one switch each.
 
 Setup writes a given `WORKSPACE_NAME` and `PRIMARY_COLOR` to `src/branding.json`. A hosted deploy builds from that
 file, so its first owner claim names the workspace from them; a workspace already claimed keeps its name. rer setup

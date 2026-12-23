@@ -100,6 +100,8 @@ export async function agentDoorJourney(){
   assert.equal((await call('happytohelp.conversations.draft',{id:conversation.id,content:'Unset policy must not save a draft',draft_id:null,revision:conversation.revision,last_message_id:conversation.last_message_id,idempotency_key:randomUUID()})).code,'policy_unset')
   assert.equal((await app.first('SELECT count(*) n FROM macro_drafts')).n,0)
   await adopt()
+  // Later rules here ask before customer messages. What the owner of this new workspace turned on himself stays on.
+  for(const id of ['request_received','ticket_solved'])await native(`/api/management/projects/${project}/automatic-messages`,{method:'PUT',body:{id,on:true}})
   const applied=(await app.first('SELECT envelope FROM agent_door_state WHERE id=1')).envelope
   for(const overrides of [{aud:'https://another-installation.example.test'},{exp:seconds()-1}]){
    const invalid=await policyEnvelope(context,autonomousPolicy(),overrides)

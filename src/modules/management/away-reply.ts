@@ -18,6 +18,7 @@ export const AWAY_AUTHOR='away',AWAY_REPLY='away:reply'
  * the workspace's away message, once per conversation (legacy chat sendMessage.js behaviour). It is the workspace
  * speaking, not a teammate or the AI: it is not emailed, earns no AI reply, and does not count as a reply in reports,
  * outcomes or automations (migration 241, workflows/time-rules.ts and rule-model.ts).
+ * An owner can turn it off; the widget still says the team is away.
  * It is posted only directly after the message that earned it, judged by the schedule at that message's time and by
  * presence when its effects run. */
 export async function postAwayReply(env:Env,message:Record<string,unknown>,actor:Actor,options:{teamOnly?:boolean}={}){
@@ -27,7 +28,9 @@ export async function postAwayReply(env:Env,message:Record<string,unknown>,actor
   FROM conversations c JOIN projects p ON p.id=c.project_id JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id LEFT JOIN project_settings s ON s.project_id=c.project_id
   WHERE c.id=? AND c.project_id=? AND c.last_message_id=? AND NOT EXISTS(SELECT 1 FROM messages WHERE conversation_id=c.id AND local_id=?)`).bind(message.conversation_id,actor.projectId,message.id,AWAY_REPLY).first<any>()
  if(!row||row.assistant)return null
- const settings=JSON.parse(row.settings_json||'{}'),sentAt=Number(message.created_at),state=await teamAvailability(env,actor.projectId,settings,sentAt,options)
+ const settings=JSON.parse(row.settings_json||'{}')
+ if(settings.away_reply_enabled===false)return null
+ const sentAt=Number(message.created_at),state=await teamAvailability(env,actor.projectId,settings,sentAt,options)
  if(state.available)return null
  const configured=String(state.message||'').trim(),mail=workspaceMailMode(env,row.mail_enabled)==='remote',known=Boolean(row.email||row.provided_email)
  const back=state.opensAt?backAt(state.opensAt,{timeZone:state.timezone,now:sentAt,withZone:true}):''

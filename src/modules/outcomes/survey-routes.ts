@@ -1,6 +1,7 @@
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {AppEnv} from '../../platform/env'
+import type {Context} from 'hono'
 import {scope} from '../management/common'
 import {auditStatement,requestSource} from '../audit/record'
 import {activeSurveySql,liveCycleSql,readSurveySettings,surveyJoins,type SurveySettings} from './survey-store'
@@ -11,7 +12,10 @@ import {customerRecovery} from './recovery'
 export const surveySettings=new Hono<AppEnv>()
 surveySettings.get('/projects/:projectId/settings',async c=>{const actor=await scope(c);return c.json(await readSurveySettings(c.env,actor.projectId))})
 surveySettings.put('/projects/:projectId/settings',async c=>{
- const actor=await scope(c,true),body=await c.req.json<SurveySettings>()
+ const actor=await scope(c,true)
+ return c.json(await saveSurveySettings(c,actor,await c.req.json<SurveySettings>()))
+})
+export async function saveSurveySettings(c:Context<AppEnv>,actor:{id:string;projectId:string},body:SurveySettings){
  if(body.widgetEnabled!==undefined&&typeof body.widgetEnabled!=='boolean')throw new HTTPException(400,{message:'Choose whether to show widget surveys'})
  if(body.widgetEnabled===undefined)body.widgetEnabled=(await readSurveySettings(c.env,actor.projectId)).widgetEnabled
  if(typeof body.enabled!=='boolean'||!['thumbs','five'].includes(body.scale)||!['en','es','fr'].includes(body.locale)||!Number.isInteger(body.delayMinutes)||body.delayMinutes<0||body.delayMinutes>43200||!Number.isInteger(body.expiresDays)||body.expiresDays<1||body.expiresDays>90)throw new HTTPException(400,{message:'Choose a scale, locale, delay (0–43,200 minutes), and link lifetime (1–90 days)'})
@@ -23,8 +27,8 @@ surveySettings.put('/projects/:projectId/settings',async c=>{
   ...(!body.enabled?[c.env.DB.prepare("UPDATE csat_surveys SET state='cancelled',revoked_at=?,updated_at=? WHERE project_id=? AND state='pending'").bind(now,now,actor.projectId)]:[]),
   auditStatement(c.env.DB,{projectId:actor.projectId,category:'integration',action:'csat.settings.updated',actor:{type:'user',id:actor.id},source:requestSource(c),detail:{enabled:body.enabled,widgetEnabled:body.widgetEnabled,scale:body.scale,delayMinutes:body.delayMinutes,expiresDays:body.expiresDays,locale:body.locale}})
  ])
- return c.json(await readSurveySettings(c.env,actor.projectId))
-})
+ return readSurveySettings(c.env,actor.projectId)
+}
 surveySettings.post('/projects/:projectId/surveys/:surveyId/revoke',async c=>{
  const actor=await scope(c,true),row=await c.env.DB.prepare('SELECT id FROM csat_surveys WHERE id=? AND project_id=?').bind(c.req.param('surveyId'),actor.projectId).first()
  if(!row)throw new HTTPException(404)

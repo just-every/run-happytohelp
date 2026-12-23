@@ -17,7 +17,8 @@ on **Send surveys after resolution**, then choose a **Rating scale**
 lifetime (days)** and **Survey language**. Changes save automatically. Each signed link is single-use
 and expires after the chosen lifetime. After a customer submits a response, **Change your feedback** opens a
 fresh single-use link; the original link can no longer be used. Changes apply
-to new resolution cycles. Turning surveys off cancels invitations that have not
+to new resolution cycles. The same page as [other automatic messages](SETUP-WORKFLOW.md#messages-that-go-out-by-themselves)
+has a switch for the survey and one for the rating request in chat. Turning surveys off cancels invitations that have not
 yet been sent.
 
 Customers can opt out from a survey email or turn off **Receive support surveys**

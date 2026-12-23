@@ -23,7 +23,7 @@ export default function ProjectSettings({ projectId, section, role }) {
 
  const dedicated=['business-hours','help-center-settings'].includes(section);
  const kind=section==='edit'||dedicated?'settings':section,path=`/api/management/projects/${projectId}/${kind}`;
- const [data,setData]=useState(null),[tab,setTab]=useState(section==='business-hours'?'availability':section==='help-center-settings'?'help-center':['surveys','forms'].includes(search.tab)?search.tab:'general'),[error,setError]=useState(''),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false);
+ const [data,setData]=useState(null),[tab,setTab]=useState(section==='business-hours'?'availability':section==='help-center-settings'?'help-center':['notifications','surveys','forms'].includes(search.tab)?search.tab:'general'),[error,setError]=useState(''),[saved,setSaved]=useState(false),[busy,setBusy]=useState(false);
  const [status,setStatus]=useState(null);
  const [voiceDirty,setVoiceDirty]=useState(false);
  const [formsDirty,setFormsDirty]=useState(false),[surveysDirty,setSurveysDirty]=useState(false);

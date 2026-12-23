@@ -55,6 +55,21 @@ the saved website origin and always on the HappyToHelp app's own origin. Configu
 in the installation snippet. Do not expose an operator token or the server
 verification secret to customer code. See [the local widget walkthrough](INSTALLER.md#try-the-customer-widget-locally).
 
+## Messages that go out by themselves
+
+A new workspace posts an away message in chat, emails "Request received" and
+"Request solved" once email is on, and asks for a rating in a solved chat. The
+satisfaction survey is off. **Settings → Workspace → Notifications** shows each one
+under **Automatic messages to customers** with one switch, which stays as set.
+
+They start off when the company asks before messages to customers. HappyToHelp
+reads that from the company's Business when it is connected, or from the rule set
+under **Agents** without one. An installing agent that knows the rule sooner gives
+`"AUTOMATIC_MESSAGES": "off"` in the [setup answers](INSTALLER.md#private-setup-answers).
+This decides only how a workspace starts, within its first 30 days: a message
+somebody already turned on or off stays that way, and an earlier installation
+keeps its settings.
+
 ## After setup
 
 The first check after a new install is one test conversation: signed out, open `/contact` on

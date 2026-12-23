@@ -280,6 +280,11 @@ for an email before sending a message. To turn this off, open **Settings → Wid
 saved choice is retained. When an address is collected, operator replies can then use it on a hosted
 installation with email sending configured.
 
+Away messages, received and solved emails and the rating request go to customers by
+themselves, unless your company asks before messages to customers. See and switch
+each one under **Settings → Workspace → Notifications**
+([how they start](docs/SETUP-WORKFLOW.md#messages-that-go-out-by-themselves)).
+
 The first check after a new install is one test conversation: signed out, open
 `/contact` on the installation's own address, send a message with an email address,
 and confirm that conversation appears in **Inbox**. `/contact` answers "Contact

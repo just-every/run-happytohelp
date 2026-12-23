@@ -12,7 +12,7 @@ import {linkedProject,nativeProjectPerson} from './people'
 /** What a signed policy says of an ordinary message to a known customer, the question an agent's reply is asked too:
  * it asks first, it allows none, or it lets them go. The assistant is no agent of the Business, so a rule for one named
  * agent does not name it, and nobody counts its messages, so a number a day frees nothing. */
-function customerRule(document:PolicyDocument|null):BusinessRule|null{
+export function customerRule(document:PolicyDocument|null):BusinessRule|null{
  const cls=document?.catalogue===CATALOGUE_V2?'customer-send' as const:'external' as const
  const said=[0,Infinity].map(used=>decide({document,revision:null,usageToday:()=>used,
   call:{seed:'happytohelp',specialist:null,agent:'',classes:[{class:cls,facts:{measure:1,counterparty:'known'}}]}}).result)

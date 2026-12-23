@@ -7,6 +7,7 @@ import {switchOn} from '../switch-on/routes'
 import {Hono} from 'hono'
 import type {AppEnv} from '../../platform/env'
 import {projectPolicy} from './policy'
+import {automaticMessages} from './automatic-messages/routes'
 import {githubOAuth} from '../integrations/github-oauth'
 import {invitations} from './invitations'
 import {admin} from './admin'
@@ -38,7 +39,7 @@ import {conversationActionRoutes} from '../conversation-actions/routes'
 import {c2Diagnostics} from '../acceptance-diagnostics/c2/routes'
 export const routes=new Hono<AppEnv>()
 routes.route('/',c2Diagnostics)
-routes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',activation).route('/',workspaceArtwork).route('/',projects).route('/',resources).route('/',contactDoNotWrite).route('/',contactErasure).route('/',widgetSettings).route('/',integrations).route('/',admin).route('/',invitations).route('/',githubOAuth).route('/',projectPolicy).route('/',auditRoutes).route('/',roles).route('/',twoFactorPolicy)
+routes.route('/',customerRoutes).route('/',csvCustomerRoutes).route('/',activation).route('/',workspaceArtwork).route('/',projects).route('/',resources).route('/',contactDoNotWrite).route('/',contactErasure).route('/',widgetSettings).route('/',integrations).route('/',admin).route('/',invitations).route('/',githubOAuth).route('/',projectPolicy).route('/',automaticMessages).route('/',auditRoutes).route('/',roles).route('/',twoFactorPolicy)
 export const dashboardRoutes=new Hono<AppEnv>()
 routes.route('/',triageRoutes).route('/',workflowRoutes).route('/',ticketRoutes).route('/',queueRoutes).route('/',macroRoutes).route('/',notificationRoutes).route('/',teammateSlackRoutes).route('/',teammateTeamsRoutes)
 dashboardRoutes.route('/',triageRoutes).route('/',workflowRoutes).route('/',ticketRoutes).route('/',queueRoutes).route('/',macroRoutes).route('/',notificationRoutes).route('/',collaborationRoutes).route('/',conversationActionRoutes)

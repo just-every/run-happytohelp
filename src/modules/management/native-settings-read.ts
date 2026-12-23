@@ -13,7 +13,7 @@ export async function readNativeSettings(env:Env,projectId:string){
  for(const key of ['website','timezone','help_center_domain','primary_color','color','display_mode','sidebar_artwork_id','brand_image_url','logo_url','brand_name','avatar_url','welcome_message','support_email','support_phone','support_address','support_website','support_hours','unavailable_message','presence_away_message','default_visitor_ai_id','default_verified_user_ai_id']){
   if(typeof source[key]==='string'||source[key]===null)data[key]=source[key]
  }
- for(const key of ['is_contact_tracking_enabled','proactive_help_enabled','sidebar_artwork_enabled','is_available','is_availability_schedule_enabled','is_presence_away_enabled','is_human_response_enabled']){
+ for(const key of ['is_contact_tracking_enabled','proactive_help_enabled','sidebar_artwork_enabled','is_available','is_availability_schedule_enabled','is_presence_away_enabled','is_human_response_enabled','away_reply_enabled']){
   if(typeof source[key]==='boolean')data[key]=source[key]
  }
  if(typeof source.presence_idle_minutes==='number')data.presence_idle_minutes=source.presence_idle_minutes

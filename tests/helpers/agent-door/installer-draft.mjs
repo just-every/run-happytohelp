@@ -42,6 +42,8 @@ export async function installerDraftJourney() {
       is_availability_schedule_enabled:false, is_presence_away_enabled:true,
       presence_away_message:'We are away. We can help you find an invoice for your billing period when we return.'
     }})
+    // This Business lets no message go to a customer by itself, so its owner turns the away message on.
+    await native(`${management}/automatic-messages`, {method:'PUT',body:{id:'away_reply', on:true}})
     await native(`${management}/macros`, {body:{title:'Password reset', content:answer, scope:{visibility:'shared'}}})
     const {widgetKey} = await native(`${management}/widget-settings`)
     const intake = async content => {

@@ -101,6 +101,8 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
  const password = emailClaim ? null : await passwordHash(body.password as string)
  const projectId = id(), userId = id(), token = id() + id(), now = Date.now()
  const welcome = body.welcomeMessage === undefined ? c.env.WELCOME_MESSAGE : body.welcomeMessage
+ const automatic = body.automaticMessages === undefined ? c.env.AUTOMATIC_MESSAGES || 'on' : body.automaticMessages
+ if (automatic !== 'on' && automatic !== 'off') throw new HTTPException(400, {message: 'Automatic messages are on or off'})
  // The installation's own contact page and no AI provider are the existing local-trial choice.
  // Record the two deferred checks in the claim transaction, leaving observations to the actual services.
  const localTrial = body.useSetupAnswers === true && allowedOrigin === localMailOrigin(c.env) && !installedProvider(c.env)
@@ -114,7 +116,7 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
    ? {widget_named_members: [userId]} : {}),
  }
  const claim = 'SELECT 1 FROM owner_setup WHERE singleton=1 AND claim_id=?', guard = `EXISTS(${claim})`
- const defaults = workspaceDefaults(c.env, {projectId, name, website: allowedOrigin, ownerEmail: email}, {sql: claim, params: [userId]})
+ const defaults = workspaceDefaults(c.env, {projectId, name, website: allowedOrigin, ownerEmail: email, automaticMessages: automatic}, {sql: claim, params: [userId]})
  const results = await c.env.DB.batch([
   c.env.DB.prepare(`INSERT INTO owner_setup(singleton,claim_id,first_content) SELECT 1,?,1 WHERE ${available} ON CONFLICT(singleton) DO NOTHING`).bind(userId),
   c.env.DB.prepare(`INSERT INTO projects(id,name,widget_key,allowed_origin,created_at,verification_secret) SELECT ?,?,?,?,?,? WHERE ${guard}`).bind(projectId,name,id(),allowedOrigin,now,serverSecret(),userId),

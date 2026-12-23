@@ -162,13 +162,13 @@ export async function mailboxHistoryJourney({browserProof}={}){
 export const mailEdge=`export const connect=${fakeTlsConnect.toString()}`
 /** An invented mailbox that people answer from, over IMAP and over the Gmail API, with everything it was ever asked. */
 export function playedMailbox({address='help@desk.example',password='app-password',sent='Sent Items'}={}){
- const mails=[],asked=[],changes=[],sessions=new Map(),kept={password,scopes:null};let next=0
+ const mails=[],asked=[],changes=[],moved=[],sessions=new Map(),kept={password,scopes:null};let next=0
  const month=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],two=n=>String(n).padStart(2,'0')
  const internal=at=>{const d=new Date(at);return `${two(d.getUTCDate())}-${month[d.getUTCMonth()]}-${d.getUTCFullYear()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} +0000`}
- const put=(folder,{from,to=address,subject,text='',at=Date.now(),answers,headers={},body,labels=[]})=>{
+ const put=(folder,{from,to=address,subject,text='',at=Date.now(),answers,headers={},body,labels=[],files=[],thread=answers?.thread})=>{
   const uid=++next,id=`<m${uid}@${from.split('@').at(-1).replace('>','')}>`,all={From:from,To:to,Subject:subject,Date:new Date(at).toUTCString(),'Message-ID':id,...(answers?{'In-Reply-To':answers.id,References:[...answers.references,answers.id].join(' ')}:{}),'MIME-Version':'1.0','Content-Type':'text/plain; charset=utf-8',...headers}
-  const head=Object.entries(all).filter(([,value])=>value!==undefined).map(([name,value])=>`${name}: ${value}\r\n`).join(''),mail={uid,id,folder,at,head,raw:Buffer.from(head+'\r\n'+(body??text+'\r\n')),text,references:answers?[...answers.references,answers.id]:[],thread:answers?.thread??'t'+uid,flags:new Set(),labels:folder===sent?['SENT']:['INBOX','UNREAD',...labels]}
-  mails.push(mail);changes.push(mail.thread);return mail
+  const head=Object.entries(all).filter(([,value])=>value!==undefined).map(([name,value])=>`${name}: ${value}\r\n`).join(''),mail={uid,id,folder,at,head,raw:Buffer.from(head+'\r\n'+(body??text+'\r\n')),text,references:answers?[...answers.references,answers.id]:[],thread:thread??'t'+uid,from,to,subject,files,flags:new Set(),labels:folder===sent?['SENT']:['INBOX','UNREAD',...labels]}
+  mails.push(mail);changes.push(mail.thread);moved.push({folder,mail});return mail
  }
  const at=folder=>mails.filter(mail=>mail.folder===folder),since=text=>{const [d,m,y]=text.split('-');return Date.UTC(Number(y),month.indexOf(m),Number(d))}
  const imap=line=>{
@@ -200,15 +200,52 @@ export function playedMailbox({address='help@desk.example',password='app-passwor
   if(match=path.match(/^\/messages\/g(\d+)$/))return Response.json(message(mails.find(mail=>mail.uid===Number(match[1])),'full'))
   return new Response(null,{status:404})
  }
- return {address,asked,mails,
+ // Microsoft Graph as its documentation describes it: immutable ids only when asked for, short pages behind opaque links, a
+ // record of changes for each folder that can be forgotten, and no transport headers on what was sent from the mailbox.
+ const graph={signedIn:address,shared:null,lifetime:3600,refresh:null,extra:'',record:1,limits:[],withdrawn:false,mostAtOnce:0,now:0},refusal=(status,code,headers)=>Response.json({error:{code,message:'played'}},{status,headers})
+ const microsoft=async(request,url)=>{
+  if(url.hostname==='login.microsoftonline.com'){
+   asked.push(`${request.method} ${url.pathname}`);const form=new URLSearchParams(await request.text()),scope=form.get('scope').split(' ').filter(name=>name!=='offline_access')
+   if(graph.withdrawn||form.get('grant_type')==='refresh_token'&&form.get('refresh_token')!==graph.refresh)return Response.json({error:'invalid_grant',error_description:'AADSTS65001'},{status:400})
+   graph.refresh='refresh-'+randomUUID();return Response.json({token_type:'Bearer',access_token:graph.access='access-'+randomUUID(),refresh_token:graph.refresh,expires_in:graph.lifetime,scope:['openid','profile',...scope.map(name=>'https://graph.microsoft.com/'+name),graph.extra].join(' ').trim()})
+  }
+  const [,who,path]=url.pathname.match(/^\/v1\.0\/(me|users\/[^/]+)(.*)$/)??[],q=url.searchParams;asked.push(`${request.method} ${who}${path}`)
+  if(request.method!=='GET'||!who)return refusal(403,'ErrorAccessDenied')
+  if(graph.withdrawn||request.headers.get('authorization')!=='Bearer '+graph.access)return refusal(401,'InvalidAuthenticationToken')
+  if(path==='')return Response.json({mail:graph.signedIn,userPrincipalName:graph.signedIn})
+  if(who==='me'?graph.signedIn!==address:decodeURIComponent(who.slice(6))!==graph.shared)return refusal(403,'ErrorAccessDenied')
+  if(graph.limits.length)return refusal(429,'ApplicationThrottled',{'Retry-After':String(graph.limits.shift())})
+  const prefer=request.headers.get('prefer')??'',id=mail=>/IdType="ImmutableId"/.test(prefer)?'fixed-'+mail.uid:`${mail.folder}-${mail.uid}`,person=text=>{const [,name,email]=text.match(/^(.*?) ?<(.+)>$/)??[,text,text];return {emailAddress:{name:name.replace(/=\?utf-8\?q\?(.*)\?=/i,(_,word)=>decodeURIComponent(word.replace(/_/g,' ').replace(/=/g,'%'))),address:email}}}
+  const shown=(mail,select=q.get('$select')?.split(',')??[])=>Object.fromEntries(Object.entries({id:id(mail),conversationId:mail.thread,internetMessageId:mail.id,subject:mail.subject,from:person(mail.from),replyTo:[],toRecipients:mail.to.split(', ').map(person),ccRecipients:[],sentDateTime:new Date(mail.at).toISOString(),receivedDateTime:new Date(mail.at).toISOString(),isDraft:mail.flags.has('Draft'),hasAttachments:mail.files.some(file=>!file.isInline),
+   ...(mail.labels.includes('SENT')?{}:{internetMessageHeaders:mail.head.trim().split('\r\n').map(line=>({name:line.slice(0,line.indexOf(':')),value:line.slice(line.indexOf(':')+2)}))}),
+   body:/outlook\.body-content-type="text"/.test(prefer)?{contentType:'text',content:mail.text+'\r\n'}:{contentType:'html',content:`<p>${mail.text}</p>`}}).filter(([key])=>key==='id'||select.includes(key)))
+  const link=query=>`https://graph.microsoft.com/v1.0/${who}${path}?${new URLSearchParams(query)}`,folderOf={inbox:'INBOX',sentitems:sent}
+  let match
+  if(match=path.match(/^\/mailFolders\/(inbox|sentitems)\/messages$/)){
+   const from=q.has('$filter')?Date.parse(q.get('$filter').match(/^receivedDateTime ge (\S+Z)$/)[1]):0,all=at(folderOf[match[1]]).filter(mail=>mail.at>=from).sort((a,b)=>b.at-a.at),start=Number(q.get('$skiptoken')??0);assert.equal(q.get('$orderby')??'receivedDateTime desc','receivedDateTime desc');assert.ok(Number(q.get('$top'))<=1000)
+   const size=Math.min(Number(q.get('$top')),graph.page??2);return Response.json({value:all.slice(start,start+size).map(mail=>shown(mail)),...(all.length>start+size?{'@odata.nextLink':link({...Object.fromEntries(q),$skiptoken:start+size})}:{})})
+  }
+  if(match=path.match(/^\/mailFolders\/(inbox|sentitems)\/messages\/delta$/)){
+   const folder=folderOf[match[1]],token=q.get('$deltatoken')??q.get('$skiptoken')
+   if(!token){assert.match(q.get('$filter'),/^receivedDateTime ge \S+Z$/);const from=Date.parse(q.get('$filter').split(' ')[2]);return Response.json({value:at(folder).filter(mail=>mail.at>=from).map(mail=>shown(mail,['id'])),'@odata.nextLink':link({$skiptoken:[graph.record,moved.length].join('.')})})}
+   const [record,seen]=token.split('.').map(Number);if(record!==graph.record)return refusal(410,'syncStateNotFound')
+   const more=moved.map((entry,index)=>({...entry,index})).slice(seen).filter(entry=>entry.folder===folder),[one]=more
+   return Response.json({value:one?[one.gone?{id:id(one.mail),'@removed':{reason:'deleted'}}:shown(one.mail,['id'])]:[],...(more.length>1?{'@odata.nextLink':link({$skiptoken:[record,one.index+1].join('.')})}:{'@odata.deltaLink':link({$deltatoken:[record,moved.length].join('.')})})})
+  }
+  if(path==='/messages'){const conversation=q.get('$filter').match(/^conversationId eq '(.+)'$/)[1];return Response.json({value:mails.filter(mail=>mail.thread===conversation).map(mail=>shown(mail))})}
+  const mail=(match=path.match(/^\/messages\/([^/]+)(\/attachments)?$/))&&mails.find(mail=>id(mail)===decodeURIComponent(match[1]));if(!mail)return refusal(404,'ErrorItemNotFound')
+  return Response.json(match[2]?{value:mail.files}:shown(mail))
+ }
+ return {address,asked,mails,graph,
   arrives:mail=>put('INBOX',mail),
   /** A person answers in the mail program: the answer lies among the sent mail. */
   answers:(mail,text,{from=address,...more}={})=>put(sent,{from,to:'customer@else.example',subject:'Re: ',text,answers:mail,...more}),
-  flag:(mail,flag)=>{mail.flags.add(flag);changes.push(mail.thread)},
-  archives:mail=>{mail.folder='Archive';mail.labels=['ARCHIVED'];changes.push(mail.thread)},
+  flag:(mail,flag)=>{mail.flags.add(flag);changes.push(mail.thread);moved.push({folder:mail.folder,mail})},
+  archives:mail=>{moved.push({folder:mail.folder,mail,gone:true});mail.folder='Archive';mail.labels=['ARCHIVED'];changes.push(mail.thread)},
   changesPassword:()=>{kept.password=randomUUID()},
   async answersRequest(request){
    const url=new URL(request.url)
+   if(['login.microsoftonline.com','graph.microsoft.com'].includes(url.hostname)){graph.mostAtOnce=Math.max(graph.mostAtOnce,++graph.now);try{return await microsoft(request,url)}finally{graph.now--}}
    if(url.hostname!=='synthetic-mail-edge.example'){if(url.searchParams.get('scope'))kept.scopes=url.searchParams.get('scope');return google(request,url)}
    const body=await request.json()
    if(body.open){asked.push(`CONNECT ${body.address.hostname}:${body.address.port}`);sessions.set(body.id,{});return new Response('* OK ready\r\n')}
@@ -216,7 +253,7 @@ export function playedMailbox({address='help@desk.example',password='app-passwor
   }}
 }
 /** The first days beside a mailbox that people go on answering from: who waits is listed, and the mailbox is only read. */
-export async function mailboxFollowJourney(provider){
+export async function mailboxFollowJourney(provider,{shared=false}={}){
  const hour=3600_000,day=24*hour,ago=ms=>Date.now()-ms,box=playedMailbox({sent:provider==='gmail'?'[Gmail]/Sent Mail':'Gesendet'})
  const old=box.arrives({from:'Ola <ola@else.example>',subject:'Two seats',text:'Can I add two seats?',at:ago(40*day)});box.answers(old,'Yes, under Billing.',{at:ago(39*day)})
  const first=box.arrives({from:'Tess <tess@else.example>',subject:'Export stops',text:'The export stops at row 500.',at:ago(9*day)}),asked=box.answers(first,'Which browser is it?',{at:ago(8*day)}),again=box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'Firefox.',at:ago(7*day),answers:asked})
@@ -225,13 +262,23 @@ export async function mailboxFollowJourney(provider){
  const phone=box.arrives({from:'Pia <pia@else.example>',subject:'Call me',text:'Please call.',at:ago(2*day)});if(provider==='imap')box.flag(phone,'Answered');else box.answers(phone,'We called.',{at:ago(day)})
  box.arrives({from:'News <news@letters.example>',subject:'Our news',text:'Buy.',at:ago(hour),headers:{'List-Unsubscribe':'<https://letters.example/u>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}})
  box.arrives({from:'Away <away@else.example>',subject:'Out of office',text:'Back on Monday.',at:ago(hour),headers:{'Auto-Submitted':'auto-replied'}})
- const f=await followInstallation({socketModule:mailEdge,bindings:{GOOGLE_MAIL_CLIENT_ID:'synthetic',GOOGLE_MAIL_CLIENT_SECRET:'synthetic'},outbound:request=>box.answersRequest(request)}),{app,call}=f,token=f.owner.token,boxes=`/api/management/projects/${f.owner.projectId}/mailboxes`
+ const f=await followInstallation({socketModule:mailEdge,bindings:{GOOGLE_MAIL_CLIENT_ID:'synthetic',GOOGLE_MAIL_CLIENT_SECRET:'synthetic',MICROSOFT_MAIL_CLIENT_ID:'synthetic',MICROSOFT_MAIL_CLIENT_SECRET:'synthetic'},outbound:request=>box.answersRequest(request)}),{app,call}=f,token=f.owner.token,boxes=`/api/management/projects/${f.owner.projectId}/mailboxes`
  const look=async()=>{const {id}=(await app.ok(boxes,{token})).data[0];await app.ok(`${boxes}/${id}/poll`,{token,body:{}});await f.settle();const last=await app.ok(`${boxes}/${id}/poll`,{token,body:{}});await f.settle();return last}
  const list=async()=>{const page=await call('conversations.list',{needs_reply:true,oldest_first:true});assert.equal(page.refused,undefined,JSON.stringify(page));return {...page,names:page.conversations.map(row=>row.subject)}}
  try{
   if(provider==='gmail'){
    const auth=new URL((await app.ok(boxes+'/connect',{token,body:{provider,mode:'follow'}})).url);assert.equal(auth.searchParams.get('scope'),'https://www.googleapis.com/auth/gmail.readonly')
    await app.call(`/api/management/mailboxes/oauth/gmail/callback?state=${auth.searchParams.get('state')}&code=synthetic`,{token,status:302})
+  }else if(provider==='microsoft'){
+   const {graph}=box,signIn=async status=>{
+    const auth=new URL((await app.ok(boxes+'/connect',{token,body:{provider,mode:'follow',...(shared?{sharedMailbox:box.address}:{})}})).url);assert.equal(auth.searchParams.get('scope'),shared?'offline_access Mail.Read.Shared':'offline_access User.Read Mail.Read')
+    return app.call(`/api/management/mailboxes/oauth/microsoft/callback?state=${auth.searchParams.get('state')}&code=synthetic`,{token,status})
+   }
+   // An app that may also send is not taken, and neither is a shared mailbox the person cannot open.
+   graph.extra='https://graph.microsoft.com/Mail.Send';await signIn(502);graph.extra=''
+   if(shared){graph.signedIn='kim@desk.example';assert.match((await signIn(302)).headers.get('location'),/mailbox=no_access$/);graph.shared=box.address;graph.lifetime=30}
+   assert.deepEqual((await app.ok(boxes,{token})).data,[]);await signIn(302)
+   if(shared)assert.equal((await app.call(`${boxes}/${(await app.ok(boxes,{token})).data[0].id}/live`,{token,body:{}})).status,409,'a shared mailbox is only read')
   }else{
    // No server has to be allowed first: this road opens no way to send.
    const body={mode:'follow',address:box.address,username:box.address,imapHost:'imap.example.com',password:'app-password'}
@@ -239,28 +286,46 @@ export async function mailboxFollowJourney(provider){
    assert.equal((await app.call(boxes+'/imap',{token,body:{...body,imapHost:'localhost'}})).status,400)
    await app.ok(boxes+'/imap',{token,body})
   }
-  const [connected]=(await app.ok(boxes,{token})).data;assert.equal(connected.mode,'follow');assert.equal(connected.addresses.some(row=>row.can_send),false)
+  const [connected]=(await app.ok(boxes,{token})).data;assert.deepEqual([connected.mode,connected.address],['follow',box.address]);assert.equal(connected.addresses.some(row=>row.can_send),false)
   assert.equal((await list()).followed_mailboxes[0].state,'reading')
   // The scheduled minute reads it, without anybody asking.
   await app.scheduled();await f.settle();await app.scheduled();await f.settle()
   const page=await list();assert.deepEqual(page.names,['Export stops','Invoice']);assert.deepEqual([page.followed_mailboxes[0].state,page.followed_mailboxes[0].left_out],['up_to_date',2])
-  const [tess,invoice]=page.conversations;assert.equal(tess.other_desk.source,'mailbox');assert.ok(Math.abs(tess.waiting_since-again.at)<1000);assert.equal(invoice.requester.name,'Hugo Müller')
+  const [tess,invoice]=page.conversations;assert.equal(tess.other_desk.source,'mailbox');assert.match((await call('conversations.read',{id:tess.id})).ticket.other_desk.note,/Save a draft.*would come from another address/s);assert.ok(Math.abs(tess.waiting_since-again.at)<1000);assert.equal(invoice.requester.name,'Hugo Müller')
   assert.deepEqual((await call('conversations.read',{id:tess.id})).messages.map(message=>message.content),['The export stops at row 500.','Which browser is it?','Firefox.'])
   const draft={id:tess.id,content:'Please try Firefox 140.',draft_id:null,revision:tess.revision,last_message_id:tess.last_message_id};assert.equal((await call('conversations.draft',draft)).refused,undefined)
   const sending=await call('conversations.reply',{id:tess.id,content:'Hello',revision:tess.revision,last_message_id:tess.last_message_id});assert.ok(sending.refused,JSON.stringify(sending))
   // A person answers there, and another conversation is put away without an answer.
   box.answers(again,'It is fixed.');box.archives(hugo);const zoe=box.arrives({from:'Zoe <zoe@else.example>',subject:'New here',text:'Do you have an API?',at:ago(60_000)})
   await look();assert.deepEqual((await list()).names,['New here'])
-  box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'It stops again.',answers:again});await look()
+  box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'It stops again.',answers:again,...(provider==='microsoft'?{thread:'begun-elsewhere'}:{})});await look()
   const back=await list();assert.deepEqual(back.names,['New here','Export stops']);assert.equal(back.conversations[1].id,tess.id,'the same person goes on in the same ticket')
   const runs=async()=>(await app.first("SELECT count(*) n FROM move_in_runs WHERE vendor='mailbox'")).n,before=await runs();await look();assert.equal(await runs(),before,'a look with nothing new leaves nothing behind')
+  if(provider==='microsoft'){
+   const {graph}=box,poll=()=>app.call(`${boxes}/${connected.id}/poll`,{token,body:{}}),state=async()=>(await list()).followed_mailboxes[0].state
+   // Microsoft keeps one conversation for two customers who begin under the same subject. An answer to one leaves the other waiting.
+   const ava=box.arrives({from:'Ava <ava@else.example>',subject:'Question',text:'Do you ship to Spain?',at:ago(50_000),thread:'question',files:[{name:'map.pdf',isInline:false},{name:'logo.png',isInline:true}]});box.arrives({from:'Ben <ben@third.example>',subject:'Question',text:'Is there a trial?',at:ago(40_000),thread:'question'})
+   await look();const asking=(await list()).conversations.filter(row=>row.subject==='Question');assert.deepEqual(asking.map(row=>row.requester.name).sort(),['Ava','Ben'])
+   assert.match((await call('conversations.read',{id:asking.find(row=>row.requester.name==='Ava').id})).messages[0].content,/^Do you ship to Spain\?\s[\s\S]*map\.pdf(?![\s\S]*logo\.png)/)
+   box.answers(ava,'Yes, we do.',{to:'ava@else.example'});await look();assert.deepEqual((await list()).conversations.filter(row=>row.subject==='Question').map(row=>row.requester.name),['Ben'])
+   // The record of changes was forgotten: the days are read again, and nothing comes twice.
+   const tickets=async()=>(await app.first('SELECT count(*) n FROM conversations')).n,known=await tickets();graph.record++;box.arrives({from:'Cleo <cleo@else.example>',subject:'After a pause',text:'Hello?'});await look();assert.equal(await tickets(),known+1);assert.equal(await state(),'up_to_date')
+   // A short wait is taken at once. A longer one ends the look, and Microsoft is not asked again before it is over.
+   graph.limits=[1];box.arrives({from:'Dan <dan@else.example>',subject:'Busy hour',text:'Anybody there?'});await look();assert.ok((await list()).names.includes('Busy hour'))
+   graph.limits=[600,600];box.arrives({from:'Eve <eve@else.example>',subject:'Busier hour',text:'And now?'});assert.equal((await poll()).status,502);graph.limits=[];const count=box.asked.length;assert.equal((await poll()).status,503)
+   await app.db.prepare('UPDATE mailbox_connections SET last_sync_at=0,updated_at=0').run();await app.scheduled();await f.settle();assert.equal(box.asked.length,count,'nothing is asked while Microsoft wants a pause');assert.equal((await app.ok(boxes,{token})).data[0].status,'connected')
+   await app.db.prepare("UPDATE mailbox_connections SET cursor_json=json_set(cursor_json,'$.pause',1)").run();await app.scheduled();await f.settle();assert.ok((await list()).names.includes('Busier hour'))
+   // The permission is taken back at Microsoft: with a sign-in that still runs, and with one that has to be renewed.
+   await look();graph.withdrawn=true;assert.equal((await poll()).status,502);assert.equal(await state(),'sign_in_ended');assert.equal((await app.ok(boxes,{token})).data[0].status,'reconnect_required')
+   assert.ok(graph.mostAtOnce<=4);assert.deepEqual(box.asked.filter(line=>/^GET (me|users)/.test(line)&&!line.startsWith(shared?'GET users/help%40desk.example/':'GET me')),[],'only the mailbox that was named is opened')
+  }
   if(provider==='imap'){
    box.changesPassword();box.answers(zoe,'Yes.');assert.equal((await app.call(`${boxes}/${connected.id}/poll`,{token,body:{}})).status,502);assert.equal((await list()).followed_mailboxes[0].state,'sign_in_ended')
   }
   await app.ok(`${boxes}/${connected.id}`,{token,method:'DELETE'});const count=box.asked.length;await app.scheduled();await f.settle();assert.equal(box.asked.length,count,'nothing is read after Disconnect');assert.equal((await list()).followed_mailboxes[0].state,'disconnected')
   // What the mailbox itself was asked is the proof that nothing there changed.
-  const only=provider==='gmail'?/^(GET \/(profile|threads|history|messages)|POST \/token$)/:/^(CONNECT imap\.example\.com:993|LOGIN|LIST|EXAMINE|UID SEARCH|UID FETCH [\d,]+ \(UID (INTERNALDATE )?BODY\.PEEK)/
-  assert.deepEqual(box.asked.filter(line=>!only.test(line)),[]);assert.deepEqual(app.requests.filter(({url})=>!/^https:\/\/(synthetic-mail-edge\.example|oauth2\.googleapis\.com|gmail\.googleapis\.com)\//.test(url)),[],'nothing left for anywhere else')
+  const only=provider==='gmail'?/^(GET \/(profile|threads|history|messages)|POST \/token$)/:provider==='microsoft'?/^(GET (me|users\/[^/]+)(\/mailFolders\/(inbox|sentitems))?\/messages|GET me$|POST \/common\/oauth2\/v2\.0\/token$)/:/^(CONNECT imap\.example\.com:993|LOGIN|LIST|EXAMINE|UID SEARCH|UID FETCH [\d,]+ \(UID (INTERNALDATE )?BODY\.PEEK)/
+  assert.deepEqual(box.asked.filter(line=>!only.test(line)),[]);assert.deepEqual(app.requests.filter(({url})=>!/^https:\/\/(synthetic-mail-edge\.example|oauth2\.googleapis\.com|gmail\.googleapis\.com|login\.microsoftonline\.com|graph\.microsoft\.com)\//.test(url)),[],'nothing left for anywhere else')
   for(const table of ['email_deliveries','conversation_outbox','workflow_events','operator_notifications','ai_generations'])assert.equal((await app.first(`SELECT count(*) n FROM ${table}`)).n,0,table)
  }finally{await app.close()}
 }

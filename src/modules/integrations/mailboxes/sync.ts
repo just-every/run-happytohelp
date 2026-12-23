@@ -153,7 +153,7 @@ export async function syncMailbox(env:Env,projectId:string,mailboxId:string,rece
 }
 export async function syncConnectedMailboxes(env:Env,receive:MailboxReceiver,options:{limit?:number}={}){
  const limit=Math.max(1,Math.min(20,Math.floor(options.limit||4)))
- const eligible=`FROM mailbox_connections m WHERE m.status='connected' AND m.provider<>'forwarding' AND (coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' OR ${followedSql('m')} AND (coalesce(m.last_sync_at,0)<=? OR json_extract(m.cursor_json,'$.whole') IS NOT 1 OR json_extract(m.cursor_json,'$.batch') IS NOT NULL)) AND (m.sync_lock_until IS NULL OR m.sync_lock_until<?)
+ const eligible=`FROM mailbox_connections m WHERE m.status='connected' AND m.provider<>'forwarding' AND (coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' OR ${followedSql('m')} AND (coalesce(m.last_sync_at,0)<=? OR json_extract(m.cursor_json,'$.whole') IS NOT 1 OR json_extract(m.cursor_json,'$.batch') IS NOT NULL)) AND max(coalesce(m.sync_lock_until,0),coalesce(json_extract(m.cursor_json,'$.pause'),0))<?
  AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=m.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL)`
  const now=Date.now(),looked=now-LOOK_AGAIN_MS
  if(!await env.DB.prepare('SELECT 1 '+eligible+' LIMIT 1').bind(looked,now).first())return []

@@ -46,6 +46,8 @@ test('read-only mailbox history uses reviewed inert imports, deduplicates select
  await mailboxHistoryFilesJourney()
  await mailboxFollowJourney('imap')
  await mailboxFollowJourney('gmail')
+ await mailboxFollowJourney('microsoft')
+ await mailboxFollowJourney('microsoft',{shared:true})
 })
 
 test('an answer that the office writes in Gmail, Microsoft 365 or an IMAP mailbox itself stands in its ticket as the team\'s, is mailed to nobody and leaves a later question open, and private mail stays out',async()=>{

@@ -1,4 +1,4 @@
-import {mailboxMode,requestedMode} from './mode'
+import {mailboxMode,requestedMode,sharedMailbox} from './mode'
 import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {Context} from 'hono'
@@ -9,7 +9,8 @@ import {requireStepUp} from '../../identity/two-factor/step-up'
 import {encryptToken,decryptToken} from '../secrets'
 import {base64url} from './http'
 import {assertOAuthConfig,exchangeToken,providerIdentity,type OAuthProvider} from './oauth-provider'
-import {getMailbox,saveConnection} from './store'
+import {sharedMailboxOpens} from './follow/graph'
+import {address,assertAddressAvailable,getMailbox,saveConnection} from './store'
 import {auditStatement,requestSource} from '../../audit/record'
 import {oncePerRequest} from '../../../platform/read-effects'
 
@@ -25,14 +26,17 @@ export async function beginOAuth(c:Context<AppEnv>,provider:OAuthProvider,mailbo
  const challenge=base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))),redirect=callbackUrl(c,provider)
  const existing=mailboxId?await getMailbox(c.env,actor.projectId,mailboxId):null
  const mode=turnOnLive?'live':existing?mailboxMode(existing):requestedMode(body.mode)
- if(mode==='follow'&&provider!=='gmail')throw new HTTPException(400,{message:'Read only works for Gmail and for a mailbox with an IMAP server'})
- const config=assertOAuthConfig(c.env,provider,mode)
+ // A shared mailbox is named here, since the person who signs in has a mailbox of their own.
+ const shared=existing?sharedMailbox(existing)?existing.address:undefined:body.sharedMailbox?address(body.sharedMailbox):undefined
+ if(shared&&(provider!=='microsoft'||mode!=='follow'))throw new HTTPException(409,{message:'A shared Microsoft 365 mailbox can only be connected to be read'})
+ const config=assertOAuthConfig(c.env,provider,mode,!!shared)
  if(existing&&existing.provider!==provider)throw new HTTPException(400)
+ if(shared&&!existing)await assertAddressAvailable(c.env,actor.projectId,shared,'')
  const epoch=await c.env.DB.prepare('SELECT revision FROM integration_authority_epoch WHERE id=1').first<{revision:number}>()
  const hash=await hashToken(state)
  await c.env.DB.batch([
   c.env.DB.prepare('DELETE FROM mailbox_oauth_states WHERE expires_at<?').bind(Date.now()),
-  c.env.DB.prepare('INSERT INTO mailbox_oauth_states VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL)').bind(hash,actor.projectId,actor.id,provider,mailboxId||null,existing?.credential_version??null,existing?.display_name||text(body.displayName||'',200),await encryptToken(c.env,`${actor.projectId}:oauth:${hash}`,JSON.stringify({verifier,mode})),redirect,epoch!.revision,Date.now()+600000),
+  c.env.DB.prepare('INSERT INTO mailbox_oauth_states VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL)').bind(hash,actor.projectId,actor.id,provider,mailboxId||null,existing?.credential_version??null,existing?.display_name||text(body.displayName||'',200),await encryptToken(c.env,`${actor.projectId}:oauth:${hash}`,JSON.stringify({verifier,mode,shared})),redirect,epoch!.revision,Date.now()+600000),
   auditStatement(c.env.DB,{projectId:actor.projectId,category:'integration',action:'mailbox.authorization_started',actor:{type:'user',id:actor.id},source:requestSource(c),target:{type:'mailbox',id:mailboxId||provider}}),
  ])
  const url=new URL(config.authorize)
@@ -62,12 +66,14 @@ mailboxOAuthRoutes.get('/mailboxes/oauth/:provider/callback',async c=>{
  })
  if(c.req.query('error'))return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/email-settings?mailbox=cancelled`)
  const code=c.req.query('code');if(!code||code.length>8192)throw new HTTPException(400)
- const {credential,identity,mode}=await oncePerRequest(c.req.raw,'mailbox-callback-exchange',async()=>{
+ const {credential,identity,mode,shared}=await oncePerRequest(c.req.raw,'mailbox-callback-exchange',async()=>{
   const stored=await decryptToken(c.env,`${row.project_id}:oauth:${state}`,row.verifier_cipher)
-  const proof=stored.startsWith('{')?JSON.parse(stored):{verifier:stored,mode:'live'},verifier=proof.verifier,mode=requestedMode(proof.mode)
-  const credential=await exchangeToken(c.env,provider,{grant_type:'authorization_code',code,redirect_uri:row.redirect_uri,code_verifier:verifier},undefined,mode)
-  return {credential,identity:await providerIdentity(provider,credential.accessToken,mode),mode}
+  const proof=stored.startsWith('{')?JSON.parse(stored):{verifier:stored,mode:'live'},verifier=proof.verifier,mode=requestedMode(proof.mode),shared:string|undefined=proof.shared
+  const credential=await exchangeToken(c.env,provider,{grant_type:'authorization_code',code,redirect_uri:row.redirect_uri,code_verifier:verifier},undefined,mode,!!shared)
+  const identity=!shared?await providerIdentity(provider,credential.accessToken,mode):await sharedMailboxOpens(credential.accessToken,shared)?{address:shared,addresses:[{address:shared,canSend:false}]}:null
+  return {credential,identity,mode,shared}
  })
+ if(!identity)return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/email-settings?mailbox=no_access`)
  const existing=row.mailbox_id?await getMailbox(c.env,row.project_id,row.mailbox_id):null
  if(existing&&(existing.provider!==provider||existing.address!==identity.address))throw new HTTPException(409,{message:'Reconnect using the original mailbox account'})
  // Receiving aliases are operator configuration. Refresh send-as authority from
@@ -78,6 +84,6 @@ mailboxOAuthRoutes.get('/mailboxes/oauth/:provider/callback',async c=>{
  const live=await c.env.DB.prepare(`SELECT 1 FROM memberships WHERE project_id=? AND user_id=? AND role IN ('owner','admin') AND ?=(SELECT revision FROM integration_authority_epoch WHERE id=1)`).bind(row.project_id,actor.id,row.authority_revision).first()
  if(!live)throw new HTTPException(403)
  const id=row.mailbox_id||crypto.randomUUID()
- await saveConnection(c.env,{id,projectId:row.project_id,provider,address:identity.address,displayName:row.display_name,actorId:actor.id,credential,addresses,mode,expectedVersion:row.mailbox_version??undefined,authorityRevision:row.authority_revision})
+ await saveConnection(c.env,{id,projectId:row.project_id,provider,address:identity.address,displayName:row.display_name,actorId:actor.id,credential,addresses,mode,shared:!!shared,expectedVersion:row.mailbox_version??undefined,authorityRevision:row.authority_revision})
  return c.redirect(`/projects/${encodeURIComponent(row.project_id)}/email-settings?mailbox=${encodeURIComponent(id)}`)
 })

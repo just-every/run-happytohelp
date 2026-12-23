@@ -6,7 +6,9 @@ import type {MailboxRow} from './types'
 export type MailboxMode='live'|'history'|'follow'
 export function mailboxMode(row:Pick<MailboxRow,'cursor_json'>):MailboxMode{const cursor=row.cursor_json?JSON.parse(row.cursor_json):null;return cursor?.mode!=='history'?'live':cursor.follow?'follow':'history'}
 /** What a connection in this mode starts with. Live mail keeps no mode. */
-export const modeCursor=(mode:MailboxMode,sent?:string)=>mode==='live'?null:JSON.stringify({mode:'history',...(mode==='follow'?{follow:1,...(sent?{sent}:{})}:{})})
+export const modeCursor=(mode:MailboxMode,sent?:string,shared?:boolean)=>mode==='live'?null:JSON.stringify({mode:'history',...(mode==='follow'?{follow:1,...(sent?{sent}:{}),...(shared?{shared:1}:{})}:{})})
+/** A Microsoft 365 mailbox that is read under the sign-in of a person it is shared with. */
+export const sharedMailbox=(row:Pick<MailboxRow,'cursor_json'>)=>mailboxMode(row)==='follow'&&JSON.parse(row.cursor_json!).shared===1
 /** A mailbox that is followed, as SQL on its row. */
 export const followedSql=(row:string)=>`json_extract(${row}.cursor_json,'$.follow')=1`
 export function requestedMode(value:unknown):MailboxMode{if(value===undefined||value==='live')return 'live';if(value==='history'||value==='follow')return value;throw new HTTPException(400,{message:'Choose live mail, Read only or Import history only'})}

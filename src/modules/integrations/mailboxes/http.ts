@@ -5,7 +5,9 @@ export class MailboxResponseTooLarge extends Error {}
 const hosts=new Set(['oauth2.googleapis.com','gmail.googleapis.com','login.microsoftonline.com','graph.microsoft.com'])
 export class MailboxProviderError extends Error {
  status:number
- constructor(status:number){super(`Mailbox provider HTTP ${status}`);this.status=status}
+ /** Seconds the provider asked to wait before the next request. */
+ retryAfter?:number
+ constructor(status:number,retryAfter?:string|null){super(`Mailbox provider HTTP ${status}`);this.status=status;if(retryAfter&&/^\d{1,6}$/.test(retryAfter.trim()))this.retryAfter=Number(retryAfter)}
 }
 /** All provider URLs, including Graph's opaque paging links, pass this gate. */
 export function providerUrl(value:string){
@@ -21,6 +23,12 @@ export function graphPageUrl(value:string){
  if(u.hostname!=='graph.microsoft.com'||!/^\/v1\.0\/me\/mailfolders(?:\/[^/]+|\('[^']+'\))\/messages\/delta$/i.test(u.pathname))throw new HTTPException(502,{message:'Invalid mailbox cursor'})
  return u.href
 }
+/** A page of messages or of their changes, in the signed-in person's mailbox or in one that is shared with them. */
+export function graphMessagesUrl(value:string){
+ const u=providerUrl(value)
+ if(u.hostname!=='graph.microsoft.com'||!/^\/v1\.0\/(?:me|users(?:\/[^/]+|\('[^'/]+'\)))\/(?:mailfolders(?:\/[^/]+|\('[^'/]+'\))\/)?messages(?:\/(?:microsoft\.graph\.)?delta(?:\(\))?)?$/i.test(u.pathname))throw new HTTPException(502,{message:'Invalid mailbox cursor'})
+ return u.href
+}
 export async function providerBytes(url:string,init:RequestInit={},limit=MIME_LIMIT):Promise<{bytes:Uint8Array;status:number}>{
  providerUrl(url)
  if(typeof init.body==='string'&&new TextEncoder().encode(init.body).length>36*1024*1024)throw new HTTPException(413)
@@ -29,7 +37,7 @@ export async function providerBytes(url:string,init:RequestInit={},limit=MIME_LI
   // Gmail also asks callers to slow down with a 403, which says nothing about the authorization.
   const slower=response.status===403&&/LimitExceeded/.test((await response.text().catch(()=>'')).slice(0,4096))
   await response.body?.cancel().catch(()=>{})
-  throw new MailboxProviderError(slower?429:response.status)
+  throw new MailboxProviderError(slower?429:response.status,response.headers.get('retry-after'))
  }
  if(Number(response.headers.get('content-length'))>limit){await response.body?.cancel();throw new MailboxResponseTooLarge('Mailbox response exceeds size limit')}
  const reader=response.body?.getReader(),parts:Uint8Array[]=[];let length=0

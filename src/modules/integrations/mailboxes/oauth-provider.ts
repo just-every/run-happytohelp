@@ -2,36 +2,39 @@ import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../../platform/env'
 import {bearer,providerJson,MailboxProviderError} from './http'
 import {address,readCredential,sealCredential} from './store'
-import type {MailboxMode} from './mode'
+import {sharedMailbox,type MailboxMode} from './mode'
 import type {MailboxRow,OAuthCredential,MailboxAddress} from './types'
 import {auditStatement} from '../../audit/record'
 export type OAuthProvider='gmail'|'microsoft'
 const readScopes={gmail:'https://www.googleapis.com/auth/gmail.readonly',microsoft:'offline_access User.Read Mail.Read'}
 const scopes={gmail:'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.settings.basic',microsoft:'offline_access User.Read Mail.Read Mail.Send'}
-export function oauthConfig(env:Env,provider:OAuthProvider,mode:MailboxMode='live'){
+const sharedReadScope='offline_access Mail.Read.Shared'
+/** Microsoft can also name who signed in and what the app was given to read before. None of it can send or change mail. */
+const onlyReads=['openid','profile','email','offline_access','user.read','mail.read','mail.read.shared']
+export function oauthConfig(env:Env,provider:OAuthProvider,mode:MailboxMode='live',shared=false){
  const prefix=provider==='gmail'?'GOOGLE_MAIL':'MICROSOFT_MAIL'
  const clientId=env[`${prefix}_CLIENT_ID`],clientSecret=env[`${prefix}_CLIENT_SECRET`]
- return {clientId:typeof clientId==='string'?clientId:'',clientSecret:typeof clientSecret==='string'?clientSecret:'',scope:(mode==='live'?scopes:readScopes)[provider],
+ return {clientId:typeof clientId==='string'?clientId:'',clientSecret:typeof clientSecret==='string'?clientSecret:'',scope:shared&&mode!=='live'?sharedReadScope:(mode==='live'?scopes:readScopes)[provider],
   authorize:provider==='gmail'?'https://accounts.google.com/o/oauth2/v2/auth':'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
   token:provider==='gmail'?'https://oauth2.googleapis.com/token':'https://login.microsoftonline.com/common/oauth2/v2.0/token'}
 }
-export function assertOAuthConfig(env:Env,provider:OAuthProvider,mode:MailboxMode='live'){
- const config=oauthConfig(env,provider,mode)
+export function assertOAuthConfig(env:Env,provider:OAuthProvider,mode:MailboxMode='live',shared=false){
+ const config=oauthConfig(env,provider,mode,shared)
  if(!config.clientId||!config.clientSecret||!env.INTEGRATION_ENCRYPTION_KEY)throw new HTTPException(503,{message:'Mailbox OAuth is not configured'})
  return config
 }
-export async function exchangeToken(env:Env,provider:OAuthProvider,params:Record<string,string>,prior?:OAuthCredential,mode:MailboxMode=prior?.mode||'live'):Promise<OAuthCredential>{
- const config=assertOAuthConfig(env,provider,mode)
+export async function exchangeToken(env:Env,provider:OAuthProvider,params:Record<string,string>,prior?:OAuthCredential,mode:MailboxMode=prior?.mode||'live',shared=false):Promise<OAuthCredential>{
+ const config=assertOAuthConfig(env,provider,mode,shared),reads=(scope:string)=>config.scope.split(' ').includes(scope)||provider==='microsoft'&&onlyReads.includes(scope.toLowerCase().replace(/^https:\/\/graph\.microsoft\.com\//,''))
  const token=await providerJson(config.token,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.clientId,client_secret:config.clientSecret,...params,...(mode==='live'?{}:{scope:config.scope})}).toString()},65536)
  if(typeof token.access_token!=='string'||!token.access_token||(token.refresh_token!==undefined&&typeof token.refresh_token!=='string')||(!token.refresh_token&&!prior?.refreshToken)||!Number.isFinite(Number(token.expires_in))||Number(token.expires_in)<=0)throw new HTTPException(502,{message:'Mailbox provider did not issue an offline credential'})
- if(mode!=='live'&&typeof token.scope==='string'&&token.scope.split(/\s+/).some((scope:string)=>!config.scope.split(' ').includes(scope)))throw new HTTPException(502,{message:'Mailbox provider granted permissions beyond reading. Remove its earlier grant and authorize read access again.'})
+ if(mode!=='live'&&typeof token.scope==='string'&&token.scope.split(/\s+/).filter(Boolean).some((scope:string)=>!reads(scope)))throw new HTTPException(502,{message:'Mailbox provider granted permissions beyond reading. Remove its earlier grant and authorize read access again.'})
  return {...(mode==='live'?{}:{mode:'history' as const}),accessToken:token.access_token,refreshToken:token.refresh_token||prior!.refreshToken,expiresAt:Date.now()+Number(token.expires_in)*1000}
 }
 export async function accessToken(env:Env,row:MailboxRow){
  const credential=await readCredential<OAuthCredential>(env,row)
  if(credential.expiresAt>Date.now()+60000)return credential.accessToken
  try{
-  const next=await exchangeToken(env,row.provider as OAuthProvider,{grant_type:'refresh_token',refresh_token:credential.refreshToken},credential)
+  const next=await exchangeToken(env,row.provider as OAuthProvider,{grant_type:'refresh_token',refresh_token:credential.refreshToken},credential,credential.mode||'live',sharedMailbox(row))
   const cipher=await sealCredential(env,row,next)
   const result=await env.DB.prepare(`UPDATE mailbox_connections SET credential_cipher=?,credential_version=credential_version+1,updated_at=? WHERE id=? AND project_id=? AND credential_version=? AND status='connected'`)
    .bind(cipher,Date.now(),row.id,row.project_id,row.credential_version).run()

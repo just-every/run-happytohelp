@@ -45,10 +45,10 @@ const sameCompany=(email:string,own:ReadonlySet<string>)=>{const domain=companyD
 const PASSED_ON=/^\s*(?:fwd?|wg|tr|rv|enc|i|vs|vb|pd|doorst)\s*:/i
 
 /** Puts messages that name each other together and says which exchange still waits: its customer wrote last, that message
- * still lies in the inbox, and no mail program marked it as answered. */
-export function threadsOf(mails:Mail[],own:ReadonlySet<string>,grouped?:(mail:Mail)=>string):Thread[]{
+ * still lies in the inbox, and no mail program marked it as answered. `grouped` says instead what a message belongs to. */
+export function threadsOf(mails:Mail[],own:ReadonlySet<string>,grouped?:(mail:Mail)=>string|string[]):Thread[]{
  const parent=new Map<string,string>(),root=(id:string):string=>{let at=id;while(parent.get(at)!==undefined&&parent.get(at)!==at)at=parent.get(at)!;if(at!==id)parent.set(id,at);return at}
- for(const mail of mails)for(const id of [mail.id,...grouped?[grouped(mail)]:mail.related]){const a=root(mail.id),b=root(id);if(a!==b)parent.set(b,a)}
+ for(const mail of mails)for(const id of [mail.id,...grouped?[grouped(mail)].flat():mail.related]){const a=root(mail.id),b=root(id);if(a!==b)parent.set(b,a)}
  const threads=new Map<string,Map<string,Mail>>()
  for(const mail of mails){
   if(mail.machine)continue

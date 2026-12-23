@@ -60,6 +60,11 @@ export async function firstDaysJourney(t){
  const ann=await write('ann@example.test','Parcel','Where is my parcel?')
  assert.equal((await call(integrations)).content.mail_arrival.arriving,true)
  assert.equal((await call(list,{needs_reply:true})).content.mail_arrival,undefined)
+ // A mailbox that waits to be reconnected takes no mail in, whatever arrived before.
+ await app.db.prepare("INSERT INTO mailbox_connections(id,project_id,provider,address,display_name,status,connected_by,created_at,updated_at) VALUES('stopped-box',?,'gmail','office@example.test','Office','reconnect_required','owner',1,1)").bind(owner.projectId).run()
+ const stopped=(await call(integrations)).content.mail_arrival
+ assert.equal(stopped.arriving,false);assert.match(stopped.explanation,/office@example\.test/);assert.match(stopped.next_step,/Reconnect/)
+ await app.db.prepare("DELETE FROM mailbox_connections WHERE id='stopped-box'").run()
 
  // A refused call names the argument and what is accepted, and repeats nothing it was given.
  const secret='sk-synthetic-secret'

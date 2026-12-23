@@ -28,9 +28,12 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
   (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
+  (SELECT m.address FROM mailbox_connections m WHERE m.project_id=?1 AND m.status IN ('reconnect_required','needs_backfill') AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live' ORDER BY m.updated_at DESC LIMIT 1) stopped,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last`)
-  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null}>()
+  .bind(projectId).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;stopped:string|null;last:number|null}>()
  const last=row?.last??null,seen={last_received_at:last}
+ if(row?.stopped)return {arriving:false,...seen,explanation:`HappyToHelp can no longer read the mailbox ${row.stopped}. Customer mail to it stays in that mailbox and does not come in here, and replies cannot be sent from it.`,
+  next_step:'Open Settings, Email in HappyToHelp, choose the mailbox and do what it asks: Reconnect, or Backfill history.',who:admin+'. You cannot do this from here.'}
  if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
  // Mail that arrived shows the domain takes it, so only an address that never received needs the lookup.
  const state=known??await receivingState(env,row?.address,last===null?resolveMx:async()=>['received'])

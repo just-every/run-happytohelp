@@ -56,7 +56,14 @@ export async function firstDaysJourney(t){
  const empty=(await call(list,{needs_reply:true})).content.mail_arrival
  assert.equal(empty.arriving,false)
  assert.equal(empty.last_received_at,null)
- assert.ok(empty.next_step.includes(inbound))
+ assert.ok(empty.next_step.includes(inbound));assert.match(empty.next_step,/in Zendesk or.*happytohelp\.import\.zendesk\.pull/)
+ // A company that brought its tickets from another service is not sent to Zendesk.
+ await app.sql("INSERT INTO contacts(id,project_id,name,external_id,created_at) VALUES('moved-person',?,'Moved','moved-person',1)",owner.projectId)
+ await app.sql("INSERT INTO conversations(id,project_id,contact_id,created_at,updated_at) VALUES('moved-ticket',?,'moved-person',1,1)",owner.projectId)
+ await app.sql("INSERT INTO move_in_conversations(conversation_id,project_id,vendor,source_id,subject,source_state,source_channel) VALUES('moved-ticket',?,'freshdesk','1','Moved','4','email')",owner.projectId)
+ const {next_step:moved}=(await call(integrations)).content.mail_arrival
+ assert.match(moved,/in Freshdesk or.*happytohelp\.import\.upload/);assert.doesNotMatch(moved,/zendesk/i)
+ for(const [table,key] of [['move_in_conversations','conversation_id'],['conversations','id'],['contacts','id']])await app.sql(`DELETE FROM ${table} WHERE ${key} IN ('moved-ticket','moved-person')`)
 
  const ann=await write('ann@example.test','Parcel','Where is my parcel?')
  assert.equal((await call(integrations)).content.mail_arrival.arriving,true)

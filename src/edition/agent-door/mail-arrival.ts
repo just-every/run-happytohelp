@@ -20,7 +20,12 @@ const forward=(address:string):Step=>({
  who:'Whoever runs that mailbox, usually the owner. Ask them, unless you hold its settings yourself.'})
 const connectedOnly:Step={next_step:'A mailbox is connected in Settings, Email. Have a message sent to it from outside, wait a few minutes and list the tickets again. If nothing arrives, check that customers write to that mailbox and that its connection shows no error.',who:admin+'.'}
 /** While the business answers somewhere else, reading there comes before any change to its mail. */
-const orRead=(step:Step,last:number|null):Step=>last===null?{...step,next_step:`${step.next_step} While people still answer customers in Zendesk or in their own mailbox, HappyToHelp can first read that and send nothing: happytohelp.import.zendesk.pull says how for Zendesk, and Settings, Email, Read a mailbox you still answer from is the way for a mailbox.`}:step
+const elsewhere:Readonly<Record<string,string>>={intercom:'Intercom',helpscout:'Help Scout',freshdesk:'Freshdesk'}
+const orRead=(step:Step,last:number|null,movedFrom:string|null=null):Step=>{
+ if(last!==null)return step
+ const desk=elsewhere[movedFrom??'']
+ return {...step,next_step:`${step.next_step} While people still answer customers in ${desk??'Zendesk'} or in their own mailbox, HappyToHelp can first read that and send nothing: ${desk?`happytohelp.import.upload takes the files of ${desk}`:'happytohelp.import.zendesk.pull says how for Zendesk'}, and Settings, Email, Read a mailbox you still answer from is the way for a mailbox.`}
+}
 const day=86_400_000
 const heldBack:Step={
  next_step:'Read happytohelp.held_mail.list. If mail from real customers is there, the forwarding changes messages on their way, so new mail keeps being held: have it forward messages unchanged, or give customers the receiving address. Then have a message sent to the public address from outside and check that it becomes a ticket.',
@@ -50,10 +55,11 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
   (SELECT e.is_enabled FROM email_settings e WHERE e.project_id=?1) enabled,
   EXISTS(SELECT 1 FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND coalesce(json_extract(m.cursor_json,'$.mode'),'live')='live') connected,
   (SELECT group_concat(m.address,', ') FROM mailbox_connections m WHERE m.project_id=?1 AND m.status='connected' AND json_extract(m.cursor_json,'$.follow')=1) followed,
+  (SELECT desk.value FROM json_each('["zendesk","freshdesk","intercom","helpscout"]') desk WHERE EXISTS(SELECT 1 FROM move_in_conversations moved WHERE moved.project_id=?1 AND moved.vendor=desk.value) LIMIT 1) moved_from,
   (SELECT max(at) FROM (SELECT max(created_at) at FROM inbound_emails WHERE project_id=?1 UNION ALL SELECT last_inbound_at FROM rer_mailboxes WHERE project_id=?1)) last,
   EXISTS(SELECT 1 FROM inbound_emails h WHERE h.project_id=?1 AND h.state='suspended' AND h.error='authentication_failed' AND h.created_at>?2
    AND NOT EXISTS(SELECT 1 FROM inbound_emails i JOIN conversations c ON c.id=i.conversation_id WHERE i.project_id=?1 AND i.state='delivered' AND i.created_at>h.created_at AND c.created_at>=i.created_at)) held`)
-  .bind(projectId,Date.now()-day).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;last:number|null;held:number}>()
+  .bind(projectId,Date.now()-day).first<{address:string|null;enabled:number|null;connected:number;followed:string|null;moved_from:string|null;last:number|null;held:number}>()
  const last=row?.last??null,seen={last_received_at:last},stopped=await stoppedMailbox(env,projectId)
  if(stopped)return {arriving:false,...seen,...stopped}
  if(row?.followed&&!row.connected&&last===null)return {arriving:false,...seen,explanation:`People answer customers in ${row.followed}, and HappyToHelp only reads that mail. Who waits there is in happytohelp.conversations.list with needs_reply. Nothing is received or sent from here.`,next_step:null,who:null}
@@ -61,8 +67,8 @@ export async function mailArrival(env:Env,projectId:string,known?:Receiving){
  const state=known??await receivingState(env,row?.address,last===null?resolveMx:async()=>['received'])
  if(row?.address&&!row.enabled&&!row.connected)return {arriving:false,...seen,explanation:'Email is switched off for this workspace, so customer mail is not taken in.',next_step:'Switch email on in Settings, Email.',who:admin+'.'}
  if(!row?.connected&&state.reason!=='ready')
-  return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...orRead(steps[state.reason],last)}
- if(last===null)return {arriving:false,...seen,explanation:'No customer mail has ever arrived here, and settings that look ready do not prove that it can. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last)}
+  return {arriving:false,...seen,explanation:last===null?'Customer mail does not reach HappyToHelp yet.':'Customer mail reached HappyToHelp before, but the receiving address is not ready now.',...orRead(steps[state.reason],last,row?.moved_from)}
+ if(last===null)return {arriving:false,...seen,explanation:'No customer mail has ever arrived here, and settings that look ready do not prove that it can. An empty list does not mean that nobody wrote.',...orRead(state.ready&&state.address?forward(state.address):connectedOnly,last,row?.moved_from)}
  if(row?.held)return {arriving:true,...seen,explanation:'Mail arrives, but in the last 24 hours some of it was held back because its sender check failed. Held mail makes no ticket and is deleted after 14 days.',...heldBack}
  return {arriving:true,...seen,explanation:'Customer mail reaches HappyToHelp. last_received_at is when the latest message arrived.',next_step:null,who:null}
 }

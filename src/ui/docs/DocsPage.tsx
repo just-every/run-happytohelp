@@ -15,7 +15,7 @@ import '../homepage/drawings.css';
 import './docs.css';
 
 /** A documentation page in the homepage's own header, footer, paper, ink and type. */
-export function DocsPage({ page, sections, repository, version }: DocsView) {
+export function DocsPage({ page, sections, repository, version, productSite }: DocsView & { productSite?: boolean }) {
   useCurrentDocs(version);
   const order = sections.flatMap(section => section.pages.map(entry => ({ ...entry, section: section.title })));
   const index = order.findIndex(entry => entry.slug === page.slug);
@@ -34,6 +34,6 @@ export function DocsPage({ page, sections, repository, version }: DocsView) {
       </main>
       <DocsToc toc={page.toc} />
     </div>
-    <SiteFooter home="/" />
+    <SiteFooter home="/" productSite={productSite} />
   </div>;
 }

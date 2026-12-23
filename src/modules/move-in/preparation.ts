@@ -211,13 +211,14 @@ export async function prepareBundle(env:Env,run:Run,bundle:SourceBundle,conflict
  return {source,prepared}
 }
 /** What a conversation says since its import comes in together, as the conversation did: with one message refused, those
- * after it would stand in the wrong order, and a state read there could finish a question that is not here. */
+ * after it would stand in the wrong order, and a state read there could finish a question that is not here. An old message
+ * that reads otherwise there now is here in its first words, so it is no news and holds none back. */
 function settleNews(run:Run,records:SourceBundle['records'],prepared:Awaited<ReturnType<typeof prepareMapping>>){
  const news=records.filter(record=>record.kind==='ticket_comment'||record.kind===TICKET_STATUS),of=(record:SourceRecord)=>String((record.payload as any)?.ticket_id),refused=new Set<string>()
  for(const record of news){
   const p=record.payload as any,key=recordKey(record),author=record.kind!=='ticket_comment'?undefined:run.vendor==='freshdesk'?p.user_id:['contact','user','lead'].includes(p.author?.type)?p.author.id:undefined
   if(author!==undefined&&!prepared.rejections.has(key)&&prepared.rejections.has(`contact/${author}`))prepared.rejections.set(key,'comment_author_conflict')
-  if(prepared.rejections.has(key))refused.add(of(record))
+  if(prepared.rejections.has(key)&&prepared.rejections.get(key)!=='source_changed_conflict')refused.add(of(record))
  }
  for(const record of news)if(refused.has(of(record))&&!prepared.rejections.has(recordKey(record)))prepared.rejections.set(recordKey(record),'another_new_message_refused')
 }

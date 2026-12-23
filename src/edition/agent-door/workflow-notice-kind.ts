@@ -3,6 +3,7 @@ import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/age
 import {evaluateConditions} from '../../modules/workflows/conditions'
 import {checkedRule,publishedRules,ruleTicket} from '../../modules/workflows/rule-model'
 import {customerNoticeKind} from '../../modules/workflows/notify-template'
+import {approvedNoticeItem} from '../../modules/workflows/run-origin'
 import {renderWorkflowNotice} from '../../modules/workflows/notify-plan'
 import {findTag} from '../../modules/tickets/tags'
 import {actorFor} from './read'
@@ -14,8 +15,8 @@ type Notice={rule:string;kind:string;words:string[]}
 /**
  * A manager's ticket change can make a published workflow mail the customer. The tool holds such a change for
  * the owner's first yes to workflow notices, quoting each notice it will send; the notice engine refuses a
- * manager-caused customer notice while no standing approval of the kind is active (run-origin.ts), so a notice
- * this plan cannot foresee still waits for him.
+ * manager-caused customer notice while no standing approval of the kind is active, unless the owner approved that
+ * very change on a request naming the notice (run-origin.ts). A notice this plan cannot foresee still waits for him.
  */
 export function workflowNoticeKind(env:Env,permission:'conversations.manage'):NonNullable<ToolDefinition['standing']>&{items(args:Record<string,unknown>):string[]}{
  const planned=new WeakMap<Record<string,unknown>,Notice[]>()
@@ -23,14 +24,14 @@ export function workflowNoticeKind(env:Env,permission:'conversations.manage'):No
   words:{[WORKFLOW_NOTICE]:CUSTOMER_KINDS[WORKFLOW_NOTICE]},
   // Business's Today does not carry workflow notices: the owner sees and takes this one back on HappyToHelp's own page.
   relay:false,
-  // The notice engine sends only while the kind stands: his yes to one change alone would leave its notice unsent.
+  // His first yes to the kind is about later notices too, so it does not outlive a policy that asks for each change.
   standsOnly:true,
   async kind(args,ctx){
    const notices=await plan(env,ctx,permission,args)
    planned.set(args,notices)
    return notices.length?WORKFLOW_NOTICE:null
   },
-  items(args){return (planned.get(args)??[]).flatMap(({rule,kind,words})=>[`Workflow ${rule} sends the customer a ${kind} notice`,...words])},
+  items(args){return (planned.get(args)??[]).flatMap(({rule,kind,words})=>[approvedNoticeItem(rule,kind),...words])},
  }
 }
 

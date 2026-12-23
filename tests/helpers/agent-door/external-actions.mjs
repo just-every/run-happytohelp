@@ -166,7 +166,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  await settle()
  assert.deepEqual(notices().map(item=>item.to),[[firstNotice.from],[secondNotice.from]])
  // His own per-call rule is stricter than his standing yes: the change asks again, and his yes to it makes the change.
- const thirdNotice=await urgent('notice-strict')
+ const thirdNotice=await urgent('notice-strict'),fourthNotice=await urgent('notice-each-time')
  await adopt({...autonomousPolicy(),rules:[{id:'all',class:'*',do:'autonomous'},{id:'ask-tickets',class:'standard',do:'approval',approver:['person:'+context.person.sub],wait:'PT1H'}]})
  const strictAsk=await ask('happytohelp.conversations.update',thirdNotice.args)
  assert.equal(strictAsk.view.standing,undefined,'a per-call ask is not a first ask')
@@ -174,6 +174,13 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.equal(strictYes.data.approval.state,'executed',JSON.stringify(strictYes.data))
  await settle()
  assert.deepEqual(notices().map(item=>item.to).at(-1),[thirdNotice.from])
+ // Without a lasting yes either, his yes to this one change still sends the notice its request showed him.
+ const notice='happytohelp.workflows.notice.customer'
+ await ownerPage('/agents/api/standing/'+await standing(notice)+'/take-back',{})
+ assert.equal((await answer(await ask('happytohelp.conversations.update',fourthNotice.args))).data.approval.state,'executed')
+ await settle()
+ assert.equal(await standing(notice),undefined)
+ assert.deepEqual(notices().map(item=>item.to).slice(3),[[fourthNotice.from]])
  await adopt()
  await native(rules+'/'+rule.id+'/pause',{body:{}})
  // After a take-back his next yes stands the kind again, from its own first ask.

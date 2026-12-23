@@ -32,5 +32,17 @@ export const runOriginSql=`CASE
     WHERE op.project_id=r.project_id AND op.target_id=r.conversation_id AND op.target_type='conversation'
     AND json_type(op.result_json,'$.history_id') IS NOT NULL) THEN 'clock' END
  END`
+// A yes to one ticket change covers the customer notices its request named, for the event of that very change. The native
+// operation keeps the decision his approval answered; the event can run while the change is still being carried out.
+// Bind the run and the notice kind.
+export const approvedNoticeItem=(rule:string,kind:string)=>`Workflow ${rule} sends the customer a ${kind} notice`
+export const approvedChangeNoticeSql=`EXISTS(SELECT 1 FROM workflow_runs r JOIN workflow_events e ON r.event_id='event:'||e.id AND e.project_id=r.project_id AND e.conversation_id=r.conversation_id
+ JOIN ticket_history h ON h.project_id=e.project_id AND h.conversation_id=e.conversation_id AND h.source='api' AND h.at=e.at
+ JOIN h2h_agent_operations op ON op.project_id=e.project_id AND op.target_type='conversation' AND op.target_id=e.conversation_id AND json_extract(op.result_json,'$.history_id')=h.id
+ JOIN agent_door_audit d ON d.id=json_extract(op.result_json,'$.decision_id') JOIN agent_door_approvals a ON a.id=json_extract(d.row,'$.approval.id')
+  AND a.state IN ('executing','executed') AND json_extract(a.saved,'$.tool')=op.tool AND json_extract(a.saved,'$.args.id')=op.target_id
+ JOIN agent_door_state ds ON ds.id=1 AND ds.local_paused=0 AND json_extract(ds.envelope,'$.paused')=0
+ WHERE r.id=? AND e.kind='changed' AND EXISTS(SELECT 1 FROM json_each(a.saved,'$.summary.items') item WHERE item.value='${approvedNoticeItem("'||r.rule_id||'","'||?||'")}')
+ AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1))`
 export const noticeOriginSql=`SELECT ${runOriginSql} FROM workflow_runs r ${runEventJoin} WHERE r.id=?`
 export const managerReplySql=`SELECT coalesce(${managerReplyEventSql},0) FROM workflow_runs r ${runEventJoin} WHERE r.id=?`

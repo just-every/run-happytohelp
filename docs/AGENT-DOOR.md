@@ -351,8 +351,8 @@ not sure, set the mark.
 
   Until the owner answers, the page and the agent's repeated call show the same: a
   request that a yes can still carry out is waiting. A ticket change that sends a
-  customer notice also closes when the new policy asks each time, because notices
-  go out only while the owner allows that kind.
+  customer notice also closes when the new policy asks each time. The agent asks
+  again, and a yes to that request sends the notices it names, once.
 - A yes to a first request counts only for what its page said it would do. The read
   says it in `yes`: `once` for these words alone, `standing` for these words and the
   kind from then on, or `none` when the policy in force rules it out. The page posts it

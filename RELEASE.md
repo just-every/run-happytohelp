@@ -1,55 +1,67 @@
-# HappyToHelp 0.4.122
+# HappyToHelp 0.4.123
 
-See what your agent would have sent by itself before you switch it on, keep every answer a customer writes under a quoted mail, let your agent send a reply at a set time, and find every call that waits for you on your Today.
+A new company that wants to be asked first starts quiet, answers your people write in their own mailbox show in the ticket, HappyToHelp can read a Microsoft 365 mailbox without writing to it, and your own agent can leave drafts on any installation.
 
 **What you can do now**
 
-- **See what would leave without you.** **Reports → Before you switch on** has a new panel, "If you switch on". It takes the answers your agent recorded against your old tickets and counts them under the rules you have now: what would go out by itself, what would wait for your yes, and what would get no reply. It sends nothing and saves nothing.
-- **Find everything that waits on your Today.** When you use HappyToHelp with a Business, your agent can now put every held call on your Today, with the words you are asked about: a first reply, a help article, a conversation it wants to start, a ticket notice, and whatever your company's policy holds. Before, that worked only for replies the agent itself had marked.
-- **Say yes to a reply that goes out later.** The approval page shows the words and the time. On the ticket, **Schedules** shows what waits and which agent scheduled it, and anybody on the team can cancel it there.
-- **Sign in when mail is not set up yet.** The sign-in page now names the command that prints a one-time link for you.
+- **Start without a word to anybody.** When your company's rule is "ask me first" for messages to customers, a new installation sends them nothing by itself: no away message, no "Request received", no "solved", no rating request, and the assistant starts in Draft. **Settings → Workspace → Notifications** shows each automatic message with one lasting switch. The assistant has its own under **Settings → AI**.
+- **Know that the assistant follows the same rule.** The built-in assistant could answer customers by itself although your Business said to ask first. It now goes to Draft, and the AI page says why.
+- **Go on answering in your mailbox.** What your people write in a connected Gmail, Microsoft 365 or IMAP mailbox itself now stands in the ticket as the team's, and is mailed to nobody.
+- **See who waits in a Microsoft 365 mailbox**, a shared one too, before you move anything. HappyToHelp only reads it. Microsoft asks for an app your company registers; [the steps](docs/moving-in.md#microsoft-365) are written out.
+- **Let your own agent draft replies.** Any installation will do, with no Run Edit Run Business and no email. The agent reads what waits and leaves a reply in your reply box. Only you can send it. [How to set it up](docs/connected-applications.md#let-your-own-agent-draft-replies).
+- **Hear when a mailbox stops.** If a connected mailbox stops letting HappyToHelp in, or its provider has been silent for hours, each owner gets one mail about it. The mailbox page says in plain words what happened and what to press.
 
 **What an agent can now do**
 
-- Give a reply a time with `send_at`, see what became of it, and take it back with `happytohelp.conversations.unschedule`. A reply scheduled now needs the same yes as one sent now. One about money, or marked `ask_owner`, always asks.
-- Read what would go out by itself with `happytohelp.switch_on.dry_run`.
-- Name a ticket by its visible number, its old number or one of its messages. The refusal then gives the right id.
+- Read every time as an ISO time beside its number.
+- Ask to write first to one customer who has never written, with `new_person` in `happytohelp.conversations.start`. The owner sees that person, how the company knows them and the exact message. Only his yes adds the person and sends it.
+- Turn the away message on or off and set its words, with `happytohelp.away_message.set`. Turning it on or changing the words asks as a message to customers does.
+- See which arguments a tool did not know, in `arguments_not_used`, instead of taking a whole list for a narrower one.
 
 **Mended**
 
-- An answer a customer wrote below the quoted mail was refused and lost. It now comes in.
-- The team is told about every ticket on which a person waits, also when the subject reads like a payment notice.
-- When mail that names a ticket waits in **Suspended**, the ticket's team is told once, and reminders to that customer pause.
-- A plain wish for no more mail is understood in nine languages.
-- A reviewed import can be applied after new customers have written. It failed every time.
-- A later import file no longer reads back everything brought in before it, which could fail in a workspace with thousands of conversations. A preview that failed can be run again, and a refused import says what is in the way and who can change it.
-- The sender's name is kept when a mail gateway passes on "Name <address>" as JSON.
+- Mail that a provider lists but does not hand over is asked for until it comes. It was given up after three tries, and an empty copy was kept.
+- When a teammate writes to a client with the office in copy, the client is the customer on the ticket, not the teammate.
+- Gmail mail that is moved into the Inbox later comes in.
+- "Request received" and "solved" leave from the connected mailbox the customer wrote to, and nobody gets "Request received" for old mail or after a teammate has already answered.
+- An old conversation comes in without the one file that is too big, and says so.
+- A later import file is planned from the records it changes, so it stays quick with thousands of them. A refused undo names the newer files to undo first.
 
 **Before you rely on it**
 
-- **A scheduled reply leaves at its time without another tap.** When it is due, HappyToHelp asks again whether agents are stopped, whether the agent still has its access and your yes, whether your policy is the same, whether anybody has written on the ticket, who would receive it, and whether one of them has asked for no more mail. If anything has changed, nothing is sent and nothing tries again; the agent finds it under `not_sent`. A rule that lets small sums go is not used for scheduled replies: they ask.
-- **Mail that was refused before is now a customer's message**, so your ordinary automatic answers apply to it. Mail whose own words cannot be told from the quoted ones waits in **Suspended**. A signature or footer below a quote can come in with the message.
-- The panel counts under your policy for an ordinary support agent. A rule that names one agent can change its real numbers, and replies about small sums are counted as waiting.
-- Your Business has to know these requests to show them on Today. The approval link works without it. A call held for somebody other than you, or under a newer kind of policy (`/2`), has only the link.
-- All of this was tried on synthetic data and played providers.
+- **A new owner without mail still needs a link.** Sign-in works with a mailed link, a one-time link from the command the sign-in page names, or your password. Opening HappyToHelp from your Business in one step is not in this release.
+- The quiet start is for new installations. If you say "ask me first" later, the assistant goes to Draft, but the away message and the two emails stay as they are until you switch them off.
+- An answer written in the mailbox shows only if it is fetched before the customer writes again. In a trial with 15 such answers, 13 showed and one supplier order rightly stayed out. **One answer was missing**, because its customer had written again first.
+- Replies sent while a mail provider is down can end as "unknown". Five did in that trial and never left. HappyToHelp does not send them again: look in the sent mail, and write again if they are not there.
+- In a shared Microsoft 365 mailbox, answers count only if Microsoft keeps a copy there. The steps say how to turn that on.
+- An agent's request to write to a new person has only the approval link so far. It does not show on your Business's Today.
+- **No real Gmail, Microsoft 365 or IMAP mailbox was used.** All of this was tried on synthetic data and played providers.
 
 **What the update changes for what is already there**
 
-- Requests that wait keep waiting, and your yes sends them once. A lasting yes stays as it is, with its last day.
-- If your agent may write to customers without a yes only through a rule for everything (`*`), it now asks you once, at its first message.
+- **The assistant.** A workspace whose Business asks before customer messages, also by a general rule, goes to Draft within a minute of the update. The owner may choose automatic again on the AI page.
+- **A connected mailbox.** Answers written there since the last look begin to show in tickets. "Request received" and "solved" leave from that mailbox instead of the workspace's sender. Mail of which only an empty copy was kept is asked for again.
+- Your automatic messages, the away message, waiting requests, a lasting yes and scheduled replies stay as they are. In our trial the update itself sent no mail.
 
-**No migration**, and no new grant.
+**No migration**, and no new grant except for the new away message tool.
 
-**You can undo** to 0.4.121 on the same stores. It was tried on synthetic data. **First cancel replies that agents have scheduled**; read below why.
+**You can undo** to 0.4.122 on the same stores. It was tried on synthetic data. **First cancel replies that agents have scheduled**; read below why.
 
-### Upgrading from 0.4.121
+### Upgrading from 0.4.122
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. There is no migration: start 0.4.122 on the same stores.
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. There is no migration: start 0.4.123 on the same stores.
 
-Refresh tool discovery with `tools/list`. `happytohelp.conversations.reply` takes `send_at`, and there are two new tools: `happytohelp.conversations.unschedule`, which comes with the grant for replies, and `happytohelp.switch_on.dry_run`, which comes with the one for reading conversations. No grant needs renewing. An agent whose policy lets it write to customers only through a rule for everything (`*`) asks the owner once, at its first message; he says yes, or the policy names `external`. If an import stayed stuck when it was applied, apply it again.
+Refresh tool discovery with `tools/list`. Answers carry an ISO time beside each number, `happytohelp.conversations.start` takes `new_person`, and there is one new tool, `happytohelp.away_message.set`, which needs its own permission. A client that reads a mailbox's `error_code` now finds a sentence there, and the ticket it is about in `error_ticket`. `AUTOMATIC_MESSAGES` (`on` or `off`) is a new, optional setup answer that counts for new workspaces only. Look at the AI page after a minute: under a Business that asks before customer messages it now says Draft.
 
-### Returning to 0.4.121
+### Returning to 0.4.122
 
-**First cancel the replies that agents have scheduled and that still wait.** Let the agent list those tickets with `happytohelp.conversations.list` and `{"scheduled_reply":"waiting"}` and take each back with `happytohelp.conversations.unschedule`, or cancel them on each ticket under **Schedules**. 0.4.121 would send them at their time as if a teammate had scheduled them, also when agents have been stopped since, or the owner has taken his yes back.
+**First cancel the replies that agents have scheduled and that still wait.** Let the agent list those tickets with `happytohelp.conversations.list` and `{"scheduled_reply":"waiting"}` and take each back with `happytohelp.conversations.unschedule`, or cancel them on each ticket under **Schedules**. Otherwise one can fall due during the change, and 0.4.122 decides alone what becomes of it. **Disconnect a Microsoft 365 mailbox that is only read**, since 0.4.122 cannot read one. Let mail that a provider still holds back arrive first: 0.4.122 does not know those notes and will not ask for it again.
 
-Then pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.121 Worker and bindings over the same stores. **Let no agent write before it has read `tools/list` again:** 0.4.121 does not know `send_at` and sends such a reply at once. A waiting request for a reply at a set time is refused there when you approve it, and nothing is sent. Other requests keep waiting, and the owner's yes sends them once. A notice that mail waits in Suspended stays in the team's inbox without a label. A lasting yes keeps its last day. An answer written below a quoted mail is refused again there. Never replay jobs, approvals or provider requests.
+Then pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.122 Worker and bindings over the same stores.
+
+- **The away message comes back.** 0.4.122 does not know its switch, posts it whenever the team is away, and has nothing to turn it off. "Request received", "solved" and the rating request stay as you set them.
+- The assistant stays in Draft until somebody chooses automatic on the AI page, and 0.4.122 no longer changes it when the Business asks first.
+- Answers written in the mailbox stay in their tickets, but new ones do not come in. "Request received" and "solved" leave from the workspace's sender again.
+- People added by an owner's yes stay. Other requests keep waiting, and the owner's yes sends them once.
+
+Never replay jobs, approvals or provider requests.

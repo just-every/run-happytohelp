@@ -1,6 +1,9 @@
 import React, {useCallback, useEffect, useState} from 'react';
+import {useSearch} from '@tanstack/react-router';
 import {nativeRequest} from '../../transport';
 import ReportsTabs from '../reports/ReportsTabs';
+import DryRunList from './DryRunList';
+import DryRunPage from './DryRunPage';
 import SwitchOnSummary from './SwitchOnSummary';
 import SwitchOnTurn from './SwitchOnTurn';
 import './switch-on.css';
@@ -15,8 +18,14 @@ const views = [
     ['not_looked', 'Not looked at yet'],
 ];
 
-/** What a manager would have done with recent support messages, beside what happened, before sending is turned on. */
+/** The link of a dry run opens that run; without one this is the replay itself. */
 export default function SwitchOnPage({projectId}) {
+    const {run} = useSearch({strict: false});
+    return run ? <DryRunPage projectId={projectId} runId={String(run)}/> : <Replay projectId={projectId}/>;
+}
+
+/** What a manager would have done with recent support messages, beside what happened, before sending is turned on. */
+function Replay({projectId}) {
     const [days, setDays] = useState(14), [view, setView] = useState('looked'), [page, setPage] = useState(1);
     const [report, setReport] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
     const endpoint = `/api/dashboard/projects/${encodeURIComponent(projectId)}/switch-on`;
@@ -39,6 +48,7 @@ export default function SwitchOnPage({projectId}) {
             <p>What your manager would have done with recent support messages, next to what happened. <strong>Nothing on this page was sent.</strong></p>
             <label>Messages from<select className="form-select" value={days} onChange={event => { setDays(Number(event.target.value)); setPage(1); }}>{[7, 14, 30, 90].map(value => <option key={value} value={value}>Last {value} days</option>)}</select></label>
         </div>
+        <DryRunList projectId={projectId}/>
         {error && <p role="alert" className="text-danger">{error}</p>}
         {!report && loading && <p role="status">Loading…</p>}
         {report && <>

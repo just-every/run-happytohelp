@@ -33,6 +33,7 @@ import {workflowNoticeKind} from './workflow-notice-kind'
 import {starterHelpTools} from './starter-help'
 import {settingsUpdateTools} from './settings-update'
 import {switchOnTools} from './switch-on'
+import {dryRunTools} from './switch-on-dry-run'
 import {targetId as string} from './input'
 import {argumentFields,invalidArgument} from './refusals'
 import {mailArrivalSchema} from './mail-arrival'
@@ -235,5 +236,5 @@ export function happyTools(env:Env):ToolDefinition[]{
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
- return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
+ return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...dryRunTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))
 }

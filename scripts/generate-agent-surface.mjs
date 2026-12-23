@@ -38,7 +38,10 @@ try{
    ['outside','happytohelp.switch_on.outside',{state:'not_answered'}]].map(([id,tool,args])=>({id:'switch-on-'+id,tool,
    args:{...(id==='read'?{}:{id:{$fixture:'switchOn',pointer:'/conversation_id'}}),message_id:{$fixture:'switchOn',pointer:'/message_id'},...args},
    ...(id==='read'?{}:{target:{kind:'conversation',id:{$fixture:'switchOn',pointer:'/conversation_id'}}}),
-   expect:[{class:'standard',facts:{measure:1}},...(id==='read'?[{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[])]}))]
+   expect:[{class:'standard',facts:{measure:1}},...(id==='read'?[{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]:[])]})),
+  {id:'switch-on-dry-run',tool:'happytohelp.switch_on.dry_run',args:{from:'2026-03-02',to:'2026-03-09',events:[{id:'synthetic-1',conversation:'synthetic-ticket',at:'2026-03-03T09:00:00Z',
+    customer:'Is synthetic record 321-54-6789 still on file?',old:{text:'Yes, synthetic record 321-54-6789 is still on file.'},would:'reply',reply:'We will check.',better:'old'}]},
+   expect:[{class:'standard',facts:{measure:1}},{class:'sensitive',facts:{measure:1,kind:'protected-content'}}]}]
  journey.verification.owner.bindings.RER_IMPORT_DOOR={module:'tests/helpers/agent-door/import-door-binding.mjs'}
  for(const [name,file] of [['EMAIL_API_KEY','mail-key'],['EMAIL_FROM','mail-from']])journey.verification.owner.bindings[name]={module:`tests/helpers/agent-door/${file}-binding.mjs`}
  journey.verification.fixtures={module:'tests/helpers/agent-door/draft-phase-fixtures.mjs'}

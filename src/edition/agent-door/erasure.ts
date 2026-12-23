@@ -3,6 +3,7 @@ import type {Env} from '../../platform/env'
 import {contactDraftWakes} from '../../modules/conversations/draft-wake-erasure'
 import {draftOperationPrefix,draftOperationUri} from '../../modules/conversations/draft-operation'
 import {erasedHeldMail} from '../../modules/integrations/email-erasure'
+import {eraseFromRuns,runsWithGivenWords} from '../../modules/switch-on/dry-run/store'
 import {draftJobTool} from '../delegation/draft-job'
 import {specialistWriteTool} from '../delegation/specialist-job'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
@@ -50,7 +51,7 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   AND action IN ('email.suspended_recovered','email.suspended_recovered_note','api.suspended_recovered') AND target_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`)
   .bind(projectId,contactId).all<{ids:string}>()).results.flatMap(row=>JSON.parse(row.ids)).filter((id):id is string=>typeof id==='string')
  const values=[...await erasedHeldMail(env,projectId,contactId,emails),...released,...origins.results.map(row=>row.ref),...wakes.keys,contactId,...new Set([...emails,...(contact?.email?[contact.email]:[])]),...recipientRefs,
-  ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operationRefs(operations)]
+  ...(contact?.external_id?[{sourceUserId:contact.external_id}]:[]),...conversations.map(row=>row.id),...operationRefs(operations),...await runsWithGivenWords(env,projectId)]
  const erasureId=crypto.randomUUID()
  const statements=await agentErasureStatements({db:env.DB,map:contactAgentArtifacts,subject:{values:JSON.stringify(values)},secret:String(env.INTEGRATION_ENCRYPTION_KEY??''),
   tombstone:{erasure_id:erasureId,at:new Date(now).toISOString()},
@@ -60,7 +61,7 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  return [
   ...statements,wakes.retire,
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
-  ...replyErasureStatements(env.DB,projectId,contactId),
+  ...replyErasureStatements(env.DB,projectId,contactId),eraseFromRuns(env,projectId,contactId),
   // Keep the native operation and its attribution. Retire its ticket and draft
   // references even for older Workers serving this same store after put-back.
   env.DB.prepare(`UPDATE h2h_agent_operations SET target_id='',result_json='{}'

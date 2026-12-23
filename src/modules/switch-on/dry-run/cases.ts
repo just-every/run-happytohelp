@@ -1,0 +1,73 @@
+import type {Env} from '../../../platform/env'
+import {pageSize,readSwitchOn} from '../read'
+
+export type Better='old'|'new'|'same'
+export interface Judgement {better?:Better;note?:string;seconds?:number}
+export interface Verdict extends Judgement {message_id:string;conversation_id:string}
+/** One customer turn of the old service that was never imported, with what the manager would have done. */
+export interface GivenEvent extends Judgement {id:string;conversation:string;at:number;title?:string;customer:string
+ old?:{text:string;at:number|null}|null;would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
+export interface Period {startAt:number;endAt:number}
+
+/** Why a message is no fair comparison. Null means it is one. */
+export type Reason='not_judged'|'not_answered'|'unknown'|'no_words'|'own_answer'|'repeated'|'already_here'|'outside_period'
+export interface Case {key:string;conversation_id:string|null;at:number;title:string;customer:string;channel:string
+ would:string;reply:string;action:string;needs:string;recorded_at:number|null
+ old:{state:'answered'|'not_answered'|'unknown';text:string|null;at:number|null}
+ /** When HappyToHelp really answered beside the old service, or null when this is only a replay. */
+ ran_at:number|null
+ better:Better|null;note:string;seconds:number|null;reason:Reason|null}
+
+export const mostRecorded=500
+const day=86400000
+
+type Turn=Awaited<ReturnType<typeof readSwitchOn>>['turns'][number]
+
+function fairness(old:Case['old'],better:Better|undefined):Reason|null{
+ if(old.state!=='answered')return old.state
+ return old.text===null?'no_words':better?null:'not_judged'
+}
+const judged=({better,note,seconds}:Judgement)=>({better:better??null,note:note?.trim()??'',seconds:seconds??null})
+
+function replayed(turn:Turn,verdict:Judgement={}):Case{
+ const {actual,manager}=turn,reply=actual.reply
+ // A reply HappyToHelp wrote itself is the new side. What the old service sent then stands under outside.
+ const ours=!!reply&&!reply.imported&&(reply.by==='sponsored'||reply.by==='assistant')
+ const outside=actual.outside?.state==='answered'?{state:'answered' as const,text:actual.outside.text||null,at:actual.outside.at}:null
+ const old:Case['old']=outside??(reply&&!ours?{state:'answered',text:reply.text,at:reply.at}:{state:ours?'unknown':actual.state==='not_answered'?'not_answered':'unknown',text:null,at:null})
+ return {key:turn.message_id,conversation_id:turn.conversation_id,at:turn.created_at,title:turn.subject,customer:turn.customer??'',channel:turn.channel,
+  would:manager!.would,reply:ours?reply.text??'':manager!.reply,action:manager!.action,needs:manager!.needs,recorded_at:manager!.recorded_at,
+  old,ran_at:ours?reply.at:null,...judged(verdict),reason:ours&&!outside?'own_answer':fairness(old,verdict.better)}
+}
+
+/** The replay's recorded messages in the period, as the replay itself picks and reads them. */
+export async function replayCases(env:Env,projectId:string,userId:string,{startAt,endAt}:Period,verdicts:readonly (Judgement&{message_id:string})[]){
+ // The replay counts back from a moment, so a window of one day that ends a day later starts exactly at `since`.
+ const read=(since:number,page=1)=>readSwitchOn(env,projectId,userId,{days:1,page},since+day)
+ const [all,later]=await Promise.all([read(startAt),read(endAt)])
+ const recorded=all.totals.looked_at-later.totals.looked_at,notRecorded=all.totals.turns-later.totals.turns-recorded
+ if(recorded>mostRecorded)return {recorded,notRecorded,cases:null}
+ const first=Math.floor(later.totals.looked_at/pageSize)+1,last=Math.ceil(all.totals.looked_at/pageSize)
+ const pages=await Promise.all(Array.from({length:Math.max(0,last-first+1)},(_,index)=>first+index===1?all:read(startAt,first+index)))
+ const given=new Map(verdicts.map(verdict=>[verdict.message_id,verdict]))
+ return {recorded,notRecorded,cases:pages.flatMap(page=>page.turns).filter(turn=>turn.created_at<endAt).map(turn=>replayed(turn,given.get(turn.message_id)))}
+}
+
+/** What the agent brought from the old service. The list is its own, so repeats and tickets already here are taken out. */
+export async function givenCases(env:Env,projectId:string,{startAt,endAt}:Period,events:readonly GivenEvent[]):Promise<Case[]>{
+ if(!events.length)return []
+ const {results}=await env.DB.prepare('SELECT DISTINCT source_id FROM move_in_conversations WHERE project_id=? AND source_id IN (SELECT value FROM json_each(?))')
+  .bind(projectId,JSON.stringify([...new Set(events.map(event=>event.conversation))])).all<{source_id:string}>()
+ const here=new Set(results.map(row=>row.source_id)),seen=new Set<string>(),ordered=[...events].sort((a,b)=>a.at-b.at)
+ return ordered.map((event,index)=>{
+  const again=seen.has(event.id)
+  seen.add(event.id)
+  // As in the replay, several messages in a row are one turn and stand under the last one.
+  const next=ordered.slice(index+1).find(item=>item.conversation===event.conversation&&item.id!==event.id)
+  const superseded=!!next&&!(event.old&&(event.old.at===null||event.old.at<next.at))
+  const old:Case['old']=event.old?{state:'answered',text:event.old.text.trim()||null,at:event.old.at}:{state:event.old===null?'not_answered':'unknown',text:null,at:null}
+  const reason=event.at<startAt||event.at>=endAt?'outside_period':here.has(event.conversation)?'already_here':again||superseded?'repeated':fairness(old,event.better)
+  return {key:again?`${event.id}~${index}`:event.id,conversation_id:null,at:event.at,title:event.title?.trim()??'',customer:event.customer,channel:'email',
+   would:event.would,reply:event.reply?.trim()??'',action:event.action?.trim()??'',needs:event.needs?.trim()??'',recorded_at:null,old,ran_at:null,...judged(event),reason}
+ })
+}

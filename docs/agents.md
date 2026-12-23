@@ -77,6 +77,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 | `happytohelp.saved_replies.update` | `happytohelp.saved_replies.update` | Write | standard |
 | `happytohelp.settings.read` | `happytohelp.settings.read` | Read | standard, sensitive |
 | `happytohelp.settings.update` | `happytohelp.settings.update` | Write | standard |
+| `happytohelp.switch_on.dry_run` | `happytohelp.conversations.draft` | Write | standard, sensitive |
 | `happytohelp.switch_on.outside` | `happytohelp.conversations.draft` | Write | standard |
 | `happytohelp.switch_on.propose` | `happytohelp.conversations.draft` | Write | standard |
 | `happytohelp.switch_on.read` | `happytohelp.conversations.read` | Read | standard, sensitive |

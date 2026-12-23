@@ -3,6 +3,8 @@ import {HTTPException} from 'hono/http-exception'
 import type {Actor,AppEnv} from '../../platform/env'
 import {scope} from '../management/common'
 import {requireReportPermission} from '../reports/permission'
+import {ordinaryReportGuard} from '../reports/read'
+import {listRuns,readRun} from './dry-run/store'
 import {readSwitchOn} from './read'
 import {proposalSources} from './sources'
 import {views,type View} from './turns-sql'
@@ -20,6 +22,19 @@ switchOn.get('/projects/:projectId/switch-on',async c=>{
  const view=c.req.query('view')??'looked'
  if(!Object.hasOwn(views,view))throw new HTTPException(400,{message:'Unknown view'})
  return c.json(await readSwitchOn(c.env,actor.projectId,actor.id,{days:whole(c.req.query('days'),14,90),view:view as View,page:whole(c.req.query('page'),1,10000)}))
+})
+/** Dry runs over the old service's history. They count every ticket, so a member limited to some tickets reads none. */
+switchOn.get('/projects/:projectId/switch-on/runs',async c=>{
+ const actor=await scope(c)
+ await requireReportPermission(c,actor,'reports.view')
+ return c.json({runs:(await ordinaryReportGuard(c.env,actor.projectId,actor.id)).scoped?[]:await listRuns(c.env,actor.projectId)})
+})
+switchOn.get('/projects/:projectId/switch-on/runs/:runId',async c=>{
+ const actor=await scope(c)
+ await requireReportPermission(c,actor,'reports.view')
+ const run=(await ordinaryReportGuard(c.env,actor.projectId,actor.id)).scoped?null:await readRun(c.env,actor.projectId,actor.id,c.req.param('runId'))
+ if(!run)throw new HTTPException(404,{message:'This comparison is not here, or your access does not cover every ticket.'})
+ return c.json(run)
 })
 /** Where the reply the manager would have sent has its dates, amounts, numbers and payments from. */
 switchOn.get('/projects/:projectId/switch-on/:messageId/sources',async c=>{

@@ -94,6 +94,20 @@ export async function switchOnJourney(){
   const rest=(await native(base+'?view=not_looked')).turns
   assert.deepEqual(rest.map(row=>[row.customer,row.actual.state]).sort(),[['Is the blue one back?','unknown'],['Please cancel my plan.','answered_outside'],['Thanks. When does it end?','unknown']])
 
+  // A dry run over the old service's history reaches nobody: beside its own kept record every stored row stays as it was.
+  const dryRun='happytohelp.switch_on.dry_run',date=at=>new Date(at).toISOString().slice(0,10),period={from:date(Date.now()-day),to:date(Date.now()+2*day)}
+  const old={id:'c-1',conversation:'9001',at:new Date().toISOString(),customer:'Is the synthetic lamp in stock?',old:{text:'Yes, three are left.'},would:'reply',reply:'We will look into it.',better:'old',note:'The old answer settled it.'}
+  const kept=await stored(),reached=app.requests.length
+  const run=await record(dryRun,{...period,verdicts:[{message_id:answered.message_id,better:'same',seconds:60}],events:[old,{...old,id:'c-2',conversation:'9002',old:null}]})
+  assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better])],['replay',2,[['Is the synthetic lamp in stock?','old'],[turn(answered).subject||'Where is my parcel?','same']]],JSON.stringify(run))
+  const {h2h_agent_operations:operations,...untouched}=await stored(),{h2h_agent_operations:earlier,...same}=kept
+  assert.deepEqual(untouched,same,'a dry run changes no ticket, customer, draft, queue, notification, outbox or report row')
+  assert.equal(operations.length,earlier.length+1)
+  assert.equal(app.requests.length,reached)
+  const runPath=`${base}/runs/${new URL(run.url).searchParams.get('run')}`,pairs=await native(runPath)
+  assert.deepEqual(pairs.cases.map(item=>item.reason).sort(),[null,null,'not_answered','unknown'].sort())
+  assert.equal((await app.request(runPath,{token:burst.token})).status,403)
+
   // Customers, other workspaces, narrower grants and Pause stay out.
   assert.equal((await app.request(base,{token:burst.token})).status,403)
   const other=await app.seedWorkspace('elsewhere')
@@ -111,5 +125,8 @@ export async function switchOnJourney(){
   const {contact_id}=await app.first('SELECT contact_id FROM conversations WHERE id=?',burst.id)
   await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact_id}/erase`,{headers:{Origin:app.origin,Cookie:`h2h_session=${owner.token}`},body:{}})
   assert.deepEqual((await app.sql('SELECT message_id FROM switch_on_turns')).map(row=>row.message_id).sort(),[answered.message_id,quiet.message_id].sort())
+  // Nobody can tell whose words a dry run was given, so they go with any customer. What was judged of the others stays.
+  assert.deepEqual((await native(runPath)).cases.map(item=>[item.key,item.better]),[[answered.message_id,'same']])
+  for(const table of ['h2h_agent_operations','agent_door_calls'])assert.ok(!JSON.stringify(await app.sql(`SELECT * FROM ${table}`)).includes('synthetic lamp'))
  }finally{await app.close()}
 }

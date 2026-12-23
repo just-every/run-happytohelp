@@ -1032,6 +1032,40 @@ A proposal has no route to a customer. It creates no draft, message, job or
 notification, and leaves the ticket and its queue as they were. Current ticket
 access, Pause and Stop apply as they do to other tools.
 
+### Compare a past period with the old service
+
+An owner who still runs another support service can ask what HappyToHelp would
+have done with its messages. Call `happytohelp.switch_on.dry_run` with `from`
+and `to`, days in the workspace time zone. `to` is the first day left out.
+It needs the conversation read and draft scopes and a sponsor who can see all
+the workspace's reports. A sponsor limited to some brands is refused.
+
+- For messages already here, for example after an import, record your side with
+  steps 2 and 3 above, before you read the old answer. Then compare the two and
+  pass your judgement of each under `verdicts`: `message_id`, `better` (`old`,
+  `new` or `same`), and if you have them a `note` and the `seconds` you
+  measured while writing the answer.
+- Messages that are not here go under `events`. Each has the old service's own
+  `id` and `conversation`, `at`, what the `customer` wrote, what was sent as
+  `old` (`null` when nobody answered, left out when you do not know), and your
+  side in the words of `propose`, with the same judgement fields. No ticket or
+  customer is created. An event whose ticket was imported is not counted twice.
+
+One run takes at most 366 days, 500 recorded messages and 500 events.
+
+The answer has `basis`, `period`, `ran_at`, `cases`, `headline`, `measures`,
+`examples`, `not_compared` and `url`. `cases` counts only fair comparisons, and
+`not_compared` says why the others are left out. Examples where the old service
+did better come first. The reply permission in force when you call decides
+which replies would have gone out by themselves. `basis` is `side_by_side` only
+when both services really answered every message compared.
+
+`url` opens the comparison for the owner under **Reports → Before you switch
+on**, with every pair. HappyToHelp does not judge the answers itself and cannot
+tell whether you had read the old one first; the page says so. Nothing is sent
+and no report counts a run. HappyToHelp cannot tell whose words `events` hold,
+so erasing any contact removes the events of every run in the workspace.
+
 ## Find replies whose email stopped after a requester change
 
 A reply can be published, then the ticket moves to another requester before

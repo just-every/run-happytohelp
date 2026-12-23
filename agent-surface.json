@@ -5685,6 +5685,343 @@
       }
     },
     {
+      "name": "happytohelp.switch_on.dry_run",
+      "scope": "happytohelp.conversations.draft",
+      "readOnly": false,
+      "classes": [
+        "standard",
+        "sensitive"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "IDENTITY-001",
+        "REPORTS-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day, included, in the workspace time zone."
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "First day left out, at most 366 days after from."
+          },
+          "verdicts": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "message_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "better": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same"
+                  ],
+                  "description": "Your honest judgement of the two answers for this customer. old: what was really sent was better. new: yours is better. same: as good as each other. Leave it out when you cannot tell."
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Why, in one sentence the owner reads."
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 604800,
+                  "description": "How long you really took to write this answer, measured. Leave it out when you did not measure it."
+                }
+              },
+              "required": [
+                "message_id"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Your judgement of messages you recorded with propose. One without a judgement is listed as not compared."
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The old service’s own id of this customer message."
+                },
+                "conversation": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "The old service’s own id of its ticket."
+                },
+                "at": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?(Z|[+-]\\d{2}:\\d{2})$",
+                  "examples": [
+                    "2026-03-08T09:30:00+01:00"
+                  ],
+                  "description": "When the customer wrote, with its UTC offset."
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "customer": {
+                  "type": "string",
+                  "maxLength": 10000,
+                  "minLength": 1,
+                  "description": "What the customer wrote."
+                },
+                "old": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "maxLength": 10000,
+                      "description": "The words that were sent."
+                    },
+                    "at": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,3})?)?(Z|[+-]\\d{2}:\\d{2})$",
+                      "examples": [
+                        "2026-03-08T09:30:00+01:00"
+                      ],
+                      "description": "When they were sent, with the UTC offset."
+                    }
+                  },
+                  "required": [
+                    "text"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What the old service really sent. null: nobody answered. Leave it out when you do not know."
+                },
+                "would": {
+                  "enum": [
+                    "reply",
+                    "act",
+                    "hold",
+                    "none"
+                  ],
+                  "description": "As in happytohelp.switch_on.propose."
+                },
+                "reply": {
+                  "type": "string",
+                  "maxLength": 10000,
+                  "description": "Your exact words. Required for reply."
+                },
+                "action": {
+                  "type": "string",
+                  "maxLength": 2000,
+                  "description": "Required for act."
+                },
+                "needs": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "better": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same"
+                  ],
+                  "description": "Your honest judgement of the two answers for this customer. old: what was really sent was better. new: yours is better. same: as good as each other. Leave it out when you cannot tell."
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 500,
+                  "description": "Why, in one sentence the owner reads."
+                },
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 604800,
+                  "description": "How long you really took to write this answer, measured. Leave it out when you did not measure it."
+                }
+              },
+              "required": [
+                "id",
+                "conversation",
+                "at",
+                "customer",
+                "would"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Messages of the old service that are not in HappyToHelp. Only for this comparison: no ticket or customer is created."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "enum": [
+              "replay",
+              "side_by_side"
+            ],
+            "description": "side_by_side when both really answered every message compared."
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          "ran_at": {
+            "type": "string"
+          },
+          "cases": {
+            "type": "integer",
+            "description": "How many messages were a fair comparison. The measures count these."
+          },
+          "headline": {
+            "type": "string"
+          },
+          "measures": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "old": {
+                  "type": [
+                    "string",
+                    "integer",
+                    "null"
+                  ]
+                },
+                "new": {
+                  "type": [
+                    "string",
+                    "integer",
+                    "null"
+                  ]
+                },
+                "better": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same",
+                    null
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "old",
+                "new",
+                "better"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "examples": {
+            "type": "array",
+            "maxItems": 12,
+            "description": "Those where the old service did better come first.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "old": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "new": {
+                  "type": "string"
+                },
+                "better": {
+                  "enum": [
+                    "old",
+                    "new",
+                    "same",
+                    null
+                  ]
+                },
+                "note": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "title",
+                "old",
+                "new",
+                "better"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "not_compared": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string"
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "The page with every pair, for the owner."
+          }
+        },
+        "required": [
+          "basis",
+          "period",
+          "ran_at",
+          "cases",
+          "headline",
+          "measures",
+          "examples",
+          "not_compared",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.switch_on.outside",
       "scope": "happytohelp.conversations.draft",
       "readOnly": false,
@@ -7979,6 +8316,43 @@
           "class": "standard",
           "facts": {
             "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "switch-on-dry-run",
+      "tool": "happytohelp.switch_on.dry_run",
+      "args": {
+        "from": "2026-03-02",
+        "to": "2026-03-09",
+        "events": [
+          {
+            "id": "synthetic-1",
+            "conversation": "synthetic-ticket",
+            "at": "2026-03-03T09:00:00Z",
+            "customer": "Is synthetic record 321-54-6789 still on file?",
+            "old": {
+              "text": "Yes, synthetic record 321-54-6789 is still on file."
+            },
+            "would": "reply",
+            "reply": "We will check.",
+            "better": "old"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        },
+        {
+          "class": "sensitive",
+          "facts": {
+            "measure": 1,
+            "kind": "protected-content"
           }
         }
       ]

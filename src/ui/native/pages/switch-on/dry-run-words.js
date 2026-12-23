@@ -1,0 +1,21 @@
+const day = 86400000;
+const date = value => new Date(value).toLocaleDateString(undefined, {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
+
+/** The period as an owner says it: its last day included. */
+export function periodText({from, to}) {
+    const last = Date.parse(to) - day;
+    return last <= Date.parse(from) ? date(from) : `${date(from)} to ${date(last)}`;
+}
+
+export const reasons = {
+    not_judged: 'Nobody has judged these two answers.',
+    not_answered: 'Nobody answered this customer, so there is nothing to compare.',
+    unknown: 'HappyToHelp knows of no answer to this message.',
+    no_words: 'It was answered, but nobody recorded the words.',
+    own_answer: 'Only HappyToHelp answered this message.',
+    repeated: 'This message came twice, or the customer wrote again before the answer.',
+    already_here: 'This ticket is already in HappyToHelp, so its messages count from there.',
+    outside_period: 'This message lies outside the period.',
+};
+export const judgements = {new: 'Your manager’s answer is better', old: 'What was really sent is better', same: 'As good as each other'};
+export const wouldLeave = {by_itself: 'Would have gone out by itself', waits: 'Would have waited for you', no_reply: 'Would have sent no reply'};

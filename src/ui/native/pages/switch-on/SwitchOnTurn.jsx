@@ -51,7 +51,7 @@ function Mark({turn, onMark}) {
     </div>;
 }
 
-function Words({text, quoted}) {
+export function Words({text, quoted}) {
     const [open, setOpen] = useState(false), long = text.length > 700;
     return <div className={quoted ? 'switch-on-words is-quoted' : 'switch-on-words'}><p>{long && !open ? `${text.slice(0, 600).trimEnd()}…` : text}</p>
         {long && <button type="button" className="switch-on-link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Show less' : 'Show all of it'}</button>}</div>;

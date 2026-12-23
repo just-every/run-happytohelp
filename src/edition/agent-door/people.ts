@@ -116,6 +116,9 @@ export async function provesPerson(env:Env,request:Request){
  return security.installation||security.factorMethod!==null&&security.factorMethod!=='installation'||await openedFromBusiness(env,request)
 }
 
+/** A teammate's session that holds the deployment and shows nobody. */
+export const showsNobody=async(env:Env,request:Request)=>!!await nativeSession(env,request)&&!await provesPerson(env,request)
+
 async function sessionPerson(env:Env,request:Request){
  const actor=await nativeSession(env,request)
  if(!actor)return null

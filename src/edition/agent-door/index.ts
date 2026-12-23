@@ -27,7 +27,7 @@ import {isAgentPath,ownerSponsorPath} from './path'
 import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
 import {namesPersonBeingErased} from './named-people'
-import {happyPeople,nativePerson,provesPerson} from './people.ts'
+import {happyPeople,nativePerson,provesPerson,showsNobody} from './people.ts'
 import {happySettings} from './settings.ts'
 import {handleHostedManagement} from './hosted-management'
 import {presentAgents,sayWhatWaits} from './owner-door'
@@ -129,6 +129,8 @@ async function agentResponse(request:Request,env:Env,path:string){
  }
  if(path===ownerSponsorPath)return await handleDoor(env,origin,request)
  const setsRule=path==='/api/rer/agent-policy'||path==='/agents/api/policy'&&request.method==='PUT'
+ // The company's rule decides what goes out without a yes, so setting it takes the same proof as saying yes.
+ if(setsRule&&path==='/agents/api/policy'&&await showsNobody(env,request))return Response.json({code:'person_proof_required'},{status:403,headers:{'cache-control':'no-store'}})
  // What an updated store found standing is settled before another rule takes its place.
  if(setsRule)await followCompanyRule(env,true)
  const response=await handleAgentMcpUpload(request,env)??await handleDoor(env,origin,request)

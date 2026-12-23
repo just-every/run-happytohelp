@@ -514,7 +514,8 @@ the company has promised is held only when you mark it, so if you are not sure, 
   [owner's sign-in email](email.md#send-only-the-owners-sign-in-link).
   Whoever holds the deployment can open such a session, an agent on that computer
   included, so it never decides, also when the account has a password. It can pause
-  agents and stop a key he made, but not let agents go on. A refused answer is 403
+  agents and stop a key he made, but not let agents go on or change the rule they go by.
+  A refused answer is 403
   `person_proof_required`.
   `GET /agents/api/approvals` then lists what waits with a `sign_in` object, whose
   code is `owner_sign_in_required`. Other reads and answers keep their 401 and carry

@@ -154,11 +154,13 @@ export async function ownKeyJourney(){
   const oneTimeLink=async()=>{
    const {token}=await issueGrant(app.db,{projectId:project,userId:owner.userId}),entered=await app.call('/api/identity/magic-link/consume',{body:{token}})
    assert.equal(entered.data.signedIn,true)
-   return (path,body)=>app.call(path,{body,headers:{Origin:origin,Cookie:cookies(entered)[0]}})
+   return (path,body,method)=>app.call(path,{body,...(method?{method}:{}),headers:{Origin:origin,Cookie:cookies(entered)[0]}})
   }
   const deployer=await oneTimeLink()
   assert.match((await deployer('/agents/approvals/'+asks)).data,/data-person-proof/)
   assert.deepEqual([(await deployer(`/agents/api/approvals/${asks}/approve`,{revision,summary_sha256})).data.code,(await deployer('/agents/api/keys',{name:'Mine',access:'work',days:90})).data.code],['person_proof_required','person_proof_required'])
+  const {document,revision:ruled}=(await person('/agents/api/policy')).data,open={...document,rules:[{id:'all',class:'*',do:'autonomous'}]}
+  assert.deepEqual([(await deployer('/agents/api/policy',{document:open},'PUT')).data.code,(await person('/agents/api/policy')).data.revision],['person_proof_required',ruled])
   assert.deepEqual([(await deployer('/agents/api/pause',{paused:true})).status,(await deployer('/agents/api/pause',{paused:false})).status],[200,403])
   assert.equal((await person('/agents/api/pause',{paused:false})).status,200)
   const first=await answer(asks)

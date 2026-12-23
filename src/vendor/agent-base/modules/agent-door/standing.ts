@@ -4,6 +4,7 @@ import type { ClassId } from './policy/catalogue.ts'
 import type { EffectGuard } from './effect-types.ts'
 import type { ClassAndFacts, CompanyPolicyDecision, Person, PolicyState, Principal, Runtime, ToolContext, ToolDefinition } from './types.ts'
 import type { SavedApproval } from './approvals.ts'
+import { dayOf, hasEnded, untilColumn, type LastDay } from './standing-end.ts'
 import { digest } from './execution.ts'
 import { decidePolicy } from './audit.ts'
 import { matchesRef } from './people.ts'
@@ -23,7 +24,7 @@ import { businessRunning } from './business-state.ts'
 export interface StandingKind { surface: string; owner: string; rule: string; classes: ClassId[]; fingerprint: string }
 export interface StandingRow {
   id: string; business: string; installation: string; owner: string; native_owner: string; surface: string
-  rule: string; classes: string; granted_at: string; granted_by_approval: string
+  rule: string; classes: string; granted_at: string; granted_by_approval: string; until?: LastDay | null
 }
 
 /** The hold's rule id in decisions, approval reads and rows: no policy rule asked, the tool did. Business's Today matches it. */
@@ -148,11 +149,11 @@ export function holdDecision(decision: Decision, approver: string): Decision {
 
 const activeRow = `FROM agent_door_standing_approvals WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL`
 
-/** The active row of the kind, while the person who said yes is still the Business owner. A /2 send names the adopted
+/** The active row of the kind, up to the last day its owner chose and while the person who said yes is still the Business owner. A /2 send names the adopted
  * owner and his native person, and the row must be theirs. */
 export async function activeStanding(rt: Runtime, surface: string, business: string, installation: string, bound?: { owner: string; nativeOwner: string }) {
-  const row = await rt.options.db.prepare(`SELECT * ${activeRow}`).bind(business, installation, surface).first<StandingRow>()
-  if (!row) return null
+  const row = await rt.options.db.prepare(`SELECT *,${untilColumn} ${activeRow}`).bind(business, installation, surface).first<StandingRow>()
+  if (!row || hasEnded(row, rt.now())) return null
   if (bound) return row.owner === bound.owner && row.native_owner === bound.nativeOwner ? row : null
   const person = await rt.options.people.person(row.native_owner)
   const member = person?.active ? await rt.options.people.businessMember?.(person) : null
@@ -222,6 +223,10 @@ export function grantStatements(rt: Runtime, approval: { id: string; version: nu
   // A Stop that lands after the yes was read still refuses the grant in the same batch.
   const running = `EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND json_extract(envelope,'$.paused')=0)`
   return [
+    // One that has ended makes room for the new one.
+    db.prepare(`UPDATE agent_door_standing_approvals SET revoked_at=?,revoked_by='system:ended' WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL
+      AND (SELECT json_extract(yes.approvals,'$[#-1].until') FROM agent_door_approvals yes WHERE yes.id=granted_by_approval)<? AND ${marked}`)
+      .bind(new Date(rt.now()).toISOString(), business, installation, kind.surface, dayOf(rt.now()), approval.id, approval.version),
     db.prepare(`INSERT INTO agent_door_standing_approvals(id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval)
       SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${marked} AND ${running} AND NOT EXISTS(SELECT 1 FROM agent_door_standing_approvals
         WHERE business=? AND installation=? AND surface=? AND revoked_at IS NULL)

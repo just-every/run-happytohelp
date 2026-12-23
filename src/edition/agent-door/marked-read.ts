@@ -55,7 +55,8 @@ async function waiting(env: Env, rt: Runtime, saved: SavedApproval, state: Polic
     return sameFacts(saved.classes, classes) && await digest(shown) === saved.summary_sha256 ? held : 'ended'
   } catch (cause) {
     if (!(cause instanceof ToolRefusal)) throw cause
-    return FINAL.includes(cause.code) || [FACT_CHANGED, ASKED_NOT].includes(String(cause.details?.reason)) ? 'ended' : null
+    // A draft that was edited is another article than the one he was asked about.
+    return FINAL.includes(cause.code) || cause.code === 'revision_conflict' && saved.tool === 'happytohelp.articles.publish' || [FACT_CHANGED, ASKED_NOT].includes(String(cause.details?.reason)) ? 'ended' : null
   }
 }
 
@@ -76,7 +77,7 @@ export async function markedIsOver(env: Env, origin: string, saved: SavedApprova
 export async function readMarked(env: Env, rt: Runtime, record: NativeRecord, lookup: NativeLookup) {
   const { id, saved, grant } = record, manager = 'principal' in lookup
   const owned = !manager && lookup.ownerAuthority === true, follows = !manager && lookup.policyChange === true
-  // Only a marked reply is answered for here: a request that another company rule holds stays unreadable.
+  // Only a marked or held call is answered for here: a request that another company rule holds stays unreadable.
   if (!asksOwner(saved.tool, saved.args)) return null
   const state = await policyState(rt), owner = await soleOwner(rt, saved)
   if (!owner || !await running(rt, state, grant.business)) return null

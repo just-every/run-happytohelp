@@ -11,7 +11,10 @@ import {emailConfigured} from '../../modules/integrations/email-config'
 import {notificationRecipientDigest} from '../../modules/integrations/notification-recipients'
 import {assertPublicReplyPlaceholders} from '../../modules/macros'
 import {reserveOutboundTicket} from '../../modules/management/outbound-ticket-store'
+import {START_TOOL} from '../../platform/agent-message-tools'
+import {askOwnerItems,requireOwnerYes} from './ask-owner'
 import {START_ONCE} from './customer-kinds'
+import {moneyInput,requireMoneySaid} from './money-hold'
 import type {ExternalAction} from './external-tools'
 import {tellStatements} from '../../modules/customers/facts/write'
 import {tellsInput} from './facts-shape'
@@ -43,10 +46,10 @@ export function startAction(env:Env):ExternalAction<Preparation>{
 
  return {
   name:'conversations.start',title:'Start a conversation with people the company already deals with',
-  description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown. The exception is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. Repeating the call with the same idempotency key never sends twice.`,
+  description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown. The exception is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. A message about money is held for the owner in any case. Repeating the call with the same idempotency key never sends twice.`,
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','NOTIFY-001'],once:START_ONCE,
   input:{people:{type:'array',items:{type:'string',minLength:1,maxLength:320},minItems:1,maxItems:maxPeople,uniqueItems:true,description:'Contact ids from happytohelp.people.read, or the email addresses of people already here.'},
-   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another.'},...tellsInput},
+   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another.'},...moneyInput,...tellsInput},
   required:['people','subject','content'],
   output:{started:{type:'array',items:{type:'object',properties:{person:{type:'string'},id:targetId,conversation_id:targetId,message_id:targetId},required:['person','id','conversation_id','message_id'],additionalProperties:false}},
    skipped:skippedSchema,delivery:{type:'string'}},
@@ -54,6 +57,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   subject:()=>null,
   changed:result=>(result.started as Started[]).map(person=>person.conversation_id),
   target:async()=>null,
+  words:async(_actor,args)=>`${args.subject}\n${args.content}`,
   async prepare(actor,args){
    const content=String(args.content),subject=String(args.subject).trim()
    if(!content.trim())throw invalidArgument('content','words for the people you write to, not blank')
@@ -77,7 +81,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
     counterparty:'known',measure:recipients.length,content:[subject,content],
     summary:{...(recipients.length===1?{target:{id:first.id,name:first.name}}:{}),
      recipients:recipients.map(person=>person.email),
-     items:[recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
+     items:[...askOwnerItems(START_TOOL,args),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
       ...recipients.map(({id,name})=>`Email recipient: ${name} (${id})`),
       ...skipped.map(({person,id,detail})=>`Left out. ${detail} ${id?`${names.get(id)} (${id})`:person}`),
       ...(mailbox?[`Sent from ${mailbox.address}`]:[]),`Subject: ${subject}`,...told.filter(fact=>recipients.some(({id})=>id===fact.customer)).map(fact=>fact.words),content]},
@@ -88,6 +92,8 @@ export function startAction(env:Env):ExternalAction<Preparation>{
     audienceDigest:digest,mailbox:mailbox?.id??null}}
   },
   async execute(actor,args,authority,state){
+   requireOwnerYes(START_TOOL,args,authority[nativeAgentAuthority].ctx)
+   requireMoneySaid(args,authority[nativeAgentAuthority].ctx)
    const started:Started[]=[],skipped=[...state.skipped],jobs:{body:Job}[]=[]
    // Each person commits alone. What may already be sent must be reported, never turned into a refusal that invites a second send.
    let refusal:unknown,unconfirmed=false

@@ -7,14 +7,14 @@ import {policyState,setupUrl} from '../../vendor/agent-base/modules/agent-door/p
 import {activeStanding,effectStanding,standingApplies} from '../../vendor/agent-base/modules/agent-door/standing'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,externalKind,REPLY,START_ONCE,WORKFLOW_NOTICE} from './customer-kinds'
-import {asksOwner,markToAsk} from './ask-owner'
+import {asksOwner,holdSentence,markToAsk,toolHold} from './ask-owner'
 import {happyPeople} from './people'
 import {FOLLOW} from '../../modules/move-in/follow-authority'
 import {installationTrust} from './trust'
 
 /** What a yes covers, told to the agent that asks. The owner reads `CUSTOMER_KINDS` on the approval itself. */
 const standingWords:Readonly<Record<string,{covers:string;does_not_cover:string}>>={
- [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers: they are sent without asking, until the owner takes the yes back.',
+ [REPLY]:{covers:'This yes sends this reply and also covers your later replies to customers that are not about money: they are sent without asking, until the end date the owner chooses or until he takes the yes back.',
   does_not_cover:markToAsk+' Conversations you start, help articles and workflow notices to customers each ask separately. If the company\'s policy later asks, limits or reviews messages itself, that rule decides.'},
  [ARTICLE]:{covers:'This yes publishes this exact draft and also covers later help articles, until the owner takes it back.',
   does_not_cover:'Replies to customers, conversations you start and workflow notices each ask separately.'},
@@ -44,8 +44,10 @@ export async function heldWords(env:Env,origin:string,approvalId:string,today=fa
  if(!saved?.tool)return null
  const kind=saved.standing?.surface,first=kind===undefined?undefined:standingWords[kind]
  const after='Nothing more is needed from you for this call: it runs by itself when the answer is yes. Do not send it again or another way. The same idempotency_key returns its result.'
- if(asksOwner(saved.tool,saved.args))return {covers:'This yes sends this one reply, which you marked with ask_owner.',
-  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner:tellOwner(saved.result.approval!.url,today),after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
+ const why=asksOwner(saved.tool,saved.args)?toolHold(saved.args):null
+ if(why&&saved.tool!==REPLY_TOOL)return {covers:holdSentence(saved.tool,why)+' This yes covers this one call.',does_not_cover:'It allows nothing else, and no lasting yes frees it.',tell_owner:tellOwner(saved.result.approval!.url,today),after_approval:after}
+ if(asksOwner(saved.tool,saved.args))return {covers:why?holdSentence(saved.tool,why)+' This yes sends this one reply.':'This yes sends this one reply, which you marked with ask_owner.',
+  does_not_cover:'It allows no other reply. Whether an ordinary reply needs a yes stays as it was. '+markToAsk,tell_owner:tellOwner(saved.result.approval!.url,today),after_approval:after+' You may tell the customer in an ordinary reply that you have asked. Do not promise anything in it and do not name the money, or that reply is held too. Neither that nor a new message from the customer cancels this. When you come back, read the ticket with happytohelp.conversations.read: ticket.asked_owner shows his yes or his no and what to do next. happytohelp.conversations.list with needs_reply names under owner_answers each ticket where he said no, or said yes and nothing was sent.'}
  if(first)return {...first,after_approval:after+(kind===START_ONCE?'':' Others of this kind that wait at that moment are not sent by this yes: make each of those calls again with a new idempotency_key.')}
  const decision=saved.result.decision,rules=[...new Set((decision?.classes??[]).flatMap(item=>item.do==='approval'&&item.rule?[item.rule]:[]))]
  const {rt}=runtime(env,origin)
@@ -71,8 +73,9 @@ export async function replyPermission(env:Env,ctx:Pick<ToolContext,'origin'|'age
   ?!!effectStanding(tool,REPLY,document,decision,state.effectAdoption!.owner,state.effectAdoption!.surfaces)
   :standingApplies(tool,REPLY,document,decision,{seed:rt.options.seed,specialist:ctx.agent.specialist??null,agent:ctx.agent.id}))
  const others=standingWords[REPLY].does_not_cover
- if(stands)return await activeStanding(rt,REPLY,state.business!,trust.installationId)
-  ?{state:'allowed',explanation:'The owner has said yes to replies: happytohelp.conversations.reply sends without asking, until the owner takes the yes back.',does_not_cover:others}
+ const yes=stands&&await activeStanding(rt,REPLY,state.business!,trust.installationId)
+ if(stands)return yes
+  ?{state:'allowed',explanation:'The owner has said yes to replies: happytohelp.conversations.reply sends without asking, '+(yes.until?`up to and including ${yes.until} (UTC). The next reply after that day asks the owner again. He can take the yes back before.`:'until the owner takes the yes back.'),...(yes.until?{until:yes.until}:{}),does_not_cover:others}
   :{state:'first_reply_asks',explanation:'Only your first reply waits for the owner. '+standingWords[REPLY].covers+' You do not need a yes for each reply.',does_not_cover:others}
  switch(decision.result){
   case 'autonomous':return {state:'allowed',explanation:'The company\'s policy lets replies to customers go out without asking, within any limit it sets.',does_not_cover:markToAsk+' Past a limit, the policy\'s next rule decides.'}

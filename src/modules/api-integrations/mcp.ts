@@ -14,7 +14,7 @@ const tools=[
  tool('update_contact','contacts:write','PUT','/contacts/{id}',{...id,name:str},['id']),
  tool('list_articles','articles:read','GET','/articles',{limit:{type:'integer'},cursor:str}),
  tool('draft_article','articles:write','POST','/articles',{title:str,content:str,slug:str},['title','content']),
- tool('reply','messages:write','POST','/conversations/{id}/messages',{...id,localId:str,content:str,expectedRevision:{type:'integer'}},['id','localId','content','expectedRevision']),
+ tool('reply','messages:write','POST','/conversations/{id}/messages',{...id,localId:str,content:str,expectedRevision:{type:'integer'},money:{type:'string',enum:['none'],description:'Only when an answer asks for it: these words give, promise, refuse and change no money'}},['id','localId','content','expectedRevision']),
  tool('resolve','conversations:write','POST','/conversations/{id}/resolve',id,['id'])
 ]
 export function mcpApi(app:Hono<ApiEnv>){

@@ -5,6 +5,8 @@ import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {connectedArticlePublic,connectedArticleSnapshot} from '../../modules/knowledge/connected-articles'
 import {writeArticle} from '../../modules/knowledge/article-write'
 import type {ExternalAction} from './external-tools'
+import {askOwnerItems,requireOwnerYes} from './ask-owner'
+import {moneyInput} from './money-hold'
 import {targetId} from './input'
 import {hashToken} from '../../platform/auth'
 import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/document'
@@ -22,6 +24,7 @@ interface Article {
 
 type Publication=Article&{wordsDigest:string}
 
+const tool='happytohelp.articles.publish'
 export function publicationAction(env:Env):ExternalAction<Publication>{
  async function target(actor:Actor,id:string):Promise<Article>{
   const snapshot=await connectedArticleSnapshot(env,actor.projectId,id,actor.id).catch(error=>{
@@ -34,26 +37,32 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
 
  return {
   name:'articles.publish',title:'Publish a help article',
-  description:'Publish the current draft to the public help center under its existing collection settings.',
+  description:'Publish the current draft to the public help center under its existing collection settings. HappyToHelp holds an article that gives, refuses or changes money, or names a price that is not in the published articles yet, for the owner\'s own yes.',
   kind:'article',permission:'knowledge.publish',clauses:['KNOWLEDGE-001','SURFACE-001','SURFACE-002'],
-  input:{id:targetId,source_revision:{type:'integer',minimum:1}},required:['id','source_revision'],
+  input:{id:targetId,source_revision:{type:'integer',minimum:1},money:{...moneyInput.money,description:'decides: this article gives, refuses or changes money, or names a price that is not published yet, so the owner is asked. HappyToHelp also reads the words itself.'}},required:['id','source_revision'],
   output:{article:{type:'object',properties:{id:targetId,status:{const:'published'}},required:['id','status'],additionalProperties:false}},
   target,
+  async words(actor,args){
+   const article=await target(actor,String(args.id))
+   // Another revision than the one named is refused below, so only the words that can go out are read.
+   return article.source_revision===args.source_revision?[article.title,article.summary,article.content].join('\n'):null
+  },
   async prepare(actor,args){
    const article=await target(actor,String(args.id))
    if(article.status!=='draft'||article.source_revision!==args.source_revision)throw new ToolRefusal('revision_conflict')
    if(!await connectedArticlePublic(env,actor.projectId,article.id))throw new ToolRefusal('article_not_public')
    const wordsDigest=await hashToken(canonical([article.slug,article.title,article.summary,article.content]))
    return {state:{...article,wordsDigest},counterparty:'public',measure:1,content:[article.title,article.summary,article.content],
-    summary:{target:{id:article.id,name:article.title},items:[`Public help article at /help/${actor.projectId}/${article.slug}`,article.summary,article.content].filter(item=>item.trim())}}
+    summary:{target:{id:article.id,name:article.title},items:[...askOwnerItems(tool,args),`Public help article at /help/${actor.projectId}/${article.slug}`,article.summary,article.content].filter(item=>item.trim())}}
   },
   delivery(actor,article){
    // A public page reaches every customer who opens it; the plan counts it as one public delivery.
    return {audience:'public-help-center',recipients:1,evidence:{project:actor.projectId,article:article.id,slug:article.slug,
     sourceRevision:article.source_revision,publicationVersion:article.publication_version,wordsDigest:article.wordsDigest}}
   },
-  async execute(actor,_args,authority,article){
+  async execute(actor,args,authority,article){
    const grant=authority[nativeAgentAuthority],{sql,params,ctx}=grant
+   requireOwnerYes(tool,args,ctx)
    if(ctx.standing)(grant.assertions??=[]).push({sql:confirmedPublication,params:[ctx.standing.standing]})
    const guard={sql:`SELECT 1 WHERE EXISTS(${sql}) AND EXISTS(SELECT 1 FROM knowledge_articles
     WHERE id=? AND project_id=? AND status='draft' AND publication_version=?)`,

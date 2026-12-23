@@ -65,7 +65,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  const firstAsk=await ask(reply,args)
  assert.ok(firstAsk.view.summary.items.includes(args.content),'he sees the exact words')
  assert.deepEqual(firstAsk.view.summary.recipients,[first.from])
- assert.match(firstAsk.view.standing.words,/send replies to customers from now on/)
+ assert.match(firstAsk.view.standing.words,/send replies to customers without asking you, until the end date/)
  assert.equal((await call(reply,args)).outcome,'pending','a replay before his yes asks nothing new')
  await settle()
  const carrying=text=>mail().filter(item=>item.text?.includes(text))
@@ -95,7 +95,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  assert.ok(replies,'his yes stands for replies')
 
  // Later replies send under his standing yes, once each and with no new ask; the receipt names it.
- const second=await ticket('standing'),secondArgs={...second.args,content:'Your refund is on its way.'}
+ const second=await ticket('standing'),secondArgs={...second.args,content:'Your parcel is on its way.'}
  const again=resultOf(await rpc('tools/call',{name:reply,arguments:secondArgs}))
  assert.equal(again.isError,false,JSON.stringify(again))
  assert.equal(again._meta['com.runeditrun/receipt'].standing_approval,replies)

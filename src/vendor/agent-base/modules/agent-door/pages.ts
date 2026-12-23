@@ -29,6 +29,8 @@ const time = (value: string | number) => {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : `<time datetime="${date.toISOString()}">${escape(utc.format(date))}</time>`
 }
+/** A day, not a moment: it is the same day for everybody. */
+const lastDay = (value: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
 const zone = '<p class="meta" data-time-zone>Times are UTC.</p>'
 const action = (url: string, label: string, attributes = '', fields = '') => `<form action="${escape(url)}" method="post" data-json-action>${fields}<button type="submit" ${attributes}>${escape(label)}</button></form>`
 const empty = (text: string) => `<p class="muted">${escape(text)}</p>`
@@ -186,7 +188,9 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   if (marks.length) content += `<p class="meta">Approved by ${marks.map(mark => `${escape(mark.name ?? 'a person')}, ${time(mark.at)}`).join('; ')}</p>`
   content += actionSummary(approval.summary)
   if (approval.standing?.words && approval.state === 'pending') content += `<p data-approval-standing>${escape(approval.standing.words)}</p>`
-  if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
+  const ends = approval.state === 'pending' ? approval.standing : undefined
+  const until = ends?.until_choices ? `<div class="field"><label for="until">Your yes to later ones ends after</label><select id="until" name="until">${ends.until_choices.map(value => `<option value="${escape(value)}"${value === ends.until ? ' selected' : ''}>${escape(lastDay(value))}</option>`).join('')}</select><p class="meta">After that day the next one asks you again. Nothing that waits is lost.</p></div>` : ''
+  if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect + until)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
   content += `<details><summary>Details</summary><dl class="fields"><div><dt>Policy</dt><dd>${rules.length ? escape(rules.join('; ')) : 'No rule was recorded.'}</dd></div><div><dt>Who decides</dt><dd>${escape(await approverNames(rt, approval.approvers))}</dd></div><div><dt>Policy version</dt><dd>${escape(approval.revision ?? 'Not set')}</dd></div><div class="id"><dt>Action</dt><dd>${escape(approval.tool)}</dd></div></dl></details></section>`
   return shell(rt, name, content + zone)
 }
@@ -215,8 +219,8 @@ const headless = (request: Request, response: Response) => request.method === 'H
 async function standingList(rt: Runtime, request: Request, person: Person) {
   const response = await standingDoor(rt, request, person)
   if (!response.ok) return ''
-  const rows = ((await response.json()) as { standing: Array<{ id: string; surface: string; tool: string | null; granted_at: string; revoked_at: string | null }> }).standing.filter(row => !row.revoked_at)
-  return rows.length ? `<section aria-labelledby="standing-title"><h2 id="standing-title">Standing approvals</h2><ul class="stack">${rows.map(row => `<li><a class="row-title" href="/agents/standing/${segment(row.id)}" data-standing-id="${escape(row.id)}">${escape(row.tool ? actionName(rt, row.tool) : row.surface)}</a><p class="meta">since ${time(row.granted_at)}</p></li>`).join('')}</ul></section>` : ''
+  const rows = ((await response.json()) as { standing: Array<{ id: string; surface: string; tool: string | null; granted_at: string; revoked_at: string | null; until: string | null; ended: boolean }> }).standing.filter(row => !row.revoked_at)
+  return rows.length ? `<section aria-labelledby="standing-title"><h2 id="standing-title">Standing approvals</h2><ul class="stack">${rows.map(row => `<li><a class="row-title" href="/agents/standing/${segment(row.id)}" data-standing-id="${escape(row.id)}">${escape(row.tool ? actionName(rt, row.tool) : row.surface)}</a><p class="meta">since ${time(row.granted_at)}, ${row.until ? `${row.ended ? 'ended after' : 'until'} ${escape(lastDay(row.until))}` : 'no end date'}</p></li>`).join('')}</ul></section>` : ''
 }
 
 /** One standing approval for its native owner: what it lets the manager send, since when, and one Take back. */
@@ -225,10 +229,11 @@ async function standingPage(rt: Runtime, request: Request, person: Person, segme
   try { id = decodeURIComponent(segmentId) } catch { return shell(rt, 'Standing approval', '<h1>Not found</h1><a href="/agents">Open Agents</a>', 400) }
   const response = await standingDoor(rt, request, person, id)
   if (!response.ok) return shell(rt, 'Standing approval', '<h1>Not found</h1><p>It does not exist, or it is not yours to see.</p><a href="/agents">Open Agents</a>', 404)
-  const { standing } = await response.json() as { standing: { surface: string; tool: string | null; words: string | null; granted_at: string; granted_by_approval: string; revoked_at: string | null; in_force: boolean } }
+  const { standing } = await response.json() as { standing: { surface: string; tool: string | null; words: string | null; granted_at: string; granted_by_approval: string; revoked_at: string | null; until: string | null; ended: boolean; in_force: boolean } }
   const name = standing.tool ? actionName(rt, standing.tool) : standing.surface
-  let content = `<h1>${escape(name)}</h1><section aria-label="Standing approval"><p class="state" data-standing-state="${standing.revoked_at ? 'taken-back' : standing.in_force ? 'in-force' : 'not-in-use'}"><strong>${standing.revoked_at ? `Taken back ${time(standing.revoked_at)}` : standing.in_force ? 'Your manager can do this without asking you.' : 'Not in use while agents are paused or your policy asks each time.'}</strong></p>`
+  let content = `<h1>${escape(name)}</h1><section aria-label="Standing approval"><p class="state" data-standing-state="${standing.ended ? 'ended' : standing.revoked_at ? 'taken-back' : standing.in_force ? 'in-force' : 'not-in-use'}"><strong>${standing.ended ? `Ended after ${escape(lastDay(standing.until!))}. The next one asks you again.` : standing.revoked_at ? `Taken back ${time(standing.revoked_at)}` : standing.in_force ? 'Your manager can do this without asking you.' : 'Not in use while agents are paused or your policy asks each time.'}</strong></p>`
   content += `<p class="meta">Since your yes ${time(standing.granted_at)} · <a href="/agents/approvals/${segment(standing.granted_by_approval)}">first request</a></p>`
-  if (!standing.revoked_at) content += `<div class="actions">${action(`/agents/api/standing/${encodeURIComponent(id)}/take-back`, 'Take back', 'data-standing-action="take-back"')}</div>`
+  if (!standing.revoked_at && !standing.ended) content += `<p data-standing-until="${escape(standing.until ?? '')}">${standing.until ? `It ends after ${escape(lastDay(standing.until))}. The next one then asks you again.` : 'It has no end date: it was given before this could be chosen, or for a kind without one. Take it back and the next one asks you again.'}</p>`
+  if (!standing.revoked_at && !standing.ended) content += `<div class="actions">${action(`/agents/api/standing/${encodeURIComponent(id)}/take-back`, 'Take back', 'data-standing-action="take-back"')}</div>`
   return shell(rt, name, content + '</section>' + zone)
 }

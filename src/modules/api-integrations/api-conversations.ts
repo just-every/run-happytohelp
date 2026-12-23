@@ -1,3 +1,4 @@
+import {requireNoMoney} from './money-reply'
 import {ApiError} from './errors'
 import {uploadApi} from './api-upload'
 import {conversationReach} from './reach'
@@ -55,6 +56,7 @@ export function conversationApi(app:Hono<ApiEnv>){
   if(typeof b.content==='string'&&b.content.length>100000)throw new ApiError(413,'payload_too_large')
   if(typeof b.localId!=='string'||!b.localId||b.localId.length>200||typeof b.content!=='string'||!b.content.trim()||b.content.length>100000||!Number.isSafeInteger(b.expectedRevision)||b.expectedRevision<0||reservedLocalId(b.localId)||b.authoring!==undefined||b.generationId!==undefined||b.resolve!==undefined)throw new HTTPException(400,{message:'Invalid API reply command'})
   const actor={id:'api:'+a.tokenId,projectId:a.projectId,role:'operator' as const}
+  await requireNoMoney(c.env,a.projectId,current.id,b)
   const result=await admitMessage(c.env,{actor,projectId:a.projectId,conversationId:current.id,localId:b.localId,content:b.content,expectedRevision:b.expectedRevision,expectedLastMessageId:b.expectedLastMessageId,tokenAuthority:a})
   if(!result.accepted)throw new HTTPException(409,{message:'Conversation or authority changed'})
   if(!result.duplicate)c.executionCtx.waitUntil(applyMessageEffects(c.env,result.message!,actor))

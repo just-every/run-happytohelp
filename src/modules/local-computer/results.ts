@@ -2,6 +2,7 @@ import {protectLocalModelResult,discloseLocalModelFields} from '../knowledge/loc
 import {inCron,cronRoom} from '../../platform/cron-budget';
 import {type App,type Integration,HELD_FOR_OPERATOR,jobAccessSql,id,now,present,requireValue,text} from './contracts';
 import {customerAiSql} from '../ai-support/reply-mode';
+import {aPersonAnswers} from '../conversations/money/automatic';
 import {doNotWriteSql} from '../customers/do-not-write';
 import {ownedJob} from './jobs';
 import {approveFollowUp} from './follow-up';
@@ -36,7 +37,9 @@ export async function resumeResultEffects(c:any,integration:Integration,jobId:st
  // Outside auto the verified reply is held for the operator: the report stays completed and offers it as a draft.
  // Held is final for automatic delivery: a held job's pending effect settles without a delivery, whatever the mode now is.
  // The held mark lands only while no legacy delivery was started, so a report is held or delivered, never both.
- if(j.mode==='resolve_reply'&&j.delivery_state!==HELD_FOR_OPERATOR&&result.verified&&!Object.hasOwn(result,'replies')&&result.reply_draft){const receipt:any=await deliver(c,integration,j,text(result.reply_draft),result.attachment_ids||[],'legacy',true,true);if(!receipt)await c.env.DB.prepare(`UPDATE local_jobs SET delivery_state='${HELD_FOR_OPERATOR}' WHERE id=? AND NOT EXISTS(SELECT 1 FROM local_receipts WHERE job_id=? AND proposal_id='legacy' AND kind='reply')`).bind(j.id,j.id).run();else if(receipt.status!=='sent')await c.env.DB.prepare("UPDATE local_jobs SET status="+reopenUnlessReplaced+",delivery_state='review' WHERE id=?").bind(j.id).run();}
+ if(j.mode==='resolve_reply'&&j.delivery_state!==HELD_FOR_OPERATOR&&result.verified&&!Object.hasOwn(result,'replies')&&result.reply_draft){const started=await c.env.DB.prepare("SELECT 1 FROM local_receipts WHERE job_id=? AND proposal_id='legacy' AND kind='reply'").bind(j.id).first(),money=!started&&await aPersonAnswers(c.env,j.project_id,j.conversation_id,text(result.reply_draft));
+ // Words about money wait for the operator too, unless their delivery has already begun.
+ const receipt:any=money?null:await deliver(c,integration,j,text(result.reply_draft),result.attachment_ids||[],'legacy',true,true);if(!receipt)await c.env.DB.prepare(`UPDATE local_jobs SET delivery_state='${HELD_FOR_OPERATOR}' WHERE id=? AND NOT EXISTS(SELECT 1 FROM local_receipts WHERE job_id=? AND proposal_id='legacy' AND kind='reply')`).bind(j.id,j.id).run();else if(receipt.status!=='sent')await c.env.DB.prepare("UPDATE local_jobs SET status="+reopenUnlessReplaced+",delivery_state='review' WHERE id=?").bind(j.id).run();}
  await integration.recordResult(c.env,j,result);
  await c.env.DB.prepare("UPDATE local_result_effects SET state='completed' WHERE job_id=?").bind(jobId).run();
 }

@@ -5,7 +5,7 @@ export const REPLY='happytohelp.conversations.reply.customer'
 export const ARTICLE='happytohelp.articles.publish.public'
 export const WORKFLOW_NOTICE='happytohelp.workflows.notice.customer'
 export const CUSTOMER_KINDS:Readonly<Record<string,string>>={
- [REPLY]:'Your yes sends this reply and lets your manager send replies to customers from now on without asking you. Your manager is told to ask you again before it gives or promises money, or anything you have not already promised or allowed. HappyToHelp does not check the words of a reply, so this depends on your manager. You can take your yes back at any time.',
+ [REPLY]:'Your yes sends this reply and lets your manager send replies to customers without asking you, until the end date shown with it. HappyToHelp still asks you about each reply that gives, refuses or changes money, or names a price you have not published. Your manager is told to ask you about anything else you have not promised. You can take your yes back at any time.',
  [ARTICLE]:'If this exact draft publishes successfully, your yes lets your manager publish help articles from now on without asking you. Your policy still applies. You can take this permission back at any time.',
  [WORKFLOW_NOTICE]:'Your yes makes this change and lets the workflow mail the customer, and lets your manager’s changes trigger customer notices from now on without asking you. You can take it back at any time.',
 }
@@ -15,8 +15,10 @@ export const START_ONCE='happytohelp.conversations.start.once'
 const ONCE:Readonly<Record<string,string>>={
  [START_ONCE]:'Your yes sends this text to the people listed here, once. Your manager asks you again for every other message it starts.',
 }
+/** A yes to ordinary replies ends by itself. Three months unless he picks another of these days. */
+const ENDS:Readonly<Record<string,{days:number;choices:readonly number[]}>>={[REPLY]:{days:90,choices:[30,90,365]}}
 export const standsOnce=(kind:string)=>Object.hasOwn(ONCE,kind)
 
 /** A reply or an article reaches a customer whenever the tool classes the call external. */
-export const externalKind=(kind:string)=>({words:{[kind]:(CUSTOMER_KINDS[kind]??ONCE[kind])!},...(standsOnce(kind)?{once:true as const}:{}),
+export const externalKind=(kind:string)=>({words:{[kind]:(CUSTOMER_KINDS[kind]??ONCE[kind])!},...(standsOnce(kind)?{once:true as const}:{}),...(ENDS[kind]?{ends:ENDS[kind]}:{}),
  kind:(_args:Record<string,unknown>,_ctx:unknown,classes:readonly ClassAndFacts[])=>classes.some(item=>item.class==='external')?kind:null})

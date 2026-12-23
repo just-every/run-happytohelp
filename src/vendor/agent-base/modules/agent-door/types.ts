@@ -76,9 +76,10 @@ export interface ToolDefinition {
    * ask shows for each kind; `kind` names the kind this call sends, or null when it reaches no customer. `relay: false`
    * keeps the kinds off Business's signed standing read: the owner sees and takes them back on the tool's own page.
    * `standsOnly: true`: what the call sets off runs under the standing approval itself, so a yes to one call alone cannot do it.
+   * `ends`: his yes stands until a last day he sees and may change before he says yes: `days` from now unless he picks another of `choices`.
    * `once: true`: a yes never stands for these kinds, whatever the policy allows.
    */
-  standing?: { words: Readonly<Record<string, string>>; relay?: boolean; standsOnly?: true; once?: true; kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null> }
+  standing?: { words: Readonly<Record<string, string>>; relay?: boolean; standsOnly?: true; once?: true; ends?: { days: number; choices: readonly number[] }; kind(args: Record<string, unknown>, ctx: ToolContext, classes: readonly ClassAndFacts[]): string | null | Promise<string | null> }
   name: string; title: string; description: string; scope: string; readOnly: boolean
   /** Only invoke may call this tool; omitted keeps MCP discovery and calls. */
   exposure?: 'invoke'
@@ -86,6 +87,9 @@ export interface ToolDefinition {
   /** Always enforce current native authority. On completed replay, use the
    * recorded effect facts instead of requiring consumed preparation state. */
   classify(args: Record<string, unknown>, ctx: ToolContext, completed?: readonly ClassAndFacts[]): ClassAndFacts[] | Promise<ClassAndFacts[]>
+  /** What the tool itself adds to a call before it is classified, decided once, when the call first arrives. It is saved with the call:
+   * a person approves it, and a repeat of the call gets it back. Arguments the schema does not declare can only come from here. */
+  amend?(args: Record<string, unknown>, ctx: ToolContext): Promise<Record<string, unknown>>
   run(args: Record<string, unknown>, ctx: ToolContext): Promise<{ result: unknown; resources?: Array<{ uri: string; name: string }>; undo?: unknown }>
   /** Read the public result from a native witness committed in the same D1 transaction as the mutation.
    * The context carries the retained operation ID. Return null when the witness is absent.
@@ -166,7 +170,7 @@ export interface AgentDoorOptions {
     verify(input: { kind: string; tool: string; args: Record<string, unknown>; principal: Principal; reference: string }): Promise<boolean>
   }
   /** Read-only native rule evaluation; may only restrict the class policy. */
-  companyPolicy?: { decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
+  companyPolicy?: { /** A call it says nothing about is decided and recorded as if there were none. */ applies?(tool: string, args: Readonly<Record<string, unknown>>): boolean; decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number

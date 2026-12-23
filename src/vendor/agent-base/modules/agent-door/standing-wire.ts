@@ -5,6 +5,7 @@ import { error, json, ToolRefusal } from './errors.ts'
 import { appendEvents } from './events.ts'
 import { policyState } from './policy-store.ts'
 import { pullBody } from './relay.ts'
+import { hasEnded, untilColumn } from './standing-end.ts'
 import { effectStanding, standingApplies, takeBack, type StandingRow } from './standing.ts'
 import type { ClassId } from './policy/catalogue.ts'
 import type { Person, Runtime } from './types.ts'
@@ -15,10 +16,12 @@ const pullClaims = ['v', 'iss', 'aud', 'sub', 'business', 'owner', 'jti', 'iat',
 const nonempty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
 const offersStanding = (rt: Runtime) => rt.tools.some(tool => tool.standing)
 const kindTool = (rt: Runtime, surface: string) => rt.tools.find(item => item.standing && Object.hasOwn(item.standing.words, surface))
-const columns = 'id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval,revoked_at,revoked_by'
+const columns = 'id,business,installation,owner,native_owner,surface,rule,classes,granted_at,granted_by_approval,revoked_at,revoked_by,'
+  + untilColumn
 
 /** Whether the row would answer the next call of its kind under the policy adopted now. */
 async function inForce(rt: Runtime, row: StandingRow, nativeOwner: string | undefined) {
+  if (hasEnded(row, rt.now())) return false
   const state = await policyState(rt)
   if (!nativeOwner || row.native_owner !== nativeOwner || state.paused || state.localPaused || !state.document) return false
   const classes = (JSON.parse(row.classes) as ClassId[]).map(cls => ({ class: cls, facts: { measure: 1 } }))
@@ -58,7 +61,7 @@ export async function relayStanding(rt: Runtime, request: Request): Promise<Resp
     const rows = (await rt.options.db.prepare(`SELECT ${columns} FROM agent_door_standing_approvals
       WHERE business=? AND installation=? AND owner=? AND revoked_at IS NULL ORDER BY surface`).bind(business, trust.installationId, owner).all<StandingRow>()).results
     const standing = []
-    for (const row of rows.filter(item => relayed(rt, item.surface))) standing.push({ id: row.id, surface: row.surface, granted_at: row.granted_at, granted_by_approval: row.granted_by_approval,
+    for (const row of rows.filter(item => relayed(rt, item.surface) && !hasEnded(item, rt.now()))) standing.push({ id: row.id, surface: row.surface, granted_at: row.granted_at, granted_by_approval: row.granted_by_approval,
       in_force: await inForce(rt, row, nativeOwner) })
     if (rt.now() / 1000 >= exp) return error('standing_unavailable', 404)
     return json({ v: 1, jti, business, installation: trust.installationId, owner, native_owner: nativeOwner ?? null,
@@ -95,5 +98,6 @@ async function view(rt: Runtime, row: StandingRow & { revoked_at: string | null 
   const tool = kindTool(rt, row.surface)
   return { id: row.id, surface: row.surface, tool: tool?.name ?? null, words: tool?.standing?.words[row.surface] ?? null,
     granted_at: row.granted_at, granted_by_approval: row.granted_by_approval, revoked_at: row.revoked_at,
+    until: row.until ?? null, ended: hasEnded(row, row.revoked_at ? Date.parse(row.revoked_at) : rt.now()),
     in_force: row.revoked_at === null && await inForce(rt, row, person.id) }
 }

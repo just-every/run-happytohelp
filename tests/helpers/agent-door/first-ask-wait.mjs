@@ -81,7 +81,7 @@ export async function firstAskWaitJourney(t){
   for(const row of standing.filter(row=>!row.revoked_at))await person('/agents/api/standing/'+row.id+'/take-back',{})
  }
 
- const refund=await answerTo('avery','Your refund of $40 is on its way.')
+ const refund=await answerTo('avery','Your order of 40 mugs is on its way.')
  const parcel=await answerTo('bailey','Your parcel is at the depot.'),replaced=await answerTo('corin','We are looking into it.')
  const [shipping,edited,stopped,declined,other]=[await guide('shipping'),await guide('edited'),await guide('stopped'),await guide('declined'),await guide('other')]
  assert.ok(shipping.expires>clock()+20*day&&refund.expires>clock()+20*day,'both kinds wait for an owner who is away')

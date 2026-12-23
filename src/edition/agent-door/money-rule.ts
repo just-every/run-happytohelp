@@ -1,0 +1,35 @@
+import type {Env} from '../../platform/env'
+import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import type {Amount} from '../../modules/conversations/money/amounts'
+import {readMoney} from '../../modules/conversations/money/judge'
+import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {decidePolicy} from '../../vendor/agent-base/modules/agent-door/audit'
+import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
+import {runtime} from './reply-permission'
+
+export interface MoneyRule {id:string;revision:number}
+const month=30*24*3600000
+
+/** What the manager gave this customer in the last 30 days without asking, so that a sum split over replies is still one sum. */
+async function givenUnasked(env:Env,projectId:string,ticket:string,since:number):Promise<Amount[]>{
+ const {results}=await env.DB.prepare(`SELECT m.content FROM conversations asked JOIN conversations c ON c.project_id=asked.project_id AND c.contact_id=asked.contact_id
+  JOIN messages m ON m.project_id=c.project_id AND m.conversation_id=c.id AND m.created_at>?
+  JOIN message_authorship a ON a.message_id=m.id AND a.source_kind='business-agent'
+  JOIN h2h_agent_operations o ON o.id=a.source_id AND o.tool=? AND o.approvers_json='[]'
+  WHERE asked.id=? AND asked.project_id=?`).bind(since,REPLY_TOOL,ticket,projectId).all<{content:string|null}>()
+ return results.flatMap(row=>{const reading=readMoney(row.content??'');return reading.gives?reading.amounts:[]})
+}
+/** The owner's own policy rule that lets small sums go: it names money, lets it run and has a limit. Anything else in the policy,
+ * such as a rule for everything or for customer messages, says nothing about giving money away. */
+export async function ruleForSmallSums(env:Env,ctx:ToolContext,projectId:string,ticket:string,named:readonly Amount[]):Promise<MoneyRule|null>{
+ const currency=named[0]!.currency
+ if(!/^[A-Z]{3}$/.test(currency)||named.some(one=>one.currency!==currency))return null
+ const {rt}=runtime(env,ctx.origin),{document,revision}=await policyState(rt)
+ if(!document?.rules.some(rule=>rule.class==='money'&&rule.do==='autonomous'&&rule.max)||revision===null)return null
+ const before=await givenUnasked(env,projectId,ticket,ctx.now()-month)
+ if(before.some(one=>one.currency!==currency))return null
+ const measure=Math.ceil([...before,...named].reduce((sum,one)=>sum+one.value,0))
+ const decision=decidePolicy(rt,{document,revision,usageToday:()=>0,call:{specialist:ctx.agent.specialist??null,agent:ctx.agent.id,classes:[{class:'money',facts:{measure,currency,counterparty:'known'}}]}})
+ const rule=document.rules.find(item=>item.id===decision.classes[0]?.rule)
+ return decision.result==='autonomous'&&rule?.class==='money'&&rule.max&&rule.max_per_day===undefined?{id:rule.id,revision}:null
+}

@@ -22,7 +22,7 @@ export function restrictDecision(policy: Decision, native?: CompanyPolicyDecisio
 }
 
 export async function companyDecision(rt: Runtime, tool: string, args: Record<string, unknown>, classes: ClassAndFacts[], target: NativeTarget | null, policy: Decision, ctx: ToolContext): Promise<CompanyPolicyDecision | undefined> {
-  if (!rt.options.companyPolicy) return undefined
+  if (!rt.options.companyPolicy || rt.options.companyPolicy.applies?.(tool, args) === false) return undefined
   let answer: unknown
   try {
     const { emit: _emit, approvers: _approvers, ...identity } = ctx

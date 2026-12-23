@@ -41,7 +41,7 @@ export async function replyModeMailHolds(){
  const edge=managedEdge(),relay=edge.outbound
  let hold=false
  edge.outbound=async(request,entry)=>{
-  if(new URL(request.url).hostname==='api.openai.com')return openaiStream('Your refund is being reviewed.',{input_tokens:5,output_tokens:3})
+  if(new URL(request.url).hostname==='api.openai.com')return openaiStream('Your request is being reviewed.',{input_tokens:5,output_tokens:3})
   if(hold&&request.method==='POST'&&new URL(request.url).pathname.endsWith('/send'))return Response.json({code:'mail_credential_revoked'},{status:401})
   return relay(request,entry)
  }
@@ -70,7 +70,7 @@ export async function replyModeMailHolds(){
   assert.equal(events[0].actor_type,'system');assert.equal(events[0].source,'system');assert.equal(events[0].outcome,'refused')
   assert.deepEqual(events[0].detail,{reason:'ai_reply_mode'})
   const safe=JSON.stringify(events)
-  for(const forbidden of [app.bindings.MAIL_API_KEY,'customer@example.test','Your refund is being reviewed.'])assert.ok(!safe.includes(forbidden),'audit contains no credentials, recipient or message content')
+  for(const forbidden of [app.bindings.MAIL_API_KEY,'customer@example.test','Your request is being reviewed.'])assert.ok(!safe.includes(forbidden),'audit contains no credentials, recipient or message content')
   await app.scheduled();assert.equal((await audit()).length,1,'replay does not duplicate the terminal audit event')
  }finally{await i.close()}
 }

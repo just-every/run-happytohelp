@@ -1,3 +1,4 @@
+import {aPersonAnswers} from '../conversations/money/automatic'
 import {requireActiveProject,isProjectActive} from '../../platform/project-status'
 import type {Env,Job} from '../../platform/env'
 import {referenceResult} from '../knowledge/result-fields'
@@ -57,6 +58,9 @@ async function runMonitoring(env:Env,job:any,request:ContextRequest){
   const candidate=insightRequest.schema.parse(await request(env,job,'insight',insightRequest))
   insight={id:crypto.randomUUID(),...candidate,help_type:analysis.help_type}
  }
+ // It shows without a person reading it first, so it never speaks of money that is given.
+ const money=insight&&await aPersonAnswers(env,job.project_id,null,[insight.content,...insight.buttons.map((button:any)=>button.text)].join('\n'))
+ if(money)insight=null
  // A summary compacts only the exact bounded evidence used by this run, after attributable analysis.
  const summaryRequest=monitorPrompt.buildSummaryRequest({...context,monitoring_packet:summaryPacket},z.object({summary:stringMax(lengthBounds(z.string().trim(),{min:1}),2400)}).strict())
  const summary=await referenceResult(env,job.project_id,'context:'+job.id,summaryRequest.schema.parse(await request(env,job,'summary',summaryRequest)),'monitoring')
@@ -67,5 +71,5 @@ async function runMonitoring(env:Env,job:any,request:ContextRequest){
  const actionIds=summaryPacket.direct_observations.map((e:any)=>e.evidence_id.replace(/^action:/,'')),summaryIds=summaryPacket.historical_summaries.map((e:any)=>e.evidence_id.replace(/^summary:/,''))
  statements.push(env.DB.prepare('DELETE FROM context_actions WHERE project_id=? AND subject_id=? AND id IN (SELECT value FROM json_each(?))').bind(job.project_id,job.subject_id,JSON.stringify(actionIds)),env.DB.prepare('DELETE FROM context_summaries WHERE project_id=? AND subject_id=? AND id IN (SELECT value FROM json_each(?))').bind(job.project_id,job.subject_id,JSON.stringify(summaryIds)),env.DB.prepare('DELETE FROM context_write_guards WHERE id=?').bind(job.id))
  await env.DB.batch(statements)
- await finishContextJob(env,job,insight?'completed':'no_op',{analysis,insight:insight?.id||null,reason:insight?'insight':analysis.decision==='no_insight'?'no_insight':'repeated_evidence'})
+ await finishContextJob(env,job,insight?'completed':'no_op',{analysis,insight:insight?.id||null,reason:insight?'insight':money?'names_money':analysis.decision==='no_insight'?'no_insight':'repeated_evidence'})
 }

@@ -94,7 +94,7 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     if (principal.consent && state.revoked.consents.includes(principal.consent)) { if (door === 'mcp') { status = 401; return refuse('unauthenticated') }; return refuse('consent_revoked') }
     const agent = await rt.options.db.prepare('SELECT revoked,sponsor FROM agent_door_agents WHERE id=?').bind(principal.agent.id).first<{ revoked: number; sponsor: string }>()
     if (revoked(state, principal) || agent?.revoked || agent && agent.sponsor !== principal.person.id) { status = 401; return refuse('unauthenticated') }
-    const { idempotency_key: _key, expected_revision: expected, ...args } = declared
+    let { idempotency_key: _key, expected_revision: expected, ...args } = declared
     const validInput = raw && validateSchema(tool.inputSchema, declared)
     const refusal = policyRefusal(rt, state, tool.classes)
     if (refusal) {
@@ -164,6 +164,11 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     const target = completed ? null : await nativeTarget(tool, args, ctx)
     if (name !== 'resources/read') row.resource = original?.resource ?? target
+    if (tool.amend && !completed) {
+      const asked = cached?.approval && await rt.options.db.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(cached.approval.id).first<{ saved: string }>()
+      if (asked) args = (JSON.parse(asked.saved) as { args?: typeof args }).args ?? args
+      else if (!previous) args = await tool.amend(args, ctx)
+    }
     if (!previous && tool.revision && expected !== undefined) {
       const current = await tool.revision(args, ctx)
       if (expected !== current) return refuse('revision_conflict', { current_revision: current })

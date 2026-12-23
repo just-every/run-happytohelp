@@ -5,7 +5,7 @@ import {ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../vendor/a
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {canReadApproval,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import type {CallResult} from '../../vendor/agent-base/modules/agent-door/types'
-import {asksOwner} from './ask-owner'
+import {askReason,asksOwner,toolHold} from './ask-owner'
 import {redacted} from './read'
 import {markedIsOver} from './marked-read'
 import {runtime} from './reply-permission'
@@ -18,7 +18,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null}
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_sent'|'yes_not_sent'|'no'|'no_answer'|'withdrawn'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held by HappyToHelp because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -78,9 +78,9 @@ const next:Readonly<Record<Answer,(asked:Asked)=>string>>={
   if(code==='reply_already_sent')return said+'Nothing more is needed.'
   // A refusal that names its own way on, such as a person who asked not to be written to.
   if(typeof fields?.next==='string')return `${said}${fields.next} Do not ask him the same again.`
-  return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
+  return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out. HappyToHelp asks him about it again when its words are about money.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
  },
- no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. Set ask_owner again only for something different.',
+ no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. HappyToHelp asks him about that one too when it refuses money in so many words. Set ask_owner again only for something different.',
  no_answer:()=>'He did not answer, and the request has run out or its words can no longer be sent. Nothing was sent. If it still matters, read the ticket as it is now and ask again with a reply that fits it and a new idempotency_key.',
  withdrawn:()=>withdrawnNext,
 }
@@ -99,7 +99,7 @@ export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:To
  if(!asked.length)return read
  const entries=await Promise.all(asked.map(async item=>{
   const answer=await answerNow(env,ctx,item),{args}=item.saved
-  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:args.ask_owner,words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),
+  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),
    next:await nextFor(env,item,answer)+(answer==='yes_sent'&&!await leftAlone(env,ticketId)&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
  }))
  return {...read,ticket:{...read.ticket,asked_owner:redacted(entries)}}
@@ -120,6 +120,8 @@ export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader
  const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
  const answer=found&&await answerNow(env,ctx,found)
  if(!answer||answer==='yes_sent'||['no_answer','withdrawn'].includes(answer)&&!own)return false
+ // HappyToHelp held the words, so there is no way to send them but a new yes.
+ if(answer==='yes_not_sent'&&!own&&toolHold(args))return false
  if(answer==='waiting'&&own)return true
  throw answered(answer,await nextFor(env,found,answer))
 }

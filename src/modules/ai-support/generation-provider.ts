@@ -2,6 +2,7 @@ import {followupGuard} from './obligations';
 import {tracedTools} from './tool-trace';
 import {tracedTools as executionTools} from './execution-tools';
 import {handoffTool} from './handoff';
+import {aPersonAnswers} from '../conversations/money/automatic';
 import type { Env } from '../../platform/env';
 import type { Generation } from './repository';
 import { replyContext } from './context';
@@ -114,7 +115,9 @@ export async function executeGenerationProvider(
   const guard = followupGuard(row.project_id, row.conversation_id, context.review.accepted);
   const requiresHumanReview = result?.requiresHumanReview === true
     || context.review.required(result?.response ?? '', context.packet.evidence.private_notes)
-    || (guard !== undefined && !await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.args).first());
+    || (guard !== undefined && !await env.DB.prepare(`SELECT 1 WHERE ${guard.sql}`).bind(...guard.args).first())
+    // Only a person gives, refuses or changes money. The assistant may repeat what a help article it cites says for everybody.
+    || !!await aPersonAnswers(env, row.project_id, row.conversation_id, result?.response ?? '', context.selectedCitations.length > 0);
   if (requiresHumanReview) {
     await checkCurrent();
     await executionTools(env,row,[handoffTool(env,row,effects)],checkCurrent)[0].function('human');

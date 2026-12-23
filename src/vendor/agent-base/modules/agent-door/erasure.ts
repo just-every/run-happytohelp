@@ -87,7 +87,7 @@ function replacements(table: string, row: Row, tombstone: Tombstone): Row {
   }
   if (table === 'agent_door_approvals') {
     const old = parse(row.saved)
-    const marks = (parse(row.approvals) ?? []).map((mark: any) => ({ decision: row.state === 'rejected' ? 'denied' : 'allowed', role: mark.ref === 'sponsor' ? old.principal?.person?.role ?? null : mark.ref?.startsWith('role:') ? mark.ref.slice(5) : null, at: mark.at }))
+    const marks = (parse(row.approvals) ?? []).map((mark: any) => ({ decision: row.state === 'rejected' ? 'denied' : 'allowed', role: mark.ref === 'sponsor' ? old.principal?.person?.role ?? null : mark.ref?.startsWith('role:') ? mark.ref.slice(5) : null, at: mark.at, until: mark.until }))
     return { state: outcome(String(row.state)), saved: JSON.stringify({ ...retained(old, tombstone), expires_at: old.expires_at }), approvals: JSON.stringify(marks), result: refusal, version: 0 }
   }
   if (table === 'agent_door_reviews') return { state: outcome(String(row.state)), saved: JSON.stringify(retained(parse(row.saved), tombstone)), marked_by: null }

@@ -122,7 +122,7 @@ async function reopeningChoices(a,call,key,versionId,evaluationId){
   assert.equal((await post('check-regression')).denominator,0,'earlier releases of this version are separate')
   const resolve=resolved=>app.call(`/api/dashboard/projects/${p}/conversations/${A.conversationId}`,{token:owner,method:'PUT',body:{resolved},status:200})
   const assignment=ticket=>app.first('SELECT assigned_to,ai_id FROM conversations LEFT JOIN conversation_ai ON conversation_id=id WHERE id=?',ticket.conversationId)
-  ai.respond=()=> 'Refunds need payment review.'
+  ai.respond=()=> 'A person reviews each request.'
   await A.say('How do refunds work?');await a.run();await resolve(true)
   await B.say('When does a refund arrive?');await C.say('How do I export a file?')
   let during

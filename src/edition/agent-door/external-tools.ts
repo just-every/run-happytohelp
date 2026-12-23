@@ -12,6 +12,7 @@ import {targetId} from './input'
 import {customerEffects,type CustomerDelivery} from './external-effects'
 import {customerSurface} from './effect-authority'
 import {externalKind} from './customer-kinds'
+import {decideMoney} from './money-hold'
 export interface ExternalAction<State> {
  name:string
  title:string
@@ -29,6 +30,8 @@ export interface ExternalAction<State> {
  /** A first-ask kind the owner's yes never stands for, when every call needs its own yes. */
  once?:string
  target(actor:Actor,id:string):Promise<unknown>
+ /** Every word that would reach a customer, for the tool's own decision about money. Null when the call can send nothing. */
+ words(actor:Actor,args:Record<string,unknown>):Promise<string|null>
  prepare(actor:Actor,args:Record<string,unknown>,ctx:ToolContext,waits?:boolean):Promise<{
   state:State
   counterparty:'known'|'public'
@@ -63,6 +66,10 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    if(id===null)return null
    await action.target(actor,id)
    return {kind:action.kind,id}
+  },
+  async amend(args,ctx){
+   const actor=await access(ctx)
+   return decideMoney(env,name,args,ctx,actor.projectId,await action.words(actor,args))
   },
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)
@@ -113,3 +120,5 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
 export function externalTools(env:Env){return [tool(env,replyAction(env)),tool(env,startAction(env)),tool(env,publicationAction(env))]}
 /** The reply tool while the owner's yes to a marked reply is carried out, on the ticket as he was shown it. */
 export const replyToShown=(env:Env,shown:TicketState)=>tool(env,replyAction(env,shown))
+/** The others a held call can be for: a message to somebody new and an article. */
+export const heldTool=(env:Env,name:string)=>externalTools(env).find(item=>item.name===name)??null

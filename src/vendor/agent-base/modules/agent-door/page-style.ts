@@ -95,6 +95,7 @@ document.addEventListener('submit', async event => {
     if (form.elements.namedItem('revision')) body.revision = JSON.parse(form.elements.namedItem('revision').value);
     if (form.elements.namedItem('summary_sha256')) body.summary_sha256 = form.elements.namedItem('summary_sha256').value;
     if (form.elements.namedItem('yes')) body.yes = form.elements.namedItem('yes').value;
+    if (form.elements.namedItem('until')) body.until = form.elements.namedItem('until').value;
     if (form.elements.namedItem('paused')) body.paused = form.elements.namedItem('paused').value === 'true';
     if (form.hasAttribute('data-create-policy')) {
       const rules = Array.from(form.querySelectorAll('[data-policy-class]')).map(select => ({id: select.dataset.policyClass, class: select.dataset.policyClass, do: select.value, ...(select.value === 'approval' ? {approver:['role:owner'], wait:'P1D'} : {})}));

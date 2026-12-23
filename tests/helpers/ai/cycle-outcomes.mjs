@@ -18,7 +18,7 @@ export async function cycleOutcomes(a,v,firstRun){
  await rate(first.id,1);assert.deepEqual((await run(firstRun.id)).customerOutcome.cycle.rating,{scale:'thumbs',value:1,revision:2})
  await rate(first.id,-1)
  assert.equal((await app.first('SELECT COUNT(*) n FROM csat_response_history WHERE resolution_id=?',first.id)).n,3)
- ai.respond=()=>'Here is the corrected refund answer.'
+ ai.respond=()=>'Here is the corrected answer.'
  await v.say('That did not work. Please check again.');await a.run()
  const all=await read(),secondRun=all.find(row=>row.id!==firstRun.id&&row.committedAnswer)
  assert.ok(secondRun);assert.equal(secondRun.customerOutcome.cycle,null)
@@ -43,7 +43,7 @@ export async function cycleOutcomes(a,v,firstRun){
  }
  await app.db.prepare('DELETE FROM memberships WHERE user_id=? AND project_id=?').bind(a.workspace.users.operator,p).run()
  const revoked=await app.call(path,{token:a.workspace.tokens.operator,status:401});assert.doesNotMatch(JSON.stringify(revoked.data),/customerOutcome|rating/)
- const serial=JSON.stringify(await read());assert.doesNotMatch(serial,/Private cycle feedback|corrected refund answer|checked this/)
+ const serial=JSON.stringify(await read());assert.doesNotMatch(serial,/Private cycle feedback|corrected answer|checked this/)
  // Ambiguous retained boundaries are never resolved by picking the latest cycle.
  await app.db.prepare("INSERT INTO conversation_resolutions SELECT 'ambiguous-cycle',project_id,conversation_id,contact_id,99,resolved_at,resolved_revision,cycle_start_revision,outcome,evidence_json,reopened_at FROM conversation_resolutions WHERE id=?").bind(first.id).run()
  assert.equal((await run(firstRun.id)).customerOutcome.cycle,null)

@@ -3,7 +3,7 @@ import {publicationHistory,publicationReads} from './publication-standing'
 import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
-import {askOwnerPolicy} from './ask-owner'
+import {holdForOwner} from './ask-owner'
 import {readMarked} from './marked-read'
 import {withTicketSince,yesToShown} from './owner-answers'
 import {replyToShown} from './external-tools'
@@ -71,7 +71,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
   const publication=await approvePublication(options,request,approvalId)
   if(publication)return publication
  }
- if(approvalId||path==='/mcp'&&request.method==='POST')options.companyPolicy=await askOwnerPolicy(options,request,approvalId)
+ options.companyPolicy=holdForOwner(options.people)
  if(approvalId){
   const shown=await yesToShown(env,options,request,approvalId)
   if(shown instanceof Response)return shown

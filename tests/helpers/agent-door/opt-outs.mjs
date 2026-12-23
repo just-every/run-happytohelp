@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {accessToken} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const changes='happytohelp.opt_outs.changes',bring='happytohelp.opt_outs.bring',mark='happytohelp.people.do_not_write'
-const read='happytohelp.conversations.read',start='happytohelp.conversations.start'
+const people='happytohelp.people.read',read='happytohelp.conversations.read',start='happytohelp.conversations.start'
 
 /** An agent keeps "never write to me again" the same in the company's tools: it reads what changed here
  * since last time and brings in what people told another tool. Runs inside the external-actions journey. */
@@ -32,6 +32,10 @@ export async function optOutsJourney({app,native,call,rpc,context,owner,ask,answ
   {change:'set',scope:'everything',address:anna.from,in_force:true,contact:anna.contact,message:anna.message,tool:'happytohelp',at:annasMark.at})
  assert.equal(set.address_proven,true,'authenticated mail proves the address')
  assert.deepEqual((await next()).changes,[],'nothing is told twice')
+ // One address answers whether that person may be written to, wherever they stand in the whole list.
+ const [found,...rest]=done(await call(people,{email:` ${anna.from.toUpperCase()} `})).people
+ assert.deepEqual([found.id,found.do_not_write.at,rest],[anna.contact,annasMark.at,[]])
+ assert.deepEqual(done(await call(people,{email:at('unknown')})).people,[])
 
  // In: one list from another tool, with a wide wish, a narrow one, a stranger and one that came from here.
  const ben=await receive('ben','Is my class on?'),dora=await receive('dora','Where do I park?')

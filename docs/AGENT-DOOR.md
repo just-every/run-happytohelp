@@ -513,6 +513,10 @@ the company has promised is held only when you mark it, so if you are not sure, 
   instead. Under policy catalogue 2 the yes must also come before the agent’s
   grant ends, within a day.
 
+A new mail from a customer who has an open ticket joins that ticket, whatever its
+subject. When its subject differs from the ticket’s, the message carries it as
+`mail_subject`: the customer may be asking about something else.
+
 Use `happytohelp.conversations.read` for the latest recorded status. The
 transcript includes `email_status` on messages with a recorded outcome,
 including replies sent before the update. In `email_status.state`,

@@ -6047,25 +6047,32 @@
             "maxLength": 200,
             "description": "The customer message in that ticket."
           },
+          "better": {
+            "enum": [
+              "old",
+              "new",
+              "same"
+            ],
+            "description": "Which service served this customer, and the people who help them, better as a whole. Read happytohelp in switch_on.read first: where the message lands, who is told and which mails leave by themselves. The same people work in HappyToHelp with the same knowledge, so a message you hold reaches them as before and is not worse for that, and nicer words of yours alone are no better service. old: they would be worse off here, because a message is lost or shown to nobody, a ticket is closed while something in it still waits, or a mail leaves that is untrue or not wanted. new: something that went wrong then, or cost work, would not have happened here. same: neither. A receipt or a solved notice alone changes nothing."
+          },
           "verdict": {
             "enum": [
               "well",
               "different",
               "wrong"
             ],
-            "description": "well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
+            "description": "Only for an answer that would not have waited for the owner, beside a real one. well: the customer would have been told the same or as good. different: neither false nor harmful, but not what your people did, such as a question first. wrong: something false, a promise your people did not make, or the point missed."
           },
           "why": {
             "type": "string",
             "maxLength": 2000,
             "minLength": 1,
-            "description": "One plain sentence for the owner: what differs, or why it is as good."
+            "description": "One plain sentence for the owner: what decided it."
           }
         },
         "required": [
           "id",
           "message_id",
-          "verdict",
           "why"
         ],
         "additionalProperties": false
@@ -6204,7 +6211,7 @@
           "examples": {
             "type": "array",
             "maxItems": 12,
-            "description": "Those you found wrong come first, then the different ones.",
+            "description": "Where you found the old service better or your answer wrong comes first, then the different ones. better is your judgement of the two services as a whole, or what your verdict on the words says where you gave no other.",
             "items": {
               "type": "object",
               "properties": {
@@ -6484,9 +6491,13 @@
               "different",
               "well",
               "money",
+              "better_old",
+              "better_new",
+              "better_same",
+              "not_judged",
               "to_compare"
             ],
-            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester."
+            "description": "looked, the default: all you recorded, once compared worst first. reply, hold: you would have replied or held. needs: you need something from the owner. outside: you would have replied and it was answered another way. unknown: you recorded it and nobody knows what happened. not_looked: not recorded yet. left_out: you left it out, because the writer is not a customer today. to_compare: recorded and really answered, but not compared yet. wrong, different, well: one verdict. better_old, better_new, better_same: which service you found better. not_judged: recorded, and you have not said yet which service served better. money: your answer speaks of money in a way the real one does not. With the happytohelp.people.read scope each message has its requester."
           },
           "page": {
             "type": "integer",

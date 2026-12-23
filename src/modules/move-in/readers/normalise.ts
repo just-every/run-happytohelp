@@ -48,6 +48,9 @@ export function withDerivedRecords(source:SourceBundle,vendor:Vendor,conflicts:R
  return {...source,records:sorted}
 }
 const rank=(kind:string)=>kind==='tag-name'?0:['company','organization'].includes(kind)?0.5:['group','mailbox'].includes(kind)?0.75:['schedule','ticket_field'].includes(kind)?1:kind==='user'||kind==='contact'||kind==='agent'||kind===STAFF_REQUESTER?1:kind==='collection'?2:kind==='category'?3:kind===TICKET_STATUS?5:4
+/** Intercom puts the words a customer reopened a conversation with, a quick reply they pressed, and the words a
+ * teammate closed it with on parts of those types. Without words such a part is only an event. */
+const spoken=(part:any)=>part.part_type==='comment'||['open','close','quick_reply'].includes(part.part_type)&&typeof part.body==='string'&&part.body.trim()!==''
 export async function prepareMapping(input:MappingInput):Promise<PreparedMapping> {
  const result=await (input.vendor==='mailbox'?prepareMailbox(input):input.vendor==='helpscout'?prepareHelpScout(input):input.vendor==='freshdesk'?prepareFreshdesk(input):prepareStandard(input))
  mapCompanies(input,result);return result
@@ -135,7 +138,7 @@ async function prepareStandard(input:MappingInput):Promise<PreparedMapping> {
      if(Object.hasOwn(p.conversation_parts,'total_count')&&(!Number.isSafeInteger(p.conversation_parts.total_count)||p.conversation_parts.total_count<0||p.conversation_parts.total_count!==p.conversation_parts.conversation_parts.length))throw new Error('conversation_parts_count_invalid_or_incomplete')
      await add(p.source,`source:${sourceId(p.source.id,vendor)}`,p.source.body,true,created,author(p.source.author),null,'conversation-created-context')
      omissions.push('initial_message_time_unavailable_conversation_created_context_shown')
-     for(const part of p.conversation_parts.conversation_parts){if(!object(part))throw new Error('conversation_part_invalid');if(!['comment','note'].includes(part.part_type)){omissions.push(`unsupported_part_type:${typeof part.part_type==='string'?part.part_type:'malformed'}`);continue}await add(part,sourceId(part.id,vendor),part.body,part.part_type==='comment',time(part.created_at,'unix'),author(part.author),part.created_at,'source')}
+     for(const part of p.conversation_parts.conversation_parts){if(!object(part))throw new Error('conversation_part_invalid');if(part.part_type!=='note'&&!spoken(part)){omissions.push(`unsupported_part_type:${typeof part.part_type==='string'?part.part_type:'malformed'}`);continue}await add(part,sourceId(part.id,vendor),part.body,part.part_type!=='note',time(part.created_at,'unix'),author(part.author),part.created_at,'source')}
      if(array(p.source.attachments).length||p.conversation_parts.conversation_parts.some((v:any)=>array(v.attachments).length))omissions.push('attachments_metadata_retained_bytes_not_imported')
     }
     rows.sort((a,b)=>a.created_at-b.created_at||(vendor==='zendesk'?0:a.local_id.localeCompare(b.local_id)));rows.forEach((row,index)=>{row.revision=index+1})

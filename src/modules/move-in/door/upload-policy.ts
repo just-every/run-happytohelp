@@ -21,7 +21,7 @@ export function catchupUploadTransportTool(env:Env):ToolDefinition{
 function transportTool(admission:ToolDefinition,vendors:readonly string[]):ToolDefinition{
  const properties={vendor:{enum:vendors},name:{type:'string',minLength:1,maxLength:256},uploadId:{type:'string',minLength:1,maxLength:256},
   bundleSha256:hex,totalBytes:{type:'integer',minimum:1,maximum:2_097_152},totalChunks:chunk,index:chunk,chunkSha256:hex,base64:{type:'string',maxLength:87384}}
- return {...admission,description:'Stage a private '+(vendors.length>1?'Zendesk, Help Scout or Intercom':'Zendesk')+' export chunk. The policy audit retains only its digest.',
+ return {...admission,description:'Stage a private '+(vendors.length>1?'Zendesk, Help Scout, Intercom or Freshdesk':'Zendesk')+' export chunk. The policy audit retains only its digest.',
   inputSchema:{type:'object',properties,required:Object.keys(properties).filter(key=>key!=='uploadId'),additionalProperties:false}}
 }
 

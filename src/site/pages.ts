@@ -19,8 +19,8 @@ export function sitePages({ contract, hosting = null, styles = [] }: Partial<Sit
     + `<title>${title}</title>` + styles.map(href => `<link rel="stylesheet" href="${href}">`).join('') + '</head><body>' + body.replace(/href="\/(contact|login|projects|setup|downloads(?:\/[^"]*)?)"/g, (_, path: string) => `href="https://happytohelp.com/${path}"`) + '</body></html>'
   return {
     pages: [
-      { path: '/', html: document(renderToStaticMarkup(createElement(Homepage)), 'HappyToHelp — Customer Support, Solved.') },
-      ...docs.pages.map(page => ({ path: page.href, html: document(renderToStaticMarkup(createElement(DocsPage, { page, sections: docs.sections, repository: docs.repository, version: 0 })), 'HappyToHelp docs') })),
+      { path: '/', html: document(renderToStaticMarkup(createElement(Homepage, { productSite: true })), 'HappyToHelp — Customer Support, Solved.') },
+      ...docs.pages.map(page => ({ path: page.href, html: document(renderToStaticMarkup(createElement(DocsPage, { page, sections: docs.sections, repository: docs.repository, version: 0, productSite: true })), 'HappyToHelp docs') })),
       { path: '/run', html: withReleaseLaunch(runPageHtml(identity, run, contract)) },
       { path: '/docs/hosting', html: withReleaseHosting(hostingPageHtml(identity, run, hosting, contract)) },
       ...(contract ? [{ path: '/contract', html: contractPageHtml(identity, run, contract) }] : []),

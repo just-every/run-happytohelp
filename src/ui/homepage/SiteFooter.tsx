@@ -2,12 +2,14 @@ import { HydrationUnit } from '../../vendor/base/hydration/unit';
 import { BrandLockup } from './BrandLockup';
 import { docsUrl, licenseUrl, sourceUrl } from './repository';
 
-export function SiteFooter({ home = '#top' }: { home?: string }) {
+/** `productSite`: the public product site, not an installation, says whose product this is. */
+export function SiteFooter({ home = '#top', productSite = false }: { home?: string; productSite?: boolean }) {
   return <HydrationUnit><footer className="site-footer">
     <BrandLockup home={home} />
     <nav aria-label="Footer navigation">
       <a href={docsUrl}>Docs</a><a href={sourceUrl}>GitHub</a>
       <a href="/projects">Workspace</a><a href="/setup">Set up</a><a href="/login">Log in</a>
+      {productSite && <a href="https://justevery.com/happytohelp/">Part of JustEvery</a>}
       <a className="pill pill--outline" href={licenseUrl}>MIT licence</a>
     </nav>
   </footer></HydrationUnit>;

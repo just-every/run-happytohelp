@@ -1,4 +1,5 @@
 import {targetId} from './input'
+import {scheduledFilter,scheduledRowSchema} from './scheduled-read'
 
 export const mailStopFilters=['requester_changed'] as const
 export const stoppedReplyLimit=20
@@ -18,6 +19,7 @@ export const listInput={
  source_ticket_id:{...targetId,description:'Only the ticket brought in under this ID in the product it came from, in any status, with or without #.'},
  mail_stopped:{type:'string',enum:[...mailStopFilters],description:'requester_changed: only tickets, in any status, with a published staff reply whose email claim stopped after a recorded requester change. Historical mail evidence only. It never permits sending, reopening, retargeting or retrying, and says nothing about reading or whether the customer still needs an answer. Read each reply exactly for its email_status.requester_copy. Combine with needs_reply to require both.'},
  problem_id:{...targetId,description:'Only the tickets of this problem, in any status: the tracking ticket itself and every ticket linked to it with happytohelp.conversations.link. not_a_problem when that ticket tracks no problem.'},
+ scheduled_reply:scheduledFilter,
  limit:{type:'integer',minimum:1,maximum:100,description:'Page size, default 100.'},
  cursor:{type:'string',minLength:1,maxLength:128,description:'Pass next_cursor with the same manager, sponsor, client, scopes, filters and limit. Each call needs current access. Fresh equivalent grants work. On queue_restart_required discard prior pages and restart without cursor.'},
  stopped_replies_cursor:{type:'string',minLength:1,maxLength:512,description:'From a row\'s stopped_replies_cursor, with mail_stopped and nothing else. Returns only that ticket\'s row, with its next older stopped_replies, the current stopped_reply_count and the next stopped_replies_cursor, null at the last. Replies newer than the first page are not repeated: list again to see them. Needs current access to the ticket. not_found once the ticket is hidden or no longer qualifies. On queue_restart_required list again.'},
@@ -35,6 +37,7 @@ export const listOutput={
   needs_reply_message_id:{...nullableId,description:'Pass with id to happytohelp.conversations.read for the exact current inbound turn.'},
   moved_in:{type:'object',description:'Only with moved_in. From the imported history: last_turn is customer or staff, at is when, Unix milliseconds. source and source_ticket_id name the ticket there. An imported claim, not a delivery or answer recorded here.',properties:{last_turn:{type:'string',enum:['customer','staff']},at:{type:'integer'},source:{type:'string'},source_ticket_id:{type:'string'}}},
   other_desk:{type:'object',description:'Only on a ticket brought in from another product. The customer may still be served there, and an answer from here does not show there: read note before you draft. source and source_ticket_id name the ticket there; a mailbox has no ticket number. status is its status there at the last import. written_at is when the latest public message was written there, Unix milliseconds, null when it was written here. status_note says so when somebody here has given the ticket another status.',properties:{source:{type:'string'},source_ticket_id:{type:'string'},status:{type:'string'},written_at:{type:['integer','null']},status_note:{type:'string'},note:{type:'string'}},required:['source','status','written_at','note'],additionalProperties:false},
+  scheduled_reply:scheduledRowSchema,
   needs_reply_message_revision:{type:['integer','null'],description:'Inbound revision, independent of the ticket frontier.'},
   reply_state:{type:'string',enum:['unanswered','answered','unknown'],description:'Public staff response after latest inbound in complete native history. Independent of ticket status and delivery. Gaps leave this unknown.'},
   latest_inbound_at:{type:['integer','null'],description:'Latest customer turn in complete history, Unix milliseconds.'},

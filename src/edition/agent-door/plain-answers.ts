@@ -60,7 +60,7 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
   Object.assign(result,{structuredContent:answer,content:[{type:'text',text:JSON.stringify(answer)}]})
   return Response.json(body,response)
  }
- if(error?.code==='reply_already_sent'){
+ if(error?.code==='reply_already_sent'||error?.code==='reply_already_scheduled'){
   const {code:_code,...sent}=error
   delete result._meta![errorKey]
   Object.assign(result,{isError:false,structuredContent:sent,content:[{type:'text',text:JSON.stringify(sent)}]})

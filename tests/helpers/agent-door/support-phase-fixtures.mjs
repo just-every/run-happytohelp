@@ -28,6 +28,7 @@ export default async function(input){
  const reply=(await native(P+'/macros',{title:'Synthetic operator preparation',content:'Synthetic patient record 321-54-6789 response.'})).data
  await native(P+'/settings',{unavailable_message:'Synthetic patient record 321-54-6789 office notice.'},'PUT')
  const externalTicket=await native('/api/conversations',{projectId:project,contactId:contact.id})
+ const laterTicket=await native('/api/conversations',{projectId:project,contactId:contact.id})
  const draft=await native(`/api/knowledge/${project}/articles`,{
   title:`Synthetic publication ${externalTicket.id}`,content:'Synthetic identity-format example 321-54-6789 for the disposable help center.',status:'draft',
  })
@@ -39,8 +40,17 @@ export default async function(input){
   article_id:article.id,source_revision:article.source_revision}
  // A reply of the agent's own that waits for the owner, for the agent to take back. Before the first policy nothing can wait.
  external.waiting_reply_id=input.phase==='initial'?randomUUID():await waitingReply(input,external)
- // An absence notice that carried no mark, for the agent to say that nobody waits on it.
  const db=await input.database('DB'),at=Date.now()-600_000
+ // A reply this agent scheduled for tomorrow, for it to take back.
+ external.later={ticket_id:laterTicket.id,scheduled_id:randomUUID()}
+ const agent=await db.prepare("SELECT json_extract(saved,'$.principal.agent.id') id FROM agent_door_approvals WHERE id=?").bind(external.waiting_reply_id).first()
+ const owner=await db.prepare("SELECT user_id id FROM memberships WHERE project_id=? AND role='owner'").bind(project).first()
+ if(agent){
+  await db.prepare(`INSERT INTO workflow_schedules(id,project_id,conversation_id,kind,due_at,timezone,body,owner_id,sender_id,sender_role,expected_revision,expected_last_message_id,created_at,updated_at)
+   VALUES(?,?,?,'reply',?,'UTC','Synthetic reply for tomorrow.',?,?,'owner',?,?,?,?)`).bind(external.later.scheduled_id,project,laterTicket.id,at+86_400_000,owner.id,owner.id,laterTicket.revision,laterTicket.last_message_id,at,at).run()
+  await db.prepare("INSERT INTO h2h_agent_operations VALUES(?,?,'happytohelp.conversations.reply','conversation',?,?,'Synthetic agent',?,'Synthetic owner','[]',?,'{}')").bind(external.later.scheduled_id,project,laterTicket.id,agent.id,owner.id,at).run()
+ }
+ // An absence notice that carried no mark, for the agent to say that nobody waits on it.
  const absence={conversation_id:randomUUID(),message_id:randomUUID()},mail=randomUUID()
  await db.prepare(`INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at)
   VALUES(?,?,?,?,'open','open','Synthetic absence notice','normal',1,?,?,?)`).bind(absence.conversation_id,project,contact.id,contact.id,absence.message_id,at,at).run()

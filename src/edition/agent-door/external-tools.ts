@@ -23,6 +23,8 @@ export interface ExternalAction<State> {
  input:Record<string,JsonSchema>
  required:string[]
  output:Record<string,JsonSchema>
+ /** Results of which a call returns one. The others are always there. */
+ oneOf?:string[]
  /** The existing record a call names, null when it names none. `args.id` unless given. */
  subject?(args:Record<string,unknown>):string|null
  /** The records a call changed. Its subject unless given. */
@@ -59,7 +61,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  const definition:ToolDefinition={
   name,scope:name,title:action.title,description:action.description+(action.once?'':waiting),readOnly:false,
   inputSchema:{type:'object',properties:action.input,required:action.required,additionalProperties:false},
-  outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output),'operation'],additionalProperties:false},
+  outputSchema:{type:'object',properties:{...action.output,operation:targetId},required:[...Object.keys(action.output).filter(name=>!action.oneOf?.includes(name)),'operation'],additionalProperties:false},
   classes:['external','sensitive'],clauses:action.clauses,
   async target(args,ctx){
    const actor=await access(ctx),id=subject(args)

@@ -5,6 +5,7 @@ import type {Actor,Env} from '../../platform/env'
 import {syncSlaTickets} from './sla'
 import {memberAccess} from '../access/gate'
 import {admitMessage} from '../conversations/admission'
+import {agentSend} from '../../edition/agent-door/scheduled-send'
 import {applyMessageEffects} from '../../message-effects'
 import {publishActivity} from '../conversations/activity'
 import {scheduledAdmission} from './schedule-authority'
@@ -36,18 +37,19 @@ async function sendScheduledReply(env:Env,row:any,now:number,refresh:Set<string>
   const refusal=audienceChanged+'. '+reviewAudience
   if(!await checkAudience()){await settle(env,row.id,'cancelled',refusal,now,undefined,row.version);return}
   if(await env.DB.prepare(`SELECT 1 FROM workflow_schedules ws WHERE ws.id=? AND ${askedSinceSql}`).bind(row.id).first()){await settle(env,row.id,'cancelled',askedSince,now,undefined,row.version);return}
+  const actor:Actor={id:row.sender_id,projectId:row.project_id,role:row.sender_role},agent=await agentSend(env,row,actor,now)
+  if(agent&&'refused' in agent){await settle(env,row.id,'cancelled',agent.refused,now,undefined,row.version);return}
   // Set this before awaiting the claim: even a failed response can conceal a
   // committed sending claim, which must never be admitted again automatically.
   attempted=true
   const claim=await env.DB.prepare(`UPDATE workflow_schedules SET state='sending',attempted_at=?,updated_at=?,version=version+1 WHERE id=? AND state='pending' AND version=? AND EXISTS(SELECT 1 FROM conversations c WHERE c.id=workflow_schedules.conversation_id AND c.project_id=workflow_schedules.project_id AND c.revision=workflow_schedules.expected_revision AND c.last_message_id IS workflow_schedules.expected_last_message_id AND c.assigned_to IS workflow_schedules.expected_assignee AND c.group_id IS workflow_schedules.expected_group_id AND c.status_category NOT IN ('solved','closed') AND NOT EXISTS(SELECT 1 FROM contact_erasures e WHERE e.project_id=c.project_id AND e.contact_id=c.contact_id))`).bind(now,now,row.id,row.version).run()
   if(!claim.meta.changes){await settle(env,row.id,'cancelled','Ticket changed before the scheduled reply',now,undefined,row.version);return}
-  const actor:Actor={id:row.sender_id,projectId:row.project_id,role:row.sender_role}
   // Keep the audience check in the admission transaction, outside the
   // already deep ticket/knowledge predicate. Cancellation removes the live
   // sending authority required by the immediately following message INSERT.
   const cancelDrift=env.DB.prepare(`UPDATE workflow_schedules AS ws SET state='cancelled',reason=?,updated_at=?,version=version+1
    WHERE ws.id=? AND ws.state='sending' AND (NOT ${scheduleAudienceSql} OR ${askedSinceSql})`).bind(refusal,now,row.id)
-  const result=await admitMessage(env,{projectId:row.project_id,conversationId:row.conversation_id,actor,localId:`schedule:${row.id}`,content:row.body,expectedRevision:row.expected_revision,expectedLastMessageId:row.expected_last_message_id,[scheduledAdmission]:{cancelDrift,sql:liveScheduleSql,params:[row.id]}})
+  const result=await admitMessage(env,{projectId:row.project_id,conversationId:row.conversation_id,actor,localId:`schedule:${row.id}`,content:row.body,expectedRevision:row.expected_revision,expectedLastMessageId:row.expected_last_message_id,...agent?.admission,[scheduledAdmission]:{cancelDrift:[cancelDrift,...(agent?[agent.cancel]:[])],sql:liveScheduleSql,params:[row.id]}})
   if(!result.accepted){await settle(env,row.id,'cancelled',result.reason??'Message admission refused',now);return}
   messageId=String(result.message!.id)
   refresh.add(row.conversation_id)

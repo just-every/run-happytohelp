@@ -6,7 +6,7 @@ import {autonomousPolicy,seconds,signJws} from '../../../src/vendor/agent-base/m
 const reply='happytohelp.conversations.reply',start='happytohelp.conversations.start',read='happytohelp.conversations.read',integrations='happytohelp.integrations.read',list='happytohelp.conversations.list',withdraw='happytohelp.conversations.withdraw',leave='happytohelp.people.do_not_write',setStatus='happytohelp.conversations.status',draft='happytohelp.conversations.draft'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
-async function shop(t){
+export async function shop(t){
  const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
   outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f

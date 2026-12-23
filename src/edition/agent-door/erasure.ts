@@ -5,6 +5,7 @@ import {draftOperationPrefix,draftOperationUri} from '../../modules/conversation
 import {erasedHeldMail} from '../../modules/integrations/email-erasure'
 import {draftJobTool} from '../delegation/draft-job'
 import {specialistWriteTool} from '../delegation/specialist-job'
+import {SCHEDULED_REPLY} from '../../modules/workflows/schedule-agent'
 import {contactAgentArtifacts,memberAgentArtifacts} from './artifacts.ts'
 import {replyErasureContactRefs,replyErasureStatements} from './reply-erasure'
 /**
@@ -37,7 +38,7 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
  if(!await env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=?').bind(projectId).first())return []
  const contact=await env.DB.prepare('SELECT email,external_id FROM contacts WHERE project_id=? AND id=?').bind(projectId,contactId).first<{email:string|null;external_id:string|null}>()
  const conversations=(await env.DB.prepare('SELECT id FROM conversations WHERE project_id=? AND contact_id=?').bind(projectId,contactId).all<{id:string}>()).results
- const operations=(await env.DB.prepare("SELECT id,project_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_type='conversation' AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,projectId,contactId).all<OperationRef>()).results
+ const operations=(await env.DB.prepare("SELECT id,project_id,tool FROM h2h_agent_operations WHERE project_id=? AND target_type IN ('conversation',?) AND target_id IN (SELECT id FROM conversations WHERE project_id=? AND contact_id=?)").bind(projectId,SCHEDULED_REPLY,projectId,contactId).all<OperationRef>()).results
  // Approved reads may retain a participant's ticket-local reference even
  // after a requester transfer. Match it before the final erasure batch.
  const origins=await env.DB.prepare(`SELECT DISTINCT ref FROM ticket_contact_origins WHERE project_id=?1
@@ -62,10 +63,10 @@ export async function contactDoorErasure(env:Env,projectId:string,contactId:stri
   env.DB.prepare("UPDATE agent_door_approvals SET state='refused' WHERE state='held' AND json_extract(saved,'$.tombstone.erasure_id')=?").bind(erasureId),
   ...replyErasureStatements(env.DB,projectId,contactId),
   // Keep the native operation and its attribution. Retire its ticket and draft
-  // references even for older Workers serving this same store after put-back.
+  // references, and what a scheduled reply that never went out kept, even for older Workers serving this same store after put-back.
   env.DB.prepare(`UPDATE h2h_agent_operations SET target_id='',result_json='{}'
-   WHERE project_id=?1 AND tool IN (?3,?4) AND target_type='conversation' AND target_id IN
-    (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`).bind(projectId,contactId,draftJobTool,specialistWriteTool),
+   WHERE project_id=?1 AND (tool IN (?3,?4) AND target_type='conversation' OR target_type=?5) AND target_id IN
+    (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`).bind(projectId,contactId,draftJobTool,specialistWriteTool,SCHEDULED_REPLY),
  ]
 }
 

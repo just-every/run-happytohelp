@@ -51,6 +51,8 @@ import {waitingDraftSchema,withWaitingDraft} from './waiting-draft'
 import {withdrawTool} from './withdraw-reply'
 import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 import {optOutTools} from './opt-outs'
+import {scheduledRepliesSchema,withScheduledReplies} from './scheduled-read'
+import {unschedule} from './unschedule'
 import {aiReplyTools} from './ai-replies'
 import {heldMailSchema,heldMailTools} from './held-mail'
 import {ownerAnswersSchema} from './owner-waiting'
@@ -63,7 +65,7 @@ const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
  'conversations.list':listOutput,
- 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,draft_waiting:waitingDraftSchema}},
+ 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100},more:{type:'boolean',description:'Older notes were left out.'}},
@@ -108,7 +110,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    schema(listInput,[]),(a,ctx)=>conversationList(env,ctx,a),'An empty queue also says under mail_arrival whether customer mail reaches HappyToHelp at all. With needs_reply, owner_answers names tickets where the owner said no to your ask_owner reply, or said yes to words that were not sent, and the customer still has no reply. '),
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    const seen=async<T extends {ticket:object}>(read:T)=>{
-    const full=await withWaitingDraft(env,c,a.id,await withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read)))))
+    const full=await withWaitingDraft(env,c,a.id,await withScheduledReplies(env,c,a.id,await withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read))))))
     return {...full,ticket:{...full.ticket,url:ticketUrl(env,c.origin,(await actorFor(env,c)).projectId,a.id)}}
    }
    if(a.stopped_message_id!==undefined){
@@ -118,7 +120,7 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(a.needs_reply_message_id!==undefined)return seen(await waitingTurnRead(env,c,a.id,a.needs_reply_message_id,a.q))
     if(a.q!==undefined)throw invalidArgument('q','only together with needs_reply_message_id. To find tickets by subject, use happytohelp.conversations.list with q')
     return seen(await conversationRead(env,c,a.id,{history:a.include_history===true}))
-  },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer and what to do next. ticket.draft_waiting says that an unsent draft is saved, which your reply would delete. '),
+  },'Pass include_history for the ticket\'s change history. A reply marked with ask_owner shows here under ticket.asked_owner, with the owner\'s answer and what to do next. A reply scheduled with send_at shows under ticket.scheduled_replies, and so does what became of it. ticket.draft_waiting says that an unsent draft is saved, which your reply would delete. '),
   read('saved_replies.list','Find native saved replies',['MACRO-001','IDENTITY-001'],schema({q:{type:'string',maxLength:500},page:{type:'integer',minimum:1,maximum:1000000},limit:{type:'integer',minimum:1,maximum:100}},[]),(a,c)=>savedReplies(env,c,a)),
   read('saved_replies.read','Read a native saved reply',['MACRO-001','IDENTITY-001'],schema({id:string}),(a,c)=>savedReply(env,c,a.id)),
   read('notices.read','Inspect request_received and ticket_solved effective scopes, published workflow actions, survey eligibility, independent hold revisions, routing, claims and the AI reply mode, which no hold covers',noticeClauses,schema(),(_,ctx)=>readNotices(env,ctx)),
@@ -159,7 +161,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   const {results}=await env.DB.prepare('SELECT id,name FROM ticket_statuses WHERE project_id=? AND active=1 ORDER BY id LIMIT 20').bind(projectId).all<{id:string;name:string}>()
   return new ToolRefusal('invalid_arguments',undefined,argumentFields({argument:'status_id',accepted:'the id of one of this workspace\'s statuses: '+results.map(({id,name})=>`${id} (${name})`).join(', '),example:results[0]?.id}))
  }
- const mutation=(name:string,title:string,clauses:string[],input:JsonSchemaObject,permission:'conversations.manage'|'conversations.notes'|'conversations.reply',effect:(args:any,ctx:ToolContext,actor:any,authority:any)=>Promise<any>,hint=''):ToolDefinition=>{
+ const mutation=(name:string,title:string,clauses:string[],input:JsonSchemaObject,permission:'conversations.manage'|'conversations.notes'|'conversations.reply',effect:(args:any,ctx:ToolContext,actor:any,authority:any)=>Promise<any>,hint='',scope='happytohelp.'+name):ToolDefinition=>{
   const run=async(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:Awaited<ReturnType<typeof agentAuthority>>)=>void)=>{
    if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
    const actor=await actorFor(env,ctx,permission),authority=await agentAuthority(env,actor,ctx,'happytohelp.'+name,permission)
@@ -181,7 +183,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   const notice=['conversations.update','conversations.status','conversations.assign'].includes(name)?workflowNoticeKind(env,'conversations.manage'):undefined
   return withConversationEffects(env,{
   ...(notice?{standing:notice}:{}),
-  name:'happytohelp.'+name,title,description:title+' through the native transaction; current role and source revision remain authoritative.'+hint,scope:'happytohelp.'+name,readOnly:false,inputSchema:input,outputSchema:output({[name==='conversations.note'?'note':name==='conversations.draft'?'draft':'ticket']:record,operation:string}),classes:['standard'],clauses,
+  name:'happytohelp.'+name,title,description:title+' through the native transaction; current role and source revision remain authoritative.'+hint,scope,readOnly:false,inputSchema:input,outputSchema:output({[name==='conversations.note'?'note':name==='conversations.draft'?'draft':'ticket']:record,operation:string}),classes:['standard'],clauses,
   async classify(args,ctx){await actorFor(env,ctx,permission);await conversationRead(env,ctx,String(args.id));return [{class:'standard',facts:{measure:1}}]},
   async target(args,ctx){await actorFor(env,ctx,permission);const {ticket}=await conversationRead(env,ctx,String(args.id));return {kind:'conversation',id:ticket.id}},
   revision:async(args,ctx)=>{const {ticket}=await conversationRead(env,ctx,String(args.id));return ticket.ticket_version},
@@ -205,6 +207,8 @@ export function happyTools(env:Env):ToolDefinition[]{
     const assignee=args.user_id===null?null:await env.DB.prepare('SELECT u.name FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.project_id=? AND m.user_id=?').bind(ticket.project_id,args.user_id).first<{name:string}>()
     if(args.user_id!==null&&!assignee)throw new ToolRefusal('not_found')
     items.push(assignee?'Assign to '+assignee.name:'Remove the current assignment')
+   }else if(name==='conversations.unschedule'){
+    items.push('Take back the scheduled reply '+String(args.scheduled_id)+'. It is not sent.')
    }else if(name==='conversations.no_reply_needed'){
     items.push(args.no_reply_needed?'Nobody waits on message '+String(args.message_id):'Message '+String(args.message_id)+' waits for a reply again')
    }else if(name==='conversations.link'){
@@ -241,6 +245,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    if(refused)throw new ToolRefusal(refused)
    return {ticket:{id:a.id,message_id:a.message_id,no_reply_needed:a.no_reply_needed}}
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
+  mutation('conversations.unschedule','Take back a reply you scheduled',['CONVERSATION-001'],schema({id:{...string,description:'The ticket.'},scheduled_id:{...string,description:'id of your waiting reply, from ticket.scheduled_replies in happytohelp.conversations.read or from the scheduled result.'}}),'conversations.reply',(a,ctx,actor,authority)=>unschedule(env,ctx,actor,a,authority),' Only a reply you scheduled with send_at that still waits. Nothing is sent and the customer is not told.','happytohelp.conversations.reply'),
   mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:string,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
  )
  return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...heldMailTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env)].sort((a,b)=>a.name.localeCompare(b.name))

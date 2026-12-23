@@ -1809,7 +1809,7 @@
       "executable": false
     },
     "docs/notifications.md": {
-      "sha256": "ee7564519644f13aadc99733c852431218fc0134c9e45557284cdaee280fa286",
+      "sha256": "f403b4f762a268860dca0806290f091f30edf8c4835cfa772b67e7500772d945",
       "executable": false
     },
     "docs/plugins.md": {
@@ -7885,7 +7885,7 @@
       "executable": false
     },
     "src/modules/integrations/assignment-freeze.ts": {
-      "sha256": "ef57a033c12234fdb876be18ab91ccb2250dab513a3ec5559aadde3adb7b4170",
+      "sha256": "b264e29a92deec5a80c87241e78e495f2d57b828755f28e121f000a39630bf8b",
       "executable": false
     },
     "src/modules/integrations/authentication-results.ts": {
@@ -8049,7 +8049,7 @@
       "executable": false
     },
     "src/modules/integrations/inbound.ts": {
-      "sha256": "e377bf22cb05287f7cae0a76ee9585ac863d7a21fd783a738b91114be33918b0",
+      "sha256": "372e580d38a0fcb787dbb367b858e6e9fed46cf19651cc72b14170c708554312",
       "executable": false
     },
     "src/modules/integrations/index.ts": {
@@ -8237,7 +8237,7 @@
       "executable": false
     },
     "src/modules/integrations/notification-actions.ts": {
-      "sha256": "341071a56a8bdeaccec9141173327944e55615670d393daa118af54a4cc09f17",
+      "sha256": "12de0f25e7752b23d0ced9edb4de56ff8fd0407506b610b562f23d242e0619e0",
       "executable": false
     },
     "src/modules/integrations/notification-budget.ts": {
@@ -8273,11 +8273,11 @@
       "executable": false
     },
     "src/modules/integrations/notification-teammate-delivery.ts": {
-      "sha256": "ee75110dee5c5aeea874119a5fe89fdedbd7d28befc4f873788e9b81b9000ddb",
+      "sha256": "c284138be2c2e93bce0efc86aa618d6eb357e3d2bd9720fafefcf3e3dc3eda52",
       "executable": false
     },
     "src/modules/integrations/notification-teammates.ts": {
-      "sha256": "4b0e41fa58a2ec2ad01953b3acdabc24339dae6f403c06bda5e1986ee0b1b34c",
+      "sha256": "80e4671788afd755ebcd8c1ec111cc8b40ac8f99bc68c286ed153319e2faff3b",
       "executable": false
     },
     "src/modules/integrations/notifications.ts": {
@@ -8449,7 +8449,7 @@
       "executable": false
     },
     "src/modules/integrations/teammate-slack/guard.ts": {
-      "sha256": "1507c182472c40f4a5997e2a51b9974a63114e828b0c8c9319c4293c96f23fcd",
+      "sha256": "e223fde979579b09bf09859488b8d02d11f8ac4712b0fd05f0f44f3aec43339e",
       "executable": false
     },
     "src/modules/integrations/teammate-slack/index.ts": {
@@ -8485,7 +8485,7 @@
       "executable": false
     },
     "src/modules/integrations/teammate-teams/guard.ts": {
-      "sha256": "d6d1398e90e90691f83d780afbcb5e2fe00c7879738dc641b347b03b7f2c37d4",
+      "sha256": "edcb5893e37ed0a2374217b5751a604cb9453d73d035c9cff7313e2dfca0e2fb",
       "executable": false
     },
     "src/modules/integrations/teammate-teams/index.ts": {
@@ -8521,7 +8521,7 @@
       "executable": false
     },
     "src/modules/integrations/triggers/eligibility.ts": {
-      "sha256": "f96161262f5ec3bf03c6387012aacfcf12d19288da81bb0ff1e9682488501780",
+      "sha256": "862aa0c5c623177b7f61e5c6619e2b248d2f9132f12ef7b33ac760b33cb3117e",
       "executable": false
     },
     "src/modules/integrations/triggers/erasure.ts": {
@@ -9929,7 +9929,7 @@
       "executable": false
     },
     "src/modules/mobile/push.ts": {
-      "sha256": "7bab6c0db886deab528292105fb6816b5fc965c7c01caed6790afaefdea6e1bf",
+      "sha256": "493d15fe32714d4b4132194538d1ea7189364606eef8b23462b4dd232b2a6357",
       "executable": false
     },
     "src/modules/mobile/routes.ts": {
@@ -9985,11 +9985,11 @@
       "executable": false
     },
     "src/modules/move-in/door/agent-discard.ts": {
-      "sha256": "a7678d25132aa6de3e96a410430083b54429a2ef69405eb19bdd6b3d83f900d9",
+      "sha256": "b060a3c41271231cd6aaccc5301f05b1ae02df8e52dd575a680ca39d2d383837",
       "executable": false
     },
     "src/modules/move-in/door/agent-run.ts": {
-      "sha256": "718695aff16062f012e21cbf98f48a18e7217000faea33dc5e44f48f41c3658f",
+      "sha256": "bf534b80c151ee8f73ab834d3a380c329e39578c989a94521c8c43850260b02d",
       "executable": false
     },
     "src/modules/move-in/door/agent-upload.ts": {
@@ -10054,10 +10054,6 @@
     },
     "src/modules/move-in/door/index.ts": {
       "sha256": "a6d6e392fedf93ba9ea96446624959c6992c19e3ee46fa8be33fa41088f87270",
-      "executable": false
-    },
-    "src/modules/move-in/door/pending-import.ts": {
-      "sha256": "d4ec52f33d7dca401d42925454c87e02c100eabed7b2bc6a705c63ecffb25d13",
       "executable": false
     },
     "src/modules/move-in/door/prepared-sql.ts": {
@@ -12237,7 +12233,7 @@
       "executable": false
     },
     "src/modules/workflows/events.ts": {
-      "sha256": "a192deaf18cdacdb8009673d6b2e8dfb0c0bde2910c6ff55f7471f34dbeae567",
+      "sha256": "1bb1d5505d78147f33e42c027c3e16dd19bcde99f92cc0ae11e2003fc95103d3",
       "executable": false
     },
     "src/modules/workflows/followups.ts": {
@@ -18745,7 +18741,7 @@
       "executable": false
     },
     "tests/helpers/email/workflow-notices.mjs": {
-      "sha256": "a201b9fe90826198d7823683b05c018c9cec1f8fc37ea2630e9b560b58f8970d",
+      "sha256": "c5902d05449a9651870f1adeee3cce4c6c8ffca537f45c6f9c159b4d37978d5b",
       "executable": false
     },
     "tests/helpers/emitted-runtime-proxy-fault.mjs": {
@@ -20169,7 +20165,7 @@
       "executable": false
     },
     "tests/move-in/agent-files-journey.mjs": {
-      "sha256": "f6e4fac45bef15e7adf511cdd56c0ec97983a43e523d81e9f22d9c672d7b510c",
+      "sha256": "7906d755328027c0773193dca88b93fdfe6413efef5eb7b2529ae52e689d9374",
       "executable": false
     },
     "tests/move-in/apply-fences.mjs": {

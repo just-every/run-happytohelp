@@ -217,7 +217,7 @@ export async function admitMessage(env:Env,input:MessageInput|AtomicMessageInput
  if(input[messageCommitStatements])statements.push(...input[messageCommitStatements]!(messageId))
  statements.push(publishMessageMail(env,messageId))
  const scheduled=input[scheduledAdmission]
- if(scheduled)statements.unshift(scheduled.cancelDrift)
+ if(scheduled)statements.unshift(...scheduled.cancelDrift)
  const committedIndex=statements.length
  statements.push(
   env.DB.prepare('SELECT * FROM messages WHERE id=?').bind(messageId),

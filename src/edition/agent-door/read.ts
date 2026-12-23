@@ -11,6 +11,7 @@ import {operatorTurnSql,withTurn} from '../../modules/conversations/turn-read'
 import {agentMessageMailSql} from '../../modules/integrations/message-mail-status'
 import {replyMailStatus} from './reply-mail-status'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
+import {SCHEDULED_REPLY} from '../../modules/workflows/schedule-agent'
 import {draftJobTool} from '../delegation/draft-job'
 import {specialistWriteTool} from '../delegation/specialist-job'
 import {noRequesterId} from '../../modules/customers/no-requester'
@@ -83,7 +84,7 @@ export async function conversationRead(env:Env,who:Who,id:string,{history=true}=
    actor_role:string;turn_json:string|null;author_json:string|null;recorded_mail:string|null;erased_at:number|null;agent_name:string|null;sponsor_name:string|null;approvers_json:string|null
   }>()
  const media=await env.DB.prepare(`${transcriptFilesSql} AND f.project_id=? AND f.conversation_id=?`).bind(actor.projectId,id).all()
- const operations=await env.DB.prepare('SELECT tool,agent_name,sponsor_name,approvers_json,at FROM h2h_agent_operations WHERE project_id=? AND target_id=? ORDER BY at LIMIT 200').bind(actor.projectId,id).all()
+ const operations=await env.DB.prepare('SELECT tool,agent_name,sponsor_name,approvers_json,at FROM h2h_agent_operations WHERE project_id=? AND target_id=? AND target_type<>? ORDER BY at LIMIT 200').bind(actor.projectId,id,SCHEDULED_REPLY).all()
  const jobs=await env.DB.prepare('SELECT id,mode,status FROM local_jobs WHERE project_id=? AND conversation_id=? ORDER BY created_at DESC LIMIT 100').bind(actor.projectId,id).all()
  return redacted({ticket,jobs:jobs.results,messages:messages.results.reverse().map(({recorded_mail,agent_name,sponsor_name,approvers_json,...message})=>({
   ...withTurn(message),
@@ -120,15 +121,16 @@ export async function operationRead(env:Env,who:Who,id:string){
  const actor=await actorFor(env,who)
  const row=await env.DB.prepare('SELECT id,tool,target_type,target_id,agent_name,sponsor_name,approvers_json,at,result_json FROM h2h_agent_operations WHERE project_id=? AND id=?').bind(actor.projectId,id).first<any>()
  if(!row)throw new ToolRefusal('not_found',undefined,{reason:'id: no operation here has this id. Use the operation value a change returned, such as a reply. A ticket, message or approval id is not one'})
- if(row.target_type==='conversation'||row.target_type==='article')await selectedTarget(env,who,row.target_type==='article'?'articles':'conversations',row.target_id)
+ const ticket=row.target_type==='conversation'||row.target_type===SCHEDULED_REPLY
+ if(ticket||row.target_type==='article')await selectedTarget(env,who,row.target_type==='article'?'articles':'conversations',row.target_id)
  // The sponsor's live access to the target applies too: its ticket scope, or its knowledge role and selection.
- if(row.target_type==='conversation'&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')} AND (? NOT IN (?,?) OR ${contactAvailableSql()})`).bind(actor.projectId,row.target_id,actor.id,row.tool,draftJobTool,specialistWriteTool).first())throw new ToolRefusal('not_found')
+ if(ticket&&!await env.DB.prepare(`SELECT 1 FROM conversations c WHERE c.project_id=? AND c.id=? AND ${ticketScopeSql('?')} AND (? NOT IN (?,?) OR ${contactAvailableSql()})`).bind(actor.projectId,row.target_id,actor.id,row.tool,draftJobTool,specialistWriteTool).first())throw new ToolRefusal('not_found')
  if(row.target_type==='article'){const access=await memberAccess(env.DB,actor.projectId,actor.id);if(!(access?.permissions.has('knowledge.read')||access?.permissions.has('knowledge.edit'))||access.knowledgeArticleIds!==null&&!access.knowledgeArticleIds.includes(row.target_id))throw new ToolRefusal('not_found')}
  // A saved reply's operation follows the sponsor's current personal/role/group/brand visibility of that reply.
  // A settings receipt is read by those who can manage Settings.
  if(row.target_type==='settings'&&!(await memberAccess(env.DB,actor.projectId,actor.id))?.permissions.has('settings.manage'))throw new ToolRefusal('not_found')
  if(row.target_type==='saved_reply')await readMacro(env,actor,row.target_id).catch(()=>{throw new ToolRefusal('not_found')})
- if(row.target_type!=='conversation'&&row.target_type!=='article'&&who.clientId?.startsWith('edition:'))throw new ToolRefusal('not_found')
+ if(!ticket&&row.target_type!=='article'&&who.clientId?.startsWith('edition:'))throw new ToolRefusal('not_found')
  const {result_json,...rest}=row,messageId=row.tool===START_TOOL?JSON.parse(result_json).message_id:undefined
  return {...rest,...(messageId?{people:await startedPeople(env,actor,messageId)}:{}),approvers:JSON.parse(row.approvers_json),label:`${row.agent_name} for ${row.sponsor_name}`}
 }

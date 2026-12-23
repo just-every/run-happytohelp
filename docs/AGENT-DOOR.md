@@ -320,6 +320,7 @@ reason, the words, his `answer` and what to do `next`:
 | --- | --- |
 | `waiting` | Nothing. Do not ask again. You may tell the customer that you have asked. |
 | `yes_sent` | It was sent by itself. If `next` says that the customer wrote in between, check that their message is answered too. |
+| `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. |
 | `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
@@ -553,6 +554,40 @@ the latest provider event time in `updatedAt` (Unix milliseconds). Acceptance
 stays in `email_status.state`. A server accepting mail says nothing about
 whether a person read it. Check a bounce before sending another message. A [delivery report received by email](#mail-nobody-waits-on)
 gives the same `bounced` outcome with any mail provider.
+
+### Send a reply later
+
+Give `happytohelp.conversations.reply` a `send_at`, a date and time with its UTC offset
+such as `2026-03-09T09:00:00+01:00`, and the reply goes out by itself at that time. It may
+be up to 366 days ahead. Everything about a yes stays as it is without it: the first reply
+asks, a lasting yes lets it wait without asking, and one marked `ask_owner` always asks.
+The owner reads the words and the time, in the workspace's time zone.
+
+- **A late yes.** If the owner says yes after the time, the reply goes out at once, and the
+  page he answers on says so.
+- **One at a time.** One scheduled reply can wait on a ticket. The same words again return
+  the one that waits. Other words are refused with `scheduled_reply_waits`. A reply you send
+  now cancels it, because the ticket has then changed.
+- **What stops it.** It is checked again when it is due and is cancelled if anybody has
+  written on the ticket, if the ticket was solved, closed or assigned to somebody else, if
+  other people would now receive it, if the person asked not to be written to, if agents are
+  stopped or your access is gone, if the owner took his lasting yes back, or if the company
+  changed its policy. Nothing is sent then, and nothing tries again.
+- **What became of it.** `ticket.scheduled_replies` in `happytohelp.conversations.read` has
+  the last ten with `state`: `waiting`, `sending`, `sent`, `cancelled`, `failed` or
+  `uncertain`, a `reason` where it was not sent, and what to do `next`.
+  `happytohelp.conversations.list` marks a ticket on which a reply waits with
+  `scheduled_reply`. With `{"scheduled_reply":"waiting"}` it lists those tickets, and with
+  `{"scheduled_reply":"not_sent"}` those where an agent's reply was not sent in the last 30
+  days and the team has written nothing since. Look there when you start work.
+- **Taking it back.** `happytohelp.conversations.unschedule` with the ticket's `id` and the
+  reply's `scheduled_id` cancels one you scheduled, under the scope you reply with. A
+  teammate sees it on the ticket under **Schedules** with your name, and can cancel it but
+  not change its words or time.
+
+`send_at` does not go with `media_ids` or `follow_up`, and a ticket that is solved takes
+none. A reviewed `/2` policy decides each reply as it is sent, so there `send_at` is refused
+with `schedule_unavailable`.
 
 ## Write first to people the company already deals with
 

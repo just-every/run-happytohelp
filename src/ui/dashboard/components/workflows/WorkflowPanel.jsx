@@ -72,10 +72,11 @@ export default function WorkflowPanel({ conversation, workflows, onBadge }) {
             <strong>{item.kind === 'reply' ? 'Scheduled reply' : 'Snooze'} · {label(item.state)}</strong>
             <p>Due: <time dateTime={item.due_at ? new Date(item.due_at).toISOString() : undefined}>{workflowTime(item.due_at, item.timezone)}</time> · {item.timezone}<br/>Owner: {agents.find(row => row.id === item.owner_id)?.name || item.owner_id}</p>
             {item.dependency_id && <p>Waiting for <Link to={`/projects/${conversation.project_id}/conversations/${item.dependency_id}`}>ticket {item.dependency_id}</Link></p>}
+            {item.agent && <p>Scheduled by {item.agent}</p>}
             {item.body && <p>{item.body}</p>}
             {item.reason && <p>{label(item.reason)}</p>}
             {item.state === 'uncertain' && <p role="alert">Delivery outcome is unknown. This reply will not be sent again automatically.</p>}
-            {editable(item) && draft?.id !== item.id && <div className="workflow-panel-actions"><button type="button" disabled={schedules.busy} onClick={() => edit(item)}>Edit</button><button type="button" disabled={schedules.busy} onClick={() => cancel(item)}>Cancel schedule</button></div>}
+            {editable(item) && draft?.id !== item.id && <div className="workflow-panel-actions">{!item.agent && <button type="button" disabled={schedules.busy} onClick={() => edit(item)}>Edit</button>}<button type="button" disabled={schedules.busy} onClick={() => cancel(item)}>Cancel schedule</button></div>}
             {draft?.id === item.id && <ScheduleForm key={draft.id} schedule={draft} {...{ conversation, agents }} currentAgentId={workspace.currentAgent?.id} changed={() => { setDirty(true); markDirty(); }} clean={() => { setDirty(false); markSaved(); }} onCancel={() => setDraft(null)} onSaved={async () => { setDraft(null); await schedules.reload(); }}/>}
         </article>)}
         {schedules.data && !items.length && <p className="settings-note">No schedules for this ticket. Snooze… and Schedule reply… are in the “+” menu.</p>}

@@ -136,6 +136,11 @@ are checked again. A customer reply or a change of responsible operator or team 
 reply. A reply that is no longer eligible is cancelled rather than sent against
 stale context.
 
+Your company's agent can schedule a reply too, under the same yes as its other
+replies. It stands on the ticket with the agent's name. You can cancel it, but
+not change its words or time: write your own instead. It is also cancelled when
+you stop agents, take back your yes or change what agents may do.
+
 An **Uncertain** reply means the send may already have happened. Check the
 conversation and delivery evidence before deciding what to do next. It is never
 sent again automatically. Snoozes and scheduled replies record their state and

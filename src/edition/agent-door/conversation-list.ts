@@ -15,36 +15,38 @@ import {mailArrival} from './mail-arrival'
 import {otherDeskSql,otherDeskView,waitsSince} from '../../modules/move-in/other-desk'
 import {heldMailSummary} from './held-mail'
 import {ownerAnswerSummary} from './owner-waiting'
+import {scheduledFilterSql,scheduledRowSql} from './scheduled-read'
 import {olderWaitingSummary} from './older-waiting'
 import {followedMailboxesSummary} from './followed-mailboxes'
 import {ticketUrl} from '../../modules/api-integrations/ticket-link'
 
-type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;oldest_first?:boolean;automatic_mail?:boolean;moved_in?:boolean;source_ticket_id?:string;mail_stopped?:MailStopFilter;problem_id?:string;cursor?:string;limit?:number;stopped_replies_cursor?:string}
+type ListArgs={q?:string;requester_id?:string;email?:string;needs_reply?:boolean;oldest_first?:boolean;automatic_mail?:boolean;moved_in?:boolean;source_ticket_id?:string;mail_stopped?:MailStopFilter;problem_id?:string;scheduled_reply?:'waiting'|'not_sent';cursor?:string;limit?:number;stopped_replies_cursor?:string}
 
 const inOtherDesk=(json:string|null|undefined,here:string)=>{const other_desk=otherDeskView(json,here);return other_desk?{other_desk}:{}}
 
 export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  // A stopped replies continuation reads one ticket alone, so queue filters and paging do not apply.
  const more=args.stopped_replies_cursor
- if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','oldest_first','automatic_mail','moved_in','source_ticket_id','problem_id','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw invalidArgument('stopped_replies_cursor','give it with mail_stopped and nothing else')
+ if(more!==undefined&&(!args.mail_stopped||['q','requester_id','email','needs_reply','oldest_first','automatic_mail','moved_in','source_ticket_id','problem_id','scheduled_reply','limit','cursor'].some(key=>(args as Record<string,unknown>)[key]!==undefined)))throw invalidArgument('stopped_replies_cursor','give it with mail_stopped and nothing else')
  if(args.oldest_first&&!args.needs_reply)throw invalidArgument('oldest_first','give it with needs_reply:true')
  const actor=await actorFor(env,ctx)
- const {requester_id,email}=args,people=seesPeople(ctx),messages=seesMessages(ctx)
+ const {requester_id,email}=args,people=seesPeople(ctx),connected=!!ctx.clientId?.startsWith('edition:'),messages=seesMessages(ctx)
  // Finding a customer's tickets by who they are needs the grant that names customers.
  if((requester_id!==undefined||email!==undefined)&&!people)throw new ToolRefusal('insufficient_scope','insufficient_scope',{reason:'requester_id and email also need the happytohelp.people.read scope'})
  let targets:string|null=null
- if(ctx.clientId?.startsWith('edition:')){
-  const grant=await currentGrant(env,ctx.clientId.slice(8))
+ if(connected){
+  const grant=await currentGrant(env,ctx.clientId!.slice(8))
   if(!grant||grant.principal_id!==ctx.person.id||grant.project_id!==actor.projectId)throw new ToolRefusal('insufficient_scope')
   targets=grant.targets
  }
  const access=await memberAccess(env.DB,actor.projectId,actor.id)
  if(!access)throw new ToolRefusal('not_found')
- const {q='',needs_reply=false,oldest_first=false,automatic_mail=false,moved_in=false,source_ticket_id,mail_stopped,problem_id,cursor}=args,limit=more===undefined?args.limit??100:1
+ const {q='',needs_reply=false,oldest_first=false,automatic_mail=false,moved_in=false,source_ticket_id,mail_stopped,problem_id,scheduled_reply,cursor}=args,limit=more===undefined?args.limit??100:1
+ if(scheduled_reply&&connected)throw new ToolRefusal('insufficient_scope')
  const caller=[ctx.origin,ctx.seed,ctx.grant?.business,ctx.grant?.installation,actor.projectId,actor.id,
   access.key,access.ticketScope,ctx.door,ctx.agent.id,ctx.clientId,ctx.grant?.subject,ctx.grant?.issuer,env.RER_INSTALLATION_ID,
   [...ctx.scopes].sort(),targets]
- const scope=[...caller,q,needs_reply,limit,...(oldest_first?['oldest_first']:[]),...(automatic_mail?['automatic_mail']:[]),...(moved_in?[['moved_in']]:[]),...(source_ticket_id===undefined?[]:[['source',source_ticket_id]]),...(mail_stopped?[mail_stopped]:[]),...(requester_id===undefined&&email===undefined?[]:[{requester_id,email}]),...(problem_id===undefined?[]:[['problem',problem_id]])],stopScope=[...caller,mail_stopped]
+ const scope=[...caller,q,needs_reply,limit,...(oldest_first?['oldest_first']:[]),...(automatic_mail?['automatic_mail']:[]),...(moved_in?[['moved_in']]:[]),...(source_ticket_id===undefined?[]:[['source',source_ticket_id]]),...(mail_stopped?[mail_stopped]:[]),...(requester_id===undefined&&email===undefined?[]:[{requester_id,email}]),...(problem_id===undefined?[]:[['problem',problem_id]]),...(scheduled_reply?[['scheduled',scheduled_reply]]:[])],stopScope=[...caller,mail_stopped]
  if(problem_id!==undefined)await requireProblem(env,actor.projectId,problem_id)
  const {offset,digest}=await position(env,scope,limit,cursor)
  const only=more===undefined?undefined:await stoppedPosition(env,stopScope,more)
@@ -55,6 +57,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ${needs_reply?'AND needs_reply_message_id IS NOT NULL':''}
   ${automatic_mail?`AND ${automaticMailSql} IS NOT NULL`:''}
   ${moved_in?'AND moved_in_json IS NOT NULL':''}
+  ${scheduledFilterSql(scheduled_reply)}
   ${mail_stopped?stopFilterSql:''}${only?' AND c.id=?':''}
   ${requester_id===undefined&&email===undefined?'':`AND c.requester_id IN (SELECT ct.id FROM contacts ct WHERE ct.project_id=c.project_id AND ${contactWritableSql('ct')}
    ${requester_id===undefined?'':'AND ct.id=?'} ${email===undefined?'':'AND lower(ct.email)=lower(trim(?))'})`}${problem_id===undefined?'':problemTicketsSql}${source_ticket_id===undefined?'':' AND EXISTS(SELECT 1 FROM move_in_conversations s WHERE s.project_id=c.project_id AND s.conversation_id=c.id AND s.source_id=?)'}
@@ -63,7 +66,7 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
  const params=[...(needs_reply?[actor.projectId,actor.projectId]:[]),actor.projectId,q,actor.id,targets,targets,...(only?[only.ticket]:[]),...(requester_id===undefined?[]:[requester_id]),...(email===undefined?[]:[email]),...(problem_id===undefined?[]:[problem_id,actor.projectId,problem_id]),...(source_ticket_id===undefined?[]:[source_ticket_id.replace(/^#/,'')])]
  // One D1 snapshot for verification and the next page. Only this page
  // hydrates ticket details. Look ahead through the same visibility filter.
- const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,${otherDeskSql} other_desk_json,turn.created_at waiting_since,turn.revision needs_reply_message_revision
+ const page=env.DB.prepare(`SELECT c.*,${replyEvidenceSql} evidence,${otherDeskSql} other_desk_json,${scheduledRowSql} scheduled_json,turn.created_at waiting_since,turn.revision needs_reply_message_revision
   ${people?`,${requesterSql('c.id')} requester_json`:''}${messages?`,${latestCustomerSql} latest_json`:''}
   FROM (SELECT ${issueSql},c.project_id,c.updated_at,
    (SELECT count(*) FROM conversation_notes n WHERE n.conversation_id=c.id)+(SELECT count(*) FROM api_notes n WHERE n.conversation_id=c.id)
@@ -73,16 +76,16 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ORDER BY ${oldest_first?'turn.created_at':'c.updated_at DESC'},c.id`).bind(...params,limit+1,offset,actor.projectId)
  const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${turnSql} needs_reply_message_id${moved}${mail_stopped?','+stopFrontierSql:''}
   ${source} LIMIT ?`).bind(...params,offset)
- const [prior,current]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;status:string}>([prefix,page])
+ const [prior,current]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page])
  if(cursor!==undefined&&(prior.results.length!==offset||digest!==await fingerprint(prior.results)))restart()
  const conversations=current.results.slice(0,limit)
  if(only&&!conversations.length)throw new ToolRefusal('not_found')
  const next_cursor=current.results.length>limit&&!only?await continuation(env,scope,[...prior.results,...conversations]):null
  // An empty queue can mean that nobody wrote, or that no customer mail arrives here at all.
- const looksAll=!conversations.length&&cursor===undefined&&!ctx.clientId?.startsWith('edition:')&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id].every(value=>value===undefined)
+ const looksAll=!conversations.length&&cursor===undefined&&!connected&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)
  const mail={...(looksAll?{mail_arrival:await mailArrival(env,actor.projectId)}:{}),...(cursor===undefined&&more===undefined?await heldMailSummary(env,ctx,actor):{}),
-  ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
- return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,...row})=>({
-  ...row,url:ticketUrl(env,ctx.origin,project_id,row.id),automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?await excerptOf(env,ctx,latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
+  ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
+ return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,...row})=>({
+  ...row,url:ticketUrl(env,ctx.origin,project_id,row.id),automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(scheduled_json&&!connected?{scheduled_reply:JSON.parse(scheduled_json)}:{}),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?await excerptOf(env,ctx,latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
  }))),next_cursor,...mail})
 }

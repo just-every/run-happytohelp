@@ -8,6 +8,7 @@ import {ticketScopeSql} from '../../modules/access/ticket-scope'
 import {apiRequestChannel,businessReplyChannel,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
 import {typedRequesterSql} from '../../modules/integrations/inbound-authority'
 import {followupContactsSql,notificationContactsSql} from '../../modules/integrations/notification-contacts'
+import {workflowNow} from '../../modules/workflows/clock'
 import {applyMessageEffects} from '../../message-effects'
 import {hashToken} from '../../platform/auth'
 import {committedReplyMailStatus,requesterCopySchema} from './reply-mail-status'
@@ -25,6 +26,7 @@ import {invalidArgument} from './refusals'
 import {repeatedReply,replyAlreadySent} from './repeated-reply'
 import {channelRefusal,requireAsked,requireMailedRequester} from './reply-refusals'
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
+import {requireNoneWaiting,scheduledOutput,scheduleReply,sendAtInput,sendTime,sendTimeItems} from './scheduled-reply'
 import {followUpAdmission,followUpInput,opensFollowUp} from './follow-up'
 
 interface Conversation {
@@ -49,6 +51,7 @@ interface ReplyPreparation {
  readers:ReplyReader[]
  followUp:boolean
  told:ToldFact[]
+ sendAt:number|null
 }
 
 /** `shown` is set only while the owner's yes to a marked reply is carried out: the ticket as his page showed it. The reply is
@@ -65,12 +68,12 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
 
  return {
   name:'conversations.reply',title:'Send a customer reply',
-  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. When a reply waits for a yes, it is sent by itself once it is approved: nothing more needs to be done. Sending the same words again before the customer writes returns the reply already sent. happytohelp.integrations.read says under replies what one yes covers. '+markToAsk+' For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote: where they have written nothing since asking and wait for no answer, the reply is refused. The result says that the mark is there, and so does the approval when the owner is asked.',
+  description:'Send a reply in the existing customer thread through native delivery. Use the current message revision and an idempotency key. When a reply waits for a yes, it is sent by itself once it is approved: nothing more needs to be done. Sending the same words again before the customer writes returns the reply already sent. With send_at the reply goes out by itself at a later time instead. happytohelp.integrations.read says under replies what one yes covers. '+markToAsk+' For a closed ticket, follow_up opens its one linked follow-up ticket and replies there. If the ticket shows do_not_write, reply only to answer something the person wrote: where they have written nothing since asking and wait for no answer, the reply is refused. The result says that the mark is there, and so does the approval when the owner is asked.',
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','SURFACE-001','SURFACE-002'],
   input:{id:{...targetId,description:'The ticket, as id in happytohelp.conversations.list.'},content:{type:'string',maxLength:100000,description:'The words the customer receives.'},revision:{type:'integer',minimum:0,description:'ticket.revision from happytohelp.conversations.read, read just before.'},
-   last_message_id:{type:['string','null'],maxLength:200,description:'ticket.last_message_id from the same read.'},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...askOwnerInput,...moneyInput,...followUpInput,...tellsInput},
+   last_message_id:{type:['string','null'],maxLength:200,description:'ticket.last_message_id from the same read.'},media_ids:{type:'array',items:targetId,maxItems:20,uniqueItems:true},...sendAtInput,...askOwnerInput,...moneyInput,...followUpInput,...tellsInput},
   required:['id','content','revision','last_message_id'],
-  output:{message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},do_not_write:{type:'string',description:'Present when a recipient asked not to be written to.'},already_sent:{type:'string',description:'Present when these words had already gone out, so nothing was sent again. The message is that earlier reply.'},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
+  output:{scheduled:scheduledOutput,message:{type:'object',properties:{id:targetId,conversation_id:targetId,revision:{type:'integer'},effects:{enum:['processed','pending']},do_not_write:{type:'string',description:'Present when a recipient asked not to be written to.'},already_sent:{type:'string',description:'Present when these words had already gone out, so nothing was sent again. The message is that earlier reply.'},email_status:{type:'object',properties:{state:{type:'string'},updatedAt:{type:'integer'},reason:{type:'string'},detail:{type:'string'},
    requester_rule:{type:'string'},accepted_copies:{type:'integer'},primary:{
     type:'object',properties:{route:{type:'string'},current_requester:{type:'boolean'},matches_preference:{type:'boolean'}},
     required:['route','current_requester'],additionalProperties:false,
@@ -78,6 +81,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    type:'object',properties:{state:{enum:['delivered','bounced','partial']},updatedAt:{type:'integer'},delivered:{type:'integer'},bounced:{type:'integer'},unconfirmed:{type:'integer'}},
    required:['state','updatedAt','delivered','bounced','unconfirmed'],additionalProperties:false,
   },requester_copy:requesterCopySchema},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
+  oneOf:['scheduled','message'],
   target,
   words:async(_actor,args)=>String(args.content),
   async prepare(actor,args,ctx,waits=false){
@@ -88,6 +92,8 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    if(!content.trim()&&!media.length)throw invalidArgument('content','words for the customer. Blank text is accepted only with media_ids, the attachments you uploaded to this ticket')
    const sent=media.length?null:await repeatedReply(env,actor,conversation.id,content)
    if(!sent&&!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
+   const sendAt=await sendTime(env,args,ctx,!!sent)
+   if(sendAt!==null&&!sent)await requireNoneWaiting(env,actor,conversation.id,content)
    const followUp=await opensFollowUp(env,actor,conversation,args.follow_up)
    const [contacts,sender,attachments,readerRows,typed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
     env.DB.prepare(`${followUp?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
@@ -127,11 +133,11 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    const asked=contacts.results.filter(contact=>contact.do_not_write&&recipientIds.includes(contact.id)).map(contact=>contact.id),marked=asked.length>0
    if(marked)await requireAsked(env,actor.projectId,conversation.id,[...new Set(asked)])
    return {
-    state:{conversation,planned:written(args),marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    state:{conversation,planned:written(args),marked,recipientDigest,recipientIds,readers,followUp,told,sendAt,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
-     items:[...askOwnerItems(REPLY_TOOL,args),fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
+     items:[...askOwnerItems(REPLY_TOOL,args),...await sendTimeItems(env,actor.projectId,sendAt),fromTool?`Request handed over by ${conversation.channel.slice(4)||'another tool'}`:conversation.channel==='email'?'Email ticket':'Widget ticket',
       ...followUp?['Opens a new follow-up ticket. The closed ticket stays closed.']:[],...audience,...(marked?[markedNote]:[]),
       ...(typed.results.length?['The requester’s address was typed into that tool and has not been confirmed. It may belong to somebody else.']:[]),
       ...told.map(fact=>fact.words),
@@ -144,11 +150,14 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:planned.revision,
     lastMessage:planned.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
   },
-  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest}){
+  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest,sendAt}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    requireOwnerYes(REPLY_TOOL,args,ctx)
    requireMoneySaid(args,ctx)
-   const audience=replyReadersGuard(readers,followUp),at=shown??written(args)
+   const at=shown??written(args)
+   // A yes that came after the time sends the words now.
+   if(sendAt!==null&&sendAt>workflowNow(env))return {scheduled:{...await scheduleReply(env,actor,authority,{conversation,at,sendAt,content:String(args.content),readers,recipientDigest,recipientIds,subjectDigest,tells:(args.tells??[]) as string[]}),...(marked?{do_not_write:markedNote}:{})}}
+   const audience=replyReadersGuard(readers,followUp)
    const result=await sendConversationMessage(env,actor,conversation,{
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:at.revision,
     expectedLastMessageId:at.last_message_id,mediaIds:args.media_ids as string[]|undefined,

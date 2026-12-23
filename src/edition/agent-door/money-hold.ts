@@ -16,7 +16,8 @@ export async function decideMoney(env:Env,tool:string,args:Record<string,unknown
  if(asksOwner(tool,args)||words===null)return args
  const {reading}=await moneyIn(env,projectId,tool===REPLY_TOOL?String(args.id):null,words)
  if(!reading.gives)return args.money==='decides'?{...args,ask_owner:{why:'your manager says that it gives, promises, refuses or changes money'}}:args
- const rule=tool===REPLY_TOOL&&reading.counted?await ruleForSmallSums(env,ctx,projectId,String(args.id),reading.amounts):null
+ // What waits for later is not counted yet, so his rule for small sums cannot weigh it.
+ const rule=tool===REPLY_TOOL&&reading.counted&&args.send_at===undefined?await ruleForSmallSums(env,ctx,projectId,String(args.id),reading.amounts):null
  return rule?{...args,money_rule:rule}:{...args,ask_owner:{why:reading.why}}
 }
 /** Words can promise money in a way no list knows. So a message that no person reads first goes out only when its manager has said

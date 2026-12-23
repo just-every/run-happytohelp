@@ -1,5 +1,6 @@
 import type {Env} from '../../platform/env'
 import {literal} from '../knowledge/door'
+import {agentScheduleSql} from '../workflows/schedule-agent'
 import {notificationContactsSql} from './notification-contacts'
 
 // Only routing facts. Profile edits, ticket activity and an untrusted Reply-To
@@ -67,7 +68,7 @@ export function publishMessageMail(env:Env,...ids:string[]){
   FROM messages m WHERE m.id IN (${ids.map(()=>'?')})) work ${ticketJoin}`).bind(...ids)
 }
 export function publishScheduleMail(env:Env,id:string){
- return env.DB.prepare(`${insert} (SELECT 'schedule' kind,id work_id,project_id,conversation_id,expected_revision revision,sender_id actor_id,'human' policy
+ return env.DB.prepare(`${insert} (SELECT 'schedule' kind,id work_id,project_id,conversation_id,expected_revision revision,sender_id actor_id,CASE WHEN ${agentScheduleSql('workflow_schedules')} THEN 'sponsored' ELSE 'human' END policy
   FROM workflow_schedules WHERE id=? AND kind='reply') work ${ticketJoin}`).bind(id)
 }
 

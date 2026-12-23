@@ -207,6 +207,35 @@
       }
     },
     {
+      "id": "unschedule-customer-reply",
+      "tool": "happytohelp.conversations.unschedule",
+      "args": {
+        "id": {
+          "$fixture": "external",
+          "pointer": "/later/ticket_id"
+        },
+        "scheduled_id": {
+          "$fixture": "external",
+          "pointer": "/later/scheduled_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/later/ticket_id"
+        }
+      }
+    },
+    {
       "id": "start-conversation",
       "tool": "happytohelp.conversations.start",
       "args": {

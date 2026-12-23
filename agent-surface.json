@@ -876,6 +876,10 @@
             "maxLength": 40,
             "description": "A date such as 2026-03-31, or a date and time with a zone."
           },
+          "customer_wrote": {
+            "type": "boolean",
+            "description": "true: only conversations where a customer wrote here since then."
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,

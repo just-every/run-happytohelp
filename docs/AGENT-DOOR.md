@@ -1018,7 +1018,9 @@ an answer without notes or names would look complete and not be.
 `since` takes a date, or a date and time with a zone. The answer holds every conversation
 in which somebody wrote, left a note or changed the status here since then. Leave it out to
 take everything from the beginning. Tickets that were imported and not touched here since
-are not in it. Pass `next_cursor` as `cursor` until it is null. Each conversation has:
+are not in it. `customer_wrote` narrows it to conversations in which a customer wrote here
+since then. A company that went back asks that every working day, because
+[late answers still arrive here](moving-in.md#go-back-to-zendesk). Pass `next_cursor` as `cursor` until it is null. Each conversation has:
 
 | Field | Meaning |
 | --- | --- |

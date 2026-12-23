@@ -623,7 +623,31 @@ Switch on again in Zendesk the rules from step 2, and no others. Then run the co
 once more with a new folder, for what customers wrote here while you copied. From now on nobody
 answers here.
 
-**5. Look here every working day.** Late answers arrive here for weeks.
+**5. Look here every working day.** The mails customers got from HappyToHelp carry its own reply
+address. The mail host never sees it, so moving the support address back does not change where those
+answers go. In a trial of one week, 6 of 15 customer mails came here. Ask in one call what has come
+in since the time noted in step 3:
+
+```json
+{"since":"2026-04-02T09:00:00Z","customer_wrote":true}
+```
+
+for `happytohelp.conversations.export`. It answers with whole conversations. Empty `conversations`
+and no `held_mail` mean that nobody wrote here. Otherwise carry them over the same way, each time with
+a new folder, and answer the customer in Zendesk:
+
+```sh
+node scripts/export-conversations.mjs --since 2026-04-02T09:00:00Z --customer-wrote FOLDER
+node scripts/return-to-zendesk.mjs --send FOLDER
+```
+
+The message arrives as a private note on the customer's ticket there, and opens it. Zendesk mails an
+answer from its own address, so each customer writes there from then on. The time in `--since` can
+stay the same every day: what is already there is not copied again.
+
+Zendesk's rules can stay on for this. A late answer that needs a new ticket there, because the old one
+is closed or the customer is new, comes back under `failed` with the rule that stands in the way:
+switch that rule off, run the command again, and switch it on again.
 
 **6. Cancel HappyToHelp** only when nobody has written here for two weeks. The owner does that, and
 keeps the folders from step 2.

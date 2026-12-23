@@ -170,6 +170,7 @@ export async function switchOnJourney(){
   assert.deepEqual(['old-colour-1','old-parcel-1','old-parcel-3'].map(id=>mine(id).mail.map(mail=>mail.kind)),[['received','answer'],['solved','answer'],[]],'the answer about the colour says that the parcel is solved')
   assert.ok(mine('old-parcel-1').notes.some(note=>note.includes('while this one still waits')))
   assert.deepEqual(mine('old-parcel-3').told.map(told=>told.why),['held'])
+  assert.deepEqual((await call(page,{message_id:'old-parcel-3'})).turn.messages.map(message=>message.another_person),[undefined,undefined,true],'whoever answers sees that somebody else wrote')
   assert.equal(itself.turns.find(row=>row.conversation_id===quiet.id).happytohelp,null,'a message that came in here has its own ticket to show')
   assert.deepEqual([itself.happytohelp.totals.messages,itself.happytohelp.totals.together,itself.happytohelp.totals.held,itself.happytohelp.totals.solved_early],[3,1,1,1])
   assert.ok((await call(page,{view:'not_looked'})).turns.every(turn=>!('happytohelp' in turn)),'the queue does not give it away')

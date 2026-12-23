@@ -91,8 +91,9 @@ export async function readTurnAsItStood(env:Env,projectId:string,userId:string,m
   .bind(projectId,userId,messageId).first<{message_id:string;conversation_id:string;revision:number;created_at:number;subject:string;channel:string}>()
  if(!turn)return null
  const {results}=await env.DB.prepare(`SELECT id,CASE actor_role WHEN 'contact' THEN 'customer' WHEN 'ai' THEN 'assistant' WHEN 'system' THEN 'system' ELSE 'staff' END "from",content,created_at,
-  (SELECT count(*) FROM media f WHERE f.message_id=messages.id) attachments
-  FROM messages WHERE conversation_id=? AND erased_at IS NULL AND revision<=? AND created_at<=? ORDER BY revision DESC LIMIT 50`).bind(turn.conversation_id,turn.revision,turn.created_at).all<{from:string;content:string}>()
- const {revision:_revision,...head}=turn,messages=results.reverse(),asked=[turn.subject,...messages.filter(message=>message.from==='customer').slice(-3).map(message=>message.content)].join('\n')
+  (SELECT count(*) FROM media f WHERE f.message_id=messages.id) attachments,
+  actor_role='contact' AND EXISTS(SELECT 1 FROM contacts writer JOIN conversations c ON c.id=messages.conversation_id WHERE writer.id=messages.actor_id AND writer.id NOT IN (c.contact_id,coalesce(c.requester_id,c.contact_id))) another_person
+  FROM messages WHERE conversation_id=? AND erased_at IS NULL AND revision<=? AND created_at<=? ORDER BY revision DESC LIMIT 50`).bind(turn.conversation_id,turn.revision,turn.created_at).all<{from:string;content:string;another_person:number}>()
+ const {revision:_revision,...head}=turn,messages=results.reverse().map(({another_person,...message})=>({...message,...another_person?{another_person:true}:{}})),asked=[turn.subject,...messages.filter(message=>message.from==='customer').slice(-3).map(message=>message.content)].join('\n')
  return {...head,messages,known:await knownThen(env,projectId,userId,turn,asked,seesArticles)}
 }

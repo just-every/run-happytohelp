@@ -1051,7 +1051,9 @@ the workspace's reports. A sponsor limited to some brands is refused.
   fields. `old` has the `text` that was sent, or what its people `did` without
   writing, such as a phone call in a private note. It is `null` when nobody
   answered and left out when you do not know. Judge a message nobody answered
-  too: leaving it alone may have been right. No ticket or customer is created.
+  too: leaving it alone may have been right. Say the `channel` when it was not
+  email, and set `ask_owner` where your real reply would carry it: such a reply
+  waits for the owner under every permission. No ticket or customer is created.
   An event whose ticket was imported is not counted twice.
 
 One run takes at most 366 days, 500 recorded messages and 500 events.

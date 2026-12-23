@@ -5855,6 +5855,20 @@
                   "minimum": 0,
                   "maximum": 604800,
                   "description": "How long you really took to write this answer, measured. Leave it out when you did not measure it."
+                },
+                "channel": {
+                  "enum": [
+                    "email",
+                    "chat",
+                    "other"
+                  ],
+                  "description": "How it came in. email when left out. other: phone, social or anything else that does not reach HappyToHelp until you connect it."
+                },
+                "ask_owner": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "description": "Only for a reply that needs the owner's own yes: it gives or promises a refund, credit, discount or price, or goes outside what the company has already promised. Say why in one short sentence. The owner reads it, the customer does not. The call then always waits, also when replies are allowed. Leave it out for every other reply, and where the company's own rules already let you give this. This is also how you ask the owner: write the reply that would give it, set this, and he says yes or no. A private note does not ask him. The answer to the held call carries business_request: pass its arguments, unchanged, to native_approval.reference at the Business, then the need it returns to session.report, and the request shows on the owner's Today. Without a business_request, or if the Business refuses it, give him the approval link. The request keeps waiting when the customer writes again, and his answer stands under ticket.asked_owner in happytohelp.conversations.read. A no, or a yes whose words were not sent, is also named under owner_answers when you list happytohelp.conversations.list with needs_reply."
                 }
               },
               "required": [

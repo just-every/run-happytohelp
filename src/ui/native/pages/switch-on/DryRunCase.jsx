@@ -31,6 +31,7 @@ export default function DryRunCase({projectId, item}) {
                 {item.action && <p>{item.action}</p>}
                 {item.reply && leaves === 'handed_over' && <p className="switch-on-note">Its line to the customer meanwhile:</p>}
                 {item.reply && <Words text={item.reply} quoted/>}
+                {item.ask_owner && <p className="switch-on-note">Your manager would ask for your own yes to this reply. Its reason: {item.ask_owner}</p>}
                 {item.needs && <p className="switch-on-need"><strong>Needs from you:</strong> {item.needs}</p>}
             </section>
         </div>

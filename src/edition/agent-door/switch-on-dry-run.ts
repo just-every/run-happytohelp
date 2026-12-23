@@ -4,9 +4,10 @@ import {ToolRefusal,type JsonSchema,type JsonSchemaObject,type ToolContext,type 
 import {emailMode} from '../../modules/integrations/email-provider'
 import {ordinaryReportGuard} from '../../modules/reports/read'
 import {reportRange} from '../../modules/reports/calendar'
-import {givenCases,mostRecorded,replayCases,type Case,type GivenEvent,type Judgement} from '../../modules/switch-on/dry-run/cases'
+import {givenCases,givenChannels,mostRecorded,replayCases,type Case,type GivenEvent,type Judgement} from '../../modules/switch-on/dry-run/cases'
 import {examples,report} from '../../modules/switch-on/dry-run/report'
 import {dryRunPath,dryRunTool,saveRun} from '../../modules/switch-on/dry-run/store'
+import {askOwnerInput} from './ask-owner'
 import {targetId} from './input'
 import {actorFor,readClasses,readable,redacted} from './read'
 import {invalidArgument} from './refusals'
@@ -30,6 +31,7 @@ const event=object({
  at:moment('When the customer wrote, with its UTC offset.'),title:text(300),customer:{...text(10000),minLength:1,description:'What the customer wrote.'},
  old:{type:['object','null'],properties:{text:text(10000,'The words that were sent to the customer. Leave it out when nothing was written to them.'),did:text(2000,'What was done without writing to the customer, such as a phone call or a change in another program.'),at:moment('When, with the UTC offset.')},additionalProperties:false,description:'What the old service’s people really did: text, did or both. null: nobody answered or did anything. Leave it out when you do not know.'},
  would:{enum:['reply','act','hold','none'],description:'As in happytohelp.switch_on.propose.'},reply:text(10000,'Your exact words. Required for reply.'),action:text(2000,'Required for act.'),needs:text(2000),...judgement,
+ channel:{enum:Object.keys(givenChannels),description:'How it came in. email when left out. other: phone, social or anything else that does not reach HappyToHelp until you connect it.'},...askOwnerInput,
 },['id','conversation','at','customer','would'])
 
 const parsed=(value:string,argument:string)=>{

@@ -12,10 +12,11 @@ const mayGo=new Set(['allowed','allowed_with_review'])
 export type Leaves='by_itself'|'after_first_yes'|'waits'|'handed_over'|'no_reply'
 /** Whether this reply would go out by itself under the permission the reply tool itself answers to.
  * A message the manager gives to a person is no answer that waits for a yes: somebody has to do the work. */
-export function leaves(item:Pick<Case,'would'|'channel'>,live:Live):Leaves{
+export function leaves(item:Pick<Case,'would'|'channel'|'ask_owner'>,live:Live):Leaves{
  if(item.would==='hold')return 'handed_over'
  if(item.would!=='reply')return 'no_reply'
- if(!businessReplyChannel(item.channel))return 'waits'
+ // A reply that gives something away waits for its own yes under every permission (edition/agent-door/ask-owner.ts).
+ if(item.ask_owner||!businessReplyChannel(item.channel))return 'waits'
  return mayGo.has(live.replies)?'by_itself':live.replies==='first_reply_asks'?'after_first_yes':'waits'
 }
 

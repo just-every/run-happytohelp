@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "09fa2124117e8827e6309f6e4774965a0fc146eca0754d01c09fc78273adebd4",
+      "sha256": "0b9940756c0e42e998e69c758e70282d1058ca73f77aa93cb5920861dce7445c",
       "executable": false
     },
     "AGENTS.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "499897177e3fdb547eab0230b6b532be3f31f37a3750920b247b5a5e968cf5a7",
+      "sha256": "05f3873db424c6a20d9a509fe23d9b607031d2fba27b869f34156984d9f775d8",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5069,7 +5069,7 @@
       "executable": false
     },
     "src/edition/agent-door/switch-on-dry-run.ts": {
-      "sha256": "e95f7ebaf78eab16b57d307a9e6eadb434201c579cd9ea954f5863c681616eba",
+      "sha256": "c2f4b765e32de2d77e980cb8d9c502456e2d2137e312b54948292d07c613face",
       "executable": false
     },
     "src/edition/agent-door/switch-on.ts": {
@@ -11261,7 +11261,7 @@
       "executable": false
     },
     "src/modules/switch-on/dry-run/cases.ts": {
-      "sha256": "585f6fad55807f20448ee2be34d225659fa2ac80da5fd60267f065794bf68bef",
+      "sha256": "8a24a8fa494b834d1210216cc8c3f09961e8d2ae256cc52e1109d0f41bc22eec",
       "executable": false
     },
     "src/modules/switch-on/dry-run/duration.ts": {
@@ -11269,7 +11269,7 @@
       "executable": false
     },
     "src/modules/switch-on/dry-run/report.ts": {
-      "sha256": "52146ca14ea4287889cc506884deaec20126e2386cbecb3f1af26bde526175a9",
+      "sha256": "d5f0777e971d9cc074bdf4766c650673f3802a7b046ae880b3ab5c61056634ef",
       "executable": false
     },
     "src/modules/switch-on/dry-run/store.ts": {
@@ -15401,7 +15401,7 @@
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunCase.jsx": {
-      "sha256": "bcf480f1f4ab6ce06f6fe1e6293abf444a666ea06c407a02e7d63ed6e89ae375",
+      "sha256": "0166ab82898aed3ad9c920fddaaab2e3df64d8da64f36d51c0a33ac89b19b2dc",
       "executable": false
     },
     "src/ui/native/pages/switch-on/DryRunList.jsx": {
@@ -18189,7 +18189,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/switch-on.mjs": {
-      "sha256": "0b4d1acce4844990002b32da7c95202eb059134f46460b4d0315c26a58e2bc3c",
+      "sha256": "d3b645a68463bc058054160b9f8ea7e6d2a98969c81956f2840f6781c0f116e0",
       "executable": false
     },
     "tests/helpers/agent-door/ticket-scope.mjs": {

@@ -100,22 +100,25 @@ export async function switchOnJourney(){
   const kept=await stored(),reached=app.requests.length
   const run=await record(dryRun,{...period,verdicts:[{message_id:answered.message_id,better:'same',seconds:60}],events:[old,{...old,id:'c-2',conversation:'9002',old:null,better:undefined},
    // Leaving a message alone, a phone call and "nobody can tell" are judgements like any other.
-   {...old,id:'c-3',conversation:'9003',title:'Left alone',old:null,would:'none',reply:undefined,better:'same'},{...old,id:'c-4',conversation:'9004',title:'Please ring me',old:{did:'Rang the customer.'},would:'hold',better:'unknown'}]})
-  assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better]).sort()],['replay',4,[['Is the synthetic lamp in stock?','old'],['Please ring me','unknown'],['Left alone','same'],[turn(answered).subject||'Where is my parcel?','same']].sort()],JSON.stringify(run))
+   {...old,id:'c-3',conversation:'9003',title:'Left alone',old:null,would:'none',reply:undefined,better:'same'},{...old,id:'c-4',conversation:'9004',title:'Please ring me',old:{did:'Rang the customer.'},would:'hold',better:'unknown'},
+   {...old,id:'c-5',conversation:'9005',title:'Money back',channel:'chat',reply:'You get it back today.',ask_owner:'It gives a refund.',better:'same'}]})
+  assert.deepEqual([run.basis,run.cases,run.examples.map(item=>[item.title,item.better]).sort()],['replay',5,[['Is the synthetic lamp in stock?','old'],['Money back','same'],['Please ring me','unknown'],['Left alone','same'],[turn(answered).subject||'Where is my parcel?','same']].sort()],JSON.stringify(run))
   assert.deepEqual([run.examples[0].better,run.examples.find(item=>item.better==='unknown').old],['old','Done without writing: Rang the customer.'])
   assert.match(run.headline,/worse in 1, nobody can tell in 1/)
   // The minute a reply took to write is never set against a customer's wait.
   assert.deepEqual(run.measures.filter(item=>/wait for the answer/.test(item.label)).map(item=>[item.new,item.better]),[[null,null]],JSON.stringify(run.measures))
   assert.ok(run.not_compared.some(line=>/How long customers would have waited here cannot be shown.*1 min to write/.test(line)),JSON.stringify(run.not_compared))
   // What is handed to a person is no answer, and the owner's permission today decides the rest.
-  assert.deepEqual(run.measures.filter(item=>/yes|person|nobody asked/i.test(item.label)).map(item=>item.new),[2,1,1],JSON.stringify(run.measures))
-  assert.match(run.headline,/answered 2 itself.* and handed 1 to a person\.$/)
+  assert.deepEqual(run.measures.filter(item=>/yes|person|nobody asked/i.test(item.label)).map(item=>item.new),[3,1,1],JSON.stringify(run.measures))
+  assert.match(run.headline,/answered 3 itself.* and handed 1 to a person\.$/)
   const {h2h_agent_operations:operations,...untouched}=await stored(),{h2h_agent_operations:earlier,...same}=kept
   assert.deepEqual(untouched,same,'a dry run changes no ticket, customer, draft, queue, notification, outbox or report row')
   assert.equal(operations.length,earlier.length+1)
   assert.equal(app.requests.length,reached)
   const runPath=`${base}/runs/${new URL(run.url).searchParams.get('run')}`,pairs=await native(runPath)
-  assert.deepEqual(pairs.cases.map(item=>item.reason).sort(),[null,null,null,null,'not_answered','unknown'].sort())
+  assert.deepEqual(pairs.cases.map(item=>item.reason).sort(),[null,null,null,null,null,'not_answered','unknown'].sort())
+  const asks=pairs.cases.find(item=>item.key==='c-5')
+  assert.deepEqual([asks.leaves,asks.channel,asks.ask_owner],['waits','widget','It gives a refund.'],'a reply that gives something away waits, and the owner reads why')
   assert.equal((await app.request(runPath,{token:burst.token})).status,403)
 
   // Customers, other workspaces, narrower grants and Pause stay out.

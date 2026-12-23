@@ -7,13 +7,19 @@ export interface Judgement {better?:Better;note?:string;seconds?:number}
 export interface Verdict extends Judgement {message_id:string;conversation_id:string}
 /** One customer turn of the old service that was never imported, with what the manager would have done. */
 export interface GivenEvent extends Judgement {id:string;conversation:string;at:number;title?:string;customer:string
- old?:{text:string;did:string;at:number|null}|null;would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string}
+ old?:{text:string;did:string;at:number|null}|null;would:'reply'|'act'|'hold'|'none';reply?:string;action?:string;needs?:string
+ channel?:GivenChannel;ask_owner?:string}
+/** The channels of an old service, by the HappyToHelp channel that carries them. Any other one has no way in until it is connected. */
+export const givenChannels={email:'email',chat:'widget',other:'other'} as const
+export type GivenChannel=keyof typeof givenChannels
 export interface Period {startAt:number;endAt:number}
 
 /** Why a message is no fair comparison. Null means it is one. */
 export type Reason='not_judged'|'not_answered'|'unknown'|'no_words'|'own_answer'|'repeated'|'already_here'|'outside_period'
 export interface Case {key:string;conversation_id:string|null;at:number;title:string;customer:string;channel:string
  would:string;reply:string;action:string;needs:string;recorded_at:number|null
+ /** Why this reply would need the owner's own yes, as the manager marks it on a real one. */
+ ask_owner:string
  /** `did` is what the old service's people did without writing to the customer, such as a phone call. */
  old:{state:'answered'|'not_answered'|'unknown';text:string|null;did:string;at:number|null}
  /** When HappyToHelp really answered beside the old service, or null when this is only a replay. */
@@ -41,7 +47,7 @@ function replayed(turn:Turn,verdict:Judgement={}):Case{
  const outside=actual.outside?.state==='answered'?{state:'answered' as const,text:actual.outside.text||null,did:'',at:actual.outside.at}:null
  const old:Case['old']=outside??(reply&&!ours?{state:'answered',text:reply.text,did:'',at:reply.at}:{state:ours?'unknown':actual.state==='not_answered'?'not_answered':'unknown',text:null,did:'',at:null})
  return {key:turn.message_id,conversation_id:turn.conversation_id,at:turn.created_at,title:turn.subject,customer:turn.customer??'',channel:turn.channel,
-  would:manager!.would,reply:ours?reply.text??'':manager!.reply,action:manager!.action,needs:manager!.needs,recorded_at:manager!.recorded_at,
+  would:manager!.would,reply:ours?reply.text??'':manager!.reply,action:manager!.action,needs:manager!.needs,recorded_at:manager!.recorded_at,ask_owner:'',
   old,ran_at:ours?reply.at:null,...judged(verdict),reason:ours&&!outside?'own_answer':fairness(old,verdict.better)}
 }
 
@@ -72,7 +78,7 @@ export async function givenCases(env:Env,projectId:string,{startAt,endAt}:Period
   const superseded=!!next&&!(event.old&&(event.old.at===null||event.old.at<next.at))
   const old:Case['old']=event.old?{state:'answered',text:event.old.text.trim()||null,did:event.old.did.trim(),at:event.old.at}:{state:event.old===null?'not_answered':'unknown',text:null,did:'',at:null}
   const reason=event.at<startAt||event.at>=endAt?'outside_period':here.has(event.conversation)?'already_here':again||superseded?'repeated':fairness(old,event.better)
-  return {key:again?`${event.id}~${index}`:event.id,conversation_id:null,at:event.at,title:event.title?.trim()??'',customer:event.customer,channel:'email',
-   would:event.would,reply:event.reply?.trim()??'',action:event.action?.trim()??'',needs:event.needs?.trim()??'',recorded_at:null,old,ran_at:null,...judged(event),reason}
+  return {key:again?`${event.id}~${index}`:event.id,conversation_id:null,at:event.at,title:event.title?.trim()??'',customer:event.customer,channel:givenChannels[event.channel??'email'],
+   would:event.would,reply:event.reply?.trim()??'',action:event.action?.trim()??'',needs:event.needs?.trim()??'',recorded_at:null,ask_owner:event.ask_owner?.trim()??'',old,ran_at:null,...judged(event),reason}
  })
 }

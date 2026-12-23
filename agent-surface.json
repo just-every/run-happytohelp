@@ -2554,6 +2554,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "leave_unanswered": {
+            "type": "boolean",
+            "description": "true solves although customer messages on this ticket may have no reply of their own. Only after a refusal named them and you read them."
           }
         },
         "required": [

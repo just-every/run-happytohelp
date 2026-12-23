@@ -26,6 +26,8 @@ On the ticket you want to keep, select **Merge ticket**. Enter the source ticket
 
 The surviving operator thread includes the source histories. Customer access stays tied to each ticket's original identity. When the same customer owns both tickets, their widget follows the surviving ticket. A merge never grants one customer access to another customer's history.
 
+A question that still waited on the source keeps waiting on the survivor, and solving the survivor names it first. A reply on the survivor does not reach the source's customer when that is somebody else, so their question stays listed until you solve anyway. To answer them on their own ticket, undo the merge before either ticket changes again.
+
 Open **Merge history → Undo merge** to restore the source to the queue. Undo is refused if either ticket changed or partner activity advanced after the merge. Review the retained history when undo is unsafe.
 
 Use **Forward to partner** to select customer-visible messages and files for an external partner. Preview the recipient and exact content first. Internal notes are never forwarded. The partner receives its own reply address; replies and files return to **Private partner threads** in the ticket. They do not enter customer history or trigger customer acknowledgements. Revoke partner replies when that collaboration ends. A delivery whose outcome is uncertain is shown as uncertain and is never automatically resent.

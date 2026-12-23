@@ -2,6 +2,7 @@ import {ticketScopeSql} from '../access/ticket-scope'
 import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {contactAvailableSql} from '../conversations/contact-privacy'
+import {joinedMatterSql} from '../conversations/unanswered'
 import {deferRequestAssignments,requestRoom,assignmentRequestBudget} from '../integrations/notification-budget'
 
 const preparation=Symbol('ticket batch preparation')
@@ -17,7 +18,7 @@ export function ticketMetadataEnvironment(env:Env):Env{
 /** Preparation is a snapshot, never commit authority. Every native receipt still
  * checks the live session, role, schema, privacy and ticket frontier in SQL. */
 export async function ticketBatchEnvironment(env:Env,actor:Actor,ids:string[]):Promise<Env>{
- const rows=await env.DB.prepare(`SELECT c.*,(SELECT ai_id FROM conversation_ai WHERE conversation_id=c.id) current_ai_id,
+ const rows=await env.DB.prepare(`SELECT c.*,(SELECT ai_id FROM conversation_ai WHERE conversation_id=c.id) current_ai_id,${joinedMatterSql('c')} joined_matter,
  (SELECT json_object('name',name,'email',email,'metadata_json',metadata_json) FROM contacts WHERE id=c.contact_id AND project_id=c.project_id) batch_contact,
  (SELECT json_group_object(field_id,json(value_json)) FROM ticket_field_values WHERE project_id=c.project_id AND conversation_id=c.id) batch_fields,
  (SELECT json_group_array(json_object('id',t.id,'name',t.name)) FROM conversation_tags ct JOIN workspace_tags t ON t.project_id=ct.project_id AND t.id=ct.tag_id WHERE ct.project_id=c.project_id AND ct.conversation_id=c.id) batch_tags

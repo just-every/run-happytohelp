@@ -1978,6 +1978,15 @@ widget's rating prompt), but an agent's change never posts to the customer's
 shared thread. A closed ticket is final, as natively: any later change to it is
 refused. Solving can email the customer, so do not use it for spam.
 
+A ticket can hold several customer questions: new mail joins the ticket a customer
+has open, and a merged ticket brings its own. When fewer replies went out than
+questions came in, solving or closing is refused with `invalid_arguments`, and the
+`reason` names the message ids. Read them and answer what still waits. When each one
+is answered or needs no answer, call again with `leave_unanswered: true`; an approval
+then shows the person which questions are left. The count follows the order of
+messages, never their words. Mail marked with `happytohelp.conversations.no_reply_needed`
+does not count.
+
 `happytohelp.conversations.spam` takes `id`, the current `version` and an
 `idempotency_key`. In one transaction it blocks the ticket's requester, as **Block
 contact** does, and sets the workspace's Solved status, so no solved notice, survey

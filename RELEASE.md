@@ -1,67 +1,81 @@
-# HappyToHelp 0.4.123
+# HappyToHelp 0.4.124
 
-A new company that wants to be asked first starts quiet, answers your people write in their own mailbox show in the ticket, HappyToHelp can read a Microsoft 365 mailbox without writing to it, and your own agent can leave drafts on any installation.
+A company can come from Zendesk, Intercom or Freshdesk with its own agent, work beside the old service for as long as it needs, and go back if it changes its mind. An answer your mail provider refuses for now goes out by itself later, and you hear of every answer that did not leave. A company that wants to be asked first now sends nothing by itself.
 
 **What you can do now**
 
-- **Start without a word to anybody.** When your company's rule is "ask me first" for messages to customers, a new installation sends them nothing by itself: no away message, no "Request received", no "solved", no rating request, and the assistant starts in Draft. **Settings → Workspace → Notifications** shows each automatic message with one lasting switch. The assistant has its own under **Settings → AI**.
-- **Know that the assistant follows the same rule.** The built-in assistant could answer customers by itself although your Business said to ask first. It now goes to Draft, and the AI page says why.
-- **Go on answering in your mailbox.** What your people write in a connected Gmail, Microsoft 365 or IMAP mailbox itself now stands in the ticket as the team's, and is mailed to nobody.
-- **See who waits in a Microsoft 365 mailbox**, a shared one too, before you move anything. HappyToHelp only reads it. Microsoft asks for an app your company registers; [the steps](docs/moving-in.md#microsoft-365) are written out.
-- **Let your own agent draft replies.** Any installation will do, with no Run Edit Run Business and no email. The agent reads what waits and leaves a reply in your reply box. Only you can send it. [How to set it up](docs/connected-applications.md#let-your-own-agent-draft-replies).
-- **Hear when a mailbox stops.** If a connected mailbox stops letting HappyToHelp in, or its provider has been silent for hours, each owner gets one mail about it. The mailbox page says in plain words what happened and what to press.
+- **Come from Intercom or Freshdesk too.** Your Business agent can bring in their files as it already could with Zendesk and Help Scout. Later files add only what is new on each ticket, mail nobody, and leave alone what your team changed here. [How to move](docs/moving-in.md#move-while-your-old-service-still-runs) says what to do in which order while both services run.
+- **Go back.** Your agent takes out every conversation with its private notes, files and true dates. For Zendesk two commands copy them into your account, show first what they would do, and mail no customer. For another service the steps are written out, and the copying is by hand. If you move here again later, copies of your own conversations are recognised in a Zendesk file and do not come in twice. [The way back](docs/moving-in.md#move-back-to-your-old-service).
+- **Let an answer wait for the mail provider.** When your provider refuses an answer for now, HappyToHelp tries again for up to 23 hours, sends it once, and keeps answers in the order they were written. It tries again only where the provider shows that nothing was sent, or can recognise the same mail. The ticket says what became of it.
+- **Hear about it.** Owners and admins are told of every answer that did not leave. Held mail, which has no ticket yet, is announced by email, and once more two days before it is deleted.
+- **Be asked first, and mean it.** When you choose to be asked before customers are written to, the AI page and Notifications show every message that still goes out by itself, such as the away message, "Request received", "Request solved" and the rating request. Turn them all off in one step, or keep some on purpose. A new installation connected to a Business starts with all of them off and its assistant in draft, so its first customer gets nothing you did not turn on. [Messages that go out by themselves](docs/SETUP-WORKFLOW.md#messages-that-go-out-by-themselves).
+- **Answer from your own mailbox, even late.** When a customer writes again before HappyToHelp has read the answer you sent from Gmail, Microsoft 365 or another mail program, your answer stands where it belongs in time. The later question goes on waiting, and nobody is mailed.
+- **Keep every question in view.** A ticket with a second question that nobody answered says so before it is solved.
+- **Promise only what you mean.** The chat names no answer time until you enter one.
 
 **What an agent can now do**
 
-- Read every time as an ISO time beside its number.
-- Ask to write first to one customer who has never written, with `new_person` in `happytohelp.conversations.start`. The owner sees that person, how the company knows them and the exact message. Only his yes adds the person and sends it.
-- Turn the away message on or off and set its words, with `happytohelp.away_message.set`. Turning it on or changing the words asks as a message to customers does.
-- See which arguments a tool did not know, in `arguments_not_used`, instead of taking a whole list for a narrower one.
+- Take conversations out with `happytohelp.conversations.export`, and ask what customers still wrote since a time you give.
+- Read, for each record a file could not bring in, what helps.
+- Ask which tickets changed since it last looked, and find one person by address.
+- See every message that goes to customers by itself, on or off, and turn off the ones the owner names with `happytohelp.automatic_messages.off`. Turning one on stays with people, but for the away message.
+- Log a call from somebody without an email address.
+- See when mail is held back, when replies stop leaving, and when an approved answer still waits.
+
+**Changed for programs that use the API**
+
+- **Solving a ticket with a waiting question now returns 400 `unanswered_questions`.** Answer the question first, or send `leave_unanswered: true` with the same call. The agent tool that solves a ticket refuses in the same case, as `invalid_arguments`, and takes the same field.
 
 **Mended**
 
-- Mail that a provider lists but does not hand over is asked for until it comes. It was given up after three tries, and an empty copy was kept.
-- When a teammate writes to a client with the office in copy, the client is the customer on the ticket, not the teammate.
-- Gmail mail that is moved into the Inbox later comes in.
-- "Request received" and "solved" leave from the connected mailbox the customer wrote to, and nobody gets "Request received" for old mail or after a teammate has already answered.
-- An old conversation comes in without the one file that is too big, and says so.
-- A later import file is planned from the records it changes, so it stays quick with thousands of them. A refused undo names the newer files to undo first.
+- When a customer wrote for the first time while their company's file waited for approval, the import failed with an internal error every time. It now says what happened and how to go on, and their message stays safe in its own ticket.
+- A move could no longer be undone once the workspace was renamed, a setting changed, a help article published or a new mail had come. Now only a change to what the file brought in stands in the way. That holds for files moved in before this update too.
+- A mail that reached the old service and HappyToHelp comes in once.
+- Mail with words only in its subject becomes a ticket. Mail that says nothing at all is held and named, not refused. The same mail delivered again is answered as already received.
+- A ticket comes in whole when one of its messages has no text.
+- An imported message that repeats a help article keeps its own words.
+- Owners are mailed after an hour when no agent has opened a customer's message.
+- "Request received" no longer goes out for a request that is already answered.
 
 **Before you rely on it**
 
-- **A new owner without mail still needs a link.** Sign-in works with a mailed link, a one-time link from the command the sign-in page names, or your password. Opening HappyToHelp from your Business in one step is not in this release.
-- The quiet start is for new installations. If you say "ask me first" later, the assistant goes to Draft, but the away message and the two emails stay as they are until you switch them off.
-- An answer written in the mailbox shows only if it is fetched before the customer writes again. In a trial with 15 such answers, 13 showed and one supplier order rightly stayed out. **One answer was missing**, because its customer had written again first.
-- Replies sent while a mail provider is down can end as "unknown". Five did in that trial and never left. HappyToHelp does not send them again: look in the sent mail, and write again if they are not there.
-- In a shared Microsoft 365 mailbox, answers count only if Microsoft keeps a copy there. The steps say how to turn that on.
-- An agent's request to write to a new person has only the approval link so far. It does not show on your Business's Today.
-- **No real Gmail, Microsoft 365 or IMAP mailbox was used.** All of this was tried on synthetic data and played providers.
+- **No real provider and no real account was used.** The moves, the way back and the mail trouble were tried on invented companies and played services.
+- **A person whose address is only typed in your chat is not joined to the same address in a file.** That person and their tickets are refused by name. Once a mail from them has passed its sender check, a later Zendesk file brings them in. From Intercom, Freshdesk or Help Scout such a person stays out: read the old ticket there and carry over what matters.
+- A mail that arrives after a file was reviewed, and that the file holds too, can stand in the ticket twice.
+- An answer from a second address of the same customer opens a second ticket.
+- Of an old message that was rewritten in the old service, the words held here stay, and the review names it.
+- A waiting answer cannot be stopped by hand.
+- A workflow you published goes on sending its emails when you choose to be asked first. The list names them; you change them in the workflow.
+- With SendGrid, Mailgun or your own mail server, an error that may hide a sent mail is not tried again. The ticket shows it as unknown.
 
 **What the update changes for what is already there**
 
-- **The assistant.** A workspace whose Business asks before customer messages, also by a general rule, goes to Draft within a minute of the update. The owner may choose automatic again on the AI page.
-- **A connected mailbox.** Answers written there since the last look begin to show in tickets. "Request received" and "solved" leave from that mailbox instead of the workspace's sender. Mail of which only an empty copy was kept is asked for again.
-- Your automatic messages, the away message, waiting requests, a lasting yes and scheduled replies stay as they are. In our trial the update itself sent no mail.
+Nothing is sent to a customer by the update. Tickets, imports, waiting requests and scheduled replies stay as they are.
 
-**No migration**, and no new grant except for the new away message tool.
+**One case changes settings.** If your company already asks before messages to customers when you update, HappyToHelp turns off the away message, "Request received", "Request solved", the rating request in chat and the survey within a minute, once. **Notifications** says which ones and why. What the owner had turned on with its switch stays on, and what you turn on again stays on. Every other workspace keeps its settings.
 
-**You can undo** to 0.4.122 on the same stores. It was tried on synthetic data. **First cancel replies that agents have scheduled**; read below why.
+Answers that ended as failed or unknown before the update stay so. If mail is held already, the owner may get one mail that names it.
 
-### Upgrading from 0.4.122
+**No migration.**
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. There is no migration: start 0.4.123 on the same stores.
+**You can undo** to 0.4.123 on the same stores. It was tried on synthetic data, back and forward again. **First look which answers still wait for the mail provider**; read below why.
 
-Refresh tool discovery with `tools/list`. Answers carry an ISO time beside each number, `happytohelp.conversations.start` takes `new_person`, and there is one new tool, `happytohelp.away_message.set`, which needs its own permission. A client that reads a mailbox's `error_code` now finds a sentence there, and the ticket it is about in `error_ticket`. `AUTOMATIC_MESSAGES` (`on` or `off`) is a new, optional setup answer that counts for new workspaces only. Look at the AI page after a minute: under a Business that asks before customer messages it now says Draft.
+### Upgrading from 0.4.123
 
-### Returning to 0.4.122
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. There is no migration: start 0.4.124 on the same stores.
 
-**First cancel the replies that agents have scheduled and that still wait.** Let the agent list those tickets with `happytohelp.conversations.list` and `{"scheduled_reply":"waiting"}` and take each back with `happytohelp.conversations.unschedule`, or cancel them on each ticket under **Schedules**. Otherwise one can fall due during the change, and 0.4.122 decides alone what becomes of it. **Disconnect a Microsoft 365 mailbox that is only read**, since 0.4.122 cannot read one. Let mail that a provider still holds back arrive first: 0.4.122 does not know those notes and will not ask for it again.
+Refresh tool discovery with `tools/list`: there are three new tools, `happytohelp.conversations.export`, `happytohelp.conversations.export_file` and `happytohelp.automatic_messages.off`, and the import tools take `freshdesk` and `intercom` files. **A program that solves tickets must handle 400 `unanswered_questions`**: answer the waiting question, or send `leave_unanswered: true` when it is meant to stay open. Enter the time in which your team answers under **Settings → Chat widget** if the chat should name one: it no longer says 24 hours by itself. If the company already asks before messages to customers, look at **Notifications** a minute after the update and turn on again what should go out by itself.
 
-Then pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.122 Worker and bindings over the same stores.
+### Returning to 0.4.123
 
-- **The away message comes back.** 0.4.122 does not know its switch, posts it when the team is away, and has no switch for it. "Request received", "solved" and the rating request stay as you set them.
-- The assistant stays in Draft until somebody chooses automatic on the AI page, and 0.4.122 no longer changes it when the Business asks first.
-- Answers written in the mailbox stay in their tickets, but new ones do not come in. "Request received" and "solved" leave from the workspace's sender again.
-- People added by an owner's yes stay. Other requests keep waiting, and the owner's yes sends them once.
+**First see whether an answer still waits for the mail provider.** The tickets say so, and `happytohelp.conversations.export` counts them as `waiting_mail`. Wait until none is left if you can. 0.4.123 does not know this wait. It does not send such an answer and shows it as unknown, so do not write the same again from there unless the customer must have it at once. When you come back to 0.4.124 within 23 hours of the first try, HappyToHelp sends it, once. After that it ends as not sent and you are told.
+
+Then pause and drain, and back up D1. No statement is needed: restore the recorded 0.4.123 Worker and bindings over the same stores.
+
+- Everything that was imported stays, and so do conversations and answers. 0.4.123 cannot read the status of a Freshdesk or Intercom file that was reviewed here, nor take it back. Do that before you go, or after you return.
+- Conversations that are to go back to Zendesk must be taken out before you return to 0.4.123: it has no export for agents.
+- A notice about an answer that did not leave has no text there. Read these notices first.
+- Messages that go out by themselves stay on or off as they are. If a notice hold is in force, 0.4.123 applies it to the two emails only: turn off the away message and the rating request before you go if they must stay quiet.
+- Held mail stays held, but is no longer announced. The chat says "Responds within 24 hours" again where you entered no time, and solving with a waiting question is no longer refused.
 
 Never replay jobs, approvals or provider requests.

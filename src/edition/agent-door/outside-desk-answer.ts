@@ -65,7 +65,7 @@ export function answerTool(env:Env):ToolDefinition{
   summary(args){
    const {row,ticket,thread,grounds,content}=snapshot(args),{name,email}=thread.customer
    return {target:{id:ticket.id,name:`#${ticket.number} ${ticket.subject}`},recipients:[email??name??'The customer on this ticket'],
-    items:[...askOwnerItems(ANSWER_TOOL,args),...twiceItems(args),...kindItems(args),`Public answer in ${vendorName[row.vendor]} on ticket #${ticket.number}${row.author_name?`, in the name of ${row.author_name}`:''}`,groundsLine(grounds)+' The customer does not see this line.',content]}
+    items:[...askOwnerItems(ANSWER_TOOL,args),...twiceItems(args),...kindItems(args),`Public answer in ${vendorName[row.vendor]} on ticket #${ticket.number}${row.author_name?`, in the name of ${row.author_name}`:''}`,groundsLine(grounds,ticket)+' The customer does not see this line.',content]}
   },
   run:(args,ctx)=>run(args,ctx),
   committedResult:(args,ctx)=>recovered(env,args,ctx,ANSWER_TOOL,'answer'),

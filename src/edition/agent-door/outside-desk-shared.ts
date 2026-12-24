@@ -2,6 +2,7 @@ import type {Actor,Env} from '../../platform/env'
 import type {MemberAccess} from '../../modules/access/gate'
 import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-desk/contract'
 import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketRow,type WriteRow} from '../../modules/outside-desk/store'
+import {noteNamed} from '../../modules/outside-desk/look'
 import {evidence,sameRules,type Evidence} from '../../modules/outside-desk/revision'
 import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
@@ -13,7 +14,7 @@ export const deskTool=(verb:string)=>'happytohelp.outside_desk.'+verb
 export const LIST=deskTool('list'),READ=deskTool('read'),EARLIER=deskTool('earlier'),DRAFT=deskTool('draft')
 export const clauses=['CONVERSATION-001','ACCESS-001']
 export const object=(properties:Record<string,JsonSchema>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
-export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there.`}
+export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there: ${READ} takes that and gives this id.`}
 export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. If anybody wrote in public since, nothing is written.`}
 export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again.`}
 export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
@@ -42,6 +43,10 @@ export async function deskActor(env:Env,ctx:ToolContext):Promise<Actor>{
  if(access.ticketScope)throw new ToolRefusal('not_found',undefined,{reason:'Whoever connected this agent may read only some tickets. The other desk is for people who may read all.'})
  return actor
 }
+function connected(row:DeskRow|undefined):DeskRow{
+ if(!row)throw new ToolRefusal('no_desk_connected',undefined,{reason:'No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk.'})
+ return row
+}
 export interface Opened {actor:Actor;row:DeskRow;ticket:TicketRow;rules:RuleRow[]}
 /** One stage of one call reads the same ticket once. The door gives every later stage, and the run itself, a context of its
  * own, so what was read before the decision is never what the write rests on. */
@@ -54,16 +59,31 @@ export function oncePerStage<T>(read:(env:Env,ctx:ToolContext,id:string)=>Promis
  }
 }
 export const openTicket=oncePerStage<Opened>(async(env,ctx,id)=>{
- const actor=await deskActor(env,ctx),{desk:row,ticket,rules}=await deskAndTicket(env,actor.projectId,id)
- if(!row)throw new ToolRefusal('no_desk_connected',undefined,{reason:'No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk.'})
- if(!ticket)throw new ToolRefusal('not_found',undefined,{reason:`id: no ticket of the other desk is kept under this id. Take it from ${LIST}. A ticket nobody waits on is forgotten after a week`})
+ const actor=await deskActor(env,ctx),{desk,ticket,rules}=await deskAndTicket(env,actor.projectId,'id',id),row=connected(desk)
+ if(!ticket||ticket.state==='erased')throw new ToolRefusal('not_found',undefined,{reason:`id: no ticket of the other desk is kept under this id. Take it from ${LIST}. A ticket nobody waits on is forgotten after a week`})
  return {actor,row,ticket,rules}
 })
 /** The ticket and the rules as they stand now, which is what a write rests on. */
 export interface Current extends Evidence {thread:DeskThread}
-export async function threadThere(env:Env,desk:OutsideDesk,ticket:TicketRow):Promise<Current>{
- const thread=await desk.read(ticket.number)
- if(!thread)throw new ToolRefusal('not_found',undefined,{reason:`Ticket #${ticket.number} is no longer in the other desk.`})
+const absent=(reason:string)=>new ToolRefusal('not_found',undefined,{reason})
+/** A ticket by the number people see there. One that no look has listed yet is asked for at once, in one reading, and noted here, so
+ * that the other tools take it too. A finished one is left alone, as a look leaves it, and so is one of an erased person. */
+export async function openNumber(env:Env,ctx:ToolContext,number:string):Promise<{row:DeskRow;ticket:TicketRow;now:Current}>{
+ const actor=await deskActor(env,ctx),{desk:found,ticket:known}=await deskAndTicket(env,actor.projectId,'number',number),row=connected(found)
+ if(known?.state==='erased')throw absent(`Ticket #${number} belongs to somebody who was erased in HappyToHelp, so it is not read here again. A person answers it in the other desk.`)
+ const desk=await connectedDesk(env,row)
+ if(known)return {row,ticket:known,now:await threadThere(env,desk,known)}
+ const thread=await desk.read(number)
+ if(!thread)throw absent(`The other desk has no ticket #${number} that the connected account can see. Ask whoever named it for the number again.`)
+ if(thread.ticket.status==='finished')throw absent(`Ticket #${number} is finished in the other desk, so nobody waits there and it is not opened here. ${EARLIER} finds what the company answered on finished tickets.`)
+ const ticket=await noteNamed(env,row,thread)
+ if(!ticket)throw absent(`Ticket #${number} can no longer be read here: the desk was disconnected or the person was erased in the meantime.`)
+ return {row,ticket,now:await threadThere(env,desk,ticket,thread)}
+}
+/** `given`: the ticket as it was read a moment ago in this same call. */
+export async function threadThere(env:Env,desk:OutsideDesk,ticket:TicketRow,given?:DeskThread):Promise<Current>{
+ const thread=given??await desk.read(ticket.number)
+ if(!thread)throw absent(`Ticket #${ticket.number} is no longer in the other desk.`)
  return {thread,...await evidence(env,ticket,thread,!desk.conditional)}
 }
 /** The same, or a refusal when anything the agent read before it wrote these words is no longer so. */
@@ -110,7 +130,8 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  return {answers:named,rules:found}
 }
 /** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and his rules: a
- * subject there is somebody else's text and could pass for a rule. `named`: how much of a rule stands there. */
-export const groundsLine=({answers,rules}:Named,named=(rule:string)=>rule)=>answers.length||rules.length
+ * subject there is somebody else's text and could pass for a rule. `named`: how much of a rule stands there. Naming none is not the
+ * same as finding none: the words may still speak of one, so the line says which of the two it is. */
+export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>,named=(rule:string)=>rule)=>answers.length||rules.length
  ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}`),...rules.map(rule=>`your rule “${named(rule.content)}”`)].join(', and on ')+'.'
- :'Rests on no earlier answer and on no rule. Check it with care.'
+ :`Your agent linked no earlier answer and no rule to this. ${earlier_json==='[]'?'HappyToHelp has shown it no earlier answer for this ticket.':'It was shown earlier answers for this ticket.'} Check it with care.`

@@ -48,7 +48,7 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft in the other desk',
    return {draft:written(same,ticket,row.vendor)}
   }
   // The note is written by the account that connected. The name the owner chose is for answers to customers.
-  const done=await writeOnce(env,ctx,authority,desk,now,null,{ticket,kind:'note',base:args.last_message_id,content,body:noteText(content,groundsLine(grounds,fewWords)),restsOn:JSON.stringify(grounds),known:there.map(note=>note.id)},
+  const done=await writeOnce(env,ctx,authority,desk,now,null,{ticket,kind:'note',base:args.last_message_id,content,body:noteText(content,groundsLine(grounds,ticket,fewWords)),restsOn:JSON.stringify(grounds),known:there.map(note=>note.id)},
    markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
   if(done.state==='done'&&earlier.length)await env.DB.prepare(`UPDATE outside_writes SET outcome='replaced',outcome_at=? WHERE id IN (SELECT value FROM json_each(?)) AND outcome IS NULL`).bind(Date.now(),JSON.stringify(earlier.map(note=>note.id))).run()
   return {draft:written(done,ticket,row.vendor)}

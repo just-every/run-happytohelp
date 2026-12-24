@@ -45,10 +45,17 @@ export async function freshdeskJourney(){
   assert.ok(!JSON.stringify(own).includes('Only colleagues'));assert.equal(own.coverage.customer_not_shown.find(row=>row.number===String(inside)).why,'no_public_answer');assert.deepEqual([own.coverage.words_in,own.coverage.matched,own.coverage.customer],['subjects',1,'searched'])
   played.answers=async request=>{const answer=await through(request);return /\/tickets(\/\d+)?$/.test(new URL(request.url).pathname)?Response.json(JSON.parse(await answer.text(),(key,value)=>key==='requester_id'?null:value)):answer}
   const unnamed=await tool('earlier',{id:one.id,words:['unheard']});played.answers=through;assert.deepEqual([unnamed.answers,unnamed.coverage.customer],[[],'unknown'])
+  // A ticket somebody names by its number is fetched at once, before any look, in one reading, and is worked on like any other. A finished one stays closed.
+  const named=played.customerOpens('Is my lamp there?','I named my number on the phone.'),before=played.asked.length;assert.equal((await f.waiting())[named],undefined)
+  const {ticket:called}=await tool('read',{number:'#'+named});assert.deepEqual([called.number,called.state,called.messages[0].text],[String(named),'waiting','I named my number on the phone.']);assert.deepEqual(played.asked.slice(before).map(row=>row.path),[`/api/v2/tickets/${named}`,`/api/v2/tickets/${named}/conversations`])
+  assert.equal((await tool('draft',{...draft,id:called.id,last_message_id:called.last_message_id,revision:called.revision,content:'We look for it.'})).draft.state,'written');await f.look();assert.equal((await reads(named)).id,called.id)
+  for(const [number,reason] of [[told,/is finished/],[third,/was erased/],[99999,/has no ticket/]]){const {refused}=await tool('read',{number:String(number)});assert.equal(refused.code,'not_found');assert.match(refused.reason,reason)}
+  assert.equal((await tool('read',{id:called.id,number:String(named)})).refused.code,'invalid_arguments');assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
   played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
   // The Business that asked for the connection hears of each one once, whoever was there before, and of nothing else about it.
   const connects=async()=>{await f.app.ok(f.desks+'/freshdesk/connect',{token:f.owner.token,body:{account:played.account,key:played.key}});await f.settle();await f.look()}
-  await f.reporting();await connects();await connects();await f.page('',{method:'DELETE'});await f.settle();await connects()
+  // A desk counts whole seconds, and a message from the very second of the connection is news. The one above is older.
+  await new Promise(done=>setTimeout(done,1000));await f.reporting();await connects();await connects();await f.page('',{method:'DELETE'});await f.settle();await connects()
   assert.deepEqual(f.connections().map(row=>[row.type,row.status]),Array(3).fill(['product.connected.freshdesk',201]));assert.equal(new Set(f.connections().map(row=>row.key)).size,3)
   played.customerOpens('The last thing','It can wait too.');await f.look();assert.equal((await f.heard()).length,1)
   assert.equal((await f.page('',{method:'DELETE'})).key,'by_hand');await f.settle();assert.deepEqual(await f.heard(),[])

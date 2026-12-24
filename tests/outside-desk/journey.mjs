@@ -89,7 +89,7 @@ export async function keptDeskJourney(options={}){
   assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`the answer on ticket #${answers[0].number}`)&&note.text.includes('your rule “Always offer to call back.”'),note.text)
   // The note names a long rule by its first words. The whole one stands in HappyToHelp, also where the owner says yes.
   assert.ok(note.text.includes('your rule “Until Saturday’s outage is over, tell everybody who…”.\n'),note.text)
-  await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/Rests on no earlier answer and on no rule/)
+  await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/linked no earlier answer and no rule to this\. HappyToHelp has shown it no earlier answer/)
 
   // The first answer waits for the owner, who sees what it rests on. His yes sends it once, in the name he chose, without that line.
   const [,colleague]=played.staff;await f.page('/name',{method:'PUT',body:{id:String(colleague.id)}})

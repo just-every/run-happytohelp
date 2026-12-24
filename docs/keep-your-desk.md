@@ -164,7 +164,7 @@ It has eight tools:
 | Tool | What it does |
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
-| `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules |
+| `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
 | `happytohelp.outside_desk.earlier` | Finds up to three finished tickets by words, in Freshdesk also the last ones of the same customer, and every answer your team gave on each. It says how far it looked |
 | `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
@@ -200,7 +200,9 @@ The note begins with “Draft answer from HappyToHelp. The customer does not see
 The second line says what the answer rests on:
 
 - an earlier answer of yours, with its ticket number, or one of your rules, by its first words; or
-- “Rests on no earlier answer and on no rule. Check it with care.”
+- “Your agent linked no earlier answer and no rule to this.” The next words say whether HappyToHelp had
+  shown it earlier answers for this ticket. If it had and the text speaks of one, your agent used it
+  without naming it. If it had not, none was found, or your agent did not look.
 
 Only what your agent used for this answer belongs there. The whole rule stands in HappyToHelp, on the
 page **Your help desk** under **Rules for the answers**.
@@ -380,7 +382,10 @@ asks you to connect again because the key ended, do that without disconnecting: 
 - **Files are not read and not sent.** Your agent sees text only, and it writes text only.
 - **Your desk's own rules run.** The mail to the customer comes from your desk. Zendesk may also tell
   the assignee about a note or an answer, by a trigger of its own.
-- **It is not instant.** With the webhook, allow a minute or two. Without it, allow five minutes and
+- **A ticket you name is read at once.** Say “look at ticket 2199”, and your agent fetches it from your
+  desk by that number, before HappyToHelp has seen it by itself. It has to be open or pending there. What
+  HappyToHelp keeps of it is the same as for any open ticket, and goes after the same 7 days.
+- **For the others, it is not instant.** With the webhook, allow a minute or two. Without it, allow five minutes and
   the time your desk's search needs: a new message can take some minutes to show in Zendesk's search.
   With a helper that hears your desk, your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
 - **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
@@ -426,7 +431,7 @@ open tickets, on a local Worker with an invented Zendesk:
 | The fullest look, with two lost answers and a new key | 38 | 13 |
 | Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
-| `read` | 2 | 25 |
+| `read` | 2, and in Freshdesk 2 to 11 | 25, and one more for a ticket named by number that no look has seen |
 | `earlier` | 4, and in Freshdesk 5 to 11, at most 47 with very long tickets | 26 |
 | `draft` | 3 to 7 | 33 or 34 |
 | `answer` that waits for your yes | 2 | 39 |

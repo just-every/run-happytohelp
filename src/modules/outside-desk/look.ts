@@ -80,6 +80,15 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number)
  return {done,more:waits.size>0||named.some(number=>!done.includes(number))}
 }
 
+/** A ticket that somebody named by its number, before a look has listed it: noted from this reading as a look would note it, so that
+ * nobody waits for one. Null when the desk was disconnected or exchanged meanwhile, or the person was erased. */
+export async function noteNamed(env:Env,desk:DeskRow,thread:DeskThread){
+ const same=sameDesk(desk),statements=await ticketStatements(env,desk,thread.ticket,thread,undefined,[],new Set(),Date.now())
+ const done=await env.DB.batch<TicketRow>([...statements,env.DB.prepare(`SELECT * FROM outside_tickets WHERE project_id=? AND number=? AND state<>'erased' AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`)
+  .bind(desk.project_id,thread.ticket.number,...same.params)])
+ return done.at(-1)!.results[0]??null
+}
+
 async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thread:DeskThread|null,known:TicketRow|undefined,drafts:readonly WriteRow[],own:ReadonlySet<string|null>,now:number){
  const statements:D1PreparedStatement[]=[],id=known?.id??crypto.randomUUID(),same=sameDesk(desk)
  for(const draft of drafts)if(draft.ticket_id===known?.id){

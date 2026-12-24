@@ -33,9 +33,10 @@ export const deskRow=(env:Env,projectId:string)=>env.DB.prepare('SELECT * FROM o
  * workspace has one row, and another account can have taken its place. */
 export const sameDesk=(row:DeskRow)=>({sql:'project_id=? AND vendor=? AND account=? AND connected_at=?',params:[row.project_id,row.vendor,row.account,row.connected_at]})
 export interface RuleRow {id:string;content:string;source:'owner'|'correction'}
-/** The desk, one ticket in it and the rules, in one call to the database. */
-export async function deskAndTicket(env:Env,projectId:string,id:string){
- const [desk,ticket,rules]=await env.DB.batch([env.DB.prepare('SELECT * FROM outside_desks WHERE project_id=?').bind(projectId),env.DB.prepare("SELECT * FROM outside_tickets WHERE project_id=? AND id=? AND state<>'erased'").bind(projectId,id),
+/** The desk, one ticket in it by our id or by its number there, and the rules, in one call to the database. Of the ticket of an erased
+ * person only the number is left, and whoever asks has to leave it alone. */
+export async function deskAndTicket(env:Env,projectId:string,by:'id'|'number',value:string){
+ const [desk,ticket,rules]=await env.DB.batch([env.DB.prepare('SELECT * FROM outside_desks WHERE project_id=?').bind(projectId),env.DB.prepare(`SELECT * FROM outside_tickets WHERE project_id=? AND ${by}=?`).bind(projectId,value),
   env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(projectId)])
  return {desk:desk!.results[0] as DeskRow|undefined,ticket:ticket!.results[0] as TicketRow|undefined,rules:rules!.results as unknown as RuleRow[]}
 }

@@ -1657,7 +1657,7 @@
       "executable": false
     },
     "docs/agents.md": {
-      "sha256": "385894d0a261e962d0e6e24f9047349fab19f5cd10b8271a6135dfc5d7bffdec",
+      "sha256": "61385783c0a8652f3b7142ea073d9643a50c282cbccf8d9ac89fb3611331894e",
       "executable": false
     },
     "docs/api.md": {
@@ -4181,7 +4181,7 @@
       "executable": false
     },
     "scripts/generate-agent-surface.mjs": {
-      "sha256": "446dd7fd11ee7ad225b098b786489b64212835ee16b56a7e4b050cf53561e5ce",
+      "sha256": "3c491bd17046647c88f896d3ead4158112ae3b76947c675619922eb678c84a97",
       "executable": false
     },
     "scripts/generate-routes.mjs": {

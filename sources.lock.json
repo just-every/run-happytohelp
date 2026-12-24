@@ -5181,7 +5181,7 @@
       "executable": false
     },
     "src/edition/agent-door/publication-standing.ts": {
-      "sha256": "8eb3fafc7c998383f73976995d7a397b7fc36612ce688438db28e83755992a5f",
+      "sha256": "6cc8ae95d12aa1642f53b6b677028135d85a4ad00384cb627d1fec5b01786b3c",
       "executable": false
     },
     "src/edition/agent-door/publication.ts": {

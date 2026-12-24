@@ -29,6 +29,13 @@ export const replyReadersSql=(followUp=false)=>{
  WHERE ${eligible} ORDER BY channel,id`
 }
 
+/** Where mail to the people of this ticket goes. An address changed after the reply was prepared would leave the reply on the ticket
+ * and its mail unsent, so the write asks once more. */
+export const replyAddressesSql=`SELECT json_group_array(json_array(id,email,preferred,source)) addresses FROM (SELECT ct.id,ct.email,
+ json_extract(ct.metadata_json,'$.provided_email') preferred,json_extract(ct.metadata_json,'$.provided_email_source') source
+ FROM conversations c JOIN contacts ct ON ct.id IN (SELECT c.contact_id UNION SELECT cp.contact_id FROM conversation_participants cp WHERE cp.conversation_id=c.id)
+ WHERE c.id=? AND c.project_id=? ORDER BY ct.id)`
+
 export const replyReadersParams=(id:string,projectId:string)=>[id,projectId,id,projectId]
 export const replyReadersGuard=(readers:readonly ReplyReader[],followUp=false)=>({
  sql:`(SELECT json_group_array(json_array(id,channel)) FROM (${replyReadersSql(followUp)}))=?`,

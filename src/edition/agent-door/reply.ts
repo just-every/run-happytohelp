@@ -29,7 +29,7 @@ import {unknownConversation} from './conversation-id'
 import {invalidArgument} from './refusals'
 import {repeatedReply,replyAlreadySent} from './repeated-reply'
 import {channelRefusal,requireAsked,requireMailedRequester} from './reply-refusals'
-import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
+import {replyAddressesSql,replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
 import {requireNoneWaiting,scheduledOutput,scheduleReply,sendAtInput,sendTime,sendTimeItems} from './scheduled-reply'
 import {followUpAdmission,followUpInput,opensFollowUp} from './follow-up'
 import {replyRecord} from './run-record'
@@ -54,6 +54,8 @@ interface ReplyPreparation {
  recipientIds:string[]
  subjectDigest:string
  readers:ReplyReader[]
+ /** The addresses as they were read for the plan. */
+ addresses:string
  followUp:boolean
  told:ToldFact[]
  sendAt:number|null
@@ -101,7 +103,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    const sendAt=await sendTime(env,args,ctx,!!sent)
    if(sendAt!==null&&!sent)await requireNoneWaiting(env,actor,conversation.id,content)
    const followUp=await opensFollowUp(env,actor,conversation,args.follow_up)
-   const [contacts,sender,attachments,readerRows,typed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null}>([
+   const [contacts,sender,attachments,readerRows,typed,mailed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;name:string|null;addresses:string}>([
     env.DB.prepare(`${followUp?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
     env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
     env.DB.prepare(`SELECT id,filename FROM media WHERE id IN (SELECT value FROM json_each(?))
@@ -110,6 +112,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     env.DB.prepare(replyReadersSql(followUp)).bind(...replyReadersParams(conversation.id,actor.projectId)),
     env.DB.prepare(`SELECT ct.id FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
      WHERE c.id=? AND c.project_id=? AND ${typedRequesterSql('ct',followUp?"''":'c.id')}`).bind(conversation.id,actor.projectId),
+    env.DB.prepare(replyAddressesSql).bind(conversation.id,actor.projectId),
    ])
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
@@ -139,7 +142,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    const asked=contacts.results.filter(contact=>contact.do_not_write&&recipientIds.includes(contact.id)).map(contact=>contact.id),marked=asked.length>0
    if(marked)await requireAsked(env,actor.projectId,conversation.id,[...new Set(asked)])
    return {
-    state:{conversation,planned:written(args),marked,recipientDigest,recipientIds,readers,followUp,told,sendAt,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
+    state:{conversation,planned:written(args),marked,recipientDigest,recipientIds,readers,addresses:mailed!.results[0]!.addresses,followUp,told,sendAt,subjectDigest:await hashToken(conversation.subject)},counterparty:'known',
     measure:recipientIds.length,content:[conversation.subject,content],hasAttachments:attachments.results.length>0,
     summary:{target:{id:conversation.id,name:conversation.subject||'Support ticket'},
      recipients:recipients.map(recipient=>recipient.email),
@@ -156,7 +159,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     channel:conversation.channel,contact:conversation.contact_id,mailbox:conversation.mailbox_id,revision:planned.revision,
     lastMessage:planned.last_message_id,recipientDigest,recipientIds,readers:readers.map(({id,channel})=>[id,channel]),subjectDigest}}
   },
-  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,followUp,told,subjectDigest,sendAt}){
+  async execute(actor,args,authority,{conversation,marked,recipientDigest,recipientIds,readers,addresses,followUp,told,subjectDigest,sendAt}){
    const {sql,params,ctx,operationId}=authority[nativeAgentAuthority]
    requireOwnerYes(REPLY_TOOL,args,ctx)
    requireMoneySaid(args,ctx)
@@ -169,9 +172,9 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     localId:`agent-door:${ctx.operationId}`,content:String(args.content),expectedRevision:at.revision,
     expectedLastMessageId:at.last_message_id,mediaIds:args.media_ids as string[]|undefined,
     requireAvailableRequester:true,...followUpAdmission(followUp),
-    [messageAuthority]:{sql:`EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND coalesce(requester_id,contact_id)=contact_id AND mailbox_id IS ? AND channel=? AND subject IS ?) AND ${audience.sql}`,
+    [messageAuthority]:{sql:`(EXISTS(${sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=? AND coalesce(requester_id,contact_id)=contact_id AND mailbox_id IS ? AND channel=? AND subject IS ?)) AND (${audience.sql} AND (${replyAddressesSql})=?)`,
      args:[...params,conversation.id,actor.projectId,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,
-      ...replyReadersParams(conversation.id,actor.projectId),audience.value]},
+      ...replyReadersParams(conversation.id,actor.projectId),audience.value,conversation.id,actor.projectId,addresses]},
     [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
     [messageCommit]:(messageId,ticketId)=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',ticketId,
      {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},

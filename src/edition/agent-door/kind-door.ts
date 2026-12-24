@@ -5,6 +5,7 @@ import type {ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules
 import {hasEnded,untilColumn} from '../../vendor/agent-base/modules/agent-door/standing-end'
 import {isKind,nameKind} from './answer-kind-names'
 import {REPLY} from './customer-kinds'
+import {policyForKind} from './kind-policy'
 import {ANSWER_TOOL,OUTSIDE_ANSWER} from './outside-desk-names'
 
 /** A yes to one kind of answer, in the shared door. That door knows a lasting yes for the kinds a tool declares. Here one request at a
@@ -32,8 +33,10 @@ export async function kindOfCall(env:Env,options:AgentDoorOptions,request:Reques
  // A name that is no name is refused by the tool itself, with the words for it.
  const {kind_id}=await nameKind(tool,{kind:args.kind},results[0]!.project_id).catch(()=>({kind_id:undefined})) as {kind_id?:string}
  if(!kind_id)return
- // The yes to this kind first, then one to every ordinary answer, and only then a question.
- under(options,(all,args)=>args.kind_id===kind_id&&(stands.has(kind_id)||asks&&!stands.has(all))?kind_id:all)
+ const found:{asksEach?:boolean}={}
+ if(stands.has(kind_id)||asks)policyForKind(options,found)
+ // The yes to this kind first, then one to every ordinary answer where the policy lets it count, and only then a question.
+ under(options,(all,args)=>args.kind_id===kind_id&&(stands.has(kind_id)||asks&&(found.asksEach||!stands.has(all)))?kind_id:all)
 }
 
 export interface AskedKind {id:string;surface:string;name:string}
@@ -42,6 +45,7 @@ export async function kindOfRequest(options:AgentDoorOptions,row:ApprovalRecord|
  const saved=row&&JSON.parse(row.saved) as SavedApproval,surface=saved?.standing?.surface
  if(!saved||!isKind(surface))return null
  const once=(await answer?.json().catch(()=>null) as {yes?:unknown}|null|undefined)?.yes==='once'
+ policyForKind(options)
  under(options,()=>surface,once)
  return {id:row.id,surface,name:String(saved.args?.kind??'')}
 }

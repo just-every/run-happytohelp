@@ -1,8 +1,10 @@
 import type {Env} from '../../platform/env'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {createAgentDoor,type AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import {isKind} from './answer-kind-names'
 import {kindItemsOf,kindRecord,standingKinds,type KindItem,type KindRecord} from './answer-kinds'
 import type {AskedKind} from './kind-door'
+import {kindOfStanding} from './kind-policy'
 
 /** What the owner's pages say of a kind, beside what the shared pages say of any request and any standing approval. */
 const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
@@ -39,9 +41,9 @@ const nameOf=(row:{surface:string;name:string|null})=>`${isKind(row.surface,REPL
 const went=(n:number)=>`${n} ${n===1?'answer':'answers'} went out under it`
 interface Entry {id:string;in_force:boolean;revoked_at:string|null;ended:boolean}
 /** The owner's standing approvals, with the name of each kind and what went out under it. */
-export async function withStandingKinds(env:Env,request:Request,response:Response,origin:string){
+export async function withStandingKinds(env:Env,request:Request,response:Response,options:AgentDoorOptions){
  if(!response.ok)return response
- const path=new URL(request.url).pathname,one=/^\/agents\/standing\/([^/]+)\/?$/.exec(path)?.[1]
+ const {origin}=options,path=new URL(request.url).pathname,one=/^\/agents\/standing\/([^/]+)\/?$/.exec(path)?.[1]
  if(isPage(response)){
   const page=await response.text(),ids=one?[one]:[...page.matchAll(/data-standing-id="([^"]+)"/g)].map(match=>match[1]!),rows=ids.length?await standingKinds(env,ids):[]
   if(!rows.length)return new Response(page,response)
@@ -55,6 +57,14 @@ export async function withStandingKinds(env:Env,request:Request,response:Respons
  for(const row of await standingKinds(env,entries.map(entry=>entry.id))){
   const entry=entries.find(entry=>entry.id===row.id)!
   Object.assign(entry,{kind:row.name,sent:row.sent})
+  // The list judges every row under the policy as it stands for all. One kind is judged as its own page does.
+  if(Array.isArray(body.standing)&&!entry.in_force&&!entry.revoked_at&&!entry.ended)entry.in_force=await inForce(env,options,request,row.id)
  }
  return Response.json(body,response)
+}
+async function inForce(env:Env,options:AgentDoorOptions,request:Request,id:string){
+ const alone={...options}
+ await kindOfStanding(env,alone,id)
+ const answer=await createAgentDoor(alone).handle(new Request(`${options.origin}/agents/api/standing/${encodeURIComponent(id)}`,{headers:request.headers}))
+ return !!answer?.ok&&(await answer.json() as {standing:{in_force:boolean}}).standing.in_force
 }

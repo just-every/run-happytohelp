@@ -50,7 +50,10 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
   const predecessor=ctx.grant?.catalogue==='rer-agent-classes/1'&&envelope?.catalogue==='rer-agent-classes/2'
    ?envelope.effect_adoption?.predecessor:undefined
   const document=predecessor?.document??envelope?.document
-  if(!document||!decision?.document||envelope.revision!==decision.revision||canonical(document)!==canonical(JSON.parse(decision.document)))throw new ToolRefusal('policy_changed')
+  // An answer under the owner's yes to its kind was decided with that yes in the place of the rule that asks him. `asked` holds the
+  // policy's own rules, and those are compared (edition/agent-door/kind-policy.ts).
+  const {asked,...recorded}=decision?.document?JSON.parse(decision.document):{} as Record<string,unknown>
+  if(!document||!decision?.document||envelope.revision!==decision.revision||canonical(document)!==canonical(asked?{...recorded,rules:asked}:recorded))throw new ToolRefusal('policy_changed')
  }
  const projectSettings=settings!.results[0] as {settings_json:string}|undefined
  const sql=`SELECT 1 FROM memberships m JOIN users u ON u.id=m.user_id JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND m.user_id=? AND m.role=?

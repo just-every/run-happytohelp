@@ -10,6 +10,7 @@ import {withLastingYes} from './lasting-yes'
 import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
 import {withKind,withStandingKinds} from './kind-pages'
+import {kindOfStanding} from './kind-policy'
 import {withOwnLines} from './request-lines'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -97,6 +98,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
  }
  const history=path==='/agents/api/standing'||path.startsWith('/agents/api/standing/')
  const standing=/^\/agents\/(?:api\/)?standing\/([^/]+)/.exec(path)?.[1]
+ if(standing)await kindOfStanding(env,options,standing)
  if(path==='/mcp')await kindOfCall(env,options,request.clone() as Request)
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
@@ -117,7 +119,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)
  if(!response?.ok||!history&&!standing&&path!=='/agents')return response
- return withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,origin)
+ return withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,options)
 }
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname

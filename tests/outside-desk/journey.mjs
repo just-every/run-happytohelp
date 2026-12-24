@@ -59,13 +59,15 @@ export async function oneKindThereJourney(){
   const last=next(),stopped=await reads(last);await f.allow(asks,{paused:true});const call={id:stopped.id,last_message_id:stopped.last_message_id,content:'It is in the footer.',rests_on:nothing,money:'none',kind};assert.equal((await tool('answer',call)).refused.code,'agents_paused')
   await f.allow(each({do:'blocked'}));assert.equal((await tool('answer',call)).refused.code,'policy_blocked');assert.equal((await stands())[0].in_force,false)
   await f.allow(asks);assert.equal((await tool('answer',call)).answer?.state,'written');assert.equal((await stands())[0].sent,2)
+  // That yes was for this desk too.
+  await f.page('',{method:'DELETE'});assert.deepEqual(await stands(),[])
   assert.deepEqual(played.unexpected,[])
  }finally{await f.app.close()}
 }
 
 /** The company keeps its Zendesk: its agent finds who waits, drafts there, answers after a yes, and never twice or too late. */
 export async function keptDeskJourney(options={}){
- const played=options.played??playedZendesk({customers:40,closed:300,open:12}),f=await keptDesk({...options,played}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
+ let elsewhere;const played=options.played??playedZendesk({customers:40,closed:300,open:12}),f=await keptDesk({...options,played,outbound:request=>elsewhere&&new URL(request.url).host===new URL(elsewhere.origin).host?elsewhere.answers(request):options.outbound?.(request)}),{tool,reads}=f,write=async(name,number,content,more={},key=randomUUID())=>{
   const {id,last_message_id}=await reads(number);return tool(name,{id,last_message_id,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more},key)}
  try{
   assert.equal((await tool('list')).connected,false)
@@ -168,7 +170,15 @@ export async function keptDeskJourney(options={}){
   assert.deepEqual(f.connections().map(row=>[row.type,row.status]),[503,503,201].map(status=>['product.connected.zendesk',status]));assert.equal(new Set(f.connections().map(row=>row.key)).size,1)
   // The key is nowhere to be read, and disconnecting leaves neither it nor a word of a ticket.
   let store=await stored(f);for(const secret of played.secrets())assert.deepEqual(holding(store,secret),[])
-  assert.equal((await f.page('',{method:'DELETE'})).key,'revoked');await f.settle()
+  // The yes to answers is for this desk. An admin disconnects it: that yes and a request that waits end at once, and a yes to replies here stays.
+  const {id,last_message_id}=await reads(late),leftover=await tool('answer',{id,last_message_id,content:'May this go out?',rests_on:nothing,money:'none',ask_owner:'May it?'}),grants=()=>f.app.sql('SELECT surface FROM agent_door_standing_approvals WHERE revoked_at IS NULL')
+  await f.app.db.prepare(`INSERT INTO agent_door_standing_approvals SELECT 'native-yes',business,installation,owner,native_owner,'happytohelp.conversations.reply.customer',rule,classes,granted_at,granted_by_approval,NULL,NULL FROM agent_door_standing_approvals LIMIT 1`).run()
+  assert.equal((await f.page('',{method:'DELETE'})).key,'revoked');assert.deepEqual(await grants(),[{surface:'happytohelp.conversations.reply.customer'}])
+  // Another account is connected before anything else has run. The request left behind gives it nothing, and its first answer waits for a yes of its own.
+  const next=playedZendesk({account:'synthetic-next-desk',customers:4,closed:0,open:2});elsewhere=next;await connectZendesk(f,next)
+  await assert.rejects(f.yes(leftover.refused.approval.id),/approval_expired/);await f.settle();assert.equal((await grants()).length,1)
+  const [fresh]=next.numbers('new','open').map(String);assert.equal((await write('answer',fresh,'Nobody said yes to this.')).refused.code,'approval_required');assert.equal(said(next,fresh).filter(row=>row.text.startsWith('Nobody')).length,0)
+  assert.equal((await f.page('',{method:'DELETE'})).key,'revoked');await f.settle();assert.deepEqual(next.unexpected,[])
   store=await stored(f)
   for(const words of ['here is how it works','Too late','something else broke','call back','exchange',played.ticket(plain).customer.name,played.ticket(plain).customer.email])assert.deepEqual(holding(store,words),[],words)
   assert.deepEqual(played.unexpected,[])

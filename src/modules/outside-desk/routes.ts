@@ -34,21 +34,24 @@ async function connected(c:Context<AppEnv>){
  if(!row)throw new HTTPException(404,{message:'No desk is connected.'})
  return {actor,row}
 }
+const alreadyConnected=(row:DeskRow|null)=>new HTTPException(409,{message:row?`${vendorName[row.vendor]} (${row.account}) is connected. Disconnect it first.`:'The desk was changed in the meantime. Try again.'})
 /** One desk at a time. Another account would mix two companies' tickets, so the first is disconnected before. */
 async function requireSame(env:Env,projectId:string,vendor:Vendor,account:string){
  const row=await deskRow(env,projectId)
- if(row&&(row.vendor!==vendor||row.account!==account))throw new HTTPException(409,{message:`${vendorName[row.vendor]} (${row.account}) is connected. Disconnect it first.`})
+ if(row&&(row.vendor!==vendor||row.account!==account))throw alreadyConnected(row)
 }
 async function keepDesk(c:Context<AppEnv>,actor:{projectId:string;actorId:string},vendor:Vendor,account:string,clientId:string|null,grant:TokenGrant,lasting:boolean){
  // The first of these people is the one who connected. The owner can choose another name afterwards.
  const [own]=await vendorDesk(vendor,account,grant.access_token).people(),now=Date.now(),sealed=await sealedGrant(c.env,actor.projectId,grant,now)
- await c.env.DB.batch([
-  c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at,untold_generation)
+ const kept=await c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at,untold_generation)
    VALUES(?,?,?,?,?,'connected',?,?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(project_id) DO UPDATE SET client_id=excluded.client_id,scopes=excluded.scopes,state='connected',access_ciphertext=excluded.access_ciphertext,
    refresh_ciphertext=excluded.refresh_ciphertext,access_expires_at=excluded.access_expires_at,refresh_expires_at=excluded.refresh_expires_at,generation=outside_desks.generation+1,refreshing_until=NULL,
-   next_look_at=excluded.next_look_at,look_error=NULL,connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1`)
-   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own!.id,own!.name,await hashToken(randomToken()),now,actor.actorId,now,now),
-  recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account})])
+   next_look_at=excluded.next_look_at,look_error=NULL,connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1
+   WHERE outside_desks.vendor=excluded.vendor AND outside_desks.account=excluded.account`)
+   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own!.id,own!.name,await hashToken(randomToken()),now,actor.actorId,now,now).run()
+ // Somebody connected another account in the meantime. Its row never takes this one's key.
+ if(!kept.meta.changes)throw alreadyConnected(await deskRow(c.env,actor.projectId))
+ await recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account}).run()
  // The Business hears of it from the look, so neither its answer nor its silence holds up whoever connects.
  await c.env.JOBS.send({type:DESK_JOB,id:actor.projectId,projectId:actor.projectId})
 }

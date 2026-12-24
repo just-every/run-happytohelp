@@ -35,7 +35,8 @@ export async function forgetPerson(env:Env,projectId:string,emails:readonly stri
 }
 
 export const FORGET_JOB='outside-desk-forget'
-/** Deletes the key and everything kept of that desk at once, then takes the key back in the desk where it can be. The agent door's
+/** Deletes the key and everything kept of that desk at once, then takes the key back in the desk where it can be. The owner's yes to
+ * answers there and the requests that wait for one end in the same statement, by a trigger (migration 384). The agent door's
  * copies are found by the tickets' ids and go in jobs of their own, queued first, so that no number of tickets leaves some behind. */
 export async function disconnect(env:Env,row:DeskRow):Promise<'revoked'|'refused'|'unreachable'|'by_hand'>{
  const key=row.vendor==='zendesk'?await decryptToken(env,row.project_id,row.access_ciphertext):null

@@ -50,11 +50,11 @@ function OutsideDeskWorkspace({projectId}){
  };
  const look=async()=>{if(await act('/look','POST'))setLooking(true)};
  const disconnect=()=>ask({title:`Disconnect ${desk.desk}?`,confirmLabel:'Disconnect',busyLabel:'Disconnecting…',
-  body:<><p>Your agent stops answering in {desk.desk}. HappyToHelp deletes the key and everything it kept here: drafts, answers, counts and your rules.</p><p>Nothing in {desk.desk} is deleted. Notes and answers that are already there stay.</p></>,
+  body:<><p>Your agent stops answering in {desk.desk}. HappyToHelp deletes the key and everything it kept here: drafts, answers, counts and your rules.</p><p>The owner’s yes to send answers in {desk.desk} without asking ends too, and answers that still wait for a yes there are closed. After a desk is connected again, the first answer waits for a new yes. A yes to replies on tickets kept in HappyToHelp is not affected.</p><p>Nothing in {desk.desk} is deleted. Notes and answers that are already there stay.</p></>,
   run:async()=>{
    const {key}=await nativeRequest(base,{method:'DELETE'}),name=desk.desk;
    setArrived(null);setLooking(false);setError('');
-   setNotice(`${name} is disconnected. Everything kept here was deleted. ${keyWords(name,key)} If you made a webhook for HappyToHelp in ${name}, delete it there too.`);
+   setNotice(`${name} is disconnected. Everything kept here was deleted, and no yes to send answers there is left. ${keyWords(name,key)} If you made a webhook for HappyToHelp in ${name}, delete it there too.`);
    if(!await load())setDesk(null);
   }});
  if(denied)return <div className="move-in-page"><p role="alert">Only a workspace owner or admin can connect your help desk.</p></div>;
@@ -69,7 +69,7 @@ function OutsideDeskWorkspace({projectId}){
    {works?<OutsideDeskStatus desk={desk} busy={busy} looking={looking} act={act} onLook={look} onChanged={load}/>:connect}
    <OutsideDeskReport desk={desk}/>
    <OutsideDeskRules rules={desk.rules} busy={busy} act={act} ask={ask} base={base} onChanged={load}/>
-   <Section title="Disconnect"><p>This ends the access to {desk.desk} and deletes the key and everything HappyToHelp kept of it.</p><button type="button" className="btn btn-outline-danger" disabled={busy} onClick={disconnect}>Disconnect {desk.desk}</button></Section>
+   <Section title="Disconnect"><p>This ends the access to {desk.desk} and the owner’s yes to answers there. It deletes the key and everything HappyToHelp kept of it.</p><button type="button" className="btn btn-outline-danger" disabled={busy} onClick={disconnect}>Disconnect {desk.desk}</button></Section>
   </>}
   {dialog}
  </div>;

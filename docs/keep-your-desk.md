@@ -222,9 +222,9 @@ yes.
 
 **One yes can last.** Your yes sends this answer, and it lets your agent send later answers in
 that desk without asking. It ends after 90 days, or after 30 or 365 if you choose so. You take it
-back on the **Agents** page at any time. It does not cover replies to tickets that HappyToHelp
-keeps itself, and a yes to those does not cover your other desk. If your company's policy asks
-each time, limits messages to customers or blocks them, the policy decides.
+back on the **Agents** page at any time, and it ends when the desk is disconnected. It does not cover
+replies to tickets that HappyToHelp keeps itself, and a yes to those does not cover your other desk. If
+your company's policy asks each time, limits messages to customers or blocks them, the policy decides.
 
 **Or a yes to one kind of answer.** Your agent can say of an answer what kind it is, in its own words,
 such as “How to reset a password”. When you sent several of a kind as it wrote them, it can ask once
@@ -333,8 +333,13 @@ changed.
 
 Choose **Disconnect** at the bottom of the page. HappyToHelp deletes the key and everything it kept
 of that desk, with your rules and the counts. The copies in the records of your agent's calls and
-approvals follow within a minute or so. The names your agent gave to kinds of answer stay, and so does
-a yes to a kind until you take it back. Notes and answers that are already in your desk stay.
+approvals follow within a minute or so. The names your agent gave to kinds of answer stay.
+Notes and answers that are already in your desk stay.
+
+**The yes to answers ends at the same moment**, also one to a single kind and whoever disconnects, and
+answers that still wait for a yes there are closed. After you connect a desk again, the same one or another, the first answer waits
+for a new yes. A yes to replies on tickets that HappyToHelp keeps itself is not affected. When the page
+asks you to connect again because the key ended, do that without disconnecting: your yes then goes on.
 
 - **Zendesk:** HappyToHelp asks Zendesk to end the key, and the page says what Zendesk answered. If
   Zendesk did not end it, delete the OAuth client in Admin Center.

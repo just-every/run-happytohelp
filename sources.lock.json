@@ -18957,7 +18957,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/native-press.mjs": {
-      "sha256": "62848ac03692e6bf881087b7563c4b4c79b3256f30b7506b5dd61b588f398c4f",
+      "sha256": "a109ca8a7211b3e7da196318ec6413475f1f63651755dd0d1c8ebbe7257f80e7",
       "executable": false
     },
     "tests/helpers/agent-door/opt-outs.mjs": {

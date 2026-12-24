@@ -1656,7 +1656,7 @@
                   "items": {
                     "type": "object"
                   },
-                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
                 },
                 "facts": {
                   "type": "array",
@@ -2493,7 +2493,8 @@
                       "type": "string",
                       "enum": [
                         "no",
-                        "yes_not_sent"
+                        "yes_not_sent",
+                        "yes_unknown"
                       ]
                     },
                     "answered_at": {
@@ -2515,7 +2516,7 @@
               "tickets"
             ],
             "additionalProperties": false,
-            "description": "Only with needs_reply, on its first page: tickets where the owner said no to an ask_owner reply, or said yes to words that were not sent, and the customer has had no reply since. These need you although the queue may not list them."
+            "description": "Only with needs_reply, on its first page: tickets where the owner said no to an ask_owner reply, or said yes to words that were not sent or may not have been, and the customer has had no reply since. These need you although the queue may not list them."
           },
           "older_waiting": {
             "type": "object",
@@ -2968,7 +2969,7 @@
                 "items": {
                   "type": "object"
                 },
-                "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
               },
               "scheduled_replies": {
                 "type": "array",

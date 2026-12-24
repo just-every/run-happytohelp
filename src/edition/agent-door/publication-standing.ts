@@ -71,6 +71,9 @@ type Snapshot={seq:number;generation:number}
 // rows detects a competing grant that came AND went during this execution.
 const generation=`(SELECT count(*) FROM agent_door_standing_approvals WHERE business=? AND installation=? AND surface=?)`
 
+// changes()=1: it follows the write of the outcome, and counts only where that
+// run ended the request itself. One that comes back after somebody else looked
+// up how it ended grants nothing: the owner was told that nothing stands.
 function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
  const scope=[p.business,p.installation,ARTICLE]
  return db.prepare(`INSERT INTO agent_door_standing_approvals
@@ -82,7 +85,7 @@ function completion(db:D1Database,p:Proposal,snapshot:Snapshot){
    JOIN bs_settings b ON b.singleton=1 AND b.stopped=0 AND b.owner_id=s.owner
    JOIN h2h_business_project link ON link.singleton=1 AND link.owner_user_id=s.native_owner
    JOIN memberships m ON m.project_id=link.project_id AND m.user_id=s.native_owner AND m.role='owner'
-   WHERE julianday(json_extract(a.saved,'$.expires_at'))>julianday('now')
+   WHERE changes()=1 AND julianday(json_extract(a.saved,'$.expires_at'))>julianday('now')
     AND json_extract(d.envelope,'$.business')=s.business AND json_extract(d.envelope,'$.sub')=s.installation
     AND json_extract(d.envelope,'$.seq')>=? AND json_extract(d.envelope,'$.paused')=0
     AND json_extract(d.envelope,'$.revision')=json_extract(a.result,'$.decision.revision')
@@ -129,6 +132,8 @@ export async function markPublication(db:D1Database,mark:D1PreparedStatement,sta
  let finished=false
  async function batch(statements:D1PreparedStatement[]){
   if(finished)return db.batch(statements)
+  // After a lost answer no later write may stand in for the outcome.
+  finished=true
   const result=await db.batch([...statements,completion(db,proposal,snapshot),
    db.prepare("SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing'").bind(row.id)])
   finished=!result.at(-1)!.results.length

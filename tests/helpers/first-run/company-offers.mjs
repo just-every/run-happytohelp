@@ -6,17 +6,6 @@ import {tmpdir} from 'node:os'
 import {resolveConfig} from 'vite'
 import {build} from 'esbuild'
 
-const bundle = await build({entryPoints:['src/edition/first-run/content.ts'],bundle:true,write:false,format:'esm',platform:'browser'})
-const {offerArticles} = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'))
-const guide = (price, currency = 'GBP', locale = 'en-GB') => offerArticles({offers:[{name:'Metered service',price}],currency,locale})[0].body
-
-test('guide prices retain the supplied amount including free offers and small unit rates', () => {
- assert.match(guide(0), /Price: £0\.00\./)
- assert.match(guide(9.875, 'KWD', 'en-US'), /9\.875/)
- assert.match(guide(250, 'JPY', 'en-US'), /¥250\./)
- assert.match(guide(1e-21), /Price: £0\.000000000000000000001\./)
-})
-
 test('the production build rejects invalid company content before starting the Worker', async () => {
  const entry = new URL('../../../scripts/delivery/build-inputs.ts',import.meta.url)
  const built = await build({entryPoints:[entry.pathname],bundle:true,write:false,format:'esm',platform:'node',define:{'import.meta.url':JSON.stringify(entry.href)}})

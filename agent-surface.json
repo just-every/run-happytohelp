@@ -6740,13 +6740,19 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there: happytohelp.outside_desk.read takes that and gives this id."
           },
           "last_message_id": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
             "description": "last_message_id from happytohelp.outside_desk.read, read just before. If anybody wrote in public since, nothing is written."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again."
           },
           "content": {
             "type": "string",
@@ -6777,7 +6783,7 @@
                 },
                 "maxItems": 5,
                 "uniqueItems": true,
-                "description": "Ids of rules from happytohelp.outside_desk.list that decide something in these words. Leave out a rule about another matter, although you follow it."
+                "description": "Ids of rules from happytohelp.outside_desk.read that decide something in these words. Leave out a rule about another matter, although you follow it."
               }
             },
             "required": [
@@ -6817,6 +6823,7 @@
         "required": [
           "id",
           "last_message_id",
+          "revision",
           "content",
           "rests_on"
         ],
@@ -6889,13 +6896,19 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there: happytohelp.outside_desk.read takes that and gives this id."
           },
           "last_message_id": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
             "description": "last_message_id from happytohelp.outside_desk.read, read just before. If anybody wrote in public since, nothing is written."
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "revision from the same happytohelp.outside_desk.read. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again."
           },
           "content": {
             "type": "string",
@@ -6926,7 +6939,7 @@
                 },
                 "maxItems": 5,
                 "uniqueItems": true,
-                "description": "Ids of rules from happytohelp.outside_desk.list that decide something in these words. Leave out a rule about another matter, although you follow it."
+                "description": "Ids of rules from happytohelp.outside_desk.read that decide something in these words. Leave out a rule about another matter, although you follow it."
               }
             },
             "required": [
@@ -6948,6 +6961,7 @@
         "required": [
           "id",
           "last_message_id",
+          "revision",
           "content",
           "rests_on"
         ],
@@ -7021,7 +7035,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there: happytohelp.outside_desk.read takes that and gives this id."
           },
           "words": {
             "type": "array",
@@ -7032,7 +7046,7 @@
             },
             "minItems": 1,
             "maxItems": 6,
-            "description": "Single words from the question, the most telling first, such as [\"refund\",\"shipping\"]. Fewer words find more. No names of people."
+            "description": "Single words from the question, the most telling first, such as [\"refund\",\"shipping\"]. In Zendesk a ticket must have all of them, so fewer find more. In Freshdesk one is enough, and a number from coverage.customer_not_shown opens that ticket. No names of people."
           }
         },
         "required": [
@@ -7057,6 +7071,13 @@
                 },
                 "subject": {
                   "type": "string"
+                },
+                "same_customer": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "True: that desk has the same person’s number on both tickets, so the company told this very customer. An address that several people share is one person there. Null when it was not compared."
                 },
                 "question": {
                   "type": "string",
@@ -7136,6 +7157,7 @@
                 "number",
                 "url",
                 "subject",
+                "same_customer",
                 "question",
                 "answer",
                 "answered_at",
@@ -7144,10 +7166,127 @@
               ],
               "additionalProperties": false
             }
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "words_in": {
+                "enum": [
+                  "subjects",
+                  "whole_tickets"
+                ],
+                "description": "subjects: words inside the tickets were not looked at, so an answer under another subject is not found by them."
+              },
+              "words": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The words that were used."
+              },
+              "compared": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Finished tickets whose subjects were compared. Null when the desk searched all of its tickets."
+              },
+              "since": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Tickets that last changed before this time were not compared. Null when there is no such limit."
+              },
+              "since_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "since as an ISO time in UTC. Absent when since is null."
+              },
+              "matched": {
+                "type": "integer",
+                "description": "Finished tickets that the words found. More than are shown: use more telling words."
+              },
+              "customer": {
+                "enum": [
+                  "searched",
+                  "unknown",
+                  "refused",
+                  "not_searched"
+                ],
+                "description": "Whether this customer’s own finished tickets were looked for. unknown: that desk names nobody by number on this ticket. refused: it did not allow the question. not_searched: only the words were used. In these three cases say so if it matters, and do not claim that this customer was never told."
+              },
+              "customer_since": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "This customer’s tickets that last changed before this time were not looked for."
+              },
+              "customer_since_iso": {
+                "type": "string",
+                "format": "date-time",
+                "description": "customer_since as an ISO time in UTC. Absent when customer_since is null."
+              },
+              "customer_finished": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "How many finished tickets of this customer were found."
+              },
+              "customer_not_shown": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "enum": [
+                        "not_opened",
+                        "no_public_answer",
+                        "not_readable"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "subject",
+                    "why"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Finished tickets of this customer without an answer above, at most ten, the newest with an answer first. To open one that is not_opened, call again with its number as one of the words."
+              },
+              "left_out": {
+                "type": "integer",
+                "description": "Tickets that were opened and give no answer: nobody answered in public there, or they cannot be read."
+              }
+            },
+            "required": [
+              "words_in",
+              "words",
+              "compared",
+              "since",
+              "matched",
+              "customer",
+              "customer_since",
+              "customer_finished",
+              "customer_not_shown",
+              "left_out"
+            ],
+            "additionalProperties": false,
+            "description": "What this search looked at, and what it did not."
           }
         },
         "required": [
-          "answers"
+          "answers",
+          "coverage"
         ],
         "additionalProperties": false
       }
@@ -7170,7 +7309,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there: happytohelp.outside_desk.read takes that and gives this id."
           },
           "rule": {
             "type": "string",
@@ -7515,12 +7654,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there: happytohelp.outside_desk.read takes that and gives this id."
+          },
+          "number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 21,
+            "pattern": "^#?0*[1-9][0-9]*$",
+            "description": "The number people see in the other desk, such as 2199. Instead of id, for a ticket that is open or pending there."
           }
         },
-        "required": [
-          "id"
-        ],
+        "required": [],
         "additionalProperties": false
       },
       "outputSchema": {
@@ -7569,6 +7713,10 @@
                   "null"
                 ],
                 "description": "Pass it on with a draft or an answer."
+              },
+              "revision": {
+                "type": "string",
+                "description": "Pass it on too. It changes when anybody but you writes here, in public or in a private note, and when a rule is added or removed."
               },
               "if_it_cannot_wait": {
                 "type": "object",
@@ -7651,15 +7799,46 @@
               "customer_name",
               "customer_email",
               "last_message_id",
+              "revision",
               "if_it_cannot_wait",
               "older_messages",
               "messages"
             ],
             "additionalProperties": false
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "from": {
+                  "enum": [
+                    "owner",
+                    "correction"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "rule",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The rules as they are now. Follow these in every draft and answer. In rests_on name only the ones an answer really used. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
           }
         },
         "required": [
-          "ticket"
+          "ticket",
+          "rules"
         ],
         "additionalProperties": false
       }
@@ -7830,7 +8009,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there."
+            "description": "The ticket in the other desk, as id in a row of happytohelp.outside_desk.list. Not the number people see there: happytohelp.outside_desk.read takes that and gives this id."
           },
           "approval_id": {
             "type": "string",
@@ -11251,6 +11430,32 @@
       ]
     },
     {
+      "id": "desk-learn",
+      "tool": "happytohelp.outside_desk.learn",
+      "args": {
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/corrected/id"
+        },
+        "rule": "Offer an exchange before a refund."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "outside_ticket",
+        "id": {
+          "$fixture": "outside",
+          "pointer": "/corrected/id"
+        }
+      }
+    },
+    {
       "id": "desk-read",
       "tool": "happytohelp.outside_desk.read",
       "args": {
@@ -11304,32 +11509,6 @@
       ]
     },
     {
-      "id": "desk-learn",
-      "tool": "happytohelp.outside_desk.learn",
-      "args": {
-        "id": {
-          "$fixture": "outside",
-          "pointer": "/corrected/id"
-        },
-        "rule": "Offer an exchange before a refund."
-      },
-      "expect": [
-        {
-          "class": "standard",
-          "facts": {
-            "measure": 1
-          }
-        }
-      ],
-      "target": {
-        "kind": "outside_ticket",
-        "id": {
-          "$fixture": "outside",
-          "pointer": "/corrected/id"
-        }
-      }
-    },
-    {
       "id": "desk-draft",
       "tool": "happytohelp.outside_desk.draft",
       "args": {
@@ -11340,6 +11519,10 @@
         "last_message_id": {
           "$from": "desk-read",
           "pointer": "/ticket/last_message_id"
+        },
+        "revision": {
+          "$from": "desk-read",
+          "pointer": "/ticket/revision"
         },
         "content": "Your synthetic order ships within two business days.",
         "rests_on": {
@@ -11384,6 +11567,10 @@
         "last_message_id": {
           "$from": "desk-read",
           "pointer": "/ticket/last_message_id"
+        },
+        "revision": {
+          "$from": "desk-read",
+          "pointer": "/ticket/revision"
         },
         "content": "Your synthetic order 321-54-6789 ships within two business days.",
         "rests_on": {

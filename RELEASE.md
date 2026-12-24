@@ -1,74 +1,78 @@
-# HappyToHelp 0.4.128
+# HappyToHelp 0.4.129
 
-A yes of yours that did nothing is no longer taken for your answer when you decide something else. And when your agent asks you to connect the Zendesk you keep, its button can open the right page.
+You stay signed in while you use HappyToHelp, and an approval link brings you to the request that waits. In the help desk you keep, your agent opens a ticket you name at once, finds what the same customer was told before, and writes nothing on an old reading.
 
-> **Read this before you answer several requests at once from your Business.** HappyToHelp 0.4.128 mends only its own half. The other half is Today in your Business. Until both halves are confirmed, as **Which Business goes with it** below says, do not use **Apply** on Today while a request is there to which you already said yes. Such a request can look like any other. 0.4.127 alone did not mend this.
+> **Before you answer several requests at once from your Business:** the warning of 0.4.128 still holds. Until Run Edit Run confirms a matching Business, do not use **Apply** on Today while a request is there to which you already said yes and nothing happened. Decide that one alone, as **Which Business goes with it** below says. Everyone else can use **Apply** as usual.
 
 **What you can do now**
 
-- **Choose afresh for a request that came back.** Sometimes a yes does nothing and the same request waits for you again: HappyToHelp was interrupted, or it refused the yes because the company policy had changed or run out, something new was on the ticket, or too many decisions were being made. HappyToHelp now marks each of these for your Business. A Business that knows the mark selects nothing for you, also after you reload Today, and waits for your new choice. Changing only the request beside it sends only that one. Each time a request comes back it counts as new, also where it reads the same, and an answer to an earlier page or form does nothing.
-- **Arrive at the desk you keep.** When your agent asks you on Today to connect Zendesk or Freshdesk, your Business can open **Your help desk** directly, signed in as you. Before, you arrived in an empty Inbox. You still allow the access in Zendesk yourself. Your Business must know this too. With an older one, go to **Settings → Your help desk**.
-- **See first how many customers wait there.** The count now stands at the top of that page.
+- **Stay signed in.** Until now, HappyToHelp signed you out a day after you signed in, however often you used it. Now a browser that you use stays signed in. It ends after 7 days without use, and 30 days after you signed in at the latest. Signing out, changing your password or losing your access still ends it at once.
+- **Come back to the request.** When you do have to sign in, by password, by a mailed link or from your Business, you arrive at the request you opened, not in an empty Inbox.
+- **Name a ticket by its number.** Tell your agent “look at ticket 2199”, and it reads that ticket in your Zendesk or Freshdesk at once. Before, it could wait five minutes or more until HappyToHelp had seen the ticket by itself. It has to be open or pending there.
+- **Stop an answer with a private note.** Write “wait, I call them” on the ticket in your desk, and what your agent wrote before that is not sent, also after your yes. The same goes for a rule you add or remove.
 
 **What an agent can now do**
 
-- Send the owner straight to the page of the kept desk: `"destination":"outside-desk"` in the `need`, where `session.report` of the Business lists that field. `happytohelp.outside_desk.list` says so when no desk is connected. [How to ask](docs/AGENT-DOOR.md#answer-in-the-desk-the-company-keeps).
+- `happytohelp.outside_desk.read` takes `number` instead of `id`, and gives the owner's `rules` and a `revision`. `draft` and `answer` need that `revision`. When a message, a private note or a rule is new since, they answer `revision_conflict`, and nothing is written.
+- `happytohelp.outside_desk.earlier` also finds the last finished tickets of the same customer in Freshdesk, whatever their subject. `coverage` says what was looked at, so that “nothing found” is not taken for “never answered”. [How to answer in the kept desk](docs/AGENT-DOOR.md#answer-in-the-desk-the-company-keeps).
 
 **Mended**
 
-- **A refused yes leaves a trace.** Until now, only an interrupted yes did. After any other, Today could select **Publish** or **Send** again without a word. Changing only the request beside it and pressing **Apply** then sent it, and could allow the later ones too. The page of such a request now says why it waits again. Over the API, a new yes then names `again_from` from `approval.returned`, also after `policy_unavailable` and `decision_busy`.
-- **`kept_waiting` goes to the linked Business's owner only.** In 0.4.127 a teammate from that Business who is an owner of the workspace could get the time too. It never held a ticket, a name or a word. `0`, or no such field, does not prove that nobody waits.
+- **A code from your authenticator app works again after you paired a phone.** Until now, HappyToHelp refused every later code of somebody who had paired one.
+- **A draft no longer says that it rests on no earlier answer when your agent only did not name one.** The note now says that none was linked, and whether HappyToHelp had shown your agent any for this ticket.
 
 **Which Business goes with it**
 
-When 0.4.128 was prepared, no Business version was confirmed yet, and the change-over was still being tried. The mark was tried with a matching version offline, on synthetic data. To see which version serves you, open <https://app.runeditrun.com/api/version>. You need not sign in. `sha` is its source and `version` is the program that answered you. Compare **both** with the versions that Run Edit Run names as confirmed with HappyToHelp 0.4.128. If none is named, or either differs, the warning holds.
+HappyToHelp marks a request that came back after a yes that did nothing. Only a Business that knows the mark leaves the choice on Today to you. To see which version serves you, open <https://app.runeditrun.com/api/version>, without signing in, and compare both `sha` and `version` with what Run Edit Run names as confirmed. Until then, for a request to which you said yes and nothing happened:
 
-One matching answer does not show that all older work has ended: a page, a form or a program from before can still act. So wait until Run Edit Run also says that the change-over is complete.
-
-Until then, and with 0.4.127 or any other mix of versions, also after you reload:
-
-1. Do not use **Apply** on Today while a request that came back is in the list. If HappyToHelp says that your answer was not used, or Today says that you cannot answer right now, that request counts as one, even if nothing on Today says so.
-2. Discard every page and form you opened before.
-3. Where a yes was interrupted, look first at what became of it: the ticket, the article, or the request under **Agents** in HappyToHelp. Never press again to find out.
-4. Open each such request on its own: choose **Agents** in HappyToHelp, then the request under **Waiting for approval**. Read its page and press **Approve** or **Decline** there.
-5. If you already pressed **Apply**, look under **Agents** for a lasting yes you did not mean to give, and take it back.
+1. Do not use **Apply** on Today while it is in the list.
+2. Look first at what became of it: the ticket, the article, or the request under **Agents** in HappyToHelp. Never press again to find out.
+3. Open it alone: choose **Agents** in HappyToHelp, then the request under **Waiting for approval**, and press **Approve** or **Decline** there.
 
 **Before you rely on it**
 
-- A Business that does not know the mark may show no answer on Today for such a request. It still waits under **Agents** in HappyToHelp.
-- A yes that never reached HappyToHelp, or that it could not write down because its database did not answer, leaves no mark there. A yes that an older version refused before it began leaves none either, so **the first step after the update** below is to decide what waits, one by one.
-- An interrupted yes is looked at when somebody asks. There is no check on a timer.
+- **With two-factor sign-in, your code or passkey is asked again after a day.** You stay signed in and come back to the same page.
+- **If you sign in only by opening HappyToHelp from your Business**, you can read on for as long as you stay signed in. To answer a request, open HappyToHelp from your Business once more when a day has passed. In the same browser, and within 15 minutes, you arrive at the request you left.
+- Freshdesk cannot refuse an answer because the ticket changed. A private note that arrives in the very moment of sending can be missed there.
+- Earlier answers come from finished tickets only. An answer on a ticket that is still open or pending is not found.
 - Keeping your help desk was never tried on a real Zendesk or Freshdesk, only on played ones.
 - HappyToHelp is made for Cloudflare's **Workers Paid** plan and needs R2 for its files. It is untried on the free one.
 
 **What the update changes for what is already there**
 
-Nothing is sent to a customer by the update. Tickets, settings, lasting yeses, waiting requests and scheduled replies stay as they are. A request that an older version had begun to carry out and gave back has the mark at once. One that it refused before that cannot be told from a request nobody answered. There is no migration and no new setting.
+- Nothing is sent to a customer by the update. Tickets, settings, lasting yeses and scheduled replies stay as they are.
+- You sign in once more, within a day of your last sign-in. From then on you stay signed in.
+- **An answer for the desk you keep that your agent wrote before the update no longer goes out**, also when you say yes: nobody can tell which notes and rules your agent had read. It takes the answer back and writes it anew. You need not do anything. Other waiting requests stay as they are.
+- There is one small migration. It changes no ticket and no setting.
 
-**You can undo** to 0.4.127 on the same stores. It was tried on synthetic data, back and forward again.
+**You can undo** to 0.4.128 on the same stores. It was tried on synthetic data, back and forward again.
 
-### Upgrading from 0.4.127
+### Upgrading from 0.4.128
 
-**First tell the owner:** 0.4.127 did not mend the choice that Today makes by itself for a request to which the owner already said yes, and 0.4.128 mends it only together with a matching Business. Check which one serves at <https://app.runeditrun.com/api/version>, without signing in: compare both `sha` and `version` with the versions Run Edit Run names as confirmed with 0.4.128. One matching answer does not show that older work has ended. Until both sides and the change-over are confirmed, also after a reload: no **Apply** on Today while a request that came back is in the list, discard old pages and forms, look at the actual result of an interrupted action without repeating it, look under **Agents** for a lasting yes nobody meant to give, and decide each such request alone under **Agents** in HappyToHelp.
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Apply `385_session_renewal.sql` once, after 384, then start 0.4.129 on the same stores. It replaces two triggers, so that a sign-in that goes on does not end a paired phone. It changes no row and needs no backfill. There is no new setting and no new secret, and automatic messages stay as they are. Never let both versions serve at the same time.
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them, choose **Pause agents** under **Agents**, and **write down every request that waits there**. Then start 0.4.128 on the same stores. Never let both versions serve at the same time. There is no migration, no new setting and no new secret, and automatic messages stay as they are.
+Refresh tool discovery with `tools/list`: there is no new tool, and an agent needs no new permission. **An agent that answers in a kept Zendesk or Freshdesk must pass on `revision`** from `happytohelp.outside_desk.read` with every `draft` and `answer`. Without it, they are refused and nothing is written.
 
-**The first step after the update:** let agents go on again, because a yes while they are paused closes a request unsent. Then ask the owner to decide each request on your list alone: **Agents** in HappyToHelp, the request under **Waiting for approval**, **Approve** or **Decline** on its page. An older version may have refused a yes to one of them and left no trace. No **Apply** on Today until none of them waits any more, whatever Today selects and whichever Business serves.
+**First step after the update, for the agent, where a company keeps its desk:** call `happytohelp.outside_desk.list`. Take back each answer that `owner_answers` calls `overtaken` with `happytohelp.outside_desk.withdraw`, read its ticket again, and write anew if the customer still waits. Do not ask the owner to decide those.
 
-An agent or program that answers requests over `/agents/api/approvals/{id}/approve` reads the request again after a refused yes, and names `again_from` from `approval.returned` in the next one.
+**Tell the owner** that he signs in once more within a day, and then stays signed in while he uses HappyToHelp. The warning about **Apply** on Today still holds until Run Edit Run names a Business as confirmed: compare both `sha` and `version` at <https://app.runeditrun.com/api/version>. It is only about a request to which he already said yes and nothing happened. He decides that one alone, under **Agents** in HappyToHelp, after a look at the actual result. Do not ask him to go through his other waiting requests one by one.
 
-Refresh tool discovery with `tools/list`: there is no new tool, and an agent needs no new permission. Report to the owner what the update changed and that the warning above still holds. Do not report the choice on Today as mended because HappyToHelp was updated.
+### Returning to 0.4.128
 
-### Returning to 0.4.127
+First settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Take back the agent's answers that wait for the kept desk. Never let both versions serve at the same time.
 
-First settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Press nothing in a page or form you opened before. Never let both versions serve at the same time.
+Pause and drain again, and back up D1. End the sign-ins that would last longer than a day, because 0.4.128 would not ask their owners for a second factor again:
 
-Pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.127 Worker and bindings over the same stores and refresh tool discovery. No migration was added, so there is none to keep or repeat.
+```sql
+UPDATE sessions SET revoked_at=CAST(unixepoch('subsec')*1000 AS INTEGER) WHERE role<>'contact' AND revoked_at IS NULL AND expires_at>CAST(unixepoch('subsec')*1000 AS INTEGER)+86400000;
+```
 
-- **The mark is gone there.** 0.4.127 also leaves no trace of a yes it refuses. Today can select an earlier yes again for a request that came back, also after a reload, whichever Business you have. Decide each such request alone under **Agents** in HappyToHelp, and do not use **Apply** on Today while one is in the list.
-- Do not go back in order to undo a change of your Business: that takes the mark away from it.
-- An offer read on 0.4.128 for a request that came back no longer counts on 0.4.127, and the other way round. Read it afresh. Other requests keep their offers.
-- Opening HappyToHelp from the Business arrives in the Inbox again. An owner who came in at **Your help desk** stays signed in, but may have to open HappyToHelp from the Business once more before he can answer an agent's request.
-- A teammate from the Business who is an owner of the workspace can get `kept_waiting` again.
+Those people sign in again, and phones they paired are paired again. Then restore the recorded 0.4.128 Worker and bindings over the same stores and refresh tool discovery. Keep migration 385 and its ledger entry, and never apply it again: when you return to 0.4.129, only the Worker changes.
+
+- Everyone is signed out a day after signing in again.
+- A code from an authenticator app is refused again for somebody who paired a phone. A passkey or a recovery code works.
+- `happytohelp.outside_desk.read` takes no `number`, and `draft` and `answer` take no `revision`. A private note or a new rule no longer stops an answer there.
+- An answer for the kept desk that was written on 0.4.129 and still waits is not sent on 0.4.128, also after a yes. The same holds the other way round. The agent writes it anew.
+- `earlier` compares subjects only in Freshdesk, and says nothing about what it looked at.
 
 Never replay jobs, approvals or provider requests.

@@ -30,7 +30,7 @@ export interface WriteRow {
 export const vendorName:Record<Vendor,string>={zendesk:'Zendesk',freshdesk:'Freshdesk'}
 export const deskRow=(env:Env,projectId:string)=>env.DB.prepare('SELECT * FROM outside_desks WHERE project_id=?').bind(projectId).first<DeskRow>()
 export interface RuleRow {id:string;content:string;source:'owner'|'correction'}
-/** The desk, one ticket in it and the rules, in one call to the database: Workers Free allows fifty in a request. */
+/** The desk, one ticket in it and the rules, in one call to the database. */
 export async function deskAndTicket(env:Env,projectId:string,id:string){
  const [desk,ticket,rules]=await env.DB.batch([env.DB.prepare('SELECT * FROM outside_desks WHERE project_id=?').bind(projectId),env.DB.prepare("SELECT * FROM outside_tickets WHERE project_id=? AND id=? AND state<>'erased'").bind(projectId,id),
   env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(projectId)])

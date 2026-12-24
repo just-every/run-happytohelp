@@ -12,7 +12,7 @@ import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
-/** The link and the Business that owns the store, in one call to the database: Workers Free allows fifty in a request. */
+/** The link and the Business that owns the store, in one call to the database. */
 async function linkAndOwner(env:Env,where=''){
  const [link,owner]=await env.DB.batch([env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1'),env.DB.prepare('SELECT owner_id FROM bs_settings WHERE singleton=1'+where)])
  return {link:link!.results[0] as LinkedProject|undefined,owner:owner!.results[0] as {owner_id:string|null}|undefined}

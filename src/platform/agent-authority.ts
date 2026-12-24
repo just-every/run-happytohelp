@@ -30,7 +30,7 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
  const signed=policy==='signed-business'||!!sponsor
  // The door writes this audit under the operation ID before it releases admission. A held call keeps that ID, and its
  // approved run adds the audit of the policy it was decided under again. The latest one that is no replay is this run's.
- // One call to the database: Workers Free allows fifty in a request.
+ // One call to the database: a batch counts once, and every guarded write reads this again.
  const [member,assigned,doorState,settings,decided]=await env.DB.batch([env.DB.prepare(accessSql()).bind(actor.projectId,actor.id),
   env.DB.prepare('SELECT mr.role_key,pr.updated_at FROM member_roles mr LEFT JOIN project_roles pr ON pr.project_id=mr.project_id AND pr.id=mr.role_key WHERE mr.project_id=? AND mr.user_id=?').bind(actor.projectId,actor.id),
   env.DB.prepare('SELECT envelope,local_document,local_revision FROM agent_door_state WHERE id=1 AND local_paused=0'),

@@ -4,6 +4,11 @@ import {turnAuthority,turnReporting} from '../integrations/turn-authority'
 import {deliverTurn} from '../integrations/turn-relay'
 import type {DeskRow} from './store'
 
+/** The Business refuses a key with 13 digits in a row, and a hash can hold such a run. That one goes in letters only. The rest
+ * stay as they are, so that a turn which got no answer is asked again under the key it had. */
+const turnKey=async(name:string)=>{const key=await hashToken(name);return /\d{13}/.test(key)?letters(key):key}
+const letters=(key:string)=>key.replace(/\d/g,digit=>'ghijklmnop'[Number(digit)]!)
+
 /** Tells the Business that a customer wrote, the same way as for a ticket kept here: the kind and a meaningless key, nothing else.
  * That is what can start the agent without its asking on a timer. An answer that was lost is asked again under the same key. */
 export async function tellBusiness(env:Env,desk:DeskRow,most:number){
@@ -14,7 +19,7 @@ export async function tellBusiness(env:Env,desk:DeskRow,most:number){
  const told=(await Promise.all(results.map(async row=>{
   if(!on)return row
   const type=row.told_id===null&&row.opened_at>desk.connected_at?'product.ticket_opened':'product.customer_reply'
-  return await deliverTurn(env,url!,{event_type:type,event_key:await hashToken(`outside:${row.id}:${row.last_public_id}`)})==='unknown'?null:row
+  return await deliverTurn(env,url!,{event_type:type,event_key:await turnKey(`outside:${row.id}:${row.last_public_id}`)})==='unknown'?null:row
  }))).filter(row=>row!==null)
  if(told.length)await env.DB.batch(told.map(row=>env.DB.prepare('UPDATE outside_tickets SET told_id=? WHERE id=?').bind(row.last_public_id,row.id)))
 }
@@ -28,8 +33,7 @@ export async function tellConnected(env:Env,desk:DeskRow){
  // Another workspace of this installation is not the Business's.
  const linked=await env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=?').bind(desk.project_id).first()
  if(!linked||(await turnReporting(env)).state!=='on')return 0
- // Letters only: the Business refuses a key with a long number in it, and a hash can hold one.
- const key=(await hashToken(`outside-desk:${desk.project_id}:${desk.connected_at}:${desk.untold_generation}`)).replace(/\d/g,digit=>'ghijklmnop'[Number(digit)]!)
+ const key=letters(await hashToken(`outside-desk:${desk.project_id}:${desk.connected_at}:${desk.untold_generation}`))
  const answer=await deliverTurn(env,url,{event_type:'product.connected.'+desk.vendor,event_key:key})
  if(answer!=='unknown'&&answer!=='paused')await env.DB.prepare('UPDATE outside_desks SET untold_generation=NULL WHERE project_id=? AND connected_at=? AND untold_generation=?').bind(desk.project_id,desk.connected_at,desk.untold_generation).run()
  return 1

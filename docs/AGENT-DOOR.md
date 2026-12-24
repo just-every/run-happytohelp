@@ -1617,7 +1617,8 @@ there, at a later look or before the next write to that ticket.
 | `already_answered` | The answer you want to take back no longer waits. |
 
 **When to start.** `happytohelp.outside.list` names each customer who writes there, with the read that
-shows the ticket: see [Hear when somebody outside writes](#hear-when-somebody-outside-writes).
+shows the ticket. `happytohelp.conversations.list` and `happytohelp.held_mail.list` do not, so a program
+that reads only those starts nobody for this desk: see [Hear when somebody outside writes](#hear-when-somebody-outside-writes).
 
 **What the Business hears.** When a customer writes there, HappyToHelp reports it like a turn here,
 under the same [conditions](#reporting-controls-and-recovery): the kind (`product.ticket_opened` or

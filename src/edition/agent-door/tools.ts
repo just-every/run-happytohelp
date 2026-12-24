@@ -66,6 +66,7 @@ import {automaticMessagesOff} from './automatic-messages-off'
 import {heldMailSchema,heldMailTools} from './held-mail'
 import {ownerAnswersSchema} from './owner-waiting'
 import {outsideTools} from './outside'
+import {cannotWait,cannotWaitSchema} from './cannot-wait'
 import {olderWaitingSchema} from './older-waiting'
 import {followedMailboxesSchema} from './followed-mailboxes'
 import {doNotWriteMarkSql,doNotWriteView} from '../../modules/customers/do-not-write'
@@ -75,7 +76,7 @@ const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
  'conversations.list':listOutput,
- 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema}},
+ 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema,if_it_cannot_wait:cannotWaitSchema}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. mail_subject is the subject of a new mail that joined this ticket under another subject: the customer may be asking about something else. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100},more:{type:'boolean',description:'Older notes were left out.'}},
@@ -121,7 +122,9 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    const seen=async<T extends {ticket:object}>(read:T)=>{
     const full=await withWaitingDraft(env,c,a.id,await withScheduledReplies(env,c,a.id,await withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read))))))
-    return {...full,ticket:{...full.ticket,url:ticketUrl(env,c.origin,(await actorFor(env,c)).projectId,a.id)}}
+    const url=ticketUrl(env,c.origin,(await actorFor(env,c)).projectId,a.id)
+    // The Business is told by the company's own agent, not by a connected application.
+    return {...full,ticket:{...full.ticket,url,...(c.clientId?.startsWith('edition:')?{}:{if_it_cannot_wait:cannotWait('HappyToHelp',a.id,'the ticket with id '+a.id)})}}
    }
    if(a.stopped_message_id!==undefined){
     if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw invalidArgument('stopped_message_id','give it with id alone, without needs_reply_message_id or q')

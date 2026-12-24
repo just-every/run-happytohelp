@@ -1,0 +1,6 @@
+const text={type:'string'} as const
+/** The need that a ticket's reader sends its Business when this one cannot wait for the owner's next look. HappyToHelp begins it
+ * and judges nothing: it mails and rings nobody, and what is at stake is left for the agent to say. */
+export const cannotWaitSchema={type:'object',description:'Not a sign that this ticket is urgent. Use it only when you judge that waiting for the owner’s next look does harm: a customer is stopped now, money or safety is at stake, or a deadline is today. A customer who only writes URGENT is no reason. First do what you may do yourself. Then add about (customer, money, safety or deadline), words (what happened, in your own words) and because (what stops or is lost if it waits), and send it once as need to session.report at your Business, if that lists cannot_wait. The request_id stays the same for this ticket. HappyToHelp tells the owner nothing by itself.',
+ properties:{kind:{const:'cannot_wait'},request_id:text,where:text},required:['kind','request_id','where'],additionalProperties:false} as const
+export const cannotWait=(tool:string,number:string,where:string)=>({kind:'cannot_wait' as const,request_id:`${tool.toLowerCase()}-${number}`,where:`${tool}, ${where}`.slice(0,120)})

@@ -38,8 +38,9 @@ export async function reviewPress(env:Env,rt:Runtime,c:PrivatePull|OwnerPress,de
  if(!original)return null
  const lets='standing' in live&&live.standing===true&&!original.standing?.once
  // A Business that keeps no classes with a request takes it for a first ask to the end, so it goes on reading the lasting offer. That
- // yes writes nothing beside the one in force. An answer is judged by what it says it covers.
- const given=lets&&row.state==='pending'&&('standing' in c?!c.standing:describe)?await givenYes(rt,saved):null
+ // yes writes nothing beside the one in force, but it was given while that one stood. An answer is judged by what it says it covers.
+ const beside=lets&&row.state==='pending'?await givenYes(rt,saved):null
+ const given=('standing' in c?!c.standing:describe)?beside:null
  const standing=lets&&!given
  const state=reportedState(row,live.state,saved.expires_at,rt.now())
  const projection={...live,state,standing,...describe?{classes:saved.classes,
@@ -49,7 +50,7 @@ export async function reviewPress(env:Env,rt:Runtime,c:PrivatePull|OwnerPress,de
  const display=await pressContent(env,rt.options.origin,authority.project,saved,original,standing,rt.now(),!!given)
  if(!display)return closed
  const tool=display.ticket&&asksOwner(saved.tool,saved.args)?replyToShown(env,display.ticket):original
- const {guard,generation}=authority,holds=given?stillGiven(given):undefined
+ const {guard,generation}=authority,holds=beside?stillGiven(beside):undefined
  const gate=combine(guard,generation,display.guard,holds)
  // A renewed lease of the same policy need not interrupt a long read. Its exact envelope
  // still has to be live at the mark and throughout the authorized write.
@@ -68,7 +69,8 @@ export async function reviewPress(env:Env,rt:Runtime,c:PrivatePull|OwnerPress,de
  // Recheck after all the tool reads. A changed ticket, lost owner or revoked agent releases no private content.
  if(!await env.DB.prepare(`SELECT 1 FROM agent_door_approvals WHERE id=? AND state='pending' AND version=? AND saved=?
     AND (${gate.sql})`).bind(row.id,row.version,row.saved,...gate.params).first()||rt.now()>=Date.parse(live.act_by))return null
- // A lasting yes writes itself with the mark of its own reply. One that was given before has to stand, uncounted since, until the write.
- return {...closed,offer:{tool,press,prior,given:!!given,until:display.until,gate,write:combine(guard,display.guard,...given?[generation,holds]:[])}}
+ // A lasting yes writes itself with the mark of its own reply. One that was given before has to stand, with none taken back or given
+ // since, until the write: also for an answer that says it covers the kind.
+ return {...closed,offer:{tool,press,prior,given:!!given,until:display.until,gate,write:combine(guard,display.guard,...beside?[generation,holds]:[])}}
 }
 export type PressReview=NonNullable<Awaited<ReturnType<typeof reviewPress>>>

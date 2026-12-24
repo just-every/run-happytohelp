@@ -197,7 +197,7 @@ export async function firstAskWaitJourney(t){
  session=(await signIn()).token
  await f.renew()
  for(const ask of lapsed){await unavailable(ask.lasting);await expired(ask)}
- for(const ask of lapsed){const {status,data}=await ask.following();assert.deepEqual([status,data.state],[200,'ended'])}
+ for(const ask of lapsed){const {status,data}=await ask.following();assert.deepEqual([status,data.state],[200,'expired'])}
  // A newer policy decides what a waiting request's yes does. It neither ends the request nor moves its deadline.
  const revised=await guide('revised'),carried=await answerTo('finley','Your order leaves tomorrow.')
  const single=await answerTo('gray','Your repair is done.'),before=await stands(revised,'pending')

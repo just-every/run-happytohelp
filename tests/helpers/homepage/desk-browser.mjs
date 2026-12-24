@@ -29,7 +29,7 @@ export async function moveInInvitation({page,section}){
  assert.match(importing,/bring your help cent(?:er|re)/i,'the import invitation is scoped to the help centre')
  for(const provider of ['Zendesk','Intercom','Freshdesk'])assert.match(importing,new RegExp(`\\b${provider}\\b`),`${provider} help-centre import is offered`)
  assert.match(await items.nth(2).innerText(),/add the chat widget/i,'the visitor is invited to add the widget')
- assert.match(await items.nth(2).innerText(),/script tag.*site/i,'the invitation explains how to install the widget')
+ assert.match(await items.nth(2).innerText(),/snippet.*site/i,'the invitation explains how to install the widget')
  for(let index=0;index<await items.count();index++){
   const number=await disc(items.nth(index),`move-in step ${index+1}`,{pseudo:'::before'})
   const counter=number.content.match(/^counter\(([^,)]+)(?:,\s*decimal)?\)$/)

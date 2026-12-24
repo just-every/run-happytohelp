@@ -7,6 +7,7 @@ import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {PRESS_PATH} from './path'
 
 export const PRESS_HEADER='Rer-Native-Approval-Press'
+export const BATCH_HEADER='Rer-Native-Approval-Batch'
 
 export interface PrivatePull {
  v:1; iss:string; aud:string; sub:string; business:string; manager:string; owner:string
@@ -24,6 +25,9 @@ export interface PressContent {
   | {kind:'reply';to:string[];subject:string;text:string}
   | {kind:'other';title:string;lines:string[]}
 }
+/** What a request offered before the owner's yes to another one, `grant`, let its kind go. A Business that sent that yes in the same form
+ * finds the exact offer he read there, and passes his answer to this one on. */
+export interface PriorOffer {grant:string;version:string;allows:string;notices?:string[]}
 export type PressStatus='executed'|'rejected'|'executing'|'uncertain'|'failed'|'changed'|'withdrawn'|'expired'|'blocked'|'already_executed'|'already_rejected'
 
 const words=(v:unknown):v is string=>typeof v==='string'&&!!v.trim()

@@ -84,12 +84,29 @@ export async function nativePressJourney(t){
  assert.ok(!JSON.stringify(result.data).includes(note))
  assert.equal((await press(decline)).data.status,'already_rejected')
  assert.equal((await call(publish,no.value)).error.owner_note,note)
- const yes=await article('ship'),send=await sign(yes.request,yes.data)
+ const yes=await article('ship'),beside=[await article('wrap'),await article('weigh'),await article('seal')],send=await sign(yes.request,yes.data)
  const decided=await press(send)
  assert.deepEqual([decided.data.status,decided.data.standing],['executed',true])
  assert.equal((await press(send)).data.status,'already_executed')
  const [grant]=(await s.person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
+ // That yes let the kind go while others he had read beside it wait. Each covers its own words now, and the private read shows a
+ // Business that asks exactly the offer he read, so his other answers in the same form still count.
+ const online=async slug=>(await app.call('/api/knowledge/public/'+owner.projectId+'/articles/'+slug)).status===200
+ const [wrap,weigh,seal]=beside,batch={press:true,headers:{...headers,'Rer-Native-Approval-Batch':'v1'}},now=[]
+ for(const item of beside){
+  const plain=(await today(item.request)).data,{data}=await today(item.request,batch),{version,allows}=item.data.press
+  assert.deepEqual([plain.standing,'batch' in plain,data.standing,data.press.allows],[false,false,false,undefined])
+  assert.deepEqual([data.batch,data.press.preview],[{grant:yes.request.id,version,allows},item.data.press.preview])
+  now.push(data)
+ }
+ assert.equal((await press(await sign(wrap.request,wrap.data))).data.status,'changed')
+ const also=await press(await sign(wrap.request,now[0]))
+ assert.deepEqual([also.data.status,also.data.standing],['executed',false])
+ assert.equal((await press(await sign(weigh.request,now[1],{answer:'no'}))).data.status,'rejected')
  await s.person('/agents/api/standing/'+grant.id+'/take-back',{})
+ assert.equal((await press(await sign(seal.request,now[2]))).data.status,'changed','a yes he took back carries no other answer')
+ assert.deepEqual([await online('wrap'),await online('weigh'),await online('seal')],[true,false,false])
+ assert.equal((await s.person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at).length,0)
  assert.equal((await press(send)).data.standing,false)
  const last=await article('hold'),held=await sign(last.request,last.data)
  await f.revokeConsent(s.context.consent)

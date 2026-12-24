@@ -24,8 +24,9 @@ const mediaSql=`SELECT json_group_array(json_array(id,filename,content_type,size
  FROM (SELECT * FROM media WHERE id IN (SELECT value FROM json_each(?)) AND conversation_id=? AND project_id=? AND message_id IS NULL ORDER BY id)`
 
 /** Start from the same words the tool plans and compares, before the old card's length limits.
- * Keep every warning outside the editable article or customer message. */
-export async function pressContent(env:Env,origin:string,project:string,saved:SavedApproval,tool:ToolDefinition,standing:boolean,now:number):Promise<Display|null>{
+ * Keep every warning outside the editable article or customer message.
+ * `given`: his yes to the kind came with another request, so this one is for its own words, a named kind too. */
+export async function pressContent(env:Env,origin:string,project:string,saved:SavedApproval,tool:ToolDefinition,standing:boolean,now:number,given=false):Promise<Display|null>{
  const {args}=saved,words=wordsOf(saved),lines=words.lines??[]
  const surface=saved.standing?.surface
  let allows=standing&&surface?tool.standing?.words[surface]:undefined
@@ -36,7 +37,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  const scope=until?[`This permission lasts through ${until} (UTC).`]:[]
  // The native page also offers a different choice, to send just this one. Never infer a
  // broader permission from the words. A local policy exception stays on the native page.
- if(isKind(surface)||standing&&args.ask_for_kind===true){
+ if(!given&&(isKind(surface)||standing&&args.ask_for_kind===true)){
   if(!standing||!until||!isKind(surface,saved.tool)||args.ask_for_kind!==true||args.kind_id!==surface||
      typeof args.kind!=='string'||await kindId(saved.tool,project,args.kind)!==surface)return null
   allows=`Your yes sends this answer and lets your manager send later answers of the kind “${args.kind}” without asking. You can take this back under Agents in HappyToHelp.`
@@ -67,7 +68,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
   const subject=saved.tool===START_TOOL?String(args.subject).trim():words.subject??''
   const preview:PressContent['preview']=text?.trim()?{kind:'reply',to,subject,text}:
     {kind:'other',title:subject,lines:[...to.map(recipient=>'To '+recipient),'Attachments only']}
-  const send=isKind(surface)?'Send and approve this kind':'Send'
+  const send=!given&&isKind(surface)?'Send and approve this kind':'Send'
   if(saved.tool===ANSWER_TOOL){
    const predicate=`FROM outside_desks d JOIN outside_tickets t ON t.project_id=d.project_id
     WHERE d.project_id=? AND d.state='connected' AND t.id=? AND t.state<>'erased'`

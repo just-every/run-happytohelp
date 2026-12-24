@@ -631,6 +631,15 @@ the company has promised is held only when you mark it, so if you are not sure, 
 - With the header `Rer-Business-Today: v1` the answer also has `classes`, and while
   the request waits `ask`: `title`, `subject`, `to`, `text` with the exact words, `lines`
   with the rest of the approval page, and `more` when something was cut.
+- The owner's yes to one request can let its whole kind go while other requests of that kind
+  already wait. Each of those then covers its own words alone: with `Rer-Business-Today: v1`
+  its `standing` is `false`, and a yes or no to it counts as usual. A Business that sends
+  several answers from one form also sends `Rer-Native-Approval-Batch: v1` with its private
+  read. The answer then has `batch`: which request brought that yes (`grant`), and the
+  `version`, `allows` and `notices` of the offer as it stood before. When that is the offer
+  the owner read, his answer to it still holds. A changed draft, ticket, recipient or policy, or a yes
+  taken back, gives another version, and he is asked again. A request for one kind of
+  answer has no `batch`, because each answer adds to the record it shows.
 - A call that a rule of the company's own policy holds is read the same way. Its
   `standing` is always `false`: a yes runs this call only, and the next one asks again.
 - For a reply marked `ask_owner`, or held because of money, the same signed read differs in three ways:

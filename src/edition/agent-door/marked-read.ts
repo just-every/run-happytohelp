@@ -1,6 +1,7 @@
 import type { ApprovalMark, ApprovalRecord, SavedApproval } from '../../vendor/agent-base/modules/agent-door/approvals'
 import { settled } from '../../vendor/agent-base/modules/agent-door/interrupted'
 import { decidePolicy, usage, usageToday } from '../../vendor/agent-base/modules/agent-door/audit'
+import { givenYes } from './given-yes'
 import { askingRule, askOf, businessRequest, BUSINESS_REQUEST_TOOL, soleOwner } from './today-request'
 import { heldNow, type HeldNow } from './owner-today'
 import { reportedState } from './press-state'
@@ -151,6 +152,9 @@ export async function todayRead(env: Env, options: AgentDoorOptions, asked: Requ
     const row = await env.DB.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(answer.approval).first<{ saved: string }>()
     const saved = JSON.parse(row!.saved) as SavedApproval, tool = options.tools.find(item => item.name === saved.tool)
     if (!saved.standing || saved.evidence.effect || !tool) return response
+    // As in the owner's own read (press-review.ts): once he said yes to the kind on another request, a yes to this one covers its words alone.
+    const rt: Runtime = { options, tools: options.tools, now: options.now ?? Date.now }
+    if (answer.state === 'pending' && answer.standing && await givenYes(rt, saved)) answer.standing = false
     return Response.json({ ...answer, classes: saved.classes, ...(answer.state === 'pending' ? { ask: titleOnly(tool.title) } : {}) }, response)
   }
   if (response.status !== 404 || answer.code !== 'native_approval_unavailable') return response

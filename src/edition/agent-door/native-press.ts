@@ -4,14 +4,14 @@ import {error,json,ToolRefusal} from '../../vendor/agent-base/modules/agent-door
 import {eventsTool} from '../../vendor/agent-base/modules/agent-door/events'
 import {matchingRefs} from '../../vendor/agent-base/modules/agent-door/people'
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
-import {activeStanding,standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
+import {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
 import type {AgentDoorOptions,PolicyState,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {ownerPressGuard} from '../../platform/agent-authority'
 import type {Env} from '../../platform/env'
 import {reviewPress,type PressReview} from './press-review'
 import {combine,reservePress} from './press-authority'
-import {pressResult,sameRequest,verifyPress,type OwnerPress} from './native-press-wire'
-import {publicationReads} from './publication-standing'
+import {givenYes} from './given-yes'
+import {BATCH_HEADER,pressResult,sameRequest,verifyPress,type OwnerPress} from './native-press-wire'
 import {publicationGuard} from './publication'
 import {decideOwner} from './owner-decision'
 import {outcome} from './press-state'
@@ -20,9 +20,8 @@ import {markDeclined} from './answer-kinds'
 async function actual(rt:Runtime,c:OwnerPress,review:PressReview,won=false){
  const row=await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(c.approval).first<ApprovalRecord>()
  if(!row||JSON.parse(row.saved).decision_id!==c.decision)return pressResult(c,'uncertain')
- const surface=review.record.saved.standing?.surface
- const grant=surface&&await activeStanding({...rt,options:{...rt.options,db:publicationReads(rt.options.db)}},surface,c.business,c.sub,{owner:c.owner,nativeOwner:c.native_owner})
- return pressResult(c,outcome(row,won),!!grant&&grant.granted_by_approval===row.id)
+ const given=await givenYes(rt,review.record.saved)
+ return pressResult(c,outcome(row,won),given?.granted_by_approval===row.id)
 }
 
 async function answer(env:Env,rt:Runtime,c:OwnerPress,lease:string,state:PolicyState,unused:boolean){
@@ -40,7 +39,7 @@ async function answer(env:Env,rt:Runtime,c:OwnerPress,lease:string,state:PolicyS
  if(!unused)return pressResult(c,'blocked')
  if(rt.now()>=Date.parse(saved.expires_at))return pressResult(c,'expired')
  if(!('offer' in review)||!review.offer)return pressResult(c,'changed')
- const {gate,write,until,tool,press}=review.offer
+ const {gate,write,until,tool,press,given}=review.offer
  if(press.version!==c.version||c.standing!==projection.standing||c.exp*1000>Date.parse(projection.act_by)||
     state.seq!==projection.decided_under?.sequence)return pressResult(c,'changed')
  const refs=await matchingRefs(rt,person,saved.principal.person.id,saved.approvers)
@@ -54,10 +53,11 @@ async function answer(env:Env,rt:Runtime,c:OwnerPress,lease:string,state:PolicyS
   if(decided&&saved.args.kind_id)await markDeclined(env,row.id)
   return actual(rt,c,review,!!decided)
  }
- const shown=c.standing?'standing':'once'
+ // The policy still lets the kind stand beside a yes already given. This one covers these words alone and writes none.
+ const shown=c.standing||given?'standing':'once'
  const marked=await admitEffect(rt,row,saved,person,state,shown)
  if(marked instanceof Response||marked.yes!==shown)return pressResult(c,'changed')
- const standing=await standingYes(rt,saved,person,state)
+ const standing=given?null:await standingYes(rt,saved,person,state)
  if(!!standing!==c.standing||standing&&standing.kind.surface!==saved.standing?.surface)return pressResult(c,'changed')
  const marks=refs.map(ref=>({ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString(),run:lease,...until?{until}:{}}))
  const commit=combine(write,clock,{sql:`EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing'
@@ -77,9 +77,10 @@ export async function nativePress(env:Env,options:AgentDoorOptions,request:Reque
   const c=await verifyPress(rt,request,'read')
   if(!c)return error('native_approval_read_unauthenticated',401)
   try{
-   const view=await reviewPress(env,rt,c,request.headers.get('Rer-Business-Today')==='v1')
+   const view=await reviewPress(env,rt,c,request.headers.get('Rer-Business-Today')==='v1',false,request.headers.get(BATCH_HEADER)==='v1')
    if(!view||rt.now()>=c.exp*1000)return error('native_approval_unavailable',404)
-   return json({...view.projection,jti:c.jti,...'offer' in view&&view.offer?{press:view.offer.press}:{}})
+   const offer='offer' in view?view.offer:undefined
+   return json({...view.projection,jti:c.jti,...offer?{press:offer.press}:{},...offer?.prior?{batch:offer.prior}:{}})
   }catch(cause){return error('native_approval_unavailable',cause instanceof ToolRefusal?404:503)}
  }
  const c=await verifyPress(rt,request,'press')

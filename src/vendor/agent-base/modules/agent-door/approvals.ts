@@ -10,7 +10,7 @@ import type { Decision } from './policy/decide.ts'
 import type { PolicyDocument } from './policy/document.ts'
 import type { ClassAndFacts, CallResult, CompanyPolicyDecision, Person, PolicyState, Principal, Runtime, ToolContext, ToolDefinition, ApprovalDisplaySummary } from './types.ts'
 import { appendEvents, decidedEvent } from './events.ts'
-import { INTERRUPTED, settled, settleListed, type Returned } from './interrupted.ts'
+import { INTERRUPTED, keepUnused, settled, settleListed, type Returned } from './interrupted.ts'
 import { error, json } from './errors.ts'
 import { matchingRefs, preparedBy, businessRole } from './people.ts'
 import { unproven } from './person-proof.ts'
@@ -24,7 +24,7 @@ export interface SavedApproval {
   result: CallResult; expected_revision?: string | number; summary: ApprovalDisplaySummary; summary_sha256: string
   /** This is the first ask of a kind: his yes also lets the manager send the kind until he takes it back. */
   standing?: StandingKind
-  /** An earlier yes that carried nothing out, because its run was interrupted. */
+  /** An earlier yes that carried nothing out: its run was interrupted, or it could not be used. */
   returned?: Returned
 }
 export interface ApprovalRecord { id: string; state: string; saved: string; approvals: string; result: string | null; version: number }
@@ -188,7 +188,17 @@ export async function approvalDoor(rt: Runtime, request: Request, person: Person
   const unshown = await unproven(rt, request) ?? (action === 'approve' ? await unreadReturn(rt, row, person, body.again_from) : null)
   if (unshown) return unshown
   const answer = (lease?: string, state?: PolicyState) => answerApproval(rt, person, row, saved, refs, body, lease, state)
-  return action === 'approve' ? admitYes(rt, answer) : answer()
+  return action === 'approve' ? keepingUnused(rt, person, row, () => admitYes(rt, answer)) : answer()
+}
+/** His yes to a request that waits. One that did nothing is written on the request before he is answered (interrupted.ts). */
+export async function keepingUnused(rt: Runtime, person: Person, row: ApprovalRecord, yes: () => Promise<Response>): Promise<Response> {
+  let answered: Response
+  try { answered = await yes() } catch (cause) { await keepUnused(rt, row).catch(() => undefined); throw cause }
+  if (answered.status !== 409) return answered
+  const { code, approval } = await answered.clone().json() as { code: string; approval?: object }
+  if (!await keepUnused(rt, row, code) || !approval) return answered
+  const now = await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(row.id).first<ApprovalRecord>()
+  return error(code, 409, { approval: await approvalNow(rt, now!, await policyState(rt), person) })
 }
 /** His answer to one waiting request. A yes holds the decision lease; a no needs none. */
 async function answerApproval(rt: Runtime, person: Person, row: ApprovalRecord, saved: SavedApproval, refs: string[], { yes: shown, until: end }: { yes?: unknown; until?: unknown }, lease?: string, state?: PolicyState): Promise<Response> {

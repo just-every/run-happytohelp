@@ -47,7 +47,9 @@ export async function reviewPress(env:Env,rt:Runtime,c:PrivatePull|OwnerPress,de
   ...state==='pending'&&!('ask' in live)?{ask:askOf(original.title,wordsOf(saved))}:{}}:{}}
  const closed={projection,record,row,person}
  if(state!=='pending'||row.approvals!=='[]'||row.result!==null)return closed
- const display=await pressContent(env,rt.options.origin,authority.project,saved,original,standing,rt.now(),!!given)
+ // No yes is on it now, and only a yes that was marked and given back moves the version of a request that waits.
+ const again=row.version>0
+ const display=await pressContent(env,rt.options.origin,authority.project,saved,original,standing,rt.now(),!!given,again)
  if(!display)return closed
  const tool=display.ticket&&asksOwner(saved.tool,saved.args)?replyToShown(env,display.ticket):original
  const {guard,generation}=authority,holds=beside?stillGiven(beside):undefined
@@ -60,7 +62,7 @@ export async function reviewPress(env:Env,rt:Runtime,c:PrivatePull|OwnerPress,de
  // The offer as it stood before that yes, made again from what holds now. Its version is the one he read only when nothing else moved.
  // One for a named kind shows a record that each answer to the kind adds to, so it is never the same again.
  let prior:PriorOffer|undefined
- const earlier=batch&&given&&!isKind(given.surface)?await pressContent(env,rt.options.origin,authority.project,saved,original,true,rt.now()):null
+ const earlier=batch&&given&&!isKind(given.surface)?await pressContent(env,rt.options.origin,authority.project,saved,original,true,rt.now(),false,again):null
  if(given&&earlier?.content.allows){
   const scope=[...generation.params.slice(0,-1),await countBefore(env.DB,given,String(generation.params.at(-1)))]
   const {version,allows,notices}=await reviewedPress(earlier.content,{...binding,standing:true,scope})

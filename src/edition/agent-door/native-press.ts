@@ -2,6 +2,7 @@ import {admitYes} from '../../vendor/agent-base/modules/agent-door/approval-exec
 import {admitEffect,type ApprovalRecord} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {error,json,ToolRefusal} from '../../vendor/agent-base/modules/agent-door/errors'
 import {eventsTool} from '../../vendor/agent-base/modules/agent-door/events'
+import {keepUnused} from '../../vendor/agent-base/modules/agent-door/interrupted'
 import {matchingRefs} from '../../vendor/agent-base/modules/agent-door/people'
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
@@ -70,6 +71,13 @@ async function answer(env:Env,rt:Runtime,c:OwnerPress,lease:string,state:PolicyS
  return actual(rt,c,review,!!decided)
 }
 
+/** His yes was not used and the request may wait on. A changed offer needs no mark: he answers one he has not read. */
+async function stillWaits(rt:Runtime,c:OwnerPress,code?:string){
+ const row=c.answer==='yes'&&await rt.options.db.prepare("SELECT id,version FROM agent_door_approvals WHERE id=? AND state='pending' AND json_extract(saved,'$.decision_id')=?")
+  .bind(c.approval,c.decision).first<{id:string;version:number}>()
+ if(row)await keepUnused(rt,row,code)
+}
+
 export async function nativePress(env:Env,options:AgentDoorOptions,request:Request,mode:'read'|'press'){
  const rt:Runtime={options,tools:registry(options),now:options.now??Date.now}
  rt.tools.push(eventsTool(rt))
@@ -87,7 +95,11 @@ export async function nativePress(env:Env,options:AgentDoorOptions,request:Reque
  if(!c)return error('native_approval_press_unauthenticated',401)
  const unused=await reservePress(rt,c)
  try{
-  const result=await admitYes(rt,(lease,state)=>answer(env,rt,c,lease,state,unused))
+  const result=await admitYes(rt,(lease,state)=>answer(env,rt,c,lease,state,unused)),{code,status}=await result.clone().json() as {code?:string;status?:string}
+  if(unused&&(!result.ok||status==='blocked'||status==='expired'))await stillWaits(rt,c,code)
   return result.ok?result:pressResult(c,'blocked')
- }catch(cause){return pressResult(c,cause instanceof ToolRefusal?'blocked':'uncertain')}
+ }catch(cause){
+  if(unused)await stillWaits(rt,c).catch(()=>undefined)
+  return pressResult(c,cause instanceof ToolRefusal?'blocked':'uncertain')
+ }
 }

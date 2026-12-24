@@ -45,7 +45,7 @@ export async function firstAskWaitJourney(t){
   let page
   const open=async()=>page=await view()
   const {summary,expires_at,decision_id}=await open()
-  const answer=async(action='approve',headers)=>{const {revision,summary_sha256,yes}=page,{data}=await person(path+'/'+action,{revision,summary_sha256,yes},headers);return data.code?data:data.approval}
+  const answer=async(action='approve',headers)=>{const {revision,summary_sha256,yes,returned}=page,{data}=await person(path+'/'+action,{revision,summary_sha256,yes,again_from:returned?.again_from},headers);return data.code?data:data.approval}
   // Business reads the ask with its own signed pull: as it always has, or on the owner's authority.
   const read=async(headers={})=>{
    const {issuer,installationId,kid,privateKey}=context.signer,iat=seconds()
@@ -93,10 +93,11 @@ export async function firstAskWaitJourney(t){
 
  later(6)
  session=(await signIn()).token
- // The policy has run out: no yes is used up or allows a kind, and each request waits for the same yes again.
+ // The policy has run out: no yes is used up or allows a kind, and each request waits for a new one.
  for(const waiting of [refund,shipping]){
   assert.deepEqual(await waiting.answer(),{code:'policy_unavailable'})
-  assert.equal((await waiting.view()).state,'pending')
+  assert.equal((await waiting.answer()).code,'approval_interrupted','the yes of that page never counts later')
+  assert.ok((await waiting.open()).returned)
  }
  assert.deepEqual((await person('/agents/api/standing')).data.standing,[])
  await f.setPaused(true)
@@ -232,7 +233,9 @@ export async function firstAskWaitJourney(t){
   assert.equal((await ask.answer('approve',headers)).code,'approval_effect_changed')
   await settle()
   assert.deepEqual([(await ask.view()).state,(await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)],['pending',[]])
-  return (await ask.open()).yes
+  const now=await ask.open()
+  assert.ok(now.returned,'his Business can tell it from a request nobody answered')
+  return now.yes
  }
  for(const ask of [revised,carried]){
   assert.equal(await unused(ask),'once')

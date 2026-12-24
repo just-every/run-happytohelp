@@ -116,6 +116,7 @@ export async function customerSendJourney() {
     const moved = await answer(markedAsk)
     assert.deepEqual([moved.status, moved.data.approval.ticket_since.messages.map(message => message.text)], [409, ['Any news?']])
     markedAsk.body.seen = moved.data.approval.ticket_since.seen
+    markedAsk.body.again_from = moved.data.approval.returned.again_from
     assert.equal((await answer(markedAsk)).data.approval?.state, 'executed')
     assert.equal(resultOf(await call(replyTool, markedArgs))._meta['com.runeditrun/receipt'].approval_id, markedAsk.id)
     await settle()

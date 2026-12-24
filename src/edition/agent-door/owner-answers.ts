@@ -5,11 +5,12 @@ import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ToolRefusal,type AgentDoorOptions,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {canReadApproval,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
-import type {CallResult} from '../../vendor/agent-base/modules/agent-door/types'
+import type {CallResult,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {askReason,asksOwner,toolHold} from './ask-owner'
 import {redacted} from './read'
 import {markedIsOver} from './marked-read'
-import {UNKNOWN} from '../../vendor/agent-base/modules/agent-door/interrupted'
+import {keepUnused,UNKNOWN} from '../../vendor/agent-base/modules/agent-door/interrupted'
+import {unproven} from '../../vendor/agent-base/modules/agent-door/person-proof'
 import {readSettled} from './interrupted-yes'
 import {runtime} from './reply-permission'
 import {leftAlone,markedMeanwhile,noMoreMail} from './no-more-mail'
@@ -84,7 +85,7 @@ const leaves=({row:{mails}}:Pick<Asked,'row'>)=>mails?.includes('sending')?'wait
 const becameOf=(asked:Asked)=>({left:'He said yes and the reply was sent.',waits:'He said yes and the reply is in the ticket. Its mail has not left yet: email_status of that message says how it stands.',never:'He said yes and the reply is in the ticket, but its mail did not leave: email_status of that message says why.'})[leaves(asked)]
 
 const next:Readonly<Record<Exclude<Answer,'waiting'>,(asked:Asked)=>string>>&{waiting(asked:Asked|null):string}={
- waiting:asked=>(asked?.saved.returned?'He said yes, and HappyToHelp was interrupted before it sent anything, so he is asked once more by itself.':'He has not answered yet.')+' Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later. If it no longer fits, withdraw it with '+WITHDRAW_TOOL+' and its approval_id.',
+ waiting:asked=>(asked?.saved.returned?'He said yes, but nothing was sent, so he is asked once more by itself.':'He has not answered yet.')+' Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later. If it no longer fits, withdraw it with '+WITHDRAW_TOOL+' and its approval_id.',
  yes_scheduled:()=>'He said yes to this reply at its time. Do not send it again. ticket.scheduled_replies says how it stands. '+alone,
  yes_sent:asked=>becameOf(asked)+(leaves(asked)==='left'?' Nothing more is needed for it. ':leaves(asked)==='waits'?' Do not send it again. ':' Read the ticket as it is now, and write to the customer again only if they still need it. ')+alone,
  yes_not_sent:asked=>{
@@ -96,7 +97,7 @@ const next:Readonly<Record<Exclude<Answer,'waiting'>,(asked:Asked)=>string>>&{wa
  },
  yes_unknown:()=>`He said yes, and HappyToHelp was interrupted while it sent this reply. It cannot tell whether the reply went out. Do not send it again. Read the ticket as it is now: if the reply is there, nothing more is needed. If it is not, ask him before you write to the customer about this. ${alone}`,
  no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. An answer that refuses money decides about money, so say that in money and he is asked about that one too. Set ask_owner again only for something different.',
- no_answer:asked=>(asked.saved.returned?'He said yes once, but HappyToHelp was interrupted before it sent anything. He did not answer again':'He did not answer')+', and the request has run out or its words can no longer be sent. Nothing was sent. If it still matters, read the ticket as it is now and ask again with a reply that fits it and a new idempotency_key.',
+ no_answer:asked=>(asked.saved.returned?'He said yes once, but nothing was sent. He did not answer again':'He did not answer')+', and the request has run out or its words can no longer be sent. Nothing was sent. If it still matters, read the ticket as it is now and ask again with a reply that fits it and a new idempotency_key.',
  withdrawn:()=>withdrawnNext,
 }
 const leaveAlone='This customer asked not to be written to and has written nothing since. Do not write to them, whatever he answered, and do not ask him about it again. Answer when they write again.'
@@ -198,8 +199,12 @@ export async function yesToShown(env:Env,options:AgentDoorOptions,request:Reques
  const headers=new Headers(request.headers)
  for(const name of ['content-length','content-type'])headers.delete(name)
  // The shared door decides who may read the request. Whoever may not gets its own answer to the yes.
- const current=await createAgentDoor(options).handle(new Request(url.origin+url.pathname.replace(/\/approve$/,''),{headers}))
+ const read=()=>createAgentDoor(options).handle(new Request(url.origin+url.pathname.replace(/\/approve$/,''),{headers}))
+ let current=await read()
  if(!current?.ok)return
+ // His yes did nothing, and the request says so from here on, also to his Business.
+ const rt={options:options as Runtime['options'],tools:[],now:options.now??Date.now} satisfies Runtime
+ if(request.headers.get('origin')===options.origin&&!await unproven(rt,request)&&await keepUnused(rt,asked.row,'approval_effect_changed')&&!(current=await read())?.ok)return
  const {approval}=await (await withTicketSince(env,request,id,current)).json() as {approval:object}
  return Response.json({code:'approval_effect_changed',reason:'Something new is on the ticket. Your answer was not used. Read ticket_since, then answer with its seen value.',approval},{status:409,headers:{'cache-control':'no-store'}})
 }

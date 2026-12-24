@@ -19,6 +19,25 @@ export const INTERRUPTED = 'approval_interrupted'
 export const UNKNOWN = 'execution_failed'
 /** Why the last yes carried nothing out. An Approve names `again_from`, so none given before the person could read this counts. */
 export interface Returned { code: typeof INTERRUPTED; message: string; again_from: string; at: string }
+const unusedBecause: Record<string, string> = {
+  approval_effect_changed: 'Something it depends on had changed meanwhile.',
+  policy_unavailable: 'The company policy could not be confirmed at that moment.',
+  decision_busy: 'Other decisions were being made at that moment.',
+}
+/** Writes on a waiting request that a yes to it did nothing. Bind `value`. An erased record keeps nothing new. */
+export function returnedUnused(rt: Runtime, code?: string) {
+  const at = new Date(rt.now()).toISOString()
+  const returned: Returned = { code: INTERRUPTED, message: unusedBecause[code ?? ''] ?? 'It could not be carried out at that moment.', again_from: at, at }
+  return { sql: "saved=CASE WHEN json_extract(saved,'$.tombstone') IS NULL THEN json_set(saved,'$.returned',json(?)) ELSE saved END", value: JSON.stringify(returned) }
+}
+/** A yes that was refused before it was marked leaves the request waiting as it was. Without this nobody could tell it from one that was
+ * never answered, and his Business would select that yes for him again. Each one counts as new, also after an earlier return. */
+export async function keepUnused(rt: Runtime, row: Pick<ApprovalRecord, 'id' | 'version'>, code?: string): Promise<boolean> {
+  const waits = returnedUnused(rt, code), kept = await rt.options.db.prepare(`UPDATE agent_door_approvals SET ${waits.sql},version=version+1
+    WHERE id=? AND version=? AND state='pending' AND json_extract(saved,'$.tombstone') IS NULL`)
+    .bind(waits.value, row.id, row.version).run()
+  return kept.meta.changes === 1
+}
 
 type Run = { id: string; row: AuditRow; evidence: Evidence | undefined }
 type Found = { result: unknown; resources?: CallResult['resources']; effects: Effect[] } | { refusal: ToolRefusal }

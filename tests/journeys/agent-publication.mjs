@@ -121,7 +121,9 @@ test('an exact first publication stands once, with native and public readback, e
  assert.ok(page.data.includes(opened.standing.words))
  assert.ok(page.data.includes(first.body.content))
  assert.deepEqual(await active(),[])
- const answer=await opened.answer()
+ // That yes did nothing, so only one to the request as he reads it now counts.
+ assert.equal((await opened.answer()).data.code,'approval_interrupted')
+ const {yes,returned:{again_from}}=await opened.view(),answer=await person(opened.path+'/approve',{revision,summary_sha256,yes,again_from})
  assert.equal(answer.data.approval?.state,'executed',JSON.stringify(answer.data))
  const [grant]=await active()
  assert.equal(grant.granted_by_approval,opened.id)

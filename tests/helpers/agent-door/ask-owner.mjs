@@ -26,8 +26,8 @@ export async function shop(t){
  const person=(path,body)=>app.call(path,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
  const view=async id=>(await person('/agents/api/approvals/'+id)).data.approval
  const answer=async(id,more={},verb='approve')=>{
-  const {revision,summary_sha256,yes}=await view(id)
-  return person(`/agents/api/approvals/${id}/${verb}`,{revision,summary_sha256,yes,...more})
+  const {revision,summary_sha256,yes,returned}=await view(id)
+  return person(`/agents/api/approvals/${id}/${verb}`,{revision,summary_sha256,yes,again_from:returned?.again_from,...more})
  }
  const decide=async(id,verb)=>(await answer(id,{},verb)).data.approval.state
  const settle=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}}
@@ -592,8 +592,8 @@ export async function keptAnswerJourney(t){
   assert.ok(approval)
   return {id,marked,approval,request}
  }
- const yes=(id,{revision,summary_sha256,yes,ticket_since},headers={})=>app.call(`/agents/api/approvals/${id}/approve${ticket_since?'?seen='+encodeURIComponent(ticket_since.seen):''}`,
-  {body:{revision,summary_sha256,yes},headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token,...headers}})
+ const yes=(id,{revision,summary_sha256,yes,ticket_since,returned},headers={})=>app.call(`/agents/api/approvals/${id}/approve${ticket_since?'?seen='+encodeURIComponent(ticket_since.seen):''}`,
+  {body:{revision,summary_sha256,yes,again_from:returned?.again_from},headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token,...headers}})
  const asked=async id=>(await call(read,{id})).content.ticket.asked_owner
  const requests=async id=>(await app.first("SELECT count(*) n FROM agent_door_approvals WHERE json_extract(saved,'$.args.id')=?",id)).n
  const fresh=value=>({...value,idempotency_key:randomUUID()})
@@ -640,6 +640,7 @@ export async function keptAnswerJourney(t){
  assert.equal(await mailed(ann.marked.content),0)
  await shows(ann.request,'pending')
  const now=await view(ann.approval)
+ assert.ok(now.returned,'the request says that his yes did nothing')
  await Promise.all([yes(ann.approval,now),yes(ann.approval,now)])
  assert.equal((await view(ann.approval)).state,'executed')
  await shows(ann.request,'executed')

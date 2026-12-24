@@ -1,5 +1,5 @@
 import type {AgentDoorOptions,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
-import {approvalView,canReadApproval,admitEffect,unreadReturn,unusedYes,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {approvalView,canReadApproval,admitEffect,keepingUnused,unreadReturn,unusedYes,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {admitYes,EFFECT_CHANGED,policyGuard} from '../../vendor/agent-base/modules/agent-door/approval-execution'
 import {grantDecisionFence} from '../../vendor/agent-base/modules/agent-door/effect-admission'
 import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
@@ -51,7 +51,7 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
     bound&&(bound.ownerResponse||bound.owner!==member.id||bound.nativeOwner!==person.id||bound.surface!==ARTICLE))
   return error('approval_evidence_changed',409)
  // Nothing is marked while the Business policy has run out: the request waits for the same yes again.
- return admitYes(rt,async(lease,state)=>{
+ return keepingUnused(rt,person,row,()=>admitYes(rt,async(lease,state)=>{
   let guard=policyGuard(rt,state)
   if(bound){
    try{guard=await grantDecisionFence(rt,await policyState(rt),saved.principal,bound,person.id,Date.parse(saved.expires_at))}
@@ -64,5 +64,5 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
   const final=await decideOwner(rt,{row,saved,person,marks,guard,yes:{lease,marked,standing}})
   if(!final||final.code===EFFECT_CHANGED)return unusedYes(rt,id,person,state,body.yes)
   return json({approval:approvalView(rt,(await read())!)})
- })
+ }))
 }

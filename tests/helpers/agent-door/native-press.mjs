@@ -131,6 +131,13 @@ export async function nativePressJourney(t){
   offers.push((await today(cut.request,preview)).data)
  }
  const [before,once,twice]=offers.map(item=>item.press)
+ // A version before 0.4.128 could give a request back and write no reason. That yes is not selected again either.
+ const bare=await article('bare')
+ await app.db.prepare('UPDATE agent_door_approvals SET version=2 WHERE id=?').bind(bare.request.id).run()
+ const old=(await today(bare.request,preview)).data
+ assert.deepEqual([old.press.returned,old.press.version===bare.data.press.version],[true,false])
+ assert.equal((await press(await sign(bare.request,bare.data))).data.status,'changed')
+ assert.equal((await press(await sign(bare.request,old,{answer:'no'}))).data.status,'rejected')
  assert.deepEqual([before.returned,once.returned,twice.returned,'returned' in dry.data.press],[undefined,true,true,false])
  assert.equal(new Set([before.version,once.version,twice.version]).size,3)
  assert.deepEqual({...twice,version:once.version},once)
@@ -143,6 +150,28 @@ export async function nativePressJourney(t){
  const fresh=await sign(cut.request,both)
  assert.deepEqual([(await press(fresh)).data.status,(await press(fresh)).data.status,await online('cut')],['executed','already_executed',true])
  await s.person('/agents/api/standing/'+(await s.person('/agents/api/standing')).data.standing.find(row=>!row.revoked_at).id+'/take-back',{})
+ // A yes that was refused before it was marked did nothing either, here or on his own page, and is no answer to select again.
+ for(const slug of ['lease','page']){
+  const item=await article(slug),path='/agents/api/approvals/'+item.request.id,{envelope}=await app.first('SELECT envelope FROM agent_door_state WHERE id=1')
+  const {revision,summary_sha256,yes}=await view(item.request.id),signed=await sign(item.request,item.data)
+  const lapse=()=>app.db.prepare("UPDATE agent_door_state SET envelope=json_set(envelope,'$.exp',unixepoch()+5) WHERE id=1").run(),renew=()=>app.db.prepare('UPDATE agent_door_state SET envelope=? WHERE id=1').bind(envelope).run()
+  await lapse()
+  if(slug==='lease')assert.equal((await press(signed)).data.status,'blocked')
+  else assert.equal((await s.person(path+'/approve',{revision,summary_sha256,yes})).data.code,'policy_unavailable')
+  await renew()
+  const {data}=await today(item.request,preview)
+  assert.deepEqual([data.state,data.press.returned,data.press.version===item.data.press.version],['pending',true,false])
+  assert.equal((await press(await sign(item.request,item.data))).data.status,'changed')
+  assert.equal((await s.person(path+'/approve',{revision,summary_sha256,yes})).data.code,'approval_interrupted')
+  assert.deepEqual((await today(item.request,preview)).data.press,data.press,'an old answer does not touch the offer he reads now')
+  assert.equal(await online(slug),false)
+  const chosen=await sign(item.request,data)
+  await lapse();assert.equal((await press(chosen)).data.status,'blocked');await renew()
+  const next=(await today(item.request,preview)).data
+  assert.deepEqual([next.press.returned,next.press.version===data.press.version],[true,false])
+  assert.equal((await press(await sign(item.request,data))).data.status,'changed')
+  assert.equal((await press(await sign(item.request,next,{answer:'no'}))).data.status,'rejected')
+ }
  const last=await article('hold'),held=await sign(last.request,last.data)
  await f.revokeConsent(s.context.consent)
  assert.equal((await press(held)).data.status,'blocked')

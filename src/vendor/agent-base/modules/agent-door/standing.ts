@@ -1,3 +1,4 @@
+import { returnedUnused } from './interrupted.ts'
 import type { Decision, PolicyCall } from './policy/decide.ts'
 import { scopeFields, type ApproverRef, type PolicyDocument, type Rule } from './policy/document.ts'
 import type { ClassId } from './policy/catalogue.ts'
@@ -237,12 +238,13 @@ export function grantStatements(rt: Runtime, approval: { id: string; version: nu
   ]
 }
 
-/** Takes a marked yes back before anything was done with it: the request waits as it did, and a row that yes wrote goes with
+/** Takes a marked yes back before anything was done with it: the request waits again and says so, and a row that yes wrote goes with
  * it. The caller still holds the decision lease, so no other call can have started under that row. */
 export function unmarkStatements(rt: Runtime, approval: { id: string; version: number; approvals: string }) {
+  const waits = returnedUnused(rt, 'approval_effect_changed')
   return [
-    rt.options.db.prepare("UPDATE agent_door_approvals SET state='pending',approvals=?,version=version+1 WHERE id=? AND version=? AND state='executing' AND result IS NULL")
-      .bind(approval.approvals, approval.id, approval.version),
+    rt.options.db.prepare(`UPDATE agent_door_approvals SET state='pending',approvals=?,${waits.sql},version=version+1 WHERE id=? AND version=? AND state='executing' AND result IS NULL`)
+      .bind(approval.approvals, waits.value, approval.id, approval.version),
     rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE changes()=1 AND granted_by_approval=?').bind(approval.id),
   ]
 }

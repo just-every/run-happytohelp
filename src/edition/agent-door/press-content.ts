@@ -25,15 +25,17 @@ const mediaSql=`SELECT json_group_array(json_array(id,filename,content_type,size
 
 /** Start from the same words the tool plans and compares, before the old card's length limits.
  * Keep every warning outside the editable article or customer message.
- * `given`: his yes to the kind came with another request, so this one is for its own words, a named kind too. */
-export async function pressContent(env:Env,origin:string,project:string,saved:SavedApproval,tool:ToolDefinition,standing:boolean,now:number,given=false):Promise<Display|null>{
+ * `given`: his yes to the kind came with another request, so this one is for its own words, a named kind too.
+ * `again`: this waiting request was marked before. A version before 0.4.128 could give it back without saying so. */
+export async function pressContent(env:Env,origin:string,project:string,saved:SavedApproval,tool:ToolDefinition,standing:boolean,now:number,given=false,again=false):Promise<Display|null>{
  const {args}=saved,words=wordsOf(saved),lines=words.lines??[]
  const surface=saved.standing?.surface
  let allows=standing&&surface?tool.standing?.words[surface]:undefined
  if(standing&&!allows)return null
  const until=standing?endChoices(tool,now)?.[0]:undefined
  // An earlier yes that did nothing: he reads why the same words wait for him again.
- const returned=saved.returned?[`You already said yes to this, and nothing was done. ${saved.returned.message} It waits for you again, with the same words.`]:[]
+ const back=again||!!saved.returned
+ const returned=back?[`You already said yes to this, and nothing was done. ${saved.returned?saved.returned.message+' ':''}It waits for you again, with the same words.`]:[]
  const scope=until?[`This permission lasts through ${until} (UTC).`]:[]
  // The native page also offers a different choice, to send just this one. Never infer a
  // broader permission from the words. A local policy exception stays on the native page.
@@ -45,7 +47,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  }
  const display=(action:string,preview:PressContent['preview'],notes:string[]):Display=>{
   const notices=[...returned,...notes,...scope].filter(item=>item.trim())
-  return {content:{action,preview,...allows?{allows}:{},...notices.length?{notices}:{},...saved.returned?{returned:true as const}:{}},until}
+  return {content:{action,preview,...allows?{allows}:{},...notices.length?{notices}:{},...back?{returned:true as const}:{}},until}
  }
  if(saved.tool==='happytohelp.articles.publish'){
   const article=await env.DB.prepare(`SELECT title,summary,content,slug,publication_version FROM knowledge_articles

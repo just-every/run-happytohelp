@@ -299,6 +299,10 @@ even where the article is published: the next article asks him again. An old pag
 gets `approval_interrupted` and shows the request as it is now. Over the API, send
 `again_from` from `approval.returned` with the new yes.
 
+A yes that HappyToHelp refuses while the request waits on is kept in the same way: the policy had run
+out or changed, something new was on the ticket, or too many decisions were being made. Nothing was
+done, `approval.returned` says why, and only a new yes to the request as it now stands counts.
+
 ### A yes to one kind of answer
 
 A yes to every ordinary reply is a big step for an owner who reads each one. You can ask for a
@@ -641,7 +645,7 @@ the company has promised is held only when you mark it, so if you are not sure, 
   taken back, gives another version, and he is asked again. A request for one kind of
   answer has no `batch`, because each answer adds to the record it shows.
 - After a yes that carried nothing out, the private offer has `press.returned: true`, whether that
-  yes came from Today or from the approval page here. Every other offer leaves the field out, and
+  yes came from Today or from the approval page here, and whether it was interrupted or could not be used. Every other offer leaves the field out, and
   so do `batch`, the ordinary read and your own reads. A Business that knows the field then selects
   no answer for the owner, also after a reload, and waits for a new choice. Each return gives the
   offer another `version`, and `batch` too, even where both read the same. An answer to an earlier
@@ -699,7 +703,7 @@ the company has promised is held only when you mark it, so if you are not sure, 
   - If the policy changed and the yes would now do something else, in either
     direction, the answer is 409 `approval_effect_changed` with the present
     `approval`. Nothing is used up, sent or allowed. The page shows itself again with
-    the new effect, and the owner answers that. This also holds for a policy that
+    the new effect, and the owner answers that. Send `again_from` of `approval.returned` with that yes. This also holds for a policy that
     arrives after the yes is recorded and before the act begins.
   - A yes that names no effect, as from a page opened before this version, gets 409
     `approval_summary_mismatch` and is not used either. Reload the page, or read the
@@ -716,9 +720,10 @@ the company has promised is held only when you mark it, so if you are not sure, 
   nor keeps old words open longer.
 - A yes is used only when it can be carried out now. When the current policy from
   the Business has run out, or too many decisions are being made at once, the page
-  says so, nothing is sent or allowed, and the request keeps waiting for the same yes
-  a minute later. The door answers 409 `policy_unavailable` or `decision_busy`. This
-  holds for every request a person approves here.
+  says so, nothing is sent or allowed, and the request keeps waiting. A new yes a minute
+  later counts, the earlier one never does. The door answers 409 `policy_unavailable` or
+  `decision_busy`, and `approval.returned` holds the `again_from` that the new yes names.
+  This holds for every request a person approves here.
 - When the company’s own policy asks for approval, that policy’s wait applies
   instead. Under policy catalogue 2 the yes must also come before the agent’s
   grant ends, within a day.

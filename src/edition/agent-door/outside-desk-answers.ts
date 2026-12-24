@@ -28,10 +28,10 @@ function view(row:Asked,{args,expires_at,returned}:SavedApproval,now:number){
  if(row.state==='refused')return say('yes_not_sent',`He said yes, but the answer was not sent: ${reasons[result?.code??'']??'it was stopped'}. ${again}`)
  if(row.state==='rejected')return say('no','He said no. Do not send these words. Leave a private note with what you suggest instead, or ask him.')
  if(result?.code===WITHDRAWN)return say('withdrawn','You took it back. Nothing was sent.')
- if(row.state==='expired'||now>=Date.parse(expires_at))return say('no_answer',`${returned?'He said yes once, but HappyToHelp was interrupted before it sent anything, and he did not answer again in time.':'He did not answer in time.'} Nothing was sent. ${again}`)
+ if(row.state==='expired'||now>=Date.parse(expires_at))return say('no_answer',`${returned?'He said yes once, but nothing was sent, and he did not answer again in time.':'He did not answer in time.'} Nothing was sent. ${again}`)
  // A yes now would send nothing, so the owner is not kept busy with it. Only a look since then can know: the agent read the ticket itself.
  if(row.seen_at>=Date.parse(row.asked_at??'')&&(row.ticket_state!=='waiting'||row.last_public_id!==args.last_message_id))return say('overtaken',`The customer wrote again or somebody answered in the other desk, so his yes would send nothing. Take it back with ${WITHDRAW} and its approval_id. ${again}`)
- return say('waiting',(returned?'He said yes, and HappyToHelp was interrupted before it sent anything, so he is asked once more by itself.':'He has not answered yet.')+' Do not send it again. When he says yes it goes out by itself.')
+ return say('waiting',(returned?'He said yes, but nothing was sent, so he is asked once more by itself.':'He has not answered yet.')+' Do not send it again. When he says yes it goes out by itself.')
 }
 const unsure='He said yes, and HappyToHelp does not know yet whether the answer went out. Do not send it again. Read the ticket as it is now: if the answer is there, nothing more is needed. If it is still not there after some minutes, ask him before you write to the customer about this.'
 const reasonOf:Record<string,string>={changed:'revision_conflict',refused:'desk_refused',failed:'desk_unreachable'}

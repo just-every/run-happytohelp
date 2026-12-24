@@ -2069,7 +2069,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "6f07095714cb2984f61477216740635776fac21091f30bec478c1e111ba55c4c",
+      "sha256": "38deb48153e3bbd2434169dc1ac3b1a61c6bd55e5b3174fde83682c86b972eba",
       "executable": false
     },
     "management/integration/environment.ts": {
@@ -2101,7 +2101,7 @@
       "executable": false
     },
     "management/integration/recipe.json": {
-      "sha256": "09ed9d0c131f19ca561d4e351b9def5a315652da14e5c456da944f4ca0b075e5",
+      "sha256": "343cd7396ec51c666ad56095f67915c47818a4212aebacf2759740ba354c0b72",
       "executable": false
     },
     "management/integration/revision.ts": {
@@ -13413,7 +13413,7 @@
       "executable": false
     },
     "src/site/release-launch.ts": {
-      "sha256": "b89300494b11f7fe7506f2ce444d6121726511f9a598991f2828e7b4d7e971e7",
+      "sha256": "c24b78aefd7dd102d60d3e1fa70edb9f555fe9f2ef662ae4b73aecd824ca58d2",
       "executable": false
     },
     "src/site/run.json": {

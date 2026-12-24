@@ -142,6 +142,22 @@ page **Your help desk** under **Rules for the answers**.
 
 The words for the customer stand below a line of dashes. Everything below it comes from your agent.
 
+**When a teammate leaves the decision to you.** If a private note on the ticket says something like
+“your call”, your agent is told not to decide by a general rule. Its note then holds the question and
+both answers, each ready to send:
+
+> May this customer still send the lamp back after 40 days?
+>
+> --- If you say yes
+>
+> Hello Ada, …
+>
+> --- If you say no
+>
+> Hello Ada, …
+
+Copy the one you want, without its line of dashes.
+
 Your agent can name only what HappyToHelp really showed it for this ticket. The same note is
 never written twice. When your agent has something better, it adds a new note, and the older one
 stays on the ticket.
@@ -257,7 +273,8 @@ its own record, and that is yours to erase there.
 | … replaced | Your agent left a newer note, or sent an answer in other words |
 | … still waiting | Nobody has acted on it |
 
-A note counts as sent as written also when your agent sent the same words itself afterwards.
+A note counts as sent as written also when your agent sent the same words itself afterwards. A note
+with two answers to choose from counts by the one that was sent.
 
 **Time to the first answer** comes from your desk's own times. Half of the tickets got their first
 answer within it. It counts nights and weekends, and looks at up to 100 of the newest tickets: once

@@ -146,6 +146,15 @@ export async function keptDeskJourney(options={}){
   const {answers:[whole]}=await tool('earlier',{id:first.id,words:['Zephyrine']});assert.deepEqual([whole.number,whole.question,whole.answer,whole.older_answers],[String(past),'Why does it flicker?','You are welcome.',false])
   assert.deepEqual(whole.all_answers.map(({asked,answer,author,cut})=>[asked,answer,author,cut]),[['Why does it flicker?','Turn the dimmer up to full once.',colleague.name,false],['Thank you!','You are welcome.',played.staff[0].name,false]])
 
+  // A teammate leaves the decision to the owner. One note holds the question and both answers, and counts by the one that was sent.
+  const choice={question:'May this customer still send the lamp back after 40 days?',yes:'Hello, please send the lamp back. We refund you in full.',no:'Hello, we take lamps back within 30 days, so this one stays with you.'}
+  const both40=`${choice.question}\n\n--- If you say yes\n${choice.yes}\n\n--- If you say no\n${choice.no}`,counted=(await tool('report')).drafts,asks=['Back after 40 days','Back after six weeks'].map(subject=>played.customerOpens(subject,'May I still send it back?'))
+  for(const number of asks)played.staffAnswers(number,'We say no after 30 days, but they are a good customer. Your call.',{public:false,author:colleague.id})
+  await f.look()
+  for(const number of asks){const seen=await reads(String(number));assert.deepEqual([seen.messages.at(-1).public,seen.messages.at(-1).from],[false,'company']);assert.equal((await write('draft',String(number),both40)).draft.state,'written');assert.ok(notes(played,number)[0].text.endsWith(`\n---\n${both40}`),notes(played,number)[0].text)}
+  played.staffAnswers(asks[0],choice.yes);played.staffAnswers(asks[1],choice.no.replace('this one stays with you','we cannot take this one'));await f.look()
+  const {drafts:chosen}=await tool('report');assert.deepEqual([chosen.sent_as_written-counted.sent_as_written,chosen.sent_changed-counted.sent_changed,chosen.thrown_away-counted.thrown_away],[1,1,0],JSON.stringify(chosen))
+
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.
   assert.deepEqual(f.left().filter(({url})=>new URL(url).host!==new URL(played.origin).host),[]);assert.deepEqual(await f.app.first('SELECT (SELECT count(*) FROM conversations) tickets,(SELECT count(*) FROM contacts) contacts'),{tickets:0,contacts:0})
   // The owner connects anew. A Business that is away holds nothing up, and hears of it with a later look, once and under one key.

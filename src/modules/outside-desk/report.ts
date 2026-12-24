@@ -20,7 +20,7 @@ export async function deskReport(env:Env,row:DeskRow){
  }
 }
 export const reportWords={
- drafts:'Counted from what was said in public on the ticket after the draft. sent_as_written: the same words. sent_changed: at least half of the words. thrown_away: another answer, or finished without one. overtaken: the customer wrote again first. replaced: the agent wrote a newer draft, or sent an answer in other words. waiting: nobody has acted on it.',
+ drafts:'Counted from what was said in public on the ticket after the draft. sent_as_written: the same words. sent_changed: at least half of the words. thrown_away: another answer, or finished without one. overtaken: the customer wrote again first. replaced: the agent wrote a newer draft, or sent an answer in other words. waiting: nobody has acted on it. A draft with two answers to choose from counts by the one that was sent.',
  first_answer:'The desk’s own times: minutes from opening to the first public answer, by the clock, in the middle of up to 100 of the newest answered tickets opened before the connection and since. The same number for both does not say why it changed.',
  kept:`The text of a ticket, its drafts and answers are deleted here ${KEEP_DAYS} days after nobody waits on the company there. The counts stay until the desk is disconnected.`,
 }

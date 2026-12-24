@@ -1499,6 +1499,23 @@ application without a Business gets none of them.
    rule by its first words. The owner reads the whole rule in HappyToHelp.
    Both take `kind`, and `answer` also takes `ask_for_kind`. See
    [A yes to one kind of answer](#a-yes-to-one-kind-of-answer). `list` gives the kinds under `kinds`.
+
+   **When a teammate asks the owner to decide.** A private note on the ticket can say “your call”
+   while a general rule says no. The note goes first: do not write the refusal alone, and do not send
+   anything with `answer` yet. Leave one `draft` with the question and both answers, each ready to
+   send, below a line that begins with three dashes and says when it fits:
+
+   ```text
+   May this customer still send the lamp back after 40 days?
+
+   --- If you say yes
+   Hello Ada, please send it back. We refund you.
+
+   --- If you say no
+   Hello Ada, we take lamps back within 30 days, so we cannot refund this one.
+   ```
+
+   The owner sends one of them. If he sent it word for word, the draft counts as sent as written.
 5. `happytohelp.outside_desk.learn` keeps one general rule for a ticket under `corrections`.
    `happytohelp.outside_desk.report` gives the counts.
 

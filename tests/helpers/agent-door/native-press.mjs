@@ -108,6 +108,17 @@ export async function nativePressJourney(t){
  assert.deepEqual([await online('wrap'),await online('weigh'),await online('seal')],[true,false,false])
  assert.equal((await s.person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at).length,0)
  assert.equal((await press(send)).data.standing,false)
+ // An older Business reads the lasting offer for each of them. A yes he takes back while the second is published stops it all the same.
+ const [open,late]=[await article('open'),await article('late')]
+ assert.equal((await press(await sign(open.request,open.data))).data.status,'executed')
+ const [again]=(await s.person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
+ const plain=(await today(late.request,{press:true,headers:{'Rer-Native-Approval-Press':'v1'}})).data
+ assert.equal(plain.standing,true)
+ const stopped=await press(await sign(late.request,plain),{headers:{'x-test-statement':'INSERT INTO knowledge_articles',
+  'x-test-before-statement':`UPDATE agent_door_standing_approvals SET revoked_at='2026-12-25T00:00:00Z',revoked_by='owner' WHERE id='${again.id}'`}})
+ assert.equal(stopped.data.status,'failed')
+ assert.deepEqual([await online('open'),await online('late')],[true,false])
+ assert.ok(!(await s.person('/agents/api/standing')).data.standing.some(row=>!row.revoked_at))
  const last=await article('hold'),held=await sign(last.request,last.data)
  await f.revokeConsent(s.context.consent)
  assert.equal((await press(held)).data.status,'blocked')

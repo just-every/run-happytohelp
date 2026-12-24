@@ -8,6 +8,66 @@ upgrade, read the notes for every version between yours and the new one. For
 updating and backing up an installation, see
 [Updates and recovery](docs/INDEPENDENT-RELEASE.md).
 
+## 0.4.127 — 2026-12-24
+
+Your Business can answer several requests in one go. You can take a lasting yes back until the moment something goes out. And a yes that was interrupted says what became of it, instead of running for good.
+
+**What you can do now**
+
+- **Answer a group once.** When several articles or replies wait and you answer them together on Today in your Business, each of your answers counts. In 0.4.126 the first yes was carried out and the others waited for a second press.
+- **Come back to an interrupted yes.** If HappyToHelp was stopped between your yes and its result, the request used to say "running" for good. Now, a minute later, it looks at its own records as soon as you or your agent ask. Either it is done, with its receipt, or the same question waits again and says why, or it says **Not confirmed**. Looking sends and publishes nothing, and nothing is repeated by itself. [When a yes is interrupted](docs/AGENT-DOOR.md#when-a-yes-is-interrupted).
+- **Take a lasting yes back in time.** One that you take back while another answer of its kind is being carried out stops that answer, up to the moment it is written.
+
+**What an agent can now do**
+
+- Read `yes_unknown` where the owner said yes and HappyToHelp cannot tell whether the reply went out. Read the ticket first, and do not send it again.
+- Read a request that waits again after an interruption: `approval.returned` says why, and a new yes over the API carries its `again_from`.
+
+**Mended**
+
+- **A kept Zendesk or Freshdesk and its history agree.** The connection, or the end of it, and its entry in the security log are now written together. In 0.4.126 an interruption between the two left no entry.
+- **Another desk in its place is left alone.** When you disconnect one desk and connect another while HappyToHelp still asks the first, that late answer no longer changes, disconnects or names the new one, and its waiting times and count of open tickets are not mixed up.
+- Disconnecting takes back the key the desk held at the end, also when it was renewed a moment before.
+- **A reply whose address changes at that very moment is not put on the ticket.** In 0.4.126 it was stored there as sent by your yes, while its mail was refused. Now the request waits for you again.
+- The guides name the limits Cloudflare gives today.
+
+**Before you rely on it**
+
+- **A changed request waits.** If the draft, the ticket, the recipient or the policy changed since you read it, or you took the lasting yes back, that one answer is not used and you are asked again.
+- **A request for one kind of answer** gets a fresh choice each time, because each answer adds to the record it shows. So does a request that your Business keeps in its older form.
+- When the first answer of a group cannot be confirmed, your Business passes on nothing that depended on it, and does not try again by itself.
+- An interrupted yes is looked at when somebody asks. There is no check on a timer.
+- An interrupted publication never brings a lasting yes, even where the article is out. The next article asks you again.
+- **Not confirmed** means: look at the ticket or the article before anybody does it again.
+- A yes that broke off under 0.4.126 after it had begun stays not confirmed where nothing is stored.
+- Keeping your help desk was never tried on a real Zendesk or Freshdesk, only on played ones.
+- HappyToHelp is made for Cloudflare's **Workers Paid** plan and needs R2 for its files. It is untried on the free one.
+
+**What the update changes for what is already there**
+
+Nothing is sent to a customer by the update. Tickets, settings, lasting yeses, waiting requests and scheduled replies stay as they are, and a request you have already read on Today can still be answered. There is no migration and no new setting.
+
+**You can undo** to 0.4.126 on the same stores. It was tried on synthetic data, back and forward again.
+
+### Upgrading from 0.4.126
+
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Then start 0.4.127 on the same stores. There is no migration, no new setting and no new secret, and automatic messages stay as they are.
+
+Refresh tool discovery with `tools/list`: there is no new tool, but `owner_answers` can say `yes_unknown`. An agent needs no new permission. A Business needs no change: one that sends `Rer-Native-Approval-Batch: v1` with its private read can pass on several answers from one form.
+
+A request that says "running" since an interruption is settled when somebody opens it or the agent repeats its call. Do not repeat the action yourself first.
+
+### Returning to 0.4.126
+
+Pause and drain again, and back up D1. No statement is needed: restore the recorded 0.4.126 Worker and bindings over the same stores and refresh tool discovery. No migration was added, so there is none to keep or repeat.
+
+- A question that waits again after an interruption can be answered on 0.4.126. One that ended as done or not confirmed stays so.
+- A yes that is interrupted there says "running" until 0.4.127 returns.
+- Several answers from one form need a fresh press again after the first.
+- The entries that 0.4.127 wrote in the security log stay.
+
+Never replay jobs, approvals or provider requests.
+
 ## 0.4.126 — 2026-12-24
 
 A new desk of a Business is quiet from its first minute. Your agent starts by itself when a customer writes in the Zendesk or Freshdesk you keep. You can say yes to one kind of answer instead of to all of them. And the homepage says only what HappyToHelp does.

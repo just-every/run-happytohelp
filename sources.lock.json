@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0189a223d63c041862d6cf50d10d22f2e1580f65de2c98ee3e2b80a681232d54",
+      "sha256": "d95e622a62a3261c1434e9a2509a5b6b34d661e793e043a411da919c296fa29f",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "aa889cee5ba502a3cce702acd2c9e6e0fc5e7dd48c5f00fe558dfcc99db79945",
+      "sha256": "ccb249e2d9f22df0c520c37805ec1026663ded38dea6156e5b651acaf079a5e9",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1753,7 +1753,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "b2850026b2497df0c4621da7d9f845cc31043e81dad7dc478534d101badfebdf",
+      "sha256": "5cfa00843e46305bb858c4a29ed47c7d0be28e640706741baddbc09b874f5773",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3209,11 +3209,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "c51a9a076d3fb97a663065711bf21b6d226e8e9866b2441980d6124db1f63bfa",
+      "sha256": "e84e2971efd3af0292a4660244975d4fff6743db54cfc080311c36e6280ba3bd",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "c56d14f843f9cf2253e666a3da5d9cfa20b1c690b07ede1cf5ab32ba368cd5b2",
+      "sha256": "8f23dcfc296f3da0dad13b08214f4b7c3719dfb44aba5bdf405454cd6d8fb93d",
       "executable": false
     },
     "rer-project.json": {

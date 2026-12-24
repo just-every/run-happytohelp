@@ -105,7 +105,7 @@ Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR
 
 ## When to start
 
-A program that starts you reads `happytohelp.outside.list` every few minutes. A program that reads only the lists of conversations and held mail never hears of a message in a desk the company keeps. This list names each customer who wrote and waits, on tickets kept here and in the [Zendesk or Freshdesk the company keeps](keep-your-desk.md), with the read that shows the ticket. A ticket kept here is listed at once. A kept desk is looked at every five minutes, or a minute or two after a message with its webhook. See [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes).
+A program that starts you reads `happytohelp.outside.list` every few minutes. It names each customer who wrote and waits, on tickets kept here and in the [Zendesk or Freshdesk the company keeps](keep-your-desk.md), with the read that shows the ticket. A ticket kept here is listed at once. A kept desk is looked at every five minutes, or a minute or two after a message with its webhook. See [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes).
 
 ## When the owner is mailed
 

@@ -386,7 +386,8 @@ changed. It stores a few lines, not your history.
 
 The free plan allows [50 requests to other services, 1,000 calls to the database and 10 milliseconds of
 processor time](https://developers.cloudflare.com/workers/platform/limits/) in one run of the Worker, read on
-24 December 2026. We counted a desk with 30 open tickets, on a local Worker with an invented Zendesk:
+24 December 2026. Statements sent to the database together count as one call. We counted a desk with 30
+open tickets, on a local Worker with an invented Zendesk:
 
 | One run | Requests to the desk | Database calls |
 | --- | --- | --- |
@@ -402,16 +403,23 @@ processor time](https://developers.cloudflare.com/workers/platform/limits/) in o
 | `answer` that a lasting yes covers | 3 | 35 |
 | `answer` that names its kind | the same | one more when it goes out, two more when it waits |
 | Your yes, which sends the answer | 3 | 48 or 49 |
+| Reading the request on Today, in your Business | 2 | 28 |
+| Your yes there, which sends the answer | 5 | 68 |
+| Your no there | 2 | 40 |
 
 **Where the limit lies.**
 
-- **A look** stops asking your desk after about 40 requests and goes on in the next run, a minute
-  later. More open tickets make it take longer, not fail.
-- **Calls to the database** stay far below it, also a yes that you give on Today in your Business.
+- **A look** is the nearest to a limit. It stops asking your desk after about 40 of the 50 requests and
+  goes on in the next run, a minute later. More open tickets make it take longer, not fail.
+- **Calls to the database** are far from their limit. The most we counted was about 130 of 1,000, for a yes on
+  Today to a reply on a ticket that HappyToHelp keeps itself. We did not count every older agent tool.
+- **An answer that is cut off on its way** counts as lost: HappyToHelp asks your desk whether it is there
+  before it tries again.
 - **Processor time** is the open question. In our measurement a minute with nothing to do took about
-  3 milliseconds and one call of your agent 30 to 45, with the local database in the same count. The
-  Worker's own part is smaller, but can be above the 10 that the free plan allows. The older agent
-  tools take as much. If Cloudflare stops calls with error 1102, the free plan is not enough.
+  3 milliseconds and one call of your agent 30 to 45, with the local database in the same count. That
+  work runs in a Durable Object, for which Cloudflare names 30 seconds. The Worker in front of it only
+  hands the request over. We have not measured either on the free plan. If Cloudflare stops calls with
+  error 1102, the free plan is not enough.
 
 ## What another desk needs
 

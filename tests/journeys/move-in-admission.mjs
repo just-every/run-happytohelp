@@ -54,7 +54,7 @@ await test('move in through several packed files, discard an unwanted review wit
  const {thereAndBackJourney,monthHereJourney}=await import('../move-in/there-and-back.mjs')
  const {zendeskFollowJourney}=await import('../move-in/follow-journey.mjs')
  // The company that does not move in at all: its agent works in the desk it keeps.
- const {keptDeskJourney}=await import('../outside-desk/journey.mjs'),{freshdeskJourney}=await import('../outside-desk/second-desk.mjs')
+ const {keptDeskJourney,oneKindThereJourney}=await import('../outside-desk/journey.mjs'),{freshdeskJourney}=await import('../outside-desk/second-desk.mjs')
  await packedMoveAndDiscardJourney()
  await agentFilesJourney()
  await renewedLinksJourney()
@@ -66,6 +66,7 @@ await test('move in through several packed files, discard an unwanted review wit
  await monthHereJourney()
  await zendeskFollowJourney()
  await keptDeskJourney()
+ await oneKindThereJourney()
  await freshdeskJourney()
 })
 

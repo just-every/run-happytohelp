@@ -2,8 +2,66 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {connectZendesk,holding,keptDesk,stored} from './kept-desk.mjs'
 import {playedZendesk} from './played-zendesk.mjs'
+import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&row.text.startsWith('Draft answer from HappyToHelp')),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
+
+/** The owner says yes to one kind of answer in the desk the company keeps: that kind goes out, everything else still asks. */
+export async function oneKindThereJourney(){
+ const played=playedZendesk({customers:40,closed:40,open:24}),f=await keptDesk({played}),{tool,reads}=f,kind='How to reset a password',headers={Origin:f.context.origin,Cookie:'h2h_session='+f.owner.token}
+ const write=async(name,number,content,more={kind})=>{const {id,last_message_id}=await reads(number);return tool(name,{id,last_message_id,content,rests_on:nothing,...(name==='answer'?{money:'none'}:{}),...more})}
+ const view=async id=>(await f.app.ok('/agents/api/approvals/'+id,{headers})).approval,open=async path=>(await f.app.call(path,{headers})).data
+ const decide=async(held,more={},verb='approve')=>{const {revision,summary_sha256,yes}=await view(held.refused.approval.id);const {approval}=await f.app.ok(`/agents/api/approvals/${held.refused.approval.id}/${verb}`,{headers,body:{revision,summary_sha256,yes,...more}});await f.settle();return approval.state}
+ const known=async(name=kind)=>(await tool('list')).kinds.find(row=>row.kind===name),stands=async()=>(await f.app.ok('/agents/api/standing',{headers})).standing.filter(row=>!row.revoked_at)
+ const held=async(number,content,more)=>{const count=said(played,number).length,asked=await write('answer',number,content,more);assert.equal(asked.refused?.code,'approval_required',JSON.stringify(asked));assert.equal(said(played,number).length,count);return asked}
+ const sent=async(number,content,more)=>{const answer=await write('answer',number,content,more);assert.equal(answer.answer?.state,'written',JSON.stringify(answer));assert.equal(said(played,number).at(-1).text,content)}
+ try{
+  await connectZendesk(f,played);await f.settle()
+  const numbers=played.numbers('new','open').map(String),next=()=>numbers.shift(),ask={kind,ask_for_kind:true};assert.deepEqual((await tool('list')).kinds,[])
+  assert.equal((await write('answer',numbers[0],'Hello.',{ask_for_kind:true})).refused.code,'invalid_arguments')
+  // No record yet, and the page says so.
+  const early=await held(next(),'Open the sign-in page.',{kind:'Opening hours',ask_for_kind:true});assert.match(await open('/agents/approvals/'+early.refused.approval.id),/data-kind-record>There is no record yet/);assert.equal(await decide(early,{},'reject'),'rejected');assert.equal((await known('Opening hours')).yes_to_kind,'no')
+
+  // Three drafts of one kind: a person sends one as it stands, changes one, and answers one otherwise.
+  const [same,other,own]=[next(),next(),next()],words='Choose “Forgot password” on the sign-in page.'
+  for(const number of [same,other,own])assert.equal((await write('draft',number,words)).draft?.state,'written')
+  played.staffAnswers(same,words);played.staffAnswers(other,words+' It takes a minute.');played.staffAnswers(own,'I have called you.');await f.look()
+  assert.deepEqual(await known(),{kind,yes_to_kind:'not_asked',sent_as_written:1,changed:1,thrown_away:1,sent_without_asking:0})
+
+  // The agent asks once. The page says what the yes does, and shows what the store holds, with the tickets to look at.
+  const first=next(),asked=await held(first,'Choose “Forgot password”.',ask),id=asked.refused.approval.id,shown=await view(id),page=await open('/agents/approvals/'+id);assert.equal((await known()).yes_to_kind,'waiting')
+  assert.equal(shown.yes,'standing');assert.equal(shown.kind.name,kind)
+  const outcome=async value=>(await f.app.first('SELECT count(*) n FROM outside_writes WHERE outcome=?',value)).n
+  assert.deepEqual([shown.kind.record.sent_as_written,shown.kind.record.changed,shown.kind.record.thrown_away],await Promise.all(['sent_as_written','sent_changed','thrown_away'].map(outcome)))
+  for(const text of [`The kind “${kind}”`,'HappyToHelp does not check that','later ones of the kind it names here','What still asks you','1 sent as written, 1 changed before sending, 1 declined or not used','name="yes" value="standing"','name="yes" value="once"',...[same,other,own].map(number=>`>#${number}</a>`)])assert.ok(page.includes(text),text)
+  // This one answer only: it goes, and nothing stands.
+  assert.equal(await decide(asked,{yes:'once'}),'executed');assert.equal(said(played,first).at(-1).text,'Choose “Forgot password”.');assert.deepEqual(await stands(),[]);assert.equal((await known()).yes_to_kind,'only_that_one');assert.equal((await known()).sent_as_written,2)
+
+  // The kind: this one goes, and so does the next, however the agent writes the name. Everything else asks.
+  assert.equal(await decide(await held(next(),'Choose it on the sign-in page.',ask)),'executed');const [yes]=await stands();assert.deepEqual([(await known()).yes_to_kind,(await known()).until],['stands',yes.until])
+  const alone=next();await sent(alone,'The link is on the sign-in page.',{kind:' how to  reset a password '});assert.equal((await known()).sent_without_asking,1)
+  const [another,plain,money,marked,late]=[next(),next(),next(),next(),next()]
+  await held(another,'We open at nine.',{kind:'Opening days'});await held(plain,'We look into it.',{});await held(money,'We refund you 40 euros today.');await held(marked,'Choose it there.',{kind,ask_owner:'Is that so?'})
+  const {id:ticket,last_message_id}=await reads(late),before=said(played,late).length;played.customerWrites(late,'It works now, but the lamp is broken.')
+  assert.equal((await tool('answer',{id:ticket,last_message_id,content:words,rests_on:nothing,money:'none',kind})).refused.code,'revision_conflict');assert.equal(said(played,late).length,before+1)
+  // He sees it under Agents with what went out, and finds the answer on the page of his desk.
+  assert.match(await open('/agents'),new RegExp(`data-standing-id="${yes.id}">Answers in your other desk: “${kind}”</a>.*data-kind-sent="1"`,'s'));assert.ok((await open('/agents/standing/'+yes.id)).includes(`>#${alone}</a>`))
+  assert.deepEqual((await f.page()).answers_of_kinds.map(({number,kind,without_asking})=>[number,kind,without_asking])[0],[alone,kind,1])
+
+  // After its last day it asks again, and after he took a new one back too, at once.
+  await f.app.db.prepare("UPDATE agent_door_approvals SET approvals=json_set(approvals,'$[0].until','2026-01-31') WHERE id=?").bind(yes.granted_by_approval).run();assert.equal((await known()).yes_to_kind,'ended')
+  assert.equal(await decide(await held(next(),'Choose it below the name.',ask)),'executed');await sent(next(),'It is below the name.');await f.takeBack();assert.equal((await known()).yes_to_kind,'taken_back')
+  assert.equal(await decide(await held(next(),'It is below the button.'),{},'reject'),'rejected')
+
+  // His policy asks him each time. He can still say yes to the kind, and only that kind goes. A Stop and a block hold it.
+  const each=rule=>({...autonomousPolicy(),rules:[...autonomousPolicy().rules,{id:'customer-sends',class:'external',...rule}]}),asks=each({do:'approval',approver:['role:owner'],wait:'P1D'});await f.allow(asks)
+  assert.equal(await decide(await held(next(),'Choose it in the menu.',ask)),'executed');const [now]=await stands();assert.equal(now.in_force,true);await sent(next(),'It is in the menu.');await held(next(),'We open at ten.',{kind:'Opening days'})
+  const last=next(),stopped=await reads(last);await f.allow(asks,{paused:true});const call={id:stopped.id,last_message_id:stopped.last_message_id,content:'It is in the footer.',rests_on:nothing,money:'none',kind};assert.equal((await tool('answer',call)).refused.code,'agents_paused')
+  await f.allow(each({do:'blocked'}));assert.equal((await tool('answer',call)).refused.code,'policy_blocked');assert.equal((await stands())[0].in_force,false)
+  await f.allow(asks);assert.equal((await tool('answer',call)).answer?.state,'written');assert.equal((await stands())[0].sent,2)
+  assert.deepEqual(played.unexpected,[])
+ }finally{await f.app.close()}
+}
 
 /** The company keeps its Zendesk: its agent finds who waits, drafts there, answers after a yes, and never twice or too late. */
 export async function keptDeskJourney(options={}){

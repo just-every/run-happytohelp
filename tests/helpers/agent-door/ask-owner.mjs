@@ -502,6 +502,86 @@ export async function askOwnerJourney(t){
  assert.equal((await today(each.request.arguments)).status,404)
 }
 
+/** A yes to one kind of reply sends that kind alone, also where the owner's policy asks him each time. */
+export async function oneKindJourney(t){
+ const {f,app,owner,call,person,view,answer,decide,mailed,write,args,shows}=await shop(t),kind='Where is my parcel',ask={kind,ask_for_kind:true}
+ let customers=0
+ const send=async(content,more={kind})=>call(reply,{...await args(await write('kind-'+ ++customers),content),...more})
+ const asks=async(content,more)=>{const held=await send(content,more);assert.ok(held.approval,JSON.stringify(held));assert.equal(await mailed(content),0);return held}
+ const goes=async(content,more)=>{const sent=await send(content,more);assert.ok(sent.content?.message?.id,JSON.stringify(sent));assert.equal(await mailed(content),1);return sent}
+ const known=async(name=kind)=>(await call(integrations)).content.replies.kinds.find(row=>row.kind===name)
+ const standing=async()=>(await person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at),back=id=>person('/agents/api/standing/'+id+'/take-back',{})
+ // Two sent by his yes and one declined make the record. The first of them asks for every ordinary reply, and he sends only that one.
+ for(const [index,verb] of ['approve','approve','reject'].entries()){
+  const held=await asks(`Your parcel is on its way (${index}).`)
+  assert.equal((await view(held.approval)).yes,'standing')
+  assert.equal((await answer(held.approval,{},verb)).data.approval.state,verb==='approve'?'executed':'rejected')
+  for(const row of await standing())await back(row.id)
+ }
+ assert.deepEqual(await known(),{kind,yes_to_kind:'not_asked',sent_as_written:2,changed:0,thrown_away:1,sent_without_asking:0})
+ const only=await asks('Your parcel is in Leeds.',ask),page=(await person('/agents/approvals/'+only.approval)).data
+ assert.match(only.words.covers,/later answers of the kind “Where is my parcel”/)
+ await shows(only.request,'pending',true)
+ const [counted]=(await app.db.prepare('SELECT count(*) FILTER(WHERE message_id IS NOT NULL AND approved=1) sent,count(*) FILTER(WHERE declined=1) declined FROM answer_kind_marks').all()).results
+ assert.deepEqual([counted.sent,counted.declined],[2,1])
+ for(const text of ['2 sent as written, 0 changed before sending, 1 declined or not used','value="once"','Send only this one','What still asks you'])assert.ok(page.includes(text),text)
+ assert.equal((await answer(only.approval,{yes:'once'})).data.approval.state,'executed')
+ assert.deepEqual([await mailed('Your parcel is in Leeds.'),(await standing()).length,(await known()).yes_to_kind],[1,0,'only_that_one'])
+
+ // The kind stands: it goes by itself, and everything else asks as before.
+ const {approval}=await asks('Your parcel is in York.',ask)
+ assert.equal(await decide(approval),'executed')
+ const [yes]=await standing(),free=await goes('Your parcel is in Hull.')
+ assert.deepEqual([yes.kind,yes.in_force,free.receipt.standing_approval,(await known()).yes_to_kind,(await known()).until],[kind,true,yes.id,'stands',yes.until])
+ await asks('We open at nine.',{kind:'Opening hours'})
+ await asks('We are looking into it.',{})
+ await asks('We refund 34 pounds today.')
+ await asks('Your parcel is in Bath.',{kind,ask_owner:'Is that so?'})
+ // Words written before the customer wrote again are not sent.
+ const id=await write('later'),old=await args(id,'Your parcel is in Kent.')
+ await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},
+  body:{from:'later@example.test',to:inbound,messageId:`<${randomUUID()}@example.test>`,subject:'Re: Order',text:'It is here, but broken.',conversationId:id}})
+ assert.equal((await call(reply,{...old,kind})).error.code,'revision_conflict')
+ assert.equal(await mailed('Your parcel is in Kent.'),0)
+ // The owner finds it under Agents with what went out, and on the ticket itself.
+ assert.match((await person('/agents')).data,/Replies here: “Where is my parcel”<\/a>.*data-kind-sent="1"/s)
+ assert.ok((await person('/agents/standing/'+yes.id)).data.includes('1 answer went out under it.'))
+ const ticket=await app.first('SELECT conversation_id id FROM messages WHERE id=?',free.content.message.id),{data:{messages}}=await app.ok(`/api/dashboard/projects/${owner.projectId}/conversations/${ticket.id}/buckets/${ticket.id}`,{token:owner.token})
+ assert.deepEqual([messages.at(-1).prepared_by.kind,messages.at(-1).prepared_by.without_asking],[kind,true])
+ // After its last day it asks again. So it does as soon as he takes it back.
+ await app.db.prepare("UPDATE agent_door_approvals SET approvals=json_set(approvals,'$[0].until','2026-01-31') WHERE id=?").bind(approval).run()
+ assert.equal((await known()).yes_to_kind,'ended')
+ assert.equal(await decide((await asks('Your parcel is in Ripon.',ask)).approval),'executed')
+ await goes('Your parcel is in Selby.')
+ await back((await standing())[0].id)
+ assert.equal((await known()).yes_to_kind,'taken_back')
+ await asks('Your parcel is in Whitby.')
+
+ // Under a policy that asks each time he can say yes to the kind too. A limit, a review, a block and a Stop hold it.
+ const own=rule=>{const policy=autonomousPolicy();policy.rules.push({id:'own-rule',class:'external',...rule});return f.advanceRevision(policy)},each={do:'approval',approver:['role:owner'],wait:'P1D'}
+ await own(each)
+ const ruled=await asks('Your parcel is in Derby.',ask)
+ assert.equal((await view(ruled.approval)).yes,'standing')
+ assert.equal(await decide(ruled.approval),'executed')
+ await goes('Your parcel is in Stoke.')
+ assert.equal((await standing())[0].in_force,true)
+ await asks('We open at ten.',{kind:'Opening hours'})
+ const editor=await own({...each,approver:['role:editor']}).then(()=>asks('Your parcel is in Crewe.',ask))
+ assert.match(editor.words.kind_not_asked,/asks somebody besides the owner/)
+ await own({do:'approval',approver:['role:owner'],wait:'P1D',max_per_day:1000,seed:'happytohelp'})
+ assert.equal((await standing())[0].in_force,false)
+ await asks('Your parcel is in Chester.')
+ await own({do:'review'})
+ assert.ok((await goes('Your parcel is in Lincoln.')).review)
+ await own({do:'blocked'})
+ assert.equal((await send('Your parcel is in Truro.')).error.code,'policy_blocked')
+ await own(each)
+ await f.setPaused(true)
+ assert.equal((await call(reply,{...old,kind,idempotency_key:randomUUID()})).error.code,'agents_paused')
+ await f.setPaused(false)
+ await goes('Your parcel is in Dover.')
+}
+
 /** The owner's answer to a marked reply is kept while the ticket goes on. */
 export async function keptAnswerJourney(t){
  const {app,owner,context,call,person,view,decide,mailed,write,args,today,shows}=await shop(t),reason='Refunds 12 pounds after the return window.'

@@ -19693,7 +19693,7 @@
       "executable": false
     },
     "tests/helpers/homepage/desk-browser.mjs": {
-      "sha256": "af4eaabd63ad004fa97897de36e833ccb14fbc539dfbb7d7ef054667bfd0f30a",
+      "sha256": "b90cce22d694e563eca4794ee04353f6efe57b7eae03d09040ae95caf436abf2",
       "executable": false
     },
     "tests/helpers/homepage/free-browser.mjs": {

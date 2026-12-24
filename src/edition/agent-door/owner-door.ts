@@ -8,6 +8,7 @@ import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-sto
 import {json} from '../../vendor/agent-base/modules/agent-door/errors'
 import {agentPage} from '../../vendor/agent-base/modules/agent-door/pages'
 import {openProof} from '../../modules/identity/business-open.mjs'
+import {rememberOpenReturn} from '../../modules/identity/open-return'
 import {emailMode} from '../../modules/integrations/email-provider'
 import {signinMailMode} from '../../modules/identity/magic-link'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
@@ -52,23 +53,27 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
 export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']>=>async(rt,request,person)=>{
  const path=new URL(request.url).pathname,shown=request.method==='GET'?requestPath.exec(path)?.[1]:undefined
- const keys=path===OWN_KEYS_PAGE
- if(person&&keys&&person.role==='owner'&&await personProven(rt,request))return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
- if(person)return withDraftSources(env,person,shown,await agentPage(rt,request,person))
+ const keys=path===OWN_KEYS_PAGE,proven=!!person&&await personProven(rt,request)
+ if(person&&keys&&person.role==='owner'&&proven)return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
+ if(person){
+  const page=await withDraftSources(env,person,shown,await agentPage(rt,request,person))
+  return proven||!await businessToOpenFrom(env,rt.options)?page:rememberOpenReturn(request,page)
+ }
  const owner=await unprovenOwner(env,request)
  if(!owner){
   if((await nativeSessionState(env,request)).owes)return signedOutPage({kind:'owes'},path)
-  return signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote',
-   business:rt.options.trust&&await businessRunning(rt.options.people)?rt.options.trust.issuer:null},path)
+  const business=rt.options.trust&&await businessRunning(rt.options.people)?rt.options.trust.issuer:null
+  const page=signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote',business},path)
+  return business?rememberOpenReturn(request,page):page
  }
- const way=await wayInFor(env,rt.options,owner.person)
+ const way=await wayInFor(env,rt.options,owner.person),back=(page:Response)=>way.kind==='business'?rememberOpenReturn(request,page):page
  // He sees his keys and stops them. Letting an agent in is a decision, so the way in stands where the form would.
  if(keys)return ownKeysPage(rt,request,owner.person,{html:`<section aria-label="Sign in">${wayIn(way,'make a key')}</section>`,script:linkScript})
  const {hosted,held}=await waitingFor(env,rt,request,owner.person)
- if(path==='/agents')return ownerAgentsPage(rt,way,held,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
-  (state=>state.paused||state.localPaused)(await policyState(rt)))
+ if(path==='/agents')return back(ownerAgentsPage(rt,way,held,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
+  (state=>state.paused||state.localPaused)(await policyState(rt))))
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
- return item?withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length)
+ return back(item?await withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length))
 }
 
 /** The JSON door's 401 for that owner names the sign-in that opens it, and a read shows what waits. Nobody else gets more. */

@@ -9,7 +9,7 @@ import { serverSecret } from '../../platform/db'
 import { emailConfigured, sendEmail } from '../integrations/email'
 import {emailMode,emailOffMessage} from '../integrations/email-provider'
 import { rerMail } from '../integrations/rer-mail-contract'
-import { sessionCookie } from './session'
+import { newSession, sessionCookie } from './session'
 import { ownerMailboxProofStatements, ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
 import { installationName } from './installation-name'
 import { signInFactor } from './two-factor/sign-in'
@@ -97,12 +97,12 @@ magicLink.post('/magic-link/consume', async c => {
  const body = await c.req.json().catch(() => null)
  if (typeof body?.token !== 'string' || !/^[a-f0-9]{64}$/.test(body.token)) throw invalid()
  await magicLinkLimit(c.env.DB, `consume:${clientAddress(c.req)}`, 60)
- const hash = await hashToken(body.token), now = Date.now(), session = serverSecret(), sessionHash = await hashToken(session)
+ const hash = await hashToken(body.token), now = Date.now(), {token: session, expiresAt} = newSession(now), sessionHash = await hashToken(session)
  const owner = c.env.H2H_LOCAL !== 'true' && c.env.RER_DEMO !== '1' ? ownerSigninAddress(c.env) : null
  // D1 batches commit atomically. Only the batch that inserts a session from an unspent token may consume it.
  // Membership, email and deletion are checked at admission, not at email issuance.
  const results = await c.env.DB.batch([
-  c.env.DB.prepare(`INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at) SELECT ?,t.user_id,t.project_id,coalesce(m.role,'operator'),? FROM magic_signins t JOIN users u ON u.id=t.user_id AND u.email=t.email LEFT JOIN memberships m ON m.user_id=t.user_id AND m.project_id=t.project_id LEFT JOIN projects p ON p.id=t.project_id WHERE t.token_hash=? AND t.consumed_at IS NULL AND t.expires_at>? AND ((t.project_id IS NULL AND NOT EXISTS(SELECT 1 FROM memberships WHERE user_id=t.user_id)) OR (m.user_id IS NOT NULL AND p.id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=p.id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL))) RETURNING actor_id`).bind(sessionHash, now + 86400000, hash, now),
+  c.env.DB.prepare(`INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at) SELECT ?,t.user_id,t.project_id,coalesce(m.role,'operator'),? FROM magic_signins t JOIN users u ON u.id=t.user_id AND u.email=t.email LEFT JOIN memberships m ON m.user_id=t.user_id AND m.project_id=t.project_id LEFT JOIN projects p ON p.id=t.project_id WHERE t.token_hash=? AND t.consumed_at IS NULL AND t.expires_at>? AND ((t.project_id IS NULL AND NOT EXISTS(SELECT 1 FROM memberships WHERE user_id=t.user_id)) OR (m.user_id IS NOT NULL AND p.id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=p.id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL))) RETURNING actor_id`).bind(sessionHash, expiresAt, hash, now),
   c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?) RETURNING user_id').bind(now, hash, sessionHash),
   ...(owner ? ownerMailboxProofStatements(c.env.DB, sessionHash, hash, owner) : []),
  ])

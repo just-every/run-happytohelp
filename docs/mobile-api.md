@@ -24,8 +24,8 @@ Local development-entry credentials and customer sessions cannot pair devices.
 
 The response shows the random device token once, with its ID, workspace, scopes
 and expiry. Only its hash is stored. A device is bound to exactly one workspace,
-user and parent native session, for at most that session's remaining lifetime
-or one day. A device token is accepted only as an Authorization bearer on the
+user and parent native session, for at most that session's remaining lifetime,
+the remaining day of the second factor it was paired with, or one day. A device token is accepted only as an Authorization bearer on the
 mobile surface; it cannot enter native, management, integration or export APIs.
 There is no cookie or query-token fallback.
 

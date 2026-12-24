@@ -9,11 +9,11 @@ import {ownerSigninDigest,OWNER_SIGNIN_SECONDS} from '../operator-auth/owner-sig
 import {identity} from '../../site/identity.ts'
 import {clientAddress} from '../../platform/rate-limits.ts'
 import {hashToken} from '../../platform/auth.ts'
-import {serverSecret} from '../../platform/db.ts'
 import {magicLinkLimit} from './magic-link.ts'
-import {sessionCookie} from './session.ts'
+import {clearedOpenReturn,openReturn} from './open-return.ts'
+import {newSession,sessionCookie} from './session.ts'
 import {businessOpenDoor,clearedOpenCookie} from './business-open.mjs'
-import {OWNER_SESSION_MS,ownerLanding} from './owner-landing.mjs'
+import {ownerLanding} from './owner-landing.mjs'
 
 const lifetime=OWNER_SIGNIN_SECONDS*1000
 const liveGrant=`FROM oa_owner_signins g JOIN h2h_first_owner o
@@ -22,7 +22,7 @@ const liveGrant=`FROM oa_owner_signins g JOIN h2h_first_owner o
  AND g.expires_at>? AND g.expires_at<=g.created_at+?`
 const presentation={productName:identity.product,signInPath:identity.signInPath,accentColor:'#067b76',theme:identity.theme,mark:identity.mark}
 
-export function handleOwnerSignin(context){
+export async function handleOwnerSignin(context){
  const {env}=context
  const db=env.DB,config={origin:env.APP_ORIGIN,local:env.H2H_LOCAL==='true'}
  const findGrant=(digest,now)=>db.prepare(`SELECT o.id,o.project_id,g.expires_at ${liveGrant}`).bind(digest,now,now,lifetime).first()
@@ -30,7 +30,7 @@ export function handleOwnerSignin(context){
   try{await magicLinkLimit(db,'consume:'+clientAddress(context.req),60)}
   catch(error){if(error.status===429)throw new AuthError('rate_limited',429);throw error}
  }
- return createAuthHandler({
+ const response=await createAuthHandler({
   presentation,
   businessOpen:businessOpenDoor(env,limit),
   async previewOwnerSignIn(request,token){
@@ -51,13 +51,13 @@ export function handleOwnerSignin(context){
    // Prepare the native redirect before spending the link. The batch rechecks
    // owner, revision, workspace and expiry, and protected routes enforce live MFA.
    const returnTo=await ownerLanding(env,grant.id,grant.project_id)
-   const session=serverSecret(),sessionHash=await hashToken(session),now=Date.now()
+   const now=Date.now(),{token:session,expiresAt}=newSession(now),sessionHash=await hashToken(session)
    // D1 serializes the batch. The conditional insert is the admission check.
    // Only its winning session can consume the grant or record a successful login.
    const [admission]=await db.batch([
     db.prepare(`INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at)
       SELECT ?,o.id,o.project_id,o.role,? ${liveGrant} RETURNING actor_id`)
-      .bind(sessionHash,now+OWNER_SESSION_MS,digest,now,now,lifetime),
+      .bind(sessionHash,expiresAt,digest,now,now,lifetime),
     db.prepare('UPDATE oa_owner_signins SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)')
       .bind(now,digest,sessionHash),
     db.prepare(`INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json)
@@ -68,4 +68,7 @@ export function handleOwnerSignin(context){
    return {cookie:sessionCookie(session,request.url),proofCookie:clearedOpenCookie,returnTo}
   },
  })(context.req.raw)
+ // The address kept for an Open serves one sign-in here.
+ if(response.status===303&&openReturn(context.req.raw))response.headers.append('Set-Cookie',clearedOpenReturn)
+ return response
 }

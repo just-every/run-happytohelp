@@ -63,11 +63,18 @@ export async function nativeAccountJourney(){
   const inviteToken=new URL(copied.data.data.invitationUrl).searchParams.get('token')
   const joined=await identity('/accept-token',{token:inviteToken,name:'Teammate',password:'synthetic-teammate-password'})
   assert.equal(joined.status,200)
-  assert.match(joined.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax; Max-Age=86400/)
+  assert.match(joined.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/)
   const joinedCookie=joined.headers.get('set-cookie').split(';')[0]
   const teammate=(await app.call('/api/identity/session',{headers:{Cookie:joinedCookie},status:200})).data
   assert.deepEqual([teammate.id,teammate.projectId,teammate.role],[joined.data.actor.id,project,'operator'])
   assert.equal((await app.call('/api/conversations',{headers:{Cookie:joinedCookie}})).status,200,'the invitation session opens the inbox without a second sign-in')
+  // Used every few days it goes on, and so does the phone paired with it, but not past thirty days. Unused for a week it ends.
+  const day=86400000,later=async(days,path,options)=>{app.ahead=days*day;try{return (await app.call(path,options)).status}finally{app.ahead=0}}
+  const daily=(await identity('/login',{email:'new@example.test',password:'synthetic-teammate-password'})).data.token,idle=(await identity('/login',{email:'new@example.test',password:'synthetic-teammate-password'})).data.token
+  const phone=(await app.call('/api/mobile/v1/devices',{token:daily,body:{platform:'ios',scopes:['read']},status:201})).data.token
+  assert.deepEqual([await later(.5,'/api/identity/session',{token:daily}),await later(.6,'/api/mobile/v1/session',{token:phone})],[200,200])
+  for(const days of [2,8,14,20,26,29.9])assert.equal(await later(days,'/api/identity/session',{token:daily}),200,`in use on day ${days}`)
+  assert.deepEqual([await later(30.1,'/api/identity/session',{token:daily}),await later(7.1,'/api/identity/session',{token:idle})],[401,401])
   const refuse=async token=>{
    const sessionsBefore=await app.sql('SELECT token_hash FROM sessions ORDER BY token_hash')
    const result=await identity('/accept-token',{token,name:'Refused teammate',password:'synthetic-teammate-password'})

@@ -106,6 +106,19 @@ signed metadata fields keep their existing replacement semantics.
 writes and repeated sessions, profile readback, unsigned controls, owner edits,
 erasure and write races.
 
+## Sessions (`session.ts`)
+
+A person's session in use carries on for seven days from its last use, up to thirty days from the sign-in, as in Base's
+operator-auth. Every sign-in calls `newSession`, the one place for these numbers. The time of the sign-in stands in the
+token, which the store knows only by its hash. `requireActor` moves `expires_at` at most once an hour, only later and
+only while the session is live, so sign-out, revocation, a removed member and a changed password end it at once. A
+session from before 0.4.129, a visitor's and local development's keep their fixed end.
+
+What a session proves beside its sign-in ends a day after it was shown and never moves with the session: a second
+factor (`liveProofSql`, `pendingFactor`) and a signed Open from the Business (`openedFromBusiness`). A password or a
+mailed link is the sign-in itself. `open-return.ts` keeps, for fifteen minutes in the owner's own browser, the address
+under `/agents` that he left to open HappyToHelp from the Business, and that Open takes him back there.
+
 ## Two-factor sign-in (`two-factor/`)
 
 Native accounts add TOTP authenticator apps (`totp.ts`, RFC 6238; the key is sealed

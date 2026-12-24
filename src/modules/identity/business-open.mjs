@@ -9,11 +9,11 @@ import {requirePost} from '../operator-auth/http.mjs'
 import {readInput} from '../operator-auth/input.mjs'
 import {businessOpenProof} from '../owner-claim/business-open.mjs'
 import {hashToken} from '../../platform/auth.ts'
-import {serverSecret} from '../../platform/db.ts'
 import {installationTrust} from '../../edition/agent-door/trust.ts'
 import {requestLanding} from '../../edition/agent-door/open-landing.ts'
-import {OWNER_SESSION_MS,ownerLanding} from './owner-landing.mjs'
-import {sessionCookie} from './session.ts'
+import {ownerLanding} from './owner-landing.mjs'
+import {openReturn} from './open-return.ts'
+import {newSession,SESSION_PROOF_MS,sessionCookie,signedInAt} from './session.ts'
 
 export {clearedOpenCookie}
 const openId=/^business_open:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -81,7 +81,7 @@ export function businessOpenDoor(env,limit){
    const token=nativeToken(request)
    const current=token&&await db.prepare('SELECT actor_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').bind(await hashToken(token),Date.now()).first()
    if(current&&current.actor_id!==grant.operator_id)throw new AuthError('account_mismatch',403)
-   const session=serverSecret(),sessionHash=await hashToken(session),now=Date.now()
+   const now=Date.now(),{token:session,expiresAt}=newSession(now),sessionHash=await hashToken(session)
    // An Open without a statement signs in and proves nothing more. One that carries a wrong statement is refused.
    let page
    if(signed!==undefined){
@@ -89,11 +89,12 @@ export function businessOpenDoor(env,limit){
     if(!open||open.iss!==grant.issuer_origin)throw invalid()
     page=destinations[open.destination]?.(grant.project_id)
    }
-   const landing=await ownerLanding(env,grant.operator_id,grant.project_id,approval===undefined?page:await requestLanding(env,grant.operator_id,approval))
+   // The page or the request that the Business names, else the address under /agents that this browser came from.
+   const landing=await ownerLanding(env,grant.operator_id,grant.project_id,approval===undefined?page??openReturn(request):await requestLanding(env,grant.operator_id,approval))
    const [admission]=await db.batch([
     db.prepare(`INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at) SELECT ?,o.id,o.project_id,o.role,?
       ${live} AND g.id=? AND g.token_hash=? AND o.project_id=? RETURNING actor_id`)
-     .bind(sessionHash,now+OWNER_SESSION_MS,origin,now,now,id,grant.token_hash,grant.project_id),
+     .bind(sessionHash,expiresAt,origin,now,now,id,grant.token_hash,grant.project_id),
     db.prepare('UPDATE oa_business_opens SET consumed_at=? WHERE id=? AND consumed_at IS NULL AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=?)').bind(now,id,sessionHash),
     db.prepare(`INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json)
       SELECT ?,project_id,?,'auth','sign_in.business_open_accepted','succeeded','user',actor_id,'dashboard','member',actor_id,json_object('signed',json(?))
@@ -101,19 +102,22 @@ export function businessOpenDoor(env,limit){
    ])
    if(admission.results.length!==1)throw invalid()
    return {cookie:sessionCookie(session,request.url),returnTo:landing,
-    proofCookie:signed===undefined?clearedOpenCookie:await openCookie({config:{sessionMaxSeconds:OWNER_SESSION_MS/1000},hash},{hash:sessionHash},id,signed)}
+    proofCookie:signed===undefined?clearedOpenCookie:await openCookie({config:{sessionMaxSeconds:SESSION_PROOF_MS/1000},hash},{hash:sessionHash},id,signed)}
   },
  }
 }
 
 /** Whether a signed Open from the running Business began this very session, for the owner it links now, no longer than
- * `within` ago. */
-export async function openedFromBusiness(env,request,within=OWNER_SESSION_MS){
+ * `within` ago. The session may go on for weeks. What the Open shows ends after a day. */
+export async function openedFromBusiness(env,request,within=SESSION_PROOF_MS){
  const token=nativeToken(request)
  if(!token||!request.headers.get('cookie').includes('__Host-business-open-proof='))return false
  const hash=await hashToken(token),open=await openFrom({hash:keyed(env)},request,{hash})
  if(!open)return false
  const session=await env.DB.prepare(`SELECT s.expires_at FROM sessions s JOIN h2h_first_owner o ON o.id=s.actor_id AND o.project_id=s.project_id
-  WHERE s.token_hash=? AND s.role='owner' AND s.revoked_at IS NULL AND s.expires_at>?`).bind(hash,Date.now()+OWNER_SESSION_MS-within).first()
- return !!session&&await openProof(env)?.verify(open.signed,{openId:open.openId,at:Math.floor((session.expires_at-OWNER_SESSION_MS)/1000)})!=null
+  WHERE s.token_hash=? AND s.role='owner' AND s.revoked_at IS NULL AND s.expires_at>?`).bind(hash,Date.now()).first()
+ if(!session)return false
+ // A session from before 0.4.129 has a fixed end, a day after its Open.
+ const at=signedInAt(token)??session.expires_at-86400000
+ return at>Date.now()-within&&await openProof(env)?.verify(open.signed,{openId:open.openId,at:Math.floor(at/1000)})!=null
 }

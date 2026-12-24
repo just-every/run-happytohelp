@@ -3,6 +3,7 @@ import {hashToken} from '../../platform/auth'
 import {activeGrantSql,type Grant} from '../delegation/common'
 import {draftJobScope,draftJobTarget,draftJobTool,isDraftJobGrant} from '../delegation/draft-job'
 import {mayReplySql} from '../../modules/access/reply-sql'
+import {liveProofSql} from '../../modules/identity/two-factor/state'
 import {workspaceFactorMetSql} from '../../modules/identity/two-factor/workspace-policy'
 import type {SqlGuard} from '../../platform/integration-authority'
 import type {Principal,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
@@ -92,7 +93,7 @@ async function jobGrant(env:Env,ctx:JobContext,projectId:string,job:NativeJob):P
   AND (m.role='owner' OR ${mayReplySql('m')}) AND ${workspaceFactorMetSql('g.project_id','g.principal_id')}
   AND (EXISTS(SELECT 1 FROM credentials cr WHERE cr.user_id=g.principal_id)
        OR EXISTS(SELECT 1 FROM sessions s JOIN session_factors f ON f.token_hash=s.token_hash
-                 WHERE s.actor_id=g.principal_id AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))))`
+                 WHERE s.actor_id=g.principal_id AND s.revoked_at IS NULL AND s.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) AND ${liveProofSql('f')})))`
  const grantId=ctx.clientId.slice(8)
  const params=[Date.now(),installation,grantId,projectId,ctx.person.id,ctx.agent.id.slice(8),job.scope,job.target(projectId)]
  if(!await env.DB.prepare(sql).bind(...params).first())throw new ToolRefusal('insufficient_scope')

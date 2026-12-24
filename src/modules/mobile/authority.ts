@@ -35,7 +35,8 @@ export async function deviceAuthority(env:Env,device:Device,scope:MobileScope='r
  const row=await env.DB.prepare(`${liveDeviceSql} AND d.id=?`).bind(device.id).first<Device>()
  if(!row){await retireDevice(env,device.id);invalidDevice()}
  const snapshot=JSON.parse(row.authority_json),access=await memberAccess(env.DB,row.project_id,row.user_id)
- if(!access||pendingFactor({factorAt:null,factorMethod:snapshot.method as FactorMethod|null,hasFactor:!!snapshot.factor,required:policyRoles(snapshot.policy).includes(access.base),installation:false})){
+ // The device ends with the second factor that paired it (routes.ts), so while it lives that factor still counts.
+ if(!access||pendingFactor({factorAt:Date.now(),factorMethod:snapshot.method as FactorMethod|null,hasFactor:!!snapshot.factor,required:policyRoles(snapshot.policy).includes(access.base),installation:false})){
   await retireDevice(env,row.id);invalidDevice()
  }
  const scopes:MobileScope[]=JSON.parse(row.scopes_json),permission=scopePermissions[scope]

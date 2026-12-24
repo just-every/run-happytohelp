@@ -9,7 +9,7 @@ import { passwordHash,verifyPassword } from './credentials'
 import { auditStatement,requestSource } from '../audit/record'
 import { requireStepUp } from './two-factor/step-up'
 import { provePassword } from './two-factor/password-proof'
-import { sessionCookie } from './session'
+import { newSession,sessionCookie } from './session'
 import { accountAudit,runAll } from './two-factor/factors'
 import { recentMailboxProof, sessionFactorStatement } from './two-factor/state'
 import { signInFactor } from './two-factor/sign-in'
@@ -29,9 +29,9 @@ accounts.post('/login',async c=>{
  const memberships=await c.env.DB.prepare('SELECT project_id,role FROM memberships WHERE user_id=? ORDER BY project_id').bind(user.id).all<{project_id:string;role:Actor['role']}>()
  const membership=b.projectId?memberships.results.find(m=>m.project_id===b.projectId):memberships.results[0]
  if(!membership&&b.projectId)throw new HTTPException(403)
- const token=id()+id(),tokenHash=await hashToken(token),twoFactor=await signInFactor(c.env.DB,user.id,membership?.project_id||null,membership?.role||'operator')
+ const {token,expiresAt}=newSession(now),tokenHash=await hashToken(token),twoFactor=await signInFactor(c.env.DB,user.id,membership?.project_id||null,membership?.role||'operator')
  await c.env.DB.batch([
-  c.env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(tokenHash,user.id,membership?.project_id||null,membership?.role||'operator',now+86400000),
+  c.env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(tokenHash,user.id,membership?.project_id||null,membership?.role||'operator',expiresAt),
   c.env.DB.prepare('DELETE FROM login_attempts WHERE key=?').bind(key),
   // An account without a second factor has just proven its password: that is its recent step-up,
   // which setting up the factor a workspace requires asks for too.
@@ -42,8 +42,8 @@ accounts.post('/login',async c=>{
  c.header('Set-Cookie',sessionCookie(token,c.req.url))
  return c.json({token,actor:{id:user.id,projectId:membership?.project_id||null,role:membership?.role||'operator'},accountOnly:!membership,memberships:memberships.results,...(twoFactor?{twoFactor}:{})})
 })
-// The new workspace session carries the proof the current session already holds.
-accounts.post('/switch-project',async c=>{const actor=await requireActor(c);if(actor.role==='contact')throw new HTTPException(403);const b=await c.req.json();const membership=await c.env.DB.prepare('SELECT role FROM memberships WHERE project_id=? AND user_id=?').bind(requiredString(b.projectId,'projectId'),actor.id).first<{role:string}>();if(!membership)throw new HTTPException(403);const token=id()+id(),tokenHash=await hashToken(token);await c.env.DB.batch([c.env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(tokenHash,actor.id,b.projectId,membership.role,Date.now()+86400000),c.env.DB.prepare('INSERT INTO session_factors(token_hash,user_id,method,verified_at) SELECT ?,user_id,method,verified_at FROM session_factors WHERE token_hash=?').bind(tokenHash,c.get('sessionHash'))]);c.header('Set-Cookie',sessionCookie(token,c.req.url));return c.json({token,actor:{id:actor.id,projectId:b.projectId,role:membership.role}})})
+// The new workspace session carries the proof the current session already holds, and the time of its sign-in.
+accounts.post('/switch-project',async c=>{const actor=await requireActor(c);if(actor.role==='contact')throw new HTTPException(403);const b=await c.req.json();const membership=await c.env.DB.prepare('SELECT role FROM memberships WHERE project_id=? AND user_id=?').bind(requiredString(b.projectId,'projectId'),actor.id).first<{role:string}>();if(!membership)throw new HTTPException(403);const now=Date.now(),{token,expiresAt}=newSession(now,c.get('signedInAt')??now),tokenHash=await hashToken(token);await c.env.DB.batch([c.env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(tokenHash,actor.id,b.projectId,membership.role,expiresAt),c.env.DB.prepare('INSERT INTO session_factors(token_hash,user_id,method,verified_at) SELECT ?,user_id,method,verified_at FROM session_factors WHERE token_hash=?').bind(tokenHash,c.get('sessionHash'))]);c.header('Set-Cookie',sessionCookie(token,c.req.url));return c.json({token,actor:{id:actor.id,projectId:b.projectId,role:membership.role}})})
 accounts.post('/password',async c=>{
  const actor=await requireActor(c);if(actor.role==='contact')throw new HTTPException(403)
  const b=await c.req.json(),credential=await c.env.DB.prepare('SELECT password_hash FROM credentials WHERE user_id=?').bind(actor.id).first<{password_hash:string}>()
@@ -111,14 +111,14 @@ accounts.post('/accept-token',async c=>{
  // Only the successful invitation consumer signs in. Password resets keep their existing sign-in boundary.
  if(token.kind!=='invite')return c.json({accepted:true,loginRequired:true})
  const destination=`/projects/${encodeURIComponent(token.project_id)}/conversations`
- const session=id()+id(),sessionHash=await hashToken(session)
+ const {token:session,expiresAt}=newSession(now),sessionHash=await hashToken(session)
  let twoFactor:Awaited<ReturnType<typeof signInFactor>>
  // Choosing this new account's password is its primary proof, with the same lifetime, cookie and
  // factor policy as /login. Required enrollment still prevents workspace access until it is complete.
  try {
   twoFactor=await signInFactor(c.env.DB,userId,token.project_id,role)
   await c.env.DB.batch([
-   c.env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(sessionHash,userId,token.project_id,role,now+86400000),
+   c.env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?,NULL,?,NULL)').bind(sessionHash,userId,token.project_id,role,expiresAt),
    ...(twoFactor==='verify'?[]:[sessionFactorStatement(c.env.DB,sessionHash,userId,'password',now)]),
    ...await accountAudit(c.env.DB,userId,{category:'auth',action:twoFactor?'sign_in.password_accepted':'sign_in.succeeded',actor:{type:'user',id:userId},source:'dashboard',detail:{method:'password',...(twoFactor?{twoFactor}:{})}}),
   ])

@@ -36,6 +36,14 @@ from your app, your passkey, or a recovery code. A wrong code, a code that was
 already used, or a used recovery code is refused. After five wrong answers in
 fifteen minutes you have to wait. Each refusal is written to the security log.
 
+## How long you stay signed in
+
+A browser you use stays signed in. The sign-in ends after seven days without use, and
+thirty days after it began however often you use it. It ends at once when you sign out,
+change your password or lose your access. With two-factor sign-in, HappyToHelp also asks
+for your code or passkey again once a day has passed since you last gave it. Each time,
+you come back to the page you opened.
+
 ## Require it for your team
 
 An owner can require two-factor sign-in by role:

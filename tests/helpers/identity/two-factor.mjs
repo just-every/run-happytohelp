@@ -114,6 +114,14 @@ export async function twoFactorJourney(){
   const csv=await exported.text();assert.match(csv,/two_factor\.policy_changed/);assert.match(csv,/two_factor\.refused/);assert.match(csv,/step_up\.required/)
   assert.doesNotMatch(csv,new RegExp(ownerSecret),'no secret in the export');assert.equal((await events('audit.exported')).length,1)
 
+  // The session goes on, its factor counts for a day: then the code is asked again, also beside a phone paired with it.
+  await app.call('/api/mobile/v1/devices',{token:owner.token,body:{platform:'ios',scopes:['read']},status:201})
+  await app.db.prepare('UPDATE session_factors SET verified_at=verified_at-86400000 WHERE user_id=?').bind(owner.userId).run()
+  assert.equal((await call('/api/management/bootstrap',undefined,owner.token)).data.code,'two_factor_required')
+  await app.db.prepare('UPDATE user_factors SET last_step=NULL WHERE user_id=?').bind(owner.userId).run()
+  assert.equal((await call('/api/identity/two-factor/verify',{code:totp(ownerSecret,1)},owner.token)).status,200)
+  assert.equal((await call('/api/management/bootstrap',undefined,owner.token)).status,200)
+
   // The owner resets the agent's factor with their own recent factor: the agent is signed out and told.
   const reset=await call(`/api/management/projects/${project}/agents/${agent.actor.id}/two-factor/reset`,{},owner.token);assert.equal(reset.status,200)
   assert.equal(reset.data.data.factorsRemoved,1);assert.equal((await call('/api/identity/session',undefined,agent.token)).status,401)

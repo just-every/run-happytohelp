@@ -2,7 +2,7 @@ import {Hono} from 'hono'
 import type {AppEnv} from '../../../platform/env'
 import {hashToken} from '../../../platform/auth'
 import {passwordHash} from '../credentials'
-import {sessionCookie} from '../session'
+import {newSession,sessionCookie} from '../session'
 import {accountAudit,openTotpSecret,sealTotpSecret} from '../two-factor/factors'
 import {issueRecoveryCodes} from '../two-factor/recovery-codes'
 import {matchingStep,newTotpSecret,otpauthUri} from '../two-factor/totp'
@@ -40,7 +40,7 @@ enrolmentRecovery.post('/complete',async c=>{
  }
  const existing=await db.prepare('SELECT 1 FROM credentials WHERE user_id=?').bind(row.user_id).first()
  if(!existing&&!body.password)refuse(400,'password_required')
- const password=body.password?await passwordHash(body.password):null,session=random(),sessionHash=await hashToken(session),completion=random(),codes=await issueRecoveryCodes(db,row.user_id,now)
+ const password=body.password?await passwordHash(body.password):null,{token:session,expiresAt}=newSession(now),sessionHash=await hashToken(session),completion=random(),codes=await issueRecoveryCodes(db,row.user_id,now)
  const full={sql:`(${predicate.sql}) AND EXISTS(SELECT 1 FROM identity_recovery_requests r WHERE r.id=? AND ${pendingPredicate})`,args:[...predicate.args,row.id,...pendingArgs]}
  await guarded(db,full,[
   db.prepare("UPDATE identity_recovery_requests SET state='completed',completion_id=?,pending_secret=NULL,pending_passkey=NULL,passkey_challenge=NULL WHERE id=?").bind(completion,row.id),
@@ -54,7 +54,7 @@ enrolmentRecovery.post('/complete',async c=>{
   db.prepare('DELETE FROM webauthn_challenges WHERE user_id=?').bind(row.user_id),
   ...(password?[db.prepare('INSERT INTO credentials VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at').bind(row.user_id,password,now)]:[]),
   factor,
-  db.prepare("INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at) SELECT ?,?,m.project_id,m.role,? FROM memberships m WHERE m.project_id=? AND m.user_id=?").bind(sessionHash,row.user_id,now+86400000,row.project_id,row.user_id),
+  db.prepare("INSERT INTO sessions(token_hash,actor_id,project_id,role,expires_at) SELECT ?,?,m.project_id,m.role,? FROM memberships m WHERE m.project_id=? AND m.user_id=?").bind(sessionHash,row.user_id,expiresAt,row.project_id,row.user_id),
   sessionFactorStatement(db,sessionHash,row.user_id,method,now),
   db.prepare("UPDATE identity_recovery_requests SET state='cancelled',pending_secret=NULL,pending_passkey=NULL,passkey_challenge=NULL WHERE user_id=? AND id<>? AND state IN ('pending','authorized')").bind(row.user_id,row.id),
   db.prepare('INSERT INTO identity_recovery_events VALUES(?,?,?,?,?,?)').bind(random(),row.id,row.user_id,'completed','accepted',now),

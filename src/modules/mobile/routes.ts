@@ -12,6 +12,8 @@ import {macroAttachmentAvailableSql} from '../macros/attachments'
 import {accessForContact} from '../knowledge/access'
 import {listAccessibleArticles} from '../knowledge/experience'
 import {auditStatement} from '../audit/record'
+import {SESSION_PROOF_MS} from '../identity/session'
+import {SECOND_FACTORS} from '../identity/two-factor/state'
 import {authoritySnapshotSql,deviceAuthority,mobileActor,retireDevice,scopePermissions,stillAuthorized,type MobileScope,type Device} from './authority'
 import {frontierGuard,issueFrontier,loadFrontier} from './frontier'
 import {mobileChange,mobileReply,objectBody} from './commands'
@@ -33,9 +35,9 @@ mobileRoutes.post('/devices',async c=>{
  for(const scope of scopes){const permission=scopePermissions[scope];if(!access||permission&&!access.permissions.has(permission)||scope==='attachments'&&!['conversations.notes','conversations.reply'].some(p=>access.permissions.has(p as Permission)))throw new HTTPException(403,{message:'A requested scope exceeds your current role'})}
  const now=Date.now(),raw='mob_'+Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join(''),tokenHash=await hashToken(raw),id=crypto.randomUUID()
  const result=await c.env.DB.prepare(`INSERT INTO mobile_devices(id,token_hash,parent_session_hash,project_id,user_id,platform,scopes_json,authority_json,created_at,expires_at)
- SELECT ?,?,s.token_hash,s.project_id,s.actor_id,?,?,${authoritySnapshotSql()},?,min(s.expires_at,?) FROM sessions s JOIN memberships m ON m.project_id=s.project_id AND m.user_id=s.actor_id AND m.role=s.role
+ SELECT ?,?,s.token_hash,s.project_id,s.actor_id,?,?,${authoritySnapshotSql()},?,min(s.expires_at,?,coalesce((SELECT verified_at+? FROM session_factors WHERE token_hash=s.token_hash AND method IN (SELECT value FROM json_each(?))),s.expires_at)) FROM sessions s JOIN memberships m ON m.project_id=s.project_id AND m.user_id=s.actor_id AND m.role=s.role
  WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND s.project_id=?
- AND (SELECT count(*) FROM mobile_devices WHERE user_id=s.actor_id AND revoked_at IS NULL AND expires_at>?)<10`).bind(id,tokenHash,b.platform,JSON.stringify(scopes),now,now+86400000,parent,now,actor.projectId,now).run()
+ AND (SELECT count(*) FROM mobile_devices WHERE user_id=s.actor_id AND revoked_at IS NULL AND expires_at>?)<10`).bind(id,tokenHash,b.platform,JSON.stringify(scopes),now,now+86400000,SESSION_PROOF_MS,JSON.stringify(SECOND_FACTORS),parent,now,actor.projectId,now).run()
  if(!result.meta.changes)throw new HTTPException(409,{message:'Session changed or ten devices are already active'})
  // Revalidate immediately before returning the only copy of the bearer token.
  const device=await c.env.DB.prepare('SELECT * FROM mobile_devices WHERE id=?').bind(id).first<Device>()

@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
-import {SECOND_FACTORS} from '../../modules/identity/two-factor/state'
+import {liveProofSql,SECOND_FACTORS} from '../../modules/identity/two-factor/state'
 import type {InstallerGrantOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
 import {installerAgentRevoked,installerOwner} from './installer-owner'
@@ -64,7 +64,7 @@ export async function revokeHostedAgent(env:Env,request:Request,owner:Person,pro
   AND EXISTS(SELECT 1 FROM sessions s WHERE s.token_hash=? AND s.actor_id=g.sponsor AND s.project_id=g.project_id
    AND s.role='owner' AND s.revoked_at IS NULL AND s.expires_at>(julianday('now')-2440587.5)*86400000
    AND (NOT EXISTS(SELECT 1 FROM user_factors f WHERE f.user_id=s.actor_id AND f.confirmed_at IS NOT NULL)
-    OR EXISTS(SELECT 1 FROM session_factors f WHERE f.token_hash=s.token_hash AND f.method IN (SELECT value FROM json_each(?)))))
+    OR EXISTS(SELECT 1 FROM session_factors f WHERE f.token_hash=s.token_hash AND f.method IN (SELECT value FROM json_each(?)) AND ${liveProofSql('f')})))
   ORDER BY g.issued_at DESC,g.rowid DESC LIMIT 1`
  const params=[agent,owner.id,project,...scope.params,await hashToken(token),JSON.stringify(SECOND_FACTORS)]
  const results=await env.DB.batch([

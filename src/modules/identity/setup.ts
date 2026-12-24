@@ -6,7 +6,7 @@ import type { AppEnv } from '../../platform/env'
 import { hashToken, requireActor } from '../../platform/auth'
 import { id, requiredString, serverSecret } from '../../platform/db'
 import { passwordHash } from './credentials'
-import { sessionCookie } from './session'
+import { newSession, sessionCookie } from './session'
 import { localDevelopmentRequest } from '../../platform/local-host'
 import { installedProvider, workspaceDefaults } from '../management/provisioning/index'
 import { DEFAULT_WORKSPACE_COLOUR, deriveOwnerName, deriveWorkspaceName } from './workspace-defaults'
@@ -99,7 +99,7 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
  const name = derivedName ?? requiredString(selectedName, 'name', 200).trim()
  const ownerName = selectedOwner === undefined ? deriveOwnerName(email) : requiredString(selectedOwner, 'ownerName', 200).trim()
  const password = emailClaim ? null : await passwordHash(body.password as string)
- const projectId = id(), userId = id(), token = id() + id(), now = Date.now()
+ const projectId = id(), userId = id(), now = Date.now(), {token, expiresAt} = newSession(now)
  const welcome = body.welcomeMessage === undefined ? c.env.WELCOME_MESSAGE : body.welcomeMessage
  const automatic = body.automaticMessages === undefined ? c.env.AUTOMATIC_MESSAGES || 'on' : body.automaticMessages
  if (automatic !== 'on' && automatic !== 'off') throw new HTTPException(400, {message: 'Automatic messages are on or off'})
@@ -125,7 +125,7 @@ export async function createNativeOwner(c: Context<AppEnv>, body: Record<string,
   c.env.DB.prepare(`INSERT INTO users(id,email,name,created_at) SELECT ?,?,?,? WHERE ${guard}`).bind(userId,email,ownerName,now,userId),
   ...(password?[c.env.DB.prepare(`INSERT INTO credentials(user_id,password_hash,updated_at) SELECT ?,?,? WHERE ${guard}`).bind(userId,password,now,userId)]:[]),
   c.env.DB.prepare(`INSERT INTO memberships SELECT ?,?,'owner' WHERE ${guard}`).bind(projectId,userId,userId),
-  c.env.DB.prepare(`INSERT INTO sessions SELECT ?,?,?,'owner',NULL,?,NULL WHERE ${guard}`).bind(await hashToken(token),userId,projectId,now+86400000,userId),
+  c.env.DB.prepare(`INSERT INTO sessions SELECT ?,?,?,'owner',NULL,?,NULL WHERE ${guard}`).bind(await hashToken(token),userId,projectId,expiresAt,userId),
   // Only a password actually chosen by the owner supplies proof; an email claim still needs the mailbox.
   ...(password?[c.env.DB.prepare(`INSERT INTO session_factors(token_hash,user_id,method,verified_at) SELECT ?,?,'password',? WHERE ${guard}`).bind(await hashToken(token),userId,now,userId)]:[]),
   c.env.DB.prepare(`INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json) SELECT ?,?,?,'access','owner.created','succeeded','user',?,'dashboard','member',?,'{}' WHERE ${guard}`).bind(crypto.randomUUID(),projectId,now,userId,userId,userId),

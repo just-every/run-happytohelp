@@ -62,6 +62,10 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
  assert.equal((await open.begin('https://elsewhere.example.test')).status,400)
  const {cookie,proof,location}=await open.session()
  assert.equal(location,`/projects/${owner.projectId}/conversations`)
+ // An Open that names no request takes him back to the one he was reading in this browser, once.
+ const kept=cookies(await app.request(page)).find(value=>value.includes('open-return='))
+ const back=async cookie=>{const again=await businessOpen(f),begun=await again.begin(),done=await again.complete(cookies(begun)[0]+cookie);return [done.headers.get('location'),cookies(done).some(value=>/open-return=$/.test(value))]}
+ assert.deepEqual([await back('; '+kept),await back('; __Host-h2h-open-return=%2F%2Felsewhere.example.test')],[[page,true],[location,false]])
  assert.deepEqual([(await open.begin()).status,(await open.complete(proof)).status],[400,400])
  assert.equal((await answer(custody+'; '+cookie.split('; ')[1])).status,401,'a statement beside a session its Open did not begin')
 
@@ -86,6 +90,11 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
  assert.match((await as(cookie,page)).data,/data-approval-action="approve"/)
  assert.equal(await makesKeys(),false)
  assert.equal((await as(cookie,'/agents/api/keys',{name:'Late',access:'look',days:7})).data.code,'step_up_required')
+ // The session goes on after that day. What the Open showed does not.
+ app.ahead=20*3600000;assert.match((await as(cookie,page)).data,/data-approval-action="approve"/)
+ app.ahead=25*3600000
+ const nextDay=await as(cookie,page);assert.match(nextDay.data,/data-way-in="business"/);assert.doesNotMatch(nextDay.data,/data-approval-action/)
+ assert.equal((await answer(cookie)).status,401)
  app.ahead=0
  await app.sql('UPDATE bs_settings SET stopped=1')
  assert.equal((await answer(cookie)).status,401,'a stopped Business vouches for nobody')

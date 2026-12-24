@@ -3,15 +3,13 @@ import { AuthError } from '../operator-auth/errors.mjs'
 import { hashToken as hashLinkToken, validToken } from '../operator-auth/crypto.mjs'
 import { requireOrigin, requirePost } from '../operator-auth/http.mjs'
 import { hashToken } from '../../platform/auth.ts'
-import { serverSecret } from '../../platform/db.ts'
 import { clientAddress } from '../../platform/rate-limits.ts'
 import { identity } from '../../site/identity.ts'
 import { magicLinkLimit } from './magic-link.ts'
-import { sessionCookie } from './session.ts'
+import { newSession, sessionCookie } from './session.ts'
 import { signInFactor } from './two-factor/sign-in.ts'
 
 const linkLifetime = 15 * 60 * 1000
-const sessionLifetime = 24 * 60 * 60 * 1000
 const inbox = '/conversations'
 const presentation = {
   productName: identity.product,
@@ -76,9 +74,9 @@ export function handleMemberSignin(context) {
       if (!grant) throw invalid()
 
       const factor = await signInFactor(db, grant.id, grant.project_id, 'operator')
-      const session = serverSecret()
-      const sessionHash = await hashToken(session)
       const now = Date.now()
+      const { token: session, expiresAt } = newSession(now)
+      const sessionHash = await hashToken(session)
       // D1 executes the batch atomically. Only its winning request provisions
       // the member and starts a session. Provisioning may change the native epoch.
       const [consumption] = await db.batch([
@@ -99,7 +97,7 @@ export function handleMemberSignin(context) {
           FROM oa_tokens t JOIN oa_operators o ON o.id=t.operator_id AND o.provisioned=1
           JOIN users u ON u.id=o.id AND lower(u.email)=lower(o.email)
           JOIN memberships m ON m.user_id=u.id AND m.project_id=o.project_id AND m.role='operator'
-          WHERE t.token_hash=? AND t.admission=?`).bind(now + sessionLifetime, digest, sessionHash),
+          WHERE t.token_hash=? AND t.admission=?`).bind(expiresAt, digest, sessionHash),
         // A reserved grant without a session fails the audit's required project
         // column and rolls back the entire batch.
         db.prepare(`INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json)

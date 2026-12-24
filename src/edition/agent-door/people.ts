@@ -3,7 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {Actor,AppEnv,Env} from '../../platform/env'
 import {requireActor} from '../../platform/auth'
 import {accessSql,readAccess,type AccessRow} from '../../modules/access/gate'
-import {policyRoles} from '../../modules/identity/two-factor/state'
+import {liveProofSql,policyRoles} from '../../modules/identity/two-factor/state'
 import type {PeopleAdapter,ToolContext} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {sponsorNativeOwner} from './owner-claim-status'
 import {installerApprovalGrant} from './hosted-approvals'
@@ -19,7 +19,7 @@ async function linkAndOwner(env:Env,where=''){
 }
 const nativeCredential=`EXISTS(SELECT 1 FROM credentials credential WHERE credential.user_id=u.id)
  OR EXISTS(SELECT 1 FROM sessions session JOIN session_factors proof ON proof.token_hash=session.token_hash
- WHERE session.actor_id=u.id AND session.revoked_at IS NULL AND session.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))`
+ WHERE session.actor_id=u.id AND session.revoked_at IS NULL AND session.expires_at>CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) AND ${liveProofSql('proof')})`
 /** Changes with this person's password, second factor, email, role and membership, and with the linked workspace. */
 const accessVersion="coalesce((SELECT epoch FROM identity_recovery_epochs recovery WHERE recovery.user_id=u.id),0)||':'||b.project_id"
 /** The owner proved who he is when he made a key. While it lives, its work does not wait for him to sign in again. */

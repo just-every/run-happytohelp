@@ -1,3 +1,4 @@
+import {liveProofSql} from '../../identity/two-factor/state'
 import type {Actor, AppEnv, Env} from '../../../platform/env'
 import type {Context} from 'hono'
 import type {SqlGuard} from '../../../platform/integration-authority'
@@ -40,7 +41,7 @@ export function firstOwnerPredicate(p:AdoptionPrincipal):SqlGuard {
  AND s.revoked_at IS NULL AND s.expires_at>${dbNow}
  AND (NOT EXISTS(SELECT 1 FROM user_factors f WHERE f.user_id=u.id AND f.confirmed_at IS NOT NULL)
   AND NOT EXISTS(SELECT 1 FROM project_settings ps,json_each(json_extract(ps.settings_json,'$.two_factor_roles')) r WHERE ps.project_id=m.project_id AND r.value='owner')
-  OR sf.method IN ('totp','webauthn','recovery','installation'))
+  OR sf.method IN ('totp','webauthn','recovery','installation') AND ${liveProofSql('sf')})
  AND ${originalOwner}`,params:[p.sessionHash,p.setupProjectId,p.actorId,p.expectedEmail,p.expectedEmail]}
 }
 export async function requireInstallationOwner(c:Context<AppEnv>,setupProjectId:string):Promise<{actor:Actor;principal:AdoptionPrincipal}>{

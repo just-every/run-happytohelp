@@ -2384,6 +2384,10 @@
             ],
             "description": "Null at the end of this visible queue. Continue with cursor otherwise."
           },
+          "kept_waiting": {
+            "type": "integer",
+            "description": "With needs_reply alone for the linked Business owner, the latest time in milliseconds a still waiting message was heard in the kept desk, or zero. Read the desk separately."
+          },
           "mail_arrival": {
             "type": "object",
             "description": "Whether customer mail reaches HappyToHelp at all. arriving is true once a message has arrived and the address is ready. last_received_at is in Unix milliseconds, null when nothing ever arrived. A message that is held back counts as arrived: explanation then says so. next_step and who say what is missing and who can do it.",

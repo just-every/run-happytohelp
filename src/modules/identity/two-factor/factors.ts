@@ -97,8 +97,9 @@ export async function proveFactor(env:Env,userId:string,proof:Proof,requestUrl:s
   const step=await matchingStep(secret,proof.code,factor.last_step,now)
   if(step===null)continue
   // Claiming the step atomically refuses the same code twice, including two racing requests.
-  const claimed=await env.DB.prepare('UPDATE user_factors SET last_step=?,last_used_at=? WHERE id=? AND (last_step IS NULL OR last_step<?)').bind(step,now,factor.id,step).run()
-  if(claimed.meta.changes===1){await clearFailures(env.DB,userId);return 'totp'}
+  const claimed=await env.DB.prepare('UPDATE user_factors SET last_step=?,last_used_at=? WHERE id=? AND (last_step IS NULL OR last_step<?) RETURNING id').bind(step,now,factor.id,step).all()
+  // The row says so, not the change count: that includes what a trigger writes to the phones this person paired.
+  if(claimed.results.length===1){await clearFailures(env.DB,userId);return 'totp'}
  }
  return refuse('code_invalid')
 }

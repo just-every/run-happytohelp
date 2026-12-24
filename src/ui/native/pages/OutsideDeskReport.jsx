@@ -20,6 +20,9 @@ export default function OutsideDeskReport({desk}){
    <li>Answers sent by your agent: {report.answers_sent}</li>
    <li>Drafts written: {report.drafts.written}{report.drafts.written>0&&<ul>{drafts.map(([key,label])=><li key={key}>{report.drafts[key]} {label}</li>)}</ul>}</li>
   </ul>
+  {desk.answers_of_kinds?.length>0&&<><h3>Last answers by kind</h3>
+   <p className="settings-note">Your agent names the kinds and decides what belongs to each. A yes to one kind stands on the <a href="/agents">Agents</a> page, where you take it back.</p>
+   <ul>{desk.answers_of_kinds.map(answer=><li key={answer.id}>{answer.url?<a href={answer.url}>#{answer.number}</a>:`#${answer.number}`} {answer.kind}, {when(answer.created_at)}{answer.without_asking?', sent without asking you':''}</li>)}</ul></>}
   <h3>Time to the first answer</h3>
   <ul>
    <li>Before you connected: {waited(first.before)}</li>

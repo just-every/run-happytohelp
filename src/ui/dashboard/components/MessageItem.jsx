@@ -32,6 +32,8 @@ function MessageItem({ message, conversation, showActor = true, grouped = false,
             title={ `Automatic email: no AI reply or notification was sent${ message.origin.reasons?.length ? ` (${ message.origin.reasons.join(', ') })` : '' }` }>automatic</span> }
         { message.origin && !message.origin.automatic && message.origin.reasons?.length > 0 && <span className="transcript-message-origin transcript-event-time"
             title={ `A machine's mail may carry this mark too, so no AI reply was sent (${ message.origin.reasons.join(', ') }). A person may be waiting.` }>no AI reply</span> }
+        { message.prepared_by?.kind && <span className="transcript-message-origin transcript-event-time"
+            title={ message.prepared_by.without_asking ? 'The agent named this kind of answer. It went out under a standing yes, without asking.' : 'The agent named this kind of answer.' }>kind: { message.prepared_by.kind }</span> }
         { message.actor_role === 'system' && <span className="transcript-message-origin transcript-event-time"
             title="Sent automatically because your team was away. It is not emailed and earns no AI reply.">automatic</span> }
         { message.origin?.verified === false && <span className="transcript-message-origin transcript-event-time"

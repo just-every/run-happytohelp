@@ -18,10 +18,11 @@ export async function messagesData(env:Env,rows:any[],channels?:ReadonlyMap<stri
  const suppressed=!!localMailOrigin(env)&&!emailExplicitlyOff(env),configured=emailConfigured(env)
  const data=await env.DB.batch<any>([
   // Read through the values the (whole `messages`) rows hold, never by reading the messages again.
-  env.DB.prepare(`SELECT held.value->>0 message_key,s.*,op.agent_id business_agent_id,op.agent_name,op.sponsor_name,op.approvers_json
+  env.DB.prepare(`SELECT held.value->>0 message_key,s.*,op.agent_id business_agent_id,op.agent_name,op.sponsor_name,op.approvers_json,kind.name answer_kind,mark.standing_id IS NOT NULL kind_standing
    FROM json_each(?) held LEFT JOIN move_in_message_sources s ON s.message_id=held.value->>0 AND s.project_id=held.value->>1
    LEFT JOIN message_authorship a ON a.message_id=held.value->>0 AND a.project_id=held.value->>1 AND a.source_kind='business-agent'
-   LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=a.project_id`).bind(JSON.stringify(rows.map(row=>[row.id,row.project_id]))),
+   LEFT JOIN h2h_agent_operations op ON op.id=a.source_id AND op.project_id=a.project_id
+   LEFT JOIN answer_kind_marks mark ON mark.message_id=held.value->>0 LEFT JOIN answer_kinds kind ON kind.id=mark.kind_id`).bind(JSON.stringify(rows.map(row=>[row.id,row.project_id]))),
   // An office answers under its address when its mail does not say who wrote it (office-answers.ts).
   env.DB.prepare("SELECT u.id,u.name,s.avatar_url FROM json_each(?1) held CROSS JOIN users u ON u.id=held.value LEFT JOIN user_settings s ON s.user_id=u.id UNION ALL SELECT held.value,b.address,NULL FROM json_each(?1) held CROSS JOIN mailbox_connections b ON b.id=substr(held.value,9) WHERE held.value LIKE 'mailbox:%'").bind(actors(row=>row.actor_role!=='contact')),
   env.DB.prepare("SELECT c.id,c.name,c.email,json_extract(c.metadata_json,'$.is_erased') is_erased FROM json_each(?) held CROSS JOIN contacts c ON c.id=held.value").bind(actors(row=>row.actor_role==='contact')),
@@ -45,7 +46,7 @@ export async function messagesData(env:Env,rows:any[],channels?:ReadonlyMap<stri
  return rows.map(row=>{
   const evidence=provenance.get(String(row.id)),origin=evidence?.message_id?evidence:null
   const sourceAuthor=origin?JSON.parse(origin.author_json):null
-  const preparedBy=evidence?.business_agent_id?{agent:evidence.agent_name,sponsor:evidence.sponsor_name,approvers:JSON.parse(evidence.approvers_json)}:null
+  const preparedBy=evidence?.business_agent_id?{agent:evidence.agent_name,sponsor:evidence.sponsor_name,approvers:JSON.parse(evidence.approvers_json),...(evidence.answer_kind?{kind:evidence.answer_kind,without_asking:!!evidence.kind_standing}:{})}:null
   // The workspace's away reply (away-reply.ts) has no teammate author and is never emailed.
   const agent=preparedBy?person({id:`business-agent:${evidence.business_agent_id}`,name:`${preparedBy.agent} for ${preparedBy.sponsor}`}):row.actor_role==='contact'?null:row.actor_role==='system'?person({id:row.actor_id,name:'Away reply'}):person(agents.get(String(row.actor_id)))
   const attempt:any=mail.get(String(row.id))

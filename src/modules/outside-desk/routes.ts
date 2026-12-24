@@ -56,9 +56,11 @@ outsideDeskRoutes.get(project,async c=>{
  const actor=await importActor(c),row=await deskRow(c.env,actor.project_id)
  if(!row)return c.json({connected:false,callback:new URL(ZENDESK_CALLBACK,String(c.env.APP_ORIGIN)).href,scopes:ZENDESK_SCOPES})
  const {results:rules}=await c.env.DB.prepare('SELECT id,content,source,number,created_at FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(actor.project_id).all()
+ const {results:kinds}=await c.env.DB.prepare(`SELECT w.id,w.number,t.url,k.name kind,w.created_at,m.standing_id IS NOT NULL without_asking FROM answer_kind_marks m JOIN answer_kinds k ON k.id=m.kind_id JOIN outside_writes w ON w.id=m.write_id
+  LEFT JOIN outside_tickets t ON t.id=w.ticket_id WHERE w.project_id=? AND w.kind='answer' AND w.state='done' ORDER BY w.created_at DESC,w.id LIMIT 20`).bind(actor.project_id).all()
  const paused=!await c.env.DB.prepare(`SELECT 1 WHERE ${activeSql('?')}`).bind(actor.project_id).first()
  return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},
-  looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,report:await deskReport(c.env,row),keep_days:KEEP_DAYS})
+  looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,report:await deskReport(c.env,row),keep_days:KEEP_DAYS})
 })
 
 outsideDeskRoutes.post(`${project}/zendesk/connect`,async c=>{

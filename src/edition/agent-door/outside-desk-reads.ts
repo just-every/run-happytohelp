@@ -30,7 +30,9 @@ function reads(env:Env,name:string,title:string,description:string,input:Record<
   }},prepared)
 }
 const listed=(row:TicketRow)=>({id:row.id,number:row.number,url:row.url,subject:row.subject,customer_name:row.customer_name,waiting_since:row.waiting_since,last_words:row.excerpt})
-const states={connected:'HappyToHelp looks for new messages by itself.',reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.'}
+// An older Business has no such field and refuses a need that carries it.
+const opensThere='If you ask him on his Today and session.report of your Business lists need.destination, add destination: "outside-desk". His button then opens that page.'
+const states={connected:'HappyToHelp looks for new messages by itself.',reconnect:`The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk. ${opensThere}`}
 
 const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s other desk',
  `For a company that keeps its Zendesk or Freshdesk: the open tickets there on which a customer waits, longest first, with the owner’s rules and what he changed in your earlier drafts. These tickets are not in happytohelp.conversations.list. Start here, read one with ${READ}, look for ${EARLIER}, then leave a private note with ${DRAFT} or answer with ${ANSWER_TOOL}. ${untrusted}`,{},
@@ -41,7 +43,7 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
-  if(!row)return {connected:false,desk:null,state:'No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk.',looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
+  if(!row)return {connected:false,desk:null,state:`No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk. ${opensThere}`,looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
   const [{results:waiting},{results:rules},{results:corrections},{results:kinds}]=await env.DB.batch<any>([
    env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.base_id=t.last_public_id AND w.state='done') has_draft
     FROM outside_tickets t WHERE t.project_id=? AND t.state='waiting' ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),

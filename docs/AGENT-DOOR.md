@@ -1561,6 +1561,12 @@ owner connects it as [Keep your help desk](keep-your-desk.md) says. Those ticket
 `happytohelp.conversations.list`, and their ids work only in the tools below. A connected
 application without a Business gets none of them.
 
+When you ask the owner on his Today to connect the desk, or to connect it again, send your `need` as
+usual, with the address of HappyToHelp as its `page` and **Settings → Your help desk** in `because`. If
+`session.report` of your Business lists `destination` in `need`, add `"destination":"outside-desk"`: his
+button then opens that page, signed in as him. Leave it out where it is not listed. It is a name, not an
+address. It connects nothing and allows nothing: he signs in at Zendesk himself.
+
 1. `happytohelp.outside_desk.list` gives who waits, `beyond` (how many more tickets are open there
    than a look lists: ask somebody to check the oldest), the owner's `rules`, `corrections` (notes a
    person changed before sending) and `owner_answers`. `connected` is false when there is no desk.

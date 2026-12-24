@@ -31,8 +31,8 @@ export async function businessOpen({app,context:{signer,person}},{signed={},key=
 export async function firstYesFromBusinessJourney({f,person,opened}){
  const {app,owner,context}=f,page='/agents/approvals/'+opened.id,pause='/agents/api/pause'
  const as=(Cookie,path,body)=>person(path,body,{Cookie}),answer=(Cookie,verb='approve')=>opened.answer(verb,{Cookie})
- const offered=async()=>{const response=await app.request('/auth/business-open',{method:'HEAD',headers:{'x-test-navigation':new URL(app.origin).host}});return [response.status,response.headers.get('rer-business-open'),response.headers.get('rer-business-open-signed'),response.headers.get('rer-business-open-approval')]}
- assert.deepEqual(await offered(),[204,'1','1','1'])
+ const offered=async()=>{const response=await app.request('/auth/business-open',{method:'HEAD',headers:{'x-test-navigation':new URL(app.origin).host}});return [response.status,response.headers.get('rer-business-open'),response.headers.get('rer-business-open-signed'),response.headers.get('rer-business-open-approval'),response.headers.get('rer-business-open-destinations')]}
+ assert.deepEqual(await offered(),[204,'1','1','1','outside-desk'])
 
  // The one-time link of whoever holds the deployment, while the account has a password.
  const custody=(await (await businessOpen(f,{signed:null})).session()).cookie
@@ -53,7 +53,8 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
 
  // A statement that is wrong in one respect, a second use, and a post from elsewhere start no session.
  const stranger=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify'])
- for(const wrong of [{key:stranger.privateKey},{signed:{sub:'another-owner'}},{signed:{aud:'https://other.example.test'}},{signed:{jti:'business_open:'+randomUUID()}}]){
+ for(const wrong of [{key:stranger.privateKey},{signed:{sub:'another-owner'}},{signed:{aud:'https://other.example.test'}},{signed:{jti:'business_open:'+randomUUID()}},
+  {signed:{destination:'move-in'}},{signed:{destination:'/projects/'+owner.projectId+'/outside-desk'}},{signed:{destination:'outside-desk',sub:'another-owner'}},{signed:{destination:'outside-desk'},approval:opened.id}]){
   const refused=await (await businessOpen(f,wrong)).begin()
   assert.equal(refused.status,400);assert.deepEqual(cookies(refused),[])
  }
@@ -69,6 +70,13 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
   const at=await (await businessOpen(f,{approval})).session()
   assert.equal(at.location,place);assert.match((await as(at.cookie,at.location)).data,/data-approval-(?:action="approve"|id=)/)
  }
+
+ // Or it names the page of the desk he keeps. He lands there in his own workspace, after his second factor where one is needed.
+ const desk=`/projects/${owner.projectId}/outside-desk`,there=await (await businessOpen(f,{signed:{destination:'outside-desk'}})).session()
+ assert.equal(there.location,desk);assert.match((await as(there.cookie,page)).data,/data-approval-action="approve"/)
+ await app.sql("UPDATE project_settings SET settings_json=json_set(settings_json,'$.two_factor_roles',json_array('owner')) WHERE project_id=?",owner.projectId)
+ assert.equal((await (await businessOpen(f,{signed:{destination:'outside-desk'}})).session()).location,'/two-factor?returnTo='+encodeURIComponent(desk))
+ await app.sql("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.two_factor_roles') WHERE project_id=?",owner.projectId)
 
  assert.match((await as(cookie,page)).data,/data-approval-action="approve"/)
  // His yes stands for the day of this sign-in. A key outlives it, so twenty minutes later he opens again to make one.

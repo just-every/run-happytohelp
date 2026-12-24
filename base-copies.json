@@ -5360,7 +5360,16 @@
       },
       "originFiles": [
         "modules/owner-claim/business-open.d.mts"
-      ]
+      ],
+      "adapted": {
+        "src/modules/owner-claim/business-open.d.mts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/modules/owner-claim/business-open.d.mts": {
+          "sha256": "be9bef470a27b6096969b66f1b2a999743ec33d36b357b71b67561c8135ecc22",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/owner-claim/business-open.mjs",
@@ -5374,7 +5383,16 @@
       },
       "originFiles": [
         "modules/owner-claim/business-open.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/owner-claim/business-open.mjs": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/modules/owner-claim/business-open.mjs": {
+          "sha256": "16d6fd48d1b797bea50a96a72b43ce227db79539eee405242ba7dc54b7512af0",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/owner-claim/idp.mjs",

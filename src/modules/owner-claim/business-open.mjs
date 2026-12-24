@@ -4,12 +4,13 @@ import { signedBy } from './verify.mjs';
 
 export const BUSINESS_OPEN_TYPE = 'rer-business-open+jwt';
 export const BUSINESS_OPEN_SECONDS = 60;
-const members = ['aud', 'exp', 'iat', 'installationId', 'iss', 'jti', 'sub', 'v'].join();
+const members = ['aud', 'exp', 'iat', 'installationId', 'iss', 'jti', 'sub', 'v'];
 
 /** `trust` is what the agent door trusts: the deployment's own issuer, installation, origin and key ring. `doorKey`
  * is the installation_id under which the app keeps its revoked signing keys in ik_door_revoked_keys. An app without
- * that table leaves it out, and revokes a key by taking it from its ring. */
-export function businessOpenProof({ db, trust, doorKey }) {
+ * that table leaves it out, and revokes a key by taking it from its ring. `destinations` names the pages of the app at
+ * which a statement may say that the owner opens it, in a member of its own. A statement that names any other is refused. */
+export function businessOpenProof({ db, trust, doorKey, destinations = [] }) {
   const revoked = doorKey === undefined ? '' : ' WHERE NOT EXISTS(SELECT 1 FROM ik_door_revoked_keys WHERE installation_id=? AND kid=ring.value)';
   // The owner the running Business links to this exact installation, while at least one of these keys still counts.
   const linkedOwner = async kids => (await db.prepare(`SELECT owner_id FROM bs_settings
@@ -25,7 +26,8 @@ export function businessOpenProof({ db, trust, doorKey }) {
       const signed = await signedBy(token, BUSINESS_OPEN_TYPE, trust.publicKeys);
       if (!signed) return null;
       const { payload: open, kid } = signed;
-      if (Object.keys(open).sort().join() !== members || open.v !== 1 || open.iss !== trust.issuer
+      const { destination, ...named } = open;
+      if (Object.keys(named).sort().join() !== members.join() || Object.hasOwn(open, 'destination') && !destinations.includes(destination) || open.v !== 1 || open.iss !== trust.issuer
         || open.aud !== trust.appOrigin || open.installationId !== trust.installationId || open.jti !== openId
         || !Number.isSafeInteger(open.iat) || !Number.isSafeInteger(open.exp) || open.iat < 0
         || open.iat - at > 30 || open.exp <= at || open.exp <= open.iat || open.exp - open.iat > BUSINESS_OPEN_SECONDS

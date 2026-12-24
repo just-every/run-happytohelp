@@ -57,7 +57,9 @@ HappyToHelp ask for access. The **redirect URL** in it is the page to which Zend
 allowed the access.
 
 1. In HappyToHelp, open **Settings → Your help desk** and keep **Zendesk** selected. The page
-   shows the address you need in step 2.
+   shows the address you need in step 2. If your agent asked you on Today, its button opens this
+   page once your Business and HappyToHelp both know how. Until then it opens the Inbox, which
+   shows none of the tickets in your Zendesk: go to the page from there.
 2. In Zendesk Admin Center, open **Apps and integrations → APIs → OAuth clients** and choose
    **Add OAuth client**:
    - **Name:** `HappyToHelp`. Zendesk shows it when it asks for the access.

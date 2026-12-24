@@ -3,6 +3,8 @@ export const BUSINESS_OPEN_SECONDS: 60;
 /** The signed members: `sub` is the Business's id of the owner (bs_settings.owner_id), `jti` the one-time Open. */
 export interface SignedBusinessOpen {
   v: 1; iss: string; aud: string; installationId: string; sub: string; jti: string; iat: number; exp: number;
+  /** The page of the app that the owner opened it for: one of `destinations`. */
+  destination?: string;
 }
 export interface BusinessOpenProof {
   /** Whether a signed Open can prove the owner here now: a running Business, a linked owner and a key in use. */
@@ -17,4 +19,6 @@ export function businessOpenProof(options: {
   trust: Readonly<{ issuer: string; installationId: string; appOrigin: string; publicKeys: Readonly<Record<string, JsonWebKey>> }>;
   /** The installation_id under which the app keeps revoked signing keys in ik_door_revoked_keys. Required where that table exists. */
   doorKey?: string;
+  /** Pages at which a signed Open may land. None unless given. */
+  destinations?: readonly string[];
 }): BusinessOpenProof;

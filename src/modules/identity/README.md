@@ -26,6 +26,13 @@ request checks it again, with the Business link, its owner and the key as they a
 then. An Open without a statement signs in and proves nothing more. `HEAD` with
 `RER-Business-Open: 1` says that this version takes an Open, and
 `RER-Business-Open-Signed: 1` that a signed one counts now.
+With a signed one, `RER-Business-Open-Approval: 1` says that the form may carry the id of
+one waiting request in `approval`, and `RER-Business-Open-Destinations: outside-desk`
+names the pages the statement may name in its member `destination`. The owner then lands
+on `/projects/<his workspace>/outside-desk`, after the second factor where one is needed. The
+page is chosen here from that name, never from an address. A statement that names another
+page, or one beside `approval`, starts no session. Send the member only to an installation
+that has just named it: one before 0.4.128 refuses a statement with a member it does not know.
 
 Hosted `rer signin --as operator` uses the Base member confirmation page at
 `/auth/confirm`. First confirmation creates an operator in the original

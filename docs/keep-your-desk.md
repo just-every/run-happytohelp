@@ -20,18 +20,51 @@ If you want to leave your old help desk instead, [move in](moving-in.md).
 for your Run Edit Run Business, which is by invitation for now. It works in the workspace
 that is linked to that Business. The connection itself takes a few minutes.
 
+**What it costs.** HappyToHelp costs nothing, and Zendesk lists its OAuth clients in every Support and
+Suite plan from Team up ([Zendesk's page](https://support.zendesk.com/hc/en-us/articles/4408845965210)).
+Freshdesk needs a plan with API access. HappyToHelp itself runs in your Cloudflare account, for
+which you should have **Workers Paid**: from US$5 a month for the whole account, not for each
+tool, as [Cloudflare's price page](https://developers.cloudflare.com/workers/platform/pricing/) said on
+24 December 2026. If HappyToHelp is there already for another reason, this adds no plan. Your agent runs
+on your own Claude or Codex plan.
+
+**You don't have to connect.** Your team can go on answering in Zendesk or Freshdesk as today. Your agent
+then sees none of those tickets. For a single one, paste the customer's words into your chat with it,
+without what it need not know, and send its answer yourself.
+
+## What connecting takes, and what it allows
+
+| | Zendesk | Freshdesk |
+| --- | --- | --- |
+| Which key | None that you copy. You make an entry of kind Public, an “OAuth client”, and allow the access once | Your own API key |
+| Who | A Zendesk admin makes the entry. Then whoever connects signs in at Zendesk and allows it. That can be the same person | The person whose key it is |
+| What the key could do | Read everything that person can see, and change tickets: the scopes are `read tickets:write` | Everything that person can do in Freshdesk |
+| Reading alone | Not possible: the key can always write to tickets. You decide what your agent may do with it | The same |
+
+**What HappyToHelp writes there** is one thing: a private note or a public answer on a ticket, both only when
+your agent calls for it. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
+assignee or setting, makes no ticket, and adds no webhook by itself.
+
+**Nothing reaches a customer without two things from you:** your agent has the permission
+`happytohelp.outside_desk.answer`, and you said yes. The first answer always waits for a yes, and
+[one about money](#say-yes-to-an-answer) waits each time. To have it read and leave private notes
+only, see [Only private notes](#only-private-notes).
+
 ## Connect Zendesk
 
-You need a Zendesk admin for the first step.
+You need a Zendesk admin for the first step. An **OAuth client** is a named entry in Zendesk that lets
+HappyToHelp ask for access. The **redirect URL** in it is the page to which Zendesk sends you back after you
+allowed the access.
 
 1. In HappyToHelp, open **Settings → Your help desk** and keep **Zendesk** selected. The page
    shows the address you need in step 2.
-2. In Zendesk Admin Center, open **Apps and integrations → APIs → OAuth clients** and add a
-   client:
+2. In Zendesk Admin Center, open **Apps and integrations → APIs → OAuth clients** and choose
+   **Add OAuth client**:
+   - **Name:** `HappyToHelp`. Zendesk shows it when it asks for the access.
    - **Client kind:** choose **Public**. No secret exists that could leak.
-   - **Redirect URL:** paste the address from the page. It is
+   - **Redirect URLs:** paste the address from the page. It is
      `https://<your HappyToHelp>/api/outside-desk/zendesk/callback`.
-   - **Allowed scopes**, if Zendesk asks: `read tickets:write`.
+   - **Scopes:** `read tickets:write`.
 3. Save, and copy the client's **Identifier**.
 4. Back in HappyToHelp, enter your account name (`acme` for `acme.zendesk.com`) and the
    Identifier, and choose **Connect**. Zendesk asks you to allow the access. Sign in there as
@@ -122,10 +155,25 @@ It has eight tools:
 | `happytohelp.outside_desk.learn` | Keeps one short rule from a note that a person changed |
 | `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
 
-Each tool has a permission of its own, except `withdraw`, which goes with `answer`. **If you want
-only private notes, do not give your agent `happytohelp.outside_desk.answer`.** Then it cannot
-write to a customer there at all. Without `happytohelp.people.read` it does not see customers'
-email addresses.
+Each tool has a permission of its own, except `withdraw`, which goes with `answer`. Without
+`happytohelp.people.read` your agent does not see customers' email addresses.
+
+### Only private notes
+
+There is no box to tick for this. Your agent asks your Business for the permissions it needs, so tell it which:
+
+> Ask only for `happytohelp.outside_desk.list`, `happytohelp.outside_desk.read`,
+> `happytohelp.outside_desk.earlier` and `happytohelp.outside_desk.draft`. Do not ask for
+> `happytohelp.outside_desk.answer` or for any import.
+
+Then look yourself. As the owner, open **Activity** in your Business, then **All app grants**, and
+**Grant details** at each entry for HappyToHelp. **Scope** lists what it allows. Look at older ones that still
+work too: a new grant does not end an earlier one. While none that works holds `happytohelp.outside_desk.answer`,
+your agent cannot write to a customer there.
+
+Your Business can also forbid it: under **Set what it must ask you first**, add **External communication** with
+**Never do it**. That holds for every tool of your Business, not for this desk alone, and it counts once
+HappyToHelp has taken the rule over. **Agents & rules** in your Business shows where it is in force.
 
 For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-the-desk-the-company-keeps).
 
@@ -324,12 +372,12 @@ a yes to a kind until you take it back. Notes and answers that are already in yo
 ## Which Cloudflare plan
 
 **Use Workers Paid.** Keeping your desk is meant for the paid plan, as moving in is. It is untried on
-Cloudflare's free plan, and our own count below comes close to its limits. A look asks your desk for
-the open tickets and then reads only those that changed. It stores a few lines, not your history.
+Cloudflare's free plan. A look asks your desk for the open tickets and then reads only those that
+changed. It stores a few lines, not your history.
 
-The free plan allows 50 requests to other services and 50 calls to the database in one run of the
-Worker, and 10 milliseconds of processor time. We counted a desk with 30 open tickets, on a local
-Worker with an invented Zendesk:
+The free plan allows [50 requests to other services, 1,000 calls to the database and 10 milliseconds of
+processor time](https://developers.cloudflare.com/workers/platform/limits/) in one run of the Worker, read on
+24 December 2026. We counted a desk with 30 open tickets, on a local Worker with an invented Zendesk:
 
 | One run | Requests to the desk | Database calls |
 | --- | --- | --- |
@@ -350,15 +398,11 @@ Worker with an invented Zendesk:
 
 - **A look** stops asking your desk after about 40 requests and goes on in the next run, a minute
   later. More open tickets make it take longer, not fail.
-- **Your yes** is the nearest to the limit, with up to 49 of 50. If the key has to be renewed at that very
-  moment, or the ticket changed in the same second, it can go over. Then the answer counts as lost:
-  HappyToHelp asks your desk whether it is there before it tries again.
+- **Calls to the database** stay far below it, also a yes that you give on Today in your Business.
 - **Processor time** is the open question. In our measurement a minute with nothing to do took about
   3 milliseconds and one call of your agent 30 to 45, with the local database in the same count. The
   Worker's own part is smaller, but can be above the 10 that the free plan allows. The older agent
   tools take as much. If Cloudflare stops calls with error 1102, the free plan is not enough.
-- **Other agent tools.** This section counts the tools for the desk you keep. Some of the older tools,
-  for tickets that HappyToHelp keeps itself, need more than 50 database calls.
 
 ## What another desk needs
 

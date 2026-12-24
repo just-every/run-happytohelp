@@ -121,7 +121,7 @@ leave such copies out of the file, because each would come in as a second conver
 
 ## Files and limits
 
-Hosted imports require the Workers Paid D1 query budget. D1 Free permits only 50 queries per invocation and is not supported by this importer. Local trials use the local runtime. The importer enforces at most 1,000 statements per invocation, 100 bound values and 100 KB SQL per statement, and 2 MB values/parameter payloads. See the [D1 platform limits](https://developers.cloudflare.com/d1/platform/limits/); D1 also bounds query/batch duration at 30 seconds.
+Hosted imports need the Workers Paid plan. A review of a large file can use about a minute of processor time, and the free plan ends a run after 10 milliseconds. Local trials use the local runtime. The importer enforces at most 1,000 statements per invocation, 100 bound values and 100 KB SQL per statement, and 2 MB values/parameter payloads. See the [D1 platform limits](https://developers.cloudflare.com/d1/platform/limits/); D1 also bounds query/batch duration at 30 seconds.
 
 Uploads are limited to 2 MiB, with at most 2 MiB of expanded source bytes, 64 ZIP entries, 5,000 source and derived-tag records and 960 KiB per record, the same record bound a Zendesk pull reads. Zendesk Admin Center delivers ZIP archives directly. Help Scout supplies JSON API responses that can also be uploaded as a ZIP. Split larger exports into smaller complete batches, each including the contacts needed by its conversations. Keep the source files until you have checked the report.
 
@@ -667,7 +667,7 @@ Limits and pace:
 - Any owner or admin of the workspace can pull. One pull runs at a time for the workspace, and every owner and admin sees it on the Move in page. The member who started it approves it and resumes it after a stop. A workspace owner can also stop another member's pull before it is approved, or take over one that stopped (or whose member can no longer act) with **Take over pull**: it then reads Zendesk again under the owner's name, and what the other member's batches already hold stays as their imports. An approved pull keeps importing under the member who approved it; if it stops, or that member can no longer act (removed from the workspace, say), a workspace owner can **Stop this pull**: what it imported stays, and the next pull imports the rest. The next pull by any owner or admin starts where the last applied pull stopped, whoever ran it.
 - One workspace holds one Zendesk account. Once it holds Zendesk history, connecting a different subdomain is refused; use another workspace for another account.
 - **Disconnect** removes the stored sign-in and asks Zendesk to revoke it, reporting Zendesk's answer. If Zendesk does not revoke it, remove the OAuth client in Admin Center.
-- Hosted pulls need the Workers Paid plan's D1 budget, as every import does.
+- Hosted pulls need the Workers Paid plan, as every import does.
 
 ### Go back to Zendesk
 

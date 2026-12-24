@@ -245,7 +245,12 @@ Export anything you need before removal.
 ## What you need and what it costs
 
 HappyToHelp is MIT licensed with no seats or subscription fees. Your Cloudflare,
-email and optional AI providers bill your own accounts. Enable R2 and the account
+email and optional AI providers bill your own accounts. Use Cloudflare's **Workers
+Paid** plan: from US$5 a month for the whole account, as
+[its price page](https://developers.cloudflare.com/workers/platform/pricing/) said on
+24 December 2026. HappyToHelp is made for it and untried on the free plan, which ends a
+request after 10 milliseconds of processor time. Agent calls, moving in, a kept help
+desk and an owner's yes from Today in a Business can need more. Enable R2 and the account
 capabilities required by the declaration before deployment. An email sender must
 be verified. Local development needs no external mail or AI credential.
 

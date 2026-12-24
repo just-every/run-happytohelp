@@ -5,6 +5,7 @@ import DeveloperHandoff from '../setup-help/DeveloperHandoff';
 
 const vendors=[{value:'zendesk',label:'Zendesk'},{value:'freshdesk',label:'Freshdesk'}];
 const clientsPage='Apps and integrations → APIs → OAuth clients';
+const workersPrice='https://developers.cloudflare.com/workers/platform/pricing/';
 
 /** `desk` is what the server says of the connection. One that no longer works is connected again to the same account. */
 export default function OutsideDeskConnect({desk,busy,act,onConnected}){
@@ -22,16 +23,17 @@ export default function OutsideDeskConnect({desk,busy,act,onConnected}){
   <div className="sh-steps mt-3">
    {!again&&<Asked name={name} zendesk={zendesk}/>}
    {zendesk?again?<p>The Identifier is the one you used before. You also find it in Zendesk Admin Center under {clientsPage}.</p>:<ZendeskSteps {...desk}/>
-    :<><p><b>Get your API key</b></p><ol>
-     <li>In Freshdesk, choose your picture at the top right, then <b>Profile settings</b>.</li>
+    :<><p><b>Step 1, in Freshdesk: get your API key</b></p><ol>
+     <li>Sign in as the person in whose name your agent works. In Freshdesk, choose your picture at the top right, then <b>Profile settings</b>.</li>
      <li>Choose <b>View API key</b> and copy it.</li>
     </ol><p className="sh-note">The key can do what you can do in Freshdesk. HappyToHelp stores it encrypted.</p></>}
+   {!again&&<p><b>Step 2, here: connect</b></p>}
    <form onSubmit={connect}>
     {!again&&<Field name="outside-account" label={`Your ${name} account`} hint={`The name before .${vendor}.com in your ${name} address.`} value={account} onChange={(_,value)=>setAccount(value)} required/>}
-    {zendesk?<Field name="outside-client" label="Identifier" hint="Of the OAuth client. No secret is needed." value={secret} onChange={(_,value)=>setSecret(value)} required/>
+    {zendesk?<Field name="outside-client" label="Identifier" hint="Zendesk shows it on the entry from step 1. No secret is needed." value={secret} onChange={(_,value)=>setSecret(value)} required/>
      :<Field name="outside-key" type="password" label="API key" value={secret} onChange={(_,value)=>setSecret(value)} required/>}
     <button type="submit" className="btn btn-primary" disabled={busy||!account.trim()||!secret.trim()}>{busy?'Connecting…':'Connect'}</button>
-    {zendesk&&<p className="sh-note">Zendesk opens and asks you to allow this. Then you come back here.</p>}
+    {zendesk&&<p className="sh-note">Zendesk opens. Sign in there as somebody who may see the tickets, and choose Allow. Then you come back here.</p>}
    </form>
   </div>
  </Section>;
@@ -39,27 +41,28 @@ export default function OutsideDeskConnect({desk,busy,act,onConnected}){
 
 function Asked({name,zendesk}){
  return <>
-  <p><b>What HappyToHelp does there</b></p>
+  <p>Your agent then answers the open tickets in {name}. Your team goes on working there as today.</p>
   <ul>
-   <li>It reads tickets and people.</li>
-   <li>It writes notes and answers on tickets.</li>
+   <li><b>Who does what.</b> {zendesk?'A Zendesk admin makes one entry in Zendesk (step 1). Then you sign in at Zendesk and allow the access (step 2). It takes a few minutes, and one person can do both.':'You copy your key in Freshdesk (step 1) and paste it here (step 2).'}</li>
+   <li><b>What it costs.</b> HappyToHelp charges nothing{zendesk?', and the entry is part of your Zendesk plan, from Support Team or Suite Team up':'. Your Freshdesk plan must have API access'}. HappyToHelp itself should run on Cloudflare’s Workers Paid plan: from US$5 a month for your whole Cloudflare account (<a href={workersPrice} target="_blank" rel="noreferrer">Cloudflare’s prices</a>, read in December 2026). If you have that plan, this adds nothing.</li>
+   <li><b>What it may do there.</b> It reads tickets and people, and writes private notes and answers on tickets. {zendesk?'Zendesk asks you to allow “read”, which covers everything you can see there, because the search for open tickets needs it.':''} No answer goes to a customer before your first yes.</li>
+   <li><b>What is kept here.</b> Your tickets stay in {name}. HappyToHelp keeps only the text it works with, and only for a short time.</li>
   </ul>
-  {zendesk&&<p>Zendesk asks you to allow “read”, which covers everything you can see there. The search for open tickets needs it.</p>}
-  <p>Your tickets stay in {name}, and your history is not copied. HappyToHelp keeps only the text it works with, and only for a short time.</p>
-  <p>This is meant for Cloudflare’s paid plan, Workers Paid. Nobody has tried it on the free one.</p>
+  <p><b>Not now?</b> Nothing changes: answer in {name} as you do today. Your agent sees none of those tickets. For a single one, paste the customer’s words into your chat with it and send its answer yourself.</p>
  </>;
 }
 
 function ZendeskSteps({callback,scopes}){
- const steps=`1. In Zendesk Admin Center, open ${clientsPage} and add a client.\n2. Choose Client kind: Public.\n3. Set redirect URL: ${callback}\n4. If Zendesk asks for allowed scopes, enter: ${scopes}\n5. Save. Send the client's Identifier and the Zendesk account name to the workspace owner. No client secret is needed.`;
+ const steps=`1. In Zendesk Admin Center, open ${clientsPage} and choose Add OAuth client.\n2. Name: HappyToHelp. Client kind: Public.\n3. Redirect URLs, paste exactly this: ${callback}\n4. Scopes: ${scopes}\n5. Save. Send the Identifier of the entry and the Zendesk account name to the workspace owner. No secret is needed.`;
  return <>
-  <p><b>Prepare Zendesk</b></p>
+  <p><b>Step 1, in Zendesk: a Zendesk admin makes the entry</b></p>
+  <p>Zendesk calls it an “OAuth client”. It lets HappyToHelp ask for access and holds no password.</p>
   <ol>
-   <li>In Zendesk Admin Center, open <b>{clientsPage}</b> and add a client.</li>
-   <li>Choose the client kind <b>Public</b>.</li>
-   <li>Paste this as the redirect URL:<CopyCommand text={callback} label="Copy address"/></li>
-   <li>If Zendesk asks for allowed scopes, enter <code>{scopes}</code>.</li>
-   <li>Save, then copy the client’s <b>Identifier</b> into the field below.</li>
+   <li>In Zendesk Admin Center, open <b>{clientsPage}</b> and choose <b>Add OAuth client</b>.</li>
+   <li>As <b>Name</b>, enter HappyToHelp. As <b>Client kind</b>, choose <b>Public</b>.</li>
+   <li>Into <b>Redirect URLs</b>, paste this address of your HappyToHelp. Zendesk sends you back to it after you allowed the access.<CopyCommand text={callback} label="Copy address"/></li>
+   <li>Under <b>Scopes</b>, enter <code>{scopes}</code>.</li>
+   <li>Save, then copy the <b>Identifier</b> of the entry. You need it in step 2.</li>
   </ol>
   <details className="sh-guide"><summary>Does somebody else manage your Zendesk?</summary>
    <DeveloperHandoff what="Whoever manages your Zendesk makes a connection there." unlocks="Then you can connect it here." subject="Connect our Zendesk to HappyToHelp" steps={steps}/>

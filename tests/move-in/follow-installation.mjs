@@ -22,8 +22,8 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
  const setup=app.requests.length
  // Each token names the policy it was given under, as the Business's own do.
  const grant=()=>({catalogue:CATALOGUE,installation_id:installation,seq:context.seq,revision:context.revision,document_sha256:createHash('sha256').update(canonical(policy)).digest('hex')})
- const call=async(name,args={},key=randomUUID())=>{
-  const {data}=await app.call('/mcp',{token:await accessToken(context,{seed:'happytohelp',policy:grant()}),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
+ const call=async(name,args={},key=randomUUID(),as={})=>{
+  const {data}=await app.call('/mcp',{token:await accessToken(context,{seed:'happytohelp',policy:grant(),...as}),headers:{Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2025-06-18'},body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:{...args,idempotency_key:key}}}})
   const refused=data.error?.data??data.result?._meta?.['com.runeditrun/error']
   return refused?{refused}:data.result.structuredContent
  }

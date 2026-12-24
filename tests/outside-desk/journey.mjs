@@ -111,7 +111,7 @@ export async function keptDeskJourney(options={}){
   await f.look();let now=await tool('list');assert.equal(now.waiting.find(row=>row.number===again).last_words,'It is solved now, but something else broke.')
   // The new message starts the agent once: one event with one id and one time, however often the desk is looked at.
   const woken=await f.heard();assert.deepEqual(woken.map(({kind,waits,open})=>({kind,waits,open})),[{kind:'wrote',waits:true,open:{tool:'happytohelp.outside_desk.read',args:{id:old.id}}}]);await f.look();assert.deepEqual(await f.heard(),woken)
-  assert.deepEqual([await f.keptWaiting(),await f.keptWaiting({limit:5})],[Date.parse(woken[0].at),undefined])
+  assert.deepEqual([await f.keptWaiting(),await f.keptWaiting({limit:5}),await f.keptWaiting({},'another-client')],[Date.parse(woken[0].at),undefined,undefined])
   assert.equal(now.owner_answers.find(row=>row.number===again).answer,'overtaken');assert.equal(now.owner_answers.find(row=>row.number===answered).answer,'yes_not_sent')
   assert.equal((await tool('withdraw',{id:old.id,approval_id:held.refused.approval.id})).refused,undefined);assert.equal((await tool('list')).owner_answers.find(row=>row.number===again).answer,'withdrawn')
   assert.deepEqual(now.corrections.map(row=>row.person_sent),['Please send the lamp back and we exchange it for you.'])

@@ -86,6 +86,8 @@ export const archivePolicy={
   'customer_turns','customer_ticket_starts','customer_turn_blocks',
   // Another desk's sealed key, its tickets' text and what waits there belong to this installation.
   'outside_desks','outside_desk_authorizations','outside_tickets','outside_writes','outside_rules',
+  // What became of an agent's answers by kind counts for the approvals of this installation.
+  'answer_kinds','answer_kind_marks',
   // Publication proofs are installation-local and cannot authorize a restored outbox.
   'notification_publications','notification_address_versions',
   'escalation_attachment_grants',

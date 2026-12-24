@@ -11,7 +11,9 @@ import type {Permission} from '../../modules/access/catalogue'
 import {targetId} from './input'
 import {customerEffects,type CustomerDelivery} from './external-effects'
 import {customerSurface} from './effect-authority'
-import {externalKind} from './customer-kinds'
+import {answerKind,externalKind} from './customer-kinds'
+import {nameKind} from './answer-kind-names'
+import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {decideMoney} from './money-hold'
 import {toolWithTimes} from './times'
 export interface ExternalAction<State> {
@@ -76,7 +78,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   async amend(args,ctx){
    const actor=await access(ctx)
    if(action.amend)return action.amend(actor,args,ctx)
-   return decideMoney(env,name,args,ctx,actor.projectId,await action.words?.(actor,args)??null)
+   return nameKind(name,await decideMoney(env,name,args,ctx,actor.projectId,await action.words?.(actor,args)??null),actor.projectId)
   },
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)
@@ -96,7 +98,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   },
   run:(args,ctx)=>run(args,ctx),
   // The first reply or article waits for the owner's yes even where his policy lets it run; his yes stands for the kind.
-  standing:externalKind(action.once??customerSurface(name)!),
+  standing:name===REPLY_TOOL?answerKind(name,customerSurface(name)!):externalKind(action.once??customerSurface(name)!),
   effectPolicy:customerEffects(env,name,name,access,(actor,args)=>{
    const snapshot=prepared.get(args)
    return snapshot&&action.delivery(actor,snapshot.state)

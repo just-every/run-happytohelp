@@ -11,7 +11,7 @@ import {policyRefusal,policyState} from '../../vendor/agent-base/modules/agent-d
 import {savedPrincipal} from '../../vendor/agent-base/modules/agent-door/principal'
 import {activeStanding,standingGuard} from '../../vendor/agent-base/modules/agent-door/standing'
 import type {Principal} from '../../vendor/agent-base/modules/agent-door/types'
-import {REPLY} from './customer-kinds'
+import {markKind} from './answer-kinds'
 import {factsToTell} from './facts-told'
 import {replyReadersParams,replyReadersSql} from './reply-audience'
 import {runtime} from './reply-permission'
@@ -44,12 +44,14 @@ export async function agentSend(env:Env,row:{id:string;project_id:string;convers
  const asked={sql:`SELECT 1 FROM contacts ct WHERE ct.project_id=? AND ct.id IN (SELECT value FROM json_each(?)) AND ${doNotWriteAtSql('ct')}>?`,params:[row.project_id,JSON.stringify(receipt.notification_recipient_ids),op.at]}
  if(await env.DB.prepare(asked.sql).bind(...asked.params).first())return {refused:'Somebody it goes to has asked for no more mail since'}
  try{
-  const {standing,origin,...access}=JSON.parse(receipt.access) as ScheduledAccess,{rt}=runtime(env,origin)
+  const {standing,origin,kind,...access}=JSON.parse(receipt.access) as ScheduledAccess,{rt}=runtime(env,origin)
   const principal=await livePrincipal(rt,savedPrincipal({...access,scopes:[...access.scopes],person:{id:actor.id},agent:{id:op.agent_id,name:op.agent_name}} as Principal,'mcp'))
   if(!principal?.scopes.includes(REPLY_TOOL))throw new ToolRefusal('sponsor_unavailable')
   const state=await policyState(rt),refusal=policyRefusal(rt,state,['external'])
   if(refusal)throw new ToolRefusal(refusal.code)
-  const yes=standing&&state.business?await activeStanding(rt,REPLY,state.business,rt.options.trust!.installationId):null
+  // The yes it was scheduled under: to every ordinary reply, or to the kind it named.
+  const given=standing?await env.DB.prepare('SELECT surface FROM agent_door_standing_approvals WHERE id=?').bind(standing).first<{surface:string}>():null
+  const yes=given&&state.business?await activeStanding(rt,given.surface,state.business,rt.options.trust!.installationId):null
   if(standing&&yes?.id!==standing)throw new ToolRefusal('standing_approval_withdrawn')
   const authority=await agentAuthority(env,actor,{...access,person:principal.person,agent:principal.agent,...(yes?{standing:standingGuard(yes)}:{})} as unknown as ToolContext,REPLY_TOOL,'conversations.reply','signed-business')
   const {contact_id}=(await env.DB.prepare('SELECT contact_id FROM conversations WHERE id=? AND project_id=?').bind(row.conversation_id,row.project_id).first<{contact_id:string}>())!
@@ -61,7 +63,7 @@ export async function agentSend(env:Env,row:{id:string;project_id:string;convers
    admission:{requireAvailableRequester:true,[messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:row.id,sourcePart:null},
     [messageCommit]:messageId=>[env.DB.prepare(`UPDATE h2h_agent_operations SET target_type='conversation',at=?,result_json=json_set(json_remove(result_json,'$.access','$.readers','$.mailbox_id','$.tells'),'$.message_id',?)
       WHERE id=? AND project_id=? AND EXISTS(SELECT 1 FROM messages WHERE id=?)`).bind(Date.now(),messageId,row.id,row.project_id,messageId),
-     ...tellStatements(env,row.project_id,told,messageId)]},
+     ...tellStatements(env,row.project_id,told,messageId),...(kind?markKind(env,row.project_id,{...kind},{approvers:kind.approved?[principal.person]:[],standing:standing?{standing}:null},{message:messageId}):[])]},
   }
  }catch(error){
   if(error instanceof ToolRefusal)return {refused:stopped[error.code]??changed}

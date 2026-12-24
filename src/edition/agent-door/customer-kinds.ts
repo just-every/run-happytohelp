@@ -1,4 +1,5 @@
 import type {ClassAndFacts} from '../../vendor/agent-base/modules/agent-door/index'
+import {isKind} from './answer-kind-names'
 import {OUTSIDE_ANSWER} from './outside-desk-names'
 
 /** HappyToHelp's customer-reaching kinds, each with what the owner's first yes means, shown on that first ask. */
@@ -24,3 +25,16 @@ export const standsOnce=(kind:string)=>Object.hasOwn(ONCE,kind)
 /** A reply or an article reaches a customer whenever the tool classes the call external. */
 export const externalKind=(kind:string)=>({words:{[kind]:(CUSTOMER_KINDS[kind]??ONCE[kind])!},...(standsOnce(kind)?{once:true as const}:{}),...(ENDS[kind]?{ends:ENDS[kind]}:{}),
  kind:(_args:Record<string,unknown>,_ctx:unknown,classes:readonly ClassAndFacts[])=>classes.some(item=>item.class==='external')?kind:null})
+
+const ONE_KIND='Your yes sends this answer and lets your manager send later ones of the kind it names here without asking you, until the end date shown with it. Every other answer still asks you. You can take your yes back at any time.'
+/** Ordinary answers to customers: a yes to all of them, or to one kind the agent names (answer-kind-names.ts). The kinds are not known
+ * beforehand, so `words` answers for each of this tool's when it is asked for one. */
+export function answerKind(tool:string,every:string){
+ const all=externalKind(every),named=(surface:unknown)=>isKind(surface,tool)
+ return {...all,words:new Proxy(all.words,{get:(words,surface)=>named(surface)?ONE_KIND:Reflect.get(words,surface),
+   getOwnPropertyDescriptor:(words,surface)=>named(surface)?{value:ONE_KIND,enumerable:true,configurable:true}:Reflect.getOwnPropertyDescriptor(words,surface)}),
+  kind:(args:Record<string,unknown>,ctx:unknown,classes:readonly ClassAndFacts[])=>{
+   const surface=all.kind(args,ctx,classes)
+   return surface&&args.ask_for_kind===true&&isKind(args.kind_id,tool)?args.kind_id:surface
+  }}
+}

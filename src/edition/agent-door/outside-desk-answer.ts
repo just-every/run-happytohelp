@@ -6,7 +6,9 @@ import {vendorName} from '../../modules/outside-desk/store'
 import {plainText} from '../../modules/outside-desk/words'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {askOwnerInput,askOwnerItems,markToAsk,requireOwnerYes} from './ask-owner'
-import {externalKind} from './customer-kinds'
+import {askForKindInput,kindInput,kindItems,nameKind} from './answer-kind-names'
+import {markKind} from './answer-kinds'
+import {answerKind} from './customer-kinds'
 import {customerEffects} from './external-effects'
 import {targetId} from './input'
 import {decideMoney,moneyInput,requireMoneySaid} from './money-hold'
@@ -39,19 +41,19 @@ export function answerTool(env:Env):ToolDefinition{
   authority[nativeAgentAuthority].operationId=ctx.operationId
   bind?.(authority)
   const done=await writeOnce(env,ctx,authority,desk,thread,row.author_id,{ticket,kind:'answer',base:String(args.last_message_id),content,body:content,restsOn:JSON.stringify(grounds),known:[]},
-   moneySaid(env,ctx,args,{projectId:actor.projectId,tool:ANSWER_TOOL,target:{type:'outside_ticket',id:ticket.id}},{sql:'EXISTS(SELECT 1 FROM outside_writes WHERE id=?)',params:[ctx.operationId]}))
+   [...moneySaid(env,ctx,args,{projectId:actor.projectId,tool:ANSWER_TOOL,target:{type:'outside_ticket',id:ticket.id}},{sql:'EXISTS(SELECT 1 FROM outside_writes WHERE id=?)',params:[ctx.operationId]}),...markKind(env,actor.projectId,args,ctx,{write:ctx.operationId})])
   const answer=written(done,ticket,row.vendor)
   return {result:{answer,operation:ctx.operationId},resources:[{uri:`happytohelp://projects/${actor.projectId}/operations/${ctx.operationId}`,name:'Native operation'}]}
  })
  return {name:ANSWER_TOOL,scope:ANSWER_TOOL,title:'Answer a customer in the other desk',
-  description:`Sends the public answer on the ticket in the company’s Zendesk or Freshdesk, in the name the owner chose. The first one waits for his yes, which can then stand for later answers there. ${markToAsk} Without a yes at hand, ${DRAFT} leaves the words as a private note instead. If the customer writes again or a teammate answers there first, a waiting answer is not sent: ${LIST} says so under owner_answers, and ${WITHDRAW} takes it back. The status of the ticket stays as that desk sets it.`,
+  description:`Sends the public answer on the ticket in the company’s Zendesk or Freshdesk, in the name the owner chose. The first one waits for his yes, which can then stand for later answers there, or only for one kind of answer that you name with kind and ask_for_kind. ${markToAsk} Without a yes at hand, ${DRAFT} leaves the words as a private note instead. If the customer writes again or a teammate answers there first, a waiting answer is not sent: ${LIST} says so under owner_answers, and ${WITHDRAW} takes it back. The status of the ticket stays as that desk sets it.`,
   readOnly:false,classes:['external','sensitive'],clauses,
-  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...moneyInput},required:['id','last_message_id','content','rests_on'],additionalProperties:false},
+  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','content','rests_on'],additionalProperties:false},
   outputSchema:object({answer:writtenOutput,operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await openTicket(env,ctx,args.id)).ticket.id}},
   async amend(args,ctx){
    const {actor,thread,content}=await load(args,ctx),said=thread.messages.filter(message=>message.public).reverse().map(({from,text})=>({customer:from==='customer',text}))
-   return decideMoney(env,ANSWER_TOOL,args,ctx,actor.projectId,content,{id:String(args.id),said:spokenOnTicket(said)})
+   return nameKind(ANSWER_TOOL,await decideMoney(env,ANSWER_TOOL,args,ctx,actor.projectId,content,{id:String(args.id),said:spokenOnTicket(said)}),actor.projectId)
   },
   async classify(args,ctx,completed){
    if(completed){await openTicket(env,ctx,args.id);return [...completed]}
@@ -62,11 +64,11 @@ export function answerTool(env:Env):ToolDefinition{
   summary(args){
    const {row,ticket,thread,grounds,content}=snapshot(args),{name,email}=thread.customer
    return {target:{id:ticket.id,name:`#${ticket.number} ${ticket.subject}`},recipients:[email??name??'The customer on this ticket'],
-    items:[...askOwnerItems(ANSWER_TOOL,args),...twiceItems(args),`Public answer in ${vendorName[row.vendor]} on ticket #${ticket.number}${row.author_name?`, in the name of ${row.author_name}`:''}`,groundsLine(grounds)+' The customer does not see this line.',content]}
+    items:[...askOwnerItems(ANSWER_TOOL,args),...twiceItems(args),...kindItems(args),`Public answer in ${vendorName[row.vendor]} on ticket #${ticket.number}${row.author_name?`, in the name of ${row.author_name}`:''}`,groundsLine(grounds)+' The customer does not see this line.',content]}
   },
   run:(args,ctx)=>run(args,ctx),
   committedResult:(args,ctx)=>recovered(env,args,ctx,ANSWER_TOOL,'answer'),
-  standing:externalKind(OUTSIDE_ANSWER),
+  standing:answerKind(ANSWER_TOOL,OUTSIDE_ANSWER),
   effectPolicy:customerEffects(env,ANSWER_TOOL,ANSWER_TOOL,ctx=>deskActor(env,ctx),(actor,args)=>{
    const {row,ticket,thread}=snapshot(args)
    return {audience:'ticket-customers',recipients:1,evidence:{project:actor.projectId,desk:`${row.vendor}:${row.account}`,ticket:ticket.id,number:ticket.number,lastMessage:String(args.last_message_id),author:row.author_id,customer:thread.customer.email}}

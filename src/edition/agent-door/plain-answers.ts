@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import {INSTALLER_TOKEN} from '../../vendor/agent-base/modules/agent-door/installer-grants'
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/types'
+import {markAsked} from './answer-kinds'
 import {explainArguments} from './refusals'
 import {PLAN_TOOL,planStillRunning} from './plan-repeat'
 import {heldWords,todayRequest} from './reply-permission'
@@ -47,6 +48,7 @@ export async function plainAnswer(env:Env,options:AgentDoorOptions,request:Reque
  const approval=(result._meta?.[approvalKey]??error?.approval) as {id:string}|undefined
  if(approval){
   if(token&&INSTALLER_TOKEN.test(token))return response
+  if(typeof (rpc.params?.arguments as Fields|undefined)?.kind==='string')await markAsked(env,approval.id)
   const request=await todayRequest(env,options,approval.id),words=await heldWords(env,options.origin,approval.id,!!request)
   if(!words)return response
   const sources=await sourcesForAgent(env,caller?.(),String(rpc.params?.name),rpc.params?.arguments as Fields)

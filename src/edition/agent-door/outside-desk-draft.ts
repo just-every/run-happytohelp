@@ -4,19 +4,22 @@ import type {WriteRow} from '../../modules/outside-desk/store'
 import {plainText,sameWords} from '../../modules/outside-desk/words'
 import {earlierNotes,writeOnce} from './outside-desk-write'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
+import {kindInput,nameKind} from './answer-kind-names'
+import {markKind} from './answer-kinds'
 import {targetId} from './input'
+import {ANSWER_TOOL} from './outside-desk-names'
 import {asking,baseInput,clauses,connectedDesk,deskTool,DRAFT,groundsLine,LIST,namedGrounds,object,openTicket,outsideId,READ,restsOnInput,threadNow,wordsInput,written,writtenOutput} from './outside-desk-shared'
 import {writeAuthority} from './write-guard'
 
 type Fence={sql:string;values:(string|number|null)[]}
 /** Work inside the company: it reaches no customer, so the policy decides it as any private note. */
 function internal(env:Env,name:string,title:string,description:string,input:Record<string,JsonSchema>,output:Record<string,JsonSchema>,line:(args:any)=>string[],
- native:(args:any,ctx:ToolContext,fence?:Fence)=>Promise<unknown>,committedResult:ToolDefinition['committedResult']):ToolDefinition{
+ native:(args:any,ctx:ToolContext,fence?:Fence)=>Promise<unknown>,committedResult:ToolDefinition['committedResult'],optional:Record<string,JsonSchema>={}):ToolDefinition{
  const execute=async(args:Record<string,unknown>,ctx:ToolContext,fence?:Fence)=>{
   const result=await asking(()=>native(args,ctx,fence))
   return {result:{...result as object,operation:ctx.operationId}}
  }
- return {name,scope:name,title,description,readOnly:false,classes:['standard'],clauses,inputSchema:object(input) as any,outputSchema:object({...output,operation:targetId}) as any,
+ return {name,scope:name,title,description,readOnly:false,classes:['standard'],clauses,inputSchema:{...object(input),properties:{...input,...optional}} as any,outputSchema:object({...output,operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await openTicket(env,ctx,args.id)).ticket.id}},
   async classify(args,ctx){await openTicket(env,ctx,args.id);return [{class:'standard',facts:{measure:1}}]},
   async summary(args,ctx){const {ticket}=await openTicket(env,ctx,args.id);return {target:{id:ticket.id,name:`#${ticket.number} ${ticket.subject}`},items:line(args)}},
@@ -34,20 +37,21 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft in the other desk',
  `Puts your draft on the ticket there as a private note, where the owner works. The customer never sees it. The note says which earlier answer or rule it rests on. Nothing is written when the customer wrote again or somebody answered since you read the ticket. The same draft is never written twice, and a new one takes the place of the last. Learn what became of it from ${LIST} and ${deskTool('report')}.`,
  {id:outsideId,last_message_id:baseInput,content:wordsInput('Only the words you suggest for the customer, ready to send.'),rests_on:restsOnInput},{draft:writtenOutput},args=>['Leave a private note on the ticket in the other desk. The customer does not see it',String(args.content)],
  async(args,ctx,fence)=>{
-  const opened=await openTicket(env,ctx,args.id),{actor,row,ticket}=opened,content=plainText(args.content),grounds=namedGrounds(opened,args.rests_on)
+  const opened=await openTicket(env,ctx,args.id),{actor,row,ticket}=opened,named=await nameKind(ANSWER_TOOL,args,actor.projectId),content=plainText(args.content),grounds=namedGrounds(opened,args.rests_on)
   const desk=await connectedDesk(env,row),there=await earlierNotes(env,desk,ticket,args.last_message_id),earlier=there.filter(note=>!note.outcome)
   const thread=await threadNow(desk,ticket,args.last_message_id)
   const authority=await writeAuthority(env,actor,ctx,DRAFT,'conversations.reply',fence),guard=authority[nativeAgentAuthority]
   const same=earlier.find(note=>sameWords(note.content??'',content))
   if(same){
-   await env.DB.batch([...authorityAssertions(env,authority),agentOperation(env,authority,'outside_ticket',ticket.id,{sql:`EXISTS(${guard.sql})`,params:guard.params},{write:same.id})])
+   await env.DB.batch([...authorityAssertions(env,authority),agentOperation(env,authority,'outside_ticket',ticket.id,{sql:`EXISTS(${guard.sql})`,params:guard.params},{write:same.id}),...markKind(env,actor.projectId,named,ctx,{write:same.id})])
    return {draft:written(same,ticket,row.vendor)}
   }
   // The note is written by the account that connected. The name the owner chose is for answers to customers.
-  const done=await writeOnce(env,ctx,authority,desk,thread,null,{ticket,kind:'note',base:args.last_message_id,content,body:noteText(content,groundsLine(grounds)),restsOn:JSON.stringify(grounds),known:there.map(note=>note.id)})
+  const done=await writeOnce(env,ctx,authority,desk,thread,null,{ticket,kind:'note',base:args.last_message_id,content,body:noteText(content,groundsLine(grounds)),restsOn:JSON.stringify(grounds),known:there.map(note=>note.id)},
+   markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
   if(done.state==='done'&&earlier.length)await env.DB.prepare(`UPDATE outside_writes SET outcome='replaced',outcome_at=? WHERE id IN (SELECT value FROM json_each(?)) AND outcome IS NULL`).bind(Date.now(),JSON.stringify(earlier.map(note=>note.id))).run()
   return {draft:written(done,ticket,row.vendor)}
- },async(args,ctx)=>recovered(env,args,ctx,DRAFT,'draft'))
+ },async(args,ctx)=>recovered(env,args,ctx,DRAFT,'draft'),kindInput)
 
 /** What a call whose answer was lost had already done, from its own stored row. */
 export async function recovered(env:Env,args:Record<string,unknown>,ctx:ToolContext,tool:string,name:string){

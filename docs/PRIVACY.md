@@ -109,6 +109,13 @@ contact, and those waiting under its address, with
 | Notes and answers | `outside_writes` (what your agent wrote there, and what a person sent instead) | When your agent writes in that desk. |
 | Rules for the answers | `outside_rules` | When you write one, or your agent keeps one from a correction. |
 
+### Kinds of answer your agent names
+
+| What | Stored in | When it is collected |
+| --- | --- | --- |
+| The names of the kinds | `answer_kinds` (the words your agent chose, such as "how to reset a password"; it is told never to put a customer's name or details there) | When your agent names the kind of a reply here, or of a draft or answer in the desk you keep. |
+| What became of each answer | `answer_kind_marks` (the id of the request, reply, draft or answer, whether a person said yes or no to it, and the standing yes it went out under; no words) | At the same moments. A mark goes with its reply, draft or answer when that is deleted. The mark of a request and the name of a kind stay until the workspace is deleted. |
+
 ### Request counters and imports
 
 | What | Stored in | When it is collected |

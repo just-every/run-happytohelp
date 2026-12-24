@@ -18,11 +18,10 @@ import {markPublication} from './publication-standing'
 // kind the owner is asked about every time takes this path and grants none.
 // For an article first ask the mark ONLY claims execution. Use Base's live
 // principal, policy, summary, plan and tool checks in executeApproval.
-export async function approvePublication(options:AgentDoorOptions,request:Request,id:string){
+export async function approvePublication(options:AgentDoorOptions,request:Request,id:string,row:ApprovalRecord|null){
  const {db,people}=options
  const read=()=>db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>()
  // Another kind is Base's, which asks who this is itself. Asking here too would cost each yes three calls to the database.
- const row=await read()
  if(!row)return null
  const saved:SavedApproval=JSON.parse(row.saved)
  const once=!!saved.standing&&standsOnce(saved.standing.surface)

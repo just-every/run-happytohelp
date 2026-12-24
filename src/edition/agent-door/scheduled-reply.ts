@@ -9,7 +9,9 @@ import {replyReadersGuard,replyReadersParams,type ReplyReader} from './reply-aud
 
 const longest=366*24*3600000,instant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/
 /** What the agent's access was when it scheduled, so that the send can ask whether it still holds. Ids only. */
-export interface ScheduledAccess {origin:string;consent?:string;clientId?:string;scopes:readonly string[];grant?:ToolContext['grant'];operationId:string;standing:string|null}
+export interface ScheduledAccess {origin:string;consent?:string;clientId?:string;scopes:readonly string[];grant?:ToolContext['grant'];operationId:string;standing:string|null
+ /** The kind of answer its agent named, and whether a person said yes to these words. */
+ kind?:ScheduledPlan['kind']}
 
 export const sendAtInput={send_at:{type:'string' as const,maxLength:40,examples:['2026-03-09T09:00:00+01:00'],
  description:'Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule.'}}
@@ -61,7 +63,7 @@ export async function requireNoneWaiting(env:Env,actor:Actor,conversationId:stri
 export interface ScheduledPlan {
  conversation:{id:string;contact_id:string;mailbox_id:string|null;channel:string;subject:string}
  at:{revision:number;last_message_id:string|null};sendAt:number;content:string
- readers:ReplyReader[];recipientDigest:string;recipientIds:string[];subjectDigest:string;tells:string[]
+ readers:ReplyReader[];recipientDigest:string;recipientIds:string[];subjectDigest:string;tells:string[];kind:{kind:unknown;kind_id:string;approved:boolean}|null
  /** The record of what the manager said about money, written only if the reply is really scheduled. */
  money(guard:{sql:string;params:unknown[]}):D1PreparedStatement[]
 }
@@ -71,7 +73,7 @@ export async function scheduleReply(env:Env,actor:Actor,authority:NativeAgentAut
  if(!ticket)throw new ToolRefusal('not_found')
  if(ticket.revision!==at.revision||ticket.last_message_id!==at.last_message_id)throw new ToolRefusal('revision_conflict')
  if(ticket.status_category==='solved')throw new ToolRefusal('ticket_solved',undefined,{reason:'send_at: the ticket is solved, and a solved ticket holds no reply for later. Send the reply now, which opens the ticket again, or set another status first'})
- const audience=replyReadersGuard(readers),access:ScheduledAccess={origin:ctx.origin,consent:ctx.consent,clientId:ctx.clientId,scopes:ctx.scopes,grant:ctx.grant,operationId:ctx.operationId,standing:ctx.standing?.standing??null}
+ const audience=replyReadersGuard(readers),access:ScheduledAccess={origin:ctx.origin,consent:ctx.consent,clientId:ctx.clientId,scopes:ctx.scopes,grant:ctx.grant,operationId:ctx.operationId,standing:ctx.standing?.standing??null,...(plan.kind?{kind:plan.kind}:{})}
  const scheduled={sql:'EXISTS(SELECT 1 FROM workflow_schedules WHERE id=?)',params:[operationId]}
  const statements=await scheduleStatements(env,actor,ticket,{kind:'reply',due_at:plan.sendAt,timezone:await zoneOf(env,actor.projectId),body:plan.content,owner_id:actor.id,dependency_id:null},{id:operationId,now:workflowNow(env),
   guard:{sql:`${sql} AND EXISTS(SELECT 1 FROM conversations held WHERE held.id=? AND held.contact_id=? AND coalesce(held.requester_id,held.contact_id)=held.contact_id AND held.mailbox_id IS ? AND held.channel=? AND held.subject IS ?)

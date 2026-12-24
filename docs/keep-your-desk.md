@@ -310,7 +310,7 @@ its own record, and that is yours to erase there.
 
 | On the page | What is counted |
 | --- | --- |
-| Waiting for you now | Tickets on which the customer wrote last and nobody has answered |
+| Waiting for you now | Tickets on which the customer wrote last and nobody has answered, among those HappyToHelp looks at. With more than 100 open tickets, the page says beside it how many are left out |
 | Open in your desk | What your desk itself counted at the last look |
 | Answers sent by your agent | Public answers your agent sent itself |
 | Drafts written | Private notes your agent left |
@@ -359,6 +359,10 @@ asks you to connect again because the key ended, do that without disconnecting: 
   the time your desk's search needs: a new message can take some minutes to show in Zendesk's search.
   Your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
 - **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
+  If more are open, a customer can wait on an older one without being counted, and the oldest time is
+  only the oldest that HappyToHelp found. The page and your agent's `list` and `report` then say how
+  many are left out. Check the oldest open tickets in your desk yourself. Once somebody writes on such
+  a ticket, it is among those that changed last.
   In Freshdesk only the status **Open** is searched, not a status you added. One look reads up to 19
   changed tickets in Zendesk and 17 in Freshdesk, fewer when they are long, and the rest from a minute later.
 - **Long tickets.** Your agent sees the newest 50 messages of a ticket, and up to 10,000 characters of

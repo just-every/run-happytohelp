@@ -43,10 +43,12 @@ export interface DeskWrite {
 }
 /** `changed`: the desk refused because the ticket moved. `refused`: it will never take this. `lost`: nobody knows. */
 export type DeskWritten={state:'done';id:string}|{state:'changed'}|{state:'refused';status:number}|{state:'lost'}
+/** One look lists this many open tickets. A desk can have more. */
+export const LISTED=100
 export interface OutsideDesk {
  /** True when a write repeated with the same stamp cannot land twice. Only then is a lost one sent again. */
  readonly conditional:boolean
- /** Open tickets, the last changed first, at most 100, and how many there are in all. */
+ /** Open tickets, the last changed first, at most `LISTED`, and how many there are in all. */
  waiting():Promise<{tickets:DeskTicket[];total:number}>
  /** What became of these, at most `many` at once. One that is gone is absent. */
  readonly many:number

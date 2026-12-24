@@ -15,7 +15,7 @@ export default function OutsideDeskReport({desk}){
  const {report}=desk,{waiting_now:now,first_answer:first}=report;
  return <Section title="What it did">
   <ul>
-   <li>Waiting for you now: {tickets(now.tickets)}{now.oldest_since?`, the oldest since ${when(now.oldest_since)}`:''}</li>
+   <li>Waiting for you now: {tickets(now.tickets)}{now.oldest_since?`, the oldest ${now.beyond>0?'that HappyToHelp found ':''}since ${when(now.oldest_since)}`:''}{now.beyond>0&&<p className="settings-note">HappyToHelp looks at {now.looks_at} open tickets{desk.vendor==='zendesk'?', the ones that changed last':''}. {now.beyond} more {now.beyond===1?'is':'are'} open in {desk.desk}. Somebody can wait there longer without being counted here, so check the oldest open tickets in {desk.desk}.</p>}</li>
    {typeof report.open_there==='number'&&<li>Open in {desk.desk} at the last look: {tickets(report.open_there)}</li>}
    <li>Answers sent by your agent: {report.answers_sent}</li>
    <li>Drafts written: {report.drafts.written}{report.drafts.written>0&&<ul>{drafts.map(([key,label])=><li key={key}>{report.drafts[key]} {label}</li>)}</ul>}</li>

@@ -1,4 +1,4 @@
-import {DeskError,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,LISTED,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {answersOn} from './thread'
 
@@ -31,7 +31,7 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   dear:5,
   spent:api.spent,
   async waiting(){
-   const page=await search('status<pending',100,{sort_by:'updated_at',sort_order:'desc'})
+   const page=await search('status<pending',LISTED,{sort_by:'updated_at',sort_order:'desc'})
    return {tickets:(page.results as any[]).map(ticket),total:Number(page.count)||0}
   },
   async now(numbers){

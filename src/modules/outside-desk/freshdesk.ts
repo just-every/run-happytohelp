@@ -1,4 +1,4 @@
-import {DeskError,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,LISTED,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {answersOn} from './thread'
 import {plainText,sameWords} from './words'
@@ -41,7 +41,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    // Thirty on a page, in no order that Freshdesk promises.
    const page=(number:number)=>read(`search/tickets?query=${encodeURIComponent('"status:2"')}&page=${number}`),first=await page(1),total=Number(first?.total)||0
    const rest=await Promise.all([2,3,4].filter(number=>total>(number-1)*30).map(page))
-   return {tickets:[first,...rest].flatMap(found=>(found?.results??[]) as any[]).map(ticket).sort((a,b)=>b.stamp.localeCompare(a.stamp)).slice(0,100),total}
+   return {tickets:[first,...rest].flatMap(found=>(found?.results??[]) as any[]).map(ticket).sort((a,b)=>b.stamp.localeCompare(a.stamp)).slice(0,LISTED),total}
   },
   async now(numbers){
    const rows=await Promise.all(numbers.map(number=>read(`tickets/${number}`)))

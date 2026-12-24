@@ -1,5 +1,5 @@
 import type {Env} from '../../platform/env'
-import {deskReport,reportWords} from '../../modules/outside-desk/report'
+import {deskReport,reach,reportWords} from '../../modules/outside-desk/report'
 import type {DeskAnswer} from '../../modules/outside-desk/contract'
 import {deskRow,vendorName,type DeskRow,type TicketRow} from '../../modules/outside-desk/store'
 import {lastPublic,threadState} from '../../modules/outside-desk/thread'
@@ -34,14 +34,14 @@ const states={connected:'HappyToHelp looks for new messages by itself.',reconnec
 
 const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s other desk',
  `For a company that keeps its Zendesk or Freshdesk: the open tickets there on which a customer waits, longest first, with the owner’s rules and what he changed in your earlier drafts. These tickets are not in happytohelp.conversations.list. Start here, read one with ${READ}, look for ${EARLIER}, then leave a private note with ${DRAFT} or answer with ${ANSWER_TOOL}. ${untrusted}`,{},
- {connected:{type:'boolean'},desk:maybe,state:text,looked_at:when,look_error:maybe,open_there:when,answers_as:maybe,
+ {connected:{type:'boolean'},desk:maybe,state:text,looked_at:when,look_error:maybe,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},answers_as:maybe,
   waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'Your note on the last message is there already.'}})},
   rules:{type:'array',items:object({id:targetId,rule:text,from:{enum:['owner','correction']}}),description:'Follow these in every draft and answer. In rests_on name only the ones an answer really used. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here.'},
   corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text}),description:`Drafts a person changed before sending. If one teaches something general, keep it with ${deskTool('learn')}.`},
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
-  if(!row)return {connected:false,desk:null,state:'No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk.',looked_at:null,look_error:null,open_there:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
+  if(!row)return {connected:false,desk:null,state:'No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk.',looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
   const [{results:waiting},{results:rules},{results:corrections},{results:kinds}]=await env.DB.batch<any>([
    env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.base_id=t.last_public_id AND w.state='done') has_draft
     FROM outside_tickets t WHERE t.project_id=? AND t.state='waiting' ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),
@@ -49,7 +49,7 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
    env.DB.prepare(`SELECT ticket_id,number,content,sent_text FROM outside_writes WHERE project_id=? AND outcome='sent_changed' AND sent_text IS NOT NULL ORDER BY outcome_at DESC,id LIMIT 10`).bind(actor.projectId),
    kindsStatement(env,ANSWER_TOOL,actor.projectId),
   ])
-  return {connected:true,desk:vendorName[row.vendor],state:states[row.state],looked_at:row.looked_at,look_error:row.look_error,open_there:row.open_total,answers_as:row.author_name,
+  return {connected:true,desk:vendorName[row.vendor],state:states[row.state],looked_at:row.looked_at,look_error:row.look_error,open_there:row.open_total,...reach(row),answers_as:row.author_name,
    waiting:waiting.map((ticket:TicketRow&{has_draft:number})=>({...listed(ticket),has_draft:Boolean(ticket.has_draft)})),rules:rules.map((rule:any)=>({id:rule.id,rule:rule.content,from:rule.source})),
    corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text})),owner_answers:await ownerAnswers(env,ctx,actor.projectId),kinds:kindsShown(kinds)}
  })
@@ -96,8 +96,8 @@ const earlierTool=(env:Env)=>reads(env,EARLIER,'Find earlier answers in the othe
   return {answers:found.map(answer=>({...answer,question:answer.question.slice(0,2000),answer:answer.answer.slice(0,4000),all_answers:shownAnswers(answer.all_answers,row)}))}
  })
 const counts={type:'object',additionalProperties:{type:'integer'}},waited={type:['object','null'],properties:{tickets:{type:'integer'},median_minutes:{type:['integer','null']}}}
-const reportTool=(env:Env)=>reads(env,deskTool('report'),'What was done in the other desk',`Counts since the desk was connected. ${reportWords.drafts} ${reportWords.first_answer} ${reportWords.kept}`,{},
- {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when}),open_there:when,drafts:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited})},
+const reportTool=(env:Env)=>reads(env,deskTool('report'),'What was done in the other desk',`Counts since the desk was connected. ${reportWords.waiting} ${reportWords.drafts} ${reportWords.first_answer} ${reportWords.kept}`,{},
+ {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when,looks_at:{type:'integer'},beyond:when}),open_there:when,drafts:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited})},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
   if(!row)throw new ToolRefusal('no_desk_connected',undefined,{reason:'No other desk is connected.'})

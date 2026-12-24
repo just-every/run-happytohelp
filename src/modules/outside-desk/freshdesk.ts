@@ -1,5 +1,6 @@
 import {DeskError,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
+import {answersOn} from './thread'
 import {plainText,sameWords} from './words'
 
 const statuses:Record<number,DeskTicket['status']>={2:'open',3:'paused',4:'finished',5:'finished'}
@@ -25,8 +26,8 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   if(more)throw new DeskError('desk_too_long')
   const name=row.requester?.name??null
   return {cut:false,messages:[
-   {id:'0',from:'customer' as const,author:name,public:true,text:String(row.description_text??''),at:time(row.created_at)},
-   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at)})),
+   {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
+   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at)})),
   ]}
  }
  const single=async(number:string)=>read(`tickets/${number}?include=requester`)
@@ -54,9 +55,8 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    const wanted=new Set(words.map(word=>word.toLowerCase())),score=(row:any)=>String(row.subject??'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word=>wanted.has(word)).length
    const near=(await recent()).filter(row=>ticket(row).status==='finished'&&String(row.id)!==except&&score(row)).sort((a,b)=>score(b)-score(a)).slice(0,limit)
    const answers=await Promise.all(near.map(async row=>{
-    const whole=await single(String(row.id)),said=whole?(await messages(String(row.id),whole)).messages.filter(message=>message.public):[]
-    const answer=said.findLast(message=>message.from==='company'),{number,url,subject}=ticket(row)
-    return answer?{number,url,subject,question:said[0]!.text,answer:answer.text,answered_at:answer.at}:null
+    const whole=await single(String(row.id))
+    return answersOn(ticket(row),whole&&await messages(String(row.id),whole))
    }))
    return answers.filter(answer=>answer!==null)
   },

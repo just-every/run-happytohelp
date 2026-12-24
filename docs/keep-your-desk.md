@@ -113,7 +113,7 @@ It has eight tools:
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, and what became of answers that waited for your yes |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment |
-| `happytohelp.outside_desk.earlier` | Finds up to three finished tickets with the same words, and your last answer on each |
+| `happytohelp.outside_desk.earlier` | Finds up to three finished tickets with the same words, and every answer your team gave the customer on each |
 | `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
@@ -272,6 +272,11 @@ approvals follow within a minute or so. Notes and answers that are already in yo
   use the other desk through an agent.
 - **Earlier answers.** In Zendesk, the search looks through the words of your earlier tickets. In
   Freshdesk, it compares the subjects of the 100 tickets that changed last, at most 90 days back.
+  Your agent sees all public answers on such a ticket, in order, with who wrote each and when. Your
+  private notes are not shown to it there. One ticket gives up to 12,000 characters of answers, at most
+  4,000 of each, and up to 6,000 of what the customer wrote. What is shortened is marked. Of a Zendesk
+  ticket the newest 100 messages count. Freshdesk names nobody with a message, so your agent sees a
+  number there instead, except for the person whose name is on your answers.
 
 ## Which Cloudflare plan
 

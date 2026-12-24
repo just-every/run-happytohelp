@@ -80,6 +80,10 @@ export async function keptDeskJourney(options={}){
   const both=await f.heard();assert.deepEqual(both[0],woken[0]);assert.deepEqual(both.slice(1).map(event=>event.open.args.id),[order.id])
   assert.equal((await write('draft',hidden,'A person looks at this.')).draft.state,'written');assert.deepEqual(await f.heard(),woken);played.staffAnswers(again,'We are on it.');await f.look();assert.deepEqual(await f.heard(),[])
   assert.deepEqual([...played.readClosed()].filter(id=>!answers.some(answer=>answer.number===String(id))).length<=3,true)
+  // An earlier ticket shows every answer the team gave there, not only the farewell, and no private note.
+  const past=played.customerOpens('Zephyrine lamp flickers','Why does it flicker?');played.staffAnswers(past,'Turn the dimmer up to full once.',{author:colleague.id});played.staffAnswers(past,'A word among colleagues.',{public:false});played.customerWrites(past,'Thank you!');played.staffAnswers(past,'You are welcome.',{author:played.staff[0].id,solve:true})
+  const {answers:[whole]}=await tool('earlier',{id:first.id,words:['Zephyrine']});assert.deepEqual([whole.number,whole.question,whole.answer,whole.older_answers],[String(past),'Why does it flicker?','You are welcome.',false])
+  assert.deepEqual(whole.all_answers.map(({asked,answer,author,cut})=>[asked,answer,author,cut]),[['Why does it flicker?','Turn the dimmer up to full once.',colleague.name,false],['Thank you!','You are welcome.',played.staff[0].name,false]])
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.
   assert.deepEqual(f.left().filter(({url})=>new URL(url).host!==new URL(played.origin).host),[]);assert.deepEqual(await f.app.first('SELECT (SELECT count(*) FROM conversations) tickets,(SELECT count(*) FROM contacts) contacts'),{tickets:0,contacts:0})

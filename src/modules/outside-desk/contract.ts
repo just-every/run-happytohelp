@@ -19,13 +19,18 @@ export interface DeskMessage {
  /** Decided by the author's role in that desk, never by what the text says. */
  from:'customer'|'company'
  author:string|null
+ /** Their number there, also where the desk does not give a name with it. */
+ author_id:string|null
  public:boolean
  text:string
  at:number
 }
 /** The newest messages, oldest first. `cut`: there are older ones. */
 export interface DeskThread {ticket:DeskTicket;customer:{name:string|null;email:string|null};messages:DeskMessage[];cut:boolean}
-export interface DeskAnswer {number:string;url:string;subject:string;question:string;answer:string;answered_at:number}
+/** `question` is the customer's first message and `answer` the company's last. `all_answers` holds every public one of the company in
+ * order, each with what the customer wrote since the one before. `older_answers`: the ticket has older messages that were not read. */
+export interface DeskAnswer {number:string;url:string;subject:string;question:string;answer:string;answered_at:number;older_answers:boolean
+ all_answers:{asked:string|null;answer:string;author:string|null;author_id:string|null;at:number}[]}
 export interface DeskWrite {
  text:string
  public:boolean

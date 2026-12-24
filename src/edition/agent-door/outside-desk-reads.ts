@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {deskReport,reportWords} from '../../modules/outside-desk/report'
-import {deskRow,vendorName,type TicketRow} from '../../modules/outside-desk/store'
+import type {DeskAnswer} from '../../modules/outside-desk/contract'
+import {deskRow,vendorName,type DeskRow,type TicketRow} from '../../modules/outside-desk/store'
 import {lastPublic,threadState} from '../../modules/outside-desk/thread'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {targetId} from './input'
@@ -58,12 +59,30 @@ const readTool=(env:Env)=>reads(env,READ,'Read one ticket in the other desk',`Re
   const {row,ticket}=await openTicket(env,ctx,id),thread=await (await connectedDesk(env,row)).read(ticket.number)
   if(!thread)throw new ToolRefusal('not_found',undefined,{reason:`Ticket #${ticket.number} is no longer in the other desk.`})
   return {ticket:{id:ticket.id,number:ticket.number,url:ticket.url,subject:thread.ticket.subject,state:threadState(thread),customer_name:thread.customer.name,customer_email:seesPeople(ctx)?thread.customer.email:null,last_message_id:lastPublic(thread)?.id??null,
-   older_messages:thread.cut||thread.messages.length>shownMessages,messages:thread.messages.slice(-shownMessages).map(message=>({...message,text:message.text.slice(0,shownText)}))}}
+   older_messages:thread.cut||thread.messages.length>shownMessages,messages:thread.messages.slice(-shownMessages).map(({author_id:_,...message})=>({...message,text:message.text.slice(0,shownText)}))}}
  })
+/** The answers on one ticket share the room there is, so a long one gives way before a short one, and none is left out. */
+const answerRoom={each:4000,all:12000},askedRoom={each:2000,all:6000}
+function share(texts:readonly string[],{each,all}:{each:number;all:number}){
+ let left=all
+ for(const [index,length] of texts.map(text=>Math.min(text.length,each)).sort((a,b)=>a-b).entries()){
+  const part=Math.floor(left/(texts.length-index))
+  if(length>part)return part
+  left-=length
+ }
+ return each
+}
+function shownAnswers(all:DeskAnswer['all_answers'],{author_id,author_name}:Pick<DeskRow,'author_id'|'author_name'>){
+ const answer=share(all.map(item=>item.answer),answerRoom),asked=share(all.flatMap(item=>item.asked??[]),askedRoom)
+ return all.map(item=>({...item,author:item.author??(item.author_id===author_id?author_name:null),answer:item.answer.slice(0,answer),asked:item.asked?.slice(0,asked)??null,cut:item.answer.length>answer||(item.asked?.length??0)>asked}))
+}
 const earlierTool=(env:Env)=>reads(env,EARLIER,'Find earlier answers in the other desk',
- `Searches that desk now for finished tickets with all of these words and gives up to three, each with what was asked and the company’s last answer. Nothing is copied here but their numbers. Name the ones you used in rests_on. ${untrusted}`,
+ `Searches that desk now for finished tickets with all of these words and gives up to three. all_answers holds every public answer of the company on that ticket, oldest first, each with who wrote it, when, and what the customer wrote just before. Read them all: answer is only the last one, often no more than a farewell. Private notes are not shown. Nothing is copied here but the tickets’ numbers. Name the ones you used in rests_on. ${untrusted}`,
  {id:outsideId,words:{type:'array',items:{type:'string',minLength:2,maxLength:40},minItems:1,maxItems:6,description:'Single words from the question, the most telling first, such as ["refund","shipping"]. Fewer words find more. No names of people.'}},
- {answers:{type:'array',items:object({number:text,url:text,subject:text,question:text,answer:text,answered_at:{type:'integer'}})}},
+ {answers:{type:'array',items:object({number:text,url:text,subject:text,question:{...text,description:'The customer’s first message.'},answer:{...text,description:'The company’s last answer.'},answered_at:{type:'integer'},
+  all_answers:{type:'array',items:object({asked:{...maybe,description:'What the customer wrote since the answer before. Null when nothing.'},answer:text,author:{...maybe,description:'Null when that desk gives no name with its messages.'},
+   author_id:{...maybe,description:'Who it was in that desk, to tell teammates apart.'},at:{type:'integer'},cut:{type:'boolean',description:'This answer or question is longer than what is shown.'}})},
+  older_answers:{type:'boolean',description:'The ticket has older messages that were not read.'}})}},
  async({id,words},ctx)=>{
   // Letters and digits only: a mark such as a colon or a minus would mean something to a desk's search.
   const plain=[...new Set((words as string[]).flatMap(word=>word.match(/[\p{L}\p{N}]+/gu)??[]))].slice(0,6)
@@ -71,7 +90,7 @@ const earlierTool=(env:Env)=>reads(env,EARLIER,'Find earlier answers in the othe
   const {row,ticket}=await openTicket(env,ctx,id),found=await (await connectedDesk(env,row)).earlier(plain,ticket.number,3)
   const shown=[...new Set([...JSON.parse(ticket.earlier_json) as string[],...found.map(answer=>answer.number)])].slice(-20)
   await env.DB.prepare('UPDATE outside_tickets SET earlier_json=? WHERE id=?').bind(JSON.stringify(shown),ticket.id).run()
-  return {answers:found.map(answer=>({...answer,question:answer.question.slice(0,2000),answer:answer.answer.slice(0,4000)}))}
+  return {answers:found.map(answer=>({...answer,question:answer.question.slice(0,2000),answer:answer.answer.slice(0,4000),all_answers:shownAnswers(answer.all_answers,row)}))}
  })
 const counts={type:'object',additionalProperties:{type:'integer'}},waited={type:['object','null'],properties:{tickets:{type:'integer'},median_minutes:{type:['integer','null']}}}
 const reportTool=(env:Env)=>reads(env,deskTool('report'),'What was done in the other desk',`Counts since the desk was connected. ${reportWords.drafts} ${reportWords.first_answer} ${reportWords.kept}`,{},

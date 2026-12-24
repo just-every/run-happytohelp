@@ -35,6 +35,10 @@ export async function freshdeskJourney(){
   played.customerWrites(Number(third),'It is me again.');await f.look();assert.equal((await f.waiting())[third],undefined);assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
 
   assert.equal((await f.heard()).length,1,'the erased person starts no agent');assert.equal((await tool('answer',{...draft,id:found.id,last_message_id:found.last_message_id,money:'none'})).answer.state,'written');assert.deepEqual(await f.heard(),[])
+  // Every answer on an earlier ticket. Freshdesk gives a number with each and no name, so only who connected is named.
+  const past=played.customerOpens('Zephyrine lamp flickers','Why does it flicker?'),[own,colleague]=played.staff;played.staffAnswers(past,'Turn the dimmer up to full once.');played.staffAnswers(past,'A word among colleagues.',{public:false});played.customerWrites(past,'Thank you!');played.staffAnswers(past,'You are welcome.',{author:own.id,solve:true})
+  const {answers:[whole]}=await tool('earlier',{id:one.id,words:['Zephyrine']});assert.equal(whole.answer,'You are welcome.')
+  assert.deepEqual(whole.all_answers.map(({asked,answer,author,author_id})=>[asked,answer,author,author_id]),[['Why does it flicker?','Turn the dimmer up to full once.',null,String(colleague.id)],['Thank you!','You are welcome.',own.name,String(own.id)]])
   played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
   assert.equal((await f.page('',{method:'DELETE'})).key,'by_hand');await f.settle();assert.deepEqual(await f.heard(),[])
   const store=await stored(f);for(const words of [...played.secrets(),'We look into it','short question',ticket(first).comments[0].text])assert.deepEqual(holding(store,words),[],words)

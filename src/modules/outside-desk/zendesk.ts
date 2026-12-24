@@ -1,5 +1,6 @@
-import {DeskError,type DeskAnswer,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
+import {answersOn} from './thread'
 
 export const zendeskOrigin=(account:string)=>`https://${account}.zendesk.com`
 const statuses:Record<string,DeskTicket['status']>={new:'open',open:'open',pending:'paused',hold:'paused'}
@@ -18,7 +19,7 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   const people=new Map<unknown,any>((page.users??[]).map((user:any)=>[user.id,user]))
   const messages=(page.comments as any[]).map((row):DeskMessage=>{
    const author=people.get(row.author_id),customer=row.author_id===requester||author?.role==='end-user'
-   return {id:String(row.id),from:customer?'customer':'company',author:author?.name??null,public:row.public===true,text:String(row.plain_body??row.body??''),at:time(row.created_at)}
+   return {id:String(row.id),from:customer?'customer':'company',author:author?.name??null,author_id:String(row.author_id),public:row.public===true,text:String(row.plain_body??row.body??''),at:time(row.created_at)}
   }).sort((a,b)=>a.at-b.at||Number(a.id)-Number(b.id))
   return {messages,cut:page.meta?.has_more===true}
  }
@@ -50,12 +51,7 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    const quiet='status>hold ',order={sort_by:'updated_at',sort_order:'desc'}
    let {results}=await search(quiet+words.join(' '),limit+1,order)
    if(!results.length&&words.length>1)({results}=await search(quiet+words.slice(0,2).join(' '),limit+1,order))
-   const answers=await Promise.all((results as any[]).filter(row=>String(row.id)!==except).slice(0,limit).map(async(row):Promise<DeskAnswer|null>=>{
-    const said=(await comments(String(row.id),row.requester_id))?.messages.filter(message=>message.public)??[]
-    const answer=said.findLast(message=>message.from==='company'),question=said.find(message=>message.from==='customer')
-    const {number,url,subject}=ticket(row)
-    return answer?{number,url,subject,question:question?.text??'',answer:answer.text,answered_at:answer.at}:null
-   }))
+   const answers=await Promise.all((results as any[]).filter(row=>String(row.id)!==except).slice(0,limit).map(async row=>answersOn(ticket(row),await comments(String(row.id),row.requester_id))))
    return answers.filter(answer=>answer!==null)
   },
   async write(number,{text,public:open,author,stamp,marker}){

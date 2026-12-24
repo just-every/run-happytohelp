@@ -1,7 +1,7 @@
-import type {DeskMessage,DeskThread} from './contract'
+import type {DeskAnswer,DeskMessage,DeskThread,DeskTicket} from './contract'
 import type {TicketState} from './store'
 
-const spoken=(thread:DeskThread)=>thread.messages.filter(message=>message.public)
+const spoken=(thread:Pick<DeskThread,'messages'>)=>thread.messages.filter(message=>message.public)
 /** The last public message. What an answer is written to: a private note there does not change it. */
 export const lastPublic=(thread:DeskThread)=>spoken(thread).at(-1)
 /** A customer waits when the ticket is open there and nobody has answered their last message. */
@@ -12,6 +12,17 @@ export function threadState(thread:DeskThread):TicketState{
 export function waitingSince(thread:DeskThread){
  const said=spoken(thread),answered=said.findLastIndex(message=>message.from==='company')
  return said[answered+1]?.at??null
+}
+/** What the company answered in public on an earlier ticket, or null when it never did. */
+export function answersOn({number,url,subject}:DeskTicket,thread:Pick<DeskThread,'messages'|'cut'>|null):DeskAnswer|null{
+ const said=thread?spoken(thread):[],all:DeskAnswer['all_answers']=[]
+ let asked:string[]=[]
+ for(const {from,text,author,author_id,at} of said){
+  if(from==='customer'){asked.push(text);continue}
+  all.push({asked:asked.length?asked.join('\n\n'):null,answer:text,author,author_id,at});asked=[]
+ }
+ const last=all.at(-1)
+ return last?{number,url,subject,question:said.find(message=>message.from==='customer')?.text??'',answer:last.answer,answered_at:last.at,all_answers:all,older_answers:thread!.cut}:null
 }
 /** The newest message of any kind: what a write whose answer was lost must be newer than. */
 export const newest=(thread:DeskThread)=>thread.messages.at(-1)?.id??'0'

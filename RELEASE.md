@@ -19,6 +19,7 @@ Your Business can answer several requests in one go. You can take a lasting yes 
 - **Another desk in its place is left alone.** When you disconnect one desk and connect another while HappyToHelp still asks the first, that late answer no longer changes, disconnects or names the new one, and its waiting times and count of open tickets are not mixed up.
 - Disconnecting takes back the key the desk held at the end, also when it was renewed a moment before.
 - **A reply whose address changes at that very moment is not put on the ticket.** In 0.4.126 it was stored there as sent by your yes, while its mail was refused. Now the request waits for you again.
+- **The guide says what starts your agent for a kept desk.** The helper program beside your agent must read `happytohelp.outside.list`. One that reads only conversations and held mail hears nothing from your Zendesk or Freshdesk, on 0.4.126 too. The [guide](docs/keep-your-desk.md#how-soon-it-sees-a-new-message) no longer promises a start by itself.
 - The guides name the limits Cloudflare gives today.
 
 **Before you rely on it**
@@ -27,7 +28,7 @@ Your Business can answer several requests in one go. You can take a lasting yes 
 - **A request for one kind of answer** gets a fresh choice each time, because each answer adds to the record it shows. So does a request that your Business keeps in its older form.
 - When the first answer of a group cannot be confirmed, your Business passes on nothing that depended on it, and does not try again by itself.
 - An interrupted yes is looked at when somebody asks. There is no check on a timer.
-- An interrupted publication never brings a lasting yes, even where the article is out. The next article asks you again.
+- An interrupted publication never brings a lasting yes, even where the article is out. The next article asks you again, also when the interrupted run comes back late.
 - **Not confirmed** means: look at the ticket or the article before anybody does it again.
 - A yes that broke off under 0.4.126 after it had begun stays not confirmed where nothing is stored.
 - Keeping your help desk was never tried on a real Zendesk or Freshdesk, only on played ones.
@@ -53,6 +54,7 @@ Pause and drain again, and back up D1. No statement is needed: restore the recor
 
 - A question that waits again after an interruption can be answered on 0.4.126. One that ended as done or not confirmed stays so.
 - A yes that is interrupted there says "running" until 0.4.127 returns.
+- **If your Business shows Today while 0.4.126 is back and such a yes is still running, it can drop that request from Today for good.** It then does not return there with 0.4.127 either. Open **Review** in HappyToHelp: it shows whether the request was done or waits for you. Look there first and never repeat the action yourself.
 - Several answers from one form need a fresh press again after the first.
 - The entries that 0.4.127 wrote in the security log stay.
 

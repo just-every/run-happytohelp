@@ -2,7 +2,7 @@ import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {outsideDoorErasure} from '../../edition/agent-door/outside-desk-erasure'
 import {decryptToken} from '../integrations/secrets'
-import type {DeskRow} from './store'
+import {sameDesk,type DeskRow} from './store'
 import {revokeZendesk} from './zendesk-oauth'
 
 /** Text of an outside ticket goes this long after nobody waits on the company there, or after the desk could last be read. */
@@ -42,7 +42,7 @@ export const FORGET_JOB='outside-desk-forget'
 export async function disconnect(env:Env,row:DeskRow,recorded:(guard:{sql:string;params:unknown[]})=>D1PreparedStatement):Promise<'revoked'|'refused'|'unreachable'|'by_hand'|null>{
  const {results}=await env.DB.prepare('SELECT ticket_id id FROM outside_writes WHERE project_id=?1 UNION SELECT id FROM outside_tickets WHERE project_id=?1').bind(row.project_id).all<{id:string}>()
  for(let from=0;from<results.length;from+=100)await env.JOBS.send({type:FORGET_JOB,id:row.project_id,projectId:row.project_id,tickets:results.slice(from,from+100).map(({id})=>id)})
- const connection='project_id=? AND vendor=? AND account=? AND connected_at=?',params=[row.project_id,row.vendor,row.account,row.connected_at]
+ const {sql:connection,params}=sameDesk(row)
  const [,gone]=await env.DB.batch<{access_ciphertext:string}>([recorded({sql:`EXISTS(SELECT 1 FROM outside_desks WHERE ${connection})`,params}),
   env.DB.prepare(`DELETE FROM outside_desks WHERE ${connection} RETURNING access_ciphertext`).bind(...params)])
  // The key it held at the end. A look may have renewed the one in `row`.

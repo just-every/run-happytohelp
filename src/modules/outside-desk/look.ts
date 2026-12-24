@@ -4,7 +4,7 @@ import {tellBusiness,tellConnected} from './business'
 import {DeskError,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
 import {forgetQuiet} from './keep'
 import {draftOutcome,median} from './outcome'
-import {activeSql,openDesk,type DeskRow,type TicketRow,type WriteRow} from './store'
+import {activeSql,openDesk,sameDesk,type DeskRow,type TicketRow,type WriteRow} from './store'
 import {lastPublic,threadState,waitingSince} from './thread'
 import {lineOf} from './words'
 import {resolve} from './write'
@@ -31,8 +31,9 @@ export async function wakeDesks(env:Env,now:number){
 export async function lookAtDesk(env:Env,projectId:string){
  const now=Date.now(),row=await env.DB.prepare(`SELECT d.*,(${activeSql('d.project_id')}) active FROM outside_desks d WHERE d.project_id=?`).bind(projectId).first<DeskRow&{active:number}>()
  if(!row)return
+ const same=sameDesk(row)
  // Forgetting costs as many database calls as a look, so a run does one of the two.
- if(await forgetQuiet(env,row,now)){await env.DB.prepare('UPDATE outside_desks SET next_look_at=? WHERE project_id=?').bind(now,projectId).run();return}
+ if(await forgetQuiet(env,row,now)){await env.DB.prepare(`UPDATE outside_desks SET next_look_at=? WHERE ${same.sql}`).bind(now,...same.params).run();return}
  if(!row.active||row.state!=='connected')return
  let next=(row.hook_seen_at??0)>now-day?seldom:often,error:string|null=null,done:string[]=[]
  const tell=toldEach-await tellConnected(env,row)
@@ -45,7 +46,7 @@ export async function lookAtDesk(env:Env,projectId:string){
  // A message that announced itself during this look, also on a ticket named before, is asked for at the next tick.
  await env.DB.prepare(`UPDATE outside_desks SET next_look_at=CASE WHEN hook_seen_at IS ?1 THEN ?2 ELSE ?3 END,
   named_json=CASE WHEN hook_seen_at IS ?1 THEN (SELECT json_group_array(value) FROM json_each(named_json) WHERE value NOT IN (SELECT value FROM json_each(?4))) ELSE named_json END,
-  looked_at=CASE WHEN ?5 IS NULL THEN ?3 ELSE looked_at END,look_error=?5 WHERE project_id=?6 AND connected_at=?7`).bind(row.hook_seen_at,now+next,now,JSON.stringify(done),error,projectId,row.connected_at).run()
+  looked_at=CASE WHEN ?5 IS NULL THEN ?3 ELSE looked_at END,look_error=?5 WHERE ${same.sql}`).bind(row.hook_seen_at,now+next,now,JSON.stringify(done),error,...same.params).run()
 }
 
 /** Returns the named tickets that were dealt with, and whether something is left for the next minute. */
@@ -72,11 +73,11 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number)
   if(room<1)break
   read.push(...await Promise.all(changed.slice(read.length,read.length+room).map(async ticket=>({ticket,thread:await readable(()=>desk.read(ticket.number))}))))
  }
- const statements:D1PreparedStatement[]=[]
+ const statements:D1PreparedStatement[]=[],same=sameDesk(row)
  for(const {ticket,thread} of read)if(thread!==undefined)statements.push(...await ticketStatements(env,row,ticket,thread,before.get(ticket.number),drafts,own,now))
  for(const number of left)if(before.has(number)&&!became.has(number))statements.push(...await ticketStatements(env,row,null,null,before.get(number),drafts,own,now))
- if(left.length)statements.push(env.DB.prepare('UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?))').bind(now,row.project_id,JSON.stringify(left)))
- statements.push(env.DB.prepare('UPDATE outside_desks SET open_total=? WHERE project_id=?').bind(total,row.project_id),...await measured(env,row,desk,now))
+ if(left.length)statements.push(env.DB.prepare(`UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`).bind(now,row.project_id,JSON.stringify(left),...same.params))
+ statements.push(env.DB.prepare(`UPDATE outside_desks SET open_total=? WHERE ${same.sql}`).bind(total,...same.params),...await measured(env,row,desk,now))
  await env.DB.batch(statements)
  await tellBusiness(env,row,tell)
  const waits=new Set(changed.slice(read.length).map(ticket=>ticket.number)),done=left.filter(number=>!waits.has(number))
@@ -84,7 +85,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number)
 }
 
 async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thread:DeskThread|null,known:TicketRow|undefined,drafts:readonly WriteRow[],own:ReadonlySet<string|null>,now:number){
- const statements:D1PreparedStatement[]=[],id=known?.id??crypto.randomUUID()
+ const statements:D1PreparedStatement[]=[],id=known?.id??crypto.randomUUID(),same=sameDesk(desk)
  for(const draft of drafts)if(draft.ticket_id===known?.id){
   const found=draftOutcome(thread,draft,own)
   if(found)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,sent_text=?,outcome_at=? WHERE id=? AND outcome IS NULL AND content IS NOT NULL').bind(found.outcome,found.sent,now,draft.id))
@@ -101,19 +102,19 @@ async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thre
  // The desk's times count whole seconds, so a message from that very second is taken as new and nobody is missed.
  const told=known?.told_id??(last&&last.at<Math.floor(desk.connected_at/1000)*1000?last.id:null)
  statements.push(env.DB.prepare(`INSERT INTO outside_tickets(id,project_id,number,url,subject,customer_name,customer_hash,state,stamp,last_public_id,excerpt,waiting_since,quiet_at,told_id,opened_at,seen_at)
-  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM outside_desks WHERE project_id=? AND connected_at=?)
+  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})
   ON CONFLICT(project_id,number) DO UPDATE SET url=excluded.url,subject=excluded.subject,customer_name=excluded.customer_name,customer_hash=excluded.customer_hash,state=excluded.state,stamp=excluded.stamp,
    last_public_id=excluded.last_public_id,excerpt=excluded.excerpt,waiting_since=excluded.waiting_since,quiet_at=CASE WHEN excluded.state='waiting' THEN NULL ELSE coalesce(outside_tickets.quiet_at,excluded.quiet_at) END,seen_at=excluded.seen_at
   WHERE outside_tickets.state<>'erased'`)
   .bind(id,desk.project_id,ticket.number,ticket.url,lineOf(ticket.subject,300),thread.customer.name,thread.customer.email?await hashToken(thread.customer.email.trim().toLowerCase()):null,state,stamp,
-   last?.id??null,waits?lineOf(last!.text):'',waits?waitingSince(thread):null,waits?null:now,told,ticket.opened_at,now,desk.project_id,desk.connected_at))
+   last?.id??null,waits?lineOf(last!.text):'',waits?waitingSince(thread):null,waits?null:now,told,ticket.opened_at,now,...same.params))
  return statements
 }
 
 /** How long customers waited for the first answer, from the desk's own times: once for before, and once a day for since. */
 async function measured(env:Env,row:DeskRow,desk:OutsideDesk,now:number){
  if(row.before_json&&(row.measured_at??0)>now-day)return []
- const minutes=row.before_json?await desk.firstAnswers(row.connected_at,now):await desk.firstAnswers(0,row.connected_at)
- return [env.DB.prepare(`UPDATE outside_desks SET ${row.before_json?'since_json':'before_json'}=?,measured_at=? WHERE project_id=?`)
-  .bind(JSON.stringify({tickets:minutes.length,median_minutes:median(minutes)}),row.before_json?now:now-day,row.project_id)]
+ const same=sameDesk(row),minutes=row.before_json?await desk.firstAnswers(row.connected_at,now):await desk.firstAnswers(0,row.connected_at)
+ return [env.DB.prepare(`UPDATE outside_desks SET ${row.before_json?'since_json':'before_json'}=?,measured_at=? WHERE ${same.sql}`)
+  .bind(JSON.stringify({tickets:minutes.length,median_minutes:median(minutes)}),row.before_json?now:now-day,...same.params)]
 }

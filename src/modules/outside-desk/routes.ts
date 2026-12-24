@@ -13,7 +13,7 @@ import {deskHook} from './hook'
 import {disconnect,KEEP_DAYS} from './keep'
 import {DESK_JOB} from './look'
 import {deskReport} from './report'
-import {activeSql,deskRow,openDesk,sealedGrant,vendorDesk,vendorName,type DeskRow} from './store'
+import {activeSql,deskRow,openDesk,sameDesk,sealedGrant,vendorDesk,vendorName,type DeskRow} from './store'
 import {exchangeZendeskCode,ZENDESK_CALLBACK,ZENDESK_SCOPES,zendeskConsentUrl,type TokenGrant} from './zendesk-oauth'
 
 const words:Record<DeskError['code'],string>={desk_unreachable:'The desk did not answer. Try again in a moment.',desk_reconnect:'The desk no longer accepts the connection. Connect it again.',
@@ -122,15 +122,17 @@ outsideDeskRoutes.get(`${project}/people`,async c=>{const {row}=await connected(
 outsideDeskRoutes.put(`${project}/name`,async c=>{
  const {actor,row}=await connected(c),id=text((await body(c)).id),person=(await (await openDesk(c.env,row)).people()).find(one=>one.id===id)
  if(!person)throw new HTTPException(400,{message:'Choose one of the people in your desk.'})
- await c.env.DB.batch([c.env.DB.prepare('UPDATE outside_desks SET author_id=?,author_name=?,updated_at=? WHERE project_id=?').bind(person.id,person.name,Date.now(),actor.project_id),
-  recorded(c,actor.project_id,actor.actor_id,'name_chosen')])
+ const same=sameDesk(row),[chosen]=await c.env.DB.batch([c.env.DB.prepare(`UPDATE outside_desks SET author_id=?,author_name=?,updated_at=? WHERE ${same.sql}`).bind(person.id,person.name,Date.now(),...same.params),
+  recorded(c,actor.project_id,actor.actor_id,'name_chosen',{},undefined,{sql:'changes()=1',params:[]})])
+ if(!chosen!.meta.changes)throw alreadyConnected(null)
  return c.json({answers_as:person})
 })
 /** The address is shown this once. Asking again makes a new one and ends the old one. */
 outsideDeskRoutes.post(`${project}/hook`,async c=>{
- const {actor}=await connected(c),token=randomToken()
- await c.env.DB.batch([c.env.DB.prepare('UPDATE outside_desks SET hook_hash=?,hook_seen_at=NULL,updated_at=? WHERE project_id=?').bind(await hashToken(token),Date.now(),actor.project_id),
-  recorded(c,actor.project_id,actor.actor_id,'hook_made')])
+ const {actor,row}=await connected(c),token=randomToken(),same=sameDesk(row)
+ const [made]=await c.env.DB.batch([c.env.DB.prepare(`UPDATE outside_desks SET hook_hash=?,hook_seen_at=NULL,updated_at=? WHERE ${same.sql}`).bind(await hashToken(token),Date.now(),...same.params),
+  recorded(c,actor.project_id,actor.actor_id,'hook_made',{},undefined,{sql:'changes()=1',params:[]})])
+ if(!made!.meta.changes)throw alreadyConnected(null)
  return c.json({address:new URL('/api/outside-desk/hook/'+token,String(c.env.APP_ORIGIN)).href})
 })
 outsideDeskRoutes.post(`${project}/look`,async c=>{

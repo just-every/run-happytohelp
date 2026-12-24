@@ -29,6 +29,9 @@ export interface WriteRow {
 }
 export const vendorName:Record<Vendor,string>={zendesk:'Zendesk',freshdesk:'Freshdesk'}
 export const deskRow=(env:Env,projectId:string)=>env.DB.prepare('SELECT * FROM outside_desks WHERE project_id=?').bind(projectId).first<DeskRow>()
+/** The connection a row was read from. Whoever asked the desk in between writes only while that very connection is still there: a
+ * workspace has one row, and another account can have taken its place. */
+export const sameDesk=(row:DeskRow)=>({sql:'project_id=? AND vendor=? AND account=? AND connected_at=?',params:[row.project_id,row.vendor,row.account,row.connected_at]})
 export interface RuleRow {id:string;content:string;source:'owner'|'correction'}
 /** The desk, one ticket in it and the rules, in one call to the database. */
 export async function deskAndTicket(env:Env,projectId:string,id:string){

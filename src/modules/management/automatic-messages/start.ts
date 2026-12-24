@@ -15,8 +15,9 @@ export const newWorkspace=(db:D1Database,projectId:string,when:SqlGuard,now=Date
 /** Starts a new workspace with its automatic customer messages off, once. They are ordinary saved settings from then
  * on: what a person already chose stays, and what a person turns on later stays on. The assistant starts in draft too;
  * a rule its Business signed is left to edition/agent-door/ai-rule, which also gives auto back when that rule ends.
- * `new_business`: a new installation paired to a Business starts so whatever its rule says. Its first workspace is the
- * new installation; one added to an installation already at work follows the owner's others (`startedOffBeforeSql`). */
+ * `new_business`: a new installation of a Business starts so whatever its rule says, before it is paired too. Its first
+ * workspace is the new installation; one added to an installation already at work follows the owner's others
+ * (`startedOffBeforeSql`). */
 export function quietStart(env:Env,projectId:string,reason:'setup'|'new_business'|'company_rule'|'business_rule',now=Date.now()):D1PreparedStatement[]{
  const fresh={sql:`EXISTS(SELECT 1 FROM project_settings s JOIN projects p ON p.id=s.project_id WHERE s.project_id=? AND json_extract(s.settings_json,'$.automatic_messages.start')='on' AND p.created_at>=?${reason==='new_business'?' AND NOT EXISTS(SELECT 1 FROM projects other WHERE other.id<>p.id)':''})`,params:[projectId,now-NEW_FOR]}
  return [

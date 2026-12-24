@@ -22,7 +22,7 @@ export async function startUnderCompanyRule(env:Env):Promise<void>{
  }else if(row.local_document)document=JSON.parse(row.local_document)
  if(!document)return
  if(customerRule(document))await env.DB.batch(quietStart(env,row.project_id,env.RER_OWNER_CLAIM_ISSUER?'business_rule':'company_rule'))
- // `rer deploy` creates the workspace before its Business can pair it, so a new installation is seen here first: nobody has written yet.
+ // A first deploy without the Business's grant names no Business, so that installation is seen here first: nobody has written yet.
  else if(env.RER_OWNER_CLAIM_ISSUER&&env.RER_DEMO!=='1'&&!await env.DB.prepare('SELECT 1 FROM conversations WHERE project_id=? LIMIT 1').bind(row.project_id).first())
   await env.DB.batch(quietStart(env,row.project_id,'new_business'))
 }

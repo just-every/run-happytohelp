@@ -199,6 +199,13 @@ export async function quietStartJourney(){
   assert.deepEqual(await seen(),[false,true,true,['away_reply','chat_rating']]);assert.equal((await d.chat()).length,1)
  }finally{await h.app.close()}
 
+ // A first deploy that runs for a Business names its grant, so its desk is quiet before the pairing. Nobody chose anything yet.
+ const early=[],k=await startApp({origin:'https://support.example.test',cf:{country:'AU'},captureQueue:true,outbound:edge(early),bindings:{H2H_SETUP_TOKEN:'synthetic-setup',H2H_SETUP_OWNER_EMAIL:'owner@support.example.test',RER_BUSINESS_GRANT:randomUUID()}})
+ try{
+  const owner=await k.ok('/api/identity/bootstrap',{body:{setupToken:'synthetic-setup',email:'owner@support.example.test',password:randomUUID(),allowedOrigin:k.origin}}),d=await desk(k,owner.token,owner.projectId,early)
+  assert.deepEqual([await d.on(),await d.chat(),await d.mail(),early],[{...all(false),survey:false},[],{received:0,solved:0},[]])
+ }finally{await k.close()}
+
  // A local installation has no Business yet, so its installing agent gives the rule as a set-up answer.
  const origin='http://localhost:8787',app=await startApp({origin,bindings:{H2H_LOCAL:'true'}})
  try{

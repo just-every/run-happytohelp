@@ -28,13 +28,13 @@ Your Business can answer several requests in one go. You can take a lasting yes 
 - **A kept Zendesk or Freshdesk and its history agree.** The connection, or the end of it, and its entry in the security log are now written together. In 0.4.126 an interruption between the two left no entry.
 - **Another desk in its place is left alone.** When you disconnect one desk and connect another while HappyToHelp still asks the first, that late answer no longer changes, disconnects or names the new one, and its waiting times and count of open tickets are not mixed up.
 - Disconnecting takes back the key the desk held at the end, also when it was renewed a moment before.
-- **A reply whose address changes at that very moment is not put on the ticket.** In 0.4.126 it was stored there as sent by your yes, while its mail was refused. Now the request waits for you again.
+- **A reply whose address changes at that very moment is not put on the ticket.** In 0.4.126 it was stored there as sent by your yes, while its mail was refused. Now nothing is stored or sent, the request says **Not done**, and your agent writes afresh for the new address.
 - **The guide says what starts your agent for a kept desk.** The helper program beside your agent must read `happytohelp.outside.list`. One that reads only conversations and held mail hears nothing from your Zendesk or Freshdesk, on 0.4.126 too. The [guide](docs/keep-your-desk.md#how-soon-it-sees-a-new-message) no longer promises a start by itself.
 - The guides name the limits Cloudflare gives today.
 
 **Before you rely on it**
 
-- **A changed request waits.** If the draft, the ticket, the recipient or the policy changed since you read it, or you took the lasting yes back, that one answer is not used and you are asked again.
+- **A changed request waits.** If the draft, the ticket, the recipient or the policy changed since you read it, or you took the lasting yes back, that one answer is not used and you are asked again. If it changes in the very moment of writing, nothing goes out and the request ends as **Not done**.
 - **A request for one kind of answer** gets a fresh choice each time, because each answer adds to the record it shows. So does a request that your Business keeps in its older form.
 - When the first answer of a group cannot be confirmed, your Business passes on nothing that depended on it, and does not try again by itself.
 - An interrupted yes is looked at when somebody asks. There is no check on a timer.

@@ -294,7 +294,8 @@ it: the owner's page, his Today, or your repeated call. Looking sends and publis
 
 An answer of the run itself that comes late still counts, but never after the request waits
 again. A yes to later replies that came with an interrupted yes goes with it, unless it has
-already let another reply through. An old page cannot answer the request that waits again: it
+already let another reply through. An interrupted publication never brings a yes to later ones,
+even where the article is published: the next article asks him again. An old page cannot answer the request that waits again: it
 gets `approval_interrupted` and shows the request as it is now. Over the API, send
 `again_from` from `approval.returned` with the new yes.
 

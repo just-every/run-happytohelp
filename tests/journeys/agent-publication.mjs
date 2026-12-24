@@ -221,6 +221,12 @@ test('an interrupted owner decision cannot confer standing, replay, or erase an 
  await first.call()
  assert.deepEqual(await saved(),before)
  assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,1)
+ // A minute later the article itself tells how the yes ended. Looking publishes nothing, and it still brings no lasting yes.
+ app.ahead=65_000
+ assert.equal((await opened.view()).state,'executed')
+ app.ahead=0
+ assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,1)
+ assert.deepEqual(await active(),[])
  await ask(await draft('after-interruption'))
 })
 
@@ -360,7 +366,7 @@ test('two competing first answers cannot replace or revive standing',async t=>{
 })
 
 test('lost responses before execution and after a durable receipt do not replay the action',async t=>{
- const {app,draft,ask,active,relay}=await setup(t)
+ const {app,person,draft,ask,active,relay}=await setup(t)
  const pending=await draft('marked'),mark=await ask(pending)
  const interrupt=pattern=>({'x-test-fault':'db-interrupt','x-test-statement':pattern})
  const early=await mark.answer('approve',interrupt('UPDATE agent_door_approvals SET state=.*,approvals='))
@@ -390,4 +396,15 @@ test('lost responses before execution and after a durable receipt do not replay 
  assert.deepEqual(await active(),[grant])
  assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,2)
  assert.equal((await pending.page()).status,404)
+ // The first yes never began. A minute later its request waits for him again, and only a yes to what he reads now publishes it, once.
+ app.ahead=65_000
+ const again=await mark.view()
+ app.ahead=0
+ assert.equal(again.state,'pending')
+ assert.equal((await mark.answer()).data.code,'approval_interrupted')
+ assert.equal((await pending.page()).status,404)
+ const {revision,summary_sha256,yes,returned}=again
+ for(let twice=0;twice<2;twice++)assert.equal((await person(mark.path+'/approve',{revision,summary_sha256,yes,again_from:returned.again_from})).data.approval.state,'executed')
+ assert.equal((await pending.page()).data.content,pending.body.content)
+ assert.equal((await app.first('SELECT count(*) n FROM h2h_agent_operations WHERE tool=?',publish)).n,3)
 })

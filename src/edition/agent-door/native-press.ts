@@ -15,6 +15,7 @@ import {publicationReads} from './publication-standing'
 import {publicationGuard} from './publication'
 import {decideOwner} from './owner-decision'
 import {outcome} from './press-state'
+import {markDeclined} from './answer-kinds'
 
 async function actual(rt:Runtime,c:OwnerPress,review:PressReview,won=false){
  const row=await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(c.approval).first<ApprovalRecord>()
@@ -50,13 +51,14 @@ async function answer(env:Env,rt:Runtime,c:OwnerPress,lease:string,state:PolicyS
  const guard={sql:mark.sql,values:mark.params}
  if(c.answer==='no'){
   const decided=await decideOwner(rt,{row,saved,person,marks:[],guard,note:c.note})
+  if(decided&&saved.args.kind_id)await markDeclined(env,row.id)
   return actual(rt,c,review,!!decided)
  }
  const shown=c.standing?'standing':'once'
  const marked=await admitEffect(rt,row,saved,person,state,shown)
  if(marked instanceof Response||marked.yes!==shown)return pressResult(c,'changed')
  const standing=await standingYes(rt,saved,person,state)
- if(!!standing!==c.standing)return pressResult(c,'changed')
+ if(!!standing!==c.standing||standing&&standing.kind.surface!==saved.standing?.surface)return pressResult(c,'changed')
  const marks=refs.map(ref=>({ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString(),...until?{until}:{}}))
  const commit=combine(write,clock,{sql:`EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing'
   AND version=? AND saved=? AND result IS NULL)`,params:[row.id,row.version+1,row.saved]})

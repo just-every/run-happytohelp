@@ -9,6 +9,9 @@ import {digest} from '../../vendor/agent-base/modules/agent-door/execution'
 import {wordsOf} from './owner-today'
 import {reviewedTicket,type TicketState} from './owner-answers'
 import {ANSWER_TOOL} from './outside-desk-names'
+import {kindId,isKind} from './answer-kind-names'
+import {kindRecord} from './answer-kinds'
+import {judged,stillAsks,recordWords} from './kind-pages'
 import type {PressContent} from './native-press-wire'
 
 interface Display {
@@ -24,10 +27,19 @@ const mediaSql=`SELECT json_group_array(json_array(id,filename,content_type,size
  * Keep every warning outside the editable article or customer message. */
 export async function pressContent(env:Env,origin:string,project:string,saved:SavedApproval,tool:ToolDefinition,standing:boolean,now:number):Promise<Display|null>{
  const {args}=saved,words=wordsOf(saved),lines=words.lines??[]
- const allows=standing&&saved.standing?tool.standing?.words[saved.standing.surface]:undefined
+ const surface=saved.standing?.surface
+ let allows=standing&&surface?tool.standing?.words[surface]:undefined
  if(standing&&!allows)return null
  const until=standing?endChoices(tool,now)?.[0]:undefined
  const scope=until?[`This permission lasts through ${until} (UTC).`]:[]
+ // The native page also offers a different choice, to send just this one. Never infer a
+ // broader permission from the words. A local policy exception stays on the native page.
+ if(isKind(surface)||standing&&args.ask_for_kind===true){
+  if(!standing||!until||!isKind(surface,saved.tool)||args.ask_for_kind!==true||args.kind_id!==surface||
+     typeof args.kind!=='string'||await kindId(saved.tool,project,args.kind)!==surface)return null
+  allows=`Your yes sends this answer and lets your manager send later answers of the kind “${args.kind}” without asking. You can take this back under Agents in HappyToHelp.`
+  scope.push(judged,stillAsks,recordWords(await kindRecord(env,surface)))
+ }
  const display=(action:string,preview:PressContent['preview'],notes:string[]):Display=>{
   const notices=[...notes,...scope].filter(item=>item.trim())
   return {content:{action,preview,...allows?{allows}:{},...notices.length?{notices}:{}},until}
@@ -53,7 +65,18 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
   const subject=saved.tool===START_TOOL?String(args.subject).trim():words.subject??''
   const preview:PressContent['preview']=text?.trim()?{kind:'reply',to,subject,text}:
     {kind:'other',title:subject,lines:[...to.map(recipient=>'To '+recipient),'Attachments only']}
-  if(saved.tool!==REPLY_TOOL)return display('Send',preview,lines)
+  const send=isKind(surface)?'Send and approve this kind':'Send'
+  if(saved.tool===ANSWER_TOOL){
+   const predicate=`FROM outside_desks d JOIN outside_tickets t ON t.project_id=d.project_id
+    WHERE d.project_id=? AND d.state='connected' AND t.id=? AND t.state<>'erased'`
+   const snapshot=`SELECT json_array(d.vendor,d.account,d.connected_at,d.author_id,d.author_name,
+    t.number,t.opened_at,t.subject,t.customer_hash,t.last_public_id,t.state) AS target ${predicate}`
+   const params=[project,String(args.id)]
+   const target=await env.DB.prepare(snapshot).bind(...params).first<string>('target')
+   if(!target)return null
+   return {...display(send,preview,lines),guard:{sql:'('+snapshot+')=?',values:[...params,target]}}
+  }
+  if(saved.tool!==REPLY_TOOL)return display(send,preview,lines)
   const seen=await reviewedTicket(env,origin,saved)
   if(!seen||seen.ticket.project_id!==project)return null
   const t=seen.ticket
@@ -73,7 +96,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
    if(!later)notes.push('That time has passed. Your yes sends this reply now.')
    if(later){guard.sql+=" AND julianday('now')<julianday(?)";guard.values.push(new Date(at).toISOString())}
   }
-  return {...display(later?'Schedule':'Send',preview,notes),ticket:t,guard}
+  return {...display(later?'Schedule':send,preview,notes),ticket:t,guard}
  }
  const other=[...words.to??[],...lines,...words.text?[words.text]:[]].filter(item=>item.trim())
  return other.length?display('Approve',{kind:'other',title:words.subject||tool.title,lines:other},[]):null

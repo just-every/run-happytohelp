@@ -52,6 +52,21 @@ export async function nativePressJourney(t){
  assert.deepEqual([receipt.data.status,receipt.data.standing],['executed',false])
  assert.ok(!JSON.stringify(receipt.data).includes(text))
  assert.equal(await mailed(text),1)
+ const kind='Collecting a parcel'
+ const named=async(customer,kind,first=false)=>({...await args(await write(customer),'Your parcel is ready, '+customer+'.'),kind,ask_for_kind:first})
+ const offer=await ask(reply,await named('lee',kind,true)),review=(await today(offer,preview)).data
+ assert.ok(review.standing&&review.press.allows.includes(kind))
+ const accepted=await press(await sign(offer,review))
+ assert.deepEqual([accepted.data.status,accepted.data.standing],['executed',true])
+ const [permission]=(await s.person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
+ assert.equal(permission.kind,kind)
+ assert.equal((await call(reply,await named('jen',kind))).receipt.standing_approval,permission.id)
+ const other=await named('kai','Requesting a return',true),heldKind=await ask(reply,other)
+ const declineKind=await sign(heldKind,(await today(heldKind,preview)).data,{answer:'no',note:'Check our return window.'})
+ assert.equal((await press(declineKind)).data.status,'rejected')
+ assert.equal(await mailed(other.content),0)
+ assert.equal((await call(reply,other)).error.owner_note,'Check our return window.')
+ await s.person('/agents/api/standing/'+permission.id+'/take-back',{})
  const markdown='# Packing a parcel\n\n'+('Keep the label dry. '.repeat(1700))+'\n\nEnd of article.'
  const article=async slug=>{
   const {id}=await app.ok('/api/knowledge/'+owner.projectId+'/articles',{token:owner.token,body:{title:'Packing a parcel',summary:'Postage',slug,content:markdown,status:'draft'}})

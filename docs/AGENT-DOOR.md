@@ -280,6 +280,24 @@ reply afresh. The owner's page then shows what they wrote and says that Approve 
 longer send the reply. A reply marked with `ask_owner` [keeps waiting
 instead](#replies-that-need-the-owners-own-yes).
 
+### When a yes is interrupted
+
+HappyToHelp can be stopped between the owner's yes and what it does, for example by a network
+fault. A minute later, whoever asks about the request makes HappyToHelp look at what became of
+it: the owner's page, his Today, or your repeated call. Looking sends and publishes nothing.
+
+| What the records show | What happens |
+| --- | --- |
+| The run never began, or it was stopped before it stored anything | The request waits for the owner again, with the same words, and his page and Today say why. His earlier yes can no longer do anything |
+| The reply, the scheduled reply, the conversations or the publication are stored | The request ends as done, with its receipt. Nobody is asked again |
+| Anything else, for example because the message was erased since | The request ends as not confirmed, `execution_failed`. HappyToHelp does not repeat it, and neither should you |
+
+An answer of the run itself that comes late still counts, but never after the request waits
+again. A yes to later replies that came with an interrupted yes goes with it, unless it has
+already let another reply through. An old page cannot answer the request that waits again: it
+gets `approval_interrupted` and shows the request as it is now. Over the API, send
+`again_from` from `approval.returned` with the new yes.
+
 ### A yes to one kind of answer
 
 A yes to every ordinary reply is a big step for an owner who reads each one. You can ask for a
@@ -519,6 +537,7 @@ reason, the words, his `answer` and what to do `next`:
 | `yes_sent` | It was sent by itself. `next` says so when its mail still waits for the mail provider, or did not leave. If `next` says that the customer wrote in between, check that their message is answered too. |
 | `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
+| `yes_unknown` | He said yes, and HappyToHelp was [interrupted](#when-a-yes-is-interrupted) and cannot tell whether the reply went out. Do not send it again. Read the ticket: if the reply is there, nothing more is needed. If not, ask him. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. |
 | `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
 | `withdrawn` | You took it back before he answered. Nothing was sent. You may ask again with a reply that fits the ticket. |
@@ -1562,8 +1581,8 @@ for a reply: your answer in `money` decides, a sum in no published article asks 
 rule for small sums lets such an answer go. `draft`, `learn` and
 `withdraw` are internal writes of class `standard`, under surfaces with the tool's own name.
 
-**After his answer.** `owner_answers` says `yes_sent`, `yes_not_sent`, `no`, `no_answer`,
-`withdrawn`, `overtaken` or `waiting`, each with `next`. `overtaken` means that his yes would send
+**After his answer.** `owner_answers` says `yes_sent`, `yes_not_sent`,
+`yes_unknown`, `no`, `no_answer`, `withdrawn`, `overtaken` or `waiting`, each with `next`. `overtaken` means that his yes would send
 nothing: take the answer back with `happytohelp.outside_desk.withdraw` and its `approval_id`. That
 uses the grant for `answer`.
 

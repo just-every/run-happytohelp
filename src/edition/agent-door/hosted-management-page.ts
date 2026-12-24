@@ -1,4 +1,5 @@
 import {pageScript,pageStyle} from '../../vendor/agent-base/modules/agent-door/page-style'
+import {returnedNotice} from '../../vendor/agent-base/modules/agent-door/page-frame'
 import {actionName} from '../../vendor/agent-base/modules/agent-door/page-words'
 import type {approvalView} from '../../vendor/agent-base/modules/agent-door/approvals'
 import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
@@ -113,7 +114,7 @@ export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],grants:Gran
 export function ownerRequestPage(rt:Runtime,way:WayIn,item:Approval){
  const name=actionName(rt,item.tool,uriOf(item)),items=details(item)
  return shell(name,`<h1>${escape(name)}</h1><p class="lead">${escape(item.prepared_by.label)}</p>
-  <section aria-label="Sign in to answer"><p class="state" data-approval-state="pending"><strong>Waiting for your answer</strong> · expires ${time(item.expires_at)}</p>${wayIn(way,'answer')}</section>
+  <section aria-label="Sign in to answer"><p class="state" data-approval-state="pending"><strong>Waiting for your answer</strong> · expires ${time(item.expires_at)}</p>${item.returned?returnedNotice(item.returned):''}${wayIn(way,'answer')}</section>
   <section aria-labelledby="request-title"><h2 id="request-title">What your agent asks</h2><div data-approval-summary>${subject(item)?`<p class="target">${escape(subject(item))}</p>`:''}
   ${items.length?`<ul class="items">${items.map(text=>`<li>${escape(text)}</li>`).join('')}</ul>`:''}</div></section>
   <p class="meta" data-time-zone>Times are UTC.</p><a href="/agents">Open Agents</a>`)

@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
 import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {approvalNow,canReadApproval,type approvalView} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {settleListed} from '../../vendor/agent-base/modules/agent-door/interrupted'
 import {businessRunning} from '../../vendor/agent-base/modules/agent-door/business-state'
 import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {json} from '../../vendor/agent-base/modules/agent-door/errors'
@@ -37,9 +38,12 @@ async function wayInFor(env:Env,options:Runtime['options'],person:Person):Promis
 async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
  const hosted=rt.options.installer&&rt.options.trust?await hostedManagementSession(env,request):null
  const installer=hosted?await hostedApprovals(env,hosted.person.id,hosted.projectId,rt.options):[]
- const rows=(await env.DB.prepare(`SELECT * FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.expires_at')>?
+ const read=async()=>(await env.DB.prepare(`SELECT * FROM agent_door_approvals WHERE state IN ('pending','executing') AND json_extract(saved,'$.expires_at')>?
   AND json_extract(saved,'$.tombstone') IS NULL AND COALESCE(json_extract(saved,'$.principal.clientId'),'') NOT LIKE 'installer-grant:%'
   ORDER BY rowid DESC LIMIT 200`).bind(new Date(rt.now()).toISOString()).all<Parameters<typeof approvalView>[1]>()).results
+ let rows=await read()
+ if(await settleListed(rt,rows))rows=await read()
+ rows=rows.filter(row=>row.state==='pending')
  const state=await policyState(rt),readable=await Promise.all(rows.map(row=>canReadApproval(rt,person,JSON.parse(row.saved))))
  const others=await Promise.all(rows.filter((_,index)=>readable[index]).map(row=>approvalNow(rt,row,state,person)))
  return {hosted,installer,held:[...installer.filter(item=>item.state==='pending'),...others]}

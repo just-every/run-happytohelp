@@ -45,7 +45,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  }
  const display=(action:string,preview:PressContent['preview'],notes:string[]):Display=>{
   const notices=[...returned,...notes,...scope].filter(item=>item.trim())
-  return {content:{action,preview,...allows?{allows}:{},...notices.length?{notices}:{}},until}
+  return {content:{action,preview,...allows?{allows}:{},...notices.length?{notices}:{},...saved.returned?{returned:true as const}:{}},until}
  }
  if(saved.tool==='happytohelp.articles.publish'){
   const article=await env.DB.prepare(`SELECT title,summary,content,slug,publication_version FROM knowledge_articles

@@ -119,6 +119,30 @@ export async function nativePressJourney(t){
  assert.equal(stopped.data.status,'failed')
  assert.deepEqual([await online('open'),await online('late')],[true,false])
  assert.ok(!(await s.person('/agents/api/standing')).data.standing.some(row=>!row.revoked_at))
+ // A yes that carried nothing out leaves the request waiting. Only the private offer marks that, so that his Business selects nothing
+ // for him. Each return gives another version, also where both read the same, and an answer to an earlier offer does nothing.
+ const cut=await article('cut'),dry=await article('dry'),offers=[cut.data]
+ for(const turn of [1,2]){
+  const lost=await press(await sign(cut.request,offers.at(-1)),{headers:{'x-test-fault':'db-interrupt','x-test-statement':'INSERT INTO agent_door_usage'}})
+  assert.equal(lost.data.status,'uncertain','yes '+turn)
+  // A minute of silence, and the end of the decision lease it held.
+  await app.db.batch([app.db.prepare("UPDATE agent_door_approvals SET approvals=json_set(approvals,'$[#-1].at',?) WHERE id=?").bind(new Date(Date.now()-65_000).toISOString(),cut.request.id),
+   app.db.prepare('UPDATE agent_door_state SET decision_until=1 WHERE decision_lock IS NOT NULL')])
+  offers.push((await today(cut.request,preview)).data)
+ }
+ const [before,once,twice]=offers.map(item=>item.press)
+ assert.deepEqual([before.returned,once.returned,twice.returned,'returned' in dry.data.press],[undefined,true,true,false])
+ assert.equal(new Set([before.version,once.version,twice.version]).size,3)
+ assert.deepEqual({...twice,version:once.version},once)
+ assert.ok(!('returned' in (await today(cut.request)).data))
+ for(const stale of offers.slice(0,2))assert.equal((await press(await sign(cut.request,stale))).data.status,'changed')
+ assert.equal((await press(await sign(dry.request,dry.data))).data.status,'executed')
+ const both=(await today(cut.request,batch)).data
+ assert.deepEqual([both.standing,both.press.returned,both.batch],[false,true,{grant:dry.request.id,version:twice.version,allows:twice.allows,notices:twice.notices}])
+ assert.deepEqual([await online('cut'),await online('dry')],[false,true])
+ const fresh=await sign(cut.request,both)
+ assert.deepEqual([(await press(fresh)).data.status,(await press(fresh)).data.status,await online('cut')],['executed','already_executed',true])
+ await s.person('/agents/api/standing/'+(await s.person('/agents/api/standing')).data.standing.find(row=>!row.revoked_at).id+'/take-back',{})
  const last=await article('hold'),held=await sign(last.request,last.data)
  await f.revokeConsent(s.context.consent)
  assert.equal((await press(held)).data.status,'blocked')

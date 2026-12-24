@@ -640,6 +640,14 @@ the company has promised is held only when you mark it, so if you are not sure, 
   the owner read, his answer to it still holds. A changed draft, ticket, recipient or policy, or a yes
   taken back, gives another version, and he is asked again. A request for one kind of
   answer has no `batch`, because each answer adds to the record it shows.
+- After a yes that carried nothing out, the private offer has `press.returned: true`, whether that
+  yes came from Today or from the approval page here. Every other offer leaves the field out, and
+  so do `batch`, the ordinary read and your own reads. A Business that knows the field then selects
+  no answer for the owner, also after a reload, and waits for a new choice. Each return gives the
+  offer another `version`, and `batch` too, even where both read the same. An answer to an earlier
+  offer reads `changed` and does nothing. Requests that came back before this version have the field
+  at once. A Business that does not know the field either selects the earlier yes again or shows no
+  answer for that request: the owner then decides on `/agents`, for each such request alone.
 - A call that a rule of the company's own policy holds is read the same way. Its
   `standing` is always `false`: a yes runs this call only, and the next one asks again.
 - For a reply marked `ask_owner`, or held because of money, the same signed read differs in three ways:

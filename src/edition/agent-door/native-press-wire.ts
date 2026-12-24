@@ -21,6 +21,8 @@ export interface PressContent {
  action:string
  allows?:string
  notices?:string[]
+ /** An earlier yes to this same request carried nothing out. The Business then preselects no answer. Left out otherwise. */
+ returned?:true
  preview:{kind:'article';title:string;summary:string;markdown:string}
   | {kind:'reply';to:string[];subject:string;text:string}
   | {kind:'other';title:string;lines:string[]}

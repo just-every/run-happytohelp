@@ -134,8 +134,11 @@ For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-t
 The note begins with “Draft answer from HappyToHelp. The customer does not see this note.”
 The second line says what the answer rests on:
 
-- an earlier answer of yours, with its ticket number, or one of your rules; or
+- an earlier answer of yours, with its ticket number, or one of your rules, by its first words; or
 - “Rests on no earlier answer and on no rule. Check it with care.”
+
+Only what your agent used for this answer belongs there. The whole rule stands in HappyToHelp, on the
+page **Your help desk** under **Rules for the answers**.
 
 The words for the customer stand below a line of dashes. Everything below it comes from your agent.
 

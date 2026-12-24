@@ -15,3 +15,8 @@ export function lineOf(text:string,length=200){
  const line=text.replace(/\s+/g,' ').trim(),characters=[...line]
  return characters.length>length?characters.slice(0,length-1).join('').trimEnd()+'…':line
 }
+/** Its first words, enough to know a rule again by. A language that writes without spaces is cut by its characters. */
+export function fewWords(text:string){
+ const words=text.trim().split(/\s+/),few=lineOf(words.slice(0,8).join(' '),60)
+ return words.length>8&&!few.endsWith('…')?few.replace(/[\s\p{P}]+$/u,'')+'…':few
+}

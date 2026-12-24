@@ -1493,8 +1493,11 @@ application without a Business gets none of them.
    messages that were not read. `author` is null where the desk gives no name; `author_id` still
    tells teammates apart. Private notes are not shown.
 4. `happytohelp.outside_desk.draft` or `.answer` takes `last_message_id`, `content` and `rests_on`.
-   `rests_on` names ticket numbers that `earlier` gave for this ticket and ids of rules. Leave both
-   lists empty when nothing fits. Both take `kind`, and `answer` also `ask_for_kind`: see
+   `rests_on` names ticket numbers that `earlier` gave for this ticket and ids of rules, and only the
+   ones these words really use. An answer about printing does not rest on a rule about Saturday's
+   outage, although you follow both. Leave both lists empty when you used nothing. The note shows a
+   rule by its first words. The owner reads the whole rule in HappyToHelp.
+   Both take `kind`, and `answer` also takes `ask_for_kind`. See
    [A yes to one kind of answer](#a-yes-to-one-kind-of-answer). `list` gives the kinds under `kinds`.
 5. `happytohelp.outside_desk.learn` keeps one general rule for a ticket under `corrections`.
    `happytohelp.outside_desk.report` gives the counts.

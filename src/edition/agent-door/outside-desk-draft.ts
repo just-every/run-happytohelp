@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
 import {agentOperation,authorityAssertions,nativeAgentAuthority} from '../../platform/agent-authority'
 import type {WriteRow} from '../../modules/outside-desk/store'
-import {plainText,sameWords} from '../../modules/outside-desk/words'
+import {fewWords,plainText,sameWords} from '../../modules/outside-desk/words'
 import {earlierNotes,writeOnce} from './outside-desk-write'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
 import {kindInput,nameKind} from './answer-kind-names'
@@ -47,7 +47,7 @@ const draftTool=(env:Env)=>internal(env,DRAFT,'Leave a draft in the other desk',
    return {draft:written(same,ticket,row.vendor)}
   }
   // The note is written by the account that connected. The name the owner chose is for answers to customers.
-  const done=await writeOnce(env,ctx,authority,desk,thread,null,{ticket,kind:'note',base:args.last_message_id,content,body:noteText(content,groundsLine(grounds)),restsOn:JSON.stringify(grounds),known:there.map(note=>note.id)},
+  const done=await writeOnce(env,ctx,authority,desk,thread,null,{ticket,kind:'note',base:args.last_message_id,content,body:noteText(content,groundsLine(grounds,fewWords)),restsOn:JSON.stringify(grounds),known:there.map(note=>note.id)},
    markKind(env,actor.projectId,named,ctx,{write:ctx.operationId}))
   if(done.state==='done'&&earlier.length)await env.DB.prepare(`UPDATE outside_writes SET outcome='replaced',outcome_at=? WHERE id IN (SELECT value FROM json_each(?)) AND outcome IS NULL`).bind(Date.now(),JSON.stringify(earlier.map(note=>note.id))).run()
   return {draft:written(done,ticket,row.vendor)}

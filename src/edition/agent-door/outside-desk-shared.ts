@@ -15,9 +15,9 @@ export const object=(properties:Record<string,JsonSchema>)=>({type:'object',prop
 export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there.`}
 export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. If anybody wrote in public since, nothing is written.`}
 export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
-export const restsOnInput={type:'object',description:'What these words rest on. The owner sees it, the customer never does. Leave both lists empty when nothing earlier fits: that is said too.',
- properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket.`},
-  rules:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of rules from ${LIST}.`}},required:['answers','rules'],additionalProperties:false}
+export const restsOnInput={type:'object',description:'Only what you really used for these words: without it they would say something else. The owner sees it, the customer never does. Leave both lists empty when you used nothing: that is said too.',
+ properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket. Not one that you read and did not use.`},
+  rules:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of rules from ${LIST} that decide something in these words. Leave out a rule about another matter, although you follow it.`}},required:['answers','rules'],additionalProperties:false}
 
 const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
  desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
@@ -92,7 +92,7 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  return {answers:named,rules:found}
 }
 /** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and his rules: a
- * subject there is somebody else's text and could pass for a rule. */
-export const groundsLine=({answers,rules}:Named)=>answers.length||rules.length
- ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}`),...rules.map(rule=>`your rule “${rule.content}”`)].join(', and on ')+'.'
+ * subject there is somebody else's text and could pass for a rule. `named`: how much of a rule stands there. */
+export const groundsLine=({answers,rules}:Named,named=(rule:string)=>rule)=>answers.length||rules.length
+ ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}`),...rules.map(rule=>`your rule “${named(rule.content)}”`)].join(', and on ')+'.'
  :'Rests on no earlier answer and on no rule. Check it with care.'

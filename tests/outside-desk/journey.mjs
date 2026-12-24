@@ -77,19 +77,22 @@ export async function keptDeskJourney(options={}){
   const [plain,changed,answered,again,lost,hidden,money,paused,late]=open
 
   // A draft is a private note that names what it rests on, and is there once however often it is asked for.
-  await f.page('/rules',{body:{content:'Always offer to call back.'}})
-  const {rules:[rule]}=await tool('list'),first=await reads(plain),word=played.ticket(plain).subject.split(' ').at(-1).replace(/\W/g,'')
+  const long='Until Saturday’s outage is over, tell everybody who asks about it that we refund the whole month, without being asked twice.'
+  await f.page('/rules',{body:{content:'Always offer to call back.'}});await f.page('/rules',{body:{content:long}})
+  const {rules}=await tool('list'),[rule,outage]=['Always offer to call back.',long].map(words=>rules.find(row=>row.rule===words)),first=await reads(plain),word=played.ticket(plain).subject.split(' ').at(-1).replace(/\W/g,'')
   const {answers}=await tool('earlier',{id:first.id,words:[word]});assert.ok(answers.length>0&&answers.length<=3);assert.ok(answers.every(answer=>answer.answer))
   assert.equal((await tool('draft',{id:first.id,last_message_id:first.last_message_id,content:'Hello',rests_on:{answers:['1'],rules:[]}})).refused.code,'invalid_arguments')
-  const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[rule.id]}},left=await tool('draft',draft,key)
+  const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[rule.id,outage.id]}},left=await tool('draft',draft,key)
   assert.equal(left.draft?.state,'written',JSON.stringify(left));assert.deepEqual(await tool('draft',draft,key),left);assert.equal((await tool('draft',draft)).draft.state,'written')
   assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`the answer on ticket #${answers[0].number}`)&&note.text.includes('your rule “Always offer to call back.”'),note.text)
+  // The note names a long rule by its first words. The whole one stands in HappyToHelp, also where the owner says yes.
+  assert.ok(note.text.includes('your rule “Until Saturday’s outage is over, tell everybody who…”.\n'),note.text)
   await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/Rests on no earlier answer and on no rule/)
 
   // The first answer waits for the owner, who sees what it rests on. His yes sends it once, in the name he chose, without that line.
   const [,colleague]=played.staff;await f.page('/name',{method:'PUT',body:{id:String(colleague.id)}})
   const asked=await write('answer',plain,'Hello, here is how it works.',{rests_on:draft.rests_on});assert.equal(asked.refused.code,'approval_required');assert.equal(said(played,plain).length,first.messages.filter(row=>row.public).length)
-  const {asked:page,state}=await f.yes(asked.refused.approval.id);assert.equal(state,'executed');assert.ok(page.summary.items.some(line=>line.includes(`#${answers[0].number}`)),JSON.stringify(page.summary))
+  const {asked:page,state}=await f.yes(asked.refused.approval.id);assert.equal(state,'executed');assert.ok(page.summary.items.some(line=>line.includes(`#${answers[0].number}`)&&line.includes(long)),JSON.stringify(page.summary))
   const sent=said(played,plain).at(-1);assert.deepEqual([sent.author,sent.text],[colleague.name,'Hello, here is how it works.'])
   // From then on ordinary answers go out, and one about money still asks.
   assert.equal((await write('answer',lost,'We will look into it.')).answer.state,'written')

@@ -259,7 +259,7 @@ The primary journey: Set up the workspace, bring in support history, connect cus
 
 #### PUBLIC-001 — Homepage hero and two support moments
 
-**Requirement.** The retained homepage hero (RL-10) places the headline “Knows what your customer needs before they do.” stands left-aligned beside one hand-drawn picture of both moments on a pale aqua blob, joined by an aqua pen arrow: 1, a checkout page in its window with the widget's offer card (signed with the speech-bubble mark) floating over its corner; 2, a conversation already solved (a customer, Maya, cannot turn on the Spanish version of her store; the agent's fix, beside a code glyph, says it is fixed; the reply to Maya carries Send inside it, the only step left), each numbered on a filled aqua disc; with the subhead “Some customers who get stuck never write in. They just leave.”, the line “100% free, open source alternative to Zendesk, Intercom, Help Scout and Freshdesk”, an aqua pen-stroke flourish under the calls to action that draws itself in once, and under the picture the captions “Before they ask” (“When someone seems stuck, the widget offers a hand.”) and “When they ask” (“Your Codex or Claude fixes the problem and writes the reply. You press Send.”) on filled aqua number discs;
+**Requirement.** The retained homepage hero (RL-10) places the headline “Knows what your customer needs before they do.” stands left-aligned beside one hand-drawn picture of both moments on a pale aqua blob, joined by an aqua pen arrow: 1, a checkout page in its window with the widget's offer card (signed with the speech-bubble mark) floating over its corner; 2, a conversation already solved (a customer, Maya, cannot turn on the Spanish version of her store; the agent's fix, beside a code glyph, says it is fixed; the reply to Maya carries Send inside it, the only step left), each numbered on a filled aqua disc; with the subhead “Some customers who get stuck never write in. They just leave.”, the line “100% free, open source alternative to Zendesk, Intercom, Help Scout and Freshdesk”, an aqua pen-stroke flourish under the calls to action that draws itself in once, and under the picture the captions “Before they ask” (“With your AI key, the widget can offer a hand when a visitor who has agreed to it seems stuck.”) and “When they ask” (“Ask your Codex or Claude to fix the problem and write the reply. You press Send.”) on filled aqua number discs;
 
 **Acceptance.**
 1. The homepage leads with “Knows what your customer needs before they do.”, the retained subhead and free alternative line.
@@ -273,7 +273,7 @@ The primary journey: Set up the workspace, bring in support history, connect cus
 
 **Acceptance.**
 1. The Free section retains the no-seats, no-plans, no-fees promise, MIT license, aqua icon circles and ink license over a wordless editor.
-2. The page makes no price, hosting, provider or unrelated-service promotion.
+2. The page promotes no price, hosting, provider or unrelated service. One plain line says that it runs in your own Cloudflare account on the paid Workers plan, and who bills you.
 
 #### PUBLIC-003 — Support desk, move-in invitation and closing
 
@@ -1177,8 +1177,8 @@ Arbitrary repair execution runs only in an explicitly paired external workspace,
 | # | Claim | Clauses |
 | --- | --- | --- |
 | 1 | Knows what your customer needs before they do. | WIDGET-001, CONTEXT-001 |
-| 2 | When someone seems stuck, the widget offers a hand. | WIDGET-001 |
-| 3 | Your Codex or Claude fixes the problem and writes the reply. You press Send. | DELEGATION-001, PUSH-001 |
+| 2 | With your AI key, the widget can offer a hand when a visitor who has agreed to it seems stuck. | WIDGET-001 |
+| 3 | Ask your Codex or Claude to fix the problem and write the reply. You press Send. | DELEGATION-001, PUSH-001 |
 | 4 | 100% free, open source alternative to Zendesk, Intercom, Help Scout and Freshdesk. | NATIVE-001, SOURCE-001, DESK-001 |
 | 5 | Free as in code, and free as in cost. MIT licensed to use, change and run. | SOURCE-001, NATIVE-001 |
 | 6 | No seats. | NATIVE-001, SOURCE-001 |
@@ -1187,11 +1187,11 @@ Arbitrary repair execution runs only in an explicitly paired external workspace,
 | 9 | Chat widget. Right on your website. | DESK-001, UI-001 |
 | 10 | Shared inbox. Chat and email, in one place. | DESK-001, MAIL-001 |
 | 11 | Help centre. Answers customers find themselves. | KNOWLEDGE-001, KNOWLEDGE-003 |
-| 12 | Suggested replies. Drafted from your own articles, with sources. | AI-001, KNOWLEDGE-001 |
+| 12 | Suggested replies. Drafted from your own articles, with your AI key. | AI-001, KNOWLEDGE-001 |
 | 13 | Keep your current helpdesk running while you try it. | MOVE-IN-002, API-001 |
 | 14 | Install it. Codex or Claude can help. | NATIVE-001 |
-| 15 | Bring your help centre. From Zendesk, Intercom or Freshdesk. | MOVE-IN-002, KNOWLEDGE-001 |
-| 16 | Add the chat widget. One script tag on your site. | DESK-001, UI-001 |
+| 15 | Bring your help centre. From Zendesk, Intercom or Freshdesk, with your account there. | MOVE-IN-002, KNOWLEDGE-001 |
+| 16 | Add the chat widget. Paste one snippet into your site. | DESK-001, UI-001 |
 
 ## Status
 

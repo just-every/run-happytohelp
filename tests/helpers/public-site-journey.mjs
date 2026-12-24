@@ -48,7 +48,7 @@ async function presentation(page,repository){
   assert.equal(await style(disc,'background-color'),'rgb(143, 227, 238)');assert.equal(await style(disc,'border-radius'),'50%')
  }
  assert.deepEqual(await captions.locator('b').allTextContents(),['Before they ask','When they ask'])
- assert.deepEqual(await captions.locator('p').allTextContents(),['When someone seems stuck, the widget offers a hand.','Your Codex or Claude fixes the problem and writes the reply. You press Send.'])
+ assert.deepEqual(await captions.locator('p').allTextContents(),['With your AI key, the widget can offer a hand when a visitor who has agreed to it seems stuck.','Ask your Codex or Claude to fix the problem and write the reply. You press Send.'])
  for(const caption of await captions.locator('li').all()){
   assert.equal(await style(caption,'background-color','::before'),'rgb(143, 227, 238)')
   assert.equal(await style(caption,'border-radius','::before'),'50%')
@@ -59,7 +59,7 @@ async function presentation(page,repository){
  // PUBLIC-002: free promise, wordless editor, licence above it, and no marketing detours.
  assert.equal(await text(page.locator('#free h2')),'Yours to run and change.')
  assert.equal(await text(page.locator('#free .split-copy > p:not(.free-note)')),'HappyToHelp is open source and MIT licensed, so it’s yours to use, change and run however you like.')
- assert.equal(await text(page.locator('#free .split-copy > p.free-note')),'You can also have all the source for free.')
+ assert.equal(await text(page.locator('#free .split-copy > p.free-note').first()),'You can also have all the source for free.')
  assert.deepEqual(await page.locator('.proof li').allTextContents(),['No seats.','No plans.','No fees.'])
  for(const circle of await page.locator('.proof-icon').all()){
   assert.equal(await style(circle,'background-color'),'rgb(214, 245, 250)');assert.equal(await style(circle,'border-radius'),'50%')

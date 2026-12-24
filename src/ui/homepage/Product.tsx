@@ -8,7 +8,7 @@ const parts = [
   { title: 'Chat widget', text: 'Right on your website.', Art: ChatWidgetDrawing },
   { title: 'Shared inbox', text: 'Chat and email, in one place.', Art: InboxDrawing },
   { title: 'Help centre', text: 'Answers customers find themselves.', Art: HelpCentreDrawing },
-  { title: 'Suggested replies', text: 'Drafted from your own articles, with sources.', Art: SuggestedReplyDrawing },
+  { title: 'Suggested replies', text: 'Drafted from your own articles, with your AI key.', Art: SuggestedReplyDrawing },
 ];
 
 // Each part is one moment of the page: its card rises in as the row reaches it (staggered across the row) and then the small

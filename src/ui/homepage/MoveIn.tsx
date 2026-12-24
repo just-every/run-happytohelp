@@ -5,8 +5,8 @@ import { useReveal } from './reveal/useReveal';
 
 const steps = [
   ['Install it.', 'Codex or Claude can help.'],
-  ['Bring your help centre.', 'From Zendesk, Intercom or Freshdesk.'],
-  ['Add the chat widget.', 'One script tag on your site.'],
+  ['Bring your help centre.', 'From Zendesk, Intercom or Freshdesk, with your account there.'],
+  ['Add the chat widget.', 'Paste one snippet into your site.'],
 ];
 
 export function MoveIn() {

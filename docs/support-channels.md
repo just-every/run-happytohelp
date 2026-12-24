@@ -143,7 +143,6 @@ email-shaped substring through the exact declaration in `.publish-check/config.j
 this is a protocol fixture, not a mailbox or credential. Credential checks and
 full-history scanning remain enabled.
 
-
 ## Satisfaction surveys
 
 Resolving a native SMS, WhatsApp, Instagram or Messenger thread can schedule one
@@ -162,5 +161,3 @@ Signed provider fixtures qualify dispatch, response, rerating, opt-out and
 erasure locally. Live Twilio/Meta delivery, consent and A2P/template-registration
 receipts remain UNMET-EXTERNAL. See [Customer satisfaction](customer-satisfaction.md)
 for survey settings, reporting and the separate live mail qualification gap.
-
-For help connecting a channel, use **Contact support in chat** in the app’s Help Center.

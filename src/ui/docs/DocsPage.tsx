@@ -24,7 +24,7 @@ export function DocsPage({ page, sections, repository, version, productSite }: D
   const stroke = strokes.get(page.slug) ?? strokes.get('getting-started')!;
   return <div className="h2h-home h2h-docs">
     <a className="skip-link" href="#docs-content">Skip to the content</a>
-    <SiteHeader home="/" current="docs" />
+    <SiteHeader home="/" current="docs" productSite={productSite} />
     <div className="docs-shell">
       <DocsSidebar sections={sections} current={page.slug} />
       <main id="docs-content" tabIndex={-1} className="docs-main">

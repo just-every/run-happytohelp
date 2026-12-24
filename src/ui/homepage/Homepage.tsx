@@ -17,7 +17,7 @@ import './motion.css';
 export default function Homepage({ productSite }: { productSite?: boolean }) {
   return <div className="h2h-home">
     <a className="skip-link" href="#product">Skip to the product</a>
-    <SiteHeader />
+    <SiteHeader productSite={productSite} />
     <main><Hero /><Free /><Divider line={dividerLines.first} /><Product /><Divider line={dividerLines.second} /><MoveIn /><GetStarted /></main>
     <SiteFooter productSite={productSite} />
   </div>;

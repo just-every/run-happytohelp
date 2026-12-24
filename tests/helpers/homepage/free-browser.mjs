@@ -5,7 +5,7 @@ export async function freeProductPromise({page,section}){
  await see(page,section.getByRole('heading',{name:'Yours to run and change.',exact:true}))
  const statement=await section.locator('.split-copy > p:not(.free-note)').innerText()
  assert.equal(statement,'HappyToHelp is open source and MIT licensed, so it’s yours to use, change and run however you like.','the statement names the open source MIT licence')
- assert.equal(await section.locator('.split-copy > p.free-note').innerText(),'You can also have all the source for free.','the free source is a quiet footnote')
+ assert.equal(await section.locator('.split-copy > p.free-note').first().innerText(),'You can also have all the source for free.','the free source is a quiet footnote')
 
  const drawing=section.getByRole('img',{name:/drawing of the MIT licen[cs]e/i})
  await see(page,drawing)

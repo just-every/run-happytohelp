@@ -48,7 +48,7 @@ export async function moveInInvitation({page,section}){
  const window=drawing.locator('.import-window')
  await inkCard(window,'finished import window')
  assert.ok(await window.locator('.d-bar').isVisible(),'the import remains in its window')
- assert.match(await window.locator('.import-title').innerText(),/import articles from Zendesk/i)
+ assert.match(await window.locator('.import-title').innerText(),/import articles from Intercom/i)
  assert.match(await window.locator('.import-status').innerText(),/complete/i,'the illustrated import is finished')
  assert.match(await window.locator('.import-counts').innerText(),/Articles:\s*[1-9]\d*.*Categories:\s*[1-9]\d*/i,'the finished import shows articles and categories brought across')
  await disc(window.locator('.d-check'),'import completion check')

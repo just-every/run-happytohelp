@@ -10,9 +10,9 @@ solved (a customer, Maya, cannot turn on the Spanish version of her store; the a
 it is fixed; the reply to Maya carries Send inside it, the only step left), each numbered on a filled aqua disc; with
 the subhead “Some customers who get stuck never write in. They just leave.”, the line
 “100% free, open source alternative to Zendesk, Intercom, Help Scout and Freshdesk”, an aqua pen-stroke flourish under the calls to
-action that draws itself in once, and under the picture the captions “Before they ask” (“When someone seems stuck,
-the widget offers a hand.”) and “When they ask” (“Your Codex or Claude fixes the problem and writes the reply. You
-press Send.”) on filled aqua number discs; “Not just better. Free.” (100% free and
+action that draws itself in once, and under the picture the captions “Before they ask” (“With your AI key, the widget can
+offer a hand when a visitor who has agreed to it seems stuck.”) and “When they ask” (“Ask your Codex or Claude to fix the problem and write the
+reply. You press Send.”) on filled aqua number discs; “Not just better. Free.” (100% free and
 open source, free as in code and free as in cost, MIT licensed, “No seats. No
 plans. No fees.”, each promise after a line icon in a pale aqua circle, with the MIT license drawn as an ink card
 over a wordless code editor, “free of charge” and the rights highlighted in aqua);
@@ -24,7 +24,9 @@ and the footer, signed with the header's lockup. Below the hero the drawings car
 floats on a pale aqua blob, the mark's three aqua sparks spring from the corner of four of its cards, a window
 frame stays only for the code editor, the checkout and the import, the text links carry the hero's aqua
 underline, and a full-width aqua pen line with one loop divides Free from the desk and the desk
-from Try it beside what you have. The page carries no price, hosting or provider line and no plug for any other service.
+from Try it beside what you have. The page carries no price and no plug for any other service. One
+small line under the source note says that it runs in your own Cloudflare account, on the paid Workers plan, and that
+Cloudflare, the email provider and the AI provider bill you directly.
 The drawings mirror the real interface and make no claim the product cannot
 back; conversation, ticket-history and automation import, reporting and
 compliance claims are deliberately absent. It is a warm off-white page in one geometric sans-serif

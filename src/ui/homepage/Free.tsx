@@ -17,6 +17,7 @@ export function Free() {
         <p>HappyToHelp is open source and MIT licensed, so it’s yours to use, change and run however you like.</p>
         <div className="actions"><a className="pill pill--ink pill--large" href={sourceUrl}>Get the code</a></div>
         <p className="free-note">You can also have all the source for free.</p>
+        <p className="free-note">It runs in your own Cloudflare account, on Cloudflare’s paid Workers plan. Cloudflare, your email provider and your AI provider bill you directly.</p>
       </div>
       <LicenceDrawing />
     </div>

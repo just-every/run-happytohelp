@@ -5,8 +5,8 @@ import { demoUrl, docsUrl, sourceUrl } from './repository';
 
 // The two moments the drawing tells, numbered as in the drawing.
 const moments = [
-  { title: 'Before they ask', text: 'When someone seems stuck, the widget offers a hand.' },
-  { title: 'When they ask', text: 'Your Codex or Claude fixes the problem and writes the reply. You press Send.' },
+  { title: 'Before they ask', text: 'With your AI key, the widget can offer a hand when a visitor who has agreed to it seems stuck.' },
+  { title: 'When they ask', text: 'Ask your Codex or Claude to fix the problem and write the reply. You press Send.' },
 ];
 
 export function Hero() {

@@ -9,6 +9,7 @@ import {withTicketSince,yesToShown} from './owner-answers'
 import {withLastingYes} from './lasting-yes'
 import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
+import {withKind,withStandingKinds} from './kind-pages'
 import {withOwnLines} from './request-lines'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -83,7 +84,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
  options.companyPolicy=holdForOwner(options.people)
  const shownId=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
  const asking=shownId?await env.DB.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(shownId).first<ApprovalRecord>():null
- await kindOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
+ const kind=await kindOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
  if(approvalId){
   const publication=await approvePublication(options,request,approvalId,asking)
   if(publication)return publication
@@ -95,6 +96,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
   }
  }
  const history=path==='/agents/api/standing'||path.startsWith('/agents/api/standing/')
+ const standing=/^\/agents\/(?:api\/)?standing\/([^/]+)/.exec(path)?.[1]
  if(path==='/mcp')await kindOfCall(env,options,request.clone() as Request)
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
@@ -108,10 +110,14 @@ async function handleDoor(env:Env,origin:string,request:Request){
  if(repeat&&response&&await planMayRunAgain(env.DB,repeat.clone() as Request,response))response=await createAgentDoor(options).handle(repeat)
  if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
- if(shownId&&response)return withOwnLines(await withLastingYes(env,shownId,await withTicketSince(env,request,shownId,response)))
+ if(shownId&&response){
+  const shown=await withLastingYes(env,shownId,await withTicketSince(env,request,shownId,response))
+  return withOwnLines(kind?await withKind(env,origin,kind,shown):shown)
+ }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)
- return history&&response?.ok?publicationHistory(env.DB,response):response
+ if(!response?.ok||!history&&!standing&&path!=='/agents')return response
+ return withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,origin)
 }
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname

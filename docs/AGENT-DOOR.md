@@ -1209,6 +1209,14 @@ There are no words, names or addresses in it: `open` is the read that shows the 
 that read needs its own scope. While `more` is true, read again with `since` set to the last
 `at`.
 
+**In the read you already make.** `happytohelp.conversations.list` with `{"needs_reply":true}` and
+nothing else also has `kept_waiting`, for a helper with a grant of the linked Business's owner who may
+see that desk. It is the latest time, in milliseconds, at which HappyToHelp learnt of a message that still waits in the kept
+desk, by the same rule as the events below, or `0`. It has no ticket, name, number or word, and says
+nothing of how many wait. Keep the time you saw on your first read and start your agent when a later
+one is higher. Your agent then reads the whole waiting list with `happytohelp.outside_desk.list`,
+which needs its own scope. Without the field, this read tells you nothing about the desk.
+
 **The desk the company keeps.** When it [keeps its Zendesk or Freshdesk](keep-your-desk.md), the
 same list holds the customers who wait there, in one order and under one limit. `open` is then
 `happytohelp.outside_desk.read` with the ticket's `id`. For these events:
@@ -1618,7 +1626,8 @@ there, at a later look or before the next write to that ticket.
 
 **When to start.** `happytohelp.outside.list` names each customer who writes there, with the read that
 shows the ticket. `happytohelp.conversations.list` and `happytohelp.held_mail.list` do not, so a program
-that reads only those starts nobody for this desk: see [Hear when somebody outside writes](#hear-when-somebody-outside-writes).
+that knows only their tickets and mail starts nobody for this desk, unless it reads
+`kept_waiting`: see [Hear when somebody outside writes](#hear-when-somebody-outside-writes).
 
 **What the Business hears.** When a customer writes there, HappyToHelp reports it like a turn here,
 under the same [conditions](#reporting-controls-and-recovery): the kind (`product.ticket_opened` or

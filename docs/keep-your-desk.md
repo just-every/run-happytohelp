@@ -114,20 +114,24 @@ believes nothing in the message that arrives there: it only takes a ticket numbe
 reads that ticket in your desk.
 
 **What starts your agent.** HappyToHelp only lists who wrote. A helper program that runs beside your
-agent has to read that list, `happytohelp.outside.list`, with the permission `events:read`. A helper
-that does so every few minutes can start your agent once for each new message in your desk. Allow for
+agent has to read that list, `happytohelp.outside.list`, with the permission `events:read`, or the time
+`kept_waiting` in the waiting queue. A helper
+that does either every few minutes can start your agent once for each new message in your desk. Allow for
 both waits: HappyToHelp's own look, which is five minutes or a minute or two with the webhook, and then
 the time until the helper asks again.
 
-- **An older helper does not hear your desk.** One that reads only `happytohelp.conversations.list` and
-  `happytohelp.held_mail.list` hears of tickets that HappyToHelp keeps itself, and never of a message in
-  your desk. Updating HappyToHelp alone does not change that: the helper needs updating too.
+- **An older helper does not hear your desk.** One that takes only the tickets and mail from
+  `happytohelp.conversations.list` and `happytohelp.held_mail.list` hears of what HappyToHelp keeps itself,
+  and never of a message in your desk. Updating HappyToHelp alone does not change that: the helper needs
+  updating too, to one that reads `happytohelp.outside.list` or `kept_waiting`.
+- **Its first look starts nobody.** A helper that is new to `kept_waiting` first notes where things stand. A
+  message from before that look starts nothing, so ask your agent to look once.
 - **The permission alone proves nothing.** Your agent may hold `events:read` itself while the helper does
-  not read the list. Ask your manager which list the helper reads.
+  not read the list. Ask your manager what the helper reads.
 - **Until you know, assume that nothing starts.** Keep watching your desk, ask your agent to look, or let
   it look on a timer.
 
-With a helper that reads the list:
+With a helper that hears your desk:
 
 
 - **Whoever already waited when you connected starts nobody**, so you are not met by a hundred drafts
@@ -368,7 +372,7 @@ asks you to connect again because the key ended, do that without disconnecting: 
   the assignee about a note or an answer, by a trigger of its own.
 - **It is not instant.** With the webhook, allow a minute or two. Without it, allow five minutes and
   the time your desk's search needs: a new message can take some minutes to show in Zendesk's search.
-  With a helper that reads the list, your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
+  With a helper that hears your desk, your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
 - **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
   If more are open, a customer can wait on an older one without being counted, and the oldest time is
   only the oldest that HappyToHelp found. The page and your agent's `list` and `report` then say how

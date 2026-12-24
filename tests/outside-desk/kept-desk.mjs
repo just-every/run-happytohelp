@@ -30,6 +30,8 @@ export async function keptDesk({played=playedZendesk(),outbound,...options}={}){
  return Object.assign(f,{played,page,look,tool:desk,waiting,reporting,refusals,connections,
   /** What the company's program reads every few minutes to start its agent. */
   heard:async()=>(await f.call('outside.list',{since:new Date(Date.now()-86_400_000).toISOString()})).events,
+  /** What a helper that polls only the waiting queue learns of the desk: a time, or nothing where that read is not the exact one. */
+  keptWaiting:async(args={})=>(await f.call('conversations.list',{needs_reply:true,...args})).kept_waiting,
   /** Reads a waiting ticket as an agent does before it writes. */
   async reads(number){const {id}=(await waiting())[number],{ticket}=await desk('read',{id});return ticket},
   tables:async()=>(await f.app.sql("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")).map(row=>row.name),

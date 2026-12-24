@@ -80,9 +80,24 @@ The address is a secret and is shown once. Making a new one ends the old one. Ha
 believes nothing in the message that arrives there: it only takes a ticket number from it and
 reads that ticket in your desk.
 
-**Let your agent look on a timer.** A new message in this desk does not start your agent. When a
-customer writes, HappyToHelp only tells your Business that somebody did, not who or what. Have
-your agent look for itself, for example every 15 minutes.
+**Your agent starts by itself.** The program that starts your company's agent asks HappyToHelp every
+few minutes who wrote. It gets each customer who waits in your desk, as it does for tickets that
+HappyToHelp keeps itself, and starts your agent once for each new message. Allow for both waits:
+HappyToHelp's own look, which is five minutes or a minute or two with the webhook, and then the few
+minutes until that program asks again. If your agent runs without that program, let it look on a timer.
+
+- **Whoever already waited when you connected starts nobody**, so you are not met by a hundred drafts
+  at once. The same holds for those who waited when you updated from a version before this. Your agent
+  finds them in its list when you ask it to. If one of them writes again, it starts.
+- **Nobody is started twice for one message.** Once a teammate answered, or your agent left its note
+  or its answer, also one that waits for your yes, that message is done. If you say no to an answer,
+  tell your agent what you want instead.
+- **After a pause** your agent hears what was written meanwhile. The same is true when you connect
+  the same desk again because the key ended. After **Disconnect** you start anew: whoever then waits
+  starts nobody.
+- Teammates who write to your desk, people you blocked and people you erased start nobody.
+
+HappyToHelp also tells your Business that somebody wrote, for its counts. It says neither who nor what.
 
 ## What your agent does
 
@@ -180,6 +195,7 @@ Your tickets stay in your desk. For the open ones, HappyToHelp keeps what it nee
 - the ticket's number, address and subject, and the customer's name;
 - a fingerprint of the customer's email address, not the address;
 - one line of the last message, at most 200 characters, while the customer waits;
+- the last message's number in your desk, and when HappyToHelp learnt of it;
 - the numbers of the earlier tickets it found;
 - the notes and answers your agent wrote, and what a person sent when they changed one.
 
@@ -245,6 +261,7 @@ approvals follow within a minute or so. Notes and answers that are already in yo
   the assignee about a note or an answer, by a trigger of its own.
 - **It is not instant.** With the webhook, allow a minute or two. Without it, allow five minutes and
   the time your desk's search needs: a new message can take some minutes to show in Zendesk's search.
+  Your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
 - **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
   In Freshdesk only the status **Open** is searched, not a status you added. One look reads up to 19
   changed tickets in Zendesk and 17 in Freshdesk, fewer when they are long, and the rest from a minute later.
@@ -271,6 +288,7 @@ Worker with an invented Zendesk:
 | A look when nothing changed | 1 | 6 |
 | The first look | 38 | 24 |
 | The fullest look, with two lost answers and a new key | 38 | 13 |
+| Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
 | `read` | 2 | 25 |
 | `earlier` | 4 | 26 |

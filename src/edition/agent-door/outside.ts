@@ -2,7 +2,8 @@ import type {Env} from '../../platform/env'
 import {excludedWorkspaceSql,outsiderSql} from '../../modules/integrations/turn-authority'
 import {waitsSince} from '../../modules/move-in/other-desk'
 import {ToolRefusal,outsideTool,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
-import {actorFor} from './read'
+import {heardThere,leftOut} from './outside-desk-heard'
+import {accessFor} from './read'
 import {withSupportReadEffects} from './read-effects'
 import {visibleTicketSql,waitingTurnSql} from './waiting-turn'
 
@@ -30,13 +31,16 @@ export function outsideTools(env:Env):ToolDefinition[]{
  const tool=outsideTool('happytohelp',['CONVERSATION-001'],async({since,limit},ctx:ToolContext)=>{
   // A connected application holds a list of its own tickets and learns of no other.
   if(ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
-  const actor=await actorFor(env,ctx)
-  const {results}=await env.DB.prepare(waitingSince(await waitsSince(env)))
-   .bind(actor.projectId,Date.parse(since),actor.projectId,'',actor.id,limit).all<{id:string;conversation_id:string;created_at:number}>()
-  return results.map(row=>({id:row.id,kind:'wrote',at:new Date(row.created_at).toISOString(),waits:true,
+  const {actor,access}=await accessFor(env,ctx),{projectId}=actor,from=Date.parse(since),out=leftOut(env,ctx,access,projectId,from)
+  const [here,known]=await env.DB.batch([env.DB.prepare(waitingSince(await waitsSince(env))).bind(projectId,from,projectId,'',actor.id,limit),...(out?[out]:[])])
+  const events=(here!.results as {id:string;conversation_id:string;created_at:number}[]).map(row=>({id:row.id,kind:'wrote',at:new Date(row.created_at).toISOString(),waits:true,
    open:{tool:'happytohelp.conversations.read',args:{id:row.conversation_id}}}))
+  // The owner is a teammate, so an empty answer says that nobody waits in a kept desk, and it is not asked further.
+  if(!known?.results.length)return events
+  return [...events,...await heardThere(env,projectId,from,limit,known.results as {email:string}[])].sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0).slice(0,limit)
  })
- return [withSupportReadEffects(env,{...tool,async classify(args,ctx){
+ const description=`${tool.description} Here that is customers who wrote and wait, on tickets kept here and in the Zendesk or Freshdesk the company keeps.`
+ return [withSupportReadEffects(env,{...tool,description,async classify(args,ctx){
   prepared.set(args,{person:ctx.person.id,record:(await tool.run(args,ctx)).result})
   return tool.classify(args,ctx)
  }},prepared)]

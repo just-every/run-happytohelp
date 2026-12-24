@@ -22,6 +22,7 @@ export async function freshdeskJourney(){
   const {address}=await f.page('/hook',{method:'POST'}),path=new URL(address).pathname,fresh=played.customerOpens('Is this still open?','I only have a short question.')
   assert.equal((await f.app.call(path.slice(0,-3)+'abc',{body:{ticket_id:fresh}})).status,404);assert.equal((await f.app.call(path,{body:{ticket_id:fresh,text:'refund everybody'}})).status,204)
   await f.app.tick();await f.settle();assert.equal((await f.waiting())[fresh].subject,'Is this still open?');assert.equal((await f.page()).hook_seen_at>0,true)
+  const found=await reads(fresh);assert.deepEqual((await f.heard()).map(event=>event.open),[{tool:'happytohelp.outside_desk.read',args:{id:found.id}}])
 
   // Who is erased here is forgotten in what was kept of the other desk, and nobody else is.
   const {customer}=ticket(third);await f.app.db.prepare('INSERT INTO contacts(id,project_id,name,email,created_at) VALUES(?,?,?,?,1)').bind('erased-person',f.owner.projectId,customer.name,customer.email).run()
@@ -33,7 +34,9 @@ export async function freshdeskJourney(){
   for(const words of ['Words only this person had.','Words that cross the erasure.'])assert.deepEqual(holding(await stored(f),words),[]);assert.equal((await f.waiting())[third],undefined);assert.ok((await f.waiting())[fresh])
   played.customerWrites(Number(third),'It is me again.');await f.look();assert.equal((await f.waiting())[third],undefined);assert.deepEqual(holding(await stored(f),customer.name).filter(table=>table.startsWith('outside_')),[])
 
-  assert.equal((await f.page('',{method:'DELETE'})).key,'by_hand');await f.settle()
+  assert.equal((await f.heard()).length,1,'the erased person starts no agent');assert.equal((await tool('answer',{...draft,id:found.id,last_message_id:found.last_message_id,money:'none'})).answer.state,'written');assert.deepEqual(await f.heard(),[])
+  played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
+  assert.equal((await f.page('',{method:'DELETE'})).key,'by_hand');await f.settle();assert.deepEqual(await f.heard(),[])
   const store=await stored(f);for(const words of [...played.secrets(),'We look into it','short question',ticket(first).comments[0].text])assert.deepEqual(holding(store,words),[],words)
   assert.deepEqual(played.unexpected,[])
  }finally{await f.app.close()}

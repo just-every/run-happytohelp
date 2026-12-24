@@ -69,6 +69,8 @@ try{
   'Connect through the shared MCP endpoint at `/mcp`. Grant the scopes for the tools the agent needs. Business policy decides which calls run, stay pending for a person, or are refused.',
   'Every write requires an `idempotency_key`. Use [Support agent access](AGENT-DOOR.md) for the reply and publication workflow and [agent-surface.json](https://github.com/just-every/run-happytohelp/blob/main/agent-surface.json) for the full input and output schemas.',
   tools.join('\n'),
+  '## When to start',
+  'A program that starts you reads `happytohelp.outside.list` every few minutes. It names each customer who wrote and waits, on tickets kept here and in the [Zendesk or Freshdesk the company keeps](keep-your-desk.md), with the read that shows the ticket. A ticket kept here is listed at once. A kept desk is looked at every five minutes, or a minute or two after a message with its webhook. See [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes).',
   '## When the owner is mailed',
   'While you answer customers, a new message in a conversation you look after does not mail the owner at once. Your answer, once sent, settles it. If you do not open the conversation within 1 hour, or it has no answer after 8 hours, the owner is mailed once for that wait. The mail says which of the two it was, or that your reply still waits for approval.',
   'Opening means a call that ran on that conversation, such as `happytohelp.conversations.read`, after the customer wrote. `happytohelp.conversations.list` and a refused call do not count. So open each conversation you will answer, even if the answer comes later.',

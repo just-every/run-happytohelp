@@ -30,7 +30,7 @@ export async function forgetPerson(env:Env,projectId:string,emails:readonly stri
  const hashes=await Promise.all(emails.map(email=>hashToken(email.trim().toLowerCase())))
  const {results}=await env.DB.prepare('SELECT id FROM outside_tickets WHERE project_id=? AND customer_hash IN (SELECT value FROM json_each(?))').bind(projectId,JSON.stringify(hashes)).all<{id:string}>(),ids=results.map(({id})=>id)
  return ids.length?[...await forgetWords(env,projectId,ids),
-  env.DB.prepare(`UPDATE outside_tickets SET state='erased',subject='',customer_name=NULL,customer_hash=NULL,stamp='',last_public_id=NULL,told_id=NULL,excerpt='',earlier_json='[]',waiting_since=NULL,quiet_at=NULL
+  env.DB.prepare(`UPDATE outside_tickets SET state='erased',subject='',customer_name=NULL,customer_hash=NULL,stamp='',last_public_id=NULL,told_id=NULL,heard_id=NULL,heard_at=NULL,excerpt='',earlier_json='[]',waiting_since=NULL,quiet_at=NULL
    WHERE project_id=? AND id IN (SELECT value FROM json_each(?))`).bind(projectId,JSON.stringify(ids))]:[]
 }
 

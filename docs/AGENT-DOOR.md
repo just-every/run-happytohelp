@@ -1108,6 +1108,30 @@ There are no words, names or addresses in it: `open` is the read that shows the 
 that read needs its own scope. While `more` is true, read again with `since` set to the last
 `at`.
 
+**The desk the company keeps.** When it [keeps its Zendesk or Freshdesk](keep-your-desk.md), the
+same list holds the customers who wait there, in one order and under one limit. `open` is then
+`happytohelp.outside_desk.read` with the ticket's `id`. For these events:
+
+- `at` is when HappyToHelp learnt of the message, not when it was written, and it stays the same
+  for that message. A new message on the ticket is a new event. The same message is never a second.
+- An event leaves the list when a teammate or an agent answered, when the ticket is finished there,
+  when the desk is disconnected or when the person is erased. It also leaves when an agent left its
+  note or put its answer to the owner, whatever he says to it. Read `owner_answers` in
+  `happytohelp.outside_desk.list` for that.
+- Whoever already waited when the desk was connected, or when HappyToHelp was updated to the version
+  that lists them, makes no event. They stand in `happytohelp.outside_desk.list`. If one of them
+  writes again, that is an event.
+- While the desk [has to be connected again](keep-your-desk.md#connect-zendesk), the events that are
+  known stay and no new one comes. What customers wrote meanwhile is listed after the reconnection.
+- A sponsor who may not use that desk gets the tickets kept here alone, and no refusal.
+
+While agents are paused, this read is refused with `agents_paused` like every other call. What waited
+before is still listed afterwards, and what was written meanwhile comes with the next look.
+
+**How soon.** A message to a ticket kept here is listed at once. HappyToHelp looks at a kept desk
+every five minutes, or a minute or two after a message when the desk's webhook is set up. The few
+minutes between two reads of this list come on top.
+
 These stay out: automatic mail, blocked or erased people, anybody with the sign-in address
 of a member of the workspace, demo and training workspaces, history a move brought in, and
 tickets the sponsor cannot read. Mail that is
@@ -1417,7 +1441,6 @@ A company can keep its Zendesk or Freshdesk and have you answer the open tickets
 owner connects it as [Keep your help desk](keep-your-desk.md) says. Those tickets are not in
 `happytohelp.conversations.list`, and their ids work only in the tools below. A connected
 application without a Business gets none of them.
-`happytohelp.outside.list` leaves them out too, so look with `outside_desk.list` on a timer.
 
 1. `happytohelp.outside_desk.list` gives who waits, the owner's `rules`, `corrections` (notes a
    person changed before sending) and `owner_answers`. `connected` is false when there is no desk.
@@ -1464,6 +1487,9 @@ there, at a later look or before the next write to that ticket.
 | `not_found` | The ticket is gone there, or no longer kept here. Take the id from `list`. |
 | `no_correction_here` | Nobody changed a note of yours on this ticket, or a rule was kept from it already. |
 | `already_answered` | The answer you want to take back no longer waits. |
+
+**When to start.** `happytohelp.outside.list` names each customer who writes there, with the read that
+shows the ticket: see [Hear when somebody outside writes](#hear-when-somebody-outside-writes).
 
 **What the Business hears.** When a customer writes there, HappyToHelp reports it like a turn here,
 under the same [conditions](#reporting-controls-and-recovery): the kind (`product.ticket_opened` or

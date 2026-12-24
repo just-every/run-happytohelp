@@ -28,7 +28,9 @@ export async function outsideDeskFixture({request,origin,cookie,database,fixture
  const [answer,held,corrected]=waiting.map(({record,comments})=>({id:randomUUID(),number:String(record.id),last_message_id:String(comments[0].id)}))
  for(const [index,{id,number,last_message_id}] of [answer,held,corrected].entries())await db.prepare(`INSERT INTO outside_tickets(id,project_id,number,url,subject,customer_name,state,stamp,last_public_id,excerpt,waiting_since,told_id,opened_at,seen_at)
   VALUES(?,?,?,?,?,'Synthetic outside customer','waiting',?,?,'When does synthetic order 321-54-6789 ship?',?,?,?,?)`)
-  .bind(id,project,number,`${OUTSIDE_DESK_ORIGIN}/agent/tickets/${number}`,waiting[index].record.subject,waiting[index].record.updated_at,last_message_id,now-7_200_000,last_message_id,now-7_200_000,now).run()
+  .bind(id,project,number,`${OUTSIDE_DESK_ORIGIN}/agent/tickets/${number}`,waiting[index].record.subject,waiting[index].record.updated_at,last_message_id,now-7_200_000,index?last_message_id:null,now-7_200_000,now).run()
+ // The first of them wrote after the connection, so the agent is woken for that one. The Business need not hear of it here.
+ const {heard_at}=await db.prepare('UPDATE outside_tickets SET told_id=last_public_id WHERE id=? RETURNING heard_at').bind(answer.id).first();answer.heard=new Date(heard_at).toISOString()
  await db.prepare(`INSERT INTO outside_writes(id,project_id,ticket_id,number,kind,base_id,content,body,rests_on,state,remote_id,outcome,sent_text,created_at,settled_at,outcome_at)
   VALUES(?,?,?,?,'note',?,'We refund you.','We refund you.','{"answers":[],"rules":[]}','done','1','sent_changed','We exchange it for you.',?,?,?)`)
   .bind(randomUUID(),project,corrected.id,corrected.number,corrected.last_message_id,now,now,now).run()

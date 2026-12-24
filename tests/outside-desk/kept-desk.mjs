@@ -19,6 +19,8 @@ export async function keptDesk({played=playedZendesk(),outbound,...options}={}){
  const look=async()=>{await page('/look',{method:'POST'});await f.settle()}
  const desk=(name,args,key)=>f.call('outside_desk.'+name,args,key),waiting=async()=>Object.fromEntries((await desk('list')).waiting.map(row=>[row.number,row]))
  return Object.assign(f,{played,page,look,tool:desk,waiting,
+  /** What the company's program reads every few minutes to start its agent. */
+  heard:async()=>(await f.call('outside.list',{since:new Date(Date.now()-86_400_000).toISOString()})).events,
   /** Reads a waiting ticket as an agent does before it writes. */
   async reads(number){const {id}=(await waiting())[number],{ticket}=await desk('read',{id});return ticket},
   tables:async()=>(await f.app.sql("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'")).map(row=>row.name),

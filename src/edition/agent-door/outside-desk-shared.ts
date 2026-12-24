@@ -1,4 +1,5 @@
 import type {Actor,Env} from '../../platform/env'
+import type {MemberAccess} from '../../modules/access/gate'
 import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-desk/contract'
 import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketRow,type WriteRow} from '../../modules/outside-desk/store'
 import {stillFits} from '../../modules/outside-desk/write'
@@ -29,6 +30,8 @@ export async function asking<T>(ask:()=>Promise<T>){
   throw error
  }
 }
+/** What `deskActor` asks, for a read that leaves the other desk out instead of refusing. */
+export const maySeeDesk=(ctx:ToolContext,access:MemberAccess)=>Boolean(ctx.consent)&&!ctx.clientId?.startsWith('edition:')&&access.permissions.has('conversations.reply')&&!access.ticketScope
 /** An application connected by a workspace key has no owner's grant, so it never gets another desk's tickets. */
 export async function deskActor(env:Env,ctx:ToolContext):Promise<Actor>{
  if(!ctx.consent||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')

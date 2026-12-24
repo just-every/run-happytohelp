@@ -97,7 +97,8 @@ async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thre
  const stamp=now-Date.parse(thread.ticket.stamp)<5000?'':thread.ticket.stamp
  // An erasure during this look stands: neither the ticket nor what was sent on it is written back.
  // Who already waited when the desk was connected is not reported as somebody who wrote today.
- const told=known?.told_id??(last&&last.at<=desk.connected_at?last.id:null)
+ // The desk's times count whole seconds, so a message from that very second is taken as new and nobody is missed.
+ const told=known?.told_id??(last&&last.at<Math.floor(desk.connected_at/1000)*1000?last.id:null)
  statements.push(env.DB.prepare(`INSERT INTO outside_tickets(id,project_id,number,url,subject,customer_name,customer_hash,state,stamp,last_public_id,excerpt,waiting_since,quiet_at,told_id,opened_at,seen_at)
   SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM outside_desks WHERE project_id=? AND connected_at=?)
   ON CONFLICT(project_id,number) DO UPDATE SET url=excluded.url,subject=excluded.subject,customer_name=excluded.customer_name,customer_hash=excluded.customer_hash,state=excluded.state,stamp=excluded.stamp,

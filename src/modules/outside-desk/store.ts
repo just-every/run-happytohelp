@@ -17,6 +17,8 @@ export type TicketState='waiting'|'answered'|'finished'|'erased'
 export interface TicketRow {
  id:string;project_id:string;number:string;url:string;subject:string;customer_name:string|null;customer_hash:string|null;state:TicketState;stamp:string
  last_public_id:string|null;excerpt:string;waiting_since:number|null;quiet_at:number|null;earlier_json:string;told_id:string|null;opened_at:number;seen_at:number
+ /** The message a customer waits with, and when HappyToHelp learnt of it. Only the store writes them (migration 381). No time: it was there before. */
+ heard_id:string|null;heard_at:number|null
 }
 export type WriteState='sending'|'unconfirmed'|'done'|'changed'|'refused'|'failed'
 export interface WriteRow {

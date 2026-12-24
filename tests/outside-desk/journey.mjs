@@ -15,7 +15,7 @@ export async function keptDeskJourney(options={}){
   // Only the open tickets were read, and no closed one.
   const open=played.numbers('new','open').map(String),list=await tool('list')
   assert.deepEqual(list.waiting.map(row=>row.number).sort(),open);assert.equal(list.open_there,open.length);assert.deepEqual([...played.readClosed()],[]);assert.equal(played.readTickets().size,open.length)
-  assert.equal(list.answers_as,played.staff[0].name)
+  assert.equal(list.answers_as,played.staff[0].name);assert.deepEqual(await f.heard(),[],'who already waited starts no agent')
   const [plain,changed,answered,again,lost,hidden,money,paused,late]=open
 
   // A draft is a private note that names what it rests on, and is there once however often it is asked for.
@@ -46,6 +46,8 @@ export async function keptDeskJourney(options={}){
   await write('draft',again,'A draft for the first question.');const old=await reads(again),held=await write('answer',again,'An answer to the first question.',{ask_owner:'May I?'});played.customerWrites(again,'It is solved now, but something else broke.')
   assert.equal((await tool('draft',{id:old.id,last_message_id:old.last_message_id,content:'Too late',rests_on:nothing})).refused.code,'revision_conflict')
   await f.look();let now=await tool('list');assert.equal(now.waiting.find(row=>row.number===again).last_words,'It is solved now, but something else broke.')
+  // The new message starts the agent once: one event with one id and one time, however often the desk is looked at.
+  const woken=await f.heard();assert.deepEqual(woken.map(({kind,waits,open})=>({kind,waits,open})),[{kind:'wrote',waits:true,open:{tool:'happytohelp.outside_desk.read',args:{id:old.id}}}]);await f.look();assert.deepEqual(await f.heard(),woken)
   assert.equal(now.owner_answers.find(row=>row.number===again).answer,'overtaken');assert.equal(now.owner_answers.find(row=>row.number===answered).answer,'yes_not_sent')
   assert.equal((await tool('withdraw',{id:old.id,approval_id:held.refused.approval.id})).refused,undefined);assert.equal((await tool('list')).owner_answers.find(row=>row.number===again).answer,'withdrawn')
   assert.deepEqual(now.corrections.map(row=>row.person_sent),['Please send the lamp back and we exchange it for you.'])
@@ -74,6 +76,9 @@ export async function keptDeskJourney(options={}){
   await f.stop();played.reset();await f.look();assert.equal(played.asked.length,0);assert.equal((await tool('list')).refused.code,'agents_paused');await f.resume()
   await f.look();const report=await tool('report');assert.equal(report.drafts.sent_as_written,1);assert.equal(report.drafts.sent_changed,1);assert.equal(report.drafts.thrown_away,1);assert.ok(report.drafts.overtaken>=1);assert.equal(report.answers_sent,2)
   assert.ok(report.first_answer.before.tickets>0)
+  // A note takes its message off that list, and so does a teammate's answer.
+  const both=await f.heard();assert.deepEqual(both[0],woken[0]);assert.deepEqual(both.slice(1).map(event=>event.open.args.id),[order.id])
+  assert.equal((await write('draft',hidden,'A person looks at this.')).draft.state,'written');assert.deepEqual(await f.heard(),woken);played.staffAnswers(again,'We are on it.');await f.look();assert.deepEqual(await f.heard(),[])
   assert.deepEqual([...played.readClosed()].filter(id=>!answers.some(answer=>answer.number===String(id))).length<=3,true)
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.

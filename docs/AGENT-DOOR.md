@@ -1219,9 +1219,11 @@ that read needs its own scope. While `more` is true, read again with `since` set
 
 **In the read you already make.** `happytohelp.conversations.list` with `{"needs_reply":true}` and
 nothing else also has `kept_waiting`, for a helper with a grant of the linked Business's owner who may
-see that desk. It is the latest time, in milliseconds, at which HappyToHelp learnt of a message that still waits in the kept
-desk, by the same rule as the events below, or `0`. It has no ticket, name, number or word, and says
-nothing of how many wait. Keep the time you saw on your first read and start your agent when a later
+see that desk. Another owner of the workspace does not get it. It is the latest time, in milliseconds,
+at which HappyToHelp learnt of a message that still waits in the kept desk, by the same rule as the
+events below, or `0`. It has no ticket, name, number or word, and says nothing of how many wait. `0` is
+no proof that nobody waits there: HappyToHelp may not have looked yet, and whoever waited when the desk
+was connected does not count. Keep the time you saw on your first read and start your agent when a later
 one is higher. Your agent then reads the whole waiting list with `happytohelp.outside_desk.list`,
 which needs its own scope. Without the field, this read tells you nothing about the desk.
 

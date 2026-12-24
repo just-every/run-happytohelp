@@ -92,12 +92,13 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ORDER BY ${oldest_first?'turn.created_at':'c.updated_at DESC'},c.id`).bind(...params,limit+1,offset,actor.projectId)
  const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${turnSql} needs_reply_message_id${moved}${mail_stopped?','+stopFrontierSql:''}
   ${source} LIMIT ?`).bind(...params,offset)
- // A queue summary, like older_waiting. Only the linked Business owner can see it, with the native desk checks.
- // Never return a ticket, message or event id. Opening the desk still requires its own permission.
+ // A queue summary, like older_waiting, for the linked Business owner alone and with the desk's own checks. Another owner of
+ // this workspace is not enough. Never return a ticket, message or event id: opening the desk needs its own permission.
  const desk=ctx.grant && ctx.clientId==='rer-business' && access.key==='owner' && needs_reply && Object.keys(args).every(k=>k==='needs_reply')
   ?leftOut(env,ctx,access,actor.projectId,0):null
- const [prior,current,excluded]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page,...(desk?[desk]:[])])
- const latest=excluded?.results.length?(await heardThere(env,actor.projectId,0,1,excluded.results as unknown as {email:string}[],true))[0]:null
+ const linked=env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=? AND owner_user_id=?').bind(actor.projectId,actor.id)
+ const [prior,current,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page,...(desk?[desk,linked]:[])])
+ const latest=owns?.results.length&&excluded!.results.length?(await heardThere(env,actor.projectId,0,1,excluded!.results as unknown as {email:string}[],true))[0]:null
  if(cursor!==undefined&&(prior.results.length!==offset||digest!==await fingerprint(prior.results)))restart()
  const conversations=current.results.slice(0,limit)
  if(only&&!conversations.length)throw new ToolRefusal('not_found')
@@ -110,5 +111,5 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ...(needs_reply&&cursor===undefined&&!automatic_mail&&!moved_in&&[q||undefined,requester_id,email,source_ticket_id,mail_stopped,problem_id,scheduled_reply,from].every(value=>value===undefined)?{...await ownerAnswerSummary(env,ctx,actor),...targets===null?{...await olderWaitingSummary(env,actor,since),...await followedMailboxesSummary(env,actor.projectId)}:{}}:{})}
  return redacted({conversations:await Promise.all(conversations.map(async({project_id,evidence,stops,stopped_json,requester_json,latest_json,automatic_json,moved_in_json,other_desk_json,scheduled_json,...row})=>({
   ...row,url:ticketUrl(env,ctx.origin,project_id,row.id),automatic_mail:JSON.parse(automatic_json??'null'),...(moved_in_json?{moved_in:JSON.parse(moved_in_json)}:{}),...inOtherDesk(other_desk_json,row.status),...(scheduled_json&&!connected?{scheduled_reply:JSON.parse(scheduled_json)}:{}),...(people?{requester:JSON.parse(requester_json??'null')}:{}),...(messages?await excerptOf(env,ctx,latest_json??null):{}),...(stopped_json?await stoppedReplies(env,stopScope,row.id,stopped_json):{}),...(evidence?JSON.parse(evidence):{reply_state:'unknown',latest_inbound_at:null,latest_reply_at:null,continuous_wait_since:null}),
- }))),next_cursor,...mail,...(desk?{kept_waiting:latest?Date.parse(latest.at):0}:{})})
+ }))),next_cursor,...mail,...(owns?.results.length?{kept_waiting:latest?Date.parse(latest.at):0}:{})})
 }

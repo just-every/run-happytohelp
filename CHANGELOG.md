@@ -64,7 +64,7 @@ Pause and drain again, and back up D1. No statement is needed: restore the recor
 
 - A question that waits again after an interruption can be answered on 0.4.126. One that ended as done or not confirmed stays so.
 - A yes that is interrupted there says "running" until 0.4.127 returns.
-- **If your Business shows Today while 0.4.126 is back and such a yes is still running, it can drop that request from Today for good.** It then does not return there with 0.4.127 either. Open **Review** in HappyToHelp: it shows whether the request was done or waits for you. Look there first and never repeat the action yourself.
+- **If your Business shows Today, or your agent calls `read_handover`, while 0.4.126 is back and such a yes is still running, the Business can close that request for good.** It then does not return to Today with 0.4.127 either. Open the request under **Agents** in HappyToHelp: once 0.4.127 is back, that page shows whether it was done or waits for you. Look there first and never repeat the action yourself.
 - Several answers from one form need a fresh press again after the first.
 - The entries that 0.4.127 wrote in the security log stay.
 

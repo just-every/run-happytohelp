@@ -1494,7 +1494,8 @@ application without a Business gets none of them.
    tells teammates apart. Private notes are not shown.
 4. `happytohelp.outside_desk.draft` or `.answer` takes `last_message_id`, `content` and `rests_on`.
    `rests_on` names ticket numbers that `earlier` gave for this ticket and ids of rules. Leave both
-   lists empty when nothing fits.
+   lists empty when nothing fits. Both take `kind`, and `answer` also `ask_for_kind`: see
+   [A yes to one kind of answer](#a-yes-to-one-kind-of-answer). `list` gives the kinds under `kinds`.
 5. `happytohelp.outside_desk.learn` keeps one general rule for a ticket under `corrections`.
    `happytohelp.outside_desk.report` gives the counts.
 

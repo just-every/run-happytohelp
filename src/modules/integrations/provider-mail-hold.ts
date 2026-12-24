@@ -100,19 +100,20 @@ export function returnHeldMail(env:Env,now:number){
   SELECT ${messageOf('held.id')} FROM email_deliveries held WHERE ${heldMailDueSql('?1')} ORDER BY held.updated_at LIMIT 50)`).bind(now)
 }
 
-/** The owner and the admins who may read the ticket learn that an answer did not leave. One notice stands in their
- * list for each answer; the mail about them goes once an hour and names them all (answer-not-sent.ts). */
+/** Whoever wrote an answer, the ticket's assignee, the owner and the admins learn that it did not leave, if they may read the
+ * ticket. One notice stands in each person's list for each answer, whatever they are to the ticket; the mail about them goes
+ * once an hour and names them all (answer-not-sent.ts). */
 function tellNotSent(env:Env,deliveryId:string,now=Date.now()){
  return env.DB.prepare(`INSERT OR IGNORE INTO notification_inbox(id,project_id,conversation_id,user_id,kind,inbox,email,email_address,created_at)
   SELECT 'answer-not-sent:'||m.id||':'||u.id,m.project_id,m.conversation_id,u.id,'answer_not_sent',1,1,u.email,?
-  FROM messages m JOIN memberships member ON member.project_id=m.project_id AND member.role IN ('owner','admin') JOIN users u ON u.id=member.user_id
-  JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
+  FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.project_id=m.project_id
+  JOIN memberships member ON member.project_id=m.project_id AND (member.role IN ('owner','admin') OR member.user_id IN (m.actor_id,c.assigned_to)) JOIN users u ON u.id=member.user_id
   WHERE m.id=? AND m.actor_role<>'contact' AND m.erased_at IS NULL AND ${ticketScopeSql('u.id')}
   AND EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id=? AND d.state IN ('failed','uncertain') AND d.error<>'${consentRefused}')`).bind(now,deliveryId.split(':')[1],deliveryId)
 }
 
 type Held={id:string;project_id:string;updated_at:number}
-/** Ends one held mail, with its event in the security log, and tells the managers. */
+/** Ends one held mail, with its event in the security log, and tells the team (`tellNotSent`). */
 export async function endProviderHold(env:Env,row:Held,reason:string,event:Pick<AuditEvent,'action'|'outcome'|'detail'>={action:'email.not_sent',outcome:'failed',detail:{reason}}){
  const now=Date.now(),open={sql:"EXISTS(SELECT 1 FROM email_deliveries WHERE id=? AND state='sending' AND error=? AND updated_at=?)",params:[row.id,providerMailHeld,row.updated_at]}
  await env.DB.batch([

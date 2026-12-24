@@ -255,13 +255,13 @@ The workspace binds the mailbox after the deploy. Until Run Edit Run qualifies i
 
 ### When the provider refuses an answer for now
 
-A provider can refuse mail for a while, for example because its quota is used up or it has an outage. HappyToHelp then keeps the answer and sends the same email again: after a minute at first, later every half hour, for up to 23 hours. The message shows that it is still being sent. Do not write the answer again. Owners and admins are told of an answer that did not leave in the end, in their notifications and by email. That email goes at most once an hour and names every ticket whose answer was not told yet, also a ticket that came in by an import. While the provider refuses this email too, it is tried again each hour for three days.
+A provider can refuse mail for a while, for example because its quota is used up or it has an outage. HappyToHelp then keeps the answer and sends the same email again: after a minute at first, later every half hour, for up to 23 hours. The message shows that it is still being sent. Do not write the answer again. Owners, admins, the person who wrote the answer and the ticket's assignee are told of an answer that did not leave in the end, in their notifications and by email. Each hears only of tickets they may read, and somebody who is several of these at once hears it once. That email goes to a person at most once an hour and names every ticket whose answer was not told yet, also a ticket that came in by an import. While the provider refuses this email too, it is tried again each hour for three days.
 
 - With Resend this covers HTTP 429 and 5xx. Every try carries the same idempotency key, which Resend keeps for 24 hours, so an email it took the first time is not sent twice.
 - With SendGrid, Mailgun and Cloudflare it covers HTTP 429 only, which says that nothing was taken. They document no such key, so a 5xx stays uncertain: check there before you send it again.
 - A timeout or a lost response stays uncertain with every provider.
 
-HappyToHelp stops when the customer has had a later answer in that ticket, asked not to be written to, or the message was removed. An answer that never left is marked as failed, and the owner and the admins get a notice.
+HappyToHelp stops when the customer has had a later answer in that ticket, asked not to be written to, or the message was removed. An answer that never left is marked as failed, and the owner, the admins, its writer and the ticket's assignee get a notice.
 
 ### Resend delivery events
 

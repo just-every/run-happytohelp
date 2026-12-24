@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
 import {ticketReference} from '../tickets/reference'
 
-/** The mail that tells a manager which answers did not leave: one an hour at most, and it names every answer that was
+/** The mail that tells one person which answers did not leave: one an hour at most, and it names every answer that was
  * not told yet. Until the hour is over the notices wait, so none is lost behind an earlier one. When the provider
  * refuses this mail too, as it does while it still takes nothing, they wait for the next hour. */
 const hourMs=3_600_000,tellMs=3*24*hourMs,shown=20

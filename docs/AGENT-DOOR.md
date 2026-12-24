@@ -675,7 +675,8 @@ installation’s own mail provider refused it for now, for example because its
 quota is used up. HappyToHelp tries the same email again for up to 23 hours; do
 not write the reply a second time. It stops when the customer has had a later
 answer in that ticket, asked not to be written to, or the reply was removed. A
-reply that never left ends as `failed`, and the owner and the admins are told.
+reply that never left ends as `failed`, and the owner, the admins, whoever wrote it and the
+ticket's assignee are told.
 Reading the status performs no provider work.
 
 Use a fresh read after a delay. Retrying the same command can return the

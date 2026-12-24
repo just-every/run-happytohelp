@@ -5,7 +5,7 @@ const MINUTE=60000,HOUR=60*MINUTE
 const waiting='The mail provider refused this email for now; it will be sent again automatically'
 
 /** The mail provider refuses mail for a while. Each customer still gets the answer once, by the same command and in
- * order, unless it is no longer wanted; what never leaves is told to the owner. */
+ * order, unless it is no longer wanted; what never leaves is told to the owner, to who wrote it and to who has the ticket, once each. */
 export async function providerRefusalJourney(){
  const {app,mail,gateway,close}=await mailApp(),taken=new Map();let provider='down'
  // As Resend: a key it knows returns its first result, the same key with other content is refused.
@@ -18,7 +18,8 @@ export async function providerRefusalJourney(){
   return provider==='answer lost'&&!again?new Response(null,{status:502}):Response.json({id:'re-'+key})
  }
  try{
-  await app.db.batch([app.db.prepare("INSERT INTO users VALUES('boss','boss@example.com','Owner',1)"),app.db.prepare("INSERT INTO memberships VALUES('p','boss','owner')")])
+  await app.db.batch([app.db.prepare("INSERT INTO users VALUES('boss','boss@example.com','Owner',1)"),app.db.prepare("INSERT INTO memberships VALUES('p','boss','owner')"),
+   ...['mate','other'].flatMap(who=>[app.db.prepare("INSERT INTO users VALUES(?,?,?,1)").bind(who,who+'@example.com',who),app.db.prepare("INSERT INTO memberships VALUES('p',?,'operator')").bind(who)])])
   const token='operator-token'
   const write=async who=>{
    const response=await gateway({from:who+'@example.com',to:'inbound@example.com',subject:'Question of '+who,text:'Where is my parcel?',messageId:`<question-${who}@example.com>`,headers:{}})
@@ -87,22 +88,28 @@ export async function providerRefusalJourney(){
   assert.ok(![...taken.values()].some(content=>/Replaced|Unwanted/.test(content)))
 
   // The owner reads of the ticket that came in by an import too: the answer was written here.
-  const owner=()=>[...taken.values()].map(content=>JSON.parse(content)).filter(body=>recipients(body).includes('boss@example.com')&&body.text.includes('did not take'))
-  assert.deepEqual(owner().map(body=>[body.text.includes(bob),body.text.includes('the customer may not have it')]),[[true,true]])
+  const heard=who=>[...taken.values()].map(content=>JSON.parse(content)).filter(body=>recipients(body).includes(who+'@example.com')&&body.text.includes('did not take')),owner=()=>heard('boss')
+  for(const who of ['boss','op'])assert.deepEqual(heard(who).map(body=>[body.text.includes(bob),body.text.includes('the customer may not have it')]),[[true,true]],who)
 
   // The provider keeps the key for a day. Before that the answers fail for good. While it takes nothing, the owner's mail
   // waits too, and then one mail names every answer.
   provider=body=>body.text.includes('never leaves')||recipients(body).includes('boss@example.com')
+  // Eve's ticket now belongs to a teammate, Hal's to the owner, who is told of it anyway.
+  for(const [ticket,who] of [[eve,'mate'],[hal,'boss']])await app.sql('UPDATE conversations SET assigned_to=? WHERE id=?',who,ticket)
   await later(24*HOUR);const last=tries('never leaves').length
   assert.deepEqual([(await delivery(never)).state,(await delivery(also)).state,(await delivery(third)).state],['failed','failed','uncertain'])
   assert.match((await delivery(third)).error,/may have taken/,'a 502 never said that nothing was taken')
-  assert.equal(owner().length,1);assert.equal(tries('did not take').length,2,'a refused mail to the owner is not tried again within the hour')
+  assert.equal(owner().length,1);assert.equal(tries('did not take').filter(entry=>recipients(entry.body).includes('boss@example.com')).length,2,'a refused mail to the owner is not tried again within the hour')
   provider='up'
   await later(26*HOUR);assert.equal(tries('never leaves').length,last)
-  const told=await app.sql("SELECT DISTINCT user_id,conversation_id FROM notification_inbox WHERE kind='answer_not_sent' ORDER BY conversation_id")
-  assert.deepEqual(told,[bob,eve,hal].sort().map(conversation_id=>({user_id:'boss',conversation_id})))
+  // One notice for each answer and person: the owner, who wrote it, and who has the ticket now. Nobody else hears of it.
+  const told=await app.sql("SELECT conversation_id,user_id,count(*) answers FROM notification_inbox WHERE kind='answer_not_sent' GROUP BY 1,2 ORDER BY 1,2")
+  assert.deepEqual(told,[[bob,1,['boss','op']],[eve,2,['boss','mate','op']],[hal,1,['boss','op']]].sort(([a],[b])=>a<b?-1:1).flatMap(([conversation_id,answers,people])=>people.map(user_id=>({conversation_id,user_id,answers}))))
   await later(28*HOUR);const [,named,...more]=owner()
   assert.deepEqual(more,[]);assert.equal(named.subject,'3 answers were not sent')
   assert.ok(named.text.includes(hal));assert.match(named.text,new RegExp(`\\(2 answers\\): \\S*${eve}`))
+  // The mails of an hour apart name each answer to each of them once, also to the owner who has Hal's ticket.
+  const answers=who=>heard(who).map(body=>Number(body.text.match(/did not take (?:an answer|(\d+) answers)/)[1]??1)).reduce((sum,count)=>sum+count,0)
+  assert.deepEqual(['boss','op','mate','other'].map(answers),[4,4,2,0]);assert.ok(heard('mate').every(body=>body.text.includes(eve)))
  }finally{await close()}
 }

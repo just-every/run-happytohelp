@@ -21065,7 +21065,7 @@
       "executable": false
     },
     "tests/move-in/follow-installation.mjs": {
-      "sha256": "c76fa54ace5dc5d4b6cb550af03574e1c3b8a85b2d09390092efebbc344df65c",
+      "sha256": "5c8a0c09480460f3189bb6173edd412780854b78262223755709ba10c6bac3c0",
       "executable": false
     },
     "tests/move-in/follow-interruptions.mjs": {
@@ -21353,11 +21353,11 @@
       "executable": false
     },
     "tests/outside-desk/journey.mjs": {
-      "sha256": "75b7447299dfd35a546be86577d30f03612db04c9fce3c051d994d6321149840",
+      "sha256": "fabfb201f34b26ec1d9821fbae7981b68a20394bf199d21a11e1786a93631fb1",
       "executable": false
     },
     "tests/outside-desk/kept-desk.mjs": {
-      "sha256": "1a7d5b79a7bf1f4065dc06dfd8c7f67ddd0bcdaa206ca8acdc9234988bdb7451",
+      "sha256": "337207d44985ac196d0c46c9be912bd6f2f5688155563721456c42f9e11e9f49",
       "executable": false
     },
     "tests/outside-desk/played-freshdesk.mjs": {

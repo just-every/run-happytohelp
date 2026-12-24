@@ -5,6 +5,8 @@ import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {holdForOwner} from './ask-owner'
 import {readHeld,todayRead} from './marked-read'
+import {nativePress} from './native-press'
+import {PRESS_HEADER} from './native-press-wire'
 import {withTicketSince,yesToShown} from './owner-answers'
 import {withLastingYes} from './lasting-yes'
 import {markDeclined} from './answer-kinds'
@@ -28,7 +30,7 @@ import {installationTrust} from './trust'
 import {followCompanyRule,startUnderCompanyRule} from './quiet-start'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
-import {isAgentPath,ownerSponsorPath} from './path'
+import {isAgentPath,ownerSponsorPath,PRESS_PATH} from './path'
 import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
 import {namesPersonBeingErased} from './named-people'
@@ -83,6 +85,8 @@ async function handleDoor(env:Env,origin:string,request:Request){
  const approvalId=request.method==='POST'?/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(path)?.[1]:undefined
  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
  options.companyPolicy=holdForOwner(options.people)
+ if(path===PRESS_PATH)return nativePress(env,options,request,'press')
+ if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(PRESS_HEADER)==='v1')return nativePress(env,options,request,'read')
  const shownId=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
  const asking=shownId?await env.DB.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(shownId).first<ApprovalRecord>():null
  const kind=await kindOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
@@ -127,6 +131,7 @@ export async function handleAgentRequest(request:Request,env:Env){
  const response=await answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
  // Every answer says it, a refusal or an overload too, so Business can tell this version from one that cannot.
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(POLICY_CHANGE_HEADER)==='v1')response?.headers.set(POLICY_CHANGE_HEADER,'v1')
+ if(path===NATIVE_APPROVAL_READ_PATH)response?.headers.set(PRESS_HEADER,'v1')
  return response
 }
 async function agentResponse(request:Request,env:Env,path:string){

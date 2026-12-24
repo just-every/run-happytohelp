@@ -4,6 +4,7 @@ import type {AgentDoorOptions,Runtime,ToolDefinition} from '../../vendor/agent-b
 import {savedTool} from '../../vendor/agent-base/modules/agent-door/resource-tool'
 import {asksOwner,holdForOwner} from './ask-owner'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
+import {ANSWER_TOOL} from './outside-desk-names'
 import {heldTool,replyToShown} from './external-tools'
 import type {TicketState} from './owner-answers'
 import type {AskWords} from './today-request'
@@ -21,7 +22,7 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
  if('arguments' in summary)return {lines:Object.entries(summary.arguments).map(([name,value])=>`${name}: ${typeof value==='string'?value:JSON.stringify(value)}`)}
  const {target,recipients=[],items=[]}=summary as {target?:{name?:string};recipients?:string[];items?:string[]}
  // publication.ts lists the article's own text last.
- const at=tool==='happytohelp.articles.publish'?items.length-1:items.lastIndexOf(String(args.content)),about=items.filter((_,index)=>index!==at)
+ const at=tool==='happytohelp.articles.publish'||tool===ANSWER_TOOL?items.length-1:items.lastIndexOf(String(args.content)),about=items.filter((_,index)=>index!==at)
  const first=about.findIndex(item=>reader.test(item)),rest=first<0?[]:about.slice(first)
  const past=rest.findIndex(item=>!reader.test(item)),readers=past<0?rest:rest.slice(0,past)
  return {subject:target?.name,to:[...recipients,...readers.map(item=>reader.exec(item)!).filter(([,how])=>how!=='Email recipient').map(([,how,name])=>`${how}: ${name}`)],
@@ -33,7 +34,7 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
 export async function heldNow(env:Env,rt:Runtime,saved:SavedApproval):Promise<HeldNow|null>{
  const companyPolicy=holdForOwner(rt.options.people),asks=asksOwner(saved.tool,saved.args)
  if(!asks||saved.tool!==REPLY_TOOL){
-  const tool=asks?heldTool(env,saved.tool):savedTool(rt,saved.tool,saved.args,saved.principal)
+  const tool=asks&&saved.tool!==ANSWER_TOOL?heldTool(env,saved.tool):savedTool(rt,saved.tool,saved.args,saved.principal)
   return tool?{tool,companyPolicy,words:wordsOf(saved)}:null
  }
  const ticket=await env.DB.prepare('SELECT revision,last_message_id FROM conversations WHERE id=?').bind(saved.args.id).first<TicketState>()

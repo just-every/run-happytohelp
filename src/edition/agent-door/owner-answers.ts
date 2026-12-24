@@ -129,7 +129,7 @@ async function wroteBefore(env:Env,{saved,result}:Asked){
 
 /** A marked call made again is answered from what the owner was already asked, before the ticket is compared: his answer does
  * not depend on what the customer wrote since. True when this very call still waits for him. */
-export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader&Pick<ToolContext,'agent'|'idempotencyKey'|'now'>){
+export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader&Pick<ToolContext,'agent'|'idempotencyKey'|'now'|'consent'>){
  if(!asksOwner(REPLY_TOOL,args))return false
  const all=await markedReplies(env,ctx,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])
  const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
@@ -138,11 +138,14 @@ export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader
  // HappyToHelp held the words, so there is no way to send them but a new yes.
  if(answer==='yes_not_sent'&&!own&&toolHold(args))return false
  if(answer==='waiting'&&own)return true
- throw answered(answer,await nextFor(env,found,answer))
+ // Only the originating manager replaying this exact request gets the owner's private feedback.
+ const by=own?.saved.principal
+ const note=answer==='no'&&own&&same(own)&&by?.person.id===ctx.person.id&&by.consent===ctx.consent?own.result?.fields?.owner_note:undefined
+ throw answered(answer,await nextFor(env,found,answer),note)
 }
 const codes:Readonly<Record<Exclude<Answer,'yes_sent'|'yes_scheduled'>,string>>={waiting:'already_asked',no:'approval_rejected',yes_not_sent:'owner_said_yes',no_answer:'approval_expired',withdrawn:WITHDRAWN}
-function answered(answer:Exclude<Answer,'yes_sent'|'yes_scheduled'>,next:string){
- return new ToolRefusal(codes[answer],undefined,{answer,reason:answer==='waiting'?'The owner was already asked about these words on this ticket.':'The owner was asked about this reply before.',next})
+function answered(answer:Exclude<Answer,'yes_sent'|'yes_scheduled'>,next:string,note?:unknown){
+ return new ToolRefusal(codes[answer],undefined,{answer,reason:answer==='waiting'?'The owner was already asked about these words on this ticket.':'The owner was asked about this reply before.',next,...typeof note==='string'?{owner_note:note}:{}})
 }
 /** The repeat of a call that still waits says so, whatever has happened to the ticket in the meantime. */
 export async function stillWaits<T>(plan:()=>Promise<T>){
@@ -155,8 +158,8 @@ export async function stillWaits<T>(plan:()=>Promise<T>){
 const said=(state:TicketState)=>`${state.revision}.${state.last_message_id??''}`
 const shownMessages=30,shownLength=4000
 /** What has been said on the ticket since the reply was written, for the person who answers. `seen` names exactly this state. */
-async function ticketSince(env:Env,request:Request,args:SavedApproval['args']){
- const ticket=await env.DB.prepare('SELECT id,project_id,revision,last_message_id,status_category FROM conversations WHERE id=?').bind(args.id).first<TicketState&{id:string;project_id:string;status_category:string}>()
+async function ticketSince(env:Env,request:Request,args:SavedApproval['args'],whole=false){
+ const ticket=await env.DB.prepare('SELECT id,project_id,revision,last_message_id,status_category,ticket_version,mailbox_id,subject,channel,contact_id FROM conversations WHERE id=?').bind(args.id).first<TicketState&{id:string;project_id:string;status_category:string;ticket_version:number;mailbox_id:string|null;subject:string;channel:string;contact_id:string}>()
  if(!ticket)return null
  const rows=(await env.DB.prepare(`SELECT m.content,m.created_at,m.erased_at,CASE WHEN m.actor_role='contact' THEN 'Customer' WHEN EXISTS(SELECT 1 FROM message_authorship a
    WHERE a.message_id=m.id AND a.project_id=m.project_id AND a.source_kind='business-agent') THEN 'Your manager' WHEN m.actor_role IN ('ai','system') THEN 'Automatic reply' ELSE 'Your team' END who,
@@ -165,7 +168,7 @@ async function ticketSince(env:Env,request:Request,args:SavedApproval['args']){
   .bind(args.last_message_id??null,args.revision,ticket.project_id,ticket.id,ticket.revision,shownMessages+1).all<{content:string|null;created_at:number;erased_at:number|null;who:string;files:string|null}>()).results
  const messages=rows.slice(0,shownMessages).reverse().map(row=>{
   const text=row.erased_at?'(erased)':row.content??''
-  return {from:row.who,at:new Date(row.created_at).toISOString(),text:text.length>shownLength?text.slice(0,shownLength)+'… (the rest is on the ticket)':text,...(row.files&&!row.erased_at?{files:row.files}:{})}
+  return {from:row.who,at:new Date(row.created_at).toISOString(),text:!whole&&text.length>shownLength?text.slice(0,shownLength)+'… (the rest is on the ticket)':text,...(row.files&&!row.erased_at?{files:row.files}:{})}
  })
  return {ticket,messages,more:rows.length>shownMessages,closed:ticket.status_category==='closed'&&!args.follow_up,
   moved:ticket.revision!==args.revision||ticket.last_message_id!==args.last_message_id,wrote:rows.some(row=>row.who==='Customer'),seen:said(ticket),url:ticketUrl(env,request.url,ticket.project_id,ticket.id)}
@@ -204,7 +207,7 @@ const lines=(value:string)=>escape(value).replace(/\r?\n/g,'<br>')
 const exactly='Approve sends the reply above exactly as it is written. Decline it if it no longer fits.'
 const closedNow='The ticket has been closed since. Approve cannot send these words there. Your yes is kept, and your manager is told, so that it can write a reply that fits.'
 /** What he has to know before he answers: `first` at the top of the request, `note` right above the buttons. */
-async function beforeHeAnswers(env:Env,{saved,marked}:NonNullable<Awaited<ReturnType<typeof waitingReply>>>,since:NonNullable<Awaited<ReturnType<typeof ticketSince>>>){
+async function beforeHeAnswers(env:Env,{saved,marked}:{saved:SavedApproval;marked:boolean},since:NonNullable<Awaited<ReturnType<typeof ticketSince>>>){
  const unwanted=await noMoreMail(env,saved)
  if(unwanted&&!unwanted.sends)return {first:`${unwanted.who} has asked for no more mail. Approve cannot send this reply.`,
   note:`Approve sends nothing.${marked&&await leftAlone(env,String(saved.args.id))?' Your manager is told not to write to them.':''}`}
@@ -212,6 +215,14 @@ async function beforeHeAnswers(env:Env,{saved,marked}:NonNullable<Awaited<Return
  const wrote=since.wrote?'The customer has written again since this reply was written. ':'',over=marked?'':'Something new is on the ticket, so Approve can no longer send this reply. If an answer is still needed, your manager writes a new one.'
  return {first:[unwanted?`${unwanted.who} has asked for no more mail. Approve still sends this reply. Say yes only if it answers something they wrote.`:wrote&&wrote+(marked?'Read it below before you answer.':'Approve can no longer send it.'),there].filter(Boolean).join(' '),
   note:since.closed?marked?closedNow:'The ticket has been closed since. Approve cannot send this reply there.':since.moved?over||exactly:''}
+}
+/** The inline decision needs the same warnings as the local page. Never approve across an omitted change. */
+export async function reviewedTicket(env:Env,origin:string,saved:SavedApproval){
+ const since=await ticketSince(env,new Request(origin),saved.args,true),marked=asksOwner(saved.tool,saved.args)
+ if(!since||since.more||since.closed||since.moved&&!marked)return null
+ const {first,note}=await beforeHeAnswers(env,{saved,marked},since)
+ const notices=[first,...since.messages.map(m=>`${m.from} · ${m.at}\n${m.text}${m.files?'\nAttached: '+m.files:''}`),note].filter(Boolean)
+ return {ticket:since.ticket,notices}
 }
 /** How it ended without being sent, for him. */
 async function endedWords(env:Env,asked:NonNullable<Awaited<ReturnType<typeof waitingReply>>>,answer:Answer){

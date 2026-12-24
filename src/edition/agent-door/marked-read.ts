@@ -1,7 +1,8 @@
 import type { ApprovalMark, SavedApproval } from '../../vendor/agent-base/modules/agent-door/approvals'
 import { decidePolicy, usage, usageToday } from '../../vendor/agent-base/modules/agent-door/audit'
 import { askingRule, askOf, businessRequest, BUSINESS_REQUEST_TOOL, soleOwner } from './today-request'
-import { heldNow, wordsOf, type HeldNow } from './owner-today'
+import { heldNow, type HeldNow } from './owner-today'
+import { reportedState } from './press-state'
 import { FACT_CHANGED } from './facts-told'
 import { ASKED_NOT } from './reply-refusals'
 import { asksOwner } from './ask-owner'
@@ -88,27 +89,33 @@ export async function readHeld(env: Env, rt: Runtime, record: NativeRecord, look
   const state = await policyState(rt), owner = await soleOwner(rt, saved)
   if (!owner || !await running(rt, state, grant.business)) return null
   const ended = record.state === 'expired' || record.state === 'pending' && rt.now() >= Date.parse(saved.expires_at)
-  if (record.state === 'executing' && record.answered.some(at => rt.now() - at < CARRIED_OUT_MS)) return null
+  if (!owned && record.state === 'executing' && record.answered.some(at => rt.now() - at < CARRIED_OUT_MS)) return null
   const open = record.state === 'pending' && !ended
   if (open && !follows && state.revision !== saved.revision) return null
   const held = open ? await waiting(env, rt, saved, state, owner) : 'ended'
   if (!held) return null
   // Nothing moved while it was judged.
   const now = rt.now(), { seq } = await policyState(rt)
-  if (seq !== state.seq || !await rt.options.db.prepare('SELECT 1 FROM agent_door_approvals WHERE id=? AND version=? AND state=?').bind(id, record.version, record.state).first()) return null
+  const row = await rt.options.db.prepare('SELECT state,result FROM agent_door_approvals WHERE id=? AND version=? AND state=?')
+    .bind(id, record.version, record.state).first<{state:string;result:string|null}>()
+  if (seq !== state.seq || !row) return null
   const lease = state.expires!, actBy = Math.min(Date.parse(saved.expires_at), lease, owned ? Infinity : grant.expires * 1000)
   if (now >= (held === 'ended' ? lease : actBy)) return null
   const request = manager ? await businessRequest(rt, id, saved) : null
   return { ...nativeProjection(record, { nativeOwner: owner.id, effect: saved.digest, now, lease, actBy, ownerResponse: owned, manager, ended: ended || open && held === 'ended',
     decidedUnder: follows ? { catalogue: state.document!.catalogue, revision: state.revision!, sequence: state.seq!, digest: await document_sha256(state.document!) } : undefined }),
     ...(manager ? {} : { standing: false }), ...(request ? { business_request: { tool: BUSINESS_REQUEST_TOOL, arguments: request } } : {}),
+    ...(owned && (!open || ended) ? {state:reportedState(row, record.state, saved.expires_at, now)} : {}),
     ...(!manager && lookup.describe ? { classes: saved.classes, ...(held === 'ended' ? {} : { ask: askOf(held.tool.title, held.words) }) } : {}) }
 }
 
 const TODAY_HEADER = 'Rer-Business-Today'
+// EE needs the name and measured classes to keep Review available. A header alone does not entitle
+// its bearer to the words, the customer or the unabridged owner preview.
+const titleOnly = (title: string) => ({ title: title.slice(0,120), more: true })
 /** A request that the company's own policy holds. The shared lookup (native-approval-record.ts) finds a request only by an effect plan, a
  * first ask of a kind or a company rule, so it answers that this one is not there. */
-async function policyRecord(rt: Runtime, { approval, decision, manager, business, owner }: Record<string, unknown>): Promise<NativeRecord | null> {
+export async function policyRecord(rt: Runtime, { approval, decision, manager, business, owner }: Record<string, unknown>): Promise<NativeRecord | null> {
   const row = await rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,p.approvals FROM agent_door_approvals p
     JOIN agent_door_audit a ON a.id=json_extract(p.saved,'$.decision_id') WHERE p.id=? AND a.id=? AND a.agent=?
     AND json_extract(a.row,'$.approval.id')=p.id AND json_extract(a.row,'$.outcome')='pending' AND json_extract(a.row,'$.decision')='approval'
@@ -124,13 +131,27 @@ async function policyRecord(rt: Runtime, { approval, decision, manager, business
 /** What the shared door's signed read leaves out of the owner's Today: a call the company's policy holds, and the words of a first ask.
  * The door has verified the pull whenever it answers with a request, or says that there is none. */
 export async function todayRead(env: Env, options: AgentDoorOptions, asked: Request, response: Response): Promise<Response> {
-  const describe = asked.headers.get(TODAY_HEADER) === 'v1', answer = await response.clone().json() as { code?: string; approval?: string; state?: string }
+  const describe = asked.headers.get(TODAY_HEADER) === 'v1', answer = await response.clone().json() as { code?: string; approval?: string; state?: string; tool?: string; standing?: boolean }
   if (response.ok) {
-    if (!describe || 'classes' in answer) return response
+    if (answer.approval && answer.state && answer.state !== 'pending') {
+      const row = await env.DB.prepare("SELECT state,result,json_extract(saved,'$.expires_at') expires FROM agent_door_approvals WHERE id=?")
+        .bind(answer.approval).first<{state:string;result:string|null;expires:string}>()
+      if (row) {
+        answer.state = reportedState(row, answer.state, row.expires, (options.now ?? Date.now)())
+        response = Response.json(answer, response)
+      }
+    }
+    if (answer.standing && options.tools.find(tool => tool.name === answer.tool)?.standing?.once) {
+      answer.standing = false
+      response = Response.json(answer, response)
+    }
+    if (!describe) return response
+    if ('ask' in answer && answer.ask) return Response.json({ ...answer, ask: titleOnly((answer.ask as {title:string}).title) }, response)
+    if ('classes' in answer) return response
     const row = await env.DB.prepare('SELECT saved FROM agent_door_approvals WHERE id=?').bind(answer.approval).first<{ saved: string }>()
     const saved = JSON.parse(row!.saved) as SavedApproval, tool = options.tools.find(item => item.name === saved.tool)
     if (!saved.standing || saved.evidence.effect || !tool) return response
-    return Response.json({ ...answer, classes: saved.classes, ...(answer.state === 'pending' ? { ask: askOf(tool.title, wordsOf(saved)) } : {}) }, response)
+    return Response.json({ ...answer, classes: saved.classes, ...(answer.state === 'pending' ? { ask: titleOnly(tool.title) } : {}) }, response)
   }
   if (response.status !== 404 || answer.code !== 'native_approval_unavailable') return response
   const { pull } = await asked.json() as { pull: string }, claims = await verifyJws(pull, 'rer-native-approval-read+jwt', options.trust!.publicKeys)
@@ -140,5 +161,5 @@ export async function todayRead(env: Env, options: AgentDoorOptions, asked: Requ
   const read = record && await readHeld(env, rt, record, { manager: record.saved.principal.agent.id, business: record.grant.business, owner: record.grant.subject,
     approval: record.id, decision: record.saved.decision_id, ownerAuthority: asked.headers.get('Rer-Native-Approval-Owner-Authority') === 'v1',
     policyChange: asked.headers.get(POLICY_CHANGE_HEADER) === 'v1', describe })
-  return read && rt.now() / 1000 < Number(claims!.exp) ? Response.json({ ...read, jti: claims!.jti }, { headers: response.headers }) : response
+  return read && rt.now() / 1000 < Number(claims!.exp) ? Response.json({ ...read, ...(read.ask ? {ask:titleOnly(read.ask.title)} : {}), jti: claims!.jti }, { headers: response.headers }) : response
 }

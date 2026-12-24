@@ -7,7 +7,7 @@ import {seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door
 
 const cookies=response=>response.headers.getSetCookie().map(value=>value.split(';')[0])
 /** The Business's side of an Open: its one-time row, and the two form posts of the owner's browser. */
-export async function businessOpen({app,context:{signer,person}},{signed={},key=signer.privateKey}={}){
+export async function businessOpen({app,context:{signer,person}},{signed={},key=signer.privateKey,approval}={}){
  const id='business_open:'+randomUUID(),token=randomBytes(32).toString('base64url'),now=Date.now(),iat=seconds()
  await app.db.prepare(`INSERT INTO oa_business_opens(id,token_hash,operator_id,operator_version,created_at,expires_at,issuer_origin,tool_origin)
   SELECT ?,?,o.id,o.version,?,?,?,? FROM oa_operators o JOIN oa_bootstrap b ON b.singleton=1 AND b.claim_id=o.id`)
@@ -16,11 +16,12 @@ export async function businessOpen({app,context:{signer,person}},{signed={},key=
   installationId:signer.installationId,sub:person.sub,jti:id,iat,exp:iat+60,...signed})}
  const post=(path,origin,fields,Cookie='')=>app.request(path,{raw:true,method:'POST',body:new URLSearchParams({...fields,...statement}).toString(),
   headers:{Origin:origin,Cookie,'Content-Type':'application/x-www-form-urlencoded','x-test-navigation':new URL(app.origin).host}})
- const begin=(origin=signer.issuer)=>post('/auth/business-open',origin,{token})
- const complete=(proof,origin=app.origin)=>post('/auth/owner-signin',origin,{businessOpen:id},proof)
+ const begin=(origin=signer.issuer)=>post('/auth/business-open',origin,{token,...(approval===undefined?{}:{approval})})
+ const complete=(proof,origin=app.origin,named={})=>post('/auth/owner-signin',origin,{businessOpen:id,...named},proof)
  return {begin,complete,async session(){
   const page=await begin();assert.equal(page.status,200,await page.clone().text())
-  const done=await complete(cookies(page)[0]);assert.equal(done.status,303)
+  const named=/name="approval" value="([^"]*)"/.exec(await page.clone().text())?.[1]
+  const done=await complete(cookies(page)[0],undefined,named===undefined?{}:{approval:named});assert.equal(done.status,303)
   return {cookie:cookies(done).filter(value=>!value.endsWith('=')).join('; '),proof:cookies(page)[0],location:done.headers.get('location')}
  }}
 }
@@ -30,8 +31,8 @@ export async function businessOpen({app,context:{signer,person}},{signed={},key=
 export async function firstYesFromBusinessJourney({f,person,opened}){
  const {app,owner,context}=f,page='/agents/approvals/'+opened.id,pause='/agents/api/pause'
  const as=(Cookie,path,body)=>person(path,body,{Cookie}),answer=(Cookie,verb='approve')=>opened.answer(verb,{Cookie})
- const offered=async()=>{const response=await app.request('/auth/business-open',{method:'HEAD',headers:{'x-test-navigation':new URL(app.origin).host}});return [response.status,response.headers.get('rer-business-open'),response.headers.get('rer-business-open-signed')]}
- assert.deepEqual(await offered(),[204,'1','1'])
+ const offered=async()=>{const response=await app.request('/auth/business-open',{method:'HEAD',headers:{'x-test-navigation':new URL(app.origin).host}});return [response.status,response.headers.get('rer-business-open'),response.headers.get('rer-business-open-signed'),response.headers.get('rer-business-open-approval')]}
+ assert.deepEqual(await offered(),[204,'1','1','1'])
 
  // The one-time link of whoever holds the deployment, while the account has a password.
  const custody=(await (await businessOpen(f,{signed:null})).session()).cookie
@@ -62,6 +63,12 @@ export async function firstYesFromBusinessJourney({f,person,opened}){
  assert.equal(location,`/projects/${owner.projectId}/conversations`)
  assert.deepEqual([(await open.begin()).status,(await open.complete(proof)).status],[400,400])
  assert.equal((await answer(custody+'; '+cookie.split('; ')[1])).status,401,'a statement beside a session its Open did not begin')
+
+ // The Business names the request he pressed. He lands at it while it waits, else at the list, signed in as ever.
+ for(const [approval,place] of [[opened.id,page],[randomUUID(),'/agents'],['//elsewhere.example.test','/agents']]){
+  const at=await (await businessOpen(f,{approval})).session()
+  assert.equal(at.location,place);assert.match((await as(at.cookie,at.location)).data,/data-approval-(?:action="approve"|id=)/)
+ }
 
  assert.match((await as(cookie,page)).data,/data-approval-action="approve"/)
  // His yes stands for the day of this sign-in. A key outlives it, so twenty minutes later he opens again to make one.

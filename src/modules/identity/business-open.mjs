@@ -6,10 +6,12 @@ import {clearedOpenCookie,openCookie,openFrom} from '../operator-auth/accounts/o
 import {AuthError} from '../operator-auth/errors.mjs'
 import {constantEqual,hashToken as keyedHash} from '../operator-auth/crypto.mjs'
 import {requirePost} from '../operator-auth/http.mjs'
+import {readInput} from '../operator-auth/input.mjs'
 import {businessOpenProof} from '../owner-claim/business-open.mjs'
 import {hashToken} from '../../platform/auth.ts'
 import {serverSecret} from '../../platform/db.ts'
 import {installationTrust} from '../../edition/agent-door/trust.ts'
+import {requestLanding} from '../../edition/agent-door/open-landing.ts'
 import {OWNER_SESSION_MS,ownerLanding} from './owner-landing.mjs'
 import {sessionCookie} from './session.ts'
 
@@ -30,6 +32,22 @@ export function openProof(env){
 }
 const nativeToken=request=>request.headers.get('cookie')?.match(/(?:^|;\s*)h2h_session=([^;]+)/)?.[1]
 
+/** The Business may name the request that the owner pressed, in a field `approval` of its form. Base's step takes no other
+ * field than its own, so this carries the name past it into the second form. It is an id and gives no right to anything:
+ * one that is badly formed goes on as an empty name, which leads to the list of what waits. */
+async function beginAt(request,begin){
+ if(request.method!=='POST'||request.headers.get('content-type')?.split(';')[0]!=='application/x-www-form-urlencoded'){
+  const response=await begin(request)
+  if(request.method==='HEAD'&&response.headers.has('RER-Business-Open-Signed'))response.headers.set('RER-Business-Open-Approval','1')
+  return response
+ }
+ const {approval,...input}=await readInput(request),headers=new Headers(request.headers);headers.delete('content-length')
+ const response=await begin(new Request(request.url,{method:'POST',headers,body:new URLSearchParams(input).toString()}))
+ if(approval===undefined||response.status!==200)return response
+ const field=`<input type="hidden" name="approval" value="${/^[0-9a-f-]{36}$/.test(approval)?approval:''}">`
+ return new Response((await response.text()).replace('</form>',field+'</form>'),response)
+}
+
 /** The two account operations of an Open, for createAuthHandler. `limit` counts one attempt of this caller. */
 export function businessOpenDoor(env,limit){
  const db=env.DB,origin=env.APP_ORIGIN,local=env.H2H_LOCAL==='true'
@@ -37,11 +55,11 @@ export function businessOpenDoor(env,limit){
  const base=()=>businessOpen({config,clock:Date.now,sessions:{hash},limit,businessOpenProof:openProof(env),
   store:{first:(sql,args=[])=>db.prepare(sql).bind(...args).first()}})
  return {
-  begin:request=>base().begin(request),
+  begin:request=>beginAt(request,request=>base().begin(request)),
   async complete(request,input){
    requirePost(request,config)
-   const {businessOpen:id,signed,...others}=input
-   if(!config.secure||local||Object.keys(others).length||typeof id!=='string'||!openId.test(id)||'signed' in input&&typeof signed!=='string')throw invalid()
+   const {businessOpen:id,signed,approval,...others}=input
+   if(!config.secure||local||Object.keys(others).length||typeof id!=='string'||!openId.test(id)||'signed' in input&&typeof signed!=='string'||'approval' in input&&typeof approval!=='string')throw invalid()
    if(request.headers.get('sec-fetch-mode')!=='navigate'||request.headers.get('sec-fetch-dest')!=='document')throw new AuthError('invalid_origin',403)
    await limit()
    const grant=await db.prepare(`SELECT g.*,o.project_id ${live} AND g.id=?`).bind(origin,Date.now(),Date.now(),id).first()
@@ -52,7 +70,7 @@ export function businessOpenDoor(env,limit){
    const token=nativeToken(request)
    const current=token&&await db.prepare('SELECT actor_id FROM sessions WHERE token_hash=? AND revoked_at IS NULL AND expires_at>?').bind(await hashToken(token),Date.now()).first()
    if(current&&current.actor_id!==grant.operator_id)throw new AuthError('account_mismatch',403)
-   const landing=await ownerLanding(env,grant.operator_id,grant.project_id)
+   const landing=await ownerLanding(env,grant.operator_id,grant.project_id,approval===undefined?undefined:await requestLanding(env,grant.operator_id,approval))
    const session=serverSecret(),sessionHash=await hashToken(session),now=Date.now()
    // An Open without a statement signs in and proves nothing more. One that carries a wrong statement is refused.
    if(signed!==undefined){

@@ -280,6 +280,46 @@ reply afresh. The owner's page then shows what they wrote and says that Approve 
 longer send the reply. A reply marked with `ask_owner` [keeps waiting
 instead](#replies-that-need-the-owners-own-yes).
 
+### A yes to one kind of answer
+
+A yes to every ordinary reply is a big step for an owner who reads each one. You can ask for a
+smaller one: a yes to one kind.
+
+1. **Name the kind** on `happytohelp.conversations.reply` and `happytohelp.outside_desk.answer`, and
+   on `happytohelp.outside_desk.draft`: `kind`, 3 to 80 characters in plain words of your own, such as
+   `how to reset a password`. There is no list to choose from and nobody approves the name. Use the same
+   words each time; capitals and extra spaces make no difference. Never put a customer's name or details
+   in it. Naming a kind asks nobody for anything.
+2. **Read the record.** `kinds` stands under `replies` in `happytohelp.integrations.read` and in
+   `happytohelp.outside_desk.list`. HappyToHelp counts it from what it holds itself: `sent_as_written`,
+   `changed`, `thrown_away`, which includes what the owner declined, and `sent_without_asking`.
+3. **Offer it once, at a good moment:** when `yes_to_kind` is `not_asked` and a kind went out unchanged
+   several times. Set `ask_for_kind: true` on the next answer of that kind. No count has to be reached.
+4. **Take no for an answer.** After `no`, `only_that_one` or `taken_back` do not offer that kind again,
+   unless the owner asks for it.
+
+The owner's page shows what the yes does, that you decide what belongs to the kind, what still asks,
+and the record with the last tickets. The owner says yes to the kind until an end date, sends only this
+one answer, or declines. Over `/agents/api/approvals/{id}/approve`, `yes` takes `standing` for the kind
+and `once` for this answer only; `approval.kind` holds what the page shows.
+
+A yes to a kind counts for that kind, in that workspace and for that tool alone: replies to tickets
+here and answers in the other desk are separate, also under the same name. Every answer under it passes
+the checks an answer under the wide yes passes. One about money, or marked `ask_owner`, still asks,
+and one written before the customer wrote again is refused. `/agents` lists each kind with how many
+answers went out under it, and takes it back at once. The wide yes stays as it is, and an answer it
+covers goes out whether you name a kind or not.
+
+It works under a policy whose `external` rule, or whose rule for all classes, asks this owner and
+nobody else each time. A block, a limit or a review for customer sends, a rule that asks anybody else,
+and a reviewed `/2` policy decide as before; `kind_not_asked` in the held answer then says that the
+owner was not asked for the kind. The same goes where the rule for all classes asks and another class
+has rules for only some of its calls. Stop and Pause hold these answers too. The Business does not list a
+yes to a kind among its standing approvals: the owner sees it and takes it back here.
+
+The kind stands beside the reply on the ticket (`prepared_by.kind`), and in the page of the kept desk
+beside the answer, so the owner finds those answers afterwards.
+
 ### Putting a held call on the owner's Today
 
 The owner does not hear by himself that a call waits. Whenever he alone can answer it, the

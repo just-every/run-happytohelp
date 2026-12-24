@@ -111,7 +111,7 @@ It has eight tools:
 
 | Tool | What it does |
 | --- | --- |
-| `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, and what became of answers that waited for your yes |
+| `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment |
 | `happytohelp.outside_desk.earlier` | Finds up to three finished tickets with the same words, and every answer your team gave the customer on each |
 | `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
@@ -156,6 +156,26 @@ that desk without asking. It ends after 90 days, or after 30 or 365 if you choos
 back on the **Agents** page at any time. It does not cover replies to tickets that HappyToHelp
 keeps itself, and a yes to those does not cover your other desk. If your company's policy asks
 each time, limits messages to customers or blocks them, the policy decides.
+
+**Or a yes to one kind of answer.** Your agent can say of an answer what kind it is, in its own words,
+such as “How to reset a password”. When you sent several of a kind as it wrote them, it can ask once
+whether it may send that kind itself. The page then shows what HappyToHelp counted, not what your
+agent claims: how many drafts and answers of the kind went out as written, how many you changed, and
+how many you declined or did not use, with the last tickets to look at. You choose:
+
+- **Yes, this kind from now on:** this answer goes out, and later ones of the kind go without asking,
+  until the end date you choose.
+- **Send only this one:** nothing else changes, and your agent is told not to ask for that kind again.
+- **Decline:** nothing goes out.
+
+Every other answer still asks you, and so does each one about money. Nothing goes out when the
+customer wrote again. Your agent decides which answers belong to a kind, and HappyToHelp does not
+check that. The **Agents** page shows each kind with how many answers went out under your yes, and you
+take it back there with one press. The page of your desk lists the last answers by kind.
+
+You can say yes to a kind also when your company's policy asks you each time. A policy that blocks,
+limits or reviews messages to customers, or that asks somebody besides you, still decides, and so do
+Pause and Stop. A yes to a kind here does not cover replies to tickets that HappyToHelp keeps itself.
 
 **Money asks for a yes of its own.** Your agent has to say of each answer whether it gives,
 promises, refuses or changes money. If it does, the answer waits for you, and that yes covers this
@@ -243,7 +263,8 @@ changed.
 
 Choose **Disconnect** at the bottom of the page. HappyToHelp deletes the key and everything it kept
 of that desk, with your rules and the counts. The copies in the records of your agent's calls and
-approvals follow within a minute or so. Notes and answers that are already in your desk stay.
+approvals follow within a minute or so. The names your agent gave to kinds of answer stay, and so does
+a yes to a kind until you take it back. Notes and answers that are already in your desk stay.
 
 - **Zendesk:** HappyToHelp asks Zendesk to end the key, and the page says what Zendesk answered. If
   Zendesk did not end it, delete the OAuth client in Admin Center.
@@ -300,13 +321,14 @@ Worker with an invented Zendesk:
 | `draft` | 3 to 7 | 33 or 34 |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |
-| Your yes, which sends the answer | 3 | 48 |
+| `answer` that names its kind | the same | one more when it goes out, two more when it waits |
+| Your yes, which sends the answer | 3 | 48 or 49 |
 
 **Where the limit lies.**
 
 - **A look** stops asking your desk after about 40 requests and goes on in the next run, a minute
   later. More open tickets make it take longer, not fail.
-- **Your yes** is the nearest to the limit, with 48 of 50. If the key has to be renewed at that very
+- **Your yes** is the nearest to the limit, with up to 49 of 50. If the key has to be renewed at that very
   moment, or the ticket changed in the same second, it can go over. Then the answer counts as lost:
   HappyToHelp asks your desk whether it is there before it tries again.
 - **Processor time** is the open question. In our measurement a minute with nothing to do took about

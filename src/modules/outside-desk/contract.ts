@@ -31,6 +31,26 @@ export interface DeskThread {ticket:DeskTicket;customer:{name:string|null;email:
  * order, each with what the customer wrote since the one before. `older_answers`: the ticket has older messages that were not read. */
 export interface DeskAnswer {number:string;url:string;subject:string;question:string;answer:string;answered_at:number;older_answers:boolean
  all_answers:{asked:string|null;answer:string;author:string|null;author_id:string|null;at:number}[]}
+/** What a search for earlier answers looked at, so that nothing found is not taken for never answered. */
+export interface DeskCoverage {
+ /** Where the words were looked for, and which of them. */
+ words_in:'subjects'|'whole_tickets'
+ words:string[]
+ /** Finished tickets whose subjects were compared, and the last change of the oldest that could be among them. Null: the desk searches all. */
+ compared:number|null
+ since:number|null
+ /** Finished tickets with one of the words, or with all of them where the desk itself searches. */
+ matched:number
+ /** Whether the customer's own finished tickets were looked for: `unknown` when the desk names nobody by number on this ticket. */
+ customer:'searched'|'unknown'|'refused'|'not_searched'
+ customer_since:number|null
+ customer_finished:number|null
+ customer_not_shown:{number:string;subject:string;why:'not_opened'|'no_public_answer'|'not_readable'}[]
+ /** Tickets that were opened and give no answer: nobody answered in public, or they cannot be read. */
+ left_out:number
+}
+/** `same_customer`: the desk has the same person's number on both tickets. Null when that was not compared. */
+export interface DeskFound {answers:(DeskAnswer&{same_customer:boolean|null})[];coverage:DeskCoverage}
 export interface DeskWrite {
  text:string
  public:boolean
@@ -58,8 +78,9 @@ export interface OutsideDesk {
  spent():number
  now(numbers:readonly string[]):Promise<Map<string,DeskTicket>>
  read(number:string):Promise<DeskThread|null>
- /** Answers the company gave to similar questions, looked up there and then, at most `limit`. */
- earlier(words:readonly string[],except:string,limit:number):Promise<DeskAnswer[]>
+ /** Public answers on finished tickets, looked up there and then: at most `limit` by the words, and where the desk can tell, the
+  * last ones of the customer of `except`, together at most one more than `limit`. */
+ earlier(words:readonly string[],except:string,limit:number):Promise<DeskFound>
  write(number:string,write:DeskWrite):Promise<DeskWritten>
  /** Asks the desk whether a write whose answer was lost is there. `after`: the newest message before it. */
  find(number:string,write:Pick<DeskWrite,'text'|'public'|'marker'>,after:string):Promise<string|null>
@@ -71,4 +92,8 @@ export interface OutsideDesk {
 /** `code` is for people and agents to act on; `retryAfter` in seconds when the desk asked for a pause. */
 export class DeskError extends Error {
  constructor(public code:'desk_unreachable'|'desk_reconnect'|'desk_busy'|'desk_refused'|'desk_too_long',public status?:number,public retryAfter?:number){super(code)}
+}
+/** One ticket that this account may not read, or that is too long to read, does not hold up the others. */
+export async function readable<T>(ask:()=>Promise<T>){
+ try{return await ask()}catch(error){if(error instanceof DeskError&&(error.code==='desk_refused'||error.code==='desk_too_long'))return undefined;throw error}
 }

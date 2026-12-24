@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {tellBusiness,tellConnected} from './business'
-import {DeskError,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,readable,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
 import {forgetQuiet} from './keep'
 import {draftOutcome,median} from './outcome'
 import {activeSql,openDesk,sameDesk,type DeskRow,type TicketRow,type WriteRow} from './store'
@@ -15,10 +15,6 @@ const minute=60000,soon=minute,often=5*minute,seldom=60*minute,day=86400000
  * `readUntil` ask for lost writes, the list and the threads, one asks for the waiting times and eight go to the Business. A lost
  * write is only asked for while `lostUntil` allows it, so that there is always room for a thread. The rest waits a minute. */
 const lostEach=2,lostUntil=14,readUntil=40,readEach=20,toldEach=8
-/** One ticket that this account may not read, or that is too long to read, does not hold up the others. */
-async function readable<T>(ask:()=>Promise<T>){
- try{return await ask()}catch(error){if(error instanceof DeskError&&(error.code==='desk_refused'||error.code==='desk_too_long'))return undefined;throw error}
-}
 
 /** The minute tick: one statement, and one queued job for a desk whose time has come. The job runs with its own allowance. */
 export async function wakeDesks(env:Env,now:number){

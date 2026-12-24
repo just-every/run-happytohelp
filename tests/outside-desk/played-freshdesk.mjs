@@ -57,9 +57,9 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
    const rows=[...tickets.values()].filter(({record})=>record.status===Number(status[1])).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
   }
   if(path==='tickets'){
-   takes('updated_since','order_by','order_type','per_page','page','include');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
+   takes('updated_since','order_by','order_type','per_page','page','include','requester_id');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
    assert.ok(['created_at','updated_at'].includes(by));assert.ok(Number.isFinite(since),'updated_since is a time')
-   return page([...tickets.values()].filter(({record})=>Date.parse(record.updated_at)>=since).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats})=>({...record,...(params.get('include')==='stats'?{stats}:{})})),100)
+   return page([...tickets.values()].filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats})=>({...record,...(params.get('include')==='stats'?{stats}:{})})),100)
   }
   if(path==='agents/me'){takes();return json(agent(agents[0]))}
   if(path==='agents'){takes('per_page','page');return page(agents.map(agent),100)}

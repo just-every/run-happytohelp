@@ -49,10 +49,11 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   },
   async earlier(words,except,limit){
    const quiet='status>hold ',order={sort_by:'updated_at',sort_order:'desc'}
-   let {results}=await search(quiet+words.join(' '),limit+1,order)
-   if(!results.length&&words.length>1)({results}=await search(quiet+words.slice(0,2).join(' '),limit+1,order))
-   const answers=await Promise.all((results as any[]).filter(row=>String(row.id)!==except).slice(0,limit).map(async row=>answersOn(ticket(row),await comments(String(row.id),row.requester_id))))
-   return answers.filter(answer=>answer!==null)
+   let used=words,{results,count}=await search(quiet+used.join(' '),limit+1,order)
+   if(!results.length&&words.length>1){used=words.slice(0,2);({results,count}=await search(quiet+used.join(' '),limit+1,order))}
+   const opened=await Promise.all((results as any[]).filter(row=>String(row.id)!==except).slice(0,limit).map(async row=>answersOn(ticket(row),await comments(String(row.id),row.requester_id))))
+   const answers=opened.flatMap(answer=>answer?[{...answer,same_customer:null}]:[])
+   return {answers,coverage:{words_in:'whole_tickets',words:[...used],compared:null,since:null,matched:Number(count)||0,customer:'not_searched',customer_since:null,customer_finished:null,customer_not_shown:[],left_out:opened.length-answers.length}}
   },
   async write(number,{text,public:open,author,stamp,marker}){
    let reply

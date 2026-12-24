@@ -44,8 +44,9 @@ export async function sealedGrant(env:Env,projectId:string,grant:TokenGrant,now:
 }
 const early=12*3600000
 /** Zendesk's key lives two days and each renewal ends the one before it. One caller renews, early; the others go on with the key
- * that still works. A renewal the desk refuses asks the owner to connect again. */
-async function renewed(env:Env,row:DeskRow):Promise<DeskRow>{
+ * that still works. A renewal the desk refuses asks the owner to connect again. Until the old key ends by the clock it is tried once
+ * more, because it may still work; `lease` then names this caller's own renewal, so that a refusal of that key counts at once. */
+async function renewed(env:Env,row:DeskRow):Promise<DeskRow&{lease?:number}>{
  const now=Date.now(),valid=row.access_expires_at===null||row.access_expires_at>now+60000
  if(row.access_expires_at===null||row.access_expires_at>now+early)return row
  if(!row.refresh_ciphertext||(row.refresh_expires_at??0)<=now){if(valid)return row;return keyRefused(env,row)}
@@ -55,7 +56,7 @@ async function renewed(env:Env,row:DeskRow):Promise<DeskRow>{
  try{grant=await renewZendesk(row.account,row.client_id!,await decryptToken(env,row.project_id,row.refresh_ciphertext))}
  catch(error){
   if(!(error instanceof DeskError))throw error
-  if(error.code==='desk_reconnect'&&!valid)return keyRefused(env,row,now+60000)
+  if(error.code==='desk_reconnect')return valid?{...row,lease:now+60000}:keyRefused(env,row,now+60000)
   if(valid)return row
   throw error
  }
@@ -77,7 +78,7 @@ export async function openDesk(env:Env,row:DeskRow):Promise<OutsideDesk>{
  if(row.state!=='connected')throw new DeskError('desk_reconnect')
  const current=await renewed(env,row),desk=vendorDesk(current.vendor,current.account,await decryptToken(env,current.project_id,current.access_ciphertext))
  const watched=<A extends unknown[],R>(ask:(...args:A)=>Promise<R>)=>async(...args:A)=>{
-  try{return await ask(...args)}catch(error){if(error instanceof DeskError&&error.code==='desk_reconnect')return keyRefused(env,current);throw error}
+  try{return await ask(...args)}catch(error){if(error instanceof DeskError&&error.code==='desk_reconnect')return keyRefused(env,current,current.lease);throw error}
  }
  return {conditional:desk.conditional,many:desk.many,dear:desk.dear,spent:desk.spent,waiting:watched(desk.waiting),now:watched(desk.now),read:watched(desk.read),earlier:watched(desk.earlier),write:watched(desk.write),find:watched(desk.find),
   people:watched(desk.people),firstAnswers:watched(desk.firstAnswers)}

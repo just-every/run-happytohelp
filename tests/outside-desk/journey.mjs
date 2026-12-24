@@ -157,6 +157,12 @@ export async function keptDeskJourney(options={}){
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.
   assert.deepEqual(f.left().filter(({url})=>new URL(url).host!==new URL(played.origin).host),[]);assert.deepEqual(await f.app.first('SELECT (SELECT count(*) FROM conversations) tickets,(SELECT count(*) FROM contacts) contacts'),{tickets:0,contacts:0})
+  // The key is renewed half a day early, and the old one ends at once. Who asks in that moment is told to wait, and nobody has to connect again.
+  const early=()=>f.app.sql('UPDATE outside_desks SET access_expires_at=?',Date.now()+3*3600000),told=async()=>{const {state,look_error}=await f.page();return [state,look_error]};let during
+  await early();played.answers=async request=>{const answer=await reach(request);if(new URL(request.url).pathname==='/oauth/tokens'){played.answers=reach;during=await tool('read',{id:first.id})}return answer}
+  await f.look();assert.equal(during.refused.code,'desk_busy');assert.deepEqual(await told(),['connected',null]);assert.equal((await tool('read',{id:first.id})).ticket.number,plain)
+  // The owner deletes the key in Zendesk just before that. The next look says that the desk has to be connected again, not that it is busy.
+  await early();played.signsOut();await f.look();assert.deepEqual(await told(),['reconnect','desk_reconnect']);assert.match((await tool('list')).state,/connect it again/)
   // The owner connects anew. A Business that is away holds nothing up, and hears of it with a later look, once and under one key.
   await f.reporting();f.refusals.push(503,503);await connectZendesk(f,played);await f.settle();assert.equal((await tool('list')).look_error,null);await f.look();await f.look();await f.look()
   assert.deepEqual(f.connections().map(row=>[row.type,row.status]),[503,503,201].map(status=>['product.connected.zendesk',status]));assert.equal(new Set(f.connections().map(row=>row.key)).size,1)

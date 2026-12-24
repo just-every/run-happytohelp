@@ -29,7 +29,8 @@ async function publishedSections({page,shot}){
 }
 
 async function noPromotions(page,source){
- const text=await page.locator('.h2h-home').innerText()
+ const cost=await page.locator('#free .free-note').nth(1).innerText()
+ const text=(await page.locator('.h2h-home').innerText()).replace(cost,'')
  assert.doesNotMatch(text,/[$£€¥]\s*\d|\b(?:USD|AUD|EUR|GBP)\s*\d|\b(?:pricing|price|paid plans?|premium plans?|per[- ](?:seat|month|year)|(?:monthly|annual) (?:billing|subscription)|buy now)\b/i,'the page carries no price or paid-plan claim')
  assert.doesNotMatch(text,/\b(?:hosting|hosted|self[- ]host(?:ed|ing)?|Cloudflare|Vercel|Netlify|AWS|Amazon Web Services|Azure|Heroku|DigitalOcean)\b/i,'the page carries no hosting claim or hosting promotion')
  assert.doesNotMatch(text,/\b(?:providers?|OpenAI|Anthropic|OpenRouter|Cohere|Mistral|Groq|Gemini API)\b|\b(?:powered|sponsored|backed) by\b|\b(?:try|choose|buy|subscribe to) (?:Codex|Claude)\b/i,'the page carries no provider promotion')

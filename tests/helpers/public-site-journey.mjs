@@ -72,7 +72,10 @@ async function presentation(page,repository){
  await page.locator('.licence-card').scrollIntoViewIfNeeded()
  assert.ok(await page.locator('.licence-card').evaluate(node=>{const r=node.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.licence-card')===node}),'licence paints above editor')
  for(const highlight of await page.locator('.licence-mark,.licence-grant').all())assert.match(await style(highlight,'background-image'),/rgb\((143, 227, 238|214, 245, 250)\)/)
- const copyText=await text(page.locator('main'))
+ // One line says where it runs and who bills for that; nothing else on the page names a price, a host or a provider.
+ const cost=await text(page.locator('#free .free-note').nth(1))
+ assert.match(cost,/your own Cloudflare account.*paid Workers plan.*bill you directly/)
+ const copyText=(await text(page.locator('main'))).replace(cost,'')
  assert.doesNotMatch(copyText,/(?:\$|€|£)\s*\d|\b(?:pricing|paid plan|per seat|per month|hosting|hosted by|powered by|Run Edit Run|Cloudflare|AWS|Azure|Vercel|OpenRouter)\b/i,'no price, hosting, provider or unrelated-service promotion')
  const destinations=await page.locator('a[href]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
  const demo=await page.locator('.hero-copy').getByRole('link',{name:'Try the demo',exact:true}).getAttribute('href')

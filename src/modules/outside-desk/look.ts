@@ -1,6 +1,6 @@
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
-import {tellBusiness} from './business'
+import {tellBusiness,tellConnected} from './business'
 import {DeskError,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
 import {forgetQuiet} from './keep'
 import {draftOutcome,median} from './outcome'
@@ -35,7 +35,8 @@ export async function lookAtDesk(env:Env,projectId:string){
  if(await forgetQuiet(env,row,now)){await env.DB.prepare('UPDATE outside_desks SET next_look_at=? WHERE project_id=?').bind(now,projectId).run();return}
  if(!row.active||row.state!=='connected')return
  let next=(row.hook_seen_at??0)>now-day?seldom:often,error:string|null=null,done:string[]=[]
- try{const found=await look(env,row,await openDesk(env,row),now);done=found.done;if(found.more)next=soon}
+ const tell=toldEach-await tellConnected(env,row)
+ try{const found=await look(env,row,await openDesk(env,row),now,tell);done=found.done;if(found.more)next=soon}
  catch(cause){
   if(!(cause instanceof DeskError))throw cause
   error=cause.code
@@ -48,7 +49,7 @@ export async function lookAtDesk(env:Env,projectId:string){
 }
 
 /** Returns the named tickets that were dealt with, and whether something is left for the next minute. */
-async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number){
+async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number){
  const [{results:known},{results:lost},{results:drafts},{results:sent}]=await env.DB.batch([
   env.DB.prepare('SELECT * FROM outside_tickets WHERE project_id=?').bind(row.project_id),
   env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND state IN ('sending','unconfirmed') AND created_at<? LIMIT ?`).bind(row.project_id,now-minute,lostEach),
@@ -77,7 +78,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number){
  if(left.length)statements.push(env.DB.prepare('UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?))').bind(now,row.project_id,JSON.stringify(left)))
  statements.push(env.DB.prepare('UPDATE outside_desks SET open_total=? WHERE project_id=?').bind(total,row.project_id),...await measured(env,row,desk,now))
  await env.DB.batch(statements)
- await tellBusiness(env,row,toldEach)
+ await tellBusiness(env,row,tell)
  const waits=new Set(changed.slice(read.length).map(ticket=>ticket.number)),done=left.filter(number=>!waits.has(number))
  return {done,more:waits.size>0||named.some(number=>!done.includes(number))}
 }

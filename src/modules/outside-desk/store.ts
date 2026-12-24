@@ -11,6 +11,8 @@ export interface DeskRow {
  author_id:string|null;author_name:string|null;hook_hash:string;hook_seen_at:number|null;named_json:string
  next_look_at:number;looked_at:number|null;look_error:string|null;open_total:number|null;before_json:string|null;since_json:string|null;measured_at:number|null
  connected_by:string;connected_at:number;updated_at:number
+ /** The generation the desk was connected with, while the Business is still to hear of that connection. */
+ untold_generation:number|null
 }
 /** `erased`: only the number is left, so that the ticket of an erased person is not read again. */
 export type TicketState='waiting'|'answered'|'finished'|'erased'

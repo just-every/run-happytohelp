@@ -98,6 +98,8 @@ minutes until that program asks again. If your agent runs without that program, 
 - Teammates who write to your desk, people you blocked and people you erased start nobody.
 
 HappyToHelp also tells your Business that somebody wrote, for its counts. It says neither who nor what.
+When you connect your desk, or connect it again, it tells your Business that too, so that your Business
+stops asking you to. It says only whether it is Zendesk or Freshdesk.
 
 ## What your agent does
 

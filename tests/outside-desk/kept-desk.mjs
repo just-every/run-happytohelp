@@ -11,14 +11,23 @@ export const connectZendesk=async(f,zendesk,clientId='synthetic-desk-client')=>{
 }
 /** A Business-linked workspace whose company keeps its own desk. Every request to that desk is answered by the played one. */
 export async function keptDesk({played=playedZendesk(),outbound,...options}={}){
- const host=new URL(played.origin).host
- const f=await followInstallation({...options,outbound:request=>new URL(request.url).host===host?played.answers(request):outbound?.(request)??new Response(null,{status:503})})
+ const host=new URL(played.origin).host,business='https://business.example.test',reports=[],refusals=[]
+ /** The Business takes a report once by its key, unless the next of `refusals` is a status it answers instead. */
+ const hears=async request=>{
+  const {type,idempotency_key:key,...more}=await request.json(),status=refusals.shift()??(reports.some(row=>row.key===key&&row.status===201)?200:201)
+  assert.deepEqual(more,{},'a report says nothing else');assert.match(key,/^[A-Za-z0-9_-]{1,96}$/);assert.doesNotMatch(key,/\d{13}/)
+  reports.push({type,key,status});return status<300?Response.json({status:status===201?'recorded':'duplicate'},{status}):new Response(null,{status})
+ }
+ const f=await followInstallation({...options,outbound:request=>new URL(request.url).host===host?played.answers(request):request.url.startsWith(business)&&request.url.endsWith('/events')?hears(request):outbound?.(request)??new Response(null,{status:503})})
  f.desks='/api/outside-desk/projects/'+f.owner.projectId
+ /** From here on the installation has the Business's mail key, with which it reports. */
+ const reporting=()=>f.app.configure({MAIL_PROVIDER:'rer',MAIL_FROM:'relay@example.test',MAIL_RELAY_URL:business+'/api/managed-mail/send',MAIL_API_KEY:'played-mail-key-'.repeat(3)})
+ const connections=()=>reports.filter(row=>row.type.startsWith('product.connected.'))
  const page=async(path='',given={})=>f.app.ok(f.desks+path,{token:f.owner.token,...given})
  /** The next minute, with everything it queued. */
  const look=async()=>{await page('/look',{method:'POST'});await f.settle()}
  const desk=(name,args,key)=>f.call('outside_desk.'+name,args,key),waiting=async()=>Object.fromEntries((await desk('list')).waiting.map(row=>[row.number,row]))
- return Object.assign(f,{played,page,look,tool:desk,waiting,
+ return Object.assign(f,{played,page,look,tool:desk,waiting,reporting,refusals,connections,
   /** What the company's program reads every few minutes to start its agent. */
   heard:async()=>(await f.call('outside.list',{since:new Date(Date.now()-86_400_000).toISOString()})).events,
   /** Reads a waiting ticket as an agent does before it writes. */

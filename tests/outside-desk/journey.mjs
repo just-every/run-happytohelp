@@ -145,6 +145,9 @@ export async function keptDeskJourney(options={}){
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.
   assert.deepEqual(f.left().filter(({url})=>new URL(url).host!==new URL(played.origin).host),[]);assert.deepEqual(await f.app.first('SELECT (SELECT count(*) FROM conversations) tickets,(SELECT count(*) FROM contacts) contacts'),{tickets:0,contacts:0})
+  // The owner connects anew. A Business that is away holds nothing up, and hears of it with a later look, once and under one key.
+  await f.reporting();f.refusals.push(503,503);await connectZendesk(f,played);await f.settle();assert.equal((await tool('list')).look_error,null);await f.look();await f.look();await f.look()
+  assert.deepEqual(f.connections().map(row=>[row.type,row.status]),[503,503,201].map(status=>['product.connected.zendesk',status]));assert.equal(new Set(f.connections().map(row=>row.key)).size,1)
   // The key is nowhere to be read, and disconnecting leaves neither it nor a word of a ticket.
   let store=await stored(f);for(const secret of played.secrets())assert.deepEqual(holding(store,secret),[])
   assert.equal((await f.page('',{method:'DELETE'})).key,'revoked');await f.settle()

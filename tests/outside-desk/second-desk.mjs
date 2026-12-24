@@ -40,6 +40,11 @@ export async function freshdeskJourney(){
   const {answers:[whole]}=await tool('earlier',{id:one.id,words:['Zephyrine']});assert.equal(whole.answer,'You are welcome.')
   assert.deepEqual(whole.all_answers.map(({asked,answer,author,author_id})=>[asked,answer,author,author_id]),[['Why does it flicker?','Turn the dimmer up to full once.',null,String(colleague.id)],['Thank you!','You are welcome.',own.name,String(own.id)]])
   played.customerOpens('One more thing','It can wait.');await f.look();assert.equal((await f.heard()).length,1)
+  // The Business that asked for the connection hears of each one once, whoever was there before, and of nothing else about it.
+  const connects=async()=>{await f.app.ok(f.desks+'/freshdesk/connect',{token:f.owner.token,body:{account:played.account,key:played.key}});await f.settle();await f.look()}
+  await f.reporting();await connects();await connects();await f.page('',{method:'DELETE'});await f.settle();await connects()
+  assert.deepEqual(f.connections().map(row=>[row.type,row.status]),Array(3).fill(['product.connected.freshdesk',201]));assert.equal(new Set(f.connections().map(row=>row.key)).size,3)
+  played.customerOpens('The last thing','It can wait too.');await f.look();assert.equal((await f.heard()).length,1)
   assert.equal((await f.page('',{method:'DELETE'})).key,'by_hand');await f.settle();assert.deepEqual(await f.heard(),[])
   const store=await stored(f);for(const words of [...played.secrets(),'We look into it','short question',ticket(first).comments[0].text])assert.deepEqual(holding(store,words),[],words)
   assert.deepEqual(played.unexpected,[])

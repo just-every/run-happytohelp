@@ -37,6 +37,7 @@ const viewMigrations=['363_specialist_draft_grants.sql'].map(migration=>{
   return {migration,replacements};
 });
 export const schemaExceptions = [
+  {migration: '383_desk_untold.sql', names: ['outside_desks'], change: 'Adds only nullable untold_generation INTEGER; every prior column definition and row is retained'},
   {migration: '381_outside_heard.sql', names: ['outside_tickets'], change: 'Adds only nullable heard_id TEXT and heard_at INTEGER; every prior column definition and row is retained'},
   {migration: '369_procedure_rollout_choices.sql', names: ['procedure_releases', 'procedure_reopening_stop'], change: 'Adds an extended limit and two reopening choices. Replaces the unconditional reopening trigger with release-specific handling.'},
   {migration: '363_specialist_draft_grants.sql', names: ['h2h_draft_work_grants'], change: 'Replaces the draft-work grant view with the checked-in definition: the same two columns, adding specialist job grants beside draft preparation'},
@@ -186,6 +187,7 @@ END`;
 // Expected additions/replacements are explicit, independent of the migration
 // files under test. Let SQLite serialize ALTER/RENAME without ignoring schema.
 const tableChanges = [
+  {migration: '383_desk_untold.sql', table: 'outside_desks', sql: 'ALTER TABLE outside_desks ADD COLUMN untold_generation INTEGER;'},
   {migration: '381_outside_heard.sql', table: 'outside_tickets', sql: 'ALTER TABLE outside_tickets ADD COLUMN heard_id TEXT;\nALTER TABLE outside_tickets ADD COLUMN heard_at INTEGER;'},
   {migration: '377_switch_on_verdicts.sql', table: 'switch_on_turns', sql: [
     "verdict TEXT CHECK(verdict IN ('well','different','wrong'))",

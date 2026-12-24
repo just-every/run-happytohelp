@@ -18,3 +18,19 @@ export async function tellBusiness(env:Env,desk:DeskRow,most:number){
  }))).filter(row=>row!==null)
  if(told.length)await env.DB.batch(told.map(row=>env.DB.prepare('UPDATE outside_tickets SET told_id=? WHERE id=?').bind(row.last_public_id,row.id)))
 }
+
+/** Tells the Business that its desk is connected, so that it stops asking for that: which desk it is and a meaningless key, nothing
+ * else. Every connection has a key of its own. One that got no answer, or that came while the Business was paused, is reported again
+ * under the same key with the next look. Returns how many requests that took. */
+export async function tellConnected(env:Env,desk:DeskRow){
+ const {url}=turnAuthority(env)
+ if(desk.untold_generation===null||!url)return 0
+ // Another workspace of this installation is not the Business's.
+ const linked=await env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=?').bind(desk.project_id).first()
+ if(!linked||(await turnReporting(env)).state!=='on')return 0
+ // Letters only: the Business refuses a key with a long number in it, and a hash can hold one.
+ const key=(await hashToken(`outside-desk:${desk.project_id}:${desk.connected_at}:${desk.untold_generation}`)).replace(/\d/g,digit=>'ghijklmnop'[Number(digit)]!)
+ const answer=await deliverTurn(env,url,{event_type:'product.connected.'+desk.vendor,event_key:key})
+ if(answer!=='unknown'&&answer!=='paused')await env.DB.prepare('UPDATE outside_desks SET untold_generation=NULL WHERE project_id=? AND connected_at=? AND untold_generation=?').bind(desk.project_id,desk.connected_at,desk.untold_generation).run()
+ return 1
+}

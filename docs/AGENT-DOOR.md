@@ -1539,8 +1539,11 @@ shows the ticket: see [Hear when somebody outside writes](#hear-when-somebody-ou
 **What the Business hears.** When a customer writes there, HappyToHelp reports it like a turn here,
 under the same [conditions](#reporting-controls-and-recovery): the kind (`product.ticket_opened` or
 `product.customer_reply`) and a key that means nothing outside, no name, number or word. Whoever
-already waited when the desk was connected is not reported. Pause and Stop end every look and every
-write.
+already waited when the desk was connected is not reported. Each time an owner or admin connects the
+desk, also again after the connection was lost, it reports `product.connected.zendesk` or
+`product.connected.freshdesk` with a key of its own and no account, name or address, so that the
+Business stops asking for the connection. If the Business does not answer, the next look reports it
+again under the same key. Pause and Stop end every look and every write.
 
 ## Show the owner what you would have done
 
@@ -1904,7 +1907,8 @@ unmarked automated senders.
 
 A company that runs HappyToHelp from its Business has nothing to set. Two
 short facts go to that Business, and only to it: a ticket was opened, and a
-customer replied. Reporting is on when all of these hold:
+customer replied. A company that [keeps its Zendesk or Freshdesk](#answer-in-the-desk-the-company-keeps)
+adds a third: that desk was connected. Reporting is on when all of these hold:
 
 - The installation is connected to the Business, and the Business's signed
   settings and policy are current and not stopped, paused or detached.

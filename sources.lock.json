@@ -20349,7 +20349,7 @@
       "executable": false
     },
     "tests/helpers/public-site-journey.mjs": {
-      "sha256": "d5eaedff247889a4f3559444ee5d9e2e94b1ac849abdcc37e156816d51ed7cd5",
+      "sha256": "74f00cf5cb808ab923b4925e99b2a0bc2bb48cca854afab834edf5961995e2fd",
       "executable": false
     },
     "tests/helpers/public-site-motion.mjs": {
@@ -20645,7 +20645,7 @@
       "executable": false
     },
     "tests/homepage-browser.mjs": {
-      "sha256": "31fb2c72c23d99e1f3bf2d96cc21fce50e6b3d0ce4fdacf8f631bd6470efe5e4",
+      "sha256": "38b84afcad1eec394775731db5dcc1ea614b149c68dd58af5309063b703d5a37",
       "executable": false
     },
     "tests/journeys/agent-publication.mjs": {

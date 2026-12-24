@@ -54,7 +54,7 @@ export function businessToday(app,context){
  }
  // Its words while it waits, and only its state when it is over. `standing`: whether a yes also covers later ones of its kind.
  const shows=async(request,state,standing=false)=>{
-  const c=request.arguments,{status,data,headers}=await today(c)
+  const c=request.arguments,{status,data,headers}=await today(c,{press:true,headers:{'Rer-Business-Today':'v1','Rer-Native-Approval-Press':'v1'}})
   assert.deepEqual([status,data.state,data.standing,'ask' in data,headers.get('x-test-d1-writes'),headers.get('Rer-Native-Approval-Policy-Change')],[200,state,standing,state==='pending','0','v1'],JSON.stringify(data))
   for(const key of ['business','owner','installation','native_owner','actor','tool','rule','decision','summary_sha256','effect','policy','classes'])assert.deepEqual(data[key],c[key],key)
   return data.ask
@@ -333,10 +333,10 @@ export async function askOwnerJourney(t){
  assert.ok(hides.approval,JSON.stringify(hides))
  assert.equal((await view(hides.approval)).summary.items.at(-1),secret)
  assert.equal(await decide(hides.approval,'reject'),'rejected')
- const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,true)
+ const letter={people:['bob@example.test'],subject:'Friday class',content:'The class moves to Friday.',idempotency_key:randomUUID()},started=await holds(start,letter,false)
  assert.deepEqual([started.ask.text,started.ask.to],[letter.content,['bob@example.test']])
  assert.equal(await mailed(letter.content),0)
- await runs(start,letter,started,true)
+ await runs(start,letter,started,false)
  assert.equal(await mailed(letter.content),1)
  const rules=`/api/dashboard/projects/${owner.projectId}/workflow-rules`,notice='We look at it first.'
  const {rule}=await native(rules,{name:'Urgent',kind:'event',event_kind:'changed',conditions:{all:[{field:'priority',op:'eq',value:'high'}]},actions:[{type:'notify',kind:'customer_update',message:notice}]})
@@ -758,7 +758,7 @@ export async function keptAnswerJourney(t){
  const stale=await view(wes.approval),key=randomUUID(),taken=await back(wes.id,wes.approval,key)
  assert.equal(taken.content.withdrawn.approval_id,wes.approval)
  assert.deepEqual((await back(wes.id,wes.approval,key)).content,taken.content)
- await shows(wes.request,'ended')
+ await shows(wes.request,'withdrawn')
  assert.equal((await yes(wes.approval,stale)).status,409)
  assert.equal(await mailed(wes.marked.content),0)
  assert.equal((await asked(wes.id))[0].answer,'withdrawn')

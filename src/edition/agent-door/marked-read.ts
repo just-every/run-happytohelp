@@ -1,4 +1,5 @@
-import type { ApprovalMark, SavedApproval } from '../../vendor/agent-base/modules/agent-door/approvals'
+import type { ApprovalMark, ApprovalRecord, SavedApproval } from '../../vendor/agent-base/modules/agent-door/approvals'
+import { settled } from '../../vendor/agent-base/modules/agent-door/interrupted'
 import { decidePolicy, usage, usageToday } from '../../vendor/agent-base/modules/agent-door/audit'
 import { askingRule, askOf, businessRequest, BUSINESS_REQUEST_TOOL, soleOwner } from './today-request'
 import { heldNow, type HeldNow } from './owner-today'
@@ -30,8 +31,6 @@ import type { AgentDoorOptions, Person, PolicyState, Runtime } from '../../vendo
 /** The tool's own refusals that end the request, with a changed fact in `tells` and a customer who asked not to be written to. A record that moves during the read is no such one:
  * the next read finds it settled. */
 const FINAL = ['ticket_closed_followup_required', 'followup_exists', 'reply_already_sent']
-/** The first minute of a yes, in which nothing is known yet about how it ends. */
-const CARRIED_OUT_MS = 60_000
 
 /** Whether a yes would carry the request out now, found as the yes itself finds it (approval-execution.ts): the same act on the same
  * words under the policy in force. `ended`: it can no longer do that. Null: nothing can be said now, and the request keeps waiting. */
@@ -89,7 +88,6 @@ export async function readHeld(env: Env, rt: Runtime, record: NativeRecord, look
   const state = await policyState(rt), owner = await soleOwner(rt, saved)
   if (!owner || !await running(rt, state, grant.business)) return null
   const ended = record.state === 'expired' || record.state === 'pending' && rt.now() >= Date.parse(saved.expires_at)
-  if (!owned && record.state === 'executing' && record.answered.some(at => rt.now() - at < CARRIED_OUT_MS)) return null
   const open = record.state === 'pending' && !ended
   if (open && !follows && state.revision !== saved.revision) return null
   const held = open ? await waiting(env, rt, saved, state, owner) : 'ended'
@@ -116,11 +114,13 @@ const titleOnly = (title: string) => ({ title: title.slice(0,120), more: true })
 /** A request that the company's own policy holds. The shared lookup (native-approval-record.ts) finds a request only by an effect plan, a
  * first ask of a kind or a company rule, so it answers that this one is not there. */
 export async function policyRecord(rt: Runtime, { approval, decision, manager, business, owner }: Record<string, unknown>): Promise<NativeRecord | null> {
-  const row = await rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,p.approvals FROM agent_door_approvals p
+  const read = () => rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,p.approvals,p.result FROM agent_door_approvals p
     JOIN agent_door_audit a ON a.id=json_extract(p.saved,'$.decision_id') WHERE p.id=? AND a.id=? AND a.agent=?
     AND json_extract(a.row,'$.approval.id')=p.id AND json_extract(a.row,'$.outcome')='pending' AND json_extract(a.row,'$.decision')='approval'
     AND json_extract(a.row,'$.tombstone') IS NULL AND json_extract(p.saved,'$.tombstone') IS NULL`)
-    .bind(approval, decision, manager).first<{ id: string; version: number; state: string; saved: string; approvals: string }>()
+    .bind(approval, decision, manager).first<ApprovalRecord>()
+  let row = await read()
+  if (row && await settled(rt, row) !== row) row = await read()
   if (!row) return null
   const saved: SavedApproval = JSON.parse(row.saved), { principal, evidence } = saved, { grant } = principal, rule = askingRule(saved)
   if (saved.standing || evidence.effect || evidence.company_policy || saved.door !== 'mcp' || principal.source !== 'business' || !rule || !grant ||
@@ -158,7 +158,8 @@ export async function todayRead(env: Env, options: AgentDoorOptions, asked: Requ
   const rt: Runtime = { options, tools: registry(options), now: options.now ?? Date.now }
   rt.tools.push(eventsTool(rt))
   const record = claims && await policyRecord(rt, claims)
-  const read = record && await readHeld(env, rt, record, { manager: record.saved.principal.agent.id, business: record.grant.business, owner: record.grant.subject,
+  // As in the shared read: while a yes is being carried out there is nothing to say.
+  const read = record && record.state !== 'executing' && await readHeld(env, rt, record, { manager: record.saved.principal.agent.id, business: record.grant.business, owner: record.grant.subject,
     approval: record.id, decision: record.saved.decision_id, ownerAuthority: asked.headers.get('Rer-Native-Approval-Owner-Authority') === 'v1',
     policyChange: asked.headers.get(POLICY_CHANGE_HEADER) === 'v1', describe })
   return read && rt.now() / 1000 < Number(claims!.exp) ? Response.json({ ...read, ...(read.ask ? {ask:titleOnly(read.ask.title)} : {}), jti: claims!.jti }, { headers: response.headers }) : response

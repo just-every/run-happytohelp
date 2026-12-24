@@ -1,4 +1,5 @@
 import type { Capability } from './capabilities.mjs'
+import type { ToolRefusal } from './errors.ts'
 import type { ClassFacts, ClassId } from './policy/catalogue.ts'
 import type { Decision } from './policy/decide.ts'
 import type { ApproverRef } from './policy/document.ts'
@@ -52,6 +53,9 @@ export interface ToolContext {
   readonly emit: (type: string, uri: string, data?: Record<string, unknown>) => void
   /** The owner's standing approval this call sends under. Native writes assert it in their own transaction. */
   readonly standing?: Readonly<import('./effect-types.ts').EffectGuard & { standing: string }>
+  /** True while the person's yes this call carries out is still this call's (interrupted.ts). Native writes assert it in their own
+   * transaction, so a run whose yes was given back writes nothing. */
+  readonly held?: Readonly<import('./effect-types.ts').EffectGuard>
 }
 export interface NativeTarget { kind: string; id: string }
 export interface InvocationIdentity {
@@ -97,6 +101,10 @@ export interface ToolDefinition {
    * The context carries the retained operation ID. Return null when the witness is absent.
    * Recovery is read-only and does not reconstruct resources or Undo data. */
   committedResult?(args: Record<string, unknown>, ctx: ToolContext): Promise<unknown | null>
+  /** What the tool's own records say of a run that a person's yes began and that never reported back: its public result, the
+   * `refusal` it ended with, 'nothing' where they prove that it wrote nothing, or null where they cannot say. It only reads. After an erasure an empty record proves nothing.
+   * Without it the door asks `committedResult`, which can only prove that the act was done. `since`: when the yes was given. */
+  reconcile?(args: Record<string, unknown>, ctx: ToolContext, since: number): Promise<{ result: unknown; resources?: Array<{ uri: string; name: string }> } | { refusal: ToolRefusal } | 'nothing' | null>
   revisionType?: 'integer' | 'number' | 'string'
   revision?(args: Record<string, unknown>, ctx: ToolContext): Promise<string | number | null>
   summary?(args: Record<string, unknown>, ctx: ToolContext): ApprovalSummary | Promise<ApprovalSummary>

@@ -1,7 +1,7 @@
 import type {Person,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import type {ApprovalMark,ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {grantStatements,type standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
-import {appendEvents} from '../../vendor/agent-base/modules/agent-door/events'
+import {appendEvents,decidedEvent} from '../../vendor/agent-base/modules/agent-door/events'
 import {executeApproval,EFFECT_CHANGED,type ShownYes} from '../../vendor/agent-base/modules/agent-door/approval-execution'
 import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 import type {EffectGuard} from '../../vendor/agent-base/modules/agent-door/effect-types'
@@ -33,7 +33,7 @@ async function claim(rt:Runtime,mark:D1PreparedStatement,approval:ApprovalRecord
 /** The local and relayed owner share the same mark, execution, standing grant and decision event.
  * Feedback belongs to the original manager's refused call, never to an event or a customer message. */
 export async function decideOwner(rt:Runtime,{row,saved,person,marks,yes,guard,note}:Answer){
- const {db,origin}=rt.options,{id}=row,stored=await retire(db,marks)
+ const {db}=rt.options,{id}=row,stored=await retire(db,marks)
  const rejected=note?await retire(db,{...saved.result,outcome:'refused',code:'approval_rejected',fields:{owner_note:note}}):null
  const mark=db.prepare(`UPDATE agent_door_approvals SET state=?,approvals=${stored.sql},version=version+1,result=${rejected?.sql??'NULL'}
    WHERE id=? AND version=? AND state='pending' AND approvals='[]' AND result IS NULL AND saved=?
@@ -42,10 +42,7 @@ export async function decideOwner(rt:Runtime,{row,saved,person,marks,yes,guard,n
  const execution=await claim(rt,mark,row,yes?.standing??null,person)
  if(!execution)return null
  const final=yes?await executeApproval({...rt,options:{...rt.options,db:execution}},id,saved,marks,yes.lease,undefined,yes.marked)
-  :{state:'rejected',code:undefined}
- if(final.code!==EFFECT_CHANGED)await appendEvents(rt,[{type:'approval.decided',uri:`${origin}/agents/approvals/${id}`,
-  actor:{kind:'person',person:{id:person.id,name:person.name}},
-  data:{decision_id:saved.decision_id,classes:saved.classes,decision:'approval',state:final.state,...(final.code?{code:final.code}:{})}
- }],saved.decision_id)
+  :{state:'rejected',code:undefined,settled:undefined}
+ if(final.code!==EFFECT_CHANGED&&!final.settled)await appendEvents(rt,[decidedEvent(rt,id,saved,person,final.state,final.code)],saved.decision_id)
  return final
 }

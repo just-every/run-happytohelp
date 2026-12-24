@@ -1,5 +1,5 @@
 import type {AgentDoorOptions,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
-import {approvalView,canReadApproval,admitEffect,unusedYes,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
+import {approvalView,canReadApproval,admitEffect,unreadReturn,unusedYes,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {admitYes,EFFECT_CHANGED,policyGuard} from '../../vendor/agent-base/modules/agent-door/approval-execution'
 import {grantDecisionFence} from '../../vendor/agent-base/modules/agent-door/effect-admission'
 import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
@@ -31,7 +31,7 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  const rt:Runtime={options,tools:registry(options),now:options.now??Date.now}
  if(!await canReadApproval(rt,person,saved))return error('forbidden',403)
  if('tombstone' in saved)return error('subject_erased',409)
- let body:{revision?:unknown;summary_sha256?:unknown;yes?:unknown}
+ let body:{revision?:unknown;summary_sha256?:unknown;yes?:unknown;again_from?:unknown}
  try{body=await request.json()}catch{return error('invalid_arguments')}
  if(body?.summary_sha256!==saved.summary_sha256)return error('approval_summary_mismatch',409)
  if(body.revision!==saved.revision)return error('revision_conflict',409,{current_revision:saved.revision})
@@ -42,7 +42,7 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
  const [ref]=await matchingRefs(rt,person,saved.principal.person.id,saved.approvers)
  if(!ref)return error('forbidden',403)
  if(row.state!=='pending')return json({approval:approvalView(rt,row)})
- const unshown=await unproven(rt,request)
+ const unshown=await unproven(rt,request)??await unreadReturn(rt,row,person,body.again_from)
  if(unshown)return unshown
  const member=await people.businessMember?.(person)
  if(member?.role!=='owner'||(ref!=='role:owner'&&ref!=='person:'+member.id))return error('forbidden',403)
@@ -59,7 +59,7 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
   }
   const marked=await admitEffect(rt,row,saved,person,state,body.yes)
   if(marked instanceof Response)return marked
-  const marks:ApprovalMark[]=[{ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString()}]
+  const marks:ApprovalMark[]=[{ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString(),run:lease}]
   const standing=once?null:await standingYes(rt,saved,person,state)
   const final=await decideOwner(rt,{row,saved,person,marks,guard,yes:{lease,marked,standing}})
   if(!final||final.code===EFFECT_CHANGED)return unusedYes(rt,id,person,state,body.yes)

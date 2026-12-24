@@ -9,7 +9,8 @@ import { CATALOGUE, classDefinition, type ClassId } from './policy/catalogue.ts'
 import { SCHEMA } from './policy/document.ts'
 import { reviewDoor, type reviewView } from './reviews.ts'
 import type { ApprovalDisplaySummary, Person, PolicyState, Runtime } from './types.ts'
-import { action, askForProof, escape, shell, time, zone } from './page-frame.ts'
+import { action, askForProof, escape, returnedNotice, shell, time, zone } from './page-frame.ts'
+import { UNKNOWN } from './interrupted.ts'
 import { visibleJson } from './visible-text.ts'
 import { isOwnKeyAgent, OWN_KEYS_PAGE } from './own-keys.ts'
 import { ownKeysPage } from './own-keys-page.ts'
@@ -167,6 +168,7 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
   const evidence = `<input type="hidden" name="revision" value="${pretty(approval.revision)}"><input type="hidden" name="summary_sha256" value="${escape(approval.summary_sha256)}">`
   // What the page says a yes does goes back with it, so a policy that changed meanwhile cannot make it do more.
   const effect = 'yes' in approval ? `<input type="hidden" name="yes" value="${escape(approval.yes)}">` : ''
+  const { returned } = approval, again = returned ? `<input type="hidden" name="again_from" value="${escape(returned.again_from)}">` : ''
   const name = actionName(rt, approval.tool, uriOf(approval.summary))
   const rules = (approval.rules ?? []).map(rule => {
     const facts = approval.classes.find(entry => entry.class === rule.class)
@@ -175,13 +177,15 @@ async function approvalPage(rt: Runtime, request: Request, person: Person, id: s
     return `${answer} for ${className(rule.class).toLowerCase()}${measure ? ` (${measure})` : ''}${rule.rule && rule.rule !== rule.class ? `, rule ${rule.rule}` : ''}`
   })
   let content = `<h1>${escape(name)}</h1><p class="lead">${escape(attribution(approval))}</p><section aria-label="Request"><p class="state" data-approval-state="${escape(approval.state)}"${approval.code ? ` data-approval-code="${escape(approval.code)}"` : ''}><strong>${escape(approvalStatus(approval.state, approval.code, waiting, eligible.length > 0))}</strong>${approval.state === 'pending' ? ` · expires ${time(approval.expires_at)}` : ''}</p>`
+  if (returned) content += returnedNotice(returned)
+  if (approval.state === 'refused' && approval.code === UNKNOWN) content += `<p class="notice" data-approval-unknown>The yes was given, and ${escape(rt.options.name)} was interrupted while it carried this out. It cannot tell yet whether it was done. Look at the record itself before anybody does it again. Opening this page repeats nothing.</p>`
   if (marks.length) content += `<p class="meta">Approved by ${marks.map(mark => `${escape(mark.name ?? 'a person')}, ${time(mark.at)}`).join('; ')}</p>`
   content += actionSummary(approval.summary)
   if (approval.standing?.words && approval.state === 'pending') content += `<p data-approval-standing>${escape(approval.standing.words)}</p>`
   const ends = approval.state === 'pending' ? approval.standing : undefined
   const until = ends?.until_choices ? `<div class="field"><label for="until">Your yes to later ones ends after</label><select id="until" name="until">${ends.until_choices.map(value => `<option value="${escape(value)}"${value === ends.until ? ' selected' : ''}>${escape(lastDay(value))}</option>`).join('')}</select><p class="meta">After that day the next one asks you again. Nothing that waits is lost.</p></div>` : ''
   if (approval.state === 'pending' && waiting && !await personProven(rt, request)) content += await askForProof(rt)
-  else if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect + until)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
+  else if (approval.state === 'pending' && waiting) content += `<div class="actions">${action(`/agents/api/approvals/${encodeURIComponent(id)}/approve`, 'Approve', 'data-approval-action="approve"', evidence + effect + again + until)}${action(`/agents/api/approvals/${encodeURIComponent(id)}/reject`, 'Decline', 'class="secondary" data-approval-action="reject"', evidence)}</div>`
   content += `<details><summary>Details</summary><dl class="fields"><div><dt>Policy</dt><dd>${rules.length ? escape(rules.join('; ')) : 'No rule was recorded.'}</dd></div><div><dt>Who decides</dt><dd>${escape(await approverNames(rt, approval.approvers))}</dd></div><div><dt>Policy version</dt><dd>${escape(approval.revision ?? 'Not set')}</dd></div><div class="id"><dt>Action</dt><dd>${escape(approval.tool)}</dd></div></dl></details></section>`
   return shell(rt, name, content + zone)
 }

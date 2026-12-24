@@ -15,7 +15,9 @@ import type { Runtime } from './types.ts'
 /** A projection never resumes the call. Recompute pending effects using the original arguments and operation. */
 export async function readNativeApproval(rt: Runtime, lookup: NativeLookup) {
   const record = await nativeApprovalRecord(rt,lookup)
-  if (!record) return null
+  // Nothing is known yet of a yes that is being carried out. A Business told so takes the request off its owner's Today for good, also
+  // where it then waits for him again.
+  if (!record || record.state === 'executing') return null
   const {saved,grant,id} = record, bound = saved.evidence.effect
   if (!bound) return readFirstAsk(rt,record,lookup)
   const tool = rt.tools.find(item => item.name === saved.tool && item.exposure !== 'invoke')

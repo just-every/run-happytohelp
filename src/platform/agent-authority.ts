@@ -25,7 +25,7 @@ export function agentOperation(env:Env,authority:NativeAgentAuthority,type:strin
  return env.DB.prepare(`INSERT INTO h2h_agent_operations(id,project_id,tool,target_type,target_id,agent_id,agent_name,sponsor_id,sponsor_name,approvers_json,at,result_json) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard.sql}`).bind(operationId,projectId,tool,type,id,ctx.agent.id,ctx.agent.name,ctx.person.id,ctx.person.name,JSON.stringify(ctx.approvers),Date.now(),JSON.stringify(nativeReceipt),...guard.params)
 }
 /** Preserve membership, role and policy snapshots when reading or writing native records. */
-export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'|'grant'|'ownerSponsorGuard'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
+export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'|'grant'|'ownerSponsorGuard'|'held'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
  const sponsor=ctx.ownerSponsorGuard,press=(ctx as {[ownerPressGuard]?:SqlGuard})[ownerPressGuard]
  const signed=policy==='signed-business'||!!sponsor
  // The door writes this audit under the operation ID before it releases admission. A held call keeps that ID, and its
@@ -68,7 +68,8 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
  ${ctx.consent?"AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)":''}
  AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)
  ${sponsor?`AND EXISTS(${sponsor.sql}) AND ${workspaceFactorMetSql('m.project_id','m.user_id')}`:''}`
- return {sql:press?sql+' AND ('+press.sql+')':sql,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id,...(sponsor?.params??[]),...(press?.params??[])]}
+ // The yes this write carries out is still its own: one that was given back to the owner, or closed, writes nothing any more.
+ return {sql:[sql,...(press?['('+press.sql+')']:[]),...(ctx.held?[ctx.held.sql]:[])].join(' AND '),params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id,...(sponsor?.params??[]),...(press?.params??[]),...(ctx.held?.values??[])]}
 }
 
 export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{

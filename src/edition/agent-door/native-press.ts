@@ -59,7 +59,7 @@ async function answer(env:Env,rt:Runtime,c:OwnerPress,lease:string,state:PolicyS
  if(marked instanceof Response||marked.yes!==shown)return pressResult(c,'changed')
  const standing=await standingYes(rt,saved,person,state)
  if(!!standing!==c.standing||standing&&standing.kind.surface!==saved.standing?.surface)return pressResult(c,'changed')
- const marks=refs.map(ref=>({ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString(),...until?{until}:{}}))
+ const marks=refs.map(ref=>({ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString(),run:lease,...until?{until}:{}}))
  const commit=combine(write,clock,{sql:`EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing'
   AND version=? AND saved=? AND result IS NULL)`,params:[row.id,row.version+1,row.saved]})
  const execution={...rt,tools:rt.tools.map(t=>t.name!==tool.name?t:{...tool,run(args,ctx){

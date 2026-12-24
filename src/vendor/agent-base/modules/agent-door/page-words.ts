@@ -77,6 +77,7 @@ export function approvalStatus(state: string, code: string | null, waiting: bool
   if (state === 'executed') return 'Approved and done'
   if (state === 'rejected') return 'Declined'
   if (state === 'expired') return 'Expired'
+  if (state === 'refused' && code === 'execution_failed') return 'Not confirmed'
   if (state === 'refused') return `Not done: ${code ? reason(code) : 'it was refused'}`
   return words(state)
 }
@@ -84,6 +85,7 @@ export function approvalStatus(state: string, code: string | null, waiting: bool
 /** One quiet line for an audit row: decision and outcome, with the refusal reason. */
 export function activityOutcome(decision: string, outcome: string, code: string | null): string {
   if (code === 'approval_rejected') return 'Declined'
+  if (code === 'approval_interrupted') return 'Interrupted, nothing was done'
   if (outcome === 'refused' || outcome === 'replayed' && code) return `Refused: ${code ? reason(code) : 'no reason recorded'}`
   if (outcome === 'replayed') return 'Result sent to the agent'
   if (outcome === 'pending') return 'Waiting for approval'

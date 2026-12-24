@@ -33,7 +33,7 @@ export async function recoverCommittedResult(rt: Runtime, tool: ToolDefinition, 
       FROM agent_door_approvals a JOIN agent_door_audit e ON json_extract(e.row,'$.decision_id')=?
         AND json_extract(e.row,'$.approval.id')=a.id AND json_extract(e.row,'$.tool')=?
       WHERE json_extract(a.saved,'$.decision_id')=? AND json_extract(a.saved,'$.tombstone') IS NULL
-        AND json_extract(e.row,'$.tombstone') IS NULL AND e.evidence IS NOT NULL
+        AND json_extract(e.row,'$.tombstone') IS NULL AND e.evidence IS NOT NULL AND json_extract(e.row,'$.code') IS NOT 'approval_interrupted'
         AND (a.state='executing' OR a.state='refused' AND json_extract(a.result,'$.code')='execution_failed')`)
       .bind(row.id, tool.name, row.id).first<ApprovalWitness>()
     if (!approval) return null

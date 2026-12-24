@@ -1,3 +1,4 @@
+import type { SavedApproval } from './approvals.ts'
 import { retire } from './retired-refs.ts'
 import type { AgentEvent, EventActor, Principal, Runtime, ToolDefinition } from './types.ts'
 import { templateMatches } from './registry.ts'
@@ -12,6 +13,9 @@ export async function appendEvents(rt: Runtime, drafts: Array<{ type: string; ur
   })))
   for (const [index, event] of events.entries()) if (rows[index]?.meta.changes) await rt.options.onEvent?.(event)
 }
+export const decidedEvent = (rt: Runtime, id: string, saved: Pick<SavedApproval, 'decision_id' | 'classes'>, person: { id: string; name: string }, state: string, code?: string) =>
+  ({ type: 'approval.decided', uri: `${rt.options.origin}/agents/approvals/${id}`, actor: { kind: 'person' as const, person: { id: person.id, name: person.name } },
+    data: { decision_id: saved.decision_id, classes: saved.classes, decision: 'approval', state, ...(code ? { code } : {}) } })
 export async function eventVisible(rt: Runtime, principal: Principal, event: AgentEvent): Promise<boolean> {
   if (event.tombstone) return false
   const { person } = principal

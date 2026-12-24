@@ -1,4 +1,5 @@
 import type { Runtime } from './types.ts'
+import type { Returned } from './interrupted.ts'
 import { businessRunning } from './business-state.ts'
 import { pageScript, pageStyle } from './page-style.ts'
 import { visible } from './visible-text.ts'
@@ -11,6 +12,8 @@ export const time = (value: string | number) => {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : `<time datetime="${date.toISOString()}">${escape(utc.format(date))}</time>`
 }
+/** Why a request waits although somebody said yes: that yes was interrupted and did nothing. */
+export const returnedNotice = ({ at, message }: Returned) => `<div class="notice" data-approval-returned><p><strong>The yes given ${time(at)} did nothing.</strong></p><p>${escape(message)} The request waits again, with the same words.</p></div>`
 export const zone = '<p class="meta" data-time-zone>Times are UTC.</p>'
 export const action = (url: string, label: string, attributes = '', fields = '') => `<form action="${escape(url)}" method="post" data-json-action>${fields}<button type="submit" ${attributes}>${escape(label)}</button></form>`
 /** In place of the buttons of a session that reads and does not decide. A Business that stopped has no Open to give. */

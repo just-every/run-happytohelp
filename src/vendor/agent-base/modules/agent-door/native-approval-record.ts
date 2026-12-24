@@ -1,4 +1,5 @@
-import type { ApprovalMark, SavedApproval } from './approvals.ts'
+import type { ApprovalMark, ApprovalRecord, SavedApproval } from './approvals.ts'
+import { settled } from './interrupted.ts'
 import type { Principal, Runtime } from './types.ts'
 import { canonical } from './policy/document.ts'
 
@@ -6,15 +7,12 @@ export type NativeLookup =
   | {manager: string; principal: Principal; key: string}
   | {manager: string; business: string; owner: string; approval: string; decision: string; ownerAuthority?: boolean; policyChange?: boolean; describe?: boolean}
 
-interface RecordRow {
-  id: string; version: number; state: string; saved: string; approvals: string
-  audit: string; digest: string; key: string
-}
+interface RecordRow extends ApprovalRecord { audit: string; digest: string; key: string }
 
 /** Both lookups converge on the original idempotency claim and its creating audit. */
 export async function nativeApprovalRecord(rt: Runtime, lookup: NativeLookup) {
   const scoped = 'principal' in lookup
-  const row = await rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,p.approvals,a.row AS audit,c.digest,c.key
+  const read = () => rt.options.db.prepare(`SELECT p.id,p.version,p.state,p.saved,p.approvals,p.result,a.row AS audit,c.digest,c.key
     FROM agent_door_calls c
     JOIN agent_door_audit a ON a.id=c.decision_id AND a.agent=c.agent
     JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
@@ -25,6 +23,8 @@ export async function nativeApprovalRecord(rt: Runtime, lookup: NativeLookup) {
     AND json_extract(a.row,'$.outcome')='pending' AND json_extract(a.row,'$.decision')='approval'
     AND json_extract(a.row,'$.tombstone') IS NULL AND json_extract(p.saved,'$.tombstone') IS NULL`)
     .bind(lookup.manager,...scoped ? [lookup.key] : [lookup.approval,lookup.decision]).first<RecordRow>()
+  let row = await read()
+  if (row && await settled(rt,row) !== row) row = await read()
   if (!row) return null
   const saved: SavedApproval = JSON.parse(row.saved), audit = JSON.parse(row.audit)
   const original = saved.principal, grant = original.grant, approval = saved.result.approval

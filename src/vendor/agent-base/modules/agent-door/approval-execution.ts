@@ -3,7 +3,7 @@ import { executingOwnerFence, type NativeOwnerResponse } from './owner-response.
 import { prepareEffects, usesEffects } from './effect-admission.ts'
 import { retire } from './retired-refs.ts'
 import { REPLAY_WINDOW_MS } from './erasure.ts'
-import type { SavedApproval, ApprovalMark } from './approvals.ts'
+import type { SavedApproval, ApprovalMark, ApprovalRecord } from './approvals.ts'
 import type { EffectGuard } from './effect-types.ts'
 import type { Person, PolicyState, Runtime } from './types.ts'
 import { audit, newAudit, recordDecision, outcomeRow, usage, usageToday } from './audit.ts'
@@ -14,6 +14,7 @@ import { acquireDecision, releaseDecision, startExecution } from './counting.ts'
 import { decidePolicy } from './audit.ts'
 import { companyDecision, restrictDecision } from './company-policy.ts'
 import { error, ToolRefusal } from './errors.ts'
+import { codeOf, executionOf, settled, UNKNOWN } from './interrupted.ts'
 import { canonical } from './policy/document.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { savedTool } from './resource-tool.ts'
@@ -50,10 +51,13 @@ export interface ShownYes { yes: YesEffect; seq: number | null; version: number;
 /** The answer to a yes that would now do something else than its page said. */
 export const EFFECT_CHANGED = 'approval_effect_changed'
 
-/** This person request executes once and has an audit separate from the held call. It runs under the caller's lease. */
-export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse?:NativeOwnerResponse, shown?: ShownYes): Promise<{ state: string; code?: string }> {
+/** This person request executes once and has an audit separate from the held call. It runs under the caller's lease, which names the run
+ * in the mark of the yes. Once anything else moved the request on (interrupted.ts), this run can neither start, nor write, nor record an
+ * outcome. `settled`: the request says how it ended, and whoever ended it recorded that. */
+export async function executeApproval(rt: Runtime, id: string, saved: SavedApproval, approvals: ApprovalMark[], lease: string, ownerResponse: NativeOwnerResponse | undefined, shown: ShownYes): Promise<{ state: string; code?: string; settled?: true }> {
   const tool = savedTool(rt, saved.tool, saved.args, saved.principal)
   const recoverable = !!tool && !tool.readOnly && !!tool.committedResult
+  const held: EffectGuard = { sql: "EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND state='executing' AND version=?)", values: [id, shown.version] }
   const row = newAudit(rt, saved.principal, saved.tool, saved.door, null)
   row.id = lease
   row.decision_id = saved.decision_id
@@ -150,7 +154,7 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         // He saw the act, not the policy number: the policy in force decides whether his yes still carries it out.
         if (!saved.evidence.effect) {
           // A policy that came after the mark may give the yes another effect than he was shown: then it was not this yes.
-          if (first && shown && state.seq !== shown.seq) {
+          if (first && state.seq !== shown.seq) {
             const { yes } = await yesEffect(rt, saved, state, people[0])
             if (yes !== 'none' && yes !== shown.yes) {
               await rt.options.db.batch(unmarkStatements(rt, { id, version: shown.version, approvals: shown.approvals }))
@@ -170,7 +174,8 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         if (!sameFacts(saved.classes, classes) || await digest(saved.evidence.effect ? {summary:display,effect:saved.evidence.effect.fingerprint} : first ? {summary:display,effect:first.fingerprint} : display) !== saved.summary_sha256 || canonical(company ?? null) !== canonical(saved.evidence.company_policy ?? null) ||
           saved.evidence.effect && (canonical(fresh.classes) !== canonical(saved.evidence.rules) || fresh.result !== 'approval')) throw new Error('approval_evidence_changed')
         row.approval = { id, by }
-        const started = await startExecution(rt, row, principal, classes, state, evidence, undefined, fence)
+        const started = await startExecution(rt, row, principal, classes, state, evidence, undefined,
+          fence ? { sql: `(${fence.sql}) AND ${held.sql}`, values: [...fence.values, ...held.values] } : held)
         if (!started && !saved.evidence.effect && (await policyState(rt)).revision !== state.revision) {
           // Another policy arrived while this one decided, and nothing has started: decide again under the same lease.
           locked = false
@@ -178,33 +183,46 @@ export async function executeApproval(rt: Runtime, id: string, saved: SavedAppro
         }
         if (!started) throw new Error(principal.consent && (await policyState(rt)).revoked.consents.includes(principal.consent) ? 'consent_revoked' : 'decision_busy')
         await releaseDecision(rt, row.id); locked = false
-        const run = await runTool(rt, tool, saved.args, principal, result, saved.door, approvers, row.id, saved.evidence.effect, undefined, ownerResponse)
+        const run = await runTool(rt, tool, saved.args, principal, result, saved.door, approvers, row.id, saved.evidence.effect, undefined, ownerResponse, undefined, held)
         result = run.result; effects = run.effects
       }
     }
   } catch (cause) {
     const revisionConflict = cause instanceof ToolRefusal && cause.code === 'revision_conflict'
     if (cause instanceof ToolRefusal && (locked || revisionConflict)) result.fields = cause.details
-    result = { ...result, outcome: 'refused', code: cause instanceof ToolRefusal && (locked || revisionConflict || rt.options.companyPolicy && ['company_policy_invalid', 'company_policy_unavailable'].includes(cause.code)) ? cause.code : cause instanceof Error && ['decision_busy', 'approval_evidence_changed', 'consent_revoked'].includes(cause.message) ? cause.message : 'execution_failed' }
+    result = { ...result, outcome: 'refused', code: cause instanceof ToolRefusal && (locked || revisionConflict || rt.options.companyPolicy && ['company_policy_invalid', 'company_policy_unavailable'].includes(cause.code)) ? cause.code : cause instanceof Error && ['decision_busy', 'approval_evidence_changed', 'consent_revoked'].includes(cause.message) ? cause.message : UNKNOWN }
   } finally { if (locked) await releaseDecision(rt, row.id) }
+  const current = async () => (await rt.options.db.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(id).first<ApprovalRecord>())!
+  // The run broke off and cannot say what it did. The tool's own records can.
+  if (result.code === UNKNOWN) {
+    const now = await settled(rt, await current(), row.id)
+    return { state: now.state, code: codeOf(now), settled: true }
+  }
   if (result.outcome === 'done') result.receipt = { id: recoverable ? row.id : crypto.randomUUID(), decision_id: saved.decision_id, approval_id: id, prepared_by: preparedBy(saved.principal), approved_by: by }
   result.execution_id = row.id
   const state = result.outcome === 'done' ? 'executed' : 'refused'
   const stored = await retire(rt.options.db, result)
-  // Keep the recorded outcome durable before attempting the final audit write.
-  const [written] = await rt.options.db.batch([
-    rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,result=${stored.sql} WHERE id=? AND json_extract(saved,'$.tombstone') IS NULL${recoverable ? " AND state<>'executed'" : ''}`).bind(state, stored.value, id),
-    ...(saved.key === null ? [] : [rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE agent=? AND key=?${recoverable ? " AND changes()=1 AND state<>'done'" : ''}`).bind(result.outcome, stored.value, rt.now() + REPLAY_WINDOW_MS, saved.principal.agent.id, saved.claimKey ?? saved.key)]),
+  // Keep the recorded outcome durable before attempting the final audit write. It counts while the request is this run's, also over what a
+  // look had to call it meanwhile, and over what closed the request while it was carried out.
+  const write = () => rt.options.db.batch([
+    rt.options.db.prepare(`UPDATE agent_door_approvals SET state=?,result=${stored.sql} WHERE id=? AND json_extract(saved,'$.tombstone') IS NULL
+      AND (version=? AND state IN ('executing','refused') OR version=?+1 AND state='expired' AND result IS NOT NULL)`)
+      .bind(state, stored.value, id, shown.version, shown.version),
+    ...(saved.key === null ? [] : [rt.options.db.prepare(`UPDATE agent_door_calls SET state=?,outcome=${stored.sql},expires_at=coalesce(expires_at,?) WHERE changes()=1 AND agent=? AND key=? AND decision_id=?`).bind(result.outcome, stored.value, rt.now() + REPLAY_WINDOW_MS, saved.principal.agent.id, saved.claimKey ?? saved.key, saved.decision_id)]),
     // The policy ruled the act out before it began, so this yes leaves nothing standing, as when it is given under that policy.
-    ...(ungrant ? [rt.options.db.prepare('DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=?').bind(id)] : []),
+    ...(ungrant ? [rt.options.db.prepare("DELETE FROM agent_door_standing_approvals WHERE granted_by_approval=? AND EXISTS(SELECT 1 FROM agent_door_approvals WHERE id=? AND json_extract(result,'$.execution_id')=?)").bind(id, id, row.id)] : []),
   ])
+  const kept = await write().then(([written]) => written!.meta.changes > 0, async cause => {
+    // Only the answer may have been lost: then the outcome of this run is there.
+    if (executionOf(await current()) !== row.id) throw cause
+    return true
+  })
+  const now = kept ? null : await current()
+  // The tool's own record already ended it as done (committed-result.ts), and this run adds its audit to that. Anything else has overtaken it.
+  if (now && !(recoverable && now.state === 'executed')) return { state: now.state, code: codeOf(now), settled: true }
   if (row.outcome === 'running') row.outcome = result.outcome
   outcomeRow(row, result); row.approval = { id, by }
   await audit(rt, row, evidence, recoverable)
   await appendEvents(rt, effects.map(effect => ({ ...effect, actor: { kind: 'agent', ...preparedBy(saved.principal) } })), row.id)
-  if (recoverable && !written!.meta.changes) {
-    const current = await rt.options.db.prepare('SELECT state FROM agent_door_approvals WHERE id=?').bind(id).first<{ state: string }>()
-    if (current?.state === 'executed') return { state: 'executed', code: undefined }
-  }
-  return { state, code: result.code }
+  return now ? { state: now.state } : { state, code: result.code }
 }

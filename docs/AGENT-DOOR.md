@@ -1417,6 +1417,7 @@ A company can keep its Zendesk or Freshdesk and have you answer the open tickets
 owner connects it as [Keep your help desk](keep-your-desk.md) says. Those tickets are not in
 `happytohelp.conversations.list`, and their ids work only in the tools below. A connected
 application without a Business gets none of them.
+`happytohelp.outside.list` leaves them out too, so look with `outside_desk.list` on a timer.
 
 1. `happytohelp.outside_desk.list` gives who waits, the owner's `rules`, `corrections` (notes a
    person changed before sending) and `owner_answers`. `connected` is false when there is no desk.

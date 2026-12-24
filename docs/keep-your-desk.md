@@ -80,9 +80,9 @@ The address is a secret and is shown once. Making a new one ends the old one. Ha
 believes nothing in the message that arrives there: it only takes a ticket number from it and
 reads that ticket in your desk.
 
-**Your agent hears of it too.** When a customer writes, HappyToHelp tells your Business that
-somebody did. It says neither who nor what. Your Business can start your agent with that. If it
-does not, let your agent look on a timer.
+**Let your agent look on a timer.** A new message in this desk does not start your agent. When a
+customer writes, HappyToHelp only tells your Business that somebody did, not who or what. Have
+your agent look for itself, for example every 15 minutes.
 
 ## What your agent does
 

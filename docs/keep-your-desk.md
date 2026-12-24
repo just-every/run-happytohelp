@@ -165,7 +165,7 @@ It has eight tools:
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules |
-| `happytohelp.outside_desk.earlier` | Finds up to three finished tickets with the same words, and every answer your team gave the customer on each |
+| `happytohelp.outside_desk.earlier` | Finds up to three finished tickets by words, in Freshdesk also the last ones of the same customer, and every answer your team gave on each. It says how far it looked |
 | `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
@@ -310,7 +310,7 @@ Your tickets stay in your desk. For the open ones, HappyToHelp keeps what it nee
 - a fingerprint of the customer's email address, not the address;
 - one line of the last message, at most 200 characters, while the customer waits;
 - the last message's number in your desk, and when HappyToHelp learnt of it;
-- the numbers of the earlier tickets it found;
+- the numbers of the earlier tickets it showed your agent;
 - the notes and answers your agent wrote, and what a person sent when they changed one.
 
 **All of this is deleted 7 days after nobody waits for your answer on that ticket any more.** The
@@ -396,7 +396,12 @@ asks you to connect again because the key ended, do that without disconnecting: 
 - **Teammates with limited access.** Somebody whose role in HappyToHelp shows only some tickets cannot
   use the other desk through an agent.
 - **Earlier answers.** In Zendesk, the search looks through the words of your earlier tickets. In
-  Freshdesk, it compares the subjects of the 100 tickets that changed last, at most 90 days back.
+  Freshdesk, it compares the subjects of the 100 tickets that changed last, at most 90 days back. An
+  answer under another subject is not found that way. So in Freshdesk your agent also gets the last
+  finished tickets of the same customer, whatever their subject, also at most 90 days back: four
+  tickets in all. Freshdesk's own number for the person decides who is the same customer, never a name
+  or an address. Several people who write from one address are one person there. In Zendesk only the
+  words are searched. With each search your agent is told what was looked at and what was not.
   Your agent sees all public answers on such a ticket, in order, with who wrote each and when. Your
   private notes are not shown to it there. One ticket gives up to 12,000 characters of answers, at most
   4,000 of each, and up to 6,000 of what the customer wrote. What is shortened is marked. Of a Zendesk
@@ -422,7 +427,7 @@ open tickets, on a local Worker with an invented Zendesk:
 | Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
 | `read` | 2 | 25 |
-| `earlier` | 4 | 26 |
+| `earlier` | 4, and in Freshdesk 5 to 11, at most 47 with very long tickets | 26 |
 | `draft` | 3 to 7 | 33 or 34 |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |
@@ -455,7 +460,7 @@ each desk is one file that fulfils the contract in
 - list the open tickets and say how many there are;
 - say what became of given tickets;
 - read one ticket, with who wrote each message, by their role there, and whether it was public;
-- find earlier answers by words;
+- find earlier answers by words, and say what it looked at;
 - write a private note and a public answer, in the name of a chosen person;
 - find a note or answer again whose reply was lost;
 - name the people who can answer;
@@ -467,7 +472,7 @@ refuses when the ticket changed since it was read, and a **mark** of our own on 
 | Desk | State | What is missing or different |
 | --- | --- | --- |
 | Zendesk | Built | Nothing. It has both. |
-| Freshdesk | Built | No conditional write: HappyToHelp reads the ticket just before it writes, and a message that arrives in that moment is not noticed. No mark: a lost answer is found again by its words and is not sent again. No search for words: earlier answers are found by subject. |
+| Freshdesk | Built | No conditional write: HappyToHelp reads the ticket just before it writes, and a message that arrives in that moment is not noticed. No mark: a lost answer is found again by its words and is not sent again. No search for words: earlier answers are found by subject, and by who asked. |
 | Intercom | Not built | A private note and a public reply go to the same address and differ in one field, so one mistake there would reach the customer. Search covers only the first message of a conversation. There is no conditional write. |
 | Gmail | Not built | There are no private notes, so a Gmail draft would take their place. The permission to write drafts can also send, so “drafts only” would have to be kept by HappyToHelp's own code. Google calls these permissions restricted and asks for a security assessment every year. The notice of new mail has to be renewed every week. |
 

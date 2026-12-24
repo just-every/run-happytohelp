@@ -1,6 +1,7 @@
 import {confirmedPublication} from './publication-standing'
 import type {Actor,Env} from '../../platform/env'
 import {agentOperation,authorityAssertions,nativeAgentAuthority} from '../../platform/agent-authority'
+import type {SqlGuard} from '../../platform/integration-authority'
 import {ToolRefusal} from '../../vendor/agent-base/modules/agent-door/index'
 import {connectedArticlePublic,connectedArticleSnapshot} from '../../modules/knowledge/connected-articles'
 import {writeArticle} from '../../modules/knowledge/article-write'
@@ -27,6 +28,7 @@ interface Article {
 type Publication=Article&{wordsDigest:string}
 
 const tool='happytohelp.articles.publish'
+export const publicationGuard=Symbol('owner publication guard')
 const place=(actor:Actor,id:string):MoneyPlace=>({projectId:actor.projectId,tool,target:{type:'article',id}})
 const digest=(article:Article)=>hashToken(canonical([article.slug,article.title,article.summary,article.content]))
 const asHtml='This draft is written in HTML and is shown here as plain text. The help center reads Markdown, so its visitors see the HTML tags as text. Your yes publishes the draft exactly as it is stored.'
@@ -81,7 +83,8 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
    const grant=authority[nativeAgentAuthority],{sql,params,ctx}=grant
    requireOwnerYes(tool,args,ctx)
    if(ctx.standing)(grant.assertions??=[]).push({sql:confirmedPublication,params:[ctx.standing.standing]})
-   const guard={sql:`SELECT 1 WHERE EXISTS(${sql}) AND EXISTS(SELECT 1 FROM knowledge_articles
+   const beforeWrite=(ctx as {[publicationGuard]?:SqlGuard})[publicationGuard]
+   const guard={beforeWrite,sql:`SELECT 1 WHERE EXISTS(${sql}) AND EXISTS(SELECT 1 FROM knowledge_articles
     WHERE id=? AND project_id=? AND status='draft' AND publication_version=?)`,
     params:[...params,article.id,actor.projectId,article.publication_version]}
    const {wordsDigest:_words,...row}=article

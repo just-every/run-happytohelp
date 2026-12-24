@@ -1,18 +1,16 @@
 import type {AgentDoorOptions,Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import {approvalView,canReadApproval,admitEffect,unusedYes,type ApprovalMark,type ApprovalRecord,type SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
-import {admitYes,EFFECT_CHANGED,executeApproval,policyGuard} from '../../vendor/agent-base/modules/agent-door/approval-execution'
+import {admitYes,EFFECT_CHANGED,policyGuard} from '../../vendor/agent-base/modules/agent-door/approval-execution'
 import {grantDecisionFence} from '../../vendor/agent-base/modules/agent-door/effect-admission'
 import {policyState} from '../../vendor/agent-base/modules/agent-door/policy-store'
 import {matchingRefs} from '../../vendor/agent-base/modules/agent-door/people'
 import {registry} from '../../vendor/agent-base/modules/agent-door/registry'
-import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 import {standingYes} from '../../vendor/agent-base/modules/agent-door/standing'
-import {appendEvents} from '../../vendor/agent-base/modules/agent-door/events'
 import {error,json} from '../../vendor/agent-base/modules/agent-door/errors'
 import {unproven} from '../../vendor/agent-base/modules/agent-door/person-proof'
 import {START_TOOL} from '../../platform/agent-message-tools'
 import {ARTICLE,standsOnce} from './customer-kinds'
-import {markPublication} from './publication-standing'
+import {decideOwner} from './owner-decision'
 
 // Base grants standing in the mark batch. Keep that path for other kinds. A
 // kind the owner is asked about every time takes this path and grants none.
@@ -62,21 +60,9 @@ export async function approvePublication(options:AgentDoorOptions,request:Reques
   const marked=await admitEffect(rt,row,saved,person,state,body.yes)
   if(marked instanceof Response)return marked
   const marks:ApprovalMark[]=[{ref,person:person.id,name:person.name,at:new Date(rt.now()).toISOString()}]
-  const stored=await retire(db,marks)
-  const mark=db.prepare(`UPDATE agent_door_approvals SET state='executing',approvals=${stored.sql},version=version+1
-   WHERE id=? AND version=? AND state='pending' AND approvals='[]' AND result IS NULL AND saved=?
-    AND julianday(json_extract(saved,'$.expires_at'))>julianday('now')${guard?' AND '+guard.sql:''}`)
-   .bind(stored.value,id,row.version,row.saved,...guard?.values??[])
-  // A kind asked every time writes no standing approval: this yes runs this call and nothing after it.
   const standing=once?null:await standingYes(rt,saved,person,state)
-  const execution=await markPublication(db,mark,standing,person.id,row)
-  if(!execution)return unusedYes(rt,id,person,state,body.yes)
-  const final=await executeApproval({...rt,options:{...options,db:execution}},id,saved,marks,lease,undefined,marked)
-  if(final.code===EFFECT_CHANGED)return unusedYes(rt,id,person,state,body.yes)
-  await appendEvents(rt,[{type:'approval.decided',uri:`${options.origin}/agents/approvals/${id}`,
-   actor:{kind:'person',person:{id:person.id,name:person.name}},
-   data:{decision_id:saved.decision_id,classes:saved.classes,decision:'approval',state:final.state,...(final.code?{code:final.code}:{})}
-  }],saved.decision_id)
+  const final=await decideOwner(rt,{row,saved,person,marks,guard,yes:{lease,marked,standing}})
+  if(!final||final.code===EFFECT_CHANGED)return unusedYes(rt,id,person,state,body.yes)
   return json({approval:approvalView(rt,(await read())!)})
  })
 }

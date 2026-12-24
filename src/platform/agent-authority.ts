@@ -8,6 +8,8 @@ import type {Permission} from '../modules/access/catalogue'
 import {workspaceFactorMetSql} from '../modules/identity/two-factor/workspace-policy'
 /** A server-only capability; no JSON/header/cookie can create this symbol. */
 export const nativeAgentAuthority=Symbol('native agent authority')
+/** Only attached to the original tool's execution context after the owner's signed, guarded mark. */
+export const ownerPressGuard=Symbol('owner press guard')
 export interface NativeAgentAuthority {
  [nativeAgentAuthority]:SqlGuard&{ctx:ToolContext;tool:string;projectId:string;operationId:string
   /** Reviewed effect predicates. Each runs as its own statement in the commit batch, within D1's per-statement limits. */
@@ -24,7 +26,7 @@ export function agentOperation(env:Env,authority:NativeAgentAuthority,type:strin
 }
 /** Preserve membership, role and policy snapshots when reading or writing native records. */
 export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,'operationId'|'consent'|'agent'|'grant'|'ownerSponsorGuard'>,tool:string,permission:Permission,policy?:'signed-business'):Promise<SqlGuard>{
- const sponsor=ctx.ownerSponsorGuard
+ const sponsor=ctx.ownerSponsorGuard,press=(ctx as {[ownerPressGuard]?:SqlGuard})[ownerPressGuard]
  const signed=policy==='signed-business'||!!sponsor
  // The door writes this audit under the operation ID before it releases admission. A held call keeps that ID, and its
  // approved run adds the audit of the policy it was decided under again. The latest one that is no replay is this run's.
@@ -66,7 +68,7 @@ export async function agentAccessGuard(env:Env,actor:Actor,ctx:Pick<ToolContext,
  ${ctx.consent?"AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)":''}
  AND NOT EXISTS(SELECT 1 FROM agent_door_agents WHERE id=? AND revoked=1)
  ${sponsor?`AND EXISTS(${sponsor.sql}) AND ${workspaceFactorMetSql('m.project_id','m.user_id')}`:''}`
- return {sql,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id,...(sponsor?.params??[])]}
+ return {sql:press?sql+' AND ('+press.sql+')':sql,params:[actor.projectId,actor.id,actor.role,role?.role_key??null,role?.updated_at??null,projectSettings?.settings_json??null,state.envelope,state.local_document,state.local_revision,ctx.agent.id,...(sponsor?.params??[]),...(press?.params??[])]}
 }
 
 export async function agentAuthority(env:Env,actor:Actor,ctx:ToolContext,tool:string,permission:Permission,policy?:'signed-business'):Promise<NativeAgentAuthority>{

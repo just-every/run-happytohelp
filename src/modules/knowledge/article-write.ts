@@ -4,7 +4,7 @@ import type {SqlGuard} from '../../platform/integration-authority'
 import {requiredString} from '../../platform/db'
 /** Shared dashboard/API publication path. Category links follow the same guarded
  * receipt as the article; current category ownership is rechecked in the batch. */
-export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuard,preserveCategories=false,editorId?:string,recordWrite?:(articleId:string)=>D1PreparedStatement,assertions:D1PreparedStatement[]=[]){
+export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuard&{beforeWrite?:SqlGuard},preserveCategories=false,editorId?:string,recordWrite?:(articleId:string)=>D1PreparedStatement,assertions:D1PreparedStatement[]=[]){
  const articleId=b.id||crypto.randomUUID(),status=b.status||(b.is_published?'published':'draft')
  const existing=await env.DB.prepare('SELECT project_id,slug FROM knowledge_articles WHERE id=?').bind(articleId).first<{project_id:string;slug:string}>()
  // Omitted category fields are a content-only edit. Preserve the current fence
@@ -17,6 +17,9 @@ export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuar
  const categories=b.categoryIds||b.categories||(b.categoryId?[b.categoryId]:[])
  if(!Array.isArray(categories)||categories.length>100||categories.some((x:any)=>typeof x!=='string')||new Set(categories).size!==categories.length)throw new HTTPException(400,{message:'Invalid categories'})
  for(const category of categories)if(!await env.DB.prepare('SELECT id FROM knowledge_categories WHERE id=? AND project_id=?').bind(category,projectId).first())throw new HTTPException(400,{message:'Category not found'})
+ // A publication has one article write. Assert its authority immediately before that write in
+ // the same transaction, outside the expression depth of the article's own triggers.
+ const before=guard?.beforeWrite?[env.DB.prepare(`INSERT INTO ik_d1_assertions(ok) SELECT 0 WHERE NOT coalesce((${guard.beforeWrite.sql}),0)`).bind(...guard.beforeWrite.params)]:[]
  const now=Date.now(),condition=guard?`EXISTS(${guard.sql})`:'1=1'
  const categoryGuard=categories.length?`AND (SELECT count(*) FROM knowledge_categories WHERE project_id=? AND id IN (${categories.map(()=>'?').join(',')}))=?`:''
  const args=[projectId,slug,articleId,projectId,slug,articleId,...(guard?.params||[]),...(categories.length?[projectId,...categories,categories.length]:[])]
@@ -37,7 +40,11 @@ export async function writeArticle(env:Env,projectId:string,b:any,guard?:SqlGuar
  // Caller assertions abort the whole batch when their authority no longer holds.
  statements.push(...assertions)
  let result:D1Result[]
- try{result=await env.DB.batch(statements)}catch(error){if(String(error).includes('knowledge_article_id_retired'))throw new HTTPException(409,{message:'This article ID was retired. Create a new article with a new ID.'});throw error}
- if(!result[0].meta.changes)throw new HTTPException(409,{message:'Article or authority changed'})
+ try{result=await env.DB.batch([...before,...statements])}catch(error){
+  if(String(error).includes('knowledge_article_id_retired'))throw new HTTPException(409,{message:'This article ID was retired. Create a new article with a new ID.'})
+  if(before.length&&String(error).includes('IMPORT_ATOMIC_GUARD'))throw new HTTPException(409,{message:'Article or authority changed'})
+  throw error
+ }
+ if(!result[before.length].meta.changes)throw new HTTPException(409,{message:'Article or authority changed'})
  return {id:articleId}
 }

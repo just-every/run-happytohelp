@@ -45,8 +45,8 @@ export async function todayRequest(env:Env,options:AgentDoorOptions,approvalId:s
  return found&&{tool:BUSINESS_REQUEST_TOOL,arguments:found}
 }
 const tellOwner=(url:string,today:boolean)=>today
- ?`The owner does not know yet that this waits. Put it on his Today, once: pass the arguments of business_request in this answer, unchanged, to ${BUSINESS_REQUEST_TOOL} at the Business, then the need it returns to session.report. If you have already done that for this request, do not do it again. If the Business refuses them, give him the approval link instead: ${url} . The request waits there either way.`
- :`Give the owner the approval link, because nobody else tells him that it waits: ${url} .`
+ ?`The owner does not know yet that this waits. Put it on his Today, once: pass the arguments of business_request in this answer, unchanged, to ${BUSINESS_REQUEST_TOOL} at the Business, then the need it returns to session.report. If you have already done that for this request, do not do it again. If the Business refuses, read why: an approval that is over needs nothing more, and for anything else follow what the refusal says and pass the same arguments again. Never make this call again only to deliver the request, and send no link to it outside Today. It waits at ${url} .`
+ :`Nobody else tells the people who can answer that this waits. It waits at ${url} . If the owner has to answer, ask through the Business with a need of kind company_review: its page is the address of this HappyToHelp, its rule says why this was held, and its because says that it waits under Agents.`
 
 /** Plain words for one held call, from the approval that was really opened. `today`: the answer carries a business_request. */
 export async function heldWords(env:Env,origin:string,approvalId:string,today=false){

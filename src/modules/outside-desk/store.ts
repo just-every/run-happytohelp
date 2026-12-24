@@ -45,12 +45,13 @@ export async function sealedGrant(env:Env,projectId:string,grant:TokenGrant,now:
 const early=12*3600000
 /** Zendesk's key lives two days and each renewal ends the one before it. One caller renews, early; the others go on with the key
  * that still works. A renewal the desk refuses asks the owner to connect again. Until the old key ends by the clock it is tried once
- * more, because it may still work; `lease` then names this caller's own renewal, so that a refusal of that key counts at once. */
+ * more, because it may still work; `lease` then names this caller's own renewal, so that a refusal of that key counts at once.
+ * A caller changes only the row that still holds the key it read. `generation` starts at 1 again with every desk, so it cannot tell. */
 async function renewed(env:Env,row:DeskRow):Promise<DeskRow&{lease?:number}>{
  const now=Date.now(),valid=row.access_expires_at===null||row.access_expires_at>now+60000
  if(row.access_expires_at===null||row.access_expires_at>now+early)return row
  if(!row.refresh_ciphertext||(row.refresh_expires_at??0)<=now){if(valid)return row;return keyRefused(env,row)}
- const lease=await env.DB.prepare('UPDATE outside_desks SET refreshing_until=? WHERE project_id=? AND generation=? AND coalesce(refreshing_until,0)<?').bind(now+60000,row.project_id,row.generation,now).run()
+ const lease=await env.DB.prepare('UPDATE outside_desks SET refreshing_until=? WHERE project_id=? AND access_ciphertext=? AND coalesce(refreshing_until,0)<?').bind(now+60000,row.project_id,row.access_ciphertext,now).run()
  if(!lease.meta.changes){if(valid)return row;throw new DeskError('desk_busy',undefined,60)}
  let grant:TokenGrant
  try{grant=await renewZendesk(row.account,row.client_id!,await decryptToken(env,row.project_id,row.refresh_ciphertext))}
@@ -62,13 +63,13 @@ async function renewed(env:Env,row:DeskRow):Promise<DeskRow&{lease?:number}>{
  }
  const sealed=await sealedGrant(env,row.project_id,grant,now)
  return (await env.DB.prepare(`UPDATE outside_desks SET access_ciphertext=?,refresh_ciphertext=coalesce(?,refresh_ciphertext),access_expires_at=?,refresh_expires_at=coalesce(?,refresh_expires_at),
-  state='connected',generation=generation+1,refreshing_until=NULL,updated_at=? WHERE project_id=? AND generation=? RETURNING *`)
-  .bind(sealed.access,sealed.refresh,sealed.accessUntil,sealed.refreshUntil,now,row.project_id,row.generation).first<DeskRow>())??(()=>{throw new DeskError('desk_reconnect')})()
+  state='connected',generation=generation+1,refreshing_until=NULL,updated_at=? WHERE project_id=? AND access_ciphertext=? RETURNING *`)
+  .bind(sealed.access,sealed.refresh,sealed.accessUntil,sealed.refreshUntil,now,row.project_id,row.access_ciphertext).first<DeskRow>())??(()=>{throw new DeskError('desk_reconnect')})()
 }
 /** The desk no longer takes the key. Nothing is looked at or sent until the owner connects again. While somebody else renews the key
  * the old one is refused as well, and a moment later there is a new one. `lease`: this caller's own renewal. */
 async function keyRefused(env:Env,row:DeskRow,lease=0):Promise<never>{
- const {meta}=await env.DB.prepare("UPDATE outside_desks SET state='reconnect',updated_at=?1 WHERE project_id=?2 AND generation=?3 AND (coalesce(refreshing_until,0)<=?1 OR refreshing_until=?4)").bind(Date.now(),row.project_id,row.generation,lease).run()
+ const {meta}=await env.DB.prepare("UPDATE outside_desks SET state='reconnect',updated_at=?1 WHERE project_id=?2 AND access_ciphertext=?3 AND (coalesce(refreshing_until,0)<=?1 OR refreshing_until=?4)").bind(Date.now(),row.project_id,row.access_ciphertext,lease).run()
  throw meta.changes?new DeskError('desk_reconnect'):new DeskError('desk_busy',undefined,60)
 }
 

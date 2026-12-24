@@ -45,7 +45,7 @@ export async function lookAtDesk(env:Env,projectId:string){
  // A message that announced itself during this look, also on a ticket named before, is asked for at the next tick.
  await env.DB.prepare(`UPDATE outside_desks SET next_look_at=CASE WHEN hook_seen_at IS ?1 THEN ?2 ELSE ?3 END,
   named_json=CASE WHEN hook_seen_at IS ?1 THEN (SELECT json_group_array(value) FROM json_each(named_json) WHERE value NOT IN (SELECT value FROM json_each(?4))) ELSE named_json END,
-  looked_at=CASE WHEN ?5 IS NULL THEN ?3 ELSE looked_at END,look_error=?5 WHERE project_id=?6`).bind(row.hook_seen_at,now+next,now,JSON.stringify(done),error,projectId).run()
+  looked_at=CASE WHEN ?5 IS NULL THEN ?3 ELSE looked_at END,look_error=?5 WHERE project_id=?6 AND connected_at=?7`).bind(row.hook_seen_at,now+next,now,JSON.stringify(done),error,projectId,row.connected_at).run()
 }
 
 /** Returns the named tickets that were dealt with, and whether something is left for the next minute. */

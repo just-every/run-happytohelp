@@ -27,8 +27,8 @@ outsideDeskRoutes.onError(error=>{
 })
 const text=(value:unknown)=>typeof value==='string'?value.trim():''
 const body=async(c:Context<AppEnv>)=>await c.req.json().catch(()=>({})) as Record<string,unknown>
-const recorded=(c:Context<AppEnv>,projectId:string,actorId:string,action:string,detail:Record<string,unknown>={},outcome?:'failed'|'refused')=>
- auditStatement(c.env.DB,{projectId,category:'integration',action:'outside_desk.'+action,...(outcome?{outcome}:{}),actor:{type:'user',id:actorId},source:requestSource(c),detail})
+const recorded=(c:Context<AppEnv>,projectId:string,actorId:string,action:string,detail:Record<string,unknown>={},outcome?:'failed'|'refused',guard?:{sql:string;params:unknown[]})=>
+ auditStatement(c.env.DB,{projectId,category:'integration',action:'outside_desk.'+action,...(outcome?{outcome}:{}),actor:{type:'user',id:actorId},source:requestSource(c),detail},Date.now(),guard)
 async function connected(c:Context<AppEnv>){
  const actor=await importActor(c),row=await deskRow(c.env,actor.project_id)
  if(!row)throw new HTTPException(404,{message:'No desk is connected.'})
@@ -43,15 +43,16 @@ async function requireSame(env:Env,projectId:string,vendor:Vendor,account:string
 async function keepDesk(c:Context<AppEnv>,actor:{projectId:string;actorId:string},vendor:Vendor,account:string,clientId:string|null,grant:TokenGrant,lasting:boolean){
  // The first of these people is the one who connected. The owner can choose another name afterwards.
  const [own]=await vendorDesk(vendor,account,grant.access_token).people(),now=Date.now(),sealed=await sealedGrant(c.env,actor.projectId,grant,now)
- const kept=await c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at,untold_generation)
+ // Its entry in the history is written with it, and only where the desk now holds this very key.
+ const [kept]=await c.env.DB.batch([c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at,untold_generation)
    VALUES(?,?,?,?,?,'connected',?,?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(project_id) DO UPDATE SET client_id=excluded.client_id,scopes=excluded.scopes,state='connected',access_ciphertext=excluded.access_ciphertext,
    refresh_ciphertext=excluded.refresh_ciphertext,access_expires_at=excluded.access_expires_at,refresh_expires_at=excluded.refresh_expires_at,generation=outside_desks.generation+1,refreshing_until=NULL,
    next_look_at=excluded.next_look_at,look_error=NULL,connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1
    WHERE outside_desks.vendor=excluded.vendor AND outside_desks.account=excluded.account`)
-   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own!.id,own!.name,await hashToken(randomToken()),now,actor.actorId,now,now).run()
+   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own!.id,own!.name,await hashToken(randomToken()),now,actor.actorId,now,now),
+  recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account},undefined,{sql:'EXISTS(SELECT 1 FROM outside_desks WHERE project_id=? AND access_ciphertext=?)',params:[actor.projectId,sealed.access]})])
  // Somebody connected another account in the meantime. Its row never takes this one's key.
- if(!kept.meta.changes)throw alreadyConnected(await deskRow(c.env,actor.projectId))
- await recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account}).run()
+ if(!kept!.meta.changes)throw alreadyConnected(await deskRow(c.env,actor.projectId))
  // The Business hears of it from the look, so neither its answer nor its silence holds up whoever connects.
  await c.env.JOBS.send({type:DESK_JOB,id:actor.projectId,projectId:actor.projectId})
 }
@@ -150,7 +151,10 @@ outsideDeskRoutes.delete(`${project}/rules/:id`,async c=>{
  return c.json({removed:true})
 })
 outsideDeskRoutes.delete(project,async c=>{
- const {actor,row}=await connected(c) as {actor:Awaited<ReturnType<typeof importActor>>;row:DeskRow},key=await disconnect(c.env,row)
- await recorded(c,actor.project_id,actor.actor_id,'disconnected',{vendor:row.vendor,account:row.account,key}).run()
+ const {actor,row}=await connected(c) as {actor:Awaited<ReturnType<typeof importActor>>;row:DeskRow},desk={vendor:row.vendor,account:row.account}
+ const key=await disconnect(c.env,row,guard=>recorded(c,actor.project_id,actor.actor_id,'disconnected',desk,undefined,guard))
+ if(!key)throw alreadyConnected(null)
+ // What became of the key is known only after the desk is gone, so it is an entry of its own.
+ if(key!=='by_hand')await recorded(c,actor.project_id,actor.actor_id,'key_taken_back',{...desk,key},key==='revoked'?undefined:'failed').run()
  return c.json({connected:false,key})
 })

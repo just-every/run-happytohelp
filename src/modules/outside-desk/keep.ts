@@ -37,13 +37,18 @@ export async function forgetPerson(env:Env,projectId:string,emails:readonly stri
 export const FORGET_JOB='outside-desk-forget'
 /** Deletes the key and everything kept of that desk at once, then takes the key back in the desk where it can be. The owner's yes to
  * answers there and the requests that wait for one end in the same statement, by a trigger (migration 384). The agent door's
- * copies are found by the tickets' ids and go in jobs of their own, queued first, so that no number of tickets leaves some behind. */
-export async function disconnect(env:Env,row:DeskRow):Promise<'revoked'|'refused'|'unreachable'|'by_hand'>{
- const key=row.vendor==='zendesk'?await decryptToken(env,row.project_id,row.access_ciphertext):null
+ * copies are found by the tickets' ids and go in jobs of their own, queued first, so that no number of tickets leaves some behind.
+ * `recorded` is the entry in the history, written with it. Returns null, and does and records nothing, where that connection is gone already. */
+export async function disconnect(env:Env,row:DeskRow,recorded:(guard:{sql:string;params:unknown[]})=>D1PreparedStatement):Promise<'revoked'|'refused'|'unreachable'|'by_hand'|null>{
  const {results}=await env.DB.prepare('SELECT ticket_id id FROM outside_writes WHERE project_id=?1 UNION SELECT id FROM outside_tickets WHERE project_id=?1').bind(row.project_id).all<{id:string}>()
  for(let from=0;from<results.length;from+=100)await env.JOBS.send({type:FORGET_JOB,id:row.project_id,projectId:row.project_id,tickets:results.slice(from,from+100).map(({id})=>id)})
- await env.DB.prepare('DELETE FROM outside_desks WHERE project_id=?').bind(row.project_id).run()
- return key===null?'by_hand':revokeZendesk(row.account,key)
+ const connection='project_id=? AND vendor=? AND account=? AND connected_at=?',params=[row.project_id,row.vendor,row.account,row.connected_at]
+ const [,gone]=await env.DB.batch<{access_ciphertext:string}>([recorded({sql:`EXISTS(SELECT 1 FROM outside_desks WHERE ${connection})`,params}),
+  env.DB.prepare(`DELETE FROM outside_desks WHERE ${connection} RETURNING access_ciphertext`).bind(...params)])
+ // The key it held at the end. A look may have renewed the one in `row`.
+ const sealed=gone!.results[0]?.access_ciphertext
+ if(!sealed)return null
+ return row.vendor==='zendesk'?revokeZendesk(row.account,await decryptToken(env,row.project_id,sealed)):'by_hand'
 }
 export async function forgetDoorCopies(env:Env,projectId:string,tickets:readonly string[]){
  const statements=await outsideDoorErasure(env,projectId,tickets)

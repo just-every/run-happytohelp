@@ -783,7 +783,7 @@ answer, refuses or asks to wait, they answer 503, and 409 when it does not accep
 | `POST /api/outside-desk/projects/PROJECT_ID/look` | Looks for open tickets now, in the background: 202 `{"looking":true}`. While agents are paused nothing is looked at. |
 | `POST /api/outside-desk/projects/PROJECT_ID/rules` | Body `{"content":"…"}`, at most 500 characters. Adds one of the owner's rules (201). 409 when there are 100. |
 | `DELETE /api/outside-desk/projects/PROJECT_ID/rules/RULE_ID` | Removes a rule, also one the agent kept: `{"removed":true}`. |
-| `DELETE /api/outside-desk/projects/PROJECT_ID` | Disconnects and deletes everything kept of the desk. The owner’s yes to answers there ends with it, and requests that wait for one are closed. Returns `{"connected":false,"key":"…"}`, where `key` says what became of the key there: `revoked`, `refused`, `unreachable`, or `by_hand` for Freshdesk, where only a person can end it. |
+| `DELETE /api/outside-desk/projects/PROJECT_ID` | Disconnects and deletes everything kept of the desk. The owner’s yes to answers there ends with it, and requests that wait for one are closed. Returns `{"connected":false,"key":"…"}`, where `key` says what became of the key there: `revoked`, `refused`, `unreachable`, or `by_hand` for Freshdesk, where only a person can end it. Answers `409`, and changes nothing, when somebody else disconnected that desk in the meantime. |
 
 ## Move in: Zendesk connection and pull
 

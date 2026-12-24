@@ -80,7 +80,7 @@ export async function scheduleReply(env:Env,actor:Actor,authority:NativeAgentAut
    AND ${audience.sql} AND NOT EXISTS(SELECT 1 FROM workflow_schedules other WHERE other.conversation_id=? AND other.kind='reply' AND other.state IN ('pending','sending'))`,
    params:[...params,conversation.id,conversation.contact_id,conversation.mailbox_id,conversation.channel,conversation.subject,...replyReadersParams(conversation.id,actor.projectId),audience.value,conversation.id]},
   receipt:[agentOperation(env,authority,SCHEDULED_REPLY,conversation.id,scheduled,
-   {notification_recipient_digest:plan.recipientDigest,notification_recipient_ids:plan.recipientIds,notification_subject_digest:plan.subjectDigest,
+   {decision_id:ctx.operationId,notification_recipient_digest:plan.recipientDigest,notification_recipient_ids:plan.recipientIds,notification_subject_digest:plan.subjectDigest,
     readers:audience.value,mailbox_id:conversation.mailbox_id??'',tells:plan.tells,access:JSON.stringify(access)}),...plan.money(scheduled)]})
  const assertions=authorityAssertions(env,authority),results=await env.DB.batch(assertions.concat(statements))
  if(!results[assertions.length].meta.changes)throw new ToolRefusal('revision_conflict')

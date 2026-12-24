@@ -9,6 +9,7 @@ import {startAction} from './start'
 import {publicationAction} from './publication'
 import type {Permission} from '../../modules/access/catalogue'
 import {targetId} from './input'
+import type {RunRecord} from './run-record'
 import {customerEffects,type CustomerDelivery} from './external-effects'
 import {customerSurface} from './effect-authority'
 import {answerKind,externalKind} from './customer-kinds'
@@ -51,6 +52,8 @@ export interface ExternalAction<State> {
  /** The /2 plan evidence of who receives what, from the same prepared snapshot the owner reviews. */
  delivery(actor:Actor,state:State):CustomerDelivery
  execute(actor:Actor,args:Record<string,unknown>,authority:NativeAgentAuthority,state:State):Promise<Record<string,unknown>>
+ /** What the native records say of a run that never reported back. */
+ recorded:RunRecord
 }
 
 /** What an agent does with a call that waits for the owner, also once he allows the kind. */
@@ -97,6 +100,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    return snapshot.summary
   },
   run:(args,ctx)=>run(args,ctx),
+  async reconcile(args,ctx,since){
+   const project=await env.DB.prepare('SELECT project_id FROM h2h_business_project WHERE singleton=1').first<string>('project_id')
+   const found=project?await action.recorded(env,project,ctx.operationId,args,since):null
+   return found&&found!=='nothing'?done(args,ctx,project!,found.result,found.operation):found
+  },
   // The first reply or article waits for the owner's yes even where his policy lets it run; his yes stands for the kind.
   standing:name===REPLY_TOOL?answerKind(name,customerSurface(name)!):externalKind(action.once??customerSurface(name)!),
   effectPolicy:customerEffects(env,name,name,access,(actor,args)=>{
@@ -105,6 +113,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   },run,subject),
  }
  return definition
+ function done(args:Record<string,unknown>,ctx:ToolContext,projectId:string,result:Record<string,unknown>,operation:string){
+  const resources=(action.changed?.(result)??[subject(args)]).map(id=>({uri:`happytohelp://projects/${projectId}/${action.kind}s/${id}`,name:action.kind==='conversation'?'Support ticket':'Help article'}))
+  for(const {uri} of resources)ctx.emit(action.kind+'.changed',uri,{operation})
+  return {result:{...result,operation},resources:[...resources,{uri:`happytohelp://projects/${projectId}/operations/${operation}`,name:'Native operation'}]}
+ }
  async function run(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:NativeAgentAuthority)=>void){
   const actor=await access(ctx),snapshot=prepared.get(args)
   if(!snapshot)throw new ToolRefusal('native_evidence_changed')
@@ -118,11 +131,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    if(String(error).includes('IMPORT_ATOMIC_GUARD'))throw new ToolRefusal('effect_evidence_unavailable')
    throw error
   }
-  const operation=authority[nativeAgentAuthority].operationId
-  const resources=(action.changed?.(result)??[subject(args)]).map(id=>({uri:`happytohelp://projects/${actor.projectId}/${action.kind}s/${id}`,name:action.kind==='conversation'?'Support ticket':'Help article'}))
-  for(const {uri} of resources)ctx.emit(action.kind+'.changed',uri,{operation})
-  return {result:{...result,operation},resources:[...resources,
-   {uri:`happytohelp://projects/${actor.projectId}/operations/${operation}`,name:'Native operation'}]}
+  return done(args,ctx,actor.projectId,result,authority[nativeAgentAuthority].operationId)
  }
 }
 

@@ -68,6 +68,19 @@ export function answerTool(env:Env):ToolDefinition{
   },
   run:(args,ctx)=>run(args,ctx),
   committedResult:(args,ctx)=>recovered(env,args,ctx,ANSWER_TOOL,'answer'),
+  async reconcile(args,ctx,since){
+   const {row,ticket}=await openTicket(env,ctx,args.id)
+   try{
+    const found=await recovered(env,args,ctx,ANSWER_TOOL,'answer')
+    // Without an answer of the desk nobody knows yet. HappyToHelp asks it within minutes, and the next look here reads that.
+    if(found)return (found.answer as {state:string}).state==='written'?{result:found}:null
+   }catch(cause){
+    if(cause instanceof ToolRefusal)return {refusal:cause}
+    throw cause
+   }
+   // The words are stored before the desk is asked, and those of a desk that was disconnected are deleted.
+   return row.connected_at<since&&ticket.state!=='erased'?'nothing':null
+  },
   standing:answerKind(ANSWER_TOOL,OUTSIDE_ANSWER),
   effectPolicy:customerEffects(env,ANSWER_TOOL,ANSWER_TOOL,ctx=>deskActor(env,ctx),(actor,args)=>{
    const {row,ticket,thread}=snapshot(args)

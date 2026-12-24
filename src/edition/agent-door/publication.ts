@@ -10,6 +10,7 @@ import {askOwnerItems,requireOwnerYes} from './ask-owner'
 import {moneySaid,twiceItems,type MoneyPlace} from './money-look'
 import {decideArticleMoney} from './article-hold'
 import {targetId} from './input'
+import {publicationRecord} from './run-record'
 import {hashToken} from '../../platform/auth'
 import {canonical} from '../../vendor/agent-base/modules/agent-door/policy/document'
 import {readableText,writtenAsHtml} from '../../modules/knowledge/plain-text'
@@ -54,6 +55,7 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
   kind:'article',permission:'knowledge.publish',clauses:['KNOWLEDGE-001','SURFACE-001','SURFACE-002'],
   input:{id:targetId,source_revision:{type:'integer',minimum:1},money:{type:'string',enum:['none','decides'],description:'What this article does about money. Your answer decides whether the owner is asked. decides: it states or changes a price, a refund, a credit or a promise about a payment between the company and its readers. none: it does none of that, also when it explains what the product does with invoices, payments or discounts. When HappyToHelp doubts it, it publishes nothing and quotes the sentence, once: look again and repeat the call with your answer.'}},required:['id','source_revision'],
   output:{article:{type:'object',properties:{id:targetId,status:{const:'published'}},required:['id','status'],additionalProperties:false}},
+  recorded:publicationRecord,
   target,
   async amend(actor,args,ctx){
    const article=await target(actor,String(args.id))

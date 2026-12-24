@@ -32,6 +32,7 @@ import {channelRefusal,requireAsked,requireMailedRequester} from './reply-refusa
 import {replyReadersGuard,replyReadersParams,replyReadersSql,type ReplyReader} from './reply-audience'
 import {requireNoneWaiting,scheduledOutput,scheduleReply,sendAtInput,sendTime,sendTimeItems} from './scheduled-reply'
 import {followUpAdmission,followUpInput,opensFollowUp} from './follow-up'
+import {replyRecord} from './run-record'
 
 interface Conversation {
  id:string
@@ -86,6 +87,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    required:['state','updatedAt','delivered','bounced','unconfirmed'],additionalProperties:false,
   },requester_copy:requesterCopySchema},required:['state'],additionalProperties:false}},required:['id','revision','effects'],additionalProperties:false}},
   oneOf:['scheduled','message'],
+  recorded:replyRecord,
   target,
   words:async(_actor,args)=>String(args.content),
   async prepare(actor,args,ctx,waits=false){

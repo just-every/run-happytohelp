@@ -22,6 +22,7 @@ import {tellsInput} from './facts-shape'
 import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
+import {startRecord} from './run-record'
 import {audienceOf,newPersonAdmission,skip,skippedSchema,type NewPerson,type Recipient,type Skipped} from './start-people'
 
 /** One approved call fits one Worker request, with room to spare (docs/AGENT-DOOR.md). */
@@ -60,6 +61,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    skipped:skippedSchema,delivery:{type:'string'}},
   // Every call opens new conversations, so it names no existing record.
   subject:()=>null,
+  recorded:startRecord,
   changed:result=>(result.started as Started[]).map(person=>person.conversation_id),
   target:async()=>null,
   words:async(_actor,args)=>`${args.subject}\n${args.content}`,

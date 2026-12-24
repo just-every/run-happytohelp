@@ -53,12 +53,16 @@ async function answering<T>(run:()=>T|Promise<T>):Promise<T>{
  }
 }
 export function toolWithTimes(tool:ToolDefinition):ToolDefinition{
- const {effectPolicy,committedResult}=tool
+ const {effectPolicy,committedResult,reconcile}=tool
  const timed=async(run:()=>ReturnType<ToolDefinition['run']>)=>{const value=await answering(run);return {...value,result:withTimes(value.result)}}
  return {...tool,outputSchema:timesSchema(tool.outputSchema),
   classify:(args,ctx,completed)=>answering(()=>tool.classify(args,ctx,completed)),
   run:(args,ctx)=>timed(()=>tool.run(args,ctx)),
   ...(committedResult?{committedResult:async(args,ctx)=>withTimes(await committedResult.call(tool,args,ctx))}:{}),
+  ...(reconcile?{reconcile:async(args,ctx,since)=>{
+   const found=await reconcile.call(tool,args,ctx,since)
+   return found&&found!=='nothing'&&'result' in found?{...found,result:withTimes(found.result)}:found
+  }}:{}),
   ...(effectPolicy?{effectPolicy:{...effectPolicy,execute:(args,ctx,fence)=>timed(()=>effectPolicy.execute(args,ctx,fence))}}:{}),
  }
 }

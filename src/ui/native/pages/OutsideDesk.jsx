@@ -5,7 +5,7 @@ import {Feedback,Section} from './forms';
 import {useConfirmation} from './ConfirmDialog';
 import OutsideDeskConnect from './OutsideDeskConnect';
 import OutsideDeskStatus from './OutsideDeskStatus';
-import OutsideDeskReport from './OutsideDeskReport';
+import OutsideDeskReport,{WaitingNow} from './OutsideDeskReport';
 import OutsideDeskRules from './OutsideDeskRules';
 import './move-in.css';
 import '../setup-help/setup-help.css';
@@ -66,6 +66,7 @@ function OutsideDeskWorkspace({projectId}){
   <p>Keep Zendesk or Freshdesk. Your agent answers the open tickets there through HappyToHelp.</p>
   {news}
   {!desk.connected?<>{connect}<p className="settings-note">Do you want to leave your old help desk? <Link to={`/projects/${encodeURIComponent(projectId)}/move-in`}>Move in</Link> brings your history here.</p></>:<>
+   <WaitingNow desk={desk}/>
    {works?<OutsideDeskStatus desk={desk} busy={busy} looking={looking} act={act} onLook={look} onChanged={load}/>:connect}
    <OutsideDeskReport desk={desk}/>
    <OutsideDeskRules rules={desk.rules} busy={busy} act={act} ask={ask} base={base} onChanged={load}/>

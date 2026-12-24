@@ -2,6 +2,7 @@ import type {Actor,Env} from '../../platform/env'
 import type {MemberAccess} from '../../modules/access/gate'
 import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-desk/contract'
 import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketRow,type WriteRow} from '../../modules/outside-desk/store'
+import {evidence,sameRules,type Evidence} from '../../modules/outside-desk/revision'
 import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {targetId} from './input'
@@ -14,10 +15,11 @@ export const clauses=['CONVERSATION-001','ACCESS-001']
 export const object=(properties:Record<string,JsonSchema>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there.`}
 export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. If anybody wrote in public since, nothing is written.`}
+export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again.`}
 export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
 export const restsOnInput={type:'object',description:'Only what you really used for these words: without it they would say something else. The owner sees it, the customer never does. Leave both lists empty when you used nothing: that is said too.',
  properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket. Not one that you read and did not use.`},
-  rules:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of rules from ${LIST} that decide something in these words. Leave out a rule about another matter, although you follow it.`}},required:['answers','rules'],additionalProperties:false}
+  rules:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of rules from ${READ} that decide something in these words. Leave out a rule about another matter, although you follow it.`}},required:['answers','rules'],additionalProperties:false}
 
 const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
  desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
@@ -57,21 +59,37 @@ export const openTicket=oncePerStage<Opened>(async(env,ctx,id)=>{
  if(!ticket)throw new ToolRefusal('not_found',undefined,{reason:`id: no ticket of the other desk is kept under this id. Take it from ${LIST}. A ticket nobody waits on is forgotten after a week`})
  return {actor,row,ticket,rules}
 })
-/** The ticket as it stands in the desk now, or a refusal when it is gone or somebody wrote since `base`. */
-export async function threadNow(desk:OutsideDesk,ticket:TicketRow,base:string):Promise<DeskThread>{
+/** The ticket and the rules as they stand now, which is what a write rests on. */
+export interface Current extends Evidence {thread:DeskThread}
+export async function threadThere(env:Env,desk:OutsideDesk,ticket:TicketRow):Promise<Current>{
  const thread=await desk.read(ticket.number)
  if(!thread)throw new ToolRefusal('not_found',undefined,{reason:`Ticket #${ticket.number} is no longer in the other desk.`})
- if(!stillFits(thread,base))throw moved(thread.ticket.status==='finished')
- return thread
+ return {thread,...await evidence(env,ticket,thread,!desk.conditional)}
 }
-export const moved=(finished=false)=>new ToolRefusal('revision_conflict',undefined,{reason:finished?'The ticket was finished in the other desk in the meantime. Nothing was written.':'Somebody wrote on this ticket in the other desk since you read it: the customer, or a teammate who answered. Nothing was written.',
- next:`Read the ticket as it is now with ${READ}. If the customer still waits, write to what they said last, with a new idempotency_key.`})
+/** The same, or a refusal when anything the agent read before it wrote these words is no longer so. */
+export async function threadNow(env:Env,desk:OutsideDesk,ticket:TicketRow,{last_message_id:base,revision}:Record<string,unknown>):Promise<Current>{
+ const now=await threadThere(env,desk,ticket)
+ if(!stillFits(now.thread,String(base)))throw moved(now.thread.ticket.status==='finished'?'finished':'public')
+ requireRules(now.rules,revision)
+ if(now.revision!==revision)throw moved('private')
+ return now
+}
+const changes={finished:'The ticket was finished in the other desk in the meantime.',public:'Somebody wrote on this ticket in the other desk since you read it: the customer, or a teammate who answered.',
+ private:'A private note on this ticket is new or was changed since you read it.',rules:'The owner’s rules changed since you read the ticket.',unread:'These words came without the revision of the ticket, so nobody can tell whether a private note or a rule changed since.',
+ any:'Somebody wrote on this ticket in the other desk since you read it, in public or in a private note, or the owner’s rules changed.'}
+export const moved=(what:keyof typeof changes)=>new ToolRefusal('revision_conflict',undefined,{reason:changes[what]+' Nothing was written.',
+ next:`Read the ticket as it is now with ${READ}, with its private notes and the rules. If the customer still waits, decide afresh and write to what they said last, with a new idempotency_key.`})
+/** Asked without the desk, so before anybody is asked for a yes. A request from before there was a revision has none. */
+export function requireRules(rules:readonly RuleRow[],revision:unknown){
+ if(revision===undefined)throw moved('unread')
+ if(!sameRules(revision,rules))throw moved('rules')
+}
 export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
 export function written(row:Pick<WriteRow,'id'|'state'|'kind'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
  const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
- if(row.state==='changed')throw moved()
+ if(row.state==='changed')throw moved('any')
  if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused})
  if(row.state==='failed')throw new ToolRefusal('desk_unreachable',undefined,{reason:`${desk} did not take it, and it is not on the ticket. Send it again with a new idempotency_key.`})
  const done=row.state==='done'
@@ -88,7 +106,7 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  const {answers,rules}=given as RestsOn,shown=JSON.parse(ticket.earlier_json) as string[],named=answers.map(number=>number.replace(/^#/,''))
  if(named.some(number=>!shown.includes(number)))throw invalidArgument('rests_on.answers',`numbers of earlier answers that ${EARLIER} gave for this ticket. Ask it first, or leave the list empty`,[])
  const found=kept.filter(rule=>rules.includes(rule.id)).map(({id,content})=>({id,content}))
- if(found.length!==rules.length)throw invalidArgument('rests_on.rules',`ids of rules as ${LIST} gives them now, or an empty list`,[])
+ if(found.length!==rules.length)throw invalidArgument('rests_on.rules',`ids of rules as ${READ} gives them now, or an empty list`,[])
  return {answers:named,rules:found}
 }
 /** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and his rules: a

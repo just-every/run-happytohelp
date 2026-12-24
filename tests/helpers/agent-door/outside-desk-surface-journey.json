@@ -14,6 +14,13 @@
       "expect": [{"class": "standard", "facts": {"measure": 1}}, {"class": "sensitive", "facts": {"measure": 1, "kind": "protected-content"}}]
     },
     {
+      "id": "desk-learn",
+      "tool": "happytohelp.outside_desk.learn",
+      "args": {"id": {"$fixture": "outside", "pointer": "/corrected/id"}, "rule": "Offer an exchange before a refund."},
+      "expect": [{"class": "standard", "facts": {"measure": 1}}],
+      "target": {"kind": "outside_ticket", "id": {"$fixture": "outside", "pointer": "/corrected/id"}}
+    },
+    {
       "id": "desk-read",
       "tool": "happytohelp.outside_desk.read",
       "args": {"id": {"$from": "desk-wake", "pointer": "/events/0/open/args/id"}},
@@ -26,18 +33,12 @@
       "expect": [{"class": "standard", "facts": {"measure": 1}}, {"class": "sensitive", "facts": {"measure": 1, "kind": "protected-content"}}]
     },
     {
-      "id": "desk-learn",
-      "tool": "happytohelp.outside_desk.learn",
-      "args": {"id": {"$fixture": "outside", "pointer": "/corrected/id"}, "rule": "Offer an exchange before a refund."},
-      "expect": [{"class": "standard", "facts": {"measure": 1}}],
-      "target": {"kind": "outside_ticket", "id": {"$fixture": "outside", "pointer": "/corrected/id"}}
-    },
-    {
       "id": "desk-draft",
       "tool": "happytohelp.outside_desk.draft",
       "args": {
         "id": {"$fixture": "outside", "pointer": "/answer/id"},
         "last_message_id": {"$from": "desk-read", "pointer": "/ticket/last_message_id"},
+        "revision": {"$from": "desk-read", "pointer": "/ticket/revision"},
         "content": "Your synthetic order ships within two business days.",
         "rests_on": {
           "answers": [{"$from": "desk-earlier", "pointer": "/answers/0/number"}],
@@ -53,6 +54,7 @@
       "args": {
         "id": {"$fixture": "outside", "pointer": "/answer/id"},
         "last_message_id": {"$from": "desk-read", "pointer": "/ticket/last_message_id"},
+        "revision": {"$from": "desk-read", "pointer": "/ticket/revision"},
         "content": "Your synthetic order 321-54-6789 ships within two business days.",
         "rests_on": {"answers": [], "rules": []},
         "money": "none"

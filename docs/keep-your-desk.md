@@ -164,7 +164,7 @@ It has eight tools:
 | Tool | What it does |
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
-| `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment |
+| `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules |
 | `happytohelp.outside_desk.earlier` | Finds up to three finished tickets with the same words, and every answer your team gave the customer on each |
 | `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
@@ -228,7 +228,7 @@ never written twice. When your agent has something better, it adds a new note, a
 stays on the ticket.
 
 Under **Rules for the answers** you write your own rules, such as “Never promise a refund date.”
-Your agent gets them with every list. The rules it kept from corrections stand there too, and you
+Your agent gets them with every list and with every ticket it reads. The rules it kept from corrections stand there too, and you
 can remove any of them. There is room for 100.
 
 ## Say yes to an answer
@@ -278,9 +278,17 @@ HappyToHelp reads the ticket in your desk again before it writes, also after you
 - **The customer wrote again:** nothing is written. Your agent reads what is new and starts over.
 - **A teammate answered first:** nothing is written, so the customer does not hear twice.
 - **The ticket was solved or closed:** nothing is written.
+- **A teammate left or changed a private note:** nothing is written. Your agent reads the note and
+  decides afresh. So you can stop an answer with a note such as “wait, I call them”.
+- **You added or removed a rule:** nothing is written on any ticket until your agent has read it again
+  with the new rules. The same goes for a rule it keeps from a correction.
 
 An answer that waits for you is then useless. Your agent sees that in its list and can take it
-back. A private note by a teammate does not stop an answer.
+back. It sees a new private note there only after your yes, or when it reads the ticket again.
+
+HappyToHelp compares what was there to read. It does not judge whether an answer follows your rules.
+In Freshdesk, something written in the very moment before an answer goes out can be missed. Zendesk
+refuses the answer then, unless both happen within the same second.
 
 **A lost connection.** If your desk's reply to a note or answer is lost, HappyToHelp asks the desk
 whether the words are there before anything else is written to that ticket. In Zendesk it can send

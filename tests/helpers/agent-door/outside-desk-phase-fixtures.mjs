@@ -39,7 +39,8 @@ export async function outsideDeskFixture({request,origin,cookie,database,fixture
  return {answer,held,corrected}
 }
 async function waitingAnswer(tool,{id,last_message_id}){
- const answer=await tool('happytohelp.outside_desk.answer',{id,last_message_id,content:'Synthetic answer that waits.',rests_on:{answers:[],rules:[]},money:'none',ask_owner:'Synthetic reason.',idempotency_key:randomUUID()})
+ const read=await tool('happytohelp.outside_desk.read',{id}),{revision}=read.result.structuredContent.ticket
+ const answer=await tool('happytohelp.outside_desk.answer',{id,last_message_id,revision,content:'Synthetic answer that waits.',rests_on:{answers:[],rules:[]},money:'none',ask_owner:'Synthetic reason.',idempotency_key:randomUUID()})
  const waiting=answer.result?._meta?.['com.runeditrun/approval']?.id
  if(!waiting)throw new Error('The synthetic answer did not wait for the owner')
  return waiting

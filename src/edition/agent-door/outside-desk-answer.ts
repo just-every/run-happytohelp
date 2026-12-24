@@ -1,7 +1,7 @@
 import type {Env} from '../../platform/env'
 import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {spokenOnTicket} from '../../modules/conversations/money/ticket'
-import type {DeskThread,OutsideDesk} from '../../modules/outside-desk/contract'
+import type {OutsideDesk} from '../../modules/outside-desk/contract'
 import {vendorName} from '../../modules/outside-desk/store'
 import {plainText} from '../../modules/outside-desk/words'
 import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
@@ -16,10 +16,10 @@ import {moneySaid,twiceItems} from './money-look'
 import {recovered} from './outside-desk-draft'
 import {writeOnce} from './outside-desk-write'
 import {ANSWER_TOOL,OUTSIDE_ANSWER,WITHDRAW} from './outside-desk-names'
-import {asking,baseInput,clauses,connectedDesk,deskActor,DRAFT,groundsLine,LIST,namedGrounds,object,openTicket,outsideId,restsOnInput,threadNow,wordsInput,written,writtenOutput,type Named,type Opened} from './outside-desk-shared'
+import {asking,baseInput,clauses,connectedDesk,deskActor,DRAFT,groundsLine,LIST,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,threadNow,wordsInput,written,writtenOutput,type Current,type Named,type Opened} from './outside-desk-shared'
 import {protectedText} from './read'
 
-interface Prepared extends Opened {desk:OutsideDesk;thread:DeskThread;grounds:Named;content:string}
+interface Prepared extends Opened,Current {desk:OutsideDesk;grounds:Named;content:string}
 /** The public answer in the other desk. The ticket is read there before the owner is asked and again after his yes, so words to
  * which something was added since are not sent. */
 export function answerTool(env:Env):ToolDefinition{
@@ -29,26 +29,27 @@ export function answerTool(env:Env):ToolDefinition{
  const stages=new WeakMap<ToolContext,Promise<Prepared>>()
  const load=(args:Record<string,unknown>,ctx:ToolContext)=>{if(!stages.has(ctx))stages.set(ctx,read(args,ctx));return stages.get(ctx)!}
  const read=(args:Record<string,unknown>,ctx:ToolContext)=>asking(async()=>{
-  const opened=await openTicket(env,ctx,args.id),grounds=namedGrounds(opened,args.rests_on),desk=await connectedDesk(env,opened.row)
-  return {...opened,desk,grounds,content:plainText(String(args.content)),thread:await threadNow(desk,opened.ticket,String(args.last_message_id))}
+  const opened=await openTicket(env,ctx,args.id);requireRules(opened.rules,args.revision)
+  const grounds=namedGrounds(opened,args.rests_on),desk=await connectedDesk(env,opened.row)
+  return {...opened,desk,grounds,content:plainText(String(args.content)),...await threadNow(env,desk,opened.ticket,args)}
  })
  const run=(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:NativeAgentAuthority)=>void)=>asking(async()=>{
   requireOwnerYes(ANSWER_TOOL,args,ctx)
   requireMoneySaid(args,ctx)
   // Who asked was looked up for the classes a moment ago. The commit itself asserts it once more.
-  const {actor,row,ticket,desk,thread,grounds,content}=snapshot(args),authority=await agentAuthority(env,actor,ctx,ANSWER_TOOL,'conversations.reply','signed-business')
+  const now=snapshot(args),{actor,row,ticket,desk,grounds,content}=now,authority=await agentAuthority(env,actor,ctx,ANSWER_TOOL,'conversations.reply','signed-business')
   // The admission's stable identity lets the door recover a lost response from the native receipt.
   authority[nativeAgentAuthority].operationId=ctx.operationId
   bind?.(authority)
-  const done=await writeOnce(env,ctx,authority,desk,thread,row.author_id,{ticket,kind:'answer',base:String(args.last_message_id),content,body:content,restsOn:JSON.stringify(grounds),known:[]},
+  const done=await writeOnce(env,ctx,authority,desk,now,row.author_id,{ticket,kind:'answer',base:String(args.last_message_id),content,body:content,restsOn:JSON.stringify(grounds),known:[]},
    [...moneySaid(env,ctx,args,{projectId:actor.projectId,tool:ANSWER_TOOL,target:{type:'outside_ticket',id:ticket.id}},{sql:'EXISTS(SELECT 1 FROM outside_writes WHERE id=?)',params:[ctx.operationId]}),...markKind(env,actor.projectId,args,ctx,{write:ctx.operationId})])
   const answer=written(done,ticket,row.vendor)
   return {result:{answer,operation:ctx.operationId},resources:[{uri:`happytohelp://projects/${actor.projectId}/operations/${ctx.operationId}`,name:'Native operation'}]}
  })
  return {name:ANSWER_TOOL,scope:ANSWER_TOOL,title:'Answer a customer in the other desk',
-  description:`Sends the public answer on the ticket in the company’s Zendesk or Freshdesk, in the name the owner chose. The first one waits for his yes, which can then stand for later answers there, or only for one kind of answer that you name with kind and ask_for_kind. ${markToAsk} Without a yes at hand, ${DRAFT} leaves the words as a private note instead. If the customer writes again or a teammate answers there first, a waiting answer is not sent: ${LIST} says so under owner_answers, and ${WITHDRAW} takes it back. The status of the ticket stays as that desk sets it.`,
+  description:`Sends the public answer on the ticket in the company’s Zendesk or Freshdesk, in the name the owner chose. The first one waits for his yes, which can then stand for later answers there, or only for one kind of answer that you name with kind and ask_for_kind. ${markToAsk} Without a yes at hand, ${DRAFT} leaves the words as a private note instead. If the customer writes again, a teammate answers there first or leaves a private note, or the owner’s rules change, a waiting answer is not sent: ${LIST} says so under owner_answers, and ${WITHDRAW} takes it back. The status of the ticket stays as that desk sets it.`,
   readOnly:false,classes:['external','sensitive'],clauses,
-  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','content','rests_on'],additionalProperties:false},
+  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,revision:revisionInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','revision','content','rests_on'],additionalProperties:false},
   outputSchema:object({answer:writtenOutput,operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await openTicket(env,ctx,args.id)).ticket.id}},
   async amend(args,ctx){

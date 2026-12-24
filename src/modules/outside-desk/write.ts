@@ -38,18 +38,18 @@ export const stillFits=(thread:DeskThread,base:string)=>lastPublic(thread)?.id==
 const asked=(row:WriteRow)=>({text:row.body??'',public:row.kind==='answer',marker:row.id})
 
 /** Asks the desk to take the stored write, and stores what became of it. `thread`: the ticket as it was read a moment ago.
- * `guard`: what the write was stored under. */
-export async function perform(env:Env,desk:OutsideDesk,row:WriteRow,thread:DeskThread,author:string|null,guard:Guard):Promise<WriteRow>{
+ * `guard`: what the write was stored under. `unchanged`: whether a later reading still says what the words were written to. */
+export async function perform(env:Env,desk:OutsideDesk,row:WriteRow,thread:DeskThread,author:string|null,guard:Guard,unchanged:(thread:DeskThread)=>Promise<boolean>):Promise<WriteRow>{
  let {stamp}=thread.ticket
  const attempt=()=>desk.write(row.number,{...asked(row),author,stamp})
  // Before the desk is asked a second time: agents still run, the yes still stands, and no look has given these words up meanwhile.
  const mayRepeat=async()=>(await env.DB.prepare(`UPDATE outside_writes SET created_at=? WHERE id=? AND state='sending' AND EXISTS(${guard.sql})`).bind(Date.now(),row.id,...guard.params).run()).meta.changes>0
  try{
   let written=await attempt()
-  // Something else about the ticket changed, such as a tag. The words still fit when nobody wrote in between.
+  // Something else about the ticket changed, such as a tag. The words still fit when nobody wrote in between, not even a private note.
   if(written.state==='changed'){
    const now=await desk.read(row.number)
-   if(!now||!stillFits(now,row.base_id))return await settle(env,row,'changed')
+   if(!now||!stillFits(now,row.base_id)||!await unchanged(now))return await settle(env,row,'changed')
    if(!await mayRepeat())return await settle(env,row,'failed')
    stamp=now.ticket.stamp
    written=await attempt()

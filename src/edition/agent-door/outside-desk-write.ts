@@ -1,10 +1,11 @@
 import type {Env} from '../../platform/env'
 import {agentOperation,authorityAssertions,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
-import type {DeskThread,OutsideDesk} from '../../modules/outside-desk/contract'
+import type {OutsideDesk} from '../../modules/outside-desk/contract'
 import type {TicketRow,WriteRow} from '../../modules/outside-desk/store'
 import {insertWrite,landedElsewhere,perform,resolve,unsettledSql,type NewWrite} from '../../modules/outside-desk/write'
+import {evidence,rulesGuard} from '../../modules/outside-desk/revision'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
-import {asking,moved} from './outside-desk-shared'
+import {asking,moved,type Current} from './outside-desk-shared'
 
 const busy=()=>new ToolRefusal('write_in_progress',undefined,{reason:'An earlier note or answer may still be on its way to this ticket. Try again in a minute.'})
 /** Whether an earlier write to this ticket landed is settled with the desk before anything new is written there. */
@@ -14,10 +15,12 @@ async function settleEarlier(env:Env,desk:OutsideDesk,open:WriteRow){
  if(now.state==='sending'||now.state==='unconfirmed')throw busy()
 }
 /** Stores the words with their receipt in one commit, and only then asks the desk to take them. The store itself refuses them
- * while another write of the ticket is without an answer, or when one landed on the same message meanwhile. `record`: what else is
+ * while another write of the ticket is without an answer, when one landed on the same message meanwhile or when the rules are no longer
+ * those of `now`, which is what the words rest on. `record`: what else is
  * kept of the call in that commit. */
-export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAuthority,desk:OutsideDesk,thread:DeskThread,author:string|null,given:Omit<NewWrite,'id'>,record:readonly D1PreparedStatement[]=[]){
- const guard=authority[nativeAgentAuthority],write={...given,id:ctx.operationId},{ticket}=write
+export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAuthority,desk:OutsideDesk,now:Current,author:string|null,given:Omit<NewWrite,'id'>,record:readonly D1PreparedStatement[]=[]){
+ const allowed=authority[nativeAgentAuthority],rules=rulesGuard(given.ticket.project_id,now.rules),write={...given,id:ctx.operationId},{ticket}=write
+ const guard={sql:`SELECT 1 WHERE EXISTS(${allowed.sql}) AND ${rules.sql}`,params:[...allowed.params,...rules.params]}
  const store=async()=>{
   try{
    return (await env.DB.batch([...authorityAssertions(env,authority),insertWrite(env.DB,write,guard),
@@ -32,10 +35,11 @@ export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAut
  }
  if(!row){
   const other=landedElsewhere(write)
-  if(await env.DB.prepare(other.sql).bind(...other.params).first())throw write.kind==='answer'?moved():busy()
+  if(await env.DB.prepare(other.sql).bind(...other.params).first())throw write.kind==='answer'?moved('public'):busy()
+  if(!await env.DB.prepare('SELECT 1 WHERE '+rules.sql).bind(...rules.params).first())throw moved('rules')
   throw new ToolRefusal('agents_paused')
  }
- return perform(env,desk,row,thread,author,guard)
+ return perform(env,desk,row,now.thread,author,guard,async thread=>(await evidence(env,ticket,thread,!desk.conditional)).revision===now.revision)
 }
 /** The notes on this message that are there already, once nothing is without an answer any more. */
 export async function earlierNotes(env:Env,desk:OutsideDesk,ticket:TicketRow,base:string):Promise<WriteRow[]>{

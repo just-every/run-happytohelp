@@ -1,0 +1,29 @@
+import {createHash} from 'node:crypto'
+import type {Env} from '../../platform/env'
+import type {DeskMessage,DeskThread} from './contract'
+import type {RuleRow,TicketRow,WriteRow} from './store'
+import {sameWords} from './words'
+
+/** What an agent was shown before it wrote, in one value: the ticket with its private notes, and the owner's rules. The last public
+ * message alone does not say that a teammate left a note since, or that a rule is new or gone. */
+export interface Evidence {revision:string;rules:RuleRow[]}
+type OwnNote=Pick<WriteRow,'remote_id'|'body'>
+const newestSeen=50
+const short=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24)
+const rulesPart=(rules:readonly RuleRow[])=>short(rules.map(({id,content})=>[id,content]))
+/** A note HappyToHelp wrote tells the agent nothing new. In a desk where a note can be edited, one that a person changed does. The
+ * desk may show a note before its number is stored here, so an unnumbered one is known by its words. */
+const isOwn=(message:DeskMessage,own:readonly OwnNote[],editable:boolean)=>!message.public&&message.from==='company'&&own.some(({remote_id,body})=>
+ remote_id===message.id?!editable||body===null||sameWords(body,message.text):remote_id===null&&body!==null&&sameWords(body,message.text))
+
+/** Read after the thread, so that a note HappyToHelp put there meanwhile is known as its own. */
+export async function evidence(env:Env,ticket:TicketRow,thread:DeskThread,editable:boolean):Promise<Evidence>{
+ const [rules,own]=await env.DB.batch([env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(ticket.project_id),
+  env.DB.prepare("SELECT remote_id,body FROM outside_writes WHERE project_id=? AND ticket_id=? AND kind='note'").bind(ticket.project_id,ticket.id)]) as unknown as [{results:RuleRow[]},{results:OwnNote[]}]
+ const others=thread.messages.filter(message=>!isOwn(message,own.results,editable)).slice(-newestSeen)
+ return {revision:`${short(others.map(({id,public:shown,text})=>[id,shown,text]))}.${rulesPart(rules.results)}`,rules:rules.results}
+}
+/** Whether these are still the rules a revision was made with. */
+export const sameRules=(revision:unknown,rules:readonly RuleRow[])=>String(revision).split('.')[1]===rulesPart(rules)
+/** The same, asserted by the statement that stores a write. A rule is added or removed and never edited, so its id is enough. */
+export const rulesGuard=(projectId:string,rules:readonly RuleRow[])=>({sql:`(SELECT json_group_array(id) FROM (SELECT id FROM outside_rules WHERE project_id=? ORDER BY created_at,id))=?`,params:[projectId,JSON.stringify(rules.map(({id})=>id))]})

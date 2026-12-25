@@ -19,10 +19,10 @@ import {happySettings,nativeTeam} from './settings'
 import {askOf} from './today-request'
 
 /** What the owner's own agent opens while the Business may only ask: all a key opens, and the answers to a customer, here and in the
- * desk they keep. An answer is there to ask for: no yes of a policy lets one go. */
+ * desk they keep. An answer waits for the owner, unless a rule they saved here lets it go. */
 const askingKeys={...ownKeyScopes,ask:[REPLY_TOOL,ANSWER_TOOL]}
 
-/** The door's options under this setting: the owner's rules, his own agents, and the last limits his Business signed. */
+/** The door's options under this setting: the owner's rules, their own agents, and the last limits their Business signed. */
 export async function underAccess(env:Env,options:AgentDoorOptions):Promise<AgentDoorOptions>{
  if(env.RER_DEMO==='1')return options
  const ask=asksOnly(env),limits=ask?await readLimits(env.DB):null

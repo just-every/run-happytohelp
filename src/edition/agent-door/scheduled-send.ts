@@ -59,7 +59,7 @@ export async function agentSend(env:Env,row:{id:string;project_id:string;convers
   const given=standing?await env.DB.prepare('SELECT surface FROM agent_door_standing_approvals WHERE id=?').bind(standing).first<{surface:string}>():null
   const yes=given&&state.business?await activeStanding(rt,given.surface,state.business,rt.options.trust!.installationId):null
   if(standing&&yes?.id!==standing)throw new ToolRefusal('standing_approval_withdrawn')
-  const authority=await agentAuthority(env,actor,{...access,person:principal.person,agent:principal.agent,...(yes?{standing:standingGuard(yes)}:{})} as unknown as ToolContext,REPLY_TOOL,'conversations.reply','signed-business')
+  const authority=await agentAuthority(env,actor,{...access,person:principal.person,agent:principal.agent,...(yes?{standing:standingGuard(yes)}:{})} as unknown as ToolContext,REPLY_TOOL,'conversations.reply',access.consent?'signed-business':'owner-rules')
   const {contact_id}=(await env.DB.prepare('SELECT contact_id FROM conversations WHERE id=? AND project_id=?').bind(row.conversation_id,row.project_id).first<{contact_id:string}>())!
   const told=await factsToTell(env,row.project_id,receipt.tells,[contact_id]),{sql,params}=authority[nativeAgentAuthority]
   return {

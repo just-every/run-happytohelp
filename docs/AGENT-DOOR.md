@@ -122,8 +122,9 @@ connect an agent to `/mcp`. HappyToHelp keeps only a digest of it.
 |---|---|
 | **Look only** | Tickets, customers, notes, drafts, articles, reports, held mail and settings, to read. In the [Zendesk or Freshdesk the company keeps](keep-your-desk.md#with-your-own-key-without-a-business): `happytohelp.outside_desk.list`, `.read`, `.earlier` and `.report`. Who waits, here and there: `happytohelp.outside.list` and `kept_waiting`. A tool that writes answers `403`. |
 | **Look and work** | The same, and internal work: drafts, notes, ticket status and assignment, article drafts, facts, saved replies, releasing held mail, and a person's wish not to be written to. In the kept desk: `happytohelp.outside_desk.draft`, which leaves a private note, and `.learn`. |
+| **Look, work and ask** | Only where [your Business may ask, and not enter](#let-your-business-ask-and-not-enter). The same, and answers to customers: `happytohelp.conversations.reply` and `happytohelp.outside_desk.answer`. Each waits for your yes, unless a rule you saved lets it go. |
 
-No key sends a reply, here or in the kept desk, publishes an article or changes a setting: a person sends the draft.
+The first two send no reply, here or in the kept desk: a person sends the draft. No key publishes an article or changes a setting.
 A key keeps what it had when it was made. One from before version 0.4.132 opens nothing of the kept desk: the page
 says so beside it, and a new key does.
 A ticket marked solved can still send what your own workflows send for that, as it does
@@ -143,33 +144,71 @@ the Business signs in can work. The page then says so and makes no key.
 
 ## Let your Business ask, and not enter
 
-A linked Business signs what lets agents, people and answers in here. If only you are to hold the key to your customers'
-mail, choose that your Business may **ask, not enter**. Run this on the computer that deploys HappyToHelp, with your own
-Cloudflare login:
+A linked Business signs what lets agents, people and answers in here. From version 0.4.133 you can choose that your Business
+may **ask, not enter**. Then nothing your Business signs can open HappyToHelp or loosen your rules, whoever holds its
+signing key. That is so for the tickets here and for the [Zendesk or Freshdesk you keep](keep-your-desk.md).
 
-```sh
-pnpm exec rer deploy --business ask --environment production
-```
+Your Business still gets the count of what waits, the list of what agents did (action, time, result and record ID, no names and
+no text), and Stop. Its rules can only make yours stricter.
 
-Nothing your Business signs then opens HappyToHelp, whoever holds its signing key. It still gets the count of what waits,
-the list of what agents did (action, time, result and record ID, no names and no text), and Stop. Its rules can only make
-yours stricter. **What your Business can do here** on `/agents` says it in full, with what this does not cover: our software
-and its updates, what your own agent writes in reports, and whoever can use your Cloudflare login or your computer.
+### Turn it on
 
-- **Before.** Set a password under **Profile → Security**, or use your own mail provider: sign-in links sent through Run Edit
-  Run stop. Without either, the command changes nothing and says so. It also refuses while your customers' mail runs
-  through Run Edit Run.
-- **When it is on.** Everybody is signed out once. Every agent key, pass, connected app, open request and lasting yes from
-  before ends. API tokens and webhooks made in Settings go on, so look through them, and through your team.
-- **Your own agent.** Make its key at `/agents/keys`. There is a third choice now, **Look, work and ask**: it can also write
-  an answer to a customer, and each one waits for your yes, whatever the rules say.
-- **Answer in HappyToHelp, or on Today.** With `ask` no words leave, and you answer on `/agents`. With
-  `rer deploy --business ask-with-words` the helper on your computer carries the words of each waiting request to your
-  Business and your answer back. **Those words can quote a customer.** An answer counts only with your agent's key, and only for
-  the exact words that were shown.
-- **Off.** `rer deploy --business enter` lets the Business in again, as before.
-- **Older versions.** A version of HappyToHelp from before this setting keeps the Business out too. Its count, activity and
-  Stop then wait until you update. Only a rollback in Cloudflare to a deployment from before you chose this lets it in again.
+1. **Set a password** under **Profile → Security**, or use your own mail provider. Sign-in links sent through Run Edit Run stop
+   with this choice. Without either, the command changes nothing and says so.
+2. **Run this** in the folder you deployed from, with the Cloudflare credentials that deployed it
+   (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, or `--env-file`):
+
+   ```sh
+   pnpm run business-access ask
+   ```
+
+   It works with the rer that HappyToHelp brings. It is refused, and nothing changes, while your customers' mail runs through Run
+   Edit Run. Give `--environment` if you deployed more than one.
+3. **Sign in again.** Everybody is signed out once. Every agent key, pass, connected app, open request and lasting yes from before
+   ends, and so do rules that were saved here before.
+4. **Set your rules** at `/agents`. Until you do, no agent does anything here.
+5. **Make a key for your own agent** at `/agents/keys`. There is a third choice now: **Look, work and ask**. It can also write
+   answers to customers, here and in the desk you keep.
+6. **Look through what goes on as before:** your team, and the API tokens and webhooks made in Settings. **What your Business can do
+   here** on `/agents` links to them.
+
+### Who lets an answer go
+
+- **Each answer waits for your yes**, on `/agents`, if you have no rule for it. A rule that lets everything run does not let answers go.
+- **You can let your agent answer by itself.** Choose **Allow** for **Sending outside the company** at `/agents`. Then nobody reads an
+  answer before it goes to your customer. An answer that decides about money, or names a sum that is in no published help
+  article, still waits for you.
+- **Only a rule that you save counts**, signed in to HappyToHelp yourself, after you turned this on. No rule, pass or yes that your
+  Business signs lets an answer go. Its rules can still hold one back.
+
+### Answer on Today, with the words
+
+With `ask` no words of a request leave HappyToHelp, and you answer on `/agents`. That needs nothing more.
+
+`pnpm run business-access ask-with-words` also lets the helper on your computer carry the words of each waiting request to your
+Business, and your answer back. **Those words can quote a customer.** An answer counts only together with your own agent's key,
+and only for the exact words that were shown. This needs the helper of rer 0.2.284 or newer, and a Business that knows it. Until
+you have both, the words go nowhere and you answer on `/agents`.
+
+### Later deploys, older versions and the way back
+
+- **Later deploys keep it**, also if you give the lines that link your Business again. The choice is a secret of your Worker,
+  `RER_BUSINESS_ACCESS`. As before, a deploy of a linked HappyToHelp asks your Business to approve it. Your Business can refuse the
+  deploy. Its answer cannot change this choice.
+- **A version older than 0.4.133 does not know the choice and lets your Business in again**, with its next signed rules. So does a
+  rollback in Cloudflare to a deployment from before you chose it. `rer deploy --put-back` refuses to go there.
+- **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent, and a
+  **Look, work and ask** key ends.
+
+### What it does not cover
+
+- **Our software.** HappyToHelp and its updates come from Run Edit Run. An update can change what is said here. Take one only when
+  you want it.
+- **Your Cloudflare account.** Whoever can change your Worker can change this choice and read what is stored. That includes a
+  permission to deploy that you gave your Business. If you do not want that, take it back in Business.
+- **Your own agent's reports.** It is told to write no customer details in them. That is a rule, not a lock.
+- **Your computer**, with the keys on it.
+- **A HappyToHelp that Run Edit Run hosts** for you. The choice is not offered there.
 
 ## Send a reply or publish a draft
 

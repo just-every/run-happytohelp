@@ -18,6 +18,8 @@ import {WITHDRAW_TOOL,WITHDRAWN,withdrawnNext} from './withdraw-reply'
 import {whyNotSent as whyNotScheduled} from './scheduled-read'
 import {mailChanged} from '../../modules/integrations/email-sender'
 import {mailNow} from './mail-now'
+import {hasRunOut,runOutNext,runsOutAt} from './runs-out'
+import {passedUnread,withTimePassed} from './runs-out-page'
 
 /** Where a ticket stands: what a reply was written to, or what the owner was shown. */
 export interface TicketState {revision:number;last_message_id:string|null}
@@ -66,11 +68,13 @@ function answerOf({row,saved,result}:Pick<Asked,'row'|'saved'|'result'>,now:numb
  return row.state==='expired'||row.state==='pending'&&now>=Date.parse(saved.expires_at)?'no_answer':'waiting'
 }
 
+/** Asked for every agent: `markedIsOver` judges only what a Business gave its agent. */
+const closedSince=async(env:Env,{args}:SavedApproval)=>!args.follow_up&&!!await env.DB.prepare("SELECT 1 FROM conversations WHERE id=? AND status_category='closed'").bind(args.id).first()
 /** The same for the manager. A request that a yes can no longer send, such as one on a closed ticket, has left the owner's Today
  * without an answer, so it does not hold the manager back from asking afresh. */
 async function answerNow(env:Env,ctx:Pick<ToolContext,'origin'|'now'>,asked:Asked):Promise<Answer>{
  const answer=answerOf(asked,ctx.now())
- return answer==='waiting'&&asked.row.state==='pending'&&await markedIsOver(env,ctx.origin,asked.saved)?'no_answer':answer
+ return answer==='waiting'&&asked.row.state==='pending'&&(await closedSince(env,asked.saved)||await markedIsOver(env,ctx.origin,asked.saved))?'no_answer':answer
 }
 
 const alone='His yes covers nothing else.'
@@ -94,7 +98,7 @@ const leaves=({row:{mails}}:Pick<Asked,'row'>)=>mails?.includes('sending')?'wait
 const becameOf=(asked:Asked)=>({left:'He said yes and the reply was sent.',waits:'He said yes and the reply is in the ticket. Its mail has not left yet: email_status of that message says how it stands.',never:'He said yes and the reply is in the ticket, but its mail did not leave: email_status of that message says why.'})[leaves(asked)]
 
 const next:Readonly<Record<Exclude<Answer,'waiting'>,(asked:Asked)=>string>>&{waiting(asked:Asked|null):string}={
- waiting:asked=>(asked?.saved.returned?'He said yes, but nothing was sent, so he is asked once more by itself.':'He has not answered yet.')+' Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later. If it no longer fits, withdraw it with '+WITHDRAW_TOOL+' and its approval_id.',
+ waiting:asked=>asked&&hasRunOut(asked.saved.args,Date.now())?runOutNext(!!asked.saved.returned,WITHDRAW_TOOL):(asked?.saved.returned?'He said yes, but nothing was sent, so he is asked once more by itself.':'He has not answered yet.')+' Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later. If it no longer fits, withdraw it with '+WITHDRAW_TOOL+' and its approval_id.',
  yes_scheduled:()=>'He said yes to this reply at its time. Do not send it again. ticket.scheduled_replies says how it stands. '+alone,
  yes_sent:asked=>becameOf(asked)+(leaves(asked)==='left'?' Nothing more is needed for it. ':leaves(asked)==='waits'?' Do not send it again. ':' Read the ticket as it is now, and write to the customer again only if they still need it. ')+alone,
  yes_not_sent:asked=>{
@@ -125,7 +129,7 @@ export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:To
  if(!asked.length)return read
  const entries=await Promise.all(asked.map(async item=>{
   const answer=await answerNow(env,ctx,item),{args}=item.saved,note=answer==='no'?ownerNote(item.result):undefined
-  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),...(note?{owner_note:note}:{}),
+  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,answer,...(runsOutAt(args)===null?{}:{runs_out_at:new Date(runsOutAt(args)!).toISOString()}),...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),...(note?{owner_note:note}:{}),
    next:await nextFor(env,item,answer)+(note?' '+notePrivate:'')+(answer==='yes_sent'&&!await leftAlone(env,ticketId)&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
  }))
  return {...read,ticket:{...read.ticket,asked_owner:redacted(entries)}}
@@ -194,16 +198,23 @@ async function waitingReply(env:Env,id:string){
 }
 
 /** His yes counts for the ticket as his page showed it. The state he saw comes back with it, and the reply is then sent only
- * onto that state. Where the ticket has moved on, nothing is used up and he is shown the request again. */
-export async function yesToShown(env:Env,options:AgentDoorOptions,request:Request,id:string):Promise<Response|TicketState|undefined>{
+ * onto that state. Where the ticket has moved on, or the time for the words passed while his page was open, nothing is used up and he is
+ * shown the request again. `carried`: he answered in his Business, whose list of requests has no way to say what it showed him. */
+export async function yesToShown(env:Env,options:AgentDoorOptions,request:Request,id:string,carried=false):Promise<Response|TicketState|undefined>{
+ const late=carried?null:await passedUnread(env,request,id)
+ if(late)return shownAgain(env,options,request,late,'The time for this has passed. Your answer was not used. Read time_passed, then answer with its passed value.')
  const asked=await waitingReply(env,id)
  if(!asked?.marked||asked.row.state!=='pending')return
  const since=await ticketSince(env,request,asked.saved.args)
  if(!since)return
  const body=await (request.clone() as Request).json().catch(()=>null) as {seen?:unknown}|null
- const url=new URL(request.url),seen=url.searchParams.get('seen')??body?.seen
+ const seen=new URL(request.url).searchParams.get('seen')??body?.seen
  if(seen===since.seen||seen===undefined&&!since.moved)return {revision:since.ticket.revision,last_message_id:since.ticket.last_message_id}
- const headers=new Headers(request.headers)
+ return shownAgain(env,options,request,asked.row,'Something new is on the ticket. Your answer was not used. Read ticket_since, then answer with its seen value.')
+}
+/** Nothing is used up, and the answer holds the request as it is now. */
+async function shownAgain(env:Env,options:AgentDoorOptions,request:Request,row:ApprovalRecord,reason:string):Promise<Response|undefined>{
+ const url=new URL(request.url),headers=new Headers(request.headers)
  for(const name of ['content-length','content-type'])headers.delete(name)
  // The shared door decides who may read the request. Whoever may not gets its own answer to the yes.
  const read=()=>createAgentDoor(options).handle(new Request(url.origin+url.pathname.replace(/\/approve$/,''),{headers}))
@@ -211,9 +222,9 @@ export async function yesToShown(env:Env,options:AgentDoorOptions,request:Reques
  if(!current?.ok)return
  // His yes did nothing, and the request says so from here on, also to his Business.
  const rt={options:options as Runtime['options'],tools:[],now:options.now??Date.now} satisfies Runtime
- if(request.headers.get('origin')===options.origin&&!await unproven(rt,request)&&await keepUnused(rt,asked.row,'approval_effect_changed')&&!(current=await read())?.ok)return
- const {approval}=await (await withTicketSince(env,request,id,current)).json() as {approval:object}
- return Response.json({code:'approval_effect_changed',reason:'Something new is on the ticket. Your answer was not used. Read ticket_since, then answer with its seen value.',approval},{status:409,headers:{'cache-control':'no-store'}})
+ if(request.headers.get('origin')===options.origin&&!await unproven(rt,request)&&await keepUnused(rt,row,'approval_effect_changed')&&!(current=await read())?.ok)return
+ const {approval}=await (await withTimePassed(env,row.id,await withTicketSince(env,request,row.id,current))).json() as {approval:object}
+ return Response.json({code:'approval_effect_changed',reason,approval},{status:409,headers:{'cache-control':'no-store'}})
 }
 
 const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}

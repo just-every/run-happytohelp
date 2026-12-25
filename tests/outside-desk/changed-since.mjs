@@ -30,6 +30,14 @@ export async function changedSinceReadJourney(){
   const first=await waits(held,'It ships today.');played.staffAnswers(held,'Out of stock until Friday.',{public:false});const still=shown(held);assert.equal((await f.yes(first)).state,'refused');assert.equal(shown(held),still);assert.equal((await became(first)).answer,'yes_not_sent')
   const second=await waits(kept,'It ships on Friday.');await f.page('/rules/'+now.rules[0].id,{method:'DELETE'});assert.equal((await became(second)).answer,'overtaken');const same=shown(kept);assert.equal((await f.yes(second)).state,'refused');assert.equal(shown(kept),same)
   const third=await waits(kept,'It ships on Friday.');assert.equal((await became(third)).answer,'waiting');assert.equal((await f.yes(third)).state,'executed');assert.equal(played.ticket(kept).comments.at(-1).text,'It ships on Friday.')
+  // Named case: a short note goes out first and the full answer is held on a fresh reading. The note answered the ticket, and the answer still waits, until somebody finishes the ticket there.
+  const [answered,ended]=played.numbers('new','open').map(String).slice(4,6)
+  const afterNote=async number=>{
+   const {id}=(await f.waiting())[number],now=()=>tool('read',{id});assert.equal((await tool('answer',{...words(await now(),'I passed it on. Until you hear otherwise the term stands.'),money:'none'})).answer?.state,'written')
+   return (await tool('answer',{...words(await now(),'You can keep it.'),money:'none',ask_owner:'May I?'})).refused.approval.id
+  }
+  const full=await afterNote(answered),stops=await afterNote(ended);await f.look();assert.equal((await became(full)).answer,'waiting');assert.equal((await f.yes(full)).state,'executed');assert.equal(played.ticket(answered).comments.at(-1).text,'You can keep it.')
+  played.staffAnswers(ended,'Done.',{public:false,solve:true});assert.equal((await became(stops)).answer,'overtaken');assert.equal((await f.yes(stops)).state,'refused')
   assert.deepEqual(played.unexpected,[])
  }finally{await f.app.close()}
 }

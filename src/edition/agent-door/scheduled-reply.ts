@@ -7,7 +7,8 @@ import {scheduleStatements} from '../../modules/workflows/schedules-write'
 import {invalidArgument} from './refusals'
 import {replyReadersGuard,replyReadersParams,type ReplyReader} from './reply-audience'
 
-const longest=366*24*3600000,instant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/
+const longest=366*24*3600000
+export const instant=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/
 /** What the agent's access was when it scheduled, so that the send can ask whether it still holds. Ids only. */
 export interface ScheduledAccess {origin:string;consent?:string;clientId?:string;scopes:readonly string[];grant?:ToolContext['grant'];operationId:string;standing:string|null
  /** The kind of answer its agent named, and whether a person said yes to these words. */
@@ -38,11 +39,15 @@ const zoneOf=async(env:Env,projectId:string)=>{
  const row=await env.DB.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(projectId).first<{settings_json:string}>()
  return String(JSON.parse(row?.settings_json??'{}').timezone??'UTC')
 }
+/** A time in the workspace's own zone, which it names. */
+export async function inZone(env:Env,projectId:string,at:number){
+ const timeZone=await zoneOf(env,projectId)
+ return `${new Intl.DateTimeFormat('en-GB',{timeZone,weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(at)} (${timeZone})`
+}
 /** What the owner reads about the time. It says nothing of the present, because the same words are compared when he answers. */
 export async function sendTimeItems(env:Env,projectId:string,at:number|null){
  if(at===null)return []
- const timeZone=await zoneOf(env,projectId),words=new Intl.DateTimeFormat('en-GB',{timeZone,weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(at)
- return [`Goes out later: ${words} (${timeZone}). If you say yes after that time, it goes out at once.`,'It is not sent if anybody writes on the ticket first, or if the ticket is solved, closed or assigned to somebody else.']
+ return [`Goes out later: ${await inZone(env,projectId,at)}. If you say yes after that time, it goes out at once.`,'It is not sent if anybody writes on the ticket first, or if the ticket is solved, closed or assigned to somebody else.']
 }
 
 export interface WaitingReply {id:string;due_at:number;body:string;agent:number}

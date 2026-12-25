@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {ASKS_PATH} from '../../vendor/agent-base/modules/business-access/asks'
 import {nativeSession,provesPerson} from './people'
+import {runsOutAt} from './runs-out'
 
 /** A reader that knows the field asks for it. The Business and rer refuse an answer with a field they do not know. */
 export const OPENED_HEADER='Rer-Native-Approval-Opened'
@@ -28,5 +29,16 @@ export async function withOpened(env:Env,request:Request,response:Response){
  const opened=new Map(rows.map(row=>[row.approval,new Date(row.at).toISOString()]))
  for(const read of reads){const at=opened.get(read.approval??'');if(at)read.opened_at=at}
  const headers=new Headers(response.headers);headers.delete('content-length');headers.set(OPENED_HEADER,'v1')
+ return new Response(JSON.stringify(body),{status:response.status,headers})
+}
+
+/** Asked for in the same way: until when the owner's yes still comes in time for the customer, as the agent said it. */
+export const RUNS_OUT_HEADER='Rer-Native-Approval-Runs-Out'
+export async function withRunsOut(env:Env,request:Request,response:Response){
+ if(!response.ok||request.headers.get(RUNS_OUT_HEADER)!=='v1')return response
+ const body=await response.clone().json() as {approval?:string;runs_out_at?:string}
+ const said=await env.DB.prepare("SELECT json_extract(saved,'$.args.runs_out_at') runs_out_at FROM agent_door_approvals WHERE id=?").bind(body.approval??'').first<{runs_out_at:unknown}>(),at=said&&runsOutAt({...said})
+ if(typeof at==='number')body.runs_out_at=new Date(at).toISOString()
+ const headers=new Headers(response.headers);headers.delete('content-length');headers.set(RUNS_OUT_HEADER,'v1')
  return new Response(JSON.stringify(body),{status:response.status,headers})
 }

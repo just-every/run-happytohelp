@@ -60,7 +60,7 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
   ])
   return {connected:true,desk:vendorName[row.vendor],state:states[row.state],looked_at:row.looked_at,look_error:row.look_error,open_there:row.open_total,...reach(row),answers_as:row.author_name,
    waiting:waiting.map((ticket:TicketRow&{has_draft:number;question_stands:number})=>({...listed(ticket),has_draft:Boolean(ticket.has_draft),question_stands:Boolean(ticket.question_stands)})),rules:rules.map(shownRule),
-   corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text,how:item.outcome==='sent_changed'?'changed':'own_words'})),owner_answers:await ownerAnswers(env,ctx,actor.projectId,rules),kinds:kindsShown(kinds)}
+   corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text,how:item.outcome==='sent_changed'?'changed':'own_words'})),owner_answers:await ownerAnswers(env,ctx,row,rules),kinds:kindsShown(kinds)}
  })
 
 const numberInput={type:'string',minLength:1,maxLength:21,pattern:'^#?0*[1-9][0-9]*$',description:'The number people see in the other desk, such as 2199. Instead of id, for a ticket that is open or pending there.'}

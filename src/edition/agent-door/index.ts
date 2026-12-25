@@ -17,7 +17,8 @@ import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
 import {withKind,withStandingKinds} from './kind-pages'
 import {kindOfStanding} from './kind-policy'
-import {noteOpened,withOpened} from './opened-requests'
+import {noteOpened,withOpened,withRunsOut} from './opened-requests'
+import {withTimePassed} from './runs-out-page'
 import {withOwnLines} from './request-lines'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -104,7 +105,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(approvalId){
   const publication=await approvePublication(options,request,approvalId,asking)
   if(publication)return publication
-  const shown=await yesToShown(env,options,request,approvalId)
+  const shown=await yesToShown(env,options,request,approvalId,!!owner)
   if(shown instanceof Response)return shown
   if(shown){
    const reply=replyToShown(env,shown)
@@ -130,7 +131,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  if(shownId&&response){
   if(request.method==='GET'&&response.ok&&!owner)await noteOpened(env,request,shownId)
-  const shown=await withLastingYes(env,shownId,await withTicketSince(env,request,shownId,response))
+  const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,response)))
   return withOwnLines(kind?await withKind(env,origin,kind,shown):shown)
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
@@ -172,7 +173,7 @@ async function agentResponse(request:Request,env:Env,path:string){
  const origin=originOf(request,env)
  try{
   const own=await withOwnerAddress(env),response=await following(own,request,path=>answered(request,own,path,origin))
-  return path===NATIVE_APPROVAL_READ_PATH&&response?await withOpened(own,request,response):response
+  return path===NATIVE_APPROVAL_READ_PATH&&response?await withRunsOut(own,request,await withOpened(own,request,response)):response
  }catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }
 async function answered(request:Request,env:Env,path:string,origin:string):Promise<Response|null>{

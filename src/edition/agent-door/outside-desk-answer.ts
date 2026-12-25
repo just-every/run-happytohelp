@@ -18,9 +18,10 @@ import {writeOnce} from './outside-desk-write'
 import {ANSWER_TOOL,DRAFT,LIST,OUTSIDE_ANSWER,WITHDRAW} from './outside-desk-names'
 import {asking,baseInput,clauses,connectedDesk,deskActor,groundsLine,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,threadNow,wordsInput,written,writtenOutput,type Current,type Named,type Opened} from './outside-desk-shared'
 import {protectedText} from './read'
+import {requireRunsOut,runsOutInput,runsOutItems} from './runs-out'
 import {sendAuthority} from './send-authority'
 
-interface Prepared extends Opened,Current {desk:OutsideDesk;grounds:Named;content:string}
+interface Prepared extends Opened,Current {desk:OutsideDesk;grounds:Named;content:string;until:string[]}
 /** The public answer in the other desk. The ticket is read there before the owner is asked and again after his yes, so words to
  * which something was added since are not sent. */
 export function answerTool(env:Env):ToolDefinition{
@@ -30,9 +31,10 @@ export function answerTool(env:Env):ToolDefinition{
  const stages=new WeakMap<ToolContext,Promise<Prepared>>()
  const load=(args:Record<string,unknown>,ctx:ToolContext)=>{if(!stages.has(ctx))stages.set(ctx,read(args,ctx));return stages.get(ctx)!}
  const read=(args:Record<string,unknown>,ctx:ToolContext)=>asking(async()=>{
+  requireRunsOut(args)
   const opened=await openTicket(env,ctx,args.id);requireRules(opened.rules,args.revision)
   const grounds=namedGrounds(opened,args.rests_on),desk=await connectedDesk(env,opened.row)
-  return {...opened,desk,grounds,content:plainText(String(args.content)),...await threadNow(env,desk,opened.ticket,args)}
+  return {...opened,desk,grounds,content:plainText(String(args.content)),until:await runsOutItems(env,opened.actor.projectId,args),...await threadNow(env,desk,opened.ticket,args)}
  })
  const run=(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:NativeAgentAuthority)=>void)=>asking(async()=>{
   requireOwnerYes(ANSWER_TOOL,args,ctx)
@@ -50,7 +52,7 @@ export function answerTool(env:Env):ToolDefinition{
  return {name:ANSWER_TOOL,scope:ANSWER_TOOL,title:'Answer a customer in the other desk',
   description:`Sends the public answer on the ticket in the company’s Zendesk or Freshdesk, in the name the owner chose. The first one waits for his yes, which can then stand for later answers there, or only for one kind of answer that you name with kind and ask_for_kind. ${markToAsk} Without a yes at hand, ${DRAFT} leaves the words as a private note instead. If the customer writes again, a teammate answers there first or leaves a private note, or the owner’s rules change, a waiting answer is not sent: ${LIST} says so under owner_answers, and ${WITHDRAW} takes it back. The status of the ticket stays as that desk sets it.`,
   readOnly:false,classes:['external','sensitive'],clauses,
-  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,revision:revisionInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','revision','content','rests_on'],additionalProperties:false},
+  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,revision:revisionInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...runsOutInput,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','revision','content','rests_on'],additionalProperties:false},
   outputSchema:object({answer:writtenOutput,operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await openTicket(env,ctx,args.id)).ticket.id}},
   async amend(args,ctx){
@@ -64,9 +66,9 @@ export function answerTool(env:Env):ToolDefinition{
    return [{class:'external',facts:{counterparty:'known',measure:1}},...(protectedText(state.content)?[{class:'sensitive' as const,facts:{measure:1,kind:'protected-content'}}]:[])]
   },
   summary(args){
-   const {row,ticket,thread,grounds,content}=snapshot(args),{name,email}=thread.customer
+   const {row,ticket,thread,grounds,content,until}=snapshot(args),{name,email}=thread.customer
    return {target:{id:ticket.id,name:`#${ticket.number} ${ticket.subject}`},recipients:[email??name??'The customer on this ticket'],
-    items:[...askOwnerItems(ANSWER_TOOL,args),...twiceItems(args),...kindItems(args),`Public answer in ${vendorName[row.vendor]} on ticket #${ticket.number}${row.author_name?`, in the name of ${row.author_name}`:''}`,groundsLine(grounds,ticket)+' The customer does not see this line.',content]}
+    items:[...askOwnerItems(ANSWER_TOOL,args),...until,...twiceItems(args),...kindItems(args),`Public answer in ${vendorName[row.vendor]} on ticket #${ticket.number}${row.author_name?`, in the name of ${row.author_name}`:''}`,groundsLine(grounds,ticket)+' The customer does not see this line.',content]}
   },
   run:(args,ctx)=>run(args,ctx),
   committedResult:(args,ctx)=>recovered(env,args,ctx,ANSWER_TOOL,'answer'),

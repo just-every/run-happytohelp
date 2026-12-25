@@ -6,6 +6,7 @@ import {asksOwner,holdForOwner} from './ask-owner'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ANSWER_TOOL} from './outside-desk-names'
 import {heldTool,replyToShown} from './external-tools'
+import {hasRunOut,passed} from './runs-out'
 import type {TicketState} from './owner-answers'
 import type {AskWords} from './today-request'
 
@@ -31,7 +32,7 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
  const first=about.findIndex(item=>reader.test(item)),rest=first<0?[]:about.slice(first)
  const past=rest.findIndex(item=>!reader.test(item)),readers=past<0?rest:rest.slice(0,past)
  return {subject:mail?subjectLine.exec(items[at-1]!)![1]:target?.name,to:[...recipients,...readers.map(item=>reader.exec(item)!).filter(([,how])=>how!=='Email recipient').map(([,how,name])=>`${how}: ${name}`)],
-  text:items[at],lines:[...about.slice(0,first<0?about.length:first),...rest.slice(readers.length),...(moved?[since]:[])]}
+  text:items[at],lines:[...(hasRunOut(args,Date.now())?[passed]:[]),...about.slice(0,first<0?about.length:first),...rest.slice(readers.length),...(moved?[since]:[])]}
 }
 
 /** What the owner's yes meets now, and the request in words. For a reply that waits for its own yes that is the ticket as a fresh

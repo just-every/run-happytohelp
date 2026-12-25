@@ -1,5 +1,6 @@
 import type {Env,Job} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
+import {ANSWER_TOOL} from '../../edition/agent-door/outside-desk-names'
 import {tellBusiness,tellConnected} from './business'
 import {DeskError,readable,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
 import {forgetQuiet} from './keep'
@@ -70,7 +71,8 @@ export async function lookAtDesk(env:Env,projectId:string,named=false){
  if(room&&left&&left.named_json!=='[]')await lookAtNamed(env,projectId)
 }
 
-type Known=TicketRow&{drafted:number}
+/** `held`: an answer to it waits for the owner. A short note can have answered the customer already, and what becomes of the ticket still counts. */
+type Known=TicketRow&{drafted:number;held:number}
 /** Returns the named tickets that were dealt with, and whether something is left for the next minute. */
 async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,only:boolean){
  let listed:DeskTicket[]=[],recent:DeskTicket[]=[],whole=false
@@ -82,10 +84,11 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  }
  const all=whole?await desk.waiting():null,named=(JSON.parse(row.named_json) as string[]).slice(0,only?namedEach:desk.many)
  if(all)listed=all.tickets
- const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted
+ const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted,
+   t.id IN (SELECT json_extract(saved,'$.args.id') FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.tool')='${ANSWER_TOOL}') held
   FROM outside_tickets t WHERE t.project_id=?${whole?'':` AND (t.number IN (SELECT value FROM json_each(?))${only?'':" OR t.stamp='' AND t.state<>'erased'"})`}`).bind(row.project_id,...whole?[]:[JSON.stringify([...recent.map(({number})=>number),...named])]).all<Known>()
- const known=new Map(results.map(ticket=>[ticket.number,ticket])),followed=(ticket?:Known)=>ticket!==undefined&&ticket.state!=='erased'&&(ticket.state==='waiting'||ticket.drafted>0||ticket.stamp==='')
- // Those somebody waited on here, or a draft waits on them, and no list shows them any more: those not asked for longest come first.
+ const known=new Map(results.map(ticket=>[ticket.number,ticket])),followed=(ticket?:Known)=>ticket!==undefined&&ticket.state!=='erased'&&(ticket.state==='waiting'||ticket.drafted>0||ticket.held>0||ticket.stamp==='')
+ // Those somebody waited on here, or a draft or an answer waits on them, and no list shows them any more: those not asked for longest come first.
  // One without a stamp has to be read again, listed or not: a note of ours could not be taken away there yet.
  const seen=new Set([...listed,...recent].map(({number})=>number)),gone=results.filter(ticket=>(whole?followed(ticket):!only&&ticket.stamp==='')&&!seen.has(ticket.number)).sort((a,b)=>a.seen_at-b.seen_at)
  const left=[...new Set([...named,...gone.map(ticket=>ticket.number)])].slice(0,desk.many),{tickets:became,hidden}=await desk.now(left)

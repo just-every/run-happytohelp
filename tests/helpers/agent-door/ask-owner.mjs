@@ -62,9 +62,23 @@ export function businessToday(app,context){
  return {today,shows}
 }
 
+/** A held reply names the hour after which a yes comes too late. The clock ends nothing: the owner reads it before his yes, and the agent is asked to write again. */
+async function untilTheHour({call,args,person,view,mailed,today},ticket){
+ const given=async(content,runs_out_at)=>({...await args(ticket,content,'Gives a free day.'),runs_out_at}),header='Rer-Native-Approval-Runs-Out'
+ assert.equal((await call(reply,await given('No zone.','2026-12-26T22:00'))).error.arguments[0].argument,'runs_out_at')
+ const at=new Date(Date.now()+3000).toISOString(),text='You may keep it until tonight.',{approval:id,request}=await call(reply,await given(text,at)),early=await view(id)
+ const told=await today(request.arguments,{headers:{[header]:'v1'}}),untold=await today(request.arguments)
+ assert.deepEqual([told.data.runs_out_at,told.headers.get(header),untold.data.runs_out_at,untold.headers.get(header)],[at,'v1',undefined,null])
+ await new Promise(done=>setTimeout(done,Date.parse(at)-Date.now()+50))
+ const [asked]=(await call(read,{id:ticket})).content.ticket.asked_owner;assert.deepEqual([asked.answer,asked.runs_out_at],['waiting',at]);assert.match(asked.next,/has passed.*withdraw.*as things stand now/)
+ // His page was open before the hour: he is shown it again, and the yes he then gives sends these words.
+ const yes=(shown,more={})=>person(`/agents/api/approvals/${id}/approve`,{revision:shown.revision,summary_sha256:shown.summary_sha256,yes:shown.yes,again_from:shown.returned?.again_from,...more})
+ const again=await yes(early);assert.deepEqual([again.status,again.data.approval.time_passed.passed,await mailed(text)],[409,at,0]);assert.match((await person('/agents/approvals/'+id)).data,/data-time-passed[\s\S]*data-approval-action="approve"/)
+ assert.equal((await yes(again.data.approval,{passed:at})).data.approval.state,'executed');assert.equal(await mailed(text),1)
+}
 /** A reply marked with ask_owner waits for a yes of its own, and that yes allows nothing else. */
 export async function askOwnerJourney(t){
- const {f,app,owner,call,person,view,answer,decide,mailed,write,args,today,shows,moneyLog}=await shop(t)
+ const s=await shop(t),{f,app,owner,call,person,view,answer,decide,mailed,write,args,today,shows,moneyLog}=s
  // Any held call says once how the owner hears of it, and asks him once: the same call read again passes on the same request.
  // A write is known again by its key, a read by the state its answer gave.
  const repeat=(name,value,held)=>call(name,value,undefined,undefined,value.idempotency_key?undefined:held.state)
@@ -132,6 +146,7 @@ export async function askOwnerJourney(t){
  await shows(request,'executed')
  assert.deepEqual(await standing(),[])
  assert.equal(await permission(),'first_reply_asks')
+ await untilTheHour(s,ann)
  const bob=await write('bob'),plainFirst=await args(bob,'Your parcel is at the depot.'),first=await holds(reply,plainFirst,true)
  assert.ok(first.ask.text.includes(plainFirst.content)&&first.ask.subject.startsWith('Order of bob')&&first.ask.to[0]==='bob@example.test',JSON.stringify(first.ask))
  const ordinary=await view(first.approval)

@@ -34,7 +34,7 @@ export async function withKind(env:Env,origin:string,kind:AskedKind,response:Res
  // The shared page has one yes. The second is the same form without the end date, and says that it covers these words alone.
  // Three long buttons read one under the other, the lasting one with its end date first.
  const button='data-approval-action="approve">Approve</button></form>',inOrder='.actions{flex-direction:column;align-items:stretch;max-width:26rem}.actions form{flex:none}.actions button{width:100%}.actions .field{margin:0 0 12px}'
- return new Response(!lasting||!shown.includes(button)?shown:shown.replace('</style>',inOrder+'</style>').replace(/<form action="[^"]*\/approve"[\s\S]*?<\/form>/,form=>form.replace('>Approve</button>','>Yes, this kind from now on</button>')
+ return new Response(!lasting||!shown.includes(button)?shown:shown.replace('</style>',inOrder+'</style>').replace(/<form action="[^"]*\/approve(?:\?[^"]*)?"[\s\S]*?<\/form>/,form=>form.replace('>Approve</button>','>Yes, this kind from now on</button>')
   +form.replace(/<div class="field">[\s\S]*?<\/div>/,'').replace('name="yes" value="standing"','name="yes" value="once"').replace(button,'class="secondary" data-approval-action="approve-once">Send only this one</button></form>')),response)
 }
 

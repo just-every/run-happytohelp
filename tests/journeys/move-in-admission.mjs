@@ -71,6 +71,11 @@ await test('move in through several packed files, discard an unwanted review wit
  await freshdeskJourney()
 })
 
+await test('a firm without mail or a Business lets its own agent into the desk it keeps',{timeout:240_000},async()=>{
+ const {ownKeyKeptDeskJourney}=await import('../outside-desk/own-key.mjs')
+ await ownKeyKeptDeskJourney()
+})
+
 await test('pack complete Zendesk API pages in source thread order and refuse missing or repeated list pages',async()=>{
  const {paginatedZendeskFiles}=await import('../move-in/zendesk-packing.mjs')
  await paginatedZendeskFiles()

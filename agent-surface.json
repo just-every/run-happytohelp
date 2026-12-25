@@ -6762,7 +6762,7 @@
           },
           "rests_on": {
             "type": "object",
-            "description": "Only what you really used for these words: without it they would say something else. The owner sees it, the customer never does. Leave both lists empty when you used nothing: that is said too.",
+            "description": "Where these words come from. A teammate checks them by it before sending them, so one source that has nothing to do with them costs the trust in all. Name a source only when a sentence of content says what it says because of it. The customer never sees it. Leave both lists empty when there is none: that is said too.",
             "properties": {
               "answers": {
                 "type": "array",
@@ -6776,14 +6776,30 @@
               },
               "rules": {
                 "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                },
                 "maxItems": 5,
                 "uniqueItems": true,
-                "description": "Ids of rules from happytohelp.outside_desk.read that decide something in these words. Leave out a rule about another matter, although you follow it."
+                "description": "Rules from happytohelp.outside_desk.read that a sentence of content repeats or applies. Leave out one you only kept to, such as what never to promise, and one about another matter.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "part": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 300,
+                      "description": "The words of that rule which the sentence uses, copied from it. The note shows these words and not the rest, since one rule can speak of several things."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "part"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -6914,11 +6930,17 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 20000,
-            "description": "Only the words you suggest for the customer, ready to send. When the owner has to decide: first the question for him in a line or two, then each answer in full below a line of its own that begins with three dashes and says when it fits, such as “--- If you say yes” and “--- If you say no”."
+            "description": "One whole reply to the customer, as a teammate can send it now without changing a word. What nobody has confirmed yet it does not claim. No question to the team, no second version and no remark about the draft."
+          },
+          "question": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 600,
+            "description": "Instead of content: one question to the team, in a line or two, with what the answer changes. It gets a note of its own that cannot be taken for a reply. Teammates value these, so ask whenever they know what you cannot. No greeting and no reply in it. Do not ask again what already stands under questions."
           },
           "rests_on": {
             "type": "object",
-            "description": "Only what you really used for these words: without it they would say something else. The owner sees it, the customer never does. Leave both lists empty when you used nothing: that is said too.",
+            "description": "Needed with content. Where these words come from. A teammate checks them by it before sending them, so one source that has nothing to do with them costs the trust in all. Name a source only when a sentence of content says what it says because of it. The customer never sees it. Leave both lists empty when there is none: that is said too.",
             "properties": {
               "answers": {
                 "type": "array",
@@ -6932,14 +6954,30 @@
               },
               "rules": {
                 "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
-                },
                 "maxItems": 5,
                 "uniqueItems": true,
-                "description": "Ids of rules from happytohelp.outside_desk.read that decide something in these words. Leave out a rule about another matter, although you follow it."
+                "description": "Rules from happytohelp.outside_desk.read that a sentence of content repeats or applies. Leave out one you only kept to, such as what never to promise, and one about another matter.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "part": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 300,
+                      "description": "The words of that rule which the sentence uses, copied from it. The note shows these words and not the rest, since one rule can speak of several things."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "part"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -6947,6 +6985,17 @@
               "rules"
             ],
             "additionalProperties": false
+          },
+          "takes_back": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "maxItems": 5,
+            "uniqueItems": true,
+            "description": "Ids of your own questions from happytohelp.outside_desk.read that no longer matter, such as when the customer has settled it. The new note says so."
           },
           "kind": {
             "type": "string",
@@ -6961,9 +7010,7 @@
         "required": [
           "id",
           "last_message_id",
-          "revision",
-          "content",
-          "rests_on"
+          "revision"
         ],
         "additionalProperties": false
       },
@@ -7041,12 +7088,12 @@
             "type": "array",
             "items": {
               "type": "string",
-              "minLength": 2,
+              "minLength": 1,
               "maxLength": 40
             },
             "minItems": 1,
             "maxItems": 6,
-            "description": "Single words from the question, the most telling first, such as [\"refund\",\"shipping\"]. In Zendesk a ticket must have all of them, so fewer find more. In Freshdesk one is enough, and a number from coverage.customer_not_shown opens that ticket. No names of people."
+            "description": "Single words from the question, the most telling first, with another word for the same thing where there is one, such as [\"sticky\",\"tacky\",\"rubber\"]. In Zendesk’s own search a ticket must have all of them, so fewer find more. In Freshdesk one is enough. The number of a ticket in coverage opens that ticket. No names of people."
           }
         },
         "required": [
@@ -7072,6 +7119,14 @@
                 "subject": {
                   "type": "string"
                 },
+                "status": {
+                  "enum": [
+                    "open",
+                    "pending",
+                    "finished"
+                  ],
+                  "description": "finished: solved or closed. open or pending: that ticket is not settled, so what the company said there is its word so far."
+                },
                 "same_customer": {
                   "type": [
                     "boolean",
@@ -7094,6 +7149,10 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "answered_at as an ISO time in UTC. Absent when answered_at is null."
+                },
+                "customer_wrote_since": {
+                  "type": "boolean",
+                  "description": "That customer wrote again after the last answer. all_answers does not show what."
                 },
                 "all_answers": {
                   "type": "array",
@@ -7157,10 +7216,12 @@
                 "number",
                 "url",
                 "subject",
+                "status",
                 "same_customer",
                 "question",
                 "answer",
                 "answered_at",
+                "customer_wrote_since",
                 "all_answers",
                 "older_answers"
               ],
@@ -7172,10 +7233,10 @@
             "properties": {
               "words_in": {
                 "enum": [
-                  "subjects",
+                  "first_messages",
                   "whole_tickets"
                 ],
-                "description": "subjects: words inside the tickets were not looked at, so an answer under another subject is not found by them."
+                "description": "first_messages: the words were compared with the subject and the customer’s first message, not with what was written later, the answers included. whole_tickets: that desk searched all words of its tickets. It learns of a new message some minutes late."
               },
               "words": {
                 "type": "array",
@@ -7189,7 +7250,7 @@
                   "integer",
                   "null"
                 ],
-                "description": "Finished tickets whose subjects were compared. Null when the desk searched all of its tickets."
+                "description": "Tickets that were compared: finished ones, and unfinished ones on which the company answered. Null when the desk searched all of its tickets."
               },
               "since": {
                 "type": [
@@ -7205,16 +7266,15 @@
               },
               "matched": {
                 "type": "integer",
-                "description": "Finished tickets that the words found. More than are shown: use more telling words."
+                "description": "Tickets that the words found. More than are shown: use more telling words."
               },
               "customer": {
                 "enum": [
                   "searched",
                   "unknown",
-                  "refused",
-                  "not_searched"
+                  "refused"
                 ],
-                "description": "Whether this customer’s own finished tickets were looked for. unknown: that desk names nobody by number on this ticket. refused: it did not allow the question. not_searched: only the words were used. In these three cases say so if it matters, and do not claim that this customer was never told."
+                "description": "Whether this customer’s own tickets were looked for. unknown: that desk names nobody by number on this ticket. refused: it did not allow the question. In both cases say so if it matters, and do not claim that this customer was never told."
               },
               "customer_since": {
                 "type": [
@@ -7228,12 +7288,12 @@
                 "format": "date-time",
                 "description": "customer_since as an ISO time in UTC. Absent when customer_since is null."
               },
-              "customer_finished": {
+              "customer_tickets": {
                 "type": [
                   "integer",
                   "null"
                 ],
-                "description": "How many finished tickets of this customer were found."
+                "description": "How many other tickets of this customer were found. Unfinished ones that the desk says nobody answered are left out."
               },
               "customer_not_shown": {
                 "type": "array",
@@ -7261,7 +7321,41 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "Finished tickets of this customer without an answer above, at most ten, the newest with an answer first. To open one that is not_opened, call again with its number as one of the words."
+                "description": "Those of them without an answer above, at most ten, the newest with an answer first. To open one that is not_opened, call again with its number as one of the words."
+              },
+              "answered_lately": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "asked": {
+                      "type": "string",
+                      "description": "How the customer’s first message begins."
+                    },
+                    "status": {
+                      "enum": [
+                        "open",
+                        "pending",
+                        "finished"
+                      ],
+                      "description": "finished: solved or closed. open or pending: that ticket is not settled, so what the company said there is its word so far."
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "subject",
+                    "asked",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Other tickets with an answer of the company, the last changed first, at most twelve, that these words did not open. To read one, call again with its number as one of the words. Empty also when that desk does not say which are answered."
               },
               "left_out": {
                 "type": "integer",
@@ -7276,8 +7370,9 @@
               "matched",
               "customer",
               "customer_since",
-              "customer_finished",
+              "customer_tickets",
               "customer_not_shown",
+              "answered_lately",
               "left_out"
             ],
             "additionalProperties": false,
@@ -7485,7 +7580,11 @@
                 },
                 "has_draft": {
                   "type": "boolean",
-                  "description": "Your note on the last message is there already."
+                  "description": "A reply of yours to the last message is there already, as a private note."
+                },
+                "question_stands": {
+                  "type": "boolean",
+                  "description": "A question of yours to the team is there and nobody has answered it. Do not ask it again."
                 }
               },
               "required": [
@@ -7496,7 +7595,8 @@
                 "customer_name",
                 "waiting_since",
                 "last_words",
-                "has_draft"
+                "has_draft",
+                "question_stands"
               ],
               "additionalProperties": false
             }
@@ -7528,7 +7628,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "Follow these in every draft and answer. In rests_on name only the ones an answer really used. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
+            "description": "Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
           },
           "corrections": {
             "type": "array",
@@ -7806,6 +7906,44 @@
             ],
             "additionalProperties": false
           },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "question": {
+                  "type": "string"
+                },
+                "asked_at": {
+                  "type": "integer"
+                },
+                "asked_at_iso": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "asked_at as an ISO time in UTC. Absent when asked_at is null."
+                },
+                "state": {
+                  "enum": [
+                    "stands",
+                    "answered"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "question",
+                "asked_at",
+                "state"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What you asked the team on this ticket. stands: nobody of the team has written here since. answered: somebody has, in public or in a private note, so read it among the messages."
+          },
           "rules": {
             "type": "array",
             "items": {
@@ -7833,11 +7971,12 @@
               ],
               "additionalProperties": false
             },
-            "description": "The rules as they are now. Follow these in every draft and answer. In rests_on name only the ones an answer really used. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
+            "description": "The rules as they are now. Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
           }
         },
         "required": [
           "ticket",
+          "questions",
           "rules"
         ],
         "additionalProperties": false
@@ -7930,6 +8069,12 @@
               "type": "integer"
             }
           },
+          "questions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
           "answers_sent": {
             "type": "integer"
           },
@@ -7985,6 +8130,7 @@
           "waiting_now",
           "open_there",
           "drafts",
+          "questions",
           "answers_sent",
           "first_answer"
         ],
@@ -11534,8 +11680,11 @@
           ],
           "rules": [
             {
-              "$from": "desk-learn",
-              "pointer": "/rule/id"
+              "id": {
+                "$from": "desk-learn",
+                "pointer": "/rule/id"
+              },
+              "part": "Offer an exchange"
             }
           ]
         }

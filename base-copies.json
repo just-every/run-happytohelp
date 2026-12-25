@@ -6555,7 +6555,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/index.ts": {
-          "sha256": "7a0b953d8b431cd0b27367d842b91434e5699520fdaca33b6f611c31d371cb4c",
+          "sha256": "87a725d837343570efe4b98ec014f10f4b3cc0a0add184a033ec366dfa4d5b84",
           "mode": "100644"
         }
       }
@@ -6921,7 +6921,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/page-words.ts": {
-          "sha256": "8d3ce2b7e10731b4095227a9ec1ddc3dc8c9680f5bf5bfcdb52bafec59c8036a",
+          "sha256": "1c803b3e4e33e18e1fb2c0e74b6d3108f26fd07ef73bc1b7c30070ce9c896aeb",
           "mode": "100644"
         }
       }
@@ -6944,7 +6944,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/pages.ts": {
-          "sha256": "69a4f52c1e7e7c46740f8d755dda8d30fe4342fea47e5d4b5ed71e44774f406f",
+          "sha256": "87e4f83cf3c99908bbccc35c666d3b80563cde948ec7f58791ae4121aabf7b33",
           "mode": "100644"
         }
       }

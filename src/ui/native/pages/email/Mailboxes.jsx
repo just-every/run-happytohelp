@@ -44,7 +44,7 @@ export default function Mailboxes({projectId,role}) {
     {selected===mailbox.id&&mailbox.mode==='follow'&&<MailboxFollow mailbox={mailbox} projectId={projectId} act={act} busy={busy} onReconnect={reconnect} onDisconnect={disconnect} onLive={turnOnLive}/>}
     {selected===mailbox.id&&mailbox.mode==='live'&&<MailboxDetails key={mailbox.id} mailbox={mailbox} projectId={projectId} agents={agents} act={act} busy={busy} onReconnect={reconnect} onDisconnect={disconnect}/>}
    </div>)}
-   {editor&&<MailboxEditor key={editor.id||editor} readOnly={editor==='read'} act={act} oauth={result?.oauth} socketHosts={result?.socketHosts} socketPorts={result?.socketPorts} busy={busy} reconnect={typeof editor==='string'?null:editor} onDone={saved=>{setEditor(null);if(saved?.mode==='follow')setSelected(saved.id);}}/>}
+   {editor&&<MailboxEditor key={editor.id||editor} readOnly={editor==='read'} canConfirm={result?.canConfirm!==false} act={act} oauth={result?.oauth} socketHosts={result?.socketHosts} socketPorts={result?.socketPorts} busy={busy} reconnect={typeof editor==='string'?null:editor} onDone={saved=>{setEditor(null);if(saved?.mode==='follow')setSelected(saved.id);}}/>}
    {dialog}
   </div>
  </Section>;

@@ -22,8 +22,19 @@ export async function requireStepUp(c:Context<AppEnv>,actor:{id:string;projectId
  if(mailbox?recentMailboxProof(security):recentStepUp(security))return
  // On a read (an export door, the mailbox callback) the refusal is recorded once, after the read's own D1 reads (platform/read-effects.ts).
  if(actor.projectId)await afterReads(c,auditStatement(c.env.DB,{projectId:actor.projectId,category:'auth',action:'step_up.required',outcome:'refused',actor:{type:'user',id:actor.id},source:requestSource(c),purpose}))
- const account=await c.env.DB.prepare('SELECT u.email,EXISTS(SELECT 1 FROM credentials WHERE user_id=u.id) has_password FROM users u WHERE u.id=?').bind(actor.id).first<{email:string;has_password:number}>(),hasPassword=Boolean(account?.has_password)
- // With a password, offer the email link only where one can be sent.
- const byMail=Boolean(account&&linkOrigin(c.env))&&await signinMailReaches(c.env,account!.email)
+ const {hasPassword,byMail}=await waysToConfirm(c,actor.id)
  throw new HTTPException(403,{res:jsonResponse({accountId:actor.id,error:mailbox?'Confirm it is you with an email sign-in link, then try again.':security.hasFactor?'Confirm it is you with your authenticator code or passkey, then try again.':hasPassword?'Confirm your password, then try again.':'Confirm it is you with an email sign-in link, then try again.',code:'step_up_required',methods:mailbox?['email_link']:security.hasFactor?['totp','webauthn','recovery']:hasPassword?['password',...(byMail?['email_link']:[])]:['email_link'],purpose},403)})
+}
+
+/** With a password, the email link is offered only where one can be sent. */
+async function waysToConfirm(c:Context<AppEnv>,id:string){
+ const account=await c.env.DB.prepare('SELECT u.email,EXISTS(SELECT 1 FROM credentials WHERE user_id=u.id) has_password FROM users u WHERE u.id=?').bind(id).first<{email:string;has_password:number}>()
+ return {hasPassword:Boolean(account?.has_password),byMail:Boolean(account&&linkOrigin(c.env))&&await signinMailReaches(c.env,account!.email)}
+}
+
+/** Whether requireStepUp can be met at all, to say so before a person begins work that ends with it. */
+export async function canConfirm(c:Context<AppEnv>,actor:{id:string;security?:ActorSecurity}){
+ if(actor.security?.installation||actor.security?.hasFactor)return true
+ const {hasPassword,byMail}=await waysToConfirm(c,actor.id)
+ return hasPassword||byMail
 }

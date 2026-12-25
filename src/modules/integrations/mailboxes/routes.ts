@@ -5,7 +5,7 @@ import {Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {AppEnv,Env} from '../../../platform/env'
 import {scope,text} from '../../management/common'
-import {requireStepUp} from '../../identity/two-factor/step-up'
+import {canConfirm,requireStepUp} from '../../identity/two-factor/step-up'
 import {auditStatement,requestSource} from '../../audit/record'
 import {address,assertAddressAvailable,getMailbox,publicMailbox,saveConnection} from './store'
 import {mailboxOAuthRoutes,beginOAuth,callbackUrl} from './oauth-routes'
@@ -24,7 +24,7 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
  app.get('/projects/:projectId/mailboxes',async c=>{
   const actor=await scope(c),rows=await c.env.DB.prepare('SELECT * FROM mailbox_connections WHERE project_id=? ORDER BY created_at,id').bind(actor.projectId).all<MailboxRow>()
   const oauth=Object.fromEntries((['gmail','microsoft'] as const).map(provider=>{const config=oauthConfig(c.env,provider);return [provider,{ready:Boolean(config.clientId&&config.clientSecret&&c.env.INTEGRATION_ENCRYPTION_KEY),callbackUrl:callbackUrl(c,provider)}]}))
-  return c.json({data:await Promise.all(rows.results.map(row=>publicMailbox(c.env,row))),oauth,socketHosts:socketHosts(c.env),socketPorts:socketPorts(c.env)})
+  return c.json({data:await Promise.all(rows.results.map(row=>publicMailbox(c.env,row))),oauth,socketHosts:socketHosts(c.env),socketPorts:socketPorts(c.env),canConfirm:await canConfirm(c,actor)})
  })
  app.post('/projects/:projectId/mailboxes',async c=>{
   const actor=await scope(c,true);await requireStepUp(c,actor,'integration.install')

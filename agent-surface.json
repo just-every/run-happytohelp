@@ -1656,7 +1656,7 @@
                   "items": {
                     "type": "object"
                   },
-                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                  "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
                 },
                 "facts": {
                   "type": "array",
@@ -2504,6 +2504,10 @@
                     },
                     "answered_at": {
                       "type": "string"
+                    },
+                    "owner_note": {
+                      "type": "string",
+                      "description": "Why he said no. For you, never for a customer."
                     }
                   },
                   "required": [
@@ -2974,7 +2978,7 @@
                 "items": {
                   "type": "object"
                 },
-                "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+                "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
               },
               "scheduled_replies": {
                 "type": "array",
@@ -7228,6 +7232,92 @@
               "additionalProperties": false
             }
           },
+          "private_notes": {
+            "type": "object",
+            "properties": {
+              "meaning": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "open",
+                        "pending",
+                        "finished"
+                      ],
+                      "description": "finished: solved or closed. open or pending: that ticket is not settled, so what the company said there is its word so far."
+                    },
+                    "same_customer": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "author": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Null when that desk gives no name with its messages."
+                    },
+                    "author_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "at": {
+                      "type": "integer"
+                    },
+                    "at_iso": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "at as an ISO time in UTC. Absent when at is null."
+                    },
+                    "cut": {
+                      "type": "boolean",
+                      "description": "The note is longer than what is shown."
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "url",
+                    "subject",
+                    "status",
+                    "same_customer",
+                    "note",
+                    "author",
+                    "author_id",
+                    "at",
+                    "cut"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "At most twelve, the best match first, and of one ticket the newest three. Yours are not among them."
+              }
+            },
+            "required": [
+              "meaning",
+              "notes"
+            ],
+            "additionalProperties": false
+          },
           "coverage": {
             "type": "object",
             "properties": {
@@ -7266,7 +7356,7 @@
               },
               "matched": {
                 "type": "integer",
-                "description": "Tickets that the words found. More than are shown: use more telling words."
+                "description": "Tickets that the words found. When there are more than are shown, what you need may be among the others: use more telling words."
               },
               "customer": {
                 "enum": [
@@ -7381,6 +7471,7 @@
         },
         "required": [
           "answers",
+          "private_notes",
           "coverage"
         ],
         "additionalProperties": false
@@ -7648,24 +7739,31 @@
                 },
                 "person_sent": {
                   "type": "string"
+                },
+                "how": {
+                  "enum": [
+                    "changed",
+                    "own_words"
+                  ]
                 }
               },
               "required": [
                 "id",
                 "number",
                 "you_wrote",
-                "person_sent"
+                "person_sent",
+                "how"
               ],
               "additionalProperties": false
             },
-            "description": "Drafts a person changed before sending. If one teaches something general, keep it with happytohelp.outside_desk.learn."
+            "description": "What a person sent instead of your draft, newest first. changed: your draft with other words in it. own_words: an answer of their own, which may correct you or only fit that customer. Look through these before you write to anybody. If one teaches something general, keep it with happytohelp.outside_desk.learn."
           },
           "owner_answers": {
             "type": "array",
             "items": {
               "type": "object"
             },
-            "description": "What became of answers of yours that waited for the owner, newest first. Take back one that no longer fits with happytohelp.outside_desk.withdraw."
+            "description": "What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with happytohelp.outside_desk.withdraw."
           },
           "kinds": {
             "type": "array",

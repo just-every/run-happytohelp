@@ -191,6 +191,7 @@ no text), and Stop. Its rules can only make yours stricter.
   {"id": "external", "class": "external", "do": "autonomous"}
   ```
 
+- **A workflow does not write to a customer because of what your agent did.** Workflows that your team or a customer sets off go on as before.
 - **Only a rule that you save counts**, signed in to HappyToHelp yourself, after you turned this on. No rule, pass or yes that your
   Business signs lets an answer go. Its rules can still hold one back.
 

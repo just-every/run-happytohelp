@@ -7,7 +7,8 @@ import {beginAsking,endAsking,type Ending} from '../../vendor/agent-base/modules
 
 /** Whatever opened this workspace before the owner turned the setting on: every sign-in of its people, every link and invitation that
  * would make one, every connected app, and every paired computer with the work it holds. A phone ends with its sign-in (migration 385).
- * Visitors keep theirs. */
+ * Whoever read the chat widget's secret on its settings page can sign in as any customer, so each workspace gets a new one, and the visits
+ * of customers who proved who they are end. Visitors who only chat keep theirs. */
 const ends=(env:Env):Ending=>only=>{
  const now=Date.now(),stamp=new Date(now).toISOString(),end=(sql:string)=>env.DB.prepare(`${sql} AND ${only.sql}`).bind(now,...only.values)
  const run=(sql:string,...values:string[])=>env.DB.prepare(`${sql} AND ${only.sql}`).bind(...values,...only.values)
@@ -20,7 +21,10 @@ const ends=(env:Env):Ending=>only=>{
   run('UPDATE local_devices SET revoked_at=?,worker_ready_at=NULL WHERE revoked_at IS NULL',stamp),run('UPDATE local_grants SET revoked_at=? WHERE revoked_at IS NULL',stamp),
   run('UPDATE local_pairings SET redeemed_at=? WHERE redeemed_at IS NULL',stamp),run("UPDATE local_authorizations SET status='denied' WHERE status IN ('pending','approved')"),
   run("UPDATE identity_recovery_requests SET state='cancelled',pending_secret=NULL,pending_passkey=NULL,passkey_challenge=NULL WHERE state IN ('pending','authorized')"),
-  run('DELETE FROM preview_grants WHERE public_demo=0'),
+  run('DELETE FROM preview_grants WHERE public_demo=0'),env.DB.prepare(`UPDATE projects SET verification_secret=lower(hex(randomblob(32))) WHERE ${only.sql}`).bind(...only.values),
+  end(`UPDATE sessions SET revoked_at=? WHERE revoked_at IS NULL AND role='contact'
+   AND (contact_id IN (SELECT id FROM contacts WHERE is_verified=1) OR token_hash IN (SELECT token_hash FROM portal_session_proofs))`),
+  end('UPDATE portal_links SET consumed_at=? WHERE consumed_at IS NULL'),
   env.DB.prepare(`DELETE FROM agent_door_effect_head WHERE ${only.sql}`).bind(...only.values)]
 }
 /** Before anything else a request, a queue or the clock does here. */

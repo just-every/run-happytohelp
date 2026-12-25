@@ -7550,7 +7550,21 @@
         "modules/business-settings/types.ts",
         "modules/business-settings/validation.ts",
         "modules/business-settings/verify.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/business-settings/apply.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b",
+        "src/vendor/agent-base/modules/business-settings/types.ts": "993480b411ce4bc49afa5d41b9ca54c80fb5ef8b"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/business-settings/apply.ts": {
+          "sha256": "3e173987e284bbd176430d51d0759aed8874234cf59567992633e25463d7c634",
+          "mode": "100644"
+        },
+        "src/vendor/agent-base/modules/business-settings/types.ts": {
+          "sha256": "cf89c040a2190bad341030922300053ed334474f25357bdc48f485165116dc4a",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/demo",

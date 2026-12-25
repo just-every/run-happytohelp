@@ -2588,6 +2588,10 @@
                 "left_out": {
                   "type": "integer"
                 },
+                "answered_mail": {
+                  "type": "boolean",
+                  "description": "Whether mail the business has already answered comes in too, as solved tickets: that of the last 30 days, and all from then on. While it is false, you do not know how the same question was answered before. The owner or an admin can turn it on under Settings, Email."
+                },
                 "refused": {
                   "type": "integer",
                   "description": "Only when there are any: messages that could not be brought in. The owner sees why under Move in. Somebody may wait in one of them."
@@ -2601,6 +2605,7 @@
                 "state",
                 "last_read_at",
                 "left_out",
+                "answered_mail",
                 "meaning"
               ],
               "additionalProperties": false
@@ -2703,6 +2708,12 @@
               "maxLength": 200
             },
             "maxItems": 20
+          },
+          "replaces": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "When this note takes the place of one you left on this ticket, such as a draft that is out of date: its id, from happytohelp.notes.read. The team then sees the old one folded away as replaced."
           }
         },
         "required": [
@@ -3009,6 +3020,26 @@
                   "next"
                 ],
                 "additionalProperties": false
+              },
+              "answered_before": {
+                "type": "array",
+                "description": "Only on a ticket that waits in a mailbox people still answer from: up to three other tickets on which the team answered something like it, best match first. Words are compared, not meaning. Read them with happytohelp.conversations.read before you write, follow what the team said there, and never tell this customer about another. followed_mailboxes in happytohelp.conversations.list says whether answered mail is brought in at all.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "answered_at": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "answered_at"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "if_it_cannot_wait": {
                 "type": "object",
@@ -5672,7 +5703,8 @@
             "items": {
               "type": "object"
             },
-            "maxItems": 100
+            "maxItems": 100,
+            "description": "Newest first. replaced: true marks one that a newer note took the place of."
           },
           "more": {
             "type": "boolean",

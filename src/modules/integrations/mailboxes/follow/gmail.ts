@@ -9,13 +9,13 @@ import type {Body,MailboxReader} from './reader'
 const base='https://gmail.googleapis.com/gmail/v1/users/me',PAGE=100,AT_ONCE=8,TEXT=50_000
 interface Part {mimeType?:string;filename?:string;headers?:{name:string;value:string}[];body?:{data?:string};parts?:Part[]}
 interface Message {id:string;threadId:string;labelIds?:string[];internalDate?:string;payload?:Part}
-/** The first look walks the inbox page by page from a baseline; later ones read only what Gmail says changed since. */
+/** The first look walks the inbox, and the sent mail when answered mail is wanted, page by page from a baseline; later ones read only what Gmail says changed since. */
 type Seen={history:string}|{baseline:string;page?:string}
 const parts=(part:Part|undefined):Part[]=>part?[part,...(part.parts??[]).flatMap(parts)]:[]
 const text=(part:Part|undefined)=>part?.body?.data?new TextDecoder().decode(unbase64(part.body.data)):''
 
 /** Reads Gmail with GET requests under gmail.readonly, a permission that cannot send, label or mark anything. */
-export function gmailReader(env:Env,row:MailboxRow,own:ReadonlySet<string>):MailboxReader{
+export function gmailReader(env:Env,row:MailboxRow,own:ReadonlySet<string>,answered:boolean):MailboxReader{
  let token:Promise<string>|undefined
  const get=async<T>(path:string,limit?:number)=>providerJson<T>(base+path,{headers:bearer(await (token??=accessToken(env,row)))},limit)
  const each=async<A,B>(list:A[],work:(item:A)=>Promise<B>)=>{const out:B[]=[];for(let start=0;start<list.length;start+=AT_ONCE)out.push(...await Promise.all(list.slice(start,start+AT_ONCE).map(work)));return out}
@@ -37,7 +37,7 @@ export function gmailReader(env:Env,row:MailboxRow,own:ReadonlySet<string>):Mail
    }
    if(!from||!('history' in from)){
     const baseline=from?.baseline??(await get<{historyId:string}>('/profile')).historyId
-    const list=await get<{threads?:{id:string}[];nextPageToken?:string}>(`/threads?${new URLSearchParams({labelIds:'INBOX',maxResults:String(PAGE),q:`after:${Math.floor(since/1000)}`,...(from?.page?{pageToken:from.page}:{})})}`)
+    const list=await get<{threads?:{id:string}[];nextPageToken?:string}>(`/threads?${new URLSearchParams({...(answered?{}:{labelIds:'INBOX'}),maxResults:String(PAGE),q:`${answered?'{in:inbox in:sent} ':''}after:${Math.floor(since/1000)}`,...(from?.page?{pageToken:from.page}:{})})}`)
     ids=(list.threads??[]).map(thread=>thread.id);more=!!list.nextPageToken
     next=more?{baseline,page:list.nextPageToken}:{history:baseline}
    }

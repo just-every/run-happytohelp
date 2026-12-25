@@ -20,12 +20,12 @@ const DAY=86400000,LEASE=5*60000,STUCK=5*60000,LONGEST=120,REFUSED=500,LONGEST_P
 /** A mailbox that was read to the end is looked at again after this long. */
 export const LOOK_AGAIN_MS=5*60000
 /** What the connection remembers between looks: the folder of sent mail, whether the mailbox is a shared one, until when
- * its provider asked not to be asked, what it saw last, and the import under way. */
-export interface FollowCursor {mode:'history';follow:1;sent?:string;shared?:1;pause?:number;seen?:string;whole?:boolean;cut?:1;left_out?:number;refused?:string[];batch?:{run:string;seen?:string;keys:string[];more:boolean;left_out:number}}
+ * its provider asked not to be asked, whether answered mail comes in too, what it saw last, and the import under way. */
+export interface FollowCursor {mode:'history';follow:1;sent?:string;shared?:1;pause?:number;answered?:1;seen?:string;whole?:boolean;cut?:1;left_out?:number;refused?:string[];batch?:{run:string;seen?:string;keys:string[];more:boolean;left_out:number}}
 
 export async function readerOf(env:Env,row:MailboxRow,cursor:FollowCursor):Promise<MailboxReader>{
  const own=new Set([row.address,...(await env.DB.prepare('SELECT address FROM mailbox_addresses WHERE mailbox_id=?').bind(row.id).all<{address:string}>()).results.map(entry=>entry.address)].map(address=>address.toLowerCase()))
- if(row.provider==='gmail')return gmailReader(env,row,own)
+ if(row.provider==='gmail')return gmailReader(env,row,own,cursor.answered===1)
  if(row.provider==='microsoft')return graphReader(env,row,own,sharedMailbox(row))
  if(row.provider==='imap'&&cursor.sent)return imapReader(env,await readCredential<ImapCredential>(env,row),cursor.sent,own)
  throw new HTTPException(409,{message:'This mailbox cannot be read this way'})
@@ -69,7 +69,7 @@ export async function followMailbox(env:Env,projectId:string,mailboxId:string):P
   }
   const reader=await readerOf(env,row,cursor),since=await lookSince(env,row,now),look=await reader.look(cursor.seen,since)
   if(!look){await save(cursor);return {state:'up_to_date'}}
-  const news=await newsOf(env,row,reader,look.threads,{whole:!!look.whole,since,refused:new Set(cursor.refused)}),left_out=look.whole||look.cut?look.leftOut:(cursor.left_out??0)+look.leftOut
+  const news=await newsOf(env,row,reader,look.threads,{whole:!!look.whole,since,refused:new Set(cursor.refused),answered:cursor.answered===1}),left_out=look.whole||look.cut?look.leftOut:(cursor.left_out??0)+look.leftOut
   // A page that did not fit is looked at again. What it brought is here by then and is passed over.
   const {cut:_,...known}=cursor,kept={...known,...(look.cut?{cut:1 as const}:{})}
   const seen=news.more?cursor.seen:look.seen,more=news.more||!!look.more

@@ -49,7 +49,7 @@ import {doNotWriteTool,doNotWriteSchema} from './do-not-write'
 import {factTools} from './facts'
 import {toolWithTimes} from './times'
 import {outsideDeskTools} from './outside-desk'
-import {besideMailbox,withOtherDesk} from './other-desk'
+import {answeredBeforeSchema,besideMailbox,withOtherDesk} from './other-desk'
 import {withCustomerFacts} from './facts-told'
 import {askedOwnerSchema,withOwnerAnswers} from './owner-answers'
 import {ticketFactsSchema} from './facts-shape'
@@ -76,7 +76,7 @@ const record={type:'object'},array={type:'array',items:record}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
  'conversations.list':listOutput,
- 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema,if_it_cannot_wait:cannotWaitSchema}},
+ 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema,answered_before:answeredBeforeSchema,if_it_cannot_wait:cannotWaitSchema}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. mail_subject is the subject of a new mail that joined this ticket under another subject: the customer may be asking about something else. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
  'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100,description:'Newest first. replaced: true marks one that a newer note took the place of.'},more:{type:'boolean',description:'Older notes were left out.'}},

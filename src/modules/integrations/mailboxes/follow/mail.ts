@@ -39,6 +39,8 @@ export function readMail(head:MailHeaders,own:ReadonlySet<string>,now:number):Ma
   // A group that passes a customer's mail on marks it as a list.
   machine:sent?reasons.some(reason=>['auto-submitted','x-autoreply'].includes(reason)):!from||automatic||header('list-unsubscribe-post')!==undefined&&!/\blist\b/i.test(header('precedence')??'')||!behind&&reasons.some(reason=>['no-reply','receipt-or-notice'].includes(reason)),inbox:head.inbox,answered:head.answered}
 }
+/** The business gave this customer an answer, and nobody waits any more. */
+export const wasAnswered=({mails,waits}:Thread)=>{const asked=mails.findIndex(mail=>!mail.ours);return !waits&&asked>=0&&mails.slice(asked).some(mail=>mail.ours)}
 const sameCompany=(email:string,own:ReadonlySet<string>)=>{const domain=companyDomain(email);return !!domain&&[...own].some(address=>companyDomain(address)===domain)}
 
 /** How mail programs begin the subject of a message that is passed on. */

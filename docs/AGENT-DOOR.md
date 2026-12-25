@@ -1332,6 +1332,11 @@ minutes. The first page names each such mailbox in `followed_mailboxes`, with `s
 `last_read_at` and how much automatic mail was left out. Unless `state` is `up_to_date`,
 the list may miss a message or an answer given there. The owner connects it in
 **Settings → Email**.
+`answered_mail` says whether mail that people there have answered comes in as well, as solved tickets. Then
+`happytohelp.conversations.read` names under `answered_before` up to three tickets on which the team answered something like this one. Read
+them before you draft, follow what the team said there, and tell no customer about another. HappyToHelp compares words, not
+meaning. While `answered_mail` is false you do not know how the same question was answered before: suggest to the owner to turn
+it on.
 `happytohelp.conversations.draft` and `.note` look at that one exchange in the mailbox again before they save. If
 something changed there you get `revision_conflict` and nothing is saved: read the ticket again after about two minutes.
 A `mailbox_note` in the result says that the mailbox did not answer, so nobody could check.

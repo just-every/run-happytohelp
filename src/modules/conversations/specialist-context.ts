@@ -88,11 +88,12 @@ async function articles(env:Env,actor:Actor,wanted:Set<string>){
   .map(async ({row})=>({ref:await sourceRef(actor.projectId,'article',row.id),title:row.title,summary:redactRepositoryContent(row.summary),content:redactRepositoryContent(clip(row.content,limits.articleText))})))
 }
 
-async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:Set<string>){
+/** The team's best answers to what is asked in this conversation, best first. */
+async function rankedAnswers(env:Env,actor:Actor,conversationId:string,wanted:Set<string>){
  // A team reply and the customer turn just before it, in another conversation
  // this sponsor may see. Erased, erasing, blocked or deleted customers, spam and
  // merged-away conversations never contribute.
- const rows=(await env.DB.prepare(`SELECT a.id,a.content AS answer,a.created_at,c.subject,ct.name,ct.email,
+ const rows=(await env.DB.prepare(`SELECT a.id,a.conversation_id,a.content AS answer,a.created_at,c.subject,ct.name,ct.email,
    (SELECT q.content FROM messages q WHERE q.project_id=a.project_id AND q.conversation_id=a.conversation_id
     AND q.actor_role='contact' AND q.erased_at IS NULL AND q.revision<a.revision ORDER BY q.revision DESC LIMIT 1) AS question
   FROM messages a
@@ -104,7 +105,7 @@ async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:S
   AND ${ticketScopeSql('?','c','c.group_id',false)}
   AND EXISTS(SELECT 1 FROM json_each(?) term WHERE instr(lower(c.subject||' '||a.content),term.value)>0)
   ORDER BY a.created_at DESC LIMIT ?`).bind(actor.projectId,conversationId,actor.id,JSON.stringify([...wanted]),limits.candidates)
-  .all<{id:string;answer:string;created_at:number;subject:string|null;name:string|null;email:string|null;question:string|null}>()).results
+  .all<{id:string;conversation_id:string;answer:string;created_at:number;subject:string|null;name:string|null;email:string|null;question:string|null}>()).results
  const best=new Map<string,{score:number;row:typeof rows[number]}>()
  for(const row of rows){
   if(!row.question?.trim())continue
@@ -114,7 +115,19 @@ async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:S
   const key=`${row.subject}\u0000${row.question}`
   if((best.get(key)?.score??-1)<score)best.set(key,{score,row})
  }
- return Promise.all([...best.values()].sort((a,b)=>b.score-a.score).slice(0,limits.answers).map(async ({row})=>({
+ return [...best.values()].sort((a,b)=>b.score-a.score).map(({row})=>row)
+}
+
+/** The conversations in which the team answered what this customer asks, by id alone: no word of another customer. */
+export async function answeredBefore(env:Env,actor:Actor,conversationId:string){
+ const asked=await env.DB.prepare(`SELECT c.subject,m.content FROM conversations c JOIN messages m ON m.project_id=c.project_id AND m.conversation_id=c.id AND m.actor_role='contact' AND m.erased_at IS NULL
+  WHERE c.project_id=? AND c.id=? ORDER BY m.revision DESC LIMIT 1`).bind(actor.projectId,conversationId).first<{subject:string|null;content:string}>()
+ const found=asked?await rankedAnswers(env,actor,conversationId,topicTerms(`${asked.subject??''} ${asked.content}`)):[]
+ return [...new Map(found.map(row=>[row.conversation_id,{id:row.conversation_id,answered_at:iso(row.created_at)}])).values()].slice(0,limits.answers)
+}
+
+async function earlierAnswers(env:Env,actor:Actor,conversationId:string,wanted:Set<string>){
+ return Promise.all((await rankedAnswers(env,actor,conversationId,wanted)).slice(0,limits.answers).map(async row=>({
   // A chat's subject is often its first message; do not return it twice.
   ref:await sourceRef(actor.projectId,'answer',row.id),subject:row.subject===row.question?'':scrubEarlier(await inWords(env,actor,row.subject??''),row),question:scrubEarlier(clip(await inWords(env,actor,row.question!),limits.answerText),row),
   answer:scrubEarlier(clip(await inWords(env,actor,row.answer),limits.answerText),row),answered_at:iso(row.created_at),

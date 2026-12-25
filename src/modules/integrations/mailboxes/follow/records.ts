@@ -5,7 +5,7 @@ import {emailKey} from '../../../move-in/contact-keys'
 import {contactDigests} from '../../../move-in/identities'
 import {nativeId} from '../../../move-in/readers/common'
 import type {MailboxRow} from '../types'
-import type {Mail,Thread} from './mail'
+import {wasAnswered,type Mail,type Thread} from './mail'
 import type {Body,MailboxReader} from './reader'
 
 const MESSAGES=80,BYTES=1024*1024
@@ -16,11 +16,11 @@ interface Held {conversation:string;source:string;open:boolean}
 
 /** What is new in these exchanges, as one file for Move in. `keys` names what it brings, `more` that some is left. */
 export interface News {bytes:Uint8Array|null;keys:string[];more:boolean;tickets:number;messages:number;statuses:number}
-export async function newsOf(env:Env,row:MailboxRow,reader:MailboxReader,threads:Thread[],{whole,since,refused}:{whole:boolean;since:number;refused:ReadonlySet<string>}):Promise<News>{
+export async function newsOf(env:Env,row:MailboxRow,reader:MailboxReader,threads:Thread[],{whole,since,refused,answered}:{whole:boolean;since:number;refused:ReadonlySet<string>;answered:boolean}):Promise<News>{
  const key=keys(row),project=row.project_id,held=await heldHere(env,project,threads,key),now=new Date().toISOString()
- // Whoever waits longest comes first, after what is news for a conversation already here.
- const wanted=threads.map(thread=>({thread,here:held.of(thread)})).filter(({thread,here})=>here||thread.waits)
-  .sort((a,b)=>Number(!a.here)-Number(!b.here)||a.thread.mails.at(-1)!.at-b.thread.mails.at(-1)!.at)
+ // After what is news for a conversation already here, whoever waits longest comes first, then the latest answers when they were asked for.
+ const wanted=threads.map(thread=>({thread,here:held.of(thread)})).filter(({thread,here})=>here||thread.waits||answered&&wasAnswered(thread))
+  .sort((a,b)=>Number(!a.here)-Number(!b.here)||Number(!!b.here||b.thread.waits)-Number(!!a.here||a.thread.waits)||(a.thread.mails.at(-1)!.at-b.thread.mails.at(-1)!.at)*(a.here||a.thread.waits?1:-1))
  const gone=await erased(env,project,wanted.flatMap(({thread})=>thread.mails)),lines:string[]=[],people=new Map<string,{name:string;email:string}>(),brought:string[]=[]
  let size=0,messages=0,tickets=0,statuses=0,more=false
  const put=(record:unknown)=>{const line=JSON.stringify(record);size+=line.length*2;lines.push(line)}
@@ -37,7 +37,7 @@ export async function newsOf(env:Env,row:MailboxRow,reader:MailboxReader,threads
   messages+=fresh.length;brought.push(...fresh.map(mail=>key(mail.id)))
   if(!here){
    tickets++;brought.push(root)
-   put({type:'conversation',id:root,requester_id:sender(thread.mails.find(mail=>!mail.ours)!.from!.email),subject:thread.mails[0].subject,provider:row.provider,mailbox:row.address,state:'open',updated_at:now,messages:fresh.map(mail=>({...told(mail),attachments:[]}))})
+   put({type:'conversation',id:root,requester_id:sender(thread.mails.find(mail=>!mail.ours)!.from!.email),subject:thread.mails[0].subject,provider:row.provider,mailbox:row.address,state:thread.waits?'open':'solved',updated_at:now,messages:fresh.map(mail=>({...told(mail),attachments:[]}))})
    continue
   }
   for(const mail of fresh)put({type:'ticket_comment',ticket_id:here.source,mailbox:row.address,...told(mail)})

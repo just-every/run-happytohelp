@@ -981,7 +981,8 @@ asked for or stored. The first messages are here a minute or two later.
 
 **What it reads.** The Inbox and the folder with sent mail, for the last 30 days. It
 first reads who wrote to whom, when and about what. Then it reads the words only of
-conversations that wait and of those already here. Files are named and not copied. It
+conversations that wait and of those already here, unless you also want
+[what you have answered](#bring-in-what-you-have-answered-too). Files are named and not copied. It
 opens folders for reading only, and asks for messages in the way that leaves them
 unread.
 
@@ -1000,6 +1001,20 @@ Inbox, deleting it, or marking it as junk. Your own absence notice does not, and
 does passing the message on to a colleague or a supplier. A customer who writes again waits again, in
 the same ticket. The mailbox is read every five minutes, and **Read now** in
 **Settings → Email** reads it at once.
+
+#### Bring in what you have answered too
+
+Without this, your agent does not know that you answered the same question last week. Open the mailbox in **Settings → Email** and
+choose **Bring in answered mail too**. HappyToHelp asks for your password or code, because it then stores more of your
+customers' words.
+
+- What you answered in the last 30 days comes in over the next minutes, as solved conversations, and every answer from then on.
+- For a waiting ticket, your agent is pointed to up to three conversations in which you answered something like it. It compares words,
+  not meaning.
+- Mail that nobody answered stays out, and so do newsletters and automatic mail. Gmail also finds conversations you have archived.
+  Elsewhere the customer's message must still lie in the Inbox.
+- **Stop bringing in answered mail** ends it. What came in stays.
+- It is off until you choose it, also after an update.
 
 **Before a draft is saved.** When the agent saves a draft or a private note on such a ticket, HappyToHelp looks at
 that conversation in the mailbox once more. Has somebody written or answered there since, or put the mail away, then

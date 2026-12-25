@@ -13,6 +13,7 @@ import {oauthConfig} from './oauth-provider'
 import {socketHosts,socketPorts,validateReadingHost,validateSocketHost,validateSocketPort,verifyImap} from './socket'
 import {findSentFolder} from './follow/imap'
 import {followMailbox} from './follow/sync'
+import {bringAnswered} from './follow/answered'
 import {syncMailbox} from './sync'
 import type {MailboxIncoming,MailboxRow,ImapCredential} from './types'
 
@@ -71,6 +72,15 @@ export function createMailboxRoutes(receive?:(env:Env,message:MailboxIncoming)=>
   try{await verifyImap(c.env,credential)}catch{throw new HTTPException(502,{message:'IMAP or SMTP connection failed; verify TLS hosts and credentials'})}
   await scope(c,true)
   await saveConnection(c.env,{id:row.id,projectId:actor.projectId,provider:'imap',address:row.address,displayName:row.display_name,actorId:actor.id,credential,mode:'live',addresses:[{address:row.address,canSend:true}],expectedVersion:row.credential_version})
+  return c.json({data:await publicMailbox(c.env,await getMailbox(c.env,actor.projectId,row.id))})
+ })
+ // More of a mailbox's words are copied from here on, so whoever runs the workspace says so and confirms that it is them.
+ app.post('/projects/:projectId/mailboxes/:mailboxId/answered',async c=>{
+  const actor=await scope(c,true),{on}=await c.req.json()
+  if(typeof on!=='boolean')throw new HTTPException(400,{message:'Give on as true or false'})
+  if(on)await requireStepUp(c,actor,'integration.install')
+  const row=await getMailbox(c.env,actor.projectId,c.req.param('mailboxId'))
+  await bringAnswered(c.env,row,on,auditStatement(c.env.DB,{projectId:actor.projectId,category:'integration',action:on?'mailbox.answered_on':'mailbox.answered_off',actor:{type:'user',id:actor.id},source:requestSource(c),target:{type:'mailbox',id:row.id}}))
   return c.json({data:await publicMailbox(c.env,await getMailbox(c.env,actor.projectId,row.id))})
  })
  app.delete('/projects/:projectId/mailboxes/:mailboxId',async c=>{

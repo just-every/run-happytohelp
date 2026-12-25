@@ -193,7 +193,7 @@ export function playedMailbox({address='help@desk.example',password='app-passwor
   if(request.method!=='GET')return new Response(null,{status:403})
   const path=url.pathname.replace('/gmail/v1/users/me',''),q=url.searchParams
   if(path==='/profile')return Response.json({emailAddress:address,historyId:String(1000+changes.length)})
-  if(path==='/threads')return Response.json({threads:threads().filter(id=>mails.some(mail=>mail.thread===id&&mail.labels.includes(q.get('labelIds'))&&mail.at/1000>=Number(q.get('q').slice(6)))).map(id=>({id}))})
+  if(path==='/threads')return Response.json({threads:threads().filter(id=>mails.some(mail=>mail.thread===id&&mail.labels.some(label=>q.has('labelIds')?label===q.get('labelIds'):q.get('q').startsWith('{in:inbox in:sent} ')&&['INBOX','SENT'].includes(label))&&mail.at/1000>=Number(q.get('q').match(/after:(\d+)$/)[1]))).map(id=>({id}))})
   if(path==='/history'){const from=Number(q.get('startHistoryId'))-1000;return Response.json({historyId:String(1000+changes.length),...(changes.length>from?{history:changes.slice(from).map((threadId,i)=>({id:String(1001+from+i),messages:[{id:'x',threadId}]}))}:{})})}
   let match
   if(match=path.match(/^\/threads\/(.+)$/)){const all=mails.filter(mail=>mail.thread===match[1]);return all.length?Response.json({messages:all.map(mail=>message(mail,'metadata'))}):new Response(null,{status:404})}
@@ -307,6 +307,14 @@ export async function mailboxFollowJourney(provider,{shared=false}={}){
   assert.deepEqual((await notes()).map(note=>[note.content,!!note.replaced]),[['Yes, since June.',false],['Yes, since May.',true]]);await look()
   const back=await list();assert.deepEqual(back.names,['New here','Export stops']);assert.equal(back.conversations[1].id,tess.id,'the same person goes on in the same ticket')
   const runs=async()=>(await app.first("SELECT count(*) n FROM move_in_runs WHERE vendor='mailbox'")).n,before=await runs();await look();assert.equal(await runs(),before,'a look with nothing new leaves nothing behind')
+  if(provider==='gmail'){
+   // The owner wants the answered mail too: it comes in as solved, with the name of who answered, and the agent is pointed to it.
+   const answered=box.arrives({from:'Ina <ina@else.example>',subject:'Export',text:'Does the export have an API?',at:ago(5*day)});box.answers(answered,'Yes, the API is under Settings.',{at:ago(4*day)});box.archives(answered);await look()
+   const ina=async()=>(await call('conversations.list',{q:'Export'})).conversations.find(row=>row.subject==='Export');assert.equal(await ina(),undefined,'no word of answered mail before')
+   await app.ok(`${boxes}/${connected.id}/answered`,{token,body:{on:true}});await look();await look();const past=await ina();assert.equal(past.status,'solved')
+   assert.deepEqual((await list()).names,back.names);assert.ok((await call('conversations.read',{id:api.id})).ticket.answered_before.some(row=>row.id===past.id))
+   assert.equal(JSON.parse((await app.first("SELECT s.author_json FROM move_in_message_sources s JOIN messages m ON m.id=s.message_id WHERE m.conversation_id=? AND m.actor_role='operator'",past.id)).author_json).name,box.address)
+  }
   if(provider==='microsoft'){
    const {graph}=box,poll=()=>app.call(`${boxes}/${connected.id}/poll`,{token,body:{}}),state=async()=>(await list()).followed_mailboxes[0].state
    // Microsoft keeps one conversation for two customers who begin under the same subject. An answer to one leaves the other waiting.

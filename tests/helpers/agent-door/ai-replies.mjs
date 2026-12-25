@@ -106,5 +106,12 @@ export async function aiRepliesJourney(){
   assert.deepEqual(changes.filter(row=>row.actor_id).map(row=>[row.detail.to,row.source,row.actor_id]).sort(),['auto','draft','off'].map(to=>[to,'rer',owner.userId]))
   assert.deepEqual(changes.filter(row=>!row.actor_id).map(row=>[row.detail.to,row.source]).sort(),[['auto','rer'],['draft','rer']],'the rule is on record beside them')
   assert.equal(errorCode(await call(tool('auto'),await args(),await f.bearer([read]))),'insufficient_scope')
+
+  // A Stop that detaches this installation ends with a mode somebody chooses here. A pause signed later holds again.
+  const choose=()=>native(settings+'/ai',{method:'PUT',body:{ai_reply_mode:'auto'}})
+  await choose();await f.detach();assert.equal((await screen()).ai_reply_mode,'off')
+  await choose();assert.equal(await answers(await chat('Are you back?')),1)
+  await f.setPaused(true);assert.deepEqual([(await screen()).ai_reply_mode,await answers(await chat('Still there?'))],['off',0])
+  await choose();assert.equal(await answers(await chat('And now?')),1)
  }finally{await app.close()}
 }

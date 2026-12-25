@@ -24,6 +24,8 @@ const run = promisify(execFile);
 const root = resolve(new URL('../..', import.meta.url).pathname);
 const release = JSON.parse(await readFile(join(root, 'RELEASE.json'), 'utf8'));
 assert.match(release.previousVersion ?? '', /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/, 'RELEASE.json must name the previous version');
+// By its commit, so that a release can be checked before the one under it is tagged.
+assert.match(release.previousCommit ?? '', /^[0-9a-f]{40}$/, 'RELEASE.json must name the commit of the previous version');
 const evidence = process.env.H2H_EVIDENCE_DIR;
 const command = async (file, args, cwd) => {
   try { return (await run(file, args, {cwd, maxBuffer: 64 * 1024 * 1024})).stdout; }
@@ -48,7 +50,7 @@ async function upgrade(label) {
   const isPredecessor = label === release.previousVersion;
   const baseline = Object.hasOwn(baselines, label) ? baselines[label] : undefined;
   assert.ok(baseline || isPredecessor, `Unknown baseline ${label}`);
-  const ref = isPredecessor ? `refs/tags/v${label}` : baseline.commit;
+  const ref = isPredecessor ? release.previousCommit : baseline.commit;
   const started = Date.now(), directory = await mkdtemp(join(tmpdir(), `h2h-upgrade-${label}-`));
   let previous, current, runtimeDirectory, success = false;
   try {
@@ -58,8 +60,9 @@ async function upgrade(label) {
       assert.equal(tree, baseline.tree);
     }
     if (isPredecessor) {
+      assert.equal(commit, release.previousCommit);
       const manifest = JSON.parse(await readFile(join(source, 'RELEASE.json'), 'utf8'));
-      assert.equal(manifest.version, label, 'The predecessor tag must match its release manifest');
+      assert.equal(manifest.version, label, 'The predecessor commit must match its release manifest');
     }
     await command('pnpm', ['install', '--frozen-lockfile'], source);
     await command('pnpm', ['run', 'build'], source);

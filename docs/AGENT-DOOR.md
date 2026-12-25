@@ -172,13 +172,14 @@ no text), and Stop. Its rules can only make yours stricter.
 3. **Sign in again.** Everybody is signed out once. Every agent key, pass, connected app, paired computer, open request and
    lasting yes from before ends, and so do rules that were saved here before. Pair a computer again under **Settings → Local computers**.
    Customers who were signed in at your help center sign in again.
+   Replies that were scheduled are taken back, and each ticket says so. Schedule them again.
    **If your website signs your customers in to the chat,** copy the new secret from **Settings → Chat widget** to your website. The
    old one stops at once, and until then those customers cannot chat.
 4. **Set your rules** at `/agents`. Until you do, no agent does anything here.
 5. **Make a key for your own agent** at `/agents/keys`. There is a third choice now: **Look, work and ask**. It can also write
    answers to customers, here and in the desk you keep.
-6. **Look through what goes on as before:** your team, your password and passkeys, and the API tokens, webhooks and connections
-   in Settings. **What your Business can do here** on `/agents` links to them. If somebody else ever signed in as
+6. **Look through what goes on as before:** your team, your password and passkeys, and the API tokens, webhooks, connections,
+   workflows and AI instructions in Settings. A workflow or an AI set up before can still write to your customers. **What your Business can do here** on `/agents` links to them. If somebody else ever signed in as
    you, change the password, remove passkeys you do not know, and make new tokens.
 
 ### Who lets an answer go

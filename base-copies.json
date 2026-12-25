@@ -7080,7 +7080,16 @@
         "modules/agent-door/policy/document.ts",
         "modules/agent-door/policy/effect-delivery.ts",
         "modules/agent-door/policy/vectors.json"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/policy/effect-delivery.ts": "562a3a18daa3b47a032aa0397a824fcacea5bb0a"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/policy/effect-delivery.ts": {
+          "sha256": "1de9fbcfeb614fea6d11b3456bf6ebd04a106e417440fee82ac2f7dc02f2745b",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/policy-event.ts",

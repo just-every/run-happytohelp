@@ -3152,13 +3152,25 @@
             "maxItems": 20,
             "uniqueItems": true
           },
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "Files that go with this mail, each handed over before with happytohelp.files.add for this very person. The owner is always asked about a mail with a file, and opens the file before answering."
+          },
           "send_at": {
             "type": "string",
             "maxLength": 40,
             "examples": [
               "2026-03-09T09:00:00+01:00"
             ],
-            "description": "Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule."
+            "description": "Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids, file_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule."
           },
           "ask_owner": {
             "type": "string",
@@ -3194,6 +3206,10 @@
           "ask_for_kind": {
             "type": "boolean",
             "description": "true asks the owner, with this answer, for a lasting yes to its kind: later answers of this kind then go out without asking, until the end date he chooses or until he takes it back. Everything else still asks. Offer it once, when he has sent several of a kind unchanged. Do not offer it again after he said no or sent only that one: yes_to_kind says so beside each kind you have used. He sees the record HappyToHelp keeps of the kind. It works where his policy asks him each time too. Under a yes that already covers this answer it changes nothing."
+          },
+          "ask_for_address": {
+            "type": "boolean",
+            "description": "true asks the owner, with this mail, for a lasting yes to the one address it goes to: later mails to that address alone, replies and new ones, then go out without asking, until the end date he chooses or until he takes it back. Use it when he says that mails to somebody he names may go by themselves, such as a supplier. Do not offer it again after a no. A mail with any other reader or recipient still asks, and so does one about money, with a sum he has not published or with a file. happytohelp.integrations.read lists these addresses under replies. Under a yes that already covers this mail it changes nothing."
           },
           "follow_up": {
             "type": "boolean",
@@ -3572,6 +3588,18 @@
             "maxLength": 100000,
             "description": "The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself."
           },
+          "file_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "Files that go with this mail, each handed over before with happytohelp.files.add for this very person. The owner is always asked about a mail with a file, and opens the file before answering."
+          },
           "money": {
             "type": "string",
             "enum": [
@@ -3579,6 +3607,10 @@
               "decides"
             ],
             "description": "What these words do about money. Your answer decides whether the owner is asked. Needed whenever they go out without the owner reading them first, so set it on every call. decides: these words give, promise, refuse or change money, also when they only say \"Yes, that is done\" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived. A sum that no published help article names asks the owner whatever you say. When HappyToHelp doubts a none, it sends nothing and quotes the sentence, once: look again and repeat the call with your answer."
+          },
+          "ask_for_address": {
+            "type": "boolean",
+            "description": "true asks the owner, with this mail, for a lasting yes to the one address it goes to: later mails to that address alone, replies and new ones, then go out without asking, until the end date he chooses or until he takes it back. Use it when he says that mails to somebody he names may go by themselves, such as a supplier. Do not offer it again after a no. A mail with any other reader or recipient still asks, and so does one about money, with a sum he has not published or with a file. happytohelp.integrations.read lists these addresses under replies. Under a yes that already covers this mail it changes nothing."
           },
           "tells": {
             "type": "array",
@@ -4553,6 +4585,94 @@
           "told",
           "customer_id",
           "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "happytohelp.files.add",
+      "scope": "happytohelp.conversations.reply",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001",
+        "MAIL-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "The name your customer sees, with its ending.",
+            "examples": [
+              "bill-2031.pdf"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Its size in bytes."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "description": "The SHA-256 of its bytes, in hex: shasum -a 256 FILE, or sha256sum FILE."
+          },
+          "for": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "description": "Whom it is for: the id of the ticket you answer, or the contact id or email address of the person you write to."
+          }
+        },
+        "required": [
+          "filename",
+          "size",
+          "sha256",
+          "for"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "state": {
+                "type": "string"
+              },
+              "upload_url": {
+                "type": "string"
+              },
+              "upload": {
+                "type": "string"
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "upload_url",
+              "upload",
+              "next"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "file"
         ],
         "additionalProperties": false
       }
@@ -5609,6 +5729,25 @@
                     "changed",
                     "thrown_away",
                     "sent_without_asking"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "addresses": {
+                "type": "array",
+                "description": "The addresses the owner has a lasting yes for. A mail that goes to one of them alone, a reply or a new one, goes out without asking until that last day, unless it is about money, names a sum he has not published or carries a file.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "until": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address"
                   ],
                   "additionalProperties": false
                 }
@@ -11052,6 +11191,27 @@
         "message_id": {
           "$fixture": "switchOn",
           "pointer": "/message_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "file-for-a-mail",
+      "tool": "happytohelp.files.add",
+      "args": {
+        "filename": "synthetic-bill.pdf",
+        "size": 27,
+        "sha256": "5a99d47edb553e6083164fcd40905c1713c0f993bc0079d916aca23f4640acac",
+        "for": {
+          "$fixture": "external",
+          "pointer": "/person_id"
         }
       },
       "expect": [

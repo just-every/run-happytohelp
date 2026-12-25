@@ -8,6 +8,9 @@ import {effectOwner} from './effect-owner'
 import {holdForOwner} from './ask-owner'
 import {fromBusiness,underAccess} from './business-access'
 import {noteDecline} from './carried-no'
+import {withCorrected} from './corrections/request-page'
+import {removeCorrection} from './corrections/list-page'
+import {CORRECTIONS_PAGE,removePath} from './corrections/names'
 import {readHeld,todayRead} from './marked-read'
 import {nativePress} from './native-press'
 import {PRESS_HEADER} from './native-press-wire'
@@ -130,7 +133,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  const read=path===NATIVE_APPROVAL_READ_PATH?request.clone() as Request:null
  const asked=path==='/mcp'?request.clone() as Request:null,caller=asked?rememberCaller(options):undefined
  const repeat=asked?.clone() as Request|undefined
- const noted=owner?request.clone() as Request:null
+ const noted=request.method==='POST'&&path.endsWith('/reject')?request.clone() as Request:null
  let response=await createAgentDoor(options).handle(request)
  if(read&&response)return todayRead(env,options,read,response)
  if(path==='/api/rer/standing-approvals-read'&&response)return withoutKinds(response)
@@ -139,12 +142,12 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  if(shownId&&response){
   if(request.method==='GET'&&response.ok&&!owner)await noteOpened(env,request,shownId)
-  const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,response)))
+  const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,await withCorrected(env,origin,shownId,response))))
   return withOwnLines(kind?await withKind(env,origin,kind,shown):address?await withAddress(address,shown):shown)
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)
- if(declined&&owner)await noteDecline(env,declined,noted!)
+ if(declined&&noted)await noteDecline(env,declined,noted)
  if(!response?.ok||!history&&!standing&&path!=='/agents')return response
  return withStandingAddresses(env,request,await withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,options))
 }
@@ -195,9 +198,13 @@ async function answered(request:Request,env:Env,path:string,origin:string):Promi
  }
  if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
  if(path===BUSINESS_OWNER_API)return businessOwnerDoor.fetch(request,env)
- if((path===BUSINESS_OWNER_PAGE||path===TOGETHER_PAGE)&&request.method==='GET'){
+ if((path===BUSINESS_OWNER_PAGE||path===TOGETHER_PAGE||path===CORRECTIONS_PAGE)&&request.method==='GET'){
   const options=happyDoorOptions(env,origin) as Runtime['options']
   return presentAgents(env)({options,tools:options.tools,now:Date.now},request,await options.people.session(request))
+ }
+ if(removePath.test(path)){
+  const options=happyDoorOptions(env,origin) as Runtime['options']
+  return removeCorrection(env,{options,tools:options.tools,now:Date.now},request)
  }
  if(isFilePath(path)){
   const options=happyDoorOptions(env,origin) as Runtime['options']

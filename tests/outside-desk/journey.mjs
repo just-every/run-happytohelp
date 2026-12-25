@@ -120,6 +120,10 @@ export async function keptDeskJourney(options={}){
   assert.deepEqual(now.corrections.map(row=>[row.how,row.person_sent]).sort(),[['changed','Please send the lamp back and we exchange it for you.'],['own_words','I have called you.']],'what a person sent instead teaches, whatever words they used')
   assert.equal((await tool('learn',{id:old.id,rule:'Offer an exchange first.'})).refused.code,'no_correction_here')
   const learnt=await tool('learn',{id:now.corrections.find(row=>row.how==='changed').id,rule:'Offer an exchange first.'});assert.equal(learnt.rule?.rule,'Offer an exchange first.',JSON.stringify(learnt))
+  // The owner declines an answer and says why: the list has it, and the same words go to nobody else there, also not as a note.
+  const wrong='Switch the machine off at the wall when the socket is wet.',refused=await write('answer',late,wrong,{ask_owner:'Safety.'});await f.no(refused.refused.approval.id,{reason:'Never touch a wet socket.'})
+  assert.equal((await tool('list')).owner_corrections.items.find(item=>item.owner_note)?.owner_note,'Never touch a wet socket.');for(const name of ['answer','draft'])assert.equal((await write(name,again,wrong)).refused.code,'corrected_words')
+  const kept=await tool('learn',{id:(await reads(late)).id,rule:'A wet socket: nobody touches it.',instead_of:[wrong]});assert.equal(kept.rule?.rule,'A wet socket: nobody touches it.',JSON.stringify(kept))
 
   // Zendesk's answer is lost after it wrote, and lost before: once each, and nothing twice.
   for(const [when,number] of [['after',hidden],['before',paused]]){played.loseNextWrite(when);assert.equal((await write('draft',number,`Lost ${when} the write.`)).draft.state,'written');assert.equal(notes(played,number).length,1)}

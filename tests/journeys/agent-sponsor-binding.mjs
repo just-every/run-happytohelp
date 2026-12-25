@@ -1,3 +1,4 @@
+import {correctedOnceJourney} from '../helpers/agent-door/corrected-once.mjs'
 import {askOwnerJourney,keptAnswerJourney,oneKindJourney} from '../helpers/agent-door/ask-owner.mjs'
 import {nativePressJourney} from '../helpers/agent-door/native-press.mjs'
 import {approvedMailJourney} from '../helpers/agent-door/approved-mail.mjs'
@@ -183,6 +184,7 @@ test('a signed Business reply or publication waits for the owner\'s first yes to
   await askOwnerJourney(t)
   await oneKindJourney(t)
   await keptAnswerJourney(t)
+  await correctedOnceJourney(t)
   await scheduledReplyJourney(t)
   await firstDaysJourney(t)
 })

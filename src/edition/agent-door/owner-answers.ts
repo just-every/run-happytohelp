@@ -55,7 +55,7 @@ type Asked=Awaited<ReturnType<typeof markedReplies>>[number]
 /** Why the owner said no, in his own words, for whoever may read the request. Undefined when he gave no reason. */
 export const ownerNote=(result:CallResult|null|undefined)=>typeof result?.fields?.owner_note==='string'?result.fields.owner_note:undefined
 /** What an agent does with it. The reason often fits the next customer as well. */
-export const notePrivate='owner_note says why, for you alone: keep to it, also for other customers it plainly fits, and never quote or mention it to a customer.'
+export const notePrivate='owner_note says why, for you alone: keep to it, also for other customers it plainly fits, and never quote or mention it to a customer. When it holds for others, keep it as one rule: happytohelp.conversations.learn for a ticket here, happytohelp.outside_desk.learn for one in the other desk.'
 
 function answerOf({row,saved,result}:Pick<Asked,'row'|'saved'|'result'>,now:number):Answer{
  if(row.state==='executed'){

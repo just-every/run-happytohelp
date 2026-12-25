@@ -16,6 +16,7 @@ import {customerEffects,type CustomerDelivery} from './external-effects'
 import {customerSurface} from './effect-authority'
 import {answerKind,externalKind} from './customer-kinds'
 import {nameKind} from './answer-kind-names'
+import {requireUncorrected} from './corrections/stop'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {decideMoney} from './money-hold'
 import {noteOnly} from './address-yes'
@@ -41,6 +42,8 @@ export interface ExternalAction<State> {
  target(actor:Actor,id:string):Promise<unknown>
  /** Every word a message would bring to a customer, for the tool's own decision about money. Null when the call can send nothing. */
  words?(actor:Actor,args:Record<string,unknown>):Promise<string|null>
+ /** The customers it is for, so that what was corrected for one of them alone counts here and nowhere else. */
+ people?(actor:Actor,args:Record<string,unknown>):Promise<string[]>
  /** What an action that is no message adds to a call as it first arrives, its own decision about money among it. It is saved with the
   * call; a caller can send none of it. */
  amend?(actor:Actor,args:Record<string,unknown>,ctx:ToolContext):Promise<Record<string,unknown>>
@@ -86,7 +89,9 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   async amend(args,ctx){
    const actor=await access(ctx)
    if(action.amend)return action.amend(actor,args,ctx)
-   return nameKind(name,await decideMoney(env,name,args,ctx,actor.projectId,await action.words?.(actor,args)??null),actor.projectId)
+   const words=await action.words?.(actor,args)??null
+   await requireUncorrected(env,ctx,name,args,actor.projectId,words,await action.people?.(actor,args)??[])
+   return nameKind(name,await decideMoney(env,name,args,ctx,actor.projectId,words),actor.projectId)
   },
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)

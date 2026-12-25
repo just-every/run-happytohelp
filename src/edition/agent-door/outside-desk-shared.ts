@@ -128,7 +128,7 @@ export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:
 
 /** An answer that waited for the owner before a rule was named by its words holds the ids alone, and he was shown the whole rule. */
 interface RestsOn {answers:string[];rules:(string|{id:string;part:string})[]}
-export interface Named {answers:string[];rules:{id:string;part:string}[]}
+export interface Named {answers:string[];rules:{id:string;part:string;kept?:true}[]}
 /** Only what the agent was really shown for this ticket can be named. */
 export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  const {answers,rules}=given as RestsOn,shown=JSON.parse(ticket.earlier_json) as string[],named=answers.map(number=>number.replace(/^#/,''))
@@ -138,7 +138,7 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
   if(!rule)throw invalidArgument(`rests_on.rules[${index}].id`,`id of a rule as ${READ} gives it now. Leave the rule out when there is none`)
   const shown=part===null?rule.content:quoted(rule.content,part)
   if(!shown)throw invalidArgument(`rests_on.rules[${index}].part`,`words that stand in this rule, copied from it. It says: “${rule.content}” If no sentence of yours comes from it, leave the rule out`)
-  return {id,part:shown}
+  return {id,part:shown,...(rule.source==='correction'?{kept:true as const}:{})}
  })}
 }
 /** For the owner only: on the page where he says yes. It is part of what he says yes to, so other words here would end every yes that is still
@@ -146,5 +146,5 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  * were used: a subject there is somebody else's text and could pass for a rule. Naming none is not the
  * same as finding none: the words may still speak of one, so the line says which of the two it is. */
 export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>)=>answers.length||rules.length
- ?'Rests on '+[...answers.map(answer=>`the ${wasNote(earlier_json,answer)?'private note':'answer'} on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>`your rule “${rule.part}”`)].join(', and on ')+'.'
+ ?'Rests on '+[...answers.map(answer=>`the ${wasNote(earlier_json,answer)?'private note':'answer'} on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>rule.kept?`what your agent kept from a correction, “${rule.part}”`:`your rule “${rule.part}”`)].join(', and on ')+'.'
  :`Your agent linked no earlier answer and no rule to this. ${!anyAnswer(earlier_json)?'HappyToHelp has shown it no earlier answer for this ticket.':'It was shown earlier answers for this ticket.'} Check it with care.`

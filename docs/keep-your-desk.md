@@ -395,7 +395,7 @@ It has eight tools:
 | `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
-| `happytohelp.outside_desk.learn` | Keeps one short rule from what a person sent instead of its note |
+| `happytohelp.outside_desk.learn` | Keeps one short rule from your no, or from what a person sent instead of its words |
 | `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
 
 Each tool has a permission of its own, except `withdraw`, which goes with `answer`. A key that you make
@@ -490,8 +490,20 @@ answered the customer stays too, as part of what happened. The same note is neve
 ### Your own rules
 
 Under **Rules for the answers** you write your own rules, such as “Never promise a refund date.”
-Your agent gets them with every list and with every ticket it reads. The rules it kept from corrections stand there too, and you
-can remove any of them. There is room for 100.
+Your agent gets them with every list and with every ticket it reads. The rules it kept from corrections stand there too, marked as
+kept by your agent, and you can remove any of them. There is room for 100.
+
+### Correct it once
+
+When you decline an answer, say in one line what is wrong with it. Your agent reads that before it writes to anybody else, and the declined
+sentences do not go out again, neither as an answer nor as a note, also where you let answers go by themselves. The
+page then names other answers that wait with the same words. Tick **Only for this customer** when it holds for nobody else.
+
+Your agent keeps what holds for others as one line in its own words. **Corrections**, linked on **Agents**, lists these lines, what they replace
+and where the old words still stand in your help articles. HappyToHelp changes no article and no message by itself.
+
+HappyToHelp compares words. When your agent says the same wrong thing in other words, only its own judgement stops it. So a wrong answer about
+safety is worth a rule of your own as well.
 
 ## Say yes to an answer
 
@@ -595,7 +607,8 @@ Your tickets stay in your desk. For the open ones, HappyToHelp keeps what it nee
 - the last message's number in your desk, and when HappyToHelp learnt of it;
 - the numbers of the earlier tickets it showed your agent;
 - the notes and answers your agent wrote, and what a person sent instead: your agent reads it as a correction, also when
-  they wrote an answer of their own.
+  they wrote an answer of their own;
+- what your agent kept from a correction: its one line, and the sentences that were wrong.
 
 **All of this is deleted 7 days after nobody waits for your answer on that ticket any more.** The
 copies in the records of your agent's calls and approvals go with it. If the ticket is then still
@@ -603,7 +616,7 @@ open in your desk, the next look notes its number, address, subject, the custome
 fingerprint again, without any words of the conversation.
 
 If HappyToHelp cannot look at your desk for 7 days, for example while agents are paused, it deletes
-what it kept of every ticket. Your rules and the counts stay until you disconnect.
+what it kept of every ticket. Your rules, what your agent kept from corrections and the counts stay until you disconnect.
 
 **Never copied:** whole conversations, your history, files and closed tickets. The tickets do not
 become tickets here, and the customers do not become contacts. What your agent reads comes from
@@ -612,7 +625,7 @@ your desk at that moment. The connection and everything kept of the desk also st
 
 If you erase a contact in HappyToHelp, what is kept here of the other desk's tickets under the same
 email address is deleted too. Only the ticket's number stays, so that HappyToHelp does not read that
-ticket again: your agent no longer sees it, also when the person writes there again. Your desk keeps
+ticket again: your agent no longer sees it, also when the person writes there again. A line your agent kept for that customer alone goes too. Your desk keeps
 its own record, and that is yours to erase there.
 
 ## What the numbers mean

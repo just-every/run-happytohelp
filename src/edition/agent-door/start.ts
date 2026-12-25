@@ -22,6 +22,7 @@ import {tellsInput} from './facts-shape'
 import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
+import {namedContacts} from './corrections/people'
 import {startRecord} from './run-record'
 import {sendAgentFiles} from '../../modules/agent-files/store'
 import {fileIdsInput,fileIdsOf,fileItems,filesFor} from './files-with-mail'
@@ -73,6 +74,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
   changed:result=>(result.started as Started[]).map(person=>person.conversation_id),
   target:async()=>null,
   words:async(_actor,args)=>`${args.subject}\n${args.content}`,
+  people:(actor,args)=>namedContacts(env,actor.projectId,args.people),
   async prepare(actor,args,ctx){
    const content=String(args.content),subject=String(args.subject).trim(),person=args.new_person as NewPerson|undefined
    if(!person===!args.people)throw invalidArgument('people','either people who are here already or one new_person, not both')

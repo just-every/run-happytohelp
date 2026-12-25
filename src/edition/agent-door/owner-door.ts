@@ -24,6 +24,8 @@ import {ownKeysPage} from '../../vendor/agent-base/modules/agent-door/own-keys-p
 import {confirmFirst} from './own-keys'
 import {BUSINESS_OWNER_PAGE} from './business-owner'
 import {mailsWait,TOGETHER_PAGE,togetherPage} from './together'
+import {correctionsPage} from './corrections/list-page'
+import {CORRECTIONS_PAGE} from './corrections/names'
 import {businessOwnerPage} from './business-owner-page'
 import {assistantLine,linkScript,ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,wayIn,whyNot,type WayIn} from './hosted-management-page'
 import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people'
@@ -59,10 +61,10 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
 }
 
 /** The state of the agents on Base's page, with what it means for the built-in assistant, and one page for several mails that wait. */
-async function withAssistantLine(page:Response,mails:number){
+async function withAssistantLine(page:Response,mails:number,owner:boolean){
  const html=(await page.text()).replace(/<p data-agents-state>Agents are (paused|on)\.<\/p>(?:<p>Paused in Business\.<\/p>)?/,(state,now)=>state+assistantLine(now==='paused'))
   .replace('<h2 id="approvals-title">Waiting for approval</h2>',title=>mails>1?`${title}<p><a class="button" href="${TOGETHER_PAGE}" data-together-link>Read and answer ${mails} mails on one page</a></p>`:title)
- return new Response(html,page)
+ return new Response(owner?html.replace('</main>',`<p><a href="${CORRECTIONS_PAGE}" data-corrections-link>What your agents keep from your corrections</a></p></main>`):html,page)
 }
 
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
@@ -72,9 +74,10 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  if(person&&keys&&person.role==='owner'&&proven)return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
  if(person?.role==='owner'&&path===BUSINESS_OWNER_PAGE)return businessOwnerPage(env,rt,person)
  if(person&&path===TOGETHER_PAGE)return togetherPage(env,rt,request,person)
+ if(person&&path===CORRECTIONS_PAGE)return correctionsPage(env,rt,request,person)
  if(person){
   const page=await withMailView(env,shown,await withDraftSources(env,person,shown,await agentPage(rt,request,person)))
-  const said=path==='/agents'?await withAssistantLine(page,await mailsWait(env)):page
+  const said=path==='/agents'?await withAssistantLine(page,await mailsWait(env),person.role==='owner'):page
   return proven||!await businessToOpenFrom(env,rt.options)?said:rememberOpenReturn(request,said)
  }
  const owner=await unprovenOwner(env,request)

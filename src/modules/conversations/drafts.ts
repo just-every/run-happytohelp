@@ -1,4 +1,5 @@
 import {replaceableDraft} from '../macros/draft'
+import {draftWords} from '../../edition/agent-door/corrections/drafts'
 import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
 import {agentOperation,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
@@ -29,7 +30,7 @@ export async function saveReplyDraft(env:Env,actor:Actor,conversationId:string,i
    AND EXISTS(${guard.sql}) AND (SELECT coalesce(draft_id,usage_id) FROM macro_drafts WHERE project_id=c.project_id AND conversation_id=c.id AND actor_id=?) IS ?
    ON CONFLICT(project_id,conversation_id,actor_id) DO UPDATE SET usage_id=NULL,draft_id=excluded.draft_id,content=excluded.content,reply_type=excluded.reply_type,unresolved_json='[]',media_ids_json='[]',updated_at=excluded.updated_at`)
    .bind(actor.id,version,content,now,conversationId,actor.projectId,input.revision,input.last_message_id,...guard.params,actor.id,input.draft_id),
-  ...(authority[nativeAgentAuthority]?[agentOperation(env,authority as NativeAgentAuthority,'conversation',conversationId,{sql:'EXISTS(SELECT 1 FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND draft_id=?)',params:[actor.projectId,conversationId,actor.id,version]},{draft_id:version})]:[]),
+  ...(authority[nativeAgentAuthority]?[agentOperation(env,authority as NativeAgentAuthority,'conversation',conversationId,{sql:'EXISTS(SELECT 1 FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND draft_id=?)',params:[actor.projectId,conversationId,actor.id,version]},{draft_id:version}),...draftWords(env,actor.projectId,conversationId,version,content,now)]:[]),
  ]).catch(error=>{
   if(assertions.length&&String(error).includes('IMPORT_ATOMIC_GUARD'))throw new HTTPException(409,{message:'The grant changed before the draft could be saved.'})
   throw error

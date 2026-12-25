@@ -302,6 +302,32 @@
       }
     },
     {
+      "id": "keep-a-correction",
+      "tool": "happytohelp.conversations.learn",
+      "args": {
+        "correction": {
+          "$fixture": "external",
+          "pointer": "/corrected/draft_id"
+        },
+        "rule": "Say that the class starts at nine."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/corrected/ticket_id"
+        }
+      }
+    },
+    {
       "id": "start-conversation",
       "tool": "happytohelp.conversations.start",
       "args": {

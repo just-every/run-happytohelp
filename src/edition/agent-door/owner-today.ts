@@ -9,6 +9,7 @@ import {heldTool,replyToShown} from './external-tools'
 import {hasRunOut,passed} from './runs-out'
 import type {TicketState} from './owner-answers'
 import type {AskWords} from './today-request'
+import {correctedNotices} from './corrections/request-page'
 
 export interface HeldNow {tool:ToolDefinition;companyPolicy:NonNullable<AgentDoorOptions['companyPolicy']>;words:AskWords}
 
@@ -38,13 +39,15 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
 /** What the owner's yes meets now, and the request in words. For a reply that waits for its own yes that is the ticket as a fresh
  * approval page would show it. The hold that asks him, and his own rule for small sums, are judged for every request. */
 export async function heldNow(env:Env,rt:Runtime,saved:SavedApproval):Promise<HeldNow|null>{
+ // What was corrected before stands first, so that no line about the request comes before it.
+ const withCorrected=async(moved=false)=>{const words=wordsOf(saved,moved);return {...words,lines:[...await correctedNotices(env,rt.options.origin,saved),...words.lines??[]]}}
  const companyPolicy=holdForOwner(rt.options),asks=asksOwner(saved.tool,saved.args)
  if(!asks||saved.tool!==REPLY_TOOL){
   const tool=asks&&saved.tool!==ANSWER_TOOL?heldTool(env,saved.tool):savedTool(rt,saved.tool,saved.args,saved.principal)
-  return tool?{tool,companyPolicy,words:wordsOf(saved)}:null
+  return tool?{tool,companyPolicy,words:await withCorrected()}:null
  }
  const ticket=await env.DB.prepare('SELECT revision,last_message_id FROM conversations WHERE id=?').bind(saved.args.id).first<TicketState>()
  if(!ticket)return null
  const moved=ticket.revision!==saved.args.revision||ticket.last_message_id!==saved.args.last_message_id
- return {tool:replyToShown(env,ticket),companyPolicy,words:wordsOf(saved,moved)}
+ return {tool:replyToShown(env,ticket),companyPolicy,words:await withCorrected(moved)}
 }

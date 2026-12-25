@@ -8,6 +8,7 @@ import {ToolRefusal,type ToolContext,type ToolDefinition} from '../../vendor/age
 import {askOwnerInput,askOwnerItems,markToAsk,requireOwnerYes} from './ask-owner'
 import {askForKindInput,kindInput,kindItems,nameKind} from './answer-kind-names'
 import {markKind} from './answer-kinds'
+import {requireUncorrected} from './corrections/stop'
 import {answerKind} from './customer-kinds'
 import {customerEffects} from './external-effects'
 import {targetId} from './input'
@@ -56,7 +57,9 @@ export function answerTool(env:Env):ToolDefinition{
   outputSchema:object({answer:writtenOutput,operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await openTicket(env,ctx,args.id)).ticket.id}},
   async amend(args,ctx){
-   const {actor,thread,content}=await load(args,ctx),said=thread.messages.filter(message=>message.public).reverse().map(({from,text})=>({customer:from==='customer',text}))
+   const {actor,ticket,thread,content}=await load(args,ctx)
+   await requireUncorrected(env,ctx,ANSWER_TOOL,args,actor.projectId,content,ticket.customer_hash?[ticket.customer_hash]:[])
+   const said=thread.messages.filter(message=>message.public).reverse().map(({from,text})=>({customer:from==='customer',text}))
    return nameKind(ANSWER_TOOL,await decideMoney(env,ANSWER_TOOL,args,ctx,actor.projectId,content,{id:String(args.id),said:spokenOnTicket(said)}),actor.projectId)
   },
   async classify(args,ctx,completed){

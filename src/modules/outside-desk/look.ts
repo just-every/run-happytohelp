@@ -4,6 +4,7 @@ import {ANSWER_TOOL} from '../../edition/agent-door/outside-desk-names'
 import {tellBusiness,tellConnected} from './business'
 import {DeskError,readable,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
 import {forgetQuiet} from './keep'
+import {answeredByHand} from '../../edition/agent-door/corrections/refused'
 import {draftOutcome,median} from './outcome'
 import {askedIn,askedState,isQuestion,settleQuestion,tidyNotes} from './own-notes'
 import {activeSql,openDesk,sameDesk,type DeskRow,type TicketRow,type WriteRow} from './store'
@@ -110,6 +111,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
    env.DB.prepare(`SELECT remote_id FROM outside_writes WHERE project_id=? AND kind='answer' AND state='done' AND content IS NOT NULL`).bind(row.project_id),
   ]) as unknown as [{results:WriteRow[]},{results:Pick<WriteRow,'remote_id'>[]}],own=new Set(sent.map(answer=>answer.remote_id))
   const again=await tidyNotes(env,desk,row.project_id,read.flatMap(({ticket,thread})=>thread&&known.has(ticket.number)?[{id:known.get(ticket.number)!.id,thread}]:[]),()=>desk.spent()<readUntil&&desk.left()>=scarce)
+  for(const {ticket,thread} of read)if(thread&&known.has(ticket.number))statements.push(...await answeredByHand(env,known.get(ticket.number)!.id,thread,own))
   for(const {ticket,thread} of read)if(thread!==undefined)statements.push(...await ticketStatements(env,row,ticket,thread,known.get(ticket.number),drafts,own,now,again))
   for(const number of left)if(known.has(number)&&!became.has(number))statements.push(...hidden.has(number)?[outOfSight(env,known.get(number)!,now)]:await ticketStatements(env,row,null,null,known.get(number),drafts,own,now))
  }

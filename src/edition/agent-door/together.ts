@@ -12,6 +12,7 @@ import {fileLinks} from './request-lines'
 import {reviewedTicket} from './owner-answers'
 import {wordsOf} from './owner-today'
 import {hasRunOut} from './runs-out'
+import {correctedNotices} from './corrections/request-page'
 
 /** Several mails that wait, whole, on one page. One press answers those the owner ticked, and each still goes by its own request with
  * its own evidence: the page posts the yes of each to the same door as its own page does. So nothing here decides or sends. */
@@ -32,7 +33,7 @@ async function waitingMails(env:Env,rt:Runtime,request:Request,person:Person){
   if(!saved||!(await matchingRefs(rt,person,saved.principal.person.id,saved.approvers)).length)continue
   const words=wordsOf(saved),alone=item.yes==='once'&&!saved.standing&&!saved.returned&&saved.approvers.length===1&&!item.approvals.length
   const ticket=alone&&saved.tool===REPLY_TOOL?await reviewedTicket(env,rt.options.origin,saved):null
-  if(!alone||hasRunOut(saved.args,Date.now())||!words.text||!words.to?.length||saved.tool===REPLY_TOOL&&(!ticket||ticket.notices.length)){single.push(item.id);continue}
+  if(!alone||(await correctedNotices(env,rt.options.origin,saved)).length||hasRunOut(saved.args,Date.now())||!words.text||!words.to?.length||saved.tool===REPLY_TOOL&&(!ticket||ticket.notices.length)){single.push(item.id);continue}
   if(rows.length===most)return {rows,single,more:true}
   rows.push({id:item.id,to:words.to,subject:words.subject??'',text:words.text,lines:words.lines??[],expires:item.expires_at,
    evidence:{revision:item.revision,summary_sha256:item.summary_sha256,yes:item.yes,...(ticket?{seen:`${ticket.ticket.revision}.${ticket.ticket.last_message_id??''}`}:{})}})
@@ -96,7 +97,7 @@ export async function togetherPage(env:Env,rt:Runtime,request:Request,person:Per
  const title='Mails that wait for your yes',found=await waitingMails(env,rt,request,person),page=(content:string,status=200)=>shell(rt,title,`<h1>${title}</h1>${content}<p><a href="/agents">Open Agents</a></p>${zone}`,status,true,script)
  if(!found)return page('<p>They could not load. Reload to try again.</p>',503)
  const {rows,single,more}=found
- const alone=single.length?`<section aria-labelledby="alone-title"><h2 id="alone-title">Answer these on their own page</h2><p>Something is new on the ticket, the time for it has passed, or your yes would do more than send one mail. Read that first.</p><ul class="stack">${single.map((id,index)=>`<li><a href="/agents/approvals/${encodeURIComponent(id)}">Open request ${index+1}</a></li>`).join('')}</ul></section>`:''
+ const alone=single.length?`<section aria-labelledby="alone-title"><h2 id="alone-title">Answer these on their own page</h2><p>Something is new on the ticket, the time for it has passed, its words were corrected before, or your yes would do more than send one mail. Read that first.</p><ul class="stack">${single.map((id,index)=>`<li><a href="/agents/approvals/${encodeURIComponent(id)}">Open request ${index+1}</a></li>`).join('')}</ul></section>`:''
  if(!rows.length)return page(`<p>${single.length?'No mail can be answered here.':'No mail is waiting for you.'}</p>${alone}`)
  // What is the same for all of them stands once, so that what differs is seen.
  const same=rows.length>1?rows[0]!.lines.filter(line=>rows.every(row=>row.lines.includes(line))):[],proven=await personProven(rt,request)

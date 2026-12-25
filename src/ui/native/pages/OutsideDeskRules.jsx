@@ -3,7 +3,7 @@ import {nativeRequest} from '../transport';
 import {Field,Section} from './forms';
 
 const LONGEST=500;
-const origin=rule=>rule.source==='correction'?`from a correction${rule.number?` on #${rule.number}`:''}`:'written here';
+const origin=rule=>rule.source==='correction'?`kept by your agent from a correction${rule.number?` on #${rule.number}`:''}`:'written here';
 
 /** What the agent keeps to in every answer: the owner's own rules, and those taken from corrections of its drafts. */
 export default function OutsideDeskRules({rules,busy,act,ask,base,onChanged}){

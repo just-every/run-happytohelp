@@ -55,7 +55,7 @@ function view({row,saved:{args,expires_at,returned}}:Held,now:number,rules:reado
  if(row.state==='refused')return say('yes_not_sent',`He said yes, but the answer was not sent: ${reasons[result?.code??'']??'it was stopped'}. ${again}`)
  if(row.state==='rejected'){
   const note=ownerNote(result),no=say('no','He said no. Do not send these words. Leave a private note with what you suggest instead, or ask him.'+(note?' '+notePrivate:''))
-  return note?{...no,owner_note:note}:no
+  return {...no,you_wrote:args.content,...(note?{owner_note:note}:{})}
  }
  if(result?.code===WITHDRAWN)return say('withdrawn','You took it back. Nothing was sent.')
  if(row.state==='expired'||now>=Date.parse(expires_at))return say('no_answer',`${returned?'He said yes once, but nothing was sent, and he did not answer again in time.':'He did not answer in time.'} Nothing was sent. ${again}`)

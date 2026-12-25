@@ -18,6 +18,7 @@ import {replyReadersParams,replyReadersSql} from './reply-audience'
 import {runtime} from './reply-permission'
 import {replyDraft,shownMail} from './mail-shown'
 import type {ScheduledAccess} from './scheduled-reply'
+import {correctedIn,corrections} from './corrections/known'
 
 /** Why a scheduled reply of an agent was not sent, for the agent and the team. */
 const stopped:Readonly<Record<string,string>>={
@@ -61,6 +62,8 @@ export async function agentSend(env:Env,row:{id:string;project_id:string;convers
   if(standing&&yes?.id!==standing)throw new ToolRefusal('standing_approval_withdrawn')
   const authority=await agentAuthority(env,actor,{...access,person:principal.person,agent:principal.agent,...(yes?{standing:standingGuard(yes)}:{})} as unknown as ToolContext,REPLY_TOOL,'conversations.reply',access.consent?'signed-business':'owner-rules')
   const {contact_id}=(await env.DB.prepare('SELECT contact_id FROM conversations WHERE id=? AND project_id=?').bind(row.conversation_id,row.project_id).first<{contact_id:string}>())!
+  // A correction since it was scheduled. One that was there already was in front of whoever said yes.
+  if(await correctedIn(env,row.project_id,(await corrections(env,row.project_id,origin)).filter(item=>item.at>op.at),row.body,[contact_id]))return {refused:'The owner or a teammate corrected these words after the reply was scheduled'}
   const told=await factsToTell(env,row.project_id,receipt.tells,[contact_id]),{sql,params}=authority[nativeAgentAuthority]
   return {
    cancel:env.DB.prepare(`UPDATE workflow_schedules SET state='cancelled',reason=?,updated_at=?,version=version+1 WHERE id=? AND state='sending' AND NOT (EXISTS(${sql})

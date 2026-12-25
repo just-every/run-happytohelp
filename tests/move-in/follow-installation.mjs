@@ -52,6 +52,11 @@ export async function followInstallation({desk=liveZendesk(),policy=autonomousPo
    const headers={Origin:origin,Cookie:'h2h_session='+owner.token},path='/agents/api/approvals/'+id,{revision,summary_sha256,yes,...asked}=(await app.ok(path,{headers})).approval
    const {approval}=await app.ok(path+'/approve',{headers,body:{revision,summary_sha256,yes}});await settle();return {asked,state:approval.state}
   },
+  /** He says no there, with his reason. */
+  async no(id,more={}){
+   const headers={Origin:origin,Cookie:'h2h_session='+owner.token},path='/agents/api/approvals/'+id,{revision,summary_sha256}=(await app.ok(path,{headers})).approval
+   return (await app.ok(path+'/reject',{headers,body:{revision,summary_sha256,...more}})).approval.state
+  },
   /** The owner's Stop for every agent, and its end. */
   stop:()=>allow(policy,{paused:true}),resume:()=>allow(policy),
   /** The owner ends the agent's grant in Business. */

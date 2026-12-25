@@ -50,6 +50,11 @@ export default async function(input){
    VALUES(?,?,?,'reply',?,'UTC','Synthetic reply for tomorrow.',?,?,'owner',?,?,?,?)`).bind(external.later.scheduled_id,project,laterTicket.id,at+86_400_000,owner.id,owner.id,laterTicket.revision,laterTicket.last_message_id,at,at).run()
   await db.prepare("INSERT INTO h2h_agent_operations VALUES(?,?,'happytohelp.conversations.reply','conversation',?,?,'Synthetic agent',?,'Synthetic owner','[]',?,'{}')").bind(external.later.scheduled_id,project,laterTicket.id,agent.id,owner.id,at).run()
  }
+ // A draft of the agent that a person sent in other words, for it to keep what that teaches.
+ const correctedTicket=await native('/api/conversations',{projectId:project,contactId:contact.id})
+ external.corrected={ticket_id:correctedTicket.id,draft_id:randomUUID()}
+ await db.prepare('INSERT INTO agent_draft_words VALUES(?,?,?,?,?)').bind(external.corrected.draft_id,project,correctedTicket.id,'Your synthetic class starts at eight on Thursday.',at).run()
+ await native(`/api/conversations/${correctedTicket.id}/messages`,{expectedRevision:correctedTicket.revision,expectedLastMessageId:correctedTicket.last_message_id,content:'Your synthetic class starts at nine on Thursday.',localId:randomUUID()})
  // An absence notice that carried no mark, for the agent to say that nobody waits on it.
  const absence={conversation_id:randomUUID(),message_id:randomUUID()},mail=randomUUID()
  await db.prepare(`INSERT INTO conversations(id,project_id,contact_id,requester_id,status_id,status_category,subject,priority,revision,last_message_id,created_at,updated_at)

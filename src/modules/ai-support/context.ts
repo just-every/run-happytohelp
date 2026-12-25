@@ -3,6 +3,7 @@ import {selectedProcedure} from './advice-procedures'
 import {assistanceProfileSql,replyProfileSql} from './selection'
 import type { Env } from '../../platform/env'
 import {repositoryTools} from './repository-tools'
+import {correctionPolicies} from '../../edition/agent-door/corrections/assistant'
 import {followupReview} from './followup-review'
 import {contextTools} from './tools'
 import type {PublicReference} from '../knowledge/public-sources'
@@ -29,6 +30,7 @@ export async function replyContext(env:Env,projectId:string,conversationId:strin
  if(procedure&&procedure.model!==profile.model)throw new Error('PROCEDURE_MODEL_CHANGED: review the selected assistant model')
  const policies=profile?.prompt?[profile.prompt]:[]
  if(procedure)policies.push(procedure.instructions,`Escalation: ${procedure.humanEscalation}`)
+ policies.push(...await correctionPolicies(env,projectId,conversation.contact_id))
  const evidenceIds=new Set([...timeline,...privateNotes,...activity].map(entry=>entry.evidence_id))
  // A procedure can only offer its selected context tools. Do not fetch repository
  // policy or advertise retrieval that this generation cannot use.

@@ -5,6 +5,7 @@ import { transition } from './repository';
 import { assistanceProfileSql } from './selection';
 import { admitMessage, messageAuthority, type MessageInput } from '../conversations/admission';
 import { aiGenerationSql } from './reply-mode';
+import {saysCorrectedWords} from '../../edition/agent-door/corrections/assistant';
 
 /** Why an answer that only a person may give was not sent. */
 export const humanReview = 'Human review required before a customer update';
@@ -30,7 +31,7 @@ export async function finalizeGeneration(env: Env, row: Generation, attemptId: s
     return null;
   }
 
-  if(result?.requiresHumanReview===true){
+  if(result?.requiresHumanReview===true||result?.response&&await saysCorrectedWords(env,row.project_id,row.conversation_id,result.response)){
     await transition(env,row.id,'superseded',humanReview);
     await finishAttempt(env,attemptId,false);
     return null;

@@ -1807,6 +1807,151 @@
       }
     },
     {
+      "name": "happytohelp.conversations.learn",
+      "scope": "happytohelp.conversations.reply",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "CONVERSATION-001"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "correction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "id of an item with for: undecided in ticket.owner_corrections."
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 300,
+            "description": "What to do from now on, general and without anything about this customer, such as “A wet machine: use the fuse board and touch nothing.” With only_this_customer, what holds for them."
+          },
+          "instead_of": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500
+            },
+            "description": "The exact wording that was wrong, copied from you_wrote: a whole sentence each, and only what was wrong, never a greeting. HappyToHelp lets none of these words go out again without the owner’s yes."
+          },
+          "only_this_customer": {
+            "type": "boolean",
+            "description": "true: it holds for this customer alone. It is then never shown on, or applied to, another customer’s ticket. The owner can say so himself with his no, and then it stays so."
+          },
+          "replaces": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Ids of kept corrections (how: learned) that this one takes the place of. The words they replaced stay barred."
+          },
+          "older": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Ids of older messages of the company, from a transcript you read, that say the same wrong thing in other words. They are then marked wherever they are read."
+          }
+        },
+        "required": [
+          "correction",
+          "rule"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "learned": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "rule": {
+                "type": "string"
+              },
+              "for": {
+                "enum": [
+                  "everybody",
+                  "this_customer"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "rule",
+              "for"
+            ],
+            "additionalProperties": false
+          },
+          "still_says": {
+            "type": "object",
+            "description": "Where the wrong words still stand, word for word.",
+            "properties": {
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "saved_replies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "waiting",
+              "saved_replies",
+              "articles",
+              "next"
+            ],
+            "additionalProperties": false
+          },
+          "operation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "learned",
+          "still_says",
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "happytohelp.conversations.link",
       "scope": "happytohelp.conversations.link",
       "readOnly": false,
@@ -2990,6 +3135,26 @@
                   "type": "object"
                 },
                 "description": "Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer."
+              },
+              "owner_corrections": {
+                "type": "object",
+                "description": "Present when somebody of the company corrected words of yours: a no with a reason, a draft they changed, or an answer they wrote themselves after a no. Read it before you write, and before you take an older answer as how the company answers this.",
+                "properties": {
+                  "meaning": {
+                    "type": "string"
+                  },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "required": [
+                  "meaning",
+                  "items"
+                ],
+                "additionalProperties": false
               },
               "scheduled_replies": {
                 "type": "array",
@@ -7401,6 +7566,13 @@
                 "older_answers": {
                   "type": "boolean",
                   "description": "The ticket has older messages that were not read."
+                },
+                "corrected": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Not null: an answer here holds words that were corrected since. It is not how the company answers any more, and what counts now stands here. These come last."
                 }
               },
               "required": [
@@ -7414,7 +7586,8 @@
                 "answered_at",
                 "customer_wrote_since",
                 "all_answers",
-                "older_answers"
+                "older_answers",
+                "corrected"
               ],
               "additionalProperties": false
             }
@@ -7688,7 +7861,50 @@
             "type": "string",
             "minLength": 5,
             "maxLength": 300,
-            "description": "General, without names or details of this customer, such as “Offer an exchange before a refund”."
+            "description": "General, without names or details of this customer, such as “Offer an exchange before a refund”. With only_this_customer, what holds for them."
+          },
+          "correction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The id of the correction, from owner_corrections. Left out: the newest on this ticket."
+          },
+          "instead_of": {
+            "type": "array",
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500
+            },
+            "description": "The exact wording that was wrong, copied from you_wrote: a whole sentence each, and only what was wrong, never a greeting. HappyToHelp lets none of these words go out again without the owner’s yes."
+          },
+          "only_this_customer": {
+            "type": "boolean",
+            "description": "true: it holds for this customer alone. It is then never shown on, or applied to, another customer’s ticket. The owner can say so himself with his no, and then it stays so."
+          },
+          "replaces": {
+            "type": "array",
+            "maxItems": 10,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Ids of kept corrections (how: learned) that this one takes the place of. The words they replaced stay barred."
+          },
+          "older": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Numbers of tickets there whose answer says the same wrong thing in other words. It is then marked wherever it is found."
           }
         },
         "required": [
@@ -7724,6 +7940,40 @@
             ],
             "additionalProperties": false
           },
+          "still_says": {
+            "type": "object",
+            "description": "Where the wrong words still stand, word for word.",
+            "properties": {
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "saved_replies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "articles": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "next": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "waiting",
+              "saved_replies",
+              "articles",
+              "next"
+            ],
+            "additionalProperties": false
+          },
           "operation": {
             "type": "string",
             "minLength": 1,
@@ -7732,6 +7982,7 @@
         },
         "required": [
           "rule",
+          "still_says",
           "operation"
         ],
         "additionalProperties": false
@@ -7952,6 +8203,26 @@
             },
             "description": "What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with happytohelp.outside_desk.withdraw."
           },
+          "owner_corrections": {
+            "type": "object",
+            "description": "What the owner or a teammate corrected in your words by a no with a reason, newest first, and what you kept from corrections. It goes before every older answer that says otherwise. Read it before you write.",
+            "properties": {
+              "meaning": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "meaning",
+              "items"
+            ],
+            "additionalProperties": false
+          },
           "kinds": {
             "type": "array",
             "description": "The kinds of answer you have named here, the one used last first, with what HappyToHelp counted: sent_as_written by the owner or his team, changed before it was sent, thrown_away or declined, and sent_without_asking under a yes or the company’s policy. yes_to_kind is what the owner said to a lasting yes for the kind: stands, with until as its last day; not_asked; waiting; no; only_that_one, which is a no to later ones; taken_back; ended; or no_answer. When a kind that is not_asked was sent as written several times and hardly ever changed, offer it once with ask_for_kind on the next answer of that kind. After no, only_that_one or taken_back do not offer it again, unless he asks for it.",
@@ -8015,6 +8286,7 @@
           "rules",
           "corrections",
           "owner_answers",
+          "owner_corrections",
           "kinds"
         ],
         "additionalProperties": false
@@ -8257,12 +8529,33 @@
               "additionalProperties": false
             },
             "description": "The rules as they are now. Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here."
+          },
+          "owner_corrections": {
+            "type": "object",
+            "description": "What the owner or a teammate corrected in your words by a no with a reason, newest first, and what you kept from corrections. It goes before every older answer that says otherwise. Read it before you write.",
+            "properties": {
+              "meaning": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "meaning",
+              "items"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "ticket",
           "questions",
-          "rules"
+          "rules",
+          "owner_corrections"
         ],
         "additionalProperties": false
       }
@@ -11477,6 +11770,32 @@
         "id": {
           "$fixture": "external",
           "pointer": "/later/ticket_id"
+        }
+      }
+    },
+    {
+      "id": "keep-a-correction",
+      "tool": "happytohelp.conversations.learn",
+      "args": {
+        "correction": {
+          "$fixture": "external",
+          "pointer": "/corrected/draft_id"
+        },
+        "rule": "Say that the class starts at nine."
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ],
+      "target": {
+        "kind": "conversation",
+        "id": {
+          "$fixture": "external",
+          "pointer": "/corrected/ticket_id"
         }
       }
     },

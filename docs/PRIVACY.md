@@ -58,6 +58,8 @@ names are given so you can find the data yourself if you need to.
 | Messages | `messages` | Every message in a conversation, including replies from operators and the AI. |
 | Attachments | Rows in `media`, with the files in R2 | Uploads from the widget, the dashboard and inbound email. |
 | Files that wait to go with a mail | `agent_files`, with the bytes in R2 | An agent you let in hands one over. Once sent it is an attachment. |
+| What an agent keeps from a correction | `owner_corrections` (one line in the agent's words, the sentences that were wrong and, for a correction that holds for one customer, whose it is) | An owner or teammate declines or changes an agent's words and the agent keeps what it teaches. Tickets here and in a desk you keep. |
+| An agent's last draft on a ticket | `agent_draft_words` | An agent saves a draft. It shows what a person changed in it. |
 | Internal notes, conversation participants and read state | `conversation_notes`, `conversation_participants`, `conversation_reads`, `context_tracked_events` | Operator actions and widget read receipts. |
 
 Assignment changes retain the server-authored target and actor in
@@ -161,7 +163,7 @@ anything already sent by email.
 ## How long data is kept
 
 HappyToHelp does not delete customer data on a schedule. Records stay until an
-owner or admin erases them. There are four exceptions:
+owner or admin erases them. There are five exceptions:
 
 - Raw widget activity is replaced by summaries once a context model has analysed it.
 - Widget sessions stop working after 30 days. The session row stays until the
@@ -170,6 +172,8 @@ owner or admin erases them. There are four exceptions:
   after nobody waits for your answer there.
 - A file that an agent handed over is deleted after a day when it goes with no mail.
   While a request that names it waits for your yes, it stays.
+- An agent's own copy of its last draft on a ticket is deleted once it is 90 days old and an agent
+  saves another draft.
 
 Request counters are also short-lived; see the table above.
 
@@ -238,6 +242,8 @@ Erasure works only inside the contact's own workspace. It removes:
   including the files in R2, and screenshots from delegated work on those
   conversations
 - files that an agent handed over to send to it, also those that never left
+- what an agent kept from a correction for it alone, and an agent's drafts to it. A general line stays without its way
+  back to the contact
 - page visits, widget activity, evidence, profiles, insights, summaries, context
   jobs and their provider logs
 - facts from other tools about it, also those still waiting under its address. A

@@ -9,6 +9,7 @@ import type {ExternalAction} from './external-tools'
 import {askOwnerItems,requireOwnerYes} from './ask-owner'
 import {moneySaid,twiceItems,type MoneyPlace} from './money-look'
 import {decideArticleMoney} from './article-hold'
+import {requireUncorrected} from './corrections/stop'
 import {targetId} from './input'
 import {publicationRecord} from './run-record'
 import {hashToken} from '../../platform/auth'
@@ -61,6 +62,7 @@ export function publicationAction(env:Env):ExternalAction<Publication>{
    const article=await target(actor,String(args.id))
    // Only the words that can go out are read, and a draft saved while this one is asked is another one.
    if(article.source_revision!==args.source_revision)throw new ToolRefusal('revision_conflict')
+   await requireUncorrected(env,ctx,tool,args,actor.projectId,[article.title,article.summary,readableText(article.content)].join('\n'),[])
    return {...await decideArticleMoney(env,args,ctx,place(actor,article.id),[article.title,article.summary,readableText(article.content)]),words_sha256:await digest(article)}
   },
   async prepare(actor,args){

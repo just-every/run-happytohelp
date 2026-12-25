@@ -97,6 +97,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
   recorded:replyRecord,
   target,
   words:async(_actor,args)=>String(args.content),
+  people:async(actor,args)=>[(await target(actor,String(args.id))).contact_id],
   async prepare(actor,args,ctx,waits=false){
    requireRunsOut(args)
    if(!shown&&!waits&&await askedBefore(env,args,ctx))return stillWaits(()=>this.prepare(actor,args,ctx,true))

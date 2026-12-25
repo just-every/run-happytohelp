@@ -1,4 +1,4 @@
-import {DeskError,LISTED,readable,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,LISTED,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 import {plainText,sameWords} from './words'
@@ -60,15 +60,15 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    const row=await single(number)
    return row&&{ticket:ticket(row),customer:{name:row.requester?.name??null,email:row.requester?.email??null},...await messages(number,row)}
   },
-  async earlier(words,current,never,limit){
-   // Three lists and four threads of at most ten pages each stay below the fifty of one run.
+  async earlier({words,current,never,corrected}){
+   // Three lists and four threads of at most ten pages each stay below the fifty of one run. More are opened while ten pages each still fit.
    const from=Date.now()-90*86400000,with_=(only='')=>recent(from,only,'stats,description')
    const [latest,asking]=await Promise.all([with_(),read(`tickets/${current}`)]),customer=requester(asking),asked=customer===null?null:await readable(()=>with_(`requester_id=${customer}&`))
    const rows=new Map<string,any>([...latest.rows,...asked?.rows??[]].map(row=>[String(row.id),row]))
    const others=[...rows.values()].map((row):Other=>({ticket:ticket(row),asked:String(row.description_text??''),changed:time(row.updated_at),
     // The number on the row decides who it is, not that Freshdesk was asked for it. Nobody has answered where it names no first answer.
     own:customer!==null&&requester(row)===customer,answered:row.stats?row.stats.first_responded_at!=null:null,found:false}))
-   const {answers,...looked}=await earlierAnswers(others,{words,not:[current,...never],limit},number=>messages(number,rows.get(number)))
+   const {answers,...looked}=await earlierAnswers(others,{words,current:asking?`${asking.subject??''} ${asking.description_text??''}`:'',not:[current,...never],corrected,room:()=>api.left()>.5?Math.floor((searchUntil-api.spent())/10):0},number=>messages(number,rows.get(number)))
    return {answers:answers.map(({own,...answer})=>({...answer,same_customer:customer===null?null:own})),coverage:{words_in:'first_messages',words:[...words],since:latest.since,
     customer:customer===null?'unknown':asked?'searched':'refused',customer_since:asked?.since??null,...looked,...(asked?{}:{customer_tickets:null})}}
   },

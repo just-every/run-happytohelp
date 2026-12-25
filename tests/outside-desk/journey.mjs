@@ -85,7 +85,7 @@ export async function keptDeskJourney(options={}){
   const long='Until Saturday’s outage is over, tell everybody who asks about it that we refund the whole month, without being asked twice.'
   await f.page('/rules',{body:{content:'Always offer to call back.'}});await f.page('/rules',{body:{content:long}})
   const {rules}=await tool('list'),[rule,outage]=['Always offer to call back.',long].map(words=>rules.find(row=>row.rule===words)),first=await reads(plain),word=played.ticket(plain).subject.split(' ').at(-1).replace(/\W/g,'')
-  const {answers}=await tool('earlier',{id:first.id,words:[word]});assert.ok(answers.length>0&&answers.length<=4);assert.ok(answers.some(answer=>answer.same_customer),'the last tickets of this customer come too, whatever they are about');assert.ok(answers.every(answer=>answer.answer))
+  const {answers}=await tool('earlier',{id:first.id,words:[word]});assert.ok(answers.length>0&&answers.length<=9);assert.ok(answers.some(answer=>answer.same_customer),'the last tickets of this customer come too, whatever they are about');assert.ok(answers.every(answer=>answer.answer))
   assert.equal((await tool('draft',{id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello',rests_on:{answers:['1'],rules:[]}})).refused.code,'invalid_arguments')
   const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[{id:rule.id,part:rule.rule},{id:outage.id,part:'We refund the whole month'}]}},left=await tool('draft',draft,key)
   assert.equal(left.draft?.state,'written',JSON.stringify(left));assert.deepEqual(await tool('draft',draft,key),left);assert.equal((await tool('draft',draft)).draft.state,'written')
@@ -156,6 +156,10 @@ export async function keptDeskJourney(options={}){
   const batch=played.customerOpens('Quagga pads','They went off.');played.staffAnswers(batch,'A bad batch. New ones are on their way.');played.sets(batch,'pending');const alike=played.customerOpens('Quagga pads again','Mine too.');await f.look()
   const other=await reads(String(alike)),{answers:fromToday}=await tool('earlier',{id:other.id,words:['quagga']});assert.deepEqual([fromToday[0].number,fromToday[0].answer,fromToday[0].status],[String(batch),'A bad batch. New ones are on their way.','pending'])
   assert.equal((await write('draft',String(alike),'It is a bad batch.',{rests_on:{answers:[String(batch)],rules:[]}})).draft.state,'written');assert.ok(notes(played,alike)[0].text.includes(`Rests on ticket #${batch} (not finished yet).`),notes(played,alike)[0].text)
+  // A rule told once is found behind newer tickets on the same subject.
+  const rule14=played.customerOpens('Is my quoll too young?','It had its injections last week. May it stay from the tenth?');played.staffAnswers(rule14,'A quoll waits 14 days after its injections.',{solve:true});for(let i=0;i<5;i++)played.staffAnswers(played.customerOpens(`Quoll papers ${i}`,'Which papers do you need?'),'The usual ones.',{solve:true})
+  const quoll=String(played.customerOpens('Quoll coming','It got injections yesterday. May it stay from the tenth?'));await f.look()
+  const onQuoll=await tool('earlier',{id:(await reads(quoll)).id,words:['quoll']});assert.ok(onQuoll.answers.some(row=>row.number===String(rule14)),JSON.stringify(onQuoll.coverage));assert.ok(onQuoll.answers.length<=9)
   // A teammate leaves the decision to the owner. One note holds the question in one line, a reply that is true if it is sent now, and one line about both.
   const asked40='May this customer still send the lamp back after 40 days?',counted=await tool('report'),decide=String(played.customerOpens('Back after 40 days','May I still send it back?'))
   played.staffAnswers(decide,'We say no after 30 days, but they are a good customer. Your call.',{public:false,author:colleague.id});await f.look()

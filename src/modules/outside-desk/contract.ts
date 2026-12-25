@@ -56,8 +56,12 @@ export interface DeskCoverage {
  /** Tickets that were opened and give no answer: nobody answered in public, or they cannot be read. */
  left_out:number
 }
+/** What to look for. `never`: numbers of tickets that may not be opened. `corrected`: those on which a person changed or replaced a draft. */
+export interface DeskSearch {words:readonly string[];current:string;never:readonly string[];corrected:readonly string[]}
 /** `same_customer`: the desk has the same person's number on both tickets. Null when that was not compared. */
 export interface DeskFound {answers:(DeskAnswer&{same_customer:boolean|null})[];coverage:DeskCoverage}
+/** The most requests a search makes, so that one run on Cloudflare's free plan has a few left. */
+export const searchUntil=45
 export interface DeskWrite {
  text:string
  public:boolean
@@ -90,10 +94,9 @@ export interface OutsideDesk {
  left():number
  now(numbers:readonly string[]):Promise<Map<string,DeskTicket>>
  read(number:string):Promise<DeskThread|null>
- /** Public answers of the company on other tickets, finished or not, looked up there and then: at most `limit` by the words, and
-  * where the desk can tell, the last ones of the customer of `current`, together at most one more than `limit`. `never` are the
-  * numbers of tickets that may not be opened. */
- earlier(words:readonly string[],current:string,never:readonly string[],limit:number):Promise<DeskFound>
+ /** Public answers of the company on other tickets, finished or not, looked up there and then, by the words and where the desk can
+  * tell also the last ones of the customer of `current`. earlier.ts chooses how many. */
+ earlier(search:DeskSearch):Promise<DeskFound>
  write(number:string,write:DeskWrite):Promise<DeskWritten>
  /** Takes away a private note of the connected account, for good. Null where the desk has nothing of the kind. Asked again, it is `gone`. */
  readonly remove:((id:string)=>Promise<'gone'|'refused'|'lost'>)|null

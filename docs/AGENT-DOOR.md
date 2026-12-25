@@ -1876,7 +1876,7 @@ there, at a later look or before the next write to that ticket.
 | `desk_unreachable` | The desk did not answer, or did not take the words. Follow `reason`. |
 | `desk_reconnect` | The desk no longer accepts the connection. The owner connects it again on **Your help desk**. |
 | `desk_busy` | The desk asks to wait. `retry_after` gives the seconds when the desk named them. |
-| `desk_refused` | The desk refused this for the account that is connected. |
+| `desk_refused` | The desk refused this to the person who connected it: they no longer see the ticket there, or their role may not do it. Nothing was written, and trying again does not help. A person answers there, or the owner connects with the key of somebody who may. |
 | `desk_too_long` | The ticket has more messages than can be read at once. A person answers it there. |
 | `no_desk_connected` | No desk is connected. `list` says `connected: false` instead. |
 | `not_found` | The ticket is gone there, or no longer kept here. Take the id from `list`, or `read` it by its `number`. With a number, `reason` says whether the desk has no such ticket, it is finished, or its customer was erased here. |

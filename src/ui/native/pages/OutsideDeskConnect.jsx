@@ -18,15 +18,15 @@ export default function OutsideDeskConnect({desk,busy,act,onConnected}){
   if(result){setSecret('');await onConnected()}
  };
  return <Section title={again?`Connect ${name} again`:'Connect your help desk'}>
-  {again?<p role="alert">{name} no longer accepts the connection to {desk.account}. HappyToHelp does nothing there until you connect again. Your rules and counts are kept.</p>
+  {again?<p role="alert">{name} no longer accepts the connection to {desk.account}. HappyToHelp does nothing there until you connect again. Your rules and counts are kept. So is the name on the answers, if the person who connects may use it.</p>
    :<Field name="outside-vendor" label="Your help desk" value={vendor} options={vendors} onChange={(_,value)=>{setVendor(value);setSecret('')}}/>}
   <div className="sh-steps mt-3">
    {!again&&<Asked name={name} zendesk={zendesk}/>}
    {zendesk?again?<p>The Identifier is the one you used before. You also find it in Zendesk Admin Center under {clientsPage}.</p>:<ZendeskSteps {...desk}/>
     :<><p><b>Step 1, in Freshdesk: get your API key</b></p><ol>
-     <li>Sign in as the person in whose name your agent works. In Freshdesk, choose your picture at the top right, then <b>Profile settings</b>.</li>
+     <li>Sign in as the person in whose name your agent works. They need not be an administrator. In Freshdesk, choose your picture at the top right, then <b>Profile settings</b>.</li>
      <li>Choose <b>View API key</b> and copy it.</li>
-    </ol><p className="sh-note">The key can do what you can do in Freshdesk. HappyToHelp stores it encrypted.</p></>}
+    </ol><p className="sh-note">The key can do what that person can do in Freshdesk, and sees only the tickets that they see. HappyToHelp stores it encrypted.</p></>}
    {!again&&<p><b>Step 2, here: connect</b></p>}
    <form onSubmit={connect}>
     {!again&&<Field name="outside-account" label={`Your ${name} account`} hint={`The name before .${vendor}.com in your ${name} address.`} value={account} onChange={(_,value)=>setAccount(value)} required/>}

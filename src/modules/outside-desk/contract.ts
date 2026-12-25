@@ -79,6 +79,10 @@ export interface DeskWrite {
 export type DeskWritten={state:'done';id:string}|{state:'changed'}|{state:'refused';status:number}|{state:'lost'}
 /** One look lists this many open tickets. A desk can have more. */
 export const LISTED=100
+export interface DeskPerson {id:string;name:string}
+/** `hidden`: tickets that the desk refuses to this account, such as one that went to a group its person is not in. What becomes of them
+ * nobody here can know. One that is gone is in neither. */
+export interface DeskNow {tickets:Map<string,DeskTicket>;hidden:Set<string>}
 export interface OutsideDesk {
  /** True when a write repeated with the same stamp cannot land twice. Only then is a lost one sent again. */
  readonly conditional:boolean
@@ -87,7 +91,7 @@ export interface OutsideDesk {
  /** The tickets of any status that changed since, the last one first, from the desk's own list and not from its search, which learns
   * of a change some minutes late. `since` in the answer: everything from then on is in it, later than asked when more changed than it holds. */
  changed(since:number):Promise<{tickets:DeskTicket[];since:number}>
- /** What became of these, at most `many` at once. One that is gone is absent. */
+ /** What became of these, at most `many` at once. */
  readonly many:number
  /** The most requests that reading one thread, or finding one lost write, takes. */
  readonly dear:number
@@ -95,7 +99,7 @@ export interface OutsideDesk {
  spent():number
  /** How much of the account's allowance for this minute was left at the last answer, from 0 to 1. Its other apps live on it too. */
  left():number
- now(numbers:readonly string[]):Promise<Map<string,DeskTicket>>
+ now(numbers:readonly string[]):Promise<DeskNow>
  read(number:string):Promise<DeskThread|null>
  /** Public answers of the company on other tickets, finished or not, looked up there and then, by the words and where the desk can
   * tell also the last ones of the customer of `current`, and what colleagues noted there. earlier.ts chooses how many. */
@@ -105,8 +109,11 @@ export interface OutsideDesk {
  readonly remove:((id:string)=>Promise<'gone'|'refused'|'lost'>)|null
  /** Asks the desk whether a write whose answer was lost is there. `after`: the newest message before it. */
  find(number:string,write:Pick<DeskWrite,'text'|'public'|'marker'>,after:string):Promise<string|null>
- /** The people there in whose name an answer can go. The connected account comes first. */
- people():Promise<{id:string;name:string}[]>
+ /** Whose key this is. Both desks tell that to every agent. */
+ self():Promise<DeskPerson>
+ /** The people there in whose name an answer can go, the connected account first. `alone`: the desk does not list the others for this
+  * account. That is no failure: Freshdesk lists them only for an administrator. */
+ people():Promise<{people:DeskPerson[];alone:boolean}>
  /** Minutes from opening to the first public answer, for up to 100 of the newest tickets opened from `from` up to `to`. */
  firstAnswers(from:number,to:number):Promise<number[]>
 }
@@ -118,3 +125,11 @@ export class DeskError extends Error {
 export async function readable<T>(ask:()=>Promise<T>){
  try{return await ask()}catch(error){if(error instanceof DeskError&&(error.code==='desk_refused'||error.code==='desk_too_long'))return undefined;throw error}
 }
+/** The person whose key it is and, where the desk lists them for that person, the others. Only a refusal of that list means `alone`: an
+ * outage stays one. */
+export async function peopleOf(self:()=>Promise<DeskPerson>,others:()=>Promise<DeskPerson[]>){
+ const [own,staff]=await Promise.all([self(),others().catch(error=>{if(isDenied(error))return null;throw error})])
+ return {people:[own,...(staff??[]).filter(({id})=>id!==own.id)],alone:staff===null}
+}
+/** The desk knows the key and does not let its person do or see this. */
+export const isDenied=(error:unknown)=>error instanceof DeskError&&error.code==='desk_refused'&&error.status===403

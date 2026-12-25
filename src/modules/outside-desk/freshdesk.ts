@@ -1,4 +1,4 @@
-import {DeskError,LISTED,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,isDenied,LISTED,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 import {plainText,sameWords} from './words'
@@ -6,7 +6,8 @@ import {plainText,sameWords} from './words'
 const statuses:Record<number,DeskTicket['status']>={2:'open',3:'paused',4:'finished',5:'finished'}
 const html=(text:string)=>text.replace(/[&<>]/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[character]!).split(/\n/).join('<br>')
 
-/** Freshdesk's API v2 with an agent's API key, which can do all that agent can: Freshdesk has no narrower one.
+/** Freshdesk's API v2 with an agent's API key, which can do all that agent can: Freshdesk has no narrower one. No administrator is
+ * needed. Of the calls here its reference keeps only the list of agents for them.
  *
  * What it lacks for the contract: a write cannot be made to depend on the ticket's state and carries no mark of ours, so a lost
  * answer is found again by its words and never sent again; and its search does not look into words, so an earlier answer is
@@ -38,6 +39,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   ]}
  }
  const single=async(number:string)=>read(`tickets/${number}?include=requester`)
+ const person=(row:any)=>({id:String(row.id),name:String(row.contact?.name??row.contact?.email??row.id)}),self=async()=>person(await read('agents/me'))
 
  return {
   conditional:false,
@@ -53,8 +55,12 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   },
   async changed(from){const {rows,since}=await recent(from);return {tickets:rows.map(ticket),since}},
   async now(numbers){
-   const rows=await Promise.all(numbers.map(number=>read(`tickets/${number}`)))
-   return new Map(rows.filter(Boolean).map((row:any)=>[String(row.id),ticket(row)]))
+   const tickets=new Map<string,DeskTicket>(),hidden=new Set<string>()
+   await Promise.all(numbers.map(async number=>{
+    try{const row=await read(`tickets/${number}`);if(row)tickets.set(String(row.id),ticket(row))}
+    catch(error){if(!isDenied(error))throw error;hidden.add(number)}
+   }))
+   return {tickets,hidden}
   },
   async read(number){
    const row=await single(number)
@@ -97,11 +103,8 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    const row=await single(number)
    return row?(await messages(number,row)).messages.find(message=>message.from==='company'&&message.public===open&&Number(message.id)>Number(after)&&sameWords(message.text,plainText(text)))?.id??null:null
   },
-  async people(){
-   const [me,staff]=await Promise.all([read('agents/me'),read('agents?per_page=100')])
-   const person=(row:any)=>({id:String(row.id),name:String(row.contact?.name??row.contact?.email??row.id)}),own=person(me)
-   return [own,...(staff as any[]).map(person).filter(row=>row.id!==own.id)]
-  },
+  self,
+  people:()=>peopleOf(self,async()=>((await read('agents?per_page=100')??[]) as any[]).map(person)),
   async firstAnswers(from,to){
    const rows=(await read(`tickets?updated_since=${new Date(from).toISOString()}&include=stats&order_by=created_at&order_type=desc&per_page=100`)??[]) as any[]
    return rows.filter(row=>time(row.created_at)>=from&&time(row.created_at)<to&&row.stats?.first_responded_at).map(row=>Math.round((time(row.stats.first_responded_at)-time(row.created_at))/60000))

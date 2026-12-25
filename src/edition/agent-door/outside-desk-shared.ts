@@ -28,7 +28,7 @@ export const restsOnInput={type:'object',description:'Where these words come fro
 
 const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
  desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
- desk_busy:'The other desk asks to wait a moment. Try again in a minute.',desk_refused:'The other desk refused this for the account that is connected.',
+ desk_busy:'The other desk asks to wait a moment. Try again in a minute.',desk_refused:'The other desk refused this to the person who connected it, and nothing was written. They may no longer see this ticket there, or their role may not do this. Trying again does not help: a person answers it there, or the owner connects the desk with the key of somebody who may.',
  desk_too_long:'This ticket has more than 300 messages, more than can be read from the other desk at once. A person has to answer it there.'}
 /** What the desk's own failure means for the agent. */
 export async function asking<T>(ask:()=>Promise<T>){
@@ -116,7 +116,7 @@ export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'content'|'created_at'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
  const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
  if(row.state==='changed')throw moved('any')
- if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused})
+ if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused+(row.kind==='answer'?' If answers go out in the name of somebody else than who connected, the owner can also change that name on the page Your help desk.':'')})
  if(row.state==='failed')throw new ToolRefusal('desk_unreachable',undefined,{reason:`${desk} did not take it, and it is not on the ticket. Send it again with a new idempotency_key.`})
  const done=row.state==='done'
  return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',

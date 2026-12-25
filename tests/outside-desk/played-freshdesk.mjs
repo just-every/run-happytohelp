@@ -2,14 +2,19 @@ import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {inventedName,iso,json,TOPICS,troubles} from './played-zendesk.mjs'
 
-// A small invented Freshdesk account, answering at the network edge what API v2 documents for the calls HappyToHelp makes.
+// A small invented Freshdesk account, answering at the network edge what API v2 documents for the calls HappyToHelp makes. It refuses by the
+// role of the key's owner: its reference keeps every Agent API but agents/me for administrators, and lets nobody use the API for what
+// their role may not do. On who may delete a note, or write in another agent's name, the reference is silent: here a plain agent may be refused both.
 const minute=60000,day=1440*minute,numbers={open:2,pending:3,resolved:4,closed:5}
 const plain=html=>html.replace(/<br\s*\/?>/g,'\n').replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
 export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=60,open=6,lagMs=0,now=()=>Date.now()}={}){
- const origin=`https://${account}.freshdesk.com`,key='played-key-'+randomBytes(12).toString('hex'),people=new Map(),tickets=new Map(),asked=[],unexpected=[],trouble=troubles()
+ const origin=`https://${account}.freshdesk.com`,[key,adminKey]=['plain','admin'].map(kind=>`played-${kind}-`+randomBytes(12).toString('hex')),people=new Map(),tickets=new Map(),asked=[],unexpected=[],trouble=troubles()
  let personId=43000000100,itemId=43000900000
  const person=(name,agent)=>{const id=++personId;people.set(id,{id,name,email:`synthetic-${id}@example.test`,agent});return id}
  const agents=[person('Wanda Ostrander',true),person('Milo Prentiss',true)],contacts=Array.from({length:customers},(_,index)=>person(inventedName(index),false))
+ const owners=new Map([[key,agents[0]],[adminKey,agents[1]]]),may={reply:true,delete:true},denied=()=>json({code:'access_denied',message:'You are not authorized to perform this action.'},403)
+ /** Tickets of a group that the plain agent is not in. */
+ const elsewhere=new Set()
  const get=id=>{const entry=tickets.get(Number(id));assert.ok(entry,`ticket ${id} exists`);return entry}
  function writes(entry,by,html,{shown=true,status}={},at=now()){
   const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),last_edited_at:null,last_edited_user_id:null,attachments:[]}
@@ -36,13 +41,15 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
 
  async function route(request,url){
   const {method}=request,path=url.pathname.replace(/^\/api\/v2\//,''),params=url.searchParams,takes=(...names)=>{for(const name of params.keys())assert.ok(names.includes(name),`${path} is asked with ${name}`)}
-  if(request.headers.get('Authorization')!=='Basic '+btoa(key+':X'))return json({code:'invalid_credentials',message:'You have to be logged in to perform this action.'},401)
+  const me=[...owners].find(([own])=>request.headers.get('Authorization')==='Basic '+btoa(own+':X'))?.[1],admin=me===agents[1],seen=()=>[...tickets.values()].filter(({record})=>admin||!elsewhere.has(record.id))
+  if(!me)return json({code:'invalid_credentials',message:'You have to be logged in to perform this action.'},401)
   const page=(rows,most)=>{const size=Number(params.get('per_page')??30),from=(Number(params.get('page')??1)-1)*size;assert.ok(size>=1&&size<=most,`per_page is 1 to ${most}`);return json(rows.slice(from,from+size))}
   const note=path.match(/^conversations\/(\d+)$/)
   if(note){
    assert.equal(method,'DELETE');const entry=[...tickets.values()].find(({items})=>items.some(item=>item.id===Number(note[1])))
    if(!entry)return new Response(null,{status:404})
-   const at=entry.items.findIndex(item=>item.id===Number(note[1]));assert.ok(entry.items[at].private&&entry.items[at].user_id===agents[0],'only a private note of the connected account is taken away')
+   const at=entry.items.findIndex(item=>item.id===Number(note[1]));assert.ok(entry.items[at].private&&entry.items[at].user_id===me,'only a private note of the connected account is taken away')
+   if(!admin&&!may.delete)return denied()
    entry.items.splice(at,1);entry.record.updated_at=iso(now());return new Response(null,{status:204})
   }
   const single=path.match(/^tickets\/(\d+)(?:\/(conversations|notes|reply))?$/)
@@ -50,10 +57,12 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
    const entry=tickets.get(Number(single[1])),writing=['notes','reply'].includes(single[2])
    assert.equal(method,writing?'POST':'GET')
    if(!entry)return new Response(null,{status:404})
+   if(!admin&&elsewhere.has(entry.record.id))return denied()
    if(writing){
-    takes();const {body,user_id=agents[0],private:hidden,...other}=await request.json();assert.deepEqual(other,{},'only a note or an answer is ever written')
+    takes();const {body,user_id=me,private:hidden,...other}=await request.json();assert.deepEqual(other,{},'only a note or an answer is ever written')
     assert.ok(single[2]==='notes'?hidden===true:hidden===undefined,'a note is private and an answer has no such field')
     if(typeof body!=='string'||!body||!agents.includes(user_id))return json({description:'Validation failed',errors:[{field:body?'user_id':'body',message:'It should be valid',code:'invalid_value'}]},400)
+    if(!admin&&(user_id!==me||single[2]==='reply'&&!may.reply))return denied()
     return json(writes(entry,user_id,body,{shown:!hidden}),201)
    }
    if(single[2]){takes('page','per_page');return page(entry.items,100)}
@@ -64,19 +73,19 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   if(path==='search/tickets'){
    takes('query','page');const from=(Number(params.get('page')??1)-1)*30;assert.ok(from>=0&&from<300,'ten pages at most');const status=params.get('query').match(/^"status:(\d)"$/);assert.ok(status,'a search by status')
    // Thirty to a page, however many there are.
-   const until=now()-lagMs,rows=[...tickets.values()].map(entry=>({...entry,seen:entry.indexed.findLast(({at})=>at<=until)})).filter(({seen})=>seen?.status===Number(status[1])).map(({record,text,seen})=>({text,record:{...record,status:seen.status,updated_at:seen.updated_at}})).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
+   const until=now()-lagMs,rows=seen().map(entry=>({...entry,seen:entry.indexed.findLast(({at})=>at<=until)})).filter(({seen})=>seen?.status===Number(status[1])).map(({record,text,seen})=>({text,record:{...record,status:seen.status,updated_at:seen.updated_at}})).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
   }
   if(path==='tickets'){
    takes('updated_since','order_by','order_type','per_page','page','include','requester_id');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
    assert.ok(['created_at','updated_at'].includes(by));assert.ok(Number.isFinite(since),'updated_since is a time')
-   return page([...tickets.values()].filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats,text})=>({...record,...((params.get('include')??'').includes('stats')?{stats}:{}),...((params.get('include')??'').includes('description')?{description:text,description_text:text}:{})})),100)
+   return page(seen().filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats,text})=>({...record,...((params.get('include')??'').includes('stats')?{stats}:{}),...((params.get('include')??'').includes('description')?{description:text,description_text:text}:{})})),100)
   }
-  if(path==='agents/me'){takes();return json(agent(agents[0]))}
-  if(path==='agents'){takes('per_page','page');return page(agents.map(agent),100)}
+  if(path==='agents/me'){takes();return json(agent(me))}
+  if(path==='agents'){takes('per_page','page');return !admin?denied(): page(agents.map(agent),100)}
   assert.fail(`${path} is played`)
  }
  const desk={
-  account,origin,key,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
+  account,origin,key,adminKey,may,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
   async answers(request){
    const url=new URL(request.url),single=url.pathname.match(/\/tickets\/(\d+)/);asked.push({method:request.method,path:url.pathname,query:Object.fromEntries(url.searchParams),ticketIds:single?[Number(single[1])]:[]})
    try{assert.equal(url.origin,origin);return await trouble.through(request.method!=='GET',()=>route(request,url))}
@@ -84,7 +93,9 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   },
   ...trouble.controls,
   get lagMs(){return lagMs},set lagMs(value){lagMs=value},
-  secrets:()=>[key,btoa(key+':X')],
+  secrets:()=>[key,adminKey].flatMap(own=>[own,btoa(own+':X')]),
+  /** The ticket goes to a group that the plain agent is not in, or comes back from it. */
+  moves(id,away=true){const entry=get(id);if(away)elsewhere.add(entry.record.id);else elsewhere.delete(entry.record.id);entry.record.updated_at=iso(now());indexes(entry,now())},
   customerOpens:(subject,text)=>opens(contacts[0],subject,text).record.id,
   customerWrites(id,text){const entry=get(id);writes(entry,entry.record.requester_id,text,{status:numbers.open})},
   staffAnswers(id,text,{public:shown=true,author=agents[1],solve=false}={}){writes(get(id),Number(author),text,{shown,...(solve?{status:numbers.resolved}:{})})},

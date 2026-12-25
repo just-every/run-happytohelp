@@ -112,7 +112,7 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
   from us. You choose when to install one. The [source](https://github.com/just-every/run-happytohelp) is open to read.
 - **The key to your desk stands in HappyToHelp**, encrypted. With it, HappyToHelp can do what
   [that person can do there](#what-connecting-takes-and-what-it-allows), so connect a person with only the
-  rights this needs.
+  rights this needs: [a plain agent is enough](#which-key-to-take-in-freshdesk).
 - **Whoever holds your Cloudflare account** can reach what HappyToHelp stores, and can set the first
   password of an owner who has none.
 - **What your agent reads goes to whoever runs its model**, under your plan there.
@@ -158,8 +158,8 @@ read what HappyToHelp stores there, and undo this choice. For your desk it means
 | | Zendesk | Freshdesk |
 | --- | --- | --- |
 | Which key | None that you copy. You make an entry of kind Public, an “OAuth client”, and allow the access once | Your own API key |
-| Who | A Zendesk admin makes the entry. Then whoever connects signs in at Zendesk and allows it. That can be the same person | The person whose key it is |
-| What the key could do | Read everything that person can see, and change tickets: the scopes are `read tickets:write` | Everything that person can do in Freshdesk |
+| Who | A Zendesk admin makes the entry. Then whoever connects signs in at Zendesk and allows it. That can be the same person | The person whose key it is. [No administrator is needed](#which-key-to-take-in-freshdesk), from version 0.4.139 |
+| What the key could do | Read everything that person can see, and change tickets: the scopes are `read tickets:write` | Everything that person can do in Freshdesk, and nothing more |
 | Reading alone | Not possible: the key can always write to tickets. You decide what your agent may do with it | The same |
 
 **What HappyToHelp writes there** is one thing: a private note or a public answer on a ticket, both only when
@@ -210,22 +210,46 @@ cannot be renewed, the page asks you to connect again. Your rules and counts are
 
 You need a Freshdesk plan with API access.
 
-1. In Freshdesk, choose your picture at the top right, then **Profile settings**, then
-   **View API key**. Copy the key. **Today this must be an administrator's key.** Connecting asks
-   Freshdesk for the list of your agents, and Freshdesk gives that only to an administrator, so any
-   other key is refused. From the next version, the key of a plain agent is meant to be enough.
+1. In Freshdesk, sign in as the person whose key you take. [They need not be an
+   administrator](#which-key-to-take-in-freshdesk). Choose your picture at the top right, then
+   **Profile settings**, then **View API key**. Copy the key.
 2. In HappyToHelp, open **Settings → Your help desk**, choose **Freshdesk**, enter your account
    name (`acme` for `acme.freshdesk.com`) and the key, and choose **Connect**.
 
 **The key can do everything that agent can do in Freshdesk.** Freshdesk has no narrower one.
-Until the next version it has to be an administrator's, so it can do everything an administrator can.
 HappyToHelp stores it encrypted, and uses it to read tickets, their messages and people, to write notes and
 answers, and to delete its own older drafts.
+
+### Which key to take in Freshdesk
+
+**Take the key of a plain agent who sees the tickets your agent should answer.** From version 0.4.139 no
+administrator is needed. Up to 0.4.138 only an administrator's key connects. What a plain agent's key means:
+
+- **It sees the tickets that person sees,** and no others. If Freshdesk limits them to their groups or to
+  their own tickets, HappyToHelp lists only those. A ticket that goes to another group leaves the list, and
+  comes back when that person sees it again. What became of a draft there, HappyToHelp then does not know.
+- **It cannot do what an administrator can,** such as change settings, or whatever else that person's role leaves out.
+- **It can still answer customers.** Whoever holds the key can write to a customer in that person's name if their
+  role may reply. HappyToHelp does so only
+  [after the yes that this guide describes](#what-connecting-takes-and-what-it-allows), and an agent with a **Look and
+  work** key never does.
+- **Answers go out in that person's name.** [Another name](#whose-name-is-on-the-answers) needs an
+  administrator's key.
+- **What that role may not do, does not happen.** If it may not reply, no answer goes out, also after your yes, and your agent
+  hears that Freshdesk refused it. If it may not delete notes, an older draft stays on the ticket, and the
+  new one says that it takes its place.
+
+We read these rules in [Freshdesk's reference](https://developers.freshdesk.com/api/) on 25 December 2026 and tried
+them on an invented desk, not on a real one. The reference does not say which roles may delete a note.
 
 ## Whose name is on the answers
 
 Answers go out in the name of the person who connected. Choose **Change the name** to take
 another person from your desk. Private notes always come from the account that connected.
+
+Freshdesk lists your team only for an administrator's key. With any other key, **Change the name** offers only
+the person who connected, and says why. If you chose another name with an administrator's key, and later connect again with a key that
+may not use it, answers go out in the name of whoever connected.
 
 ## How soon it sees a new message
 

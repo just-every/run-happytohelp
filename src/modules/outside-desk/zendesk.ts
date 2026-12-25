@@ -1,4 +1,4 @@
-import {DeskError,LISTED,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,LISTED,peopleOf,readable,searchUntil,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 
@@ -23,6 +23,7 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   }).sort((a,b)=>a.at-b.at||Number(a.id)-Number(b.id))
   return {messages,cut:page.meta?.has_more===true}
  }
+ const person=(user:any)=>({id:String(user.id),name:String(user.name)}),self=async()=>person((await read('users/me.json')).user)
  const search=async(words:string,size:number,order:Record<string,string>={})=>(await read('search.json',{query:'type:ticket '+words,per_page:String(size),...order}))??{results:[],count:0}
 
  return {
@@ -48,9 +49,9 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    return {tickets,since:tickets.length?time(tickets.at(-1)!.stamp):Date.now()}
   },
   async now(numbers){
-   if(!numbers.length)return new Map()
+   if(!numbers.length)return {tickets:new Map(),hidden:new Set()}
    const page=await read('tickets/show_many.json',{ids:numbers.join(',')})
-   return new Map((page?.tickets??[]).map((row:any)=>[String(row.id),ticket(row)]))
+   return {tickets:new Map((page?.tickets??[]).map((row:any)=>[String(row.id),ticket(row)])),hidden:new Set()}
   },
   async read(number){
    // The ticket first: a message that arrives between the two reads makes its stamp old, never the other way round.
@@ -107,11 +108,8 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    }
    return null
   },
-  async people(){
-   const [me,staff]=await Promise.all([read('users/me.json'),api.read('/api/v2/users.json?role[]=agent&role[]=admin&page[size]=100')])
-   const own={id:String(me.user.id),name:String(me.user.name)}
-   return [own,...(staff?.users??[]).map((user:any)=>({id:String(user.id),name:String(user.name)})).filter((user:{id:string})=>user.id!==own.id)]
-  },
+  self,
+  people:()=>peopleOf(self,async()=>((await api.read('/api/v2/users.json?role[]=agent&role[]=admin&page[size]=100'))?.users??[]).map(person)),
   async firstAnswers(from,to){
    const page=await read('ticket_metrics.json',{'page[size]':'100'})
    return (page?.ticket_metrics??[]).filter((row:any)=>time(row.created_at)>=from&&time(row.created_at)<to)

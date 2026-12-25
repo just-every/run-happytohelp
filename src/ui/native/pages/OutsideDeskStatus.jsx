@@ -27,11 +27,12 @@ export default function OutsideDeskStatus({desk,busy,looking,act,onLook,onChange
 
 function AnswersAs({desk,busy,act,onChanged}){
  const [people,setPeople]=useState(null),[chosen,setChosen]=useState('');
- const choose=async()=>{const found=await act('/people','GET');if(found){setPeople(found.people);setChosen(desk.answers_as?.id||found.people[0]?.id||'')}};
+ const choose=async()=>{const found=await act('/people','GET');if(found){setPeople(found);setChosen(found.people.some(({id})=>id===desk.answers_as?.id)?desk.answers_as.id:found.people[0].id)}};
  const save=async event=>{event.preventDefault();if(await act('/name','PUT',{id:chosen})){await onChanged();setPeople(null)}};
  if(!people)return <p>{desk.answers_as?<>Answers go out in the name of <b>{desk.answers_as.name}</b>.</>:'No name is chosen for the answers yet.'} <button type="button" className="btn btn-link" disabled={busy} onClick={choose}>{desk.answers_as?'Change the name':'Choose a name'}</button></p>;
  return <form onSubmit={save}>
-  <Field name="outside-name" label="Answers go out in the name of" hint={`Customers see this person from your ${desk.desk}.`} value={chosen} options={people.map(({id,name})=>({value:id,label:name}))} onChange={(_,value)=>setChosen(value)}/>
+  {people.alone&&<p>{desk.desk} does not list your team for the person who connected, so only their own name can be chosen.{desk.vendor==='freshdesk'?' Freshdesk lists it only for an administrator’s key.':''}</p>}
+  <Field name="outside-name" label="Answers go out in the name of" hint={`Customers see this person from your ${desk.desk}.`} value={chosen} options={people.people.map(({id,name})=>({value:id,label:name}))} onChange={(_,value)=>setChosen(value)}/>
   <div className="move-in-actions"><button type="submit" className="btn btn-primary" disabled={busy||!chosen}>Save the name</button><button type="button" className="btn btn-white" disabled={busy} onClick={()=>setPeople(null)}>Cancel</button></div>
  </form>;
 }

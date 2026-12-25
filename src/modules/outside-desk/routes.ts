@@ -41,15 +41,18 @@ async function requireSame(env:Env,projectId:string,vendor:Vendor,account:string
  if(row&&(row.vendor!==vendor||row.account!==account))throw alreadyConnected(row)
 }
 async function keepDesk(c:Context<AppEnv>,actor:{projectId:string;actorId:string},vendor:Vendor,account:string,clientId:string|null,grant:TokenGrant,lasting:boolean){
- // The first of these people is the one who connected. The owner can choose another name afterwards.
- const [own]=await vendorDesk(vendor,account,grant.access_token).people(),now=Date.now(),sealed=await sealedGrant(c.env,actor.projectId,grant,now)
+ // Answers go out in the name of whoever connects, until the owner chooses another.
+ const desk=vendorDesk(vendor,account,grant.access_token),own=await desk.self(),before=await deskRow(c.env,actor.projectId)
+ // A name chosen under another key stays only if this key may still choose it. An answer in a name it may not use could never go out.
+ const keepsName=!before?.author_id||before.author_id===own.id||(await desk.people()).people.some(({id})=>id===before.author_id)
+ const now=Date.now(),sealed=await sealedGrant(c.env,actor.projectId,grant,now)
  // Its entry in the history is written with it, and only where the desk now holds this very key.
  const [kept]=await c.env.DB.batch([c.env.DB.prepare(`INSERT INTO outside_desks(project_id,vendor,account,client_id,scopes,state,access_ciphertext,refresh_ciphertext,access_expires_at,refresh_expires_at,author_id,author_name,hook_hash,next_look_at,connected_by,connected_at,updated_at,untold_generation)
    VALUES(?,?,?,?,?,'connected',?,?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(project_id) DO UPDATE SET client_id=excluded.client_id,scopes=excluded.scopes,state='connected',access_ciphertext=excluded.access_ciphertext,
    refresh_ciphertext=excluded.refresh_ciphertext,access_expires_at=excluded.access_expires_at,refresh_expires_at=excluded.refresh_expires_at,generation=outside_desks.generation+1,refreshing_until=NULL,
-   next_look_at=excluded.next_look_at,look_error=NULL,connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1
+   next_look_at=excluded.next_look_at,look_error=NULL,author_id=${keepsName?'coalesce(outside_desks.author_id,excluded.author_id)':'excluded.author_id'},author_name=${keepsName?'coalesce(outside_desks.author_name,excluded.author_name)':'excluded.author_name'},connected_by=excluded.connected_by,updated_at=excluded.updated_at,untold_generation=outside_desks.generation+1
    WHERE outside_desks.vendor=excluded.vendor AND outside_desks.account=excluded.account`)
-   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own!.id,own!.name,await hashToken(randomToken()),now,actor.actorId,now,now),
+   .bind(actor.projectId,vendor,account,clientId,grant.scope??null,sealed.access,sealed.refresh,lasting?null:sealed.accessUntil,sealed.refreshUntil,own.id,own.name,await hashToken(randomToken()),now,actor.actorId,now,now),
   recorded(c,actor.projectId,actor.actorId,'connected',{vendor,account},undefined,{sql:'EXISTS(SELECT 1 FROM outside_desks WHERE project_id=? AND access_ciphertext=?)',params:[actor.projectId,sealed.access]})])
  // Somebody connected another account in the meantime. Its row never takes this one's key.
  if(!kept!.meta.changes)throw alreadyConnected(await deskRow(c.env,actor.projectId))
@@ -118,9 +121,9 @@ outsideDeskRoutes.post(`${project}/freshdesk/connect`,async c=>{
  return c.json({connected:true})
 })
 
-outsideDeskRoutes.get(`${project}/people`,async c=>{const {row}=await connected(c);return c.json({people:await (await openDesk(c.env,row)).people()})})
+outsideDeskRoutes.get(`${project}/people`,async c=>{const {row}=await connected(c);return c.json(await (await openDesk(c.env,row)).people())})
 outsideDeskRoutes.put(`${project}/name`,async c=>{
- const {actor,row}=await connected(c),id=text((await body(c)).id),person=(await (await openDesk(c.env,row)).people()).find(one=>one.id===id)
+ const {actor,row}=await connected(c),id=text((await body(c)).id),person=(await (await openDesk(c.env,row)).people()).people.find(one=>one.id===id)
  if(!person)throw new HTTPException(400,{message:'Choose one of the people in your desk.'})
  const same=sameDesk(row),[chosen]=await c.env.DB.batch([c.env.DB.prepare(`UPDATE outside_desks SET author_id=?,author_name=?,updated_at=? WHERE ${same.sql}`).bind(person.id,person.name,Date.now(),...same.params),
   recorded(c,actor.project_id,actor.actor_id,'name_chosen',{},undefined,{sql:'changes()=1',params:[]})])

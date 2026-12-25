@@ -88,7 +88,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  // Those somebody waited on here, or a draft waits on them, and no list shows them any more: those not asked for longest come first.
  // One without a stamp has to be read again, listed or not: a note of ours could not be taken away there yet.
  const seen=new Set([...listed,...recent].map(({number})=>number)),gone=results.filter(ticket=>(whole?followed(ticket):!only&&ticket.stamp==='')&&!seen.has(ticket.number)).sort((a,b)=>a.seen_at-b.seen_at)
- const left=[...new Set([...named,...gone.map(ticket=>ticket.number)])].slice(0,desk.many),became=await desk.now(left)
+ const left=[...new Set([...named,...gone.map(ticket=>ticket.number)])].slice(0,desk.many),{tickets:became,hidden}=await desk.now(left)
  // The search can still show a ticket as it was before it was last read here.
  const fresh=new Map([...recent.map(ticket=>[ticket.number,ticket] as const),...became]),every=new Map([...listed.filter(({number,stamp})=>(known.get(number)?.stamp??'')<=stamp).map(ticket=>[ticket.number,ticket] as const),...fresh])
  // What just changed goes before what has waited since the desk was connected.
@@ -108,7 +108,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
   ]) as unknown as [{results:WriteRow[]},{results:Pick<WriteRow,'remote_id'>[]}],own=new Set(sent.map(answer=>answer.remote_id))
   const again=await tidyNotes(env,desk,row.project_id,read.flatMap(({ticket,thread})=>thread&&known.has(ticket.number)?[{id:known.get(ticket.number)!.id,thread}]:[]),()=>desk.spent()<readUntil&&desk.left()>=scarce)
   for(const {ticket,thread} of read)if(thread!==undefined)statements.push(...await ticketStatements(env,row,ticket,thread,known.get(ticket.number),drafts,own,now,again))
-  for(const number of left)if(known.has(number)&&!became.has(number))statements.push(...await ticketStatements(env,row,null,null,known.get(number),drafts,own,now))
+  for(const number of left)if(known.has(number)&&!became.has(number))statements.push(...hidden.has(number)?[outOfSight(env,known.get(number)!,now)]:await ticketStatements(env,row,null,null,known.get(number),drafts,own,now))
  }
  if(left.length)statements.push(env.DB.prepare(`UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`).bind(now,row.project_id,JSON.stringify(left),...same.params))
  if(all)statements.push(env.DB.prepare(`UPDATE outside_desks SET open_total=? WHERE ${same.sql}`).bind(all.total,...same.params))
@@ -128,6 +128,10 @@ export async function noteNamed(env:Env,desk:DeskRow,thread:DeskThread){
  return done.at(-1)!.results[0]??null
 }
 
+/** Nobody waits here for a ticket that this account does not see. Where the desk only hides it, that is all that is known: what became of a
+ * draft or a question there stays open. If the ticket comes back, its own stamp has it read again. */
+const outOfSight=(env:Env,known:TicketRow,now:number)=>env.DB.prepare("UPDATE outside_tickets SET state='finished',stamp='gone',excerpt='',waiting_since=NULL,quiet_at=coalesce(quiet_at,?),seen_at=? WHERE id=? AND state<>'erased'").bind(now,now,known.id)
+
 async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thread:DeskThread|null,known:TicketRow|undefined,drafts:readonly WriteRow[],own:ReadonlySet<string|null>,now:number,again:ReadonlySet<string>=new Set()){
  const statements:D1PreparedStatement[]=[],id=known?.id??crypto.randomUUID(),same=sameDesk(desk)
  for(const draft of drafts)if(draft.ticket_id===known?.id){
@@ -138,7 +142,7 @@ async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thre
   if(found)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,sent_text=?,outcome_at=? WHERE id=? AND outcome IS NULL AND content IS NOT NULL').bind(found.outcome,found.sent,now,draft.id))
  }
  if(!thread||!ticket){
-  if(known)statements.push(env.DB.prepare("UPDATE outside_tickets SET state='finished',stamp='gone',excerpt='',waiting_since=NULL,quiet_at=coalesce(quiet_at,?),seen_at=? WHERE id=?").bind(now,now,known.id))
+  if(known)statements.push(outOfSight(env,known,now))
   return statements
  }
  const state=threadState(thread),last=lastPublic(thread),waits=state==='waiting'

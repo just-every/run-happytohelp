@@ -12,8 +12,8 @@ const SPREADS_FOR = 15 * 60_000
 export const PAUSED_BY_BUSINESS = 2
 
 /** The first request after the owner turned the setting on ends what let anybody in before it: the policy that admits passes, every
- * agent key and grant, every lasting yes and whatever waits, and with `ends` the app's own sign-ins. It is one transaction, and it
- * runs once for each time the setting is turned on. The last policy stays beside the owner's rules, as a limit. */
+ * agent key and grant, every lasting yes and whatever waits, the rules saved here before, and with `ends` the app's own sign-ins. Only
+ * rules that a person saves after this count. It is one transaction, and it runs once for each time the setting is turned on. The last policy stays beside the owner's rules, as a limit. */
 export async function beginAsking({ db, ask, now, ends }: BeginOptions): Promise<void> {
   const name = `${ask.link?.RER_OWNER_CLAIM_INSTALLATION_ID}:${ask.since}`
   if (begun.has(name)) return
@@ -32,7 +32,7 @@ export async function beginAsking({ db, ask, now, ends }: BeginOptions): Promise
           seq=MAX(seq,excluded.seq),iat=MAX(iat,excluded.iat),revision=COALESCE(excluded.revision,revision),document=COALESCE(excluded.document,document),
           relayed=excluded.relayed,stopped=excluded.stopped WHERE since<>excluded.since`).bind(ask.since, turn, CATALOGUE),
       db.prepare(`UPDATE agent_door_state SET local_paused=CASE WHEN local_paused=0 AND json_extract(envelope,'$.paused')=1 THEN ${PAUSED_BY_BUSINESS} ELSE local_paused END,
-        envelope=NULL WHERE id=1 AND ${only.sql}`).bind(...only.values),
+        envelope=NULL,local_document=NULL,local_revision=0 WHERE id=1 AND ${only.sql}`).bind(...only.values),
       db.prepare(`UPDATE agent_door_approvals SET state='expired',version=version+1 WHERE state='pending' AND ${only.sql}`).bind(...only.values),
       db.prepare(`UPDATE agent_door_standing_approvals SET revoked_at=?,revoked_by='system:business-access' WHERE revoked_at IS NULL AND ${only.sql}`).bind(iso, ...only.values),
       db.prepare(`UPDATE agent_door_installer_grants SET revoked_at=?,revoked_by='system:business-access' WHERE revoked_at IS NULL AND ${only.sql}`).bind(at, ...only.values),

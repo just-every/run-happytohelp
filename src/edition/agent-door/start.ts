@@ -27,6 +27,7 @@ import {sendAgentFiles} from '../../modules/agent-files/store'
 import {fileIdsInput,fileIdsOf,fileItems,filesFor} from './files-with-mail'
 import {shownMail} from './mail-shown'
 import {addressItems,askForAddressInput,onlyAddress} from './address-yes'
+import {withoutRepeats} from './repeated-start'
 import {audienceOf,newPersonAdmission,skip,skippedSchema,type NewPerson,type Recipient,type Skipped} from './start-people'
 
 /** One approved call fits one Worker request, with room to spare (docs/AGENT-DOOR.md). */
@@ -85,8 +86,8 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    try{await requireDestinationScope(env,actor,null)}catch(error){if(error instanceof HTTPException)throw new ToolRefusal('permission_denied');throw error}
    const settings=await env.DB.prepare('SELECT is_enabled FROM email_settings WHERE project_id=?').bind(actor.projectId).first<{is_enabled:number}>()
    if(!emailConfigured(env)||settings?.is_enabled===0)throw new ToolRefusal('email_off',undefined,{reason:'Outgoing email is off for this workspace'})
-   const {recipients,skipped}=await audienceOf(env,actor,args)
-   if(!recipients.length)throw new ToolRefusal('recipient_unavailable',undefined,{skipped})
+   const {recipients,skipped}=await withoutRepeats(env,actor,ctx,{subject,content,files:fileIdsOf(args)},await audienceOf(env,actor,args))
+   if(!recipients.length)throw new ToolRefusal('recipient_unavailable',undefined,{...(skipped.some(person=>person.reason==='may_have_it')?{uncertain:true}:{}),skipped})
    const [only]=recipients,files=await filesFor(env,actor,ctx.origin,args,{id:only!.id,emails:[only!.email]})
    const told=await factsToTell(env,actor.projectId,args.tells,[...recipients,...skipped].flatMap(person=>person.id??[]))
    const mailbox=await sendingMailbox(env,actor)

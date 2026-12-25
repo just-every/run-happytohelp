@@ -27,5 +27,11 @@ export async function filesFor(env:Env,actor:Pick<Actor,'id'|'projectId'>,origin
  if(size>maxMailBytes)throw new ToolRefusal('files_too_large',undefined,{reason:`file_ids: together the files have ${sizeWords(size)}. One mail carries up to ${sizeWords(maxMailBytes)}. Send them in two mails, or save them smaller`})
  return files
 }
+/** Whether the message named by the SQL expression carried these files, by name and size: a file handed over again has a new id. */
+export const sameFilesSql=(message:string)=>{
+ const names=(rows:string)=>`(SELECT json_group_array(filename||':'||size) FROM (${rows} ORDER BY 1,2))`
+ return `${names(`SELECT filename,size FROM media WHERE message_id=${message}`)}=${names('SELECT filename,size FROM agent_files WHERE project_id=? AND id IN (SELECT value FROM json_each(?)) UNION ALL SELECT filename,size FROM media WHERE project_id=? AND id IN (SELECT value FROM json_each(?))')}`
+}
+export const sameFilesParams=(projectId:string,ids:readonly string[])=>[projectId,JSON.stringify(ids),projectId,JSON.stringify(ids)]
 /** One line for each file, with the address of its own bytes. The request page makes a link of it (request-lines.ts). */
 export const fileItems=(origin:string,files:readonly AgentFile[])=>files.map(file=>`File that goes with it: ${file.filename} (${kindOfName(file.filename)?.name??file.content_type}, ${sizeWords(file.size)}). Open it: ${origin+filePath(file.id)}`)

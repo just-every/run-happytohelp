@@ -8,6 +8,7 @@ import {ROLE_LABELS} from '../access/catalogue'
 import {requireStepUp} from '../identity/two-factor/step-up'
 import {auditStatement,requestSource} from '../audit/record'
 import {sendEmail,emailConfigured,emailOffMessage} from '../integrations/email'
+import {mayHaveLeft} from '../integrations/notification-delivery'
 import {serviceSuffix} from '../identity/installation-name'
 import {PRODUCT_NAME} from '../identity/installation-brand'
 import {INVITATION_LIFETIME_SECONDS,issueInvitation,manageableInvitation,revokeInvitation} from './invitation-store'
@@ -25,7 +26,10 @@ async function mailInvitation(env:AppEnv['Bindings'],projectId:string,inviterId:
   `Accept the invitation and create your account:\n${url}`,
   `The link works for ${Math.round(INVITATION_LIFETIME_SECONDS/3600)} hours and only for ${email}. If you were not expecting this, ignore this email.`,
  ].join('\n\n')
- return sendEmail(env,{to:email,subject:`${inviter} invited you to ${project}${on}`,text,projectId,idempotencyKey:`invite:${hash}`})
+ const idempotencyKey=`invite:${hash}`
+ // A second press would mail a second invitation, so whoever invites reads that the first may have arrived.
+ try{return (await sendEmail(env,{to:email,subject:`${inviter} invited you to ${project}${on}`,text,projectId,idempotencyKey})).state==='suppressed'?'suppressed':'sent'}
+ catch(error){if(await mayHaveLeft(env,idempotencyKey))return 'uncertain';throw error}
 }
 
 invitations.post('/projects/:projectId/agents',async c=>{
@@ -39,7 +43,7 @@ invitations.post('/projects/:projectId/agents',async c=>{
  if(member)throw new HTTPException(409,{message:'Already a project member'})
  const invitation=await issueInvitation(c.env.DB,String(c.env.APP_ORIGIN||new URL(c.req.url).origin),a.projectId,email,role)
  let delivery='not_configured'
- if(emailConfigured(c.env)){const receipt=await mailInvitation(c.env,a.projectId,a.id,email,role,invitation.hash,invitation.url);delivery=receipt.state==='suppressed'?'suppressed':'sent'}
+ if(emailConfigured(c.env))delivery=await mailInvitation(c.env,a.projectId,a.id,email,role,invitation.hash,invitation.url)
  await auditStatement(c.env.DB,{projectId:a.projectId,category:'access',action:'member.invited',actor:{type:'user',id:a.id},source:requestSource(c),target:{type:'invitation',id:invitation.hash.slice(0,16)},detail:{role}}).run()
  return c.json({data:{email,role,invitationUrl:invitation.url,expiresIn:INVITATION_LIFETIME_SECONDS,delivery}},201)
 })
@@ -77,7 +81,7 @@ invitations.post('/projects/:projectId/invitations/:invitationId/resend',async c
  const a=await scope(c,true),invitation=await reissuable(c,a)
  if(!emailConfigured(c.env))throw new HTTPException(503,{message:`${emailOffMessage} The invitation cannot be emailed: copy the link and share it instead.`})
  const link=await issueInvitation(c.env.DB,String(c.env.APP_ORIGIN||new URL(c.req.url).origin),a.projectId,invitation.email,invitation.role)
- const receipt=await mailInvitation(c.env,a.projectId,a.id,invitation.email,invitation.role,link.hash,link.url)
+ const delivery=await mailInvitation(c.env,a.projectId,a.id,invitation.email,invitation.role,link.hash,link.url)
  await reissued(c,a,invitation.role,link.hash,'email')
- return c.json({data:{email:invitation.email,role:invitation.role,expiresIn:INVITATION_LIFETIME_SECONDS,delivery:receipt.state==='suppressed'?'suppressed':'sent'}},201)
+ return c.json({data:{email:invitation.email,role:invitation.role,expiresIn:INVITATION_LIFETIME_SECONDS,delivery}},201)
 })

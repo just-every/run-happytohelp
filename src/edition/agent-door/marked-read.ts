@@ -31,7 +31,7 @@ import type { AgentDoorOptions, Person, PolicyState, Runtime } from '../../vendo
 
 /** The tool's own refusals that end the request, with a changed fact in `tells` and a customer who asked not to be written to. A record that moves during the read is no such one:
  * the next read finds it settled. */
-const FINAL = ['ticket_closed_followup_required', 'followup_exists', 'reply_already_sent']
+const FINAL = ['ticket_closed_followup_required', 'followup_exists', 'reply_already_sent', 'reply_unconfirmed']
 
 /** Whether a yes would carry the request out now, found as the yes itself finds it (approval-execution.ts): the same act on the same
  * words under the policy in force. `ended`: it can no longer do that. Null: nothing can be said now, and the request keeps waiting. */

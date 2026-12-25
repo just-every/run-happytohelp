@@ -12,6 +12,7 @@ import type {ImapCredential,MailboxSendInput} from './types'
 import {auditStatement} from '../../audit/record'
 
 const REFUSED='The mail provider refused this email, so it was not sent. Check the address and write again.'
+const NOT_ASKED='The mailbox could not be reached, so this email was not sent. Connect the mailbox again if this goes on.'
 const UNCONFIRMED='The mail provider did not confirm this email, so it is unknown whether it was sent. Look for it in the sent mail of the mailbox, and write again only if it is not there.'
 
 /** Shared sender identity/signatures for forwarding mail sent by the installation
@@ -50,11 +51,13 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:(
  .bind(input.idempotencyKey,input.projectId,row.id,intent,now,now,row.id,input.projectId,row.credential_version),auditStatement(env.DB,{projectId:input.projectId,category:'integration',action:'mailbox.send_started',actor:input.agentId?{type:'user',id:input.agentId}:{type:'system'},source:input.agentId?'dashboard':'system',target:{type:'mailbox_delivery',id:input.idempotencyKey}})])
  const claim=claimed[0]
  if(!claim.meta.changes)throw new HTTPException(409,{message:'Mailbox send already claimed or connection changed'})
+ let asked=false
  try{
   let providerId:string|null=null
   if(row.provider==='imap'){
    const credential=await readCredential<ImapCredential>(env,row)
    await authorize?.()
+   asked=true
    providerId=await smtpSend(env,credential,sender.fromAddress,r.all,raw)
   }
   else{
@@ -62,6 +65,7 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:(
    const live=await mailboxForDelivery(env,row.project_id,row.id)
    if(!live||live.credential_version!==row.credential_version)throw new HTTPException(409,{message:'Mailbox connection changed'})
    await authorize?.()
+   asked=true
    if(row.provider==='gmail'){
     const receipt=await providerJson('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{...bearer(token),'Content-Type':'application/json'},body:JSON.stringify({raw:base64url(raw)})})
     if(typeof receipt.id!=='string')throw new Error('Mailbox provider omitted delivery identity')
@@ -75,8 +79,8 @@ export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:(
    await env.DB.prepare("UPDATE mailbox_sends SET state='failed',error_code='recipient_changed',updated_at=? WHERE id=? AND state='sending'").bind(Date.now(),input.idempotencyKey).run()
    throw error
   }
-  const definitive=error instanceof SmtpRejection||error instanceof MailboxProviderError&&error.status>=400&&error.status<500&&error.status!==408
-  await env.DB.batch([env.DB.prepare('UPDATE mailbox_sends SET state=?,error_code=?,updated_at=? WHERE id=? AND state=\'sending\'').bind(definitive?'failed':'uncertain',definitive?`${error instanceof SmtpRejection?'smtp':'provider'}_${error.status}`:'outcome_unknown',Date.now(),input.idempotencyKey),auditStatement(env.DB,{projectId:input.projectId,category:'integration',action:definitive?'mailbox.send_rejected':'mailbox.send_uncertain',outcome:'failed',actor:{type:'system'},source:'system',target:{type:'mailbox_delivery',id:input.idempotencyKey}})])
-  throw new HTTPException(502,{message:definitive?REFUSED:UNCONFIRMED})
+  const answered=error instanceof SmtpRejection||error instanceof MailboxProviderError&&error.status>=400&&error.status<500&&error.status!==408,definitive=!asked||answered
+  await env.DB.batch([env.DB.prepare('UPDATE mailbox_sends SET state=?,error_code=?,updated_at=? WHERE id=? AND state=\'sending\'').bind(definitive?'failed':'uncertain',answered?`${error instanceof SmtpRejection?'smtp':'provider'}_${error.status}`:asked?'outcome_unknown':'not_asked',Date.now(),input.idempotencyKey),auditStatement(env.DB,{projectId:input.projectId,category:'integration',action:definitive?'mailbox.send_rejected':'mailbox.send_uncertain',outcome:'failed',actor:{type:'system'},source:'system',target:{type:'mailbox_delivery',id:input.idempotencyKey}})])
+  throw new HTTPException(502,{message:answered?REFUSED:asked?UNCONFIRMED:NOT_ASKED})
  }
 }

@@ -19,7 +19,7 @@ export function replyMailStatus(value:string|null){
    }
    return {...status,detail:'Accepted by the email provider. Recipient delivery is unconfirmed.'+destination}
   }
-  case 'uncertain':return {...status,detail:'Email acceptance is unknown. Check with the provider before resending.'}
+  case 'uncertain':return {...status,detail:'The email may have been sent: the mail provider did not confirm it. Do not send the same words again. Tell the owner, who can look for it at the mail provider.'}
   case 'failed':return {...status,detail:'detail' in status&&status.detail?status.detail:'The email send failed.'}
   case 'not_recorded':return {...status,detail:'No email attempt is recorded for this message.'}
   default:return status

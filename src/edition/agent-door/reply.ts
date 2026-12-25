@@ -105,7 +105,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    if(!businessReplyChannel(conversation.channel))throw channelRefusal(conversation.channel)
    if(!content.trim()&&!media.length)throw invalidArgument('content','words for the customer. Blank text is accepted only with media_ids, the attachments you uploaded to this ticket')
    if(!content.trim()&&fileIdsOf(args).length)throw invalidArgument('content','words that go with the file, such as what it is and what it asks for')
-   const sent=media.length||fileIdsOf(args).length?null:await repeatedReply(env,actor,conversation.id,content)
+   const sent=await repeatedReply(env,actor,conversation.id,content,[...media,...fileIdsOf(args)])
    if(!sent&&!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
    const sendAt=await sendTime(env,args,ctx,!!sent)
    if(sendAt!==null&&!sent)await requireNoneWaiting(env,actor,conversation.id,content)
@@ -120,9 +120,6 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     env.DB.prepare(typedAddressSql(followUp)).bind(conversation.id,actor.projectId),
     env.DB.prepare(replyAddressesSql).bind(conversation.id,actor.projectId),
    ])
-   if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
-   const requester=contacts.results.find(contact=>contact.id===conversation.contact_id)
-   const files=await filesFor(env,actor,ctx.origin,args,{id:conversation.contact_id,emails:requester?[requester.email,notificationAddress(requester)]:[]},attachments.results.reduce((sum,file)=>sum+file.size,0))
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
    const recipientDigest=await notificationRecipientDigest(conversation.channel,recipients)
    // Only the same words to the same people are a repeat. A changed requester makes them a new reply.
@@ -130,6 +127,9 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     if(sent.recipientDigest===recipientDigest)throw await replyAlreadySent(env,actor,sent,args.tells)
     if(!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
    }
+   if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
+   const requester=contacts.results.find(contact=>contact.id===conversation.contact_id)
+   const files=await filesFor(env,actor,ctx.origin,args,{id:conversation.contact_id,emails:requester?[requester.email,notificationAddress(requester)]:[]},attachments.results.reduce((sum,file)=>sum+file.size,0))
    // After the repeat check: a reply already sent is answered as that, whatever happened to its facts since.
    const told=await factsToTell(env,actor.projectId,args.tells,[conversation.contact_id])
    const fromTool=apiRequestChannel(conversation.channel)

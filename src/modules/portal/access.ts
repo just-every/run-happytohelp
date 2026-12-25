@@ -4,6 +4,7 @@ import type {AppEnv} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {serverSecret} from '../../platform/db'
 import {sendEmail,emailConfigured,emailOffMessage} from '../integrations/email'
+import {mayHaveLeft} from '../integrations/notification-delivery'
 import {linkOrigin} from '../identity/magic-link'
 import {knowledgeRateLimit} from '../knowledge/feedback'
 import {activeSourceProjectSql} from '../knowledge/public-sources'
@@ -40,7 +41,7 @@ portalAccess.post('/:projectId/access/request',async c=>{
  const result=await c.env.DB.prepare(`INSERT INTO portal_links(token_hash,project_id,email,return_path,expires_at) SELECT ?,id,?,?,? FROM projects WHERE id=? AND ${activeSourceProjectSql('projects.id')}`).bind(hash,email,returnPath,now+900000,projectId).run()
  if(result.meta.changes){
   const url=new URL(`/api/portal/${encodeURIComponent(projectId)}/access/verify`,origin);url.searchParams.set('token',token)
-  try{await sendEmail(c.env,{projectId,to:email,subject:'Sign in to your support requests',text:`Open this link within 15 minutes to view your support requests: ${url.href}\nIf you did not request this, ignore this email.`,idempotencyKey:`portal-access:${hash}`})}catch(error){await c.env.DB.prepare('DELETE FROM portal_links WHERE token_hash=?').bind(hash).run();throw error}
+  try{await sendEmail(c.env,{projectId,to:email,subject:'Sign in to your support requests',text:`Open this link within 15 minutes to view your support requests: ${url.href}\nIf you did not request this, ignore this email.`,idempotencyKey:`portal-access:${hash}`})}catch(error){if(!await mayHaveLeft(c.env,`portal-access:${hash}`)){await c.env.DB.prepare('DELETE FROM portal_links WHERE token_hash=?').bind(hash).run();throw error}}
   await auditStatement(c.env.DB,{projectId,category:'auth',action:'portal.access.requested',actor:{type:'system'},source:'api',detail:{method:'email_link'}}).run()
  }
  return isPortalForm(c)?c.redirect(`/portal/${encodeURIComponent(projectId)}?sent=1`,303):c.json({accepted:true},202)

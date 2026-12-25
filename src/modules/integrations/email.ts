@@ -36,6 +36,7 @@ export type DeferEmailDelivery=(delivery:Promise<unknown>)=>void
 type DeliveryRow={state:string;provider_id:string|null;intent_hash:string}
 
 export type EmailOutcome={id:string|null;state:string;recipient?:string;mode?:'local'}
+const mayBeSent='The email may have been sent: the mail provider did not confirm it. Check whether it arrived before you send it again.'
 async function updateDelivery(env:Env,id:string,state:'sent'|'failed'|'uncertain',error:string|null,providerId:string|null=null){
  await env.DB.prepare('UPDATE email_deliveries SET state=?,provider_id=coalesce(?,provider_id),error=?,updated_at=? WHERE id=?').bind(state,providerId,error,Date.now(),id).run()
 }
@@ -46,9 +47,16 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
  }
  if(input.mailboxId&&input.projectId){
   const selected=await mailboxForDelivery(env,input.projectId,input.mailboxId)
-  if(!selected)throw new HTTPException(409,{message:'Mailbox is no longer connected'})
+  if(!selected){
+   await updateDelivery(env,input.idempotencyKey,'failed','Mailbox is no longer connected')
+   throw new HTTPException(409,{message:'Mailbox is no longer connected'})
+  }
   const mailboxInput={...input,projectId:input.projectId,mailboxId:input.mailboxId}
-  if(selected.provider!=='forwarding')return (await sendViaMailbox(env,mailboxInput,()=>claimSubmission(env,input))).id
+  if(selected.provider!=='forwarding')try{return (await sendViaMailbox(env,mailboxInput,()=>claimSubmission(env,input))).id}catch(error){
+   // The mailbox stores its own send before it asks its provider for anything. Without that row nothing left.
+   if(!await env.DB.prepare('SELECT 1 FROM mailbox_sends WHERE id=?').bind(input.idempotencyKey).first())await updateDelivery(env,input.idempotencyKey,'failed','Connected mailbox could not send')
+   throw error
+  }
   const {text,html}=await mailAsItLeaves(env,input)
   input={...input,text,html:html||undefined}
  }
@@ -75,7 +83,7 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
  // Resend answers a second try with 409 while the first still runs there, or when it took the first with other content.
  const earlier=hold?.since!==undefined&&provider==='resend'&&response.status===409
  if(earlier&&(await response.json().catch(()=>null) as {name?:string}|null)?.name==='concurrent_idempotent_requests')throw new ProviderMailRefused(true)
- if(!response.ok){await updateDelivery(env,input.idempotencyKey,response.status>=500||earlier?'uncertain':'failed',`Provider HTTP ${response.status}`);throw new HTTPException(502,{message:'Email provider rejected delivery'})}
+ if(!response.ok){const unclear=response.status>=500||earlier;await updateDelivery(env,input.idempotencyKey,unclear?'uncertain':'failed',`Provider HTTP ${response.status}`);throw new HTTPException(502,{message:unclear?mayBeSent:'Email provider rejected delivery'})}
  const receipt=providerReceipt(env,await response.json(),input.to)
  if(!receipt.accepted){await updateDelivery(env,input.idempotencyKey,'failed','Recipient permanently rejected');throw new HTTPException(502,{message:'Email recipient permanently rejected'})}
  if(receipt.id&&selectedEmailProvider(env)==='resend'&&/^message:[^:]+:notification(:|$)/.test(input.idempotencyKey))return {resendId:receipt.id}
@@ -167,8 +175,8 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
    else await updateDelivery(env,input.idempotencyKey,classified.state,classified.message)
    throw new HTTPException(classified.state==='failed'?502:503,{message:classified.message})
   }
-  await env.DB.prepare("UPDATE email_deliveries SET state='uncertain',error='Delivery outcome unknown',updated_at=? WHERE id=? AND state='sending'").bind(Date.now(),input.idempotencyKey).run()
-  throw error
+  const lost=await env.DB.prepare("UPDATE email_deliveries SET state='uncertain',error='Delivery outcome unknown',updated_at=? WHERE id=? AND state='sending'").bind(Date.now(),input.idempotencyKey).run()
+  throw lost.meta.changes&&!(error instanceof HTTPException)?new HTTPException(502,{message:mayBeSent,cause:error}):error
  }
 }
 async function suppressDevelopment(env:Env,input:EmailInput,from:string):Promise<EmailOutcome>{

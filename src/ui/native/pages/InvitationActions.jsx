@@ -24,6 +24,8 @@ export default function InvitationActions({projectId,invitation,emailConfigured,
  </div>;
 }
 
+const mayBeSent='The email may have been sent: the mail provider did not confirm it. Ask whether it arrived before you send another, or copy the link and share it.';
+
 /** The result of the last invitation action, shown above the list. */
 export function InvitationNotice({notice}) {
  if(!notice)return null;
@@ -31,7 +33,7 @@ export function InvitationNotice({notice}) {
   <div className="alert alert-info" role="status">{notice.copied?'Invitation link copied. Share it with the person you invited. It works for 24 hours.':'The clipboard is unavailable. Show the invitation link, then select and copy it to share.'}</div>
   {!notice.copied&&<ManualInvitationLink key={notice.url} url={notice.url}/>}
  </div>;
- if(notice.kind==='resent')return <div className="alert alert-success" role="status">{notice.delivery==='suppressed'?<>Fresh invitation link created for {notice.email}. Email is suppressed during local development. No email was sent. Copy the link and share it.</>:<>Invitation sent to {notice.email} again with a fresh link.</>}</div>;
+ if(notice.kind==='resent')return <div className={`alert alert-${notice.delivery==='uncertain'?'warning':'success'}`} role="status">{notice.delivery==='suppressed'?<>Fresh invitation link created for {notice.email}. Email is suppressed during local development. No email was sent. Copy the link and share it.</>:notice.delivery==='uncertain'?<>A fresh link was made for {notice.email}. {mayBeSent}</>:<>Invitation sent to {notice.email} again with a fresh link.</>}</div>;
  return <div className="alert alert-success" role="status">Invitation for {notice.email} revoked. Its links no longer work.</div>;
 }
 
@@ -46,7 +48,7 @@ export function InvitationCreated({invitation}) {
  const [copied,setCopied]=useState(false),[manual,setManual]=useState(false);
  const copy=async()=>{try{await navigator.clipboard.writeText(invitation.invitationUrl);setCopied(true);setManual(false)}catch{setCopied(false);setManual(true)}};
  return <div className="mb-3">
-  <div className="alert alert-info" role="status">Invitation created. {invitation.delivery==='suppressed'?'Email is suppressed during local development. No email was sent. Copy the invitation link and share it.':invitation.delivery==='sent'?'Email sent.':'Email delivery is not configured. Copy the invitation link and share it.'}</div>
+  <div className="alert alert-info" role="status">Invitation created. {invitation.delivery==='suppressed'?'Email is suppressed during local development. No email was sent. Copy the invitation link and share it.':invitation.delivery==='sent'?'Email sent.':invitation.delivery==='uncertain'?mayBeSent:'Email delivery is not configured. Copy the invitation link and share it.'}</div>
   <button type="button" className="btn btn-outline-secondary" onClick={copy}>Copy invitation link</button>
   {copied&&<p role="status">Invitation link copied. Share it with the person you invited. It works for 24 hours.</p>}
   {manual&&<><p role="status">The clipboard is unavailable. Show the invitation link, then select and copy it to share.</p><ManualInvitationLink url={invitation.invitationUrl}/></>}

@@ -4,6 +4,7 @@ import type {AppEnv} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {serverSecret} from '../../platform/db'
 import {sendEmail,emailConfigured,emailOffMessage} from '../integrations/email'
+import {mayHaveLeft} from '../integrations/notification-delivery'
 import {linkOrigin} from '../identity/magic-link'
 import {knowledgeRateLimit} from './feedback'
 import {reservePublicMail} from '../integrations/public-mail-allowance'
@@ -24,7 +25,7 @@ helpAuth.post('/public/:projectId/access/request',async c=>{
  const token=serverSecret(),hash=await hashToken(token),url=new URL(`/api/knowledge/public/${encodeURIComponent(projectId)}/access/verify`,origin)
  url.searchParams.set('token',token)
  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM knowledge_help_links WHERE expires_at<?').bind(Date.now()),c.env.DB.prepare('DELETE FROM knowledge_help_sessions WHERE expires_at<?').bind(Date.now()),c.env.DB.prepare('INSERT INTO knowledge_help_links VALUES(?,?,?,?,NULL)').bind(hash,projectId,email,Date.now()+900000),auditStatement(c.env.DB,{projectId,category:'auth',action:'knowledge.access.requested',actor:{type:'system'},source:'api',detail:{method:'email_link'}})])
- try{await sendEmail(c.env,{projectId,to:email,subject:'Sign in to the help center',text:`Open this link within 15 minutes to sign in to the help center: ${url.href}\nIf you did not request this, ignore this email.`,idempotencyKey:`help-access:${hash}`})}catch(error){await c.env.DB.prepare('DELETE FROM knowledge_help_links WHERE token_hash=?').bind(hash).run();throw error}
+ try{await sendEmail(c.env,{projectId,to:email,subject:'Sign in to the help center',text:`Open this link within 15 minutes to sign in to the help center: ${url.href}\nIf you did not request this, ignore this email.`,idempotencyKey:`help-access:${hash}`})}catch(error){if(!await mayHaveLeft(c.env,`help-access:${hash}`)){await c.env.DB.prepare('DELETE FROM knowledge_help_links WHERE token_hash=?').bind(hash).run();throw error}}
  if(isForm){const base=safeHelpReturn(body.returnTo,c.req.url,`/help/${encodeURIComponent(projectId)}`),url=new URL(base,c.req.url);url.search='?access=signin&sent=1';return c.redirect(url.pathname+url.search,303)}
  return c.json({accepted:true},202)
 })

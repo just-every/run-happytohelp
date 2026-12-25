@@ -7,6 +7,7 @@ import {serverSecret} from '../../platform/db'
 import {clientAddress} from '../../platform/rate-limits'
 import {emailConfigured,sendEmail} from '../integrations/email'
 import {emailMode,emailOffMessage} from '../integrations/email-provider'
+import {mayHaveLeft} from '../integrations/notification-delivery'
 import {requestSource} from '../audit/record'
 import {linkOrigin,magicLinkLimit} from './magic-link'
 import {accountAudit,runAll} from './two-factor/factors'
@@ -33,7 +34,7 @@ export async function requestEmailChange(c:Context<AppEnv>,userId:string,email:s
  ])
  const url=new URL('/confirm-email',origin);url.searchParams.set('token',token)
  try{const name=await installationName(c.env);await sendEmail(c.env,{to:email,subject:`Confirm your new ${name} sign-in email`,text:`Open this link within one hour to make this address your ${name} sign-in email: ${url.href}\nUntil you do, your current address stays your sign-in email. If you did not ask for this, ignore this email.`,idempotencyKey:`email-change:${hash}`})}
- catch(error){await c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(),hash).run();throw error}
+ catch(error){if(!await mayHaveLeft(c.env,`email-change:${hash}`)){await c.env.DB.prepare('UPDATE magic_signins SET consumed_at=? WHERE token_hash=?').bind(Date.now(),hash).run();throw error}}
  await runAll(c.env.DB,await accountAudit(c.env.DB,userId,{category:'auth',action:'account.email_change_requested',actor:{type:'user',id:userId},source:requestSource(c)}))
 }
 

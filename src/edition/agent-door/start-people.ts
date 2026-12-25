@@ -20,17 +20,19 @@ const reasons={
  own_address:'This is the address of the person you act for.',
  bad_address:'Mail to this address bounced. Correct the address first.',
  not_sent:'Nothing was sent to this person. Their record, your access or your permission changed. Check before you ask again.',
- unconfirmed:'It is not confirmed whether this person’s message was created. Look for their conversation before you write again.',
+ already_written:'A conversation with this same subject and text was started with this person less than 20 hours ago. Nothing was sent again.',
+ may_have_it:'A conversation with this same subject and text was started with this person less than 20 hours ago, and nobody knows whether its email was sent. Do not send it again. Tell the owner, who can look for it at the mail provider.',
+ unconfirmed:'It is not confirmed whether this person’s message was created. Look for their conversation before you write again, and tell the owner if you cannot find out.',
 }
 export type SkipReason=keyof typeof reasons
 /** `person` is the entry exactly as the caller gave it. */
-export interface Skipped {person:string;id?:string;reason:SkipReason;detail:string}
+export interface Skipped {person:string;id?:string;conversation_id?:string;reason:SkipReason;detail:string}
 export interface Recipient {person:string;id:string;name:string;email:string
  /** Not here yet. The contact is made in the same commit as their conversation, once the owner has said yes. */
  added?:true}
 /** Somebody the company knows from elsewhere, as the agent describes them to the owner. */
 export interface NewPerson {email:string;name:string;known_from:string}
-export const skippedSchema={type:'array',items:{type:'object',properties:{person:{type:'string'},id:{type:'string'},reason:{enum:Object.keys(reasons)},detail:{type:'string'}},required:['person','reason','detail'],additionalProperties:false}}
+export const skippedSchema={type:'array',items:{type:'object',properties:{person:{type:'string'},id:{type:'string'},conversation_id:{type:'string'},reason:{enum:Object.keys(reasons)},detail:{type:'string'}},required:['person','reason','detail'],additionalProperties:false}}
 export const skip=(person:string,reason:SkipReason,id?:string):Skipped=>({person,...(id?{id}:{}),reason,detail:reasons[reason]})
 
 type Row=NotificationContact&{asked:string;name:string|null;typed:number}

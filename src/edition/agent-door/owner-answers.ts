@@ -28,7 +28,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_scheduled'|'yes_sent'|'yes_not_sent'|'yes_unknown'|'no'|'no_answer'|'withdrawn'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -60,7 +60,7 @@ export const notePrivate='owner_note says why, for you alone: keep to it, also f
 function answerOf({row,saved,result}:Pick<Asked,'row'|'saved'|'result'>,now:number):Answer{
  if(row.state==='executed'){
   const state=row.scheduled&&JSON.parse(row.scheduled).state
-  return !state||state==='sent'?'yes_sent':state==='cancelled'?'yes_not_sent':'yes_scheduled'
+  return !state&&row.mails?.includes('uncertain')?'yes_unknown':!state||state==='sent'?'yes_sent':state==='cancelled'?'yes_not_sent':'yes_scheduled'
  }
  if(result?.code===WITHDRAWN)return 'withdrawn'
  if(row.state==='refused')return result?.code===UNKNOWN?'yes_unknown':'yes_not_sent'
@@ -84,6 +84,7 @@ const stopped:Readonly<Record<string,string>>={
  approval_evidence_changed:'who receives the reply, the email around the words, or something else he was shown, had changed',
  recipient_unavailable:'this customer cannot be written to now',
  reply_already_sent:'the customer already had these words',
+ reply_unconfirmed:'the customer may already have these words',
  agents_paused:'agents were paused',
  consent_revoked:'the manager’s access was withdrawn',
  sponsor_unavailable:'the manager’s access was withdrawn',
@@ -109,7 +110,7 @@ const next:Readonly<Record<Exclude<Answer,'waiting'>,(asked:Asked)=>string>>&{wa
   if(typeof fields?.next==='string')return `${said}${fields.next} Do not ask him the same again.`
   return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out. When its words decide about money, say so in money: he is asked about it again.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
  },
- yes_unknown:()=>`He said yes, and HappyToHelp was interrupted while it sent this reply. It cannot tell whether the reply went out. Do not send it again. Read the ticket as it is now: if the reply is there, nothing more is needed. If it is not, ask him before you write to the customer about this. ${alone}`,
+ yes_unknown:({row})=>row.state==='executed'?`He said yes and the reply is in the ticket, but nobody knows whether its mail was sent: the mail provider did not confirm it. Do not send it again. Tell him, so that he can look for it at the mail provider. ${alone}`:`He said yes, and HappyToHelp was interrupted while it sent this reply. It cannot tell whether the reply went out. Do not send it again. Read the ticket as it is now: if the reply is there, nothing more is needed. If it is not, ask him before you write to the customer about this. ${alone}`,
  no:()=>'He said no. Do not send these words, and do not ask the same again. If the customer does not know yet, answer them without it, in an ordinary reply. An answer that refuses money decides about money, so say that in money and he is asked about that one too. Set ask_owner again only for something different.',
  no_answer:asked=>(asked.saved.returned?'He said yes once, but nothing was sent. He did not answer again':'He did not answer')+', and the request has run out or its words can no longer be sent. Nothing was sent. If it still matters, read the ticket as it is now and ask again with a reply that fits it and a new idempotency_key.',
  withdrawn:()=>withdrawnNext,

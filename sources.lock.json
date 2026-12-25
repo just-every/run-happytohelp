@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "27f6614faa6b569241e24e6d6fc41ca4f54d17febf49226537cc0c91ed93f45b",
+      "sha256": "fb022e34c4315c8e773127b195a7141c8af71556de402779ab28fcc5db22c870",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "84fe28b3b7a7d5364baab0a521d3e4356d536d88a6977cb4a52952a283c349a5",
+      "sha256": "6036644cd55d9a0dd7370e8920d97a028fa6df13eb0240337d2d19b4e85d2762",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -3221,11 +3221,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "36fef86e565e4d69a77fea9d2f04adf5467201d0c52683f116ac2ca442ae7de5",
+      "sha256": "4147088ad2840e4c2eb3d9b757cb1d5ee41a9edf6be058c2798bc265ecb0853e",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "6547988c52dc7b9f49d253bee00b73cb529208726b8498444c6d658e63a77187",
+      "sha256": "056c1f51ee71dce5b2e98e97a7d83cb00df81ecc7d45629842e5ba2e9edcd5e3",
       "executable": false
     },
     "rer-project.json": {

@@ -11,6 +11,7 @@ import {commandAdapter as createCommandAdapter} from '@runeditrun/rer/adapter';
 import {ownerDeploy} from '@runeditrun/rer/deploy';
 import {nativeSetupPath} from '../deployment/mail-declaration.mjs';
 import {localPortability} from '@runeditrun/rer/portability';
+import {nameMailMode} from './later-mail.mjs';
 import {localInputDefaults,localOwner,nativeOwner,prepareNativeLocal} from './native-local.mjs';
 import {ticketRestoreSql} from './ticket-archive-upgrade.mjs';
 import {r4RestoreSql} from './r4-tables.mjs';
@@ -133,6 +134,7 @@ export const commandAdapter=createCommandAdapter(hostedLifecycle,{
  site:{entry:'src/site/pages.ts',config:'vite.site.config.ts',output:'.rer/site',declaration:'deploy-site.json'},
  product:model.product.name,dev,preview,signInPath:'/login',mailOffSignIn,devIdentity:{entry:'src/dev/server.ts',output:['dist','delivery-artifact'],emailLinkTest:'tests/first-run/cli-sign-in.mjs'},verify:['pnpm',['run','verify:app']],deploy:ownerDeploy('deploy.json',hostedLifecycle),
  portability:{...portability,hostedExport:['node','scripts/installer/hosted-export.mjs']},
- setup:{get manifestFile(){return (process.env.MAIL_MODE==='rer'||!process.env.MAIL_MODE&&process.env.MAIL_PROVIDER==='rer')?'rer-setup.json':nativeSetupPath;}},browserModule:'scripts/installer/ui/seed.mjs',input:{names:{email:'OWNER_EMAIL',name:'OWNER_NAME'},defaults:localInputDefaults},
+ // rer reads this once per command, with the settings of --env-file in place and before it checks a change of them.
+ setup:{get manifestFile(){nameMailMode();return (process.env.MAIL_MODE==='rer'||!process.env.MAIL_MODE&&process.env.MAIL_PROVIDER==='rer')?'rer-setup.json':nativeSetupPath;}},browserModule:'scripts/installer/ui/seed.mjs',input:{names:{email:'OWNER_EMAIL',name:'OWNER_NAME'},defaults:localInputDefaults},
  localPrerequisites:async({vars})=>vars.H2H_LOCAL==='true'&&vars.EMAIL_PROVIDER==='development',
 });

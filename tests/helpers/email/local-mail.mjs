@@ -66,7 +66,15 @@ async function localMailRoutes(){
   const offBucket=await app.ok(`/api/dashboard/projects/${project}/conversations/${conversation.id}/buckets/${conversation.id}`,{token})
   assert.equal(offBucket.data.messages.find(row=>row.id===reply.message.id).email_status.state,'not_configured')
   assert.equal(await count('email_deliveries'),0);assert.equal(app.requests.length,0)
-  await app.configure({MAIL_MODE:undefined,MAIL_PROVIDER:undefined})
+  // Off on purpose stays off beside a complete provider, and every place somebody looks names the setting that holds it.
+  await app.configure({H2H_LOCAL:undefined,EMAIL_PROVIDER:'resend',MAIL_PROVIDER:'resend'})
+  assert.equal((await send('held-off')).status,503)
+  const link=await app.call('/api/identity/magic-link',{body:{email:'owner@example.test'},headers:{Origin:origin}})
+  assert.equal(link.status,503);assert.match(link.data.error,/MAIL_MODE=off/)
+  assert.match((await app.ok('/api/identity/sign-in-options')).why,/MAIL_MODE=own/)
+  assert.match((await app.ok(base+'/email-settings',{token})).sending.heldOff,/MAIL_MODE=own/)
+  assert.equal(app.requests.length,0,'a provider that waits behind off is never called')
+  await app.configure({H2H_LOCAL:'true',EMAIL_PROVIDER:'development',MAIL_MODE:undefined,MAIL_PROVIDER:undefined})
 
   // A local-looking request cannot replace missing or rejected hosted credentials.
   const forged={'X-H2H-Local':'true','X-Email-Provider':'development','X-Forwarded-Host':'localhost','X-Rer-Dev-Key':'forged'}

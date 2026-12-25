@@ -3,6 +3,7 @@ import type {Env} from '../../../platform/env'
 import {hashToken} from '../../../platform/auth'
 import {emailAddress} from '../../integrations/inbound-routing'
 import {emailExplicitlyOff,emailMode,selectedEmailProvider} from '../../integrations/email-provider'
+import {heldOff} from '../../integrations/mail-held-off'
 import {localMailOrigin} from '../../../edition/local-mail/configuration'
 import {inboundNeedsCustomDomain} from './inbound-domain'
 // @ts-ignore The installed runtime uses this same provider registry.
@@ -19,7 +20,7 @@ export const activationEnvironment=(env:Env):Environment=>localMailOrigin(env)?'
 
 /** Public configuration names only; keys saved while Off cannot activate the installation. */
 export function emailSetupRequirement(env:Env) {
- if(emailExplicitlyOff(env))return 'Email is off for this installation. Choose your own provider or Run Edit Run in installation email settings, then publish. Saving a key alone does not turn email on.'
+ if(emailExplicitlyOff(env))return heldOff(env)??'Email is off for this installation. Choose your own provider or Run Edit Run in installation email settings, then publish. Saving a key alone does not turn email on.'
  const fields=selectedEmailProvider(env)==='mailgun'
   ? 'MAILGUN_DOMAIN, MAILGUN_REGION, MAILGUN_SENDING_KEY and EMAIL_FROM'
   : selectedEmailProvider(env)==='cloudflare'?'EMAIL_ACCOUNT_ID, EMAIL_API_KEY and EMAIL_FROM':'EMAIL_PROVIDER, EMAIL_API_KEY and EMAIL_FROM'

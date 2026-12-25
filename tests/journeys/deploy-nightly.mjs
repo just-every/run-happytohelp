@@ -29,7 +29,7 @@ test('a native owner whose mail provider has no key is told by the real rer depl
  }finally{await rm(root,{recursive:true,force:true})}
 })
 
-test('a deployed Worker switches between SendGrid and the relay in the one rer deploy --set-secret step rer names, and a plain deploy never mixes them',async()=>{
+test('a deployed Worker switches between SendGrid and the relay in the one rer deploy --set-secret step rer names, a plain deploy never mixes them, and a sender added after set-up with email off is refused until the mode is named',async()=>{
  const root=checkout,fixture=await scratch('h2h-mail-switch-')
  const environment='mail-switch-'+process.pid,record=join(root,'.rer','deploy',environment+'.json')
  const held=join(fixture,'held.json'),inputs=join(fixture,'deploy.env'),loader=join(fixture,'loader.mjs')
@@ -102,6 +102,19 @@ test('a deployed Worker switches between SendGrid and the relay in the one rer d
   const backOnOwn=(await deploy(own,['--set-secret','MAIL_MODE,MAIL_PROVIDER,MAIL_FROM,MAIL_API_KEY,MAIL_PROVIDER_API_KEY'])).worker
   assert.equal(backOnOwn.live.MAIL_API_KEY,'fixture-sendgrid-2');assert.equal(backOnOwn.live.MAIL_PROVIDER,'sendgrid')
   assert.ok(!('MAIL_RELAY_URL' in backOnOwn.live),'leaving the relay removes its URL')
+  // Set-up with email off left MAIL_MODE=off. The sender a Business hands out names no mode: that list changes nothing,
+  // and the step rer prints instead turns email on.
+  const off={live:{MAIL_MODE:'off'},changes:0},{MAIL_MODE,MAIL_RECIPIENTS,...sent}=relay,names='MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY'
+  await writeFile(held,JSON.stringify(off))
+  const silent=await deploy(sent,['--set-secret',names],4)
+  assert.deepEqual(silent.worker,off,'a sender without its mode changes nothing')
+  const complete=silent.events.find(event=>event.event==='error').message.match(/--set-secret ([A-Z0-9_]+(?:,[A-Z0-9_]+)*)\. /)?.[1]
+  assert.equal((await deploy(sent,['--set-secret',complete])).worker.live.MAIL_MODE,'rer')
+  // A settings file that still says off contradicts the provider beside it, and the refusal names that line.
+  await writeFile(held,JSON.stringify(off))
+  const contradicted=await deploy({...sent,MAIL_MODE:'off'},['--set-secret',names+',MAIL_MODE'],2)
+  assert.deepEqual(contradicted.worker,off)
+  assert.match(contradicted.events.find(event=>event.event==='error').message,/MAIL_MODE=off.*MAIL_MODE=rer/)
  }finally{
   await rm(record,{force:true})
   await rm(fixture,{recursive:true,force:true})

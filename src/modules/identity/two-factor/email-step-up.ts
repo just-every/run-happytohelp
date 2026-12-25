@@ -7,6 +7,7 @@ import {clientAddress} from '../../../platform/rate-limits'
 import {loginDestination} from '../../../platform/dashboard-path'
 import {requestSource} from '../../audit/record'
 import {emailOffMessage} from '../../integrations/email-provider'
+import {heldOff} from '../../integrations/mail-held-off'
 import {linkOrigin,magicLinkLimit,mailSigninLink,signinMailMode} from '../magic-link'
 import {ownerSigninAddress} from '../owner-signin-mail'
 import {accountAudit,runAll} from './factors'
@@ -30,7 +31,7 @@ emailStepUp.post('/step-up/email',async c=>{
  const origin=linkOrigin(c.env)
  if(!origin||!await signinMailReaches(c.env,user.email)){
   await audit('step_up.email_link_refused','refused','email_unavailable')
-  throw new HTTPException(503,{message:`${emailOffMessage} Contact the workspace owner.`})
+  throw new HTTPException(503,{message:`${heldOff(c.env)??emailOffMessage} Contact the workspace owner.`})
  }
  try{
   // Share the primary sign-in counters: alternate doors cannot multiply the account allowance.

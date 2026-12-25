@@ -8,6 +8,7 @@ import { mailOffSignIn } from '../../platform/mail-off-sign-in'
 import { serverSecret } from '../../platform/db'
 import { emailConfigured, sendEmail } from '../integrations/email'
 import {emailMode,emailOffMessage} from '../integrations/email-provider'
+import {heldOff} from '../integrations/mail-held-off'
 import { rerMail } from '../integrations/rer-mail-contract'
 import { newSession, sessionCookie } from './session'
 import { ownerMailboxProofStatements, ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
@@ -67,7 +68,7 @@ magicLink.post('/magic-link', async c => {
  c.header('Cache-Control', 'no-store')
  if(emailMode(c.env)==='local')throw new HTTPException(503,{message:'Local development signs in automatically through rer dev. Use your password instead.'})
  const origin = linkOrigin(c.env), owner = ownerSigninAddress(c.env)
- if (!origin || !(owner || emailConfigured(c.env))) throw new HTTPException(503, { message: `${emailOffMessage} No sign-in link was sent: use your password. ${mailOffSignIn}` })
+ if (!origin || !(owner || emailConfigured(c.env))) throw new HTTPException(503, { message: `${heldOff(c.env) ?? emailOffMessage} No sign-in link was sent: use your password. ${mailOffSignIn}` })
  const body = await c.req.json().catch(() => null)
  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
  if (email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HTTPException(400, { message: 'Enter a valid email address.' })

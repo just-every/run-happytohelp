@@ -406,7 +406,8 @@ To let the owner answer an agent here without a Business, choose the
 it mails that one link and nothing else. With `none` the owner signs in with a password,
 or with `node scripts/hosted-signin.mjs`, described under Sign in without mail in
 Operations, which opens the inbox and answers no agent. Turning mail on later is one
-`rer deploy --set-secret` of the provider inputs, described in the email guide.
+`rer deploy --set-secret` of the provider inputs and `MAIL_MODE`, described in
+[Turn email on after setup](email.md#turn-email-on-after-setup).
 
 A deploy that chooses nothing about mail (no `MAIL_PROVIDER` or other mail input)
 from a computer connected to a Business takes Run Edit Run's owner-only relay: rer's

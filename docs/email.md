@@ -225,13 +225,31 @@ A hosted deploy is rer's own `rer deploy`, which checks the sender and key under
 
 With Off selected, sign-in links, password resets, invitations, notifications, replies by email, the test send and surveys each report that outbound email is off. **Settings → Email** and **Setup** show the state. Imports and work that does not send remain available. Mailgun forwards are refused: Off withholds `MAILGUN_WEBHOOK_SIGNING_KEY` too. Owners use their password, or a one-time link from `node scripts/hosted-signin.mjs`, which opens the inbox but does not answer an agent. Without a Run Edit Run Business, an owner who never had a password [sets the first one with that link](account-security.md#signing-in-when-the-installation-sends-no-email). Any other owner without a password who has to answer an agent needs [the owner's sign-in link](#send-only-the-owners-sign-in-link) or [HappyToHelp opened from the Business](account-security.md#answering-your-agents-requests).
 
-You can keep provider values in private local configuration or the platform's encrypted store while Off is selected. Saving or rotating a key does not activate email. Activation requires changing the provider choice and publishing the installation configuration.
+You can keep provider values in private local configuration, on the Worker or in the platform's encrypted store while Off is selected. Saving or rotating a key does not activate email, and neither does an update. While a complete provider waits behind `MAIL_MODE=off`, the sign-in page's options, a refused sign-in link, **Settings → Email** and an agent's `happytohelp.integrations.read` (`email.sending_off_because`) say so and name the command that turns email on.
+
+### Turn email on after setup
+
+Setup with email off binds `MAIL_MODE=off`, and that wins over any provider added later. So change both together. `MAIL_MODE` is `rer` for Run Edit Run's relay, and `own` for Resend, SendGrid, Cloudflare or Mailgun:
+
+```sh
+rer deploy --environment production --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_API_KEY,MAIL_MODE
+```
+
+Name every mail setting that the file holds. A list that names `MAIL_PROVIDER` without `MAIL_MODE` is refused: nothing changes, and rer prints the full command to run. If your settings still hold the line `MAIL_MODE=off`, the refusal names that line and what to change it to. Where the Worker already holds the provider, one switch is enough: `rer deploy --environment production --set-secret MAIL_MODE=rer`, or `=own`.
 
 ### Send only the owner's sign-in link
 
 Set `MAIL_RECIPIENTS=owner` together with your own provider (`MAIL_PROVIDER` of `resend`, `cloudflare`, `sendgrid` or `mailgun`, its key and a verified `EMAIL_FROM`) and the installation sends exactly one kind of message: the owner's own sign-in link, to the configured owner address (`H2H_SETUP_OWNER_EMAIL`, else `OWNER_EMAIL`) and nobody else. The owner opens **Email me a sign-in link** on the sign-in page, enters that address and receives a single-use link that expires after 15 minutes; an account with a second factor still proves it. Any other address, a teammate's included, gets no mail and the same answer. Everything else behaves exactly as **Outbound email off** above: password resets, invitations, notifications, replies and surveys send nothing. The default, `any`, keeps ordinary behaviour.
 
-On a Business with no mail provider of its own, `MAIL_PROVIDER=rer` sends that same link through the platform's owner-only relay, with no DNS to set up. The platform assigns `MAIL_FROM`, `MAIL_RELAY_URL` (its `/api/managed-mail/send`) and the private `MAIL_API_KEY`: the Business's `mail.sender` answer, which a deploy from a computer connected to the Business asks for itself, and which an isolated deploy takes as settings in its private settings file. Without the conversation mailbox the platform assigns (`RER_MAILBOX_ID`), the Worker starts relay mail owner-only, so `MAIL_RECIPIENTS=owner` may be given or left out. The relay accepts mail only to the Business owner's verified address, so the configured owner address must be that one. Conversation mail, the managed mailbox and every other message stay off, so use this on an installation without a managed conversation mailbox.
+On a Business with no mail provider of its own, `MAIL_PROVIDER=rer` sends that same link through the platform's owner-only relay, with no DNS to set up. The platform assigns `MAIL_FROM`, `MAIL_RELAY_URL` (its `/api/managed-mail/send`) and the private `MAIL_API_KEY`: the Business's `mail.sender` answer, which a deploy from a computer connected to the Business asks for itself, and which an isolated deploy takes as settings in its private settings file. Without the conversation mailbox the platform assigns (`RER_MAILBOX_ID`), the Worker starts relay mail owner-only, so `MAIL_RECIPIENTS=owner` may be given or left out. The relay accepts mail only to the Business owner's verified address, so the configured owner address must be that one. On an installation that was set up with email off, ask the Business for the sender, and bind it from a private 0600 file:
+
+```sh
+rer business call mail.sender --tool HappyToHelp --address https://<your HappyToHelp address> --env-file <file>
+echo MAIL_MODE=rer >> <file>
+rer deploy --environment production --env-file <file> --set-secret MAIL_PROVIDER,MAIL_FROM,MAIL_RELAY_URL,MAIL_API_KEY,MAIL_MODE
+```
+
+Add `TEXT_RELAY_URL` and `MAIL_SUBSCRIBE_SITE_KEY` to the names when the file holds them. Conversation mail, the managed mailbox and every other message stay off, so use this on an installation without a managed conversation mailbox.
 
 For a native deployment, put `MAIL_PROVIDER` (for example `sendgrid`), `MAIL_RECIPIENTS=owner`, `EMAIL_FROM` and `EMAIL_API_KEY` in your private `--env-file` next to the owner and installation inputs you already keep there, and run a full deployment from its checkout:
 
@@ -288,13 +306,13 @@ Choose **Your email provider**, then **Mailgun**, and enter the verified sending
 
 For a platform installation, save the choice and fields in **Settings → App settings**, then use the normal owner Publish flow. Stored values do not establish which bindings the currently published Worker holds. Platform adoption and installed proof remain separate from this seed's declarations.
 
-Resend, SendGrid and Cloudflare Email Sending use the inputs in the table above and the same explicit choice and publication step. On an installation that is Off, `rer deploy --env-file <file> --set-secret NAMES` turns sending on when `MAIL_PROVIDER` is among the names, so give it together with the other settings of that provider. Without `MAIL_PROVIDER` it only stores the values, and the installation stays Off.
+Resend, SendGrid and Cloudflare Email Sending use the inputs in the table above and the same explicit choice and publication step. On an installation that is Off, follow [Turn email on after setup](#turn-email-on-after-setup).
 
 Keep the file, and pass it with `--env-file` to every later deploy. rer 0.2.282 refuses a deploy without it, with exit code 4. The Worker that runs keeps running, and nothing is lost.
 
 ### Turn sending off again
 
-Choose **Email off** and publish. For native deployment, put `MAIL_PROVIDER=none` in your private file and run the full deploy command above. The Worker then sends nothing and refuses Mailgun forwards, whatever mail credentials it still holds; remove a held credential with `rer deploy --environment production --unset-secret NAME`. Repoint a live Mailgun route before switching off: refused forwards are retried for 8 hours and then dropped.
+Choose **Email off** and publish. For native deployment, run `rer deploy --environment production --set-secret MAIL_MODE=off`, and put `MAIL_MODE=off` in your private file, so that a later deploy with it agrees. The Worker then sends nothing and refuses Mailgun forwards, whatever mail credentials it still holds. `MAIL_PROVIDER=none` alone does not do this on a Worker that holds `MAIL_MODE=own` or `rer`. Remove a held credential with `rer deploy --environment production --unset-secret NAME`. Repoint a live Mailgun route before switching off: refused forwards are retried for 8 hours and then dropped.
 
 ### Stop Mailgun receiving
 
@@ -435,7 +453,7 @@ The runtime reads `APP_ORIGIN` for its callback origin. On a native deployment, 
 
 Both use `INTEGRATION_ENCRYPTION_KEY`, the installation's base64-encoded 32-byte encryption key. Retain the existing key; replacing it without migrating credentials makes existing connections unreadable. Native setup generates this key for a new installation. Back it up privately with your installation secrets.
 
-Keep input values in an owner-only, mode 0600 private env file outside the repository. Preserve your existing owner, origin and sending-provider settings in that file. For your own provider, email must be explicitly enabled with `MAIL_MODE=own` and `EMAIL_PROVIDER` set to your configured sending provider, with its required inputs; an Off installation refuses updates of the mailbox inputs alone. Managed installations retain their existing managed configuration. Do not paste keys in ticket notes, shell arguments or source files.
+Keep input values in an owner-only, mode 0600 private env file outside the repository. Preserve your existing owner, origin and sending-provider settings in that file. These inputs can be saved while email is Off, and saving them turns no sending on. Do not paste keys in ticket notes, shell arguments or source files.
 
 For an already deployed installation, install each provider input from the private file, substituting the input name only for `SETTING_NAME`:
 
@@ -443,7 +461,7 @@ For an already deployed installation, install each provider input from the priva
 pnpm exec rer deploy --environment production --env-file /path/to/private-mail.env --set-secret SETTING_NAME
 ```
 
-Repeat for both client inputs and, only if not already installed, `INTEGRATION_ENCRYPTION_KEY`. The same command installs the IMAP settings below. For a hostname or sending-provider change, run a full deployment with the same private file. When you switch between Run Edit Run and your own provider, the installer automatically replaces the held mail key once it has recorded the previous deployment’s mail inputs. Saving one of these inputs does not turn on an Off installation or change its origin. Saving `MAIL_PROVIDER` does turn sending on: see [Turn Mailgun on](#turn-mailgun-on).
+Repeat for both client inputs and, only if not already installed, `INTEGRATION_ENCRYPTION_KEY`. The same command installs the IMAP settings below. For a hostname or sending-provider change, run a full deployment with the same private file. When you switch between Run Edit Run and your own provider, the installer automatically replaces the held mail key once it has recorded the previous deployment’s mail inputs. Saving one of these inputs does not turn on an Off installation or change its origin. To turn it on, see [Turn email on after setup](#turn-email-on-after-setup).
 
 ### Google Gmail setup
 

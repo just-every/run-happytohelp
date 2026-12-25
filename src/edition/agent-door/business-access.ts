@@ -10,7 +10,6 @@ import {rerSelected} from '../../modules/integrations/rer-mail-contract'
 import {ownerSigninAddress} from '../../modules/identity/owner-signin-mail'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ANSWER_TOOL} from './outside-desk-names'
-import {DRAFT,EARLIER,LIST,READ} from './outside-desk-shared'
 import {ownKeyScopes} from './own-keys'
 import {ownerClaimStatus} from './owner-claim-status'
 import {wordsOf} from './owner-today'
@@ -19,9 +18,9 @@ import {isManagedInstallation} from './trust'
 import {happySettings,nativeTeam} from './settings'
 import {askOf} from './today-request'
 
-/** What the owner's own agent opens while the Business may only ask. Its reads take in the desk he keeps, its work the drafts there.
- * An answer to a customer is there to ask for: no yes of a policy lets one go. */
-const askingKeys={look:[...ownKeyScopes.look,LIST,READ,EARLIER],work:[...ownKeyScopes.work!,DRAFT],ask:[REPLY_TOOL,ANSWER_TOOL]}
+/** What the owner's own agent opens while the Business may only ask: all a key opens, and the answers to a customer, here and in the
+ * desk they keep. An answer is there to ask for: no yes of a policy lets one go. */
+const askingKeys={...ownKeyScopes,ask:[REPLY_TOOL,ANSWER_TOOL]}
 
 /** The door's options under this setting: the owner's rules, his own agents, and the last limits his Business signed. */
 export async function underAccess(env:Env,options:AgentDoorOptions):Promise<AgentDoorOptions>{

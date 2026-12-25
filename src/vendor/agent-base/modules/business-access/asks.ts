@@ -5,7 +5,7 @@ import { error, json } from '../agent-door/errors.ts'
 import { digest } from '../agent-door/execution.ts'
 import { createAgentDoor } from '../agent-door/index.ts'
 import { isOwnKeyAgent, withOwnKeys } from '../agent-door/own-keys.ts'
-import type { AgentDoorOptions, Person, Runtime } from '../agent-door/types.ts'
+import type { Person, Runtime } from '../agent-door/types.ts'
 import type { Ask } from './setting.mjs'
 
 export const ASKS_PATH = '/api/rer/asks', ANSWER_PATH = '/api/rer/asks/answer', ANSWER_TYPE = 'rer-carried-answer+jwt'

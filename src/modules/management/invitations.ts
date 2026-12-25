@@ -4,6 +4,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {AppEnv} from '../../platform/env'
 import {requiredString} from '../../platform/db'
 import {scope} from './common'
+import {ROLE_LABELS} from '../access/catalogue'
 import {requireStepUp} from '../identity/two-factor/step-up'
 import {auditStatement,requestSource} from '../audit/record'
 import {sendEmail,emailConfigured,emailOffMessage} from '../integrations/email'
@@ -17,9 +18,9 @@ export const invitations=new Hono<AppEnv>()
 async function mailInvitation(env:AppEnv['Bindings'],projectId:string,inviterId:string,email:string,role:string,hash:string,url:string){
  const found=await env.DB.prepare('SELECT p.name project,u.name inviter,u.email inviter_email FROM projects p LEFT JOIN users u ON u.id=? WHERE p.id=?').bind(inviterId,projectId).first<{project:string;inviter:string|null;inviter_email:string|null}>()
  const on=await serviceSuffix(env),service=on?PRODUCT_NAME+' is':'This is'
- const project=found?.project||`a ${on?PRODUCT_NAME:'support'} workspace`,inviter=found?.inviter||found?.inviter_email||'A teammate',as=role==='owner'?'an owner':role==='admin'?'an admin':role==='collaborator'?'a collaborator':'an agent'
+ const project=found?.project||`a ${on?PRODUCT_NAME:'support'} workspace`,inviter=found?.inviter||found?.inviter_email||'A teammate',name=ROLE_LABELS[role]?.toLowerCase(),as=name?` as ${/^[aeiou]/.test(name)?'an':'a'} ${name}`:''
  const text=[
-  `${inviter} invited you to join ${project}${on} as ${as}.`,
+  `${inviter} invited you to join ${project}${on}${as}.`,
   `${service} where your team answers customers: website chat, email replies and help articles in one inbox.`,
   `Accept the invitation and create your account:\n${url}`,
   `The link works for ${Math.round(INVITATION_LIFETIME_SECONDS/3600)} hours and only for ${email}. If you were not expecting this, ignore this email.`,

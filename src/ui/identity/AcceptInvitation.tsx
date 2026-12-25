@@ -3,9 +3,13 @@ import IdentityFrame from './IdentityFrame';
 import LinkProblem from './LinkProblem';
 import { Alert, Field, NewPasswordField, SubmitButton } from './fields';
 import { postJson, useHydrated, useLinkStatus, type LinkInfo } from './hooks';
+import { ROLE_LABELS } from '../../modules/access/catalogue';
 
-const roleName = (role?: string) => role === 'operator' ? 'Agent' : role === 'admin' ? 'Admin' : 'Owner';
-const Facts = ({ info }: { info: LinkInfo }) => <dl className="id-facts"><div><dt>Workspace</dt><dd>{info.workspace}</dd></div><div><dt>Invited email</dt><dd>{info.email}</dd></div><div><dt>Role</dt><dd>{roleName(info.role)}</dd></div></dl>;
+/** A role without a name here is left out: a wrong name would promise rights the invitation does not give. */
+const Facts = ({ info }: { info: LinkInfo }) => {
+    const role = ROLE_LABELS[info.role ?? ''];
+    return <dl className="id-facts"><div><dt>Workspace</dt><dd>{info.workspace}</dd></div><div><dt>Invited email</dt><dd>{info.email}</dd></div>{role && <div><dt>Role</dt><dd>{role}</dd></div>}</dl>;
+};
 
 export default function AcceptInvitation() {
     const ready = useHydrated();

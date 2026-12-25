@@ -2,6 +2,9 @@
 // five variables a linked tool trusts its Business by off the Worker and puts this one in their place, so the tool runs as one
 // without a Business, and also a version that never heard of the setting does. Only gate.ts reads what stands in here.
 export const BUSINESS_ASK = 'RER_BUSINESS_ASK';
+/** The same choice as a secret of the Worker: `ask@<time>` or `ask-with-words@<time>`. Every rer keeps the secrets of a Worker, also one
+ * that never heard of `--business` and puts the five back, so this one holds where the variable above can be lost. */
+export const BUSINESS_ACCESS = 'RER_BUSINESS_ACCESS';
 /** What `rer deploy --business` takes. */
 export const businessAccessValues = Object.freeze(['ask', 'ask-with-words', 'enter']);
 export const BUSINESS_ACCESS_HEADER = 'Rer-Business-Access';
@@ -35,4 +38,20 @@ export function readAsk(value) {
 export function changedAccess(bindings, vars = {}) {
   if (!bindings.includes(BUSINESS_ASK)) return undefined;
   return vars[BUSINESS_ASK] ? readAsk(vars[BUSINESS_ASK]).mode : linkNames.every(name => vars[name]) ? 'enter' : undefined;
+}
+
+/** The secret for a choice made at this time, in milliseconds. */
+export const accessSecret = (access, since) => `${access}@${since}`;
+
+/** The settings every handler of the tool gets. While the owner's choice stands, the five and the installer key are not among them,
+ * whoever put them on the Worker, and the one variable is. A choice that cannot be read lets the Business ask, and carries no words. */
+export function underAccessSetting(env) {
+  const chosen = words(env[BUSINESS_ACCESS]) && env[BUSINESS_ACCESS].trim() !== 'enter', asks = words(env[BUSINESS_ASK]);
+  if (!chosen && !asks || !asks && !linkNames.some(name => words(env[name]))) return env;
+  const rest = Object.fromEntries(Object.entries(env).filter(([name]) => ![...linkNames, 'RER_AGENT_INSTALLER_KEYS'].includes(name)));
+  if (asks) return rest;
+  const [, access, since] = /^(ask|ask-with-words)@(\d{13})$/.exec(env[BUSINESS_ACCESS].trim()) ?? [];
+  // A link that is not whole is no link: nothing signed can be checked then, and nothing is let in.
+  const setting = linkNames.every(name => words(env[name])) ? askSetting(env, { carriesWords: access === 'ask-with-words', since: Number(since ?? 1) }) : 'unreadable';
+  return { ...rest, [BUSINESS_ASK]: setting };
 }

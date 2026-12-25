@@ -50,6 +50,8 @@ export async function endAsking(db: D1Database): Promise<void> {
   const held = await db.prepare('SELECT 1 FROM agent_door_business_asks WHERE id=1').first()
   if (held) await db.batch([
     db.prepare(`UPDATE agent_door_state SET local_paused=0 WHERE id=1 AND local_paused=${PAUSED_BY_BUSINESS}`),
+    // Turned on again, it ends once more what was given out in between, also where the choice carries no time.
+    db.prepare('UPDATE agent_door_business_asks SET since=0 WHERE id=1'),
     db.prepare('DELETE FROM agent_door_business_asks WHERE EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL)'),
   ])
   else over.add(db)

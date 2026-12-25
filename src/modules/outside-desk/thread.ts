@@ -13,8 +13,8 @@ export function waitingSince(thread:DeskThread){
  const said=spoken(thread),answered=said.findLastIndex(message=>message.from==='company')
  return said[answered+1]?.at??null
 }
-/** What the company answered in public on an earlier ticket, or null when it never did. */
-export function answersOn({number,url,subject}:DeskTicket,thread:Pick<DeskThread,'messages'|'cut'>|null):DeskAnswer|null{
+/** What the company answered in public on another ticket, or null when it never did. */
+export function answersOn({number,url,subject,status}:DeskTicket,thread:Pick<DeskThread,'messages'|'cut'>|null):DeskAnswer|null{
  const said=thread?spoken(thread):[],all:DeskAnswer['all_answers']=[]
  let asked:string[]=[]
  for(const {from,text,author,author_id,at} of said){
@@ -22,7 +22,7 @@ export function answersOn({number,url,subject}:DeskTicket,thread:Pick<DeskThread
   all.push({asked:asked.length?asked.join('\n\n'):null,answer:text,author,author_id,at});asked=[]
  }
  const last=all.at(-1)
- return last?{number,url,subject,question:said.find(message=>message.from==='customer')?.text??'',answer:last.answer,answered_at:last.at,all_answers:all,older_answers:thread!.cut}:null
+ return last?{number,url,subject,status,question:said.find(message=>message.from==='customer')?.text??'',answer:last.answer,answered_at:last.at,customer_wrote_since:asked.length>0,all_answers:all,older_answers:thread!.cut}:null
 }
 /** The newest message of any kind: what a write whose answer was lost must be newer than. */
 export const newest=(thread:DeskThread)=>thread.messages.at(-1)?.id??'0'

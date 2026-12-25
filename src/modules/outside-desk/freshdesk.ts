@@ -1,7 +1,7 @@
 import {DeskError,LISTED,readable,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
-import {answersOn} from './thread'
-import {lineOf,plainText,sameWords} from './words'
+import {earlierAnswers,type Other} from './earlier'
+import {plainText,sameWords} from './words'
 
 const statuses:Record<number,DeskTicket['status']>={2:'open',3:'paused',4:'finished',5:'finished'}
 const html=(text:string)=>text.replace(/[&<>]/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[character]!).split(/\n/).join('<br>')
@@ -10,16 +10,17 @@ const html=(text:string)=>text.replace(/[&<>]/g,character=>({'&':'&amp;','<':'&l
  *
  * What it lacks for the contract: a write cannot be made to depend on the ticket's state and carries no mark of ours, so a lost
  * answer is found again by its words and never sent again; and its search does not look into words, so an earlier answer is
- * found by comparing the subjects of the tickets last finished, and among the same customer's last ones whatever their subject. */
+ * found by comparing the subject and first message of the tickets that changed last, and among the same customer's last ones. */
 export function freshdeskDesk(account:string,key:string):OutsideDesk{
  const origin=`https://${account}.freshdesk.com`,api=deskApi(origin,'Basic '+btoa(key+':X'))
  const read=(path:string)=>api.read('/api/v2/'+path)
  const ticket=(row:any):DeskTicket=>({number:String(row.id),url:`${origin}/a/tickets/${row.id}`,subject:String(row.subject??''),
   // A status the company added itself is still open.
   status:row.deleted||row.spam?'finished':statuses[row.status]??'open',stamp:String(row.updated_at),opened_at:time(row.created_at)})
- /** The tickets that changed last, newest first, a hundred at most and ninety days back, and how far that reaches. */
- async function recent(only=''){
-  const from=Date.now()-90*86400000,rows=(await read(`tickets?${only}updated_since=${new Date(from).toISOString()}&order_by=updated_at&order_type=desc&per_page=100`)??[]) as any[]
+ /** The tickets that changed last, newest first, a hundred at most, and how far that reaches. This list is not Freshdesk's search,
+  * which by its own reference shows a change only after a few minutes. `more` costs two requests of the allowance for each word in it. */
+ async function recent(from:number,only='',more=''){
+  const rows=(await read(`tickets?${only}updated_since=${new Date(from).toISOString().replace(/\.\d+/,'')}&order_by=updated_at&order_type=desc&per_page=100${more&&'&include='+more}`)??[]) as any[]
   return {rows,since:rows.length<100?from:time(rows.at(-1).updated_at)}
  }
  /** Freshdesk's own number for who asked. Never a name or an address, and two tickets without one have nobody in common. */
@@ -43,12 +44,14 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   many:10,
   dear:11,
   spent:api.spent,
+  left:api.left,
   async waiting(){
    // Thirty on a page, in no order that Freshdesk promises.
    const page=(number:number)=>read(`search/tickets?query=${encodeURIComponent('"status:2"')}&page=${number}`),first=await page(1),total=Number(first?.total)||0
    const rest=await Promise.all([2,3,4].filter(number=>total>(number-1)*30).map(page))
    return {tickets:[first,...rest].flatMap(found=>(found?.results??[]) as any[]).map(ticket).sort((a,b)=>b.stamp.localeCompare(a.stamp)).slice(0,LISTED),total}
   },
+  async changed(from){const {rows,since}=await recent(from);return {tickets:rows.map(ticket),since}},
   async now(numbers){
    const rows=await Promise.all(numbers.map(number=>read(`tickets/${number}`)))
    return new Map(rows.filter(Boolean).map((row:any)=>[String(row.id),ticket(row)]))
@@ -57,27 +60,17 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    const row=await single(number)
    return row&&{ticket:ticket(row),customer:{name:row.requester?.name??null,email:row.requester?.email??null},...await messages(number,row)}
   },
-  async earlier(words,except,limit){
-   // Three lists and four tickets of at most eleven requests each stay below the fifty of one run.
-   const [latest,current]=await Promise.all([recent(),read(`tickets/${except}`)]),customer=requester(current)
-   const asked=customer===null?null:await readable(()=>recent(`requester_id=${customer}&include=stats&`))
-   const all=[...new Map([...latest.rows,...asked?.rows??[]].filter(row=>ticket(row).status==='finished'&&String(row.id)!==except).map(row=>[String(row.id),row])).values()]
-   // The number on the row decides, not that Freshdesk was asked for it.
-   const own=(row:any)=>customer!==null&&requester(row)===customer,unanswered=(row:any)=>Number(row.stats?.first_responded_at===null)
-   // Those that Freshdesk says nobody answered come last, so that they do not take the place of one with an answer.
-   const mine=all.filter(own).sort((a,b)=>unanswered(a)-unanswered(b)||time(b.updated_at)-time(a.updated_at))
-   const wanted=new Set(words.map(word=>word.toLowerCase())),score=(row:any)=>String(row.subject??'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(word=>wanted.has(word)).length+(own(row)&&wanted.has(String(row.id))?wanted.size:0)
-   const near=all.filter(score).sort((a,b)=>score(b)-score(a)||Number(own(b))-Number(own(a))),chosen=near.slice(0,limit)
-   chosen.push(...mine.filter(row=>!chosen.includes(row)).slice(0,limit+1-chosen.length))
-   const opened=await Promise.all(chosen.map(async row=>{
-    const thread=await readable(async()=>{const whole=await single(String(row.id));return whole&&messages(String(row.id),whole)})
-    return {row,thread,answer:answersOn(ticket(row),thread??null)}
-   }))
-   const answers=opened.flatMap(({row,answer})=>answer?[{...answer,same_customer:customer===null?null:own(row)}]:[]),shown=new Set(answers.map(answer=>answer.number))
-   return {answers,coverage:{words_in:'subjects',words:[...words],compared:all.length,since:latest.since,matched:near.length,
-    customer:customer===null?'unknown':asked?'searched':'refused',customer_since:asked?.since??null,customer_finished:asked?mine.length:null,
-    customer_not_shown:mine.filter(row=>!shown.has(String(row.id))).slice(0,10).map(row=>{const tried=opened.find(item=>item.row===row);return {number:String(row.id),subject:lineOf(String(row.subject??'')),why:!tried?'not_opened':tried.thread===undefined?'not_readable':'no_public_answer'}}),
-    left_out:chosen.length-answers.length}}
+  async earlier(words,current,never,limit){
+   // Three lists and four threads of at most ten pages each stay below the fifty of one run.
+   const from=Date.now()-90*86400000,with_=(only='')=>recent(from,only,'stats,description')
+   const [latest,asking]=await Promise.all([with_(),read(`tickets/${current}`)]),customer=requester(asking),asked=customer===null?null:await readable(()=>with_(`requester_id=${customer}&`))
+   const rows=new Map<string,any>([...latest.rows,...asked?.rows??[]].map(row=>[String(row.id),row]))
+   const others=[...rows.values()].map((row):Other=>({ticket:ticket(row),asked:String(row.description_text??''),changed:time(row.updated_at),
+    // The number on the row decides who it is, not that Freshdesk was asked for it. Nobody has answered where it names no first answer.
+    own:customer!==null&&requester(row)===customer,answered:row.stats?row.stats.first_responded_at!=null:null,found:false}))
+   const {answers,...looked}=await earlierAnswers(others,{words,not:[current,...never],limit},number=>messages(number,rows.get(number)))
+   return {answers:answers.map(({own,...answer})=>({...answer,same_customer:customer===null?null:own})),coverage:{words_in:'first_messages',words:[...words],since:latest.since,
+    customer:customer===null?'unknown':asked?'searched':'refused',customer_since:asked?.since??null,...looked,...(asked?{}:{customer_tickets:null})}}
   },
   async write(number,{text,public:open,author}){
    const person=author?{user_id:Number(author)}:{}

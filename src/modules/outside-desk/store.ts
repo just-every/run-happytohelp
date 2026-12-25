@@ -85,7 +85,7 @@ export async function openDesk(env:Env,row:DeskRow):Promise<OutsideDesk>{
  const watched=<A extends unknown[],R>(ask:(...args:A)=>Promise<R>)=>async(...args:A)=>{
   try{return await ask(...args)}catch(error){if(error instanceof DeskError&&error.code==='desk_reconnect')return keyRefused(env,current,current.lease);throw error}
  }
- return {conditional:desk.conditional,many:desk.many,dear:desk.dear,spent:desk.spent,waiting:watched(desk.waiting),now:watched(desk.now),read:watched(desk.read),earlier:watched(desk.earlier),write:watched(desk.write),find:watched(desk.find),
+ return {conditional:desk.conditional,many:desk.many,dear:desk.dear,spent:desk.spent,left:desk.left,waiting:watched(desk.waiting),changed:watched(desk.changed),now:watched(desk.now),read:watched(desk.read),earlier:watched(desk.earlier),write:watched(desk.write),find:watched(desk.find),
   people:watched(desk.people),firstAnswers:watched(desk.firstAnswers)}
 }
 

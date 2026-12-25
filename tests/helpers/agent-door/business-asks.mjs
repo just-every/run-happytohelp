@@ -14,6 +14,8 @@ export async function businessAsksJourney(){
  const f=await sponsorBindingFixture({outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})}),{app,owner,context}=f,{signer}=context
  const now=()=>Math.floor(Date.now()/1000),sign=(typ,claims)=>signJws(signer.privateKey,signer.kid,typ,{v:1,iss:signer.issuer,aud:context.origin,sub:signer.installationId,business:context.business,iat:now(),...claims})
  let seq=100,revision=50
+ // Pause without the rules in force, as a Business sends it to a tool that has not proved itself.
+ const pauseAlone=async()=>app.call('/api/rer/agent-policy',{body:{policy:await sign('rer-agent-policy+jwt',{seq:++seq,revision,paused:true,catalogue:CATALOGUE,document:null,revision_signature:null,exp:now()+300})}})
  const policy=async(rules=open)=>{
   const words={v:1,iss:signer.issuer,catalogue:CATALOGUE,business:context.business,revision:++revision,document_sha256:createHash('sha256').update(canonical(rules)).digest('hex'),confirmed_by:context.person.sub,confirmed_at:new Date().toISOString(),iat:now()}
   return app.call('/api/rer/agent-policy',{body:{policy:await sign('rer-agent-policy+jwt',{seq:++seq,revision,paused:false,catalogue:CATALOGUE,document:rules,exp:now()+300,
@@ -99,6 +101,8 @@ export async function businessAsksJourney(){
 
   // Its rules only tighten the owner's, and Stop stops the owner's own agent.
   await policy(document([{id:'none',class:'sensitive',do:'blocked'},{id:'all',class:'*',do:'autonomous'}]));assert.equal(await read(own),undefined)
+  // A pause that comes without its rules leaves them, also when the owner starts the agents again before the next whole word.
+  assert.equal((await pauseAlone()).status,200);assert.equal((await person('/agents/api/pause',{paused:false})).status,200);assert.equal(await read(own),undefined)
   await policy();assert.equal((await read(own))?.id,f.ticket.id)
   const stop=async rev=>{await app.call('/api/rer/business-settings',{body:{settings:await sign('rer-business-settings+jwt',{email:f.email,owner_id:context.person.sub,jti:randomUUID(),exp:now()+100,rev,values:{},logo:null,team:null,detached:true})}});assert.equal(await read(own),undefined)}
   const builtIn=async()=>(await person(`/api/management/projects/${owner.projectId}/ai`)).data.data.ai_reply_mode

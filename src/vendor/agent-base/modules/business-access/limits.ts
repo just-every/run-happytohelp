@@ -21,7 +21,8 @@ const claims = ['v', 'iss', 'aud', 'sub', 'business', 'seq', 'revision', 'paused
 const ids = (value: unknown): value is string[] => Array.isArray(value) && value.every(id => typeof id === 'string' && id.trim())
 
 /** A signed policy of a Business that may only ask. It is kept apart from the owner's own rules, which stand whatever it says: its
- * document can only refuse or hold a call they let through. Its pause stops every agent. Its end takes back that pause alone. */
+ * document can only refuse or hold a call they let through. Its pause stops every agent. Its end takes back that pause alone. A pause
+ * that comes without the rules in force leaves the last ones as limits. */
 export async function takeLimits(rt: Runtime, ask: Ask, policy: unknown): Promise<Response> {
   const { trust } = ask, { db } = rt.options
   const value = trust && typeof policy === 'string' ? await verifyJws(policy, 'rer-agent-policy+jwt', trust.publicKeys) : null
@@ -33,14 +34,22 @@ export async function takeLimits(rt: Runtime, ask: Ask, policy: unknown): Promis
   let document: PolicyDocument | null = null
   // Rules over classes this tool does not use would limit nothing, so they are not taken for limits.
   if (value.document !== null && value.catalogue === CATALOGUE) try { document = validateDocument(value.document) } catch { return error('policy_document_invalid') }
+  // Stop or Pause can come alone, to a tool that has not proved itself. It names the revision in force and brings no document, and says
+  // nothing about the rules, so what is kept here stands. A Business without rules has no revision to name.
+  const alone = value.document === null && value.revision !== null, text = document && JSON.stringify(document)
   const turn = crypto.randomUUID(), taken = 'EXISTS(SELECT 1 FROM agent_door_business_asks WHERE id=1 AND turn=?)'
   const next = await db.prepare('SELECT seq,iat,business FROM agent_door_business_asks WHERE id=1').first<{ seq: number; iat: number; business: string | null }>()
   if (!next || next.business !== null && next.business !== value.business) return error('policy_invalid')
-  if (Number(value.seq) === next.seq && Number(value.iat) >= next.iat) return adopted(rt, value)
+  if (Number(value.seq) === next.seq && Number(value.iat) >= next.iat) {
+    // The rules can follow under the same number, once the tool has proved itself. The pause stays as the owner left it since.
+    if (text) await db.prepare('UPDATE agent_door_business_asks SET iat=?,revision=?,document=? WHERE id=1 AND business=? AND seq=? AND iat<=? AND document IS NOT ?')
+      .bind(value.iat, value.revision, text, value.business, value.seq, value.iat, text).run()
+    return adopted(rt, value)
+  }
   if (Number(value.seq) <= next.seq) return error('policy_stale', 409)
   const [stored] = await db.batch([
-    db.prepare(`UPDATE agent_door_business_asks SET turn=?,business=?,seq=?,iat=?,revision=?,document=? WHERE id=1 AND seq<? AND (business IS NULL OR business=?)`)
-      .bind(turn, value.business, value.seq, value.iat, value.revision, document && JSON.stringify(document), value.seq, value.business),
+    db.prepare(`UPDATE agent_door_business_asks SET turn=?,business=?,seq=?,iat=?${alone ? '' : ',revision=?,document=?'} WHERE id=1 AND seq<? AND (business IS NULL OR business=?)`)
+      .bind(turn, value.business, value.seq, value.iat, ...alone ? [] : [value.revision, text], value.seq, value.business),
     db.prepare(value.paused
       ? `INSERT INTO agent_door_state(id,local_paused) SELECT 1,${PAUSED_BY_BUSINESS} WHERE ${taken} ON CONFLICT(id) DO UPDATE SET local_paused=excluded.local_paused WHERE agent_door_state.local_paused=0`
       : `UPDATE agent_door_state SET local_paused=0 WHERE id=1 AND local_paused=${PAUSED_BY_BUSINESS} AND ${taken}`).bind(turn),

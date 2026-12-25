@@ -137,15 +137,18 @@ export async function storeEffectDelivery(rt: Runtime, trust: Trust, raw: Envelo
   }}})
 }
 
-/** Legacy deliveries cannot clear the effect head. A newer authentic control withdraws the old usable envelope. */
+/** Legacy deliveries cannot clear the effect head. A newer authentic control withdraws the old usable envelope. Stop or Pause can come
+ * without the rules, to a tool that has not proved itself: that word pauses the envelope held here and leaves its rules as they are, and
+ * only a later whole delivery ends the pause. A Business without rules names no revision. */
 export async function holdDowngrade(rt: Runtime, trust: Trust, value: Envelope) {
   if (!freshDelivery(value,rt.now())) return
-  const db = rt.options.db
+  const db = rt.options.db, pauses = value.paused === true && value.revision !== null
   await db.batch([
     db.prepare('UPDATE agent_door_effect_head SET seq=?,iat=? WHERE id=1 AND business=? AND installation=? AND seq<?')
       .bind(value.seq,value.iat,value.business,trust.installationId,value.seq),
-    db.prepare(`UPDATE agent_door_state SET envelope=NULL WHERE id=1 AND EXISTS
+    db.prepare(`UPDATE agent_door_state SET envelope=${pauses ? "json_set(envelope,'$.paused',json('true'),'$.seq',?,'$.iat',?,'$.exp',?,'$.adopted_at',?)" : 'NULL'} WHERE id=1 AND EXISTS
       (SELECT 1 FROM agent_door_effect_head WHERE business=? AND installation=? AND seq=?)
-      AND json_extract(envelope,'$.seq')<?`).bind(value.business,trust.installationId,value.seq,value.seq),
+      AND json_extract(envelope,'$.seq')<?`).bind(...pauses ? [value.seq,value.iat,value.exp,Math.max(Math.floor(rt.now()/1000),Number(value.iat))] : [],
+        value.business,trust.installationId,value.seq,value.seq),
   ])
 }

@@ -107,6 +107,9 @@ export async function sponsorBindingFixture({document = standardPolicy, business
         return (await adopt({issued:seconds(), receiverAuthority})).data
       },
       setPaused:paused => { seq++; return bindingHeader({issued:seconds(), paused}) },
+      // Pause without the rules in force, as a Business sends it to a tool that has not proved itself.
+      pauseAlone:async () => { seq++; const issued = seconds(); return app.call('/api/rer/agent-policy', {body:{policy:await sign('rer-agent-policy+jwt', {...pair, seq, revision,
+        paused:true, catalogue:CATALOGUE, document:null, revision_signature:null, iat:issued, exp:issued + 300})}}) },
       setEffectPaused:async paused => { seq++; return (await adopt({issued:seconds(), paused})).data },
       revokeConsent:async consent => { seq++; revokedConsents.push(consent); return (await adopt({issued:seconds()})).data },
       bearer, boundBearer:(scopes, consent) => bearer(scopes, {consent, seed:'happytohelp', policy:{catalogue:currentDocument.catalogue,

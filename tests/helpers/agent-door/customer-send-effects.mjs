@@ -191,6 +191,16 @@ export async function customerSendJourney() {
     assert.equal(sent(stoppedWords).length, 0)
     await f.setEffectPaused(false)
 
+    // Pause can come without the rules. It holds the agents and the built-in assistant, and leaves the rules here as they are.
+    const assistant = async () => (await f.native(`/api/management/projects/${f.owner.projectId}/ai`)).data.ai_reply_mode
+    const rules = async () => (await f.app.sql("SELECT json_extract(envelope,'$.paused') AS paused,json_extract(envelope,'$.document') AS document FROM agent_door_state WHERE id=1"))[0]
+    const chosen = await assistant(), {document:inForce} = await rules()
+    assert.notEqual(chosen, 'off'); assert.ok(inForce)
+    assert.equal((await f.pauseAlone()).status, 409)
+    assert.deepEqual([await assistant(), await rules()], ['off', {paused:1, document:inForce}])
+    await f.setEffectPaused(false)
+    assert.equal(await assistant(), chosen)
+
     // A policy that is not the reviewed document serves no surface, so Base holds every effect.
     const reviewed = JSON.parse(JSON.stringify(f.adoption.door.effects))
     const document = (await import('../../fixtures/business-effect-policy.json', {with:{type:'json'}})).default

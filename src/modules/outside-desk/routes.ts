@@ -1,6 +1,7 @@
 import {Hono,type Context} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {AppEnv,Env} from '../../platform/env'
+import {ANSWER_TOOL} from '../../edition/agent-door/outside-desk-names'
 import {hashToken,requireActor} from '../../platform/auth'
 import {oncePerRequest} from '../../platform/read-effects'
 import {auditStatement,requestSource} from '../audit/record'
@@ -67,7 +68,10 @@ outsideDeskRoutes.get(project,async c=>{
  const {results:kinds}=await c.env.DB.prepare(`SELECT w.id,w.number,t.url,k.name kind,w.created_at,m.standing_id IS NOT NULL without_asking FROM answer_kind_marks m JOIN answer_kinds k ON k.id=m.kind_id JOIN outside_writes w ON w.id=m.write_id
   LEFT JOIN outside_tickets t ON t.id=w.ticket_id WHERE w.project_id=? AND w.kind='answer' AND w.state='done' ORDER BY w.created_at DESC,w.id LIMIT 20`).bind(actor.project_id).all()
  const paused=!await c.env.DB.prepare(`SELECT 1 WHERE ${activeSql('?')}`).bind(actor.project_id).first()
- return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},
+ // A key of the owner's own says what it opens. What an agent of a Business may do stands in its grants, which are kept there.
+ const mayAnswer=!!await c.env.DB.prepare(`SELECT 1 WHERE EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND owner_id IS NOT NULL) OR EXISTS(SELECT 1 FROM agent_door_installer_grants g JOIN json_each(g.scopes) s
+  WHERE s.value=? AND g.revoked_at IS NULL AND g.expires_at>?)`).bind(ANSWER_TOOL,Date.now()).first()
+ return c.json({connected:true,paused,client_id:row.client_id,vendor:row.vendor,desk:vendorName[row.vendor],account:row.account,state:row.state,answers_as:row.author_id&&{id:row.author_id,name:row.author_name},may_answer:mayAnswer,
   looked_at:row.looked_at,look_error:row.look_error,hook_seen_at:row.hook_seen_at,rules,answers_of_kinds:kinds,report:await deskReport(c.env,row),keep_days:KEEP_DAYS})
 })
 

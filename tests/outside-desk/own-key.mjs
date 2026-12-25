@@ -25,7 +25,7 @@ export async function ownKeyKeptDeskJourney(){
   const owner=signedIn(await app.call('/api/identity/login',{body:{email,password},status:200}));assert.equal(await rules(owner),200)
 
   const desks='/api/outside-desk/projects/'+projectId,settle=()=>app.drainJobs()
-  assert.equal((await owner(desks+'/freshdesk/connect',{account:played.account,key:played.key})).status,200);await settle()
+  assert.equal((await owner(desks+'/freshdesk/connect',{account:played.account,key:played.key})).status,200);await settle();assert.equal((await owner(desks)).data.may_answer,false)
   const make=async access=>(await owner('/agents/api/keys',{name:'Desk helper',access,days:30})).data.key,look=await make('look'),work=await make('work')
   const call=async({token},name,args={})=>{const {status,data}=await app.call('/mcp',{token,headers:{'Mcp-Method':'tools/call','Mcp-Name':'happytohelp.'+name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name:'happytohelp.'+name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{}}}}});return data.result?.structuredContent??{refused:data.error?.data?.code??data.result?._meta?.['com.runeditrun/error']?.code??status}}

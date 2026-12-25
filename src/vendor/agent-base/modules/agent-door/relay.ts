@@ -35,7 +35,7 @@ export async function pullBody(request: Request): Promise<string | null> {
   } catch { return null } finally { reader.releaseLock() }
 }
 
-function project(record: FeedRow, now: number) {
+function project(record: FeedRow, now: number, bound: boolean) {
   const row = JSON.parse(record.row!) as AuditRow
   const common = { id: row.id, seq: record.sequence!, at: row.at, tool: row.tool,
     classes: row.classes.map(item => item.class), disposition: row.decision, agent: row.agent.id }
@@ -45,6 +45,8 @@ function project(record: FeedRow, now: number) {
   return { ...common, outcome: row.outcome, code: row.code && /^[a-z][a-z0-9_]{0,63}$/.test(row.code) ? row.code : null,
     revision: row.revision, consent: row.consent, execution_of: row.decision_id, replay_of: row.replay_of,
     approval: record.approval_state === null ? null : {
+      // A Business that only asks links to the request here. Any other reads it by its own way, and its rows stay as they were.
+      ...(bound && row.approval ? { id: row.approval.id } : {}),
       state: record.approval_state === 'executing' ? 'pending' : record.approval_state === 'pending' && now >= Date.parse(record.expires_at!) ? 'expired' : record.approval_state,
       expires_at: record.expires_at,
     }, review: record.review_state === null ? null : { state: record.review_state },
@@ -87,7 +89,7 @@ export async function relayDecisions(rt: Runtime, request: Request, bound: strin
     // A relay row whose audit row is gone (a restore that archived the audit) has nothing to serve but was
     // scanned: pass it, or a page of them leaves the cursor still and `more` true forever.
     if (record.row === null) { cursor = record.sequence; continue }
-    const decision = project(record, now)
+    const decision = project(record, now, bound !== null)
     const bytes = encoder.encode(JSON.stringify(decision)).byteLength
     // An empty envelope includes the brackets; each preceding decision adds one
     // comma. Measure cursor/more for this candidate so page edges stay identical.

@@ -20,6 +20,7 @@
     "typecheck": "node scripts/generate-routes.mjs && tsc --noEmit",
     "verify": "rer verify",
     "setup": "rer setup",
+    "business-access": "node scripts/business-access.mjs",
     "deploy": "rer deploy",
     "preflight:provider": "node scripts/installer/provider-preflight.mjs",
     "test:provider-preflight": "node --test tests/journeys/provider-preflight.mjs",

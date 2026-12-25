@@ -294,6 +294,11 @@
       "binding": "RER_BUSINESS_GRANT",
       "environment": "RER_BUSINESS_GRANT",
       "optional": true
+    },
+    {
+      "binding": "RER_BUSINESS_ACCESS",
+      "environment": "RER_BUSINESS_ACCESS",
+      "optional": true
     }
   ],
   "vars": {

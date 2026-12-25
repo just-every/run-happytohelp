@@ -1,5 +1,6 @@
 import type {Env} from './env'
 import {asksOnly} from './business-ask'
+import {underAccessSetting} from '../vendor/agent-base/modules/business-access/setting.mjs'
 import {rerSelected} from '../modules/integrations/rer-mail-contract'
 
 /** Deploy settings the Worker applies at start, for every handler. rer deploys them as declared (deploy.json).
@@ -12,6 +13,8 @@ const started=new WeakMap<object,Env|null>()
 const set=(value:unknown):value is string=>typeof value==='string'&&value.trim()!==''
 /** A Business that may only ask relays no mail here: a sign-in link it carries could be opened on the way. */
 const relayOff={MAIL_MODE:'off',MAIL_PROVIDER:'none',MAIL_RELAY_URL:'',MAIL_API_KEY:''}
+/** The names Run Edit Run's own hosting goes by here. They give it a part in recovery and in framing the pages, so they go too. */
+const unmanaged=<E extends Env>(env:E):E=>Object.fromEntries(Object.entries(env).filter(([name])=>!['RER_INSTALLATION_ID','RER_MANAGEMENT_ORIGIN'].includes(name))) as E
 const ownProviders=['resend','sendgrid','cloudflare']
 
 function exactOrigin(value:string){
@@ -34,9 +37,15 @@ function ownMail(env:Env){
 /** The bindings with the start settings applied; null when H2H_PUBLIC_ORIGIN is present but not an exact HTTPS origin. */
 export function startEnv<E extends Env>(env:E):E|null{
  if(started.has(env))return started.get(env) as E|null
+ const bound=env
+ env=underAccessSetting(env)
+ if(asksOnly(env))env=unmanaged(env)
  const value=env.H2H_PUBLIC_ORIGIN,origin=set(value)?exactOrigin(value.trim()):undefined
  const mail=asksOnly(env)&&rerSelected(env)?relayOff:ownMail(env)
  const result=origin===null?null:origin||Object.keys(mail).length?{...env,...mail,...(origin?{APP_ORIGIN:origin}:{})}:env
- started.set(env,result)
+ started.set(bound,result)
  return result
 }
+
+/** The same bindings for a page that reads them on its own, outside a handler: what the owner took away from the Business is not there. */
+export const startedEnv=<E extends Env>(env:E):E=>startEnv(env)??env

@@ -37,7 +37,7 @@ export async function deployedEnvironment(root){
  throw refuse(names.length?`This checkout deployed ${names.join(', ')}. Name one with --environment.`:'This checkout has no deployment record. Run it from the checkout that deployed it, or name --environment.');
 }
 
-/** The D1 database of the Worker this checkout deployed, and the application origin its links open.
+/** The D1 database of the Worker this checkout deployed, the application origin its links open and the bindings that serve.
  * Refuses unless the live Worker is still the one the checkout's deploy record names. */
 export async function openDeployment({root,environment,env,fetch}){
  if(!/^[a-z][a-z0-9-]{0,39}$/.test(environment))throw refuse('--environment must name a deployed environment, such as production.');
@@ -52,11 +52,11 @@ export async function openDeployment({root,environment,env,fetch}){
  try{state=await readOwnerState(statePath,target);}catch{throw refuse(`This checkout has no readable deployment record for the ${environment} environment. Run it from the checkout that deployed it.`);}
  if(!state.receipt||state.pendingUpload||state.pendingSecret)throw refuse(`This checkout has no completed deployment of the ${environment} environment. Run rer deploy --environment ${environment} first.`);
  const live=await activeWorker(api,target.worker);
- if(!live||!sameDeployment(live,state.receipt.provider))throw refuse(`The ${environment} Worker is no longer the one this checkout deployed, so no sign-in link was issued. Run rer deploy --environment ${environment} first.`);
+ if(!live||!sameDeployment(live,state.receipt.provider))throw refuse(`The ${environment} Worker is no longer the one this checkout deployed, so nothing was done. Run rer deploy --environment ${environment} first.`);
  const ids=Object.values(state.owned.d1).filter(entry=>entry.status==='created'&&entry.id).map(entry=>entry.id);
  if(ids.length!==1)throw refuse(`The ${environment} deployment record names ${ids.length} D1 databases; expected one.`);
  const db=hostedD1({accountId:env.CLOUDFLARE_ACCOUNT_ID,databaseId:ids[0],token:env.CLOUDFLARE_API_TOKEN,...(fetch?{fetch}:{})});
  const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='magic_signins'").first();
  if(!table)throw refuse(`The ${environment} installation has no sign-in links yet. Run rer deploy --environment ${environment} to upgrade it first.`);
- return {db,origin:state.receipt.origin??target.origin};
+ return {db,origin:state.receipt.origin??target.origin,bindings:live.version.resources.bindings};
 }

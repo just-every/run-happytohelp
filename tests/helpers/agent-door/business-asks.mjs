@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
 import {CATALOGUE,canonical,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
-import {askSetting,linkNames} from '../../../src/vendor/agent-base/modules/business-access/setting.mjs'
+import {accessSecret} from '../../../src/vendor/agent-base/modules/business-access/setting.mjs'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
 
 const document=rules=>({schema:'rer-agent-policy/1',catalogue:CATALOGUE,spend:{none:true},rules})
@@ -31,10 +31,10 @@ export async function businessAsksJourney(){
   const key=await crypto.subtle.exportKey('jwk',signer.privateKey),ring={[signer.kid]:{kty:key.kty,crv:key.crv,x:key.x,y:key.y}}
   const link={RER_OWNER_CLAIM_ISSUER:signer.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signer.installationId,RER_OWNER_CLAIM_APP_ORIGIN:context.origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(ring),
    RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer:signer.issuer,audience:context.origin,subject:signer.installationId,email:f.email,keys:ring})}
-  const off=Object.fromEntries([...linkNames,'RER_INSTALLATION_ID','RER_AGENT_INSTALLER_KEYS'].map(name=>[name,undefined])),since=Date.now()
-  const set=carriesWords=>app.configure({...off,RER_BUSINESS_ASK:askSetting(link,{carriesWords,since})})
+  // The link stays on the Worker, as after scripts/business-access.mjs.
+  const since=Date.now(),set=access=>app.configure({...link,RER_BUSINESS_ACCESS:accessSecret(access,since)})
 
-  await set(false)
+  await set('ask')
   assert.equal((await policy()).status,200)
   for(const token of [before,await pass()])assert.deepEqual([(await tool(token,'conversations.read',{id:f.ticket.id})).status,await read(token)],[403,undefined])
   for(const path of closed)assert.equal((await app.call(path,{body:{}})).data?.code,'business_may_only_ask',path)
@@ -49,13 +49,13 @@ export async function businessAsksJourney(){
    return answer.data.result._meta['com.runeditrun/approval'].id
   }
   const asks=async()=>app.call('/api/rer/asks',{token:own}),before2=await sent(),waiting=await reply('We are on it.')
-  assert.deepEqual([await sent(),(await activity()).filter(row=>row.approval?.state==='pending').length],[before2,1],'an answer to a customer waits, and the Business counts it')
+  assert.deepEqual([await sent(),(await activity()).filter(row=>row.approval?.state==='pending').map(row=>row.approval.id)],[before2,[waiting]],'an answer to a customer waits, and the Business counts it')
   let [ask]=(await asks()).data.asks;assert.deepEqual([ask.approval,ask.words],[waiting,undefined],'no words leave')
   const answer=async(one,token=own)=>app.call('/api/rer/asks/answer',{token,body:{signed:await sign('rer-carried-answer+jwt',{owner:context.person.sub,approval:one.approval,decision:one.decision,version:one.version,answer:'yes',jti:randomUUID(),exp:now()+600})}})
   assert.equal((await answer(ask)).status,403)
 
   // The owner lets the words out: then a yes counts for that one draft, and only with the owner's own key.
-  await set(true)
+  await set('ask-with-words')
   ;[ask]=(await asks()).data.asks;assert.ok(JSON.stringify(ask.words).includes('We are on it.'))
   assert.equal((await answer(ask,null)).status,401)
   assert.equal((await answer({...ask,version:'0'.repeat(64)})).data.status,'changed')

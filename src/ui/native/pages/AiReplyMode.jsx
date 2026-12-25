@@ -6,8 +6,8 @@ const modes = [['auto', 'Send automatically'], ['draft', 'Draft for my team'], [
 const labelOf = mode => modes.find(([option]) => option === mode)?.[1] || mode;
 const sentence = text => /[.!?]$/.test(text) ? text : `${text}.`;
 
-/** The workspace's AI reply mode, saved as it changes. Only `ai_reply_mode` is sent. The select shows the mode in
- *  effect (`mode`, updated through `onSaved`); while a change saves it shows that choice, busy. A failed save
+/** The workspace's AI reply mode, saved as it changes. Only `ai_reply_mode` is sent. The select shows what
+ *  stands chosen (`mode`, updated through `onSaved`), also while a Pause or Stop of the agents holds AI; while a change saves it shows that choice, busy. A failed save
  *  returns it to the saved mode, and the error beside it names the choice that was not saved, so choosing it
  *  again retries. `because` says the mode in force and why: a rule of the owner's Business can make it draft. */
 export default function AiReplyMode({ base, mode, because, onSaved }) {
@@ -20,7 +20,7 @@ export default function AiReplyMode({ base, mode, because, onSaved }) {
         setPending(next); setError('');
         try {
             const { data } = await nativeRequest(`${base}/ai`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ai_reply_mode: next }) });
-            onSaved(next, data.ai_reply_because);
+            onSaved(data);
         } catch (e) {
             const reason = e.status ? sentence(e.message) : 'Check your connection.';
             if (request === latest.current) setError(`“${labelOf(next)}” was not saved. ${reason}${e.status === 403 ? '' : ' Choose it again to retry.'}`);

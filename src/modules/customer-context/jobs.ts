@@ -3,7 +3,7 @@ import type {Env,Job} from '../../platform/env'
 import {cronRoom} from '../../platform/cron-budget'
 import {analysisInterval} from './collector'
 import {admitContextRun} from './run-ceiling'
-import {AiReplyModeRefused,workspaceReplyMode} from '../ai-support/reply-mode'
+import {replyModeRefusal,workspaceReplyMode} from '../ai-support/reply-mode'
 import {contextJobAllowedSql,contextJobAllowed} from './reply-mode-gate'
 import {readContextSource,profilePacket,monitoringPacket} from './packets'
 // @ts-ignore Retained count/cooldown semantics.
@@ -17,7 +17,7 @@ export async function enqueueContextJob(env:Env,projectId:string,subjectId:strin
  if(typeof model!=='string'||!model.trim()||model.length>120)throw new Error('Explicit context model required')
  // Proactive help (monitoring) runs only in auto; operator profiles unless AI is off.
  const mode=await workspaceReplyMode(env.DB,projectId)
- if(!contextJobAllowed(mode,kind)){if(kind==='monitoring')return {reason:'ai_reply_mode'};throw new AiReplyModeRefused(mode)}
+ if(!contextJobAllowed(mode,kind)){if(kind==='monitoring')return {reason:'ai_reply_mode'};throw await replyModeRefusal(env.DB,projectId,mode)}
  const source=await readContextSource(env,projectId,subjectId),now=Date.now(),id=crypto.randomUUID()
  if(['monitoring','contact','optimizeContact'].includes(kind)&&(!source.subject.consent||!source.subject.bot_enabled))return {reason:'consent_or_bot_disabled'}
  const packet=kind==='monitoring'?monitoringPacket(source):profilePacket(kind,source)

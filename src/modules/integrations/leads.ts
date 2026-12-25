@@ -12,7 +12,8 @@ export async function handleLeadJob(env:Env,job:Job){
  if(job.type!=='lead.process')return false
  const attempt=await env.DB.prepare('SELECT * FROM lead_jobs WHERE id=?').bind(job.id).first<any>()
  if(!attempt||!['queued','running'].includes(attempt.state)||attempt.state==='running')return true
- const claim=await env.DB.prepare("UPDATE lead_jobs SET state='running',started_at=? WHERE id=? AND state='queued'").bind(Date.now(),job.id).run()
+ // A lead waits in the queue while agents are stopped or paused.
+ const claim=await env.DB.prepare("UPDATE lead_jobs SET state='running',started_at=? WHERE id=? AND state='queued' AND NOT EXISTS(SELECT 1 FROM project_settings WHERE json_extract(settings_json,'$.ai_reply_stopped.by') IS NOT NULL)").bind(Date.now(),job.id).run()
  if(!claim.meta.changes)return true
  let providerStarted=false
  try{

@@ -101,10 +101,13 @@ const row=(rt:Runtime,item:Approval)=>`<li><a class="row-title" href="/agents/ap
  ${subject(item)?`<p data-approval-subject>${escape(subject(item))}</p>`:''}<p class="meta">${escape(item.prepared_by.label)} · expires ${time(item.expires_at)}</p></li>`
 export const waits=(count:number)=>count===1?'1 request waits for your answer':`${count} requests wait for your answer`
 
+/** What a Pause means for the built-in assistant, beside the state it belongs to. */
+export const assistantLine=(paused:boolean)=>`<p class="meta" data-assistant-state>${paused?'HappyToHelp’s built-in AI is held too: no replies, no drafts. When agents go on, it comes back and takes up customers who still wait.':'Pause and Stop hold HappyToHelp’s built-in AI too: no replies, no drafts.'}</p>`
+
 /** /agents for an owner whose session does not decide: what waits, and the way in to answer it. */
 export function ownerAgentsPage(rt:Runtime,way:WayIn,held:Approval[],grants:Grants,paused:boolean){
  // Pausing only takes away, so it needs no proof. Letting agents go on does.
- const pause=`<p data-agents-state>${paused?'Agents are paused.':'Agents are on.'}</p>${paused?'':'<form method="post" action="/agents/api/pause" data-json-action><input type="hidden" name="paused" value="true"><button type="submit" class="secondary" data-agents-pause>Pause agents</button></form>'}`
+ const pause=`<p data-agents-state>${paused?'Agents are paused.':'Agents are on.'}</p>${assistantLine(paused)}${paused?'':'<form method="post" action="/agents/api/pause" data-json-action><input type="hidden" name="paused" value="true"><button type="submit" class="secondary" data-agents-pause>Pause agents</button></form>'}`
  const waiting=`<section aria-labelledby="approvals-title"><h2 id="approvals-title" data-waiting="${held.length}">${held.length?waits(held.length):'Nothing waits for your answer'}</h2>
   ${wayIn(way,held.length?'answer':'change standing approvals or agent settings')}</section>
   ${held.length?`<section aria-labelledby="approvals-title"><ul class="stack">${held.map(item=>row(rt,item)).join('')}</ul></section>`:''}`

@@ -92,8 +92,9 @@ export async function businessAsksJourney(){
   await policy(document([{id:'none',class:'sensitive',do:'blocked'},{id:'all',class:'*',do:'autonomous'}]));assert.equal(await read(own),undefined)
   await policy();assert.equal((await read(own))?.id,f.ticket.id)
   const stop=async rev=>{await app.call('/api/rer/business-settings',{body:{settings:await sign('rer-business-settings+jwt',{email:f.email,owner_id:context.person.sub,jti:randomUUID(),exp:now()+100,rev,values:{},logo:null,team:null,detached:true})}});assert.equal(await read(own),undefined)}
-  await stop(500)
-  assert.equal((await person('/agents/api/pause',{paused:false})).status,200);await say('This goes after a new start.',conversationId);assert.equal(await mailed(),3)
+  const builtIn=async()=>(await person(`/api/management/projects/${owner.projectId}/ai`)).data.data.ai_reply_mode
+  const mode=await builtIn();assert.notEqual(mode,'off');await stop(500);assert.equal(await builtIn(),'off')
+  assert.equal((await person('/agents/api/pause',{paused:false})).status,200);assert.equal(await builtIn(),mode);await say('This goes after a new start.',conversationId);assert.equal(await mailed(),3)
   await stop(501)
  }finally{await app.close()}
 }

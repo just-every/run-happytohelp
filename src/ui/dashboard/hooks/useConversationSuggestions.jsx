@@ -159,8 +159,8 @@ export default function useConversationSuggestions({
                 loading: false,
                 loading_message: '',
                 status: 'error',
-                error: /^(?:CONFIGURATION_REQUIRED|PROVIDER_NOT_SELECTED):/.test(error?.message || '')
-                    ? error.message
+                error: /^(?:CONFIGURATION_REQUIRED|PROVIDER_NOT_SELECTED|AI_REPLY_MODE_OFF|AI_REPLY_MODE_DRAFT):/.test(error?.message || '')
+                    ? error.message.replace(/^AI_REPLY_MODE_[A-Z]+: /, '')
                     : 'Chat service unavailable.',
             });
             if (options.tool) {

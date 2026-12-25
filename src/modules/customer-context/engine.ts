@@ -1,6 +1,7 @@
 import {aPersonAnswers} from '../conversations/money/automatic'
 import {requireActiveProject,isProjectActive} from '../../platform/project-status'
 import type {Env,Job} from '../../platform/env'
+import {AiReplyModeRefused} from '../ai-support/reply-mode'
 import {referenceResult} from '../knowledge/result-fields'
 import {z,stringMax,lengthBounds} from '../validation/zod.js'
 import {currentGuard,publishProfile,finishContextJob} from './outcomes'
@@ -38,7 +39,7 @@ export async function consumeContextJob(message:Job,env:Env,request:ContextReque
   }
  }catch(error){
   const latest=await env.DB.prepare('SELECT provider_started FROM context_jobs WHERE id=?').bind(job.id).first<any>()
-  const stale=String(error).includes('context_write_guards')||String(error).includes("result='ok'")
+  const stale=error instanceof AiReplyModeRefused||String(error).includes('context_write_guards')||String(error).includes("result='ok'")
   await finishContextJob(env,job,stale?'superseded':latest?.provider_started?'uncertain':'failed',{},error)
  }
  return true

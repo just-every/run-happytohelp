@@ -19,8 +19,36 @@ export type BusinessRule='approval'|'blocked'
 /** The effective mode of a workspace settings object. */
 export const replyMode=(settings:any):AiReplyMode=>settings?.ai_reply_mode??'auto'
 
+/** Who holds the assistant while agents are stopped or paused: the signed pause of the Business, the owner's Pause on the
+ * Agents page, both, a Stop of a Business that may only ask, or a Stop that detached this installation for good. */
+export type StoppedBy='business'|'here'|'both'|'business-here'|'detached'
+/** While agents are stopped or paused, edition/agent-door/ai-stop sets the mode to off, which every automatic path reads
+ * already, and keeps here what stood before. A mode somebody chose since, also under an older version, ends it. */
+export const stopped=(settings:any):{by:StoppedBy;at:number;mode?:AiReplyMode;since?:number}|null=>settings?.ai_reply_stopped?.by&&settings.ai_reply_mode==='off'?settings.ai_reply_stopped:null
+/** Why work of the assistant ended that a Stop or Pause cut short: Resume finds it by these words (ai-support/take-up). */
+export const stoppedWork='Agents were stopped or paused'
+/** The mode somebody or a rule chose, and when: what comes back by itself after a pause. Nothing does after a detaching Stop. */
+export function chosenMode(settings:any):{mode:AiReplyMode;since?:number}{
+ const held=stopped(settings)
+ return held&&held.by!=='detached'?{mode:held.mode??'auto',since:held.since}:{mode:replyMode(settings),since:settings?.ai_reply_mode_since}
+}
+const holds:Record<StoppedBy,[why:string,until:string]>={
+ business:['agents are stopped in your Business','you resume them there'],
+ here:['agents are paused on the Agents page','you resume them there'],
+ both:['agents are stopped in your Business and paused on the Agents page','you resume them in both places'],
+ 'business-here':['your Business stopped the agents','you resume them on the Agents page'],
+ detached:['your Business stopped this HappyToHelp',''],
+}
+
 /** The mode in force and why, in one sentence: the same words for an agent, the AI page and Setup. */
 export function replyModeBecause(settings:any):string{
+ const held=stopped(settings)
+ if(held){
+  const [why,until]=holds[held.by],{mode}=chosenMode(settings)
+  if(held.by==='detached')return `Off, because ${why}. Choose a mode on the AI page to start AI again.`
+  if(mode==='off')return `Off, because that was chosen here. Also, ${why}.`
+  return `Off for now, because ${why}. ${mode==='auto'?'Automatic':'Draft'} comes back by itself when ${until}. AI then ${mode==='auto'?'answers':'drafts for'} customers who still wait.`
+ }
  const mode=replyMode(settings),rule=settings?.ai_reply_rule as {rule:BusinessRule;held:boolean}|undefined
  const asks=rule?.rule==='blocked'?'your Business does not allow customer messages':'your Business asks before customer messages'
  if(mode==='auto')return rule?`Automatic, because that was chosen here, although ${asks}.`:'Automatic, because no rule asks before customer messages.'
@@ -47,6 +75,12 @@ export async function workspaceReplyMode(db:D1Database,projectId:string):Promise
  return row?.mode??'auto'
 }
 
+/** Why the assistant is held in this workspace, or null while no Stop or Pause holds it. */
+export async function stoppedBecause(db:D1Database,projectId:string):Promise<string|null>{
+ const settings=JSON.parse(await db.prepare('SELECT settings_json FROM project_settings WHERE project_id=?').bind(projectId).first<string>('settings_json')??'{}')
+ return stopped(settings)?replyModeBecause(settings):null
+}
+
 /** Whether a mode allows a generation kind: a customer reply only in auto, a draft unless off. */
 export const allowsGeneration=(mode:AiReplyMode,kind:string)=>mode!=='off'&&(kind!=='reply'||mode==='auto')
 
@@ -54,9 +88,11 @@ export const allowsGeneration=(mode:AiReplyMode,kind:string)=>mode!=='off'&&(kin
 export class AiReplyModeRefused extends Error{
  readonly status=409
  readonly code:'AI_REPLY_MODE_DRAFT'|'AI_REPLY_MODE_OFF'
- constructor(mode:AiReplyMode){
+ constructor(mode:AiReplyMode,held:string|null=null){
   const code=mode==='off'?'AI_REPLY_MODE_OFF':'AI_REPLY_MODE_DRAFT'
-  super(mode==='off'?`${code}: AI is off for this workspace`:`${code}: AI writes drafts only in this workspace; send the reply yourself`)
+  super(held?`${code}: Pause and Stop hold AI drafts too, also the ones you ask for yourself. ${held}`:mode==='off'?`${code}: AI is off for this workspace`:`${code}: AI writes drafts only in this workspace; send the reply yourself`)
   this.code=code
  }
 }
+/** That refusal in the words that fit: a Stop or Pause says so, and says what ends it. */
+export const replyModeRefusal=async(db:D1Database,projectId:string,mode:AiReplyMode)=>new AiReplyModeRefused(mode,mode==='off'?await stoppedBecause(db,projectId):null)

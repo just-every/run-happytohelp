@@ -1,7 +1,7 @@
 import type {Env} from '../../../platform/env'
 import type {AuditSource} from '../../audit/record'
 import {auditStatement} from '../../audit/record'
-import {replyMode} from '../../ai-support/reply-mode'
+import {chosenMode,replyMode} from '../../ai-support/reply-mode'
 import {proactiveHelpOn} from '../../customer-context/widget-policy'
 import {customerNoticeKind} from '../../workflows/notify-template'
 import {heldMessages} from '../../integrations/triggers/control'
@@ -16,8 +16,8 @@ export type AutomaticMessage=typeof automaticMessageIds[number]
 /** The choice an answer about these messages belongs to: AI only drafts, or the company's rule asks before customer
  * messages. Null when nobody chose to be asked first. A later choice is another one, and is asked about again. */
 function choiceOf(settings:any,rule:string|null){
- const draft=replyMode(settings)==='draft'
- return draft||rule?`${draft?'draft:'+(settings.ai_reply_mode_since??0):''}|${rule??''}`:null
+ const {mode,since}=chosenMode(settings),draft=mode==='draft'
+ return draft||rule?`${draft?'draft:'+(since??0):''}|${rule??''}`:null
 }
 
 /** What HappyToHelp sends a customer by itself, read from the settings that decide it. `rule` is what the company's

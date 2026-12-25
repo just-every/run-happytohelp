@@ -460,6 +460,7 @@ them again by itself.
 all end the work in your other desk: no look, no note, no answer. If you say yes to an answer
 while agents are paused, nothing is sent. A note or answer that is already on its way to the desk
 can still arrive. After you resume, HappyToHelp looks again by itself.
+The [built-in AI](AGENT-DOOR.md#pause-and-stop-hold-the-built-in-ai-too) stops and comes back with them.
 
 ## What is kept, and how long
 

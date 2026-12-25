@@ -2,6 +2,7 @@ import type {Env,Job} from '../../platform/env'
 import {auditStatement} from '../audit/record'
 import {processWorkflowEvents} from '../workflows/events'
 import {placeUnsureTicket} from '../workflows/routing-triage'
+import {aiGenerationSql,stoppedBecause,stoppedWork} from '../ai-support/reply-mode'
 import {classify} from './provider'
 import {currentJob,liveJob,settings,dimensions} from './model'
 export async function dispatchTriage(env:Env,conversationId?:string){
@@ -18,7 +19,7 @@ export async function consumeTriage(job:Job,env:Env){
  try{
   const s=await settings(env,row.project_id),predictions=await classify(env,row,s.taxonomy),now=Date.now()
   const receipt=crypto.randomUUID(),ok='EXISTS(SELECT 1 FROM audit_events WHERE id=?)'
-  const guarded=`EXISTS(SELECT 1 FROM triage_jobs WHERE id=? AND state='running' AND ${currentJob})`
+  const guarded=`EXISTS(SELECT 1 FROM triage_jobs WHERE id=? AND state='running' AND ${currentJob} AND ${aiGenerationSql('triage_jobs.project_id')})`
   const result=await env.DB.batch([
    env.DB.prepare(`INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,source,target_type,target_id,detail_json) SELECT ?,?,?,'data','triage.classified','succeeded','system','system','conversation',?,'{}' WHERE ${guarded}`).bind(receipt,row.project_id,now,row.conversation_id,row.id),
    env.DB.prepare(`UPDATE conversations SET ticket_source='system',ticket_actor_type='system',ticket_actor_id='triage' WHERE id=? AND ${ok}`).bind(row.conversation_id,receipt),
@@ -31,6 +32,11 @@ export async function consumeTriage(job:Job,env:Env){
  await processWorkflowEvents(env,row.conversation_id,20)
  return true
 }
-async function unavailable(env:Env,row:any,reason:string){
+/** Chats the assistant did not read because of a Stop or Pause are read after Resume, unless the customer wrote again. */
+export async function takeUpTriage(env:Env,projectId:string,at:number){
+ await env.DB.prepare(`UPDATE triage_jobs SET state='pending',reason=NULL,updated_at=? WHERE project_id=? AND state='unavailable' AND reason='${stoppedWork}' AND updated_at>=? AND ${currentJob}`).bind(Date.now(),projectId,at).run()
+}
+async function unavailable(env:Env,row:any,why:string){
+ const reason=await stoppedBecause(env.DB,row.project_id)?stoppedWork:why
  await env.DB.batch([env.DB.prepare("UPDATE triage_jobs SET state='unavailable',reason=?,predictions_json=NULL,updated_at=? WHERE id=? AND state IN ('pending','running')").bind(reason,Date.now(),row.id),auditStatement(env.DB,{projectId:row.project_id,category:'data',action:'triage.unavailable',outcome:'failed',actor:{type:'system'},source:'system',target:{type:'conversation',id:row.conversation_id},detail:{job_id:row.id}})])
 }

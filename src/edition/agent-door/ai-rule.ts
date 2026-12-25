@@ -5,7 +5,7 @@ import {readLimits} from '../../vendor/agent-base/modules/business-access/limits
 import {decide} from '../../vendor/agent-base/modules/agent-door/policy/decide'
 import {CATALOGUE_V2} from '../../vendor/agent-base/modules/agent-door/policy/catalogue'
 import type {PolicyDocument} from '../../vendor/agent-base/modules/agent-door/policy/document'
-import {replyMode,type BusinessRule} from '../../modules/ai-support/reply-mode'
+import {chosenMode,type BusinessRule} from '../../modules/ai-support/reply-mode'
 import {replyModeChange,withReplyModeSince} from '../../modules/management/reply-mode-change'
 import {saveSettings} from '../../modules/management/settings-save'
 import {turnedOff} from '../../modules/management/automatic-messages/state'
@@ -54,10 +54,11 @@ export async function followBusinessRule(env:Env,standing=false):Promise<void>{
   const off=settle&&(standing||rule===known)?await neverChosen(env,row.project_id,settings):[]
   const quiet=turnedOff(env,{projectId:row.project_id,actorId:null,source:'rer'},off)
   // An update can find a rule that already stood when its owner chose a mode here. That choice is the later word.
-  const chosen=rule&&!known&&replyMode(settings)==='auto'&&settings.ai_reply_mode_since>=(policy.adopted_at+1)*1000&&await ownerChose(env,row.project_id)
+  const standingMode=chosenMode(settings)
+  const chosen=rule&&!known&&standingMode.mode==='auto'&&(standingMode.since??0)>=(policy.adopted_at+1)*1000&&await ownerChose(env,row.project_id)
   const follow=(old:any)=>{
    if(rule===known)return {}
-   const mode=replyMode(old),held=old.ai_reply_rule?.held===true
+   const {mode}=chosenMode(old),held=old.ai_reply_rule?.held===true
    if(!rule)return {ai_reply_rule:undefined,...(held&&mode==='draft'?{ai_reply_mode:'auto'}:{})}
    const holds=mode==='auto'&&!chosen
    return {ai_reply_rule:{rule,held:holds||held&&mode==='draft'},...(holds?{ai_reply_mode:'draft'}:{})}
@@ -65,7 +66,7 @@ export async function followBusinessRule(env:Env,standing=false):Promise<void>{
   try{
    await saveSettings(env,row.project_id,old=>({...withReplyModeSince(old,follow(old),workflowNow(env)),...quiet.patch,
      ...(settle?settledNow(old,off):{})}),
-    (old,value,guard)=>[...replyModeChange(env.DB,{projectId:row.project_id,actorId:null,source:'rer'},replyMode(old),replyMode(value),guard),...quiet.statements(guard)],
+    (old,value,guard)=>[...replyModeChange(env.DB,{projectId:row.project_id,actorId:null,source:'rer'},chosenMode(old).mode,chosenMode(value).mode,guard),...quiet.statements(guard)],
     // Both what was decided and what it was decided from: a newer policy or choice is read again.
     {sql:"EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope=?) AND COALESCE((SELECT settings_json FROM project_settings WHERE project_id=?),'{}')=?",params:[row.envelope,row.project_id,row.settings_json??'{}']})
    return
@@ -83,9 +84,9 @@ export async function followLimits(env:Env):Promise<void>{
  const known=await env.DB.prepare("SELECT json_extract(settings_json,'$.ai_reply_rule.rule') rule FROM project_settings WHERE project_id=?").bind(link.project_id).first<BusinessRule|null>('rule')
  if((known??null)===rule)return
  await saveSettings(env,link.project_id,old=>{
-  const auto=replyMode(old)==='auto',held=auto||old.ai_reply_rule?.held===true
+  const auto=chosenMode(old).mode==='auto',held=auto||old.ai_reply_rule?.held===true
   return withReplyModeSince(old,rule?{ai_reply_rule:{rule,held},...(auto?{ai_reply_mode:'draft'}:{})}:{ai_reply_rule:undefined},workflowNow(env))
- },(old,value,guard)=>replyModeChange(env.DB,{projectId:link.project_id,actorId:null,source:'rer'},replyMode(old),replyMode(value),guard))
+ },(old,value,guard)=>replyModeChange(env.DB,{projectId:link.project_id,actorId:null,source:'rer'},chosenMode(old).mode,chosenMode(value).mode,guard))
 }
 
 async function ownerChose(env:Env,projectId:string){

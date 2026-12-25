@@ -13,6 +13,7 @@ import {sweepUploads} from './modules/api-integrations/upload-lifecycle'
 import {processRerMailbox,recoverRerMailboxes,refreshRerMailbox} from './modules/integrations/rer-mailbox'
 import {LEGACY_MAIL_S3_JOB,processLegacyMailS3,recoverLegacyMailS3} from './modules/integrations/legacy-mail-s3'
 import {expireLegacyMailS3Raw} from './modules/integrations/rer-mail-retention'
+import {TAKE_UP_JOB,takeUp} from './edition/agent-door/ai-take-up'
 import {consumeTriage,dispatchTriage} from './modules/triage/worker'
 import {dispatchScheduledReports} from './modules/reports/schedule-dispatch'
 import {recoverTicketContinuations} from './modules/tickets/continuation'
@@ -69,6 +70,7 @@ export async function consumeJob(job:Job|LegacyCleanupJob,env:Env) {
  if(job.type==='move-in'){const run=await getWorkRun(env,job.id);if(run&&run.project_id===job.projectId){await advanceImport(env,run);await updateKnowledgeIndex(env,job.projectId,100)}return}
  if(job.type===PULL_JOB){await advancePull(env,job.id,job.projectId);await updateKnowledgeIndex(env,job.projectId,100);return}
  if(job.type===ATTACHMENTS_JOB){await advanceAttachments(env,job.id,job.projectId);return}
+ if(job.type===TAKE_UP_JOB){await takeUp(env,job);return}
  if(await consumeTriage(job,env))return
  if(await handleGeneration(env,job,generationEffects))return
  if(await consumeKnowledge(job,env))return

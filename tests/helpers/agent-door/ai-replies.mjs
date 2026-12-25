@@ -55,6 +55,27 @@ export async function aiRepliesJourney(){
   assert.deepEqual([await answers(ruled),await answers(alsoRuled)],[0,0],'and are not answered late')
   assert.equal(await answers(await chat('Do you ship abroad?')),1)
 
+  // A Stop in the Business and a Pause here hold the built-in assistant as they hold agents: a reply in the making, a new
+  // chat and a draft a teammate asks for. Afterwards the chosen mode is back, and whoever still waits is answered once,
+  // also when Stop and Resume follow at once.
+  const person=(route,body)=>app.ok(route,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
+  const screen=async()=>(await native(settings+'/ai')).data
+  for(const halt of [f.setPaused,paused=>person('/agents/api/pause',{paused})]){
+   let go;const begun=new Promise(resolve=>{writing=()=>{resolve();return new Promise(done=>{go=done})}})
+   const {id:cut}=await f.intake('Is this answered?'),busy=app.drainJobs()
+   await begun;writing=null
+   await halt(true);go();await busy
+   const asked=prompts.length,late=await chat('Is anybody there?')
+   const refused=await app.call(`/api/dashboard/projects/${project_id}/conversations/${late}/actions`,{token:owner.token,body:{action:'agentAssist',data:{options:{}}}})
+   assert.deepEqual([refused.status,prompts.length,await answers(cut),await answers(late)],[409,asked,0,0],'nothing is written, and the model is not asked')
+   const shown=await screen();assert.deepEqual([shown.ai_reply_mode,shown.ai_reply_chosen],['off','auto']);assert.ok(refused.data.error.endsWith(shown.ai_reply_because),'the refusal says what the screen says')
+   for(const again of [false,true,false])await halt(again)
+   for(let minute=0;minute<2;minute++){await app.drainJobs();await app.scheduled()}
+   await app.drainJobs()
+   assert.deepEqual([(await screen()).ai_reply_mode,await answers(cut),await answers(late)],['auto',1,1],'the mode is back, and each is answered once')
+   assert.equal(await answers(await chat('Are you open?')),1)
+  }
+
   // Policy tells the two directions apart: quieter runs, letting AI write waits for the owner.
   const quiet=await args(),drafting=await done(tool('draft'),quiet)
   assert.equal(drafting.mode,'draft');assert.ok(drafting.since>0)
@@ -67,7 +88,6 @@ export async function aiRepliesJourney(){
 
   const pending=resultOf(await call(tool('auto'),await args())),path='/agents/api/approvals/'+pending._meta['com.runeditrun/approval'].id
   assert.equal((await now()).mode,'draft')
-  const person=(route,body)=>app.ok(route,{body,headers:{Origin:app.origin,Cookie:'h2h_session='+owner.token}})
   const {approval}=await person(path)
   assert.match(approval.summary.items.join(' '),/write to customers by itself/)
   await person(path+'/approve',{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes})

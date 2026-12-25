@@ -6,6 +6,9 @@ import { assistanceProfileSql } from './selection';
 import { admitMessage, messageAuthority, type MessageInput } from '../conversations/admission';
 import { aiGenerationSql } from './reply-mode';
 
+/** Why an answer that only a person may give was not sent. */
+export const humanReview = 'Human review required before a customer update';
+
 /** Commit only while the captured conversation and policy frontier still match. */
 export async function finalizeGeneration(env: Env, row: Generation, attemptId: string, result: any, usage: unknown, followupGuard?: MessageInput[typeof messageAuthority]) {
   if (row.kind === 'suggestions') {
@@ -28,7 +31,7 @@ export async function finalizeGeneration(env: Env, row: Generation, attemptId: s
   }
 
   if(result?.requiresHumanReview===true){
-    await transition(env,row.id,'superseded','Human review required before a customer update');
+    await transition(env,row.id,'superseded',humanReview);
     await finishAttempt(env,attemptId,false);
     return null;
   }

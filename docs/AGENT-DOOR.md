@@ -2688,8 +2688,8 @@ rule ends, auto comes back and new messages are answered again. Older ones are n
   new installation paired to a Business starts in.
 - Where your Business may [ask, and not enter](#let-your-business-ask-and-not-enter), its rule still turns auto into draft
   within a minute. The end of its rule gives nothing back: choose **Send automatically** yourself.
-- Pause, Stop and detaching change nothing by themselves. Without a Business, or with a
-  policy that lets customer messages go, everything stays as it was.
+- Without a Business, or with a policy that lets customer messages go, everything stays
+  as it was. Pause and Stop are not a rule: [they turn AI off](#pause-and-stop-hold-the-built-in-ai-too).
 
 An installation that is updated or linked while such a rule already stands follows it
 within a minute. Receipts, solved notices, surveys and workflow notices are not the
@@ -2699,6 +2699,36 @@ the rating request in chat and the survey, except one that the owner had turned 
 its switch. A rule set under **Agents** without a Business does the same. **Notifications**
 says so. A rule that arrives after the update turns none off: the owner is asked, and
 until he answers they still go out. Workflow emails stay as published in both cases.
+
+### Pause and Stop hold the built-in AI too
+
+**Pause agents** under **Agents**, a pause that your Business signs, and Stop in your
+Business stop HappyToHelp's own AI as they stop your agents. From then on AI answers no
+customer, offers no help, mails nobody, reads no new ticket for triage and writes no
+draft. That includes a draft a teammate asks for: whoever presses Stop expects that
+nothing writes any more. An answer that is being written then is thrown away.
+
+- **Nothing a customer writes is lost.** Their message waits with your team, as with AI
+  replies off.
+- **It says so.** The AI page and Setup say that AI is off for now, why, and what starts it
+  again. Your agent's own calls are refused with `agents_paused` meanwhile, as ever.
+- **After Resume the mode you had chosen is back by itself.** You can choose another one
+  on the AI page meanwhile. It counts from Resume on.
+- **After Resume the assistant takes up who still waits.** That is a customer in a chat or
+  an email ticket the assistant is on, who wrote last, whom nobody has answered, and whose
+  ticket is not solved. With **Send automatically** AI answers once, with drafts your team
+  finds one draft in the ticket, and with Off nothing happens. Your daily limits count.
+- **Held work goes on while it still fits:** the draft a teammate had asked for, a new
+  ticket to be read, the email of an answer. If the ticket has moved on, it is dropped. So
+  are offers of help to visitors and customer profiles that were being written.
+- **A signed policy that has run out, or never came, is no Stop.** AI goes on as you set it.
+- **A Stop that detached this HappyToHelp for good** cannot be resumed. AI stays off
+  until somebody chooses a mode on the AI page.
+- An evaluation run finishes the case it is at, waits, and goes on after Resume. What has to work without writing goes on:
+  the search index of your articles, and the key check in Setup when you press it.
+
+Messages that are not AI have their own switches: receipts, solved notices, surveys, the
+away message and workflow emails go on. Turn them off or hold them as described above.
 
 ## Find held mail and release it into a ticket
 

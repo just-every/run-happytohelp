@@ -1,4 +1,5 @@
 import {AiConfigurationError,assertModelConfigured} from '../ai-support/configuration';
+import {stoppedBecause} from '../ai-support/reply-mode';
 import {isProjectActive,requireActiveProject} from '../../platform/project-status';
 import {recoverInterruptedTraining} from './recovery';
 import type { Env } from '../../platform/env';
@@ -11,6 +12,8 @@ export async function executeTrainingRun(env:Env,runId:string,execute:TrainingEx
  if(await recoverInterruptedTraining(env,runId))return;
  const run:any=await env.DB.prepare("SELECT * FROM training_runs WHERE id=? AND status IN ('queued','running')").bind(runId).first();if(!run)return;
  if(!await isProjectActive(env,run.project_id)){await env.DB.batch([env.DB.prepare("UPDATE training_cases SET status=CASE WHEN status='running' THEN 'uncertain' ELSE 'cancelled' END,error='Project deleted; started attempts require inspection' WHERE run_id=? AND status IN ('queued','running')").bind(runId),env.DB.prepare("UPDATE training_runs SET status=CASE WHEN reserved_cost>0 THEN 'uncertain' ELSE 'cancelled' END,completed_at=? WHERE id=?").bind(Date.now(),runId)]);return;}
+ // A run waits while agents are stopped or paused, and goes on with its next case afterwards.
+ if(await stoppedBecause(env.DB,run.project_id))return;
  // Missing installation keys are known before any case is attempted or cost reserved.
  // Runs with started cases keep their uncertain outcomes and are never reclassified.
  if(run.kind==='simulation'&&run.status==='queued'&&JSON.parse(run.config).procedureVersionId){
@@ -30,6 +33,7 @@ export async function executeTrainingRun(env:Env,runId:string,execute:TrainingEx
  const cases=await env.DB.prepare("SELECT * FROM training_cases WHERE run_id=? AND status='queued' ORDER BY id LIMIT 10").bind(runId).all();
  for(const row of cases.results as any[]){
   if(!await isProjectActive(env,run.project_id))break;
+  if(await stoppedBecause(env.DB,run.project_id))return;
   const attempt=crypto.randomUUID();
   await env.DB.batch([env.DB.prepare("UPDATE training_cases SET status='running',attempt_id=?,started_at=?,lease_expires_at=? WHERE id=? AND status='queued' AND EXISTS(SELECT 1 FROM training_runs WHERE id=? AND status='running' AND spent_cost+reserved_cost+?<=max_cost AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=training_runs.project_id AND json_extract(ps.settings_json,'$.deleted_at') IS NOT NULL))").bind(attempt,Date.now(),Date.now()+900000,row.id,runId,perCase),env.DB.prepare('UPDATE training_runs SET reserved_cost=reserved_cost+? WHERE id=? AND EXISTS(SELECT 1 FROM training_cases WHERE id=? AND attempt_id=?)').bind(perCase,runId,row.id,attempt)]);
   const admitted=await env.DB.prepare('SELECT id FROM training_cases WHERE id=? AND attempt_id=?').bind(row.id,attempt).first();if(!admitted)continue;

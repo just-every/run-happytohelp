@@ -30,6 +30,7 @@ import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agen
 import type {ApprovalRecord} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {installationTrust} from './trust'
 import {followCompanyRule,startUnderCompanyRule} from './quiet-start'
+import {followStop} from './ai-stop'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
 import {isAgentPath,ownerSponsorPath,PRESS_PATH} from './path'
@@ -136,7 +137,21 @@ const originOf=(request:Request,env:Env)=>typeof env.APP_ORIGIN==='string'?new U
 /** While the Business may ask and not enter, all it sends ends here. Null: the setting is off, or the request is somebody else's. */
 export function handleBusinessRequest(request:Request,env:Env){
  const origin=originOf(request,env)
- return fromBusiness(env,origin,()=>happyDoorOptions(env,origin),(answer,owner)=>handleDoor(env,origin,answer,owner),request)
+ return following(env,request,async path=>{
+  const response=await fromBusiness(env,origin,()=>happyDoorOptions(env,origin),(answer,owner)=>handleDoor(env,origin,answer,owner),request)
+  if(path==='/api/rer/agent-policy'&&response?.ok)await followCompanyRule(env,true)
+  return response
+ })
+}
+/** Every road by which a Stop, a Pause or their end arrives. The built-in assistant follows before the answer goes out. What stood
+ * before is followed first, so that an end finds what it ends. An answer that failed on its way gives nothing back. */
+const stops=['/api/rer/agent-policy','/api/rer/business-settings','/agents/api/pause']
+async function following(env:Env,request:Request,answer:(path:string)=>Promise<Response|null>){
+ const path=new URL(request.url).pathname
+ if(request.method!=='POST'||!stops.includes(path))return answer(path)
+ await followStop(env)
+ let answered=false
+ try{const response=await answer(path);answered=true;return response}finally{await followStop(env,answered)}
 }
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
@@ -149,7 +164,10 @@ export async function handleAgentRequest(request:Request,env:Env){
 }
 async function agentResponse(request:Request,env:Env,path:string){
  const origin=originOf(request,env)
- try{if(path==='/api/rer/business-settings'){
+ try{return await following(env,request,path=>answered(request,env,path,origin))}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
+}
+async function answered(request:Request,env:Env,path:string,origin:string):Promise<Response|null>{
+ if(path==='/api/rer/business-settings'){
   const response=await happySettings(env).handle(request)
   // A signed retry can acknowledge a revision whose settings committed before
   // import binding. Heal that distinct second commit without an owner session.
@@ -172,5 +190,5 @@ async function agentResponse(request:Request,env:Env,path:string){
  // The Business hears that its policy is in force once the assistant follows it too, and a new installation starts quiet
  // under a rule to ask first. A signed retry heals a delivery whose second commit was lost.
  if(setsRule&&(response?.ok||path==='/api/rer/agent-policy'&&response?.status===409)){await followCompanyRule(env);await startUnderCompanyRule(env)}
- return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
+ return path==='/mcp'&&response?await draftExecutionReceipt(env,request,response):response
 }

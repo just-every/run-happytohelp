@@ -7,7 +7,7 @@ import {asksForNoMoreMail} from '../customers/asks-no-mail';
 
 /** Automatic mail leaves this person alone, so what only mail can answer, their email or a request another
  * tool handed over, waits for a teammate instead of looking answered. */
-const mayMailAnswer=`NOT ((m.local_id LIKE 'email:%' OR c.channel='api' OR c.channel LIKE 'api:%') AND EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=c.contact_id AND ct.project_id=c.project_id AND ${doNotWriteSql('ct')}))`;
+export const mayMailAnswer=`NOT ((m.local_id LIKE 'email:%' OR c.channel='api' OR c.channel LIKE 'api:%') AND EXISTS(SELECT 1 FROM contacts ct WHERE ct.id=c.contact_id AND ct.project_id=c.project_id AND ${doNotWriteSql('ct')}))`;
 
 export async function onCustomerMessage(env: Env, message: any, actor: Actor) {
     if (actor.role !== 'contact')

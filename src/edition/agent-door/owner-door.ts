@@ -22,7 +22,7 @@ import {personProven} from '../../vendor/agent-base/modules/agent-door/person-pr
 import {OWN_KEYS_PAGE} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {ownKeysPage} from '../../vendor/agent-base/modules/agent-door/own-keys-page'
 import {confirmFirst} from './own-keys'
-import {linkScript,ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,wayIn,whyNot,type WayIn} from './hosted-management-page'
+import {assistantLine,linkScript,ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,wayIn,whyNot,type WayIn} from './hosted-management-page'
 import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people'
 
 const requestPath=/^\/agents\/(?:api\/)?approvals\/([^/]+)$/
@@ -55,6 +55,12 @@ async function waitingFor(env:Env,rt:Runtime,request:Request,person:Person){
  return {hosted,installer,held:[...installer.filter(item=>item.state==='pending'),...others]}
 }
 
+/** The state of the agents on Base's page, with what it means for the built-in assistant. */
+async function withAssistantLine(page:Response){
+ const html=(await page.text()).replace(/<p data-agents-state>Agents are (paused|on)\.<\/p>(?:<p>Paused in Business\.<\/p>)?/,(state,now)=>state+assistantLine(now==='paused'))
+ return new Response(html,page)
+}
+
 /** Base shows a person who may decide their page. Everyone else learns here how to get in, and the owner what waits. */
 export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']>=>async(rt,request,person)=>{
  const path=new URL(request.url).pathname,shown=request.method==='GET'?requestPath.exec(path)?.[1]:undefined
@@ -62,7 +68,8 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  if(person&&keys&&person.role==='owner'&&proven)return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
  if(person){
   const page=await withMailView(env,shown,await withDraftSources(env,person,shown,await agentPage(rt,request,person)))
-  return proven||!await businessToOpenFrom(env,rt.options)?page:rememberOpenReturn(request,page)
+  const said=path==='/agents'?await withAssistantLine(page):page
+  return proven||!await businessToOpenFrom(env,rt.options)?said:rememberOpenReturn(request,said)
  }
  const owner=await unprovenOwner(env,request)
  if(!owner){

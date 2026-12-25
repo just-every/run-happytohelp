@@ -4,7 +4,7 @@ import {notifyTicketEvent} from './triggers'
 import type {Actor,Env} from '../../platform/env'
 import {sendEmails,resendHeldEmails,emailConfigured,type EmailInput,type EmailOutcome,type DeferEmailDelivery} from './email'
 import {openMailHolds,endMailHolds} from './mail-holds'
-import {workspaceReplyMode} from '../ai-support/reply-mode'
+import {stoppedBecause,workspaceReplyMode} from '../ai-support/reply-mode'
 import {auditStatement} from '../audit/record'
 import {settleHeldSchedule,resendHeldSchedule} from '../workflows/schedule-mail'
 import {renderConversationEmail} from './email-content'
@@ -23,6 +23,7 @@ export {assignmentNotificationStatement,dispatchOperatorNotifications} from './o
 
 type Recorded={state:string;provider_id:string|null;recipient:string}
 const aiMailWithheld='AI-written messages are not emailed to customers while AI replies are drafts or off'
+const aiMailStopped='AI-written messages are not emailed to customers while agents are stopped or paused'
 /** The security-log event of one AI email withheld because of the reply mode: a reason only, never text or an address. */
 const aiMailWithheldEvent={action:'email.ai_withheld',outcome:'refused' as const,detail:{reason:'ai_reply_mode'}}
 function outcome(deliveries:EmailOutcome[]){
@@ -71,7 +72,10 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  // An AI-authored message is emailed to a customer only while the workspace's AI replies are
  // automatic. Otherwise its customer email ends for good, a held send included, so neither outbox
  // replay nor a later switch back to auto sends it. Teammates' notices are unaffected.
+ // While agents are stopped or paused it only waits: a held send stays held, and Resume takes up the rest (takeUpAiMail).
  const withheld=message.actor_role==='ai'&&await workspaceReplyMode(env.DB,actor.projectId)!=='auto'
+ const stop=withheld&&Boolean(await stoppedBecause(env.DB,actor.projectId))
+ if(stop&&prior)return recorded(env,deliveryId,prior)
  if(withheld&&prior){await endMailHolds(env,deliveryId,aiMailWithheld,aiMailWithheldEvent);return recorded(env,deliveryId)}
  if(!data[1].results[0])return {state:'project_deleted'}
  const operatorActivity=!prior&&message.actor_role==='contact'?await queueOperatorActivity(env,message,actor.projectId):null
@@ -84,7 +88,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  if(withheld){const now=Date.now();await env.DB.batch([
   // Audited only when this send is the one that withholds it: a replay of an already withheld delivery stays silent.
   auditStatement(env.DB,{...aiMailWithheldEvent,projectId:actor.projectId,category:'integration',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:deliveryId}},now,{sql:'NOT EXISTS(SELECT 1 FROM email_deliveries WHERE id=?)',params:[deliveryId]}),
-  env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,'','','ai-reply-mode','failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,aiMailWithheld,now,now),
+  env.DB.prepare("INSERT OR IGNORE INTO email_deliveries VALUES(?,?,'','','ai-reply-mode','failed',NULL,?,?,?)").bind(deliveryId,actor.projectId,stop?aiMailStopped:aiMailWithheld,now,now),
  ]);return recorded(env,deliveryId)}
  if(!configured)return {state:'not_configured'}
  const conversation=data[2].results[0]
@@ -130,4 +134,17 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  if(prior){await resendHeldSchedule(env,message.id).run();await resendHeldEmails(env,inputs);await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId)}
  try{return outcome(await sendEmails(env,inputs,defer,true))}
  catch(error){const existing=await recorded(env,deliveryId);if(existing)return existing;throw error}
+}
+/** The mail of an AI answer that a Stop or Pause withheld goes out after Resume while that answer is still the last word:
+ * its message is delivered again as if for the first time. */
+export async function takeUpAiMail(env:Env,projectId:string,at:number){
+ const held=`SELECT m.id FROM email_deliveries d JOIN messages m ON 'message:'||m.id||':notification'=d.id AND m.project_id=d.project_id JOIN conversations c ON c.id=m.conversation_id
+  WHERE d.project_id=? AND d.state='failed' AND d.error='${aiMailStopped}' AND d.created_at>=? AND c.resolved_at IS NULL AND NOT EXISTS(SELECT 1 FROM messages later WHERE later.conversation_id=c.id AND later.actor_role<>'system' AND later.revision>m.revision)`
+ const {results}=await env.DB.prepare(`${held} LIMIT 40`).bind(projectId,at).all<{id:string}>()
+ if(!results.length)return
+ const ids=JSON.stringify(results.map(row=>row.id))
+ await env.DB.batch([
+  env.DB.prepare(`UPDATE conversation_outbox SET delivered_at=NULL WHERE message_id IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM email_deliveries d WHERE d.id='message:'||message_id||':notification' AND d.error='${aiMailStopped}')`).bind(ids),
+  env.DB.prepare(`DELETE FROM email_deliveries WHERE id IN (SELECT 'message:'||value||':notification' FROM json_each(?)) AND error='${aiMailStopped}'`).bind(ids),
+ ])
 }

@@ -1733,8 +1733,8 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    often a farewell. `cut` marks a text that was shortened, and `older_answers` a ticket with older
    messages that were not read. `author` is null where the desk gives no name; `author_id` still
    tells teammates apart. Private notes are not shown.
-4. `happytohelp.outside_desk.draft` leaves one private note: `content`, a reply to the customer, or
-   `question`, something only the team knows. Never both, and never two replies to choose from.
+4. `happytohelp.outside_desk.draft` leaves one private note, read at a busy counter: `content`, a reply to the
+   customer, and in the same call `question` when something is missing that only the team knows. Never two replies to choose from.
    `.answer` sends `content` to the customer. Both tools take `last_message_id` and `revision`, and with
    `content` also `rests_on`. Read the ticket again just before, also when you held the words back a while.
 
@@ -1757,20 +1757,25 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
 
    **When something is missing.** A fact that only the team knows, or a private note that says “your
    call” while a general rule says no: do not decide it yourself, and do not send anything with `answer`
-   yet. Make two calls of `draft`, the question first:
+   yet. Give both in one call of `draft`:
 
    ```json
-   {"question":"May this customer still send the lamp back after 40 days? Your rule says 30."}
-   {"content":"Hello Ada, I am asking a colleague about this and write to you today.","rests_on":{"answers":[],"rules":[]}}
+   {"content":"Hello Ada, I am asking a colleague about this and write to you today.",
+    "question":"Ask Grace: may this customer still send the lamp back after 40 days? Your rule says 30.",
+    "rests_on":{"answers":[],"rules":[]}}
    ```
 
-   The reply is one that is true and useful if a teammate sends it now, before anybody answered. The
-   question gets a heading of its own that cannot be taken for a reply. It stands until somebody of the team
+   The reply is one that is true and useful if a teammate sends it now, before anybody answered, with no name under it:
+   whoever sends it signs it. The question is one line of at most 200 characters for whoever watches the desk, so it begins
+   with whom to ask. It stands above the reply until somebody of the team
    writes on the ticket, in public or in a private note, or until you take it back with `takes_back`, a
-   list of ids that `draft` takes beside `content` or `question`. Until then a reply you leave repeats it
-   above its line of dashes, so that a teammate checks it before sending. `read` gives your questions there under
+   list of ids that `draft` takes beside `content` or `question`. A newer reply carries it on, unless you give another
+   question. `question` without `content` leaves a note that only asks, for an owner who wants to be asked before a
+   reply is written. The reply you leave later then says that the question in the other note is still open, and does not repeat it.
+   `read` gives your questions under
    `questions`, with `state` `stands` or `answered`, and `list` marks the ticket with `question_stands`. A
    private note that answers you starts nobody, so look at your questions when you work anyway.
+   A rule of the owner's about notes goes before all of this.
 
    **One current reply.** A new reply takes the place of your earlier ones that nobody used. In Freshdesk
    they are deleted once the new one is there, also a question you take back. Zendesk's API can do neither,

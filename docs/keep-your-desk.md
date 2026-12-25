@@ -309,7 +309,7 @@ It has eight tools:
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
 | `happytohelp.outside_desk.earlier` | Finds up to three tickets by words on which your team answered, finished or not, also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
-| `happytohelp.outside_desk.draft` | Leaves a reply, or a question to your team, on the ticket as a private note |
+| `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
 | `happytohelp.outside_desk.learn` | Keeps one short rule from a note that a person changed |
@@ -344,31 +344,46 @@ For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-t
 
 ## The private note
 
-Your agent leaves two kinds of note, and each note is only one of them.
+A ticket gets one short note, made to be read in a glance at a busy counter:
 
-**A reply** begins with “Draft answer from HappyToHelp. The customer does not see this note.” Below a line
-of dashes stands one reply, which your agent is told to write so that it is true if you send it now.
-The line above the dashes says what the reply rests on:
+```
+Open question: Ask Grace: does order 8471 go with today’s pickup?
 
-- an earlier answer of yours, with its ticket number. “Which was still open or pending” says that the other
-  ticket was not finished when your agent read it, so look whether that answer still holds;
-- one of your rules, by the words of it that the reply uses, with dots where the rule goes on. One rule
-  can speak of several things, so you see which part counted; or
-- “Your agent linked no earlier answer and no rule to this.” The next words say whether HappyToHelp had
-  shown it earlier answers for this ticket. If it had and the text speaks of one, your agent used it
-  without naming it. If it had not, none was found, or your agent did not look.
+Draft from HappyToHelp:
+Hello Clara, I am checking whether your parcel leaves today and write to you this afternoon.
+From the day it leaves, Abu Dhabi takes one or two working days.
+
+---
+Rests on ticket #2172. The customer does not see this note.
+```
+
+**The open question** is there only when your agent needs something that only your team knows, such as whether
+a parcel has left, or when a teammate wrote “your call”. It is one line for whoever watches the desk, and your agent is
+told to say whom to ask. Answer in a private note, or with your own reply to the customer. Your
+agent reads a private note when it next works on the ticket: the note alone does not start it. The question stands until
+somebody of your team writes on the ticket or your agent takes it back. A newer draft takes it along.
+
+**The draft** is one reply. Your agent is told to write it so that it is true if you send it now, also while
+the question is open. No name stands under it: whoever sends it signs it. If you want it otherwise, say so in
+[a rule of your own](#your-own-rules), such as “Sign with The counter team”. Your rule goes first.
+
+**The last line** says what the reply rests on:
+
+- **an earlier answer of yours,** by its ticket number. “(not finished yet)” says that the other ticket was still open
+  or pending when your agent read it, so look whether that answer still holds;
+- **one of your rules,** by the words of it that the reply uses, with dots where the rule goes on. One rule
+  can speak of several things, so you see which part counted;
+- **“No earlier answer behind this: check it.”** None was found, or your agent did not look; or
+- **“The agent saw earlier answers and names none: check it.”** If the text speaks of one, your agent used it
+  without naming it.
 
 Your agent names these sources, and only ones that HappyToHelp showed it for this ticket. HappyToHelp
 checks that the words stand in the rule. It cannot judge whether the reply follows from them. The whole
 rule stands in HappyToHelp, on the page **Your help desk** under **Rules for the answers**.
 
-**A question** begins with “Question to your team from HappyToHelp. This is not an answer: do not send it
-to the customer.” Your agent asks when it needs something that only you know, such as whether a parcel
-has left, or when a teammate wrote “your call”. It asks first, and then leaves one reply that fits also
-while nobody has answered. That reply starts with a line that repeats the open question, so that you check it
-before you send. Answer in a private note, or with your own reply to the customer. Your agent
-reads a private note when it next works on the ticket: the note alone does not start it. The question
-stands until somebody of your team writes on the ticket or your agent takes it back.
+**When your agent asks before it writes a reply,** for example because you told it to, the question is a note
+of its own that begins with “Question to the team from HappyToHelp”. The draft that follows does not repeat it. It
+begins with “The question in the other note is still open.”
 
 **You find one current reply.** When your agent writes a new one, for example because the customer wrote
 again, the earlier ones that nobody used no longer count:
@@ -381,6 +396,8 @@ again, the earlier ones that nobody used no longer count:
 
 HappyToHelp never touches a note that a person wrote or changed. A draft that stood there when somebody
 answered the customer stays too, as part of what happened. The same note is never written twice.
+
+### Your own rules
 
 Under **Rules for the answers** you write your own rules, such as “Never promise a refund date.”
 Your agent gets them with every list and with every ticket it reads. The rules it kept from corrections stand there too, and you

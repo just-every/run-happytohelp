@@ -764,7 +764,7 @@ reason, the words, his `answer` and what to do `next`:
 | `yes_sent` | It was sent by itself. `next` says so when its mail still waits for the mail provider, or did not leave. If `next` says that the customer wrote in between, check that their message is answered too. |
 | `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
-| `yes_unknown` | He said yes, and HappyToHelp was [interrupted](#when-a-yes-is-interrupted) and cannot tell whether the reply went out. Do not send it again. Read the ticket: if the reply is there, nothing more is needed. If not, ask him. Or the reply is in the ticket and the mail provider did not confirm its email: tell him. `next` says which. |
+| `yes_unknown` | He said yes, and HappyToHelp was [interrupted](#when-a-yes-is-interrupted) and cannot tell whether the reply went out. Do not send it again. Read the ticket: if the reply is there, nothing more is needed. If not, ask him. |
 | `no` | Do not send it and do not ask the same again. Answer the customer without it. `owner_note` holds his reason, when he gave one. Keep to it, also for other customers it plainly fits. It is for you: never quote or mention it to a customer. |
 | `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
 | `withdrawn` | You took it back before he answered. Nothing was sent. You may ask again with a reply that fits the ticket. |
@@ -1652,7 +1652,8 @@ the same files, by name and size, is a repeat too.
 When the mail provider did not confirm the first email, nobody knows whether the
 customer has it. The same words are then refused with `reply_unconfirmed` and
 `uncertain: true`. Do not send them again. Tell the owner, who can look for the email
-at the mail provider.
+at the mail provider. If the owner had said yes to that reply, `ticket.asked_owner`
+answers `yes_unknown`, and `next` says the same.
 
 An answer made without an argument the tool does not know names it in
 `arguments_not_used`, with the arguments it accepts: a second text, and

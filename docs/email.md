@@ -223,7 +223,7 @@ A hosted deploy is rer's own `rer deploy`, which checks the sender and key under
 
 ### Outbound email off
 
-With Off selected, sign-in links, password resets, invitations, notifications, replies by email, the test send and surveys each report that outbound email is off. **Settings → Email** and **Setup** show the state. Imports and work that does not send remain available. Mailgun forwards are refused: Off withholds `MAILGUN_WEBHOOK_SIGNING_KEY` too. Owners use their password, or a one-time link from `node scripts/hosted-signin.mjs`, which opens the inbox but does not answer an agent. An owner without a password who has to answer one needs [the owner's sign-in link](#send-only-the-owners-sign-in-link) or [HappyToHelp opened from the Business](account-security.md#answering-your-agents-requests).
+With Off selected, sign-in links, password resets, invitations, notifications, replies by email, the test send and surveys each report that outbound email is off. **Settings → Email** and **Setup** show the state. Imports and work that does not send remain available. Mailgun forwards are refused: Off withholds `MAILGUN_WEBHOOK_SIGNING_KEY` too. Owners use their password, or a one-time link from `node scripts/hosted-signin.mjs`, which opens the inbox but does not answer an agent. Without a Run Edit Run Business, an owner who never had a password [sets the first one with that link](account-security.md#signing-in-when-the-installation-sends-no-email). Any other owner without a password who has to answer an agent needs [the owner's sign-in link](#send-only-the-owners-sign-in-link) or [HappyToHelp opened from the Business](account-security.md#answering-your-agents-requests).
 
 You can keep provider values in private local configuration or the platform's encrypted store while Off is selected. Saving or rotating a key does not activate email. Activation requires changing the provider choice and publishing the installation configuration.
 
@@ -447,7 +447,7 @@ Repeat for both client inputs and, only if not already installed, `INTEGRATION_E
 
 ### Google Gmail setup
 
-Before you begin, make sure that you can confirm it is you in HappyToHelp: the last step asks for your password or an emailed sign-in link. Without a password, and with email off, first turn on [the owner's sign-in link](#send-only-the-owners-sign-in-link) and set a password under **Profile → Security**.
+Before you begin, make sure that you can confirm it is you in HappyToHelp: the last step asks for your password or an emailed sign-in link. Without a password, and with email off, first [set one with the one-time link](account-security.md#signing-in-when-the-installation-sends-no-email), or turn on [the owner's sign-in link](#send-only-the-owners-sign-in-link) and set a password under **Profile → Security**.
 
 1. Sign in to the [Google Cloud console](https://console.cloud.google.com/) with the account that will own the OAuth app. Create or select a project, then enable the **Gmail API** under **APIs & Services → Library**.
 2. Open **Google Auth Platform** (the OAuth consent screen under **APIs & Services** in some consoles). Set the app name, support email and developer contact. Choose **Internal** only for mailboxes in your Google Workspace organization; otherwise choose **External**. For External testing, add the intended mailbox account under **Audience → Test users**.

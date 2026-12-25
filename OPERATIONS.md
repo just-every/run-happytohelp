@@ -379,7 +379,11 @@ rer deploy --environment production --env-file ~/happytohelp-deploy.env --unset-
 An installation that sends no mail cannot email a sign-in link. Let it send
 [only the owner's sign-in link](docs/email.md#send-only-the-owners-sign-in-link)
 where the owner has no password and has to answer an agent: the link below opens the
-inbox and shows who holds the deployment, not that it is the owner. An owner who
+inbox and shows who holds the deployment, not that it is the owner. There is one
+exception. Where no email reaches the owner and no Run Edit Run Business deployed the app, an owner
+who never had a password or another proof here sets the first password with the link, under
+**Profile → Security**, within 15 minutes after opening it. That password then shows that it is
+the owner. No later link sets or changes it. An owner who
 already set a native password can use it. To issue a one-time link, run the
 command printed by `rer deploy` from the checkout that deployed the app. Supply
 the deployment's `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in the
@@ -414,7 +418,7 @@ link off stdout.
 
 From the checkout that deployed the Worker, `rer signin --environment production`
 prints a one-time link for the native first owner and opens **Setup** after
-confirmation. `rer signin --environment production --as operator` issues a distinct
+confirmation, or **Profile → Security** where the first password has to be set. `rer signin --environment production --as operator` issues a distinct
 link for the reserved rer agent account. Its first confirmation adds the native
 operator to that workspace and opens **Inbox**. That account can read
 and answer conversations. It cannot see or change settings, or pair a computer, until

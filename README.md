@@ -259,8 +259,12 @@ the built-in reader's 40 pages; see [Website knowledge](docs/website-knowledge.m
 Qdrant search, GitHub and email only when you need them. See [Optional features and their settings](OPERATIONS.md#optional-features-and-their-settings)
 and [Measure local usage and costs](OPERATIONS.md#measure-local-usage-and-costs).
 The optional [local agent](local-agent/README.md) runs on the computer doing the
-support work and has its own runtime prerequisites. To have your own agent leave
-replies for you to send, see
+support work and has its own runtime prerequisites. To have your own agent read
+what waits and leave replies for you to send, see
+[Let your own agent in with a key](docs/AGENT-DOOR.md#let-your-own-agent-in-with-a-key). That works
+with a Zendesk or Freshdesk you keep, too: see
+[Keep your help desk](docs/keep-your-desk.md#with-your-own-key-without-a-business). An agent that does not speak
+MCP takes the older way:
 [Let your own agent draft replies](docs/connected-applications.md#let-your-own-agent-draft-replies).
 
 ## After you install

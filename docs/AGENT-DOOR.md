@@ -120,10 +120,12 @@ connect an agent to `/mcp`. HappyToHelp keeps only a digest of it.
 
 | Choice | What the key opens |
 |---|---|
-| **Look only** | Tickets, customers, notes, drafts, articles, reports, held mail and settings, to read. A tool that writes answers `403`. |
-| **Look and work** | The same, and internal work: drafts, notes, ticket status and assignment, article drafts, facts, saved replies, releasing held mail, and a person's wish not to be written to. |
+| **Look only** | Tickets, customers, notes, drafts, articles, reports, held mail and settings, to read. In the [Zendesk or Freshdesk the company keeps](keep-your-desk.md#with-your-own-key-without-a-business): `happytohelp.outside_desk.list`, `.read`, `.earlier` and `.report`. Who waits, here and there: `happytohelp.outside.list` and `kept_waiting`. A tool that writes answers `403`. |
+| **Look and work** | The same, and internal work: drafts, notes, ticket status and assignment, article drafts, facts, saved replies, releasing held mail, and a person's wish not to be written to. In the kept desk: `happytohelp.outside_desk.draft`, which leaves a private note, and `.learn`. |
 
-No key sends a reply, publishes an article or changes a setting: the owner sends the draft.
+No key sends a reply, here or in the kept desk, publishes an article or changes a setting: a person sends the draft.
+A key keeps what it had when it was made. One from before version 0.4.132 opens nothing of the kept desk: the page
+says so beside it, and a new key does.
 A ticket marked solved can still send what your own workflows send for that, as it does
 when a teammate solves it. Your agent policy decides every call, and without one every
 call is refused. Pause stops the key with all other agents. **Stop** beside the key ends
@@ -1225,8 +1227,8 @@ that read needs its own scope. While `more` is true, read again with `since` set
 `at`.
 
 **In the read you already make.** `happytohelp.conversations.list` with `{"needs_reply":true}` and
-nothing else also has `kept_waiting`, for a helper with a grant of the linked Business's owner who may
-see that desk. Another owner of the workspace does not get it. It is the latest time, in milliseconds,
+nothing else also has `kept_waiting`, for a helper with a grant of the linked Business's owner or with a
+[key an owner made](#let-your-own-agent-in-with-a-key), who may see that desk. With a Business, only its linked owner gets it. It is the latest time, in milliseconds,
 at which HappyToHelp learnt of a message that still waits in the kept desk, by the same rule as the
 events below, or `0`. It has no ticket, name, number or word, and says nothing of how many wait. `0` is
 no proof that nobody waits there: HappyToHelp may not have looked yet, and whoever waited when the desk
@@ -1569,10 +1571,12 @@ thing: a backup of a whole installation on one computer, for a developer.
 
 A company can keep its Zendesk or Freshdesk and have you answer the open tickets there. The
 owner connects it as [Keep your help desk](keep-your-desk.md) says. Those tickets are not in
-`happytohelp.conversations.list`, and their ids work only in the tools below. A connected
-application without a Business gets none of them.
+`happytohelp.conversations.list`, and their ids work only in the tools below. You get in through the owner's
+Business, or with a [key the owner made](#let-your-own-agent-in-with-a-key): that opens every step below except
+sending an answer. A [connected application](connected-applications.md) gets none of these tickets, and neither
+does an agent whose person may see only some tickets.
 
-When you ask the owner on his Today to connect the desk, or to connect it again, send your `need` as
+When you work for a Business and ask the owner on his Today to connect the desk, or to connect it again, send your `need` as
 usual, with the address of HappyToHelp as its `page` and **Settings → Your help desk** in `because`. If
 `session.report` of your Business lists `destination` in `need`, add `"destination":"outside-desk"`: his
 button then opens that page, signed in as him. Leave it out where it is not listed. It is a name, not an

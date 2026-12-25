@@ -1,8 +1,17 @@
 # Keep your help desk
 
-You keep Zendesk or Freshdesk, and your agent, for example Claude, answers the open
+You keep Zendesk or Freshdesk, and your agent, for example Claude, works on the open
 tickets there through HappyToHelp. Your team goes on working where it works today.
 Nothing is moved, and your customers notice no change of address.
+
+Your agent gets in by one of two ways:
+
+| | [With a key you make](#with-your-own-key-without-a-business) | [With a Run Edit Run Business](#with-a-run-edit-run-business) |
+| --- | --- | --- |
+| Who can have it | Everybody, since version 0.4.132 | By invitation for now |
+| What your agent does | Reads the open tickets and leaves private notes. A person sends every answer | The same, and it can send an answer after your yes |
+| What starts it | You, a timer, or a program that you run | The helper of your Business, if it [hears your desk](#how-soon-it-sees-a-new-message) |
+| Who can let an agent in | You alone, here | You, in your Business |
 
 If you want to leave your old help desk instead, [move in](moving-in.md).
 
@@ -12,13 +21,13 @@ If you want to leave your old help desk instead, [move in](moving-in.md).
 - For each one it reads the ticket and looks up how you answered the same question before.
 - It leaves its answer on the ticket as a private note. You or a teammate send it, change
   it or throw it away, in your own desk.
-- If you say yes, it sends the answer to the customer itself.
+- With a Run Edit Run Business, and if you say yes, it sends the answer to the customer itself.
 - When somebody changes a note before sending it, your agent can keep a rule from that.
 - You see counts of all this, and how long customers waited before and since.
 
-**What you need.** You are an owner or admin of the HappyToHelp workspace. Your agent works
-for your Run Edit Run Business, which is by invitation for now. It works in the workspace
-that is linked to that Business. The connection itself takes a few minutes.
+**What you need.** HappyToHelp in your own Cloudflare account, and an agent that speaks MCP, such as
+Claude Code or Codex. An owner or admin of the HappyToHelp workspace connects the desk, which takes a
+few minutes. Only an owner lets an agent in.
 
 **What it costs.** HappyToHelp costs nothing, and Zendesk lists its OAuth clients in every Support and
 Suite plan from Team up ([Zendesk's page](https://support.zendesk.com/hc/en-us/articles/4408845965210)).
@@ -31,6 +40,97 @@ on your own Claude or Codex plan.
 **You don't have to connect.** Your team can go on answering in Zendesk or Freshdesk as today. Your agent
 then sees none of those tickets. For a single one, paste the customer's words into your chat with it,
 without what it need not know, and send its answer yourself.
+
+## With your own key, without a Business
+
+You do all of this yourself, and nobody has to invite you.
+
+1. **Install HappyToHelp** in your Cloudflare account, as the [README](../README.md#deploy-to-your-own-cloudflare-account) says. You can
+   do it without email. Then `rer signin --environment production`, in the folder you deployed from,
+   prints a one-time link.
+2. **Set a password.** The link opens **Profile → Security**. Set the password within 15 minutes, and
+   sign in with it. From then on it shows that it is you. A later one-time link opens the inbox and
+   cannot change the password.
+3. **Connect your desk** under **Settings → Your help desk**: [Zendesk](#connect-zendesk) or
+   [Freshdesk](#connect-freshdesk).
+4. **Say what agents may do.** Open `/agents` on your HappyToHelp address, open **Edit policy
+   document**, put in this text and choose **Save policy document**. It allows reading and internal work,
+   and blocks everything else. Without rules, every call of an agent is refused.
+
+   ```json
+   {
+     "schema": "rer-agent-policy/1",
+     "catalogue": "rer-agent-classes/1",
+     "rules": [
+       {"id": "internal-work", "class": "standard", "do": "autonomous"},
+       {"id": "read-customers", "class": "sensitive", "do": "autonomous"},
+       {"id": "nothing-else", "class": "*", "do": "blocked"}
+     ],
+     "spend": {"none": true}
+   }
+   ```
+
+5. **Make the key.** Open `/agents/keys`, give your agent a name, choose **Look and work** and how long
+   the key lasts, up to 90 days. The page shows the key once, with the lines that connect Claude Code or
+   Codex. **Look only** reads and leaves no note.
+6. **Ask your agent to look**, with the [words below](#what-your-agent-does). Then open a ticket in your
+   desk and read the note it left.
+
+**What the key opens in your desk**
+
+| Key | It can | It cannot |
+| --- | --- | --- |
+| **Look only** | List who waits, read an open ticket, find earlier answers, read the counts | Write anything |
+| **Look and work** | The same, leave a private note and keep a rule from your corrections | Answer a customer, or change a status, tag or assignee |
+
+**No key answers a customer in this version**, whatever your rules say. A teammate sends the note, in your
+own desk. The key also opens the tickets that HappyToHelp keeps itself: see
+[Let your own agent in with a key](AGENT-DOOR.md#let-your-own-agent-in-with-a-key).
+
+**A key that you made before version 0.4.132 does not open your desk.** It goes on as before. The page
+says so beside it. Make a new key, give it to your agent and stop the old one.
+
+**What starts your agent, and what does not**
+
+- **You do**, when you ask it to look.
+- **A timer does**, if your agent has one, for example every hour in office hours. It then calls
+  `happytohelp.outside_desk.list`.
+- **A program that you run can**, for each new message. It asks `happytohelp.outside.list` with the same key,
+  every 30 seconds if you like, and starts your agent when a customer is named. A look that finds nobody
+  writes nothing. [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes)
+  has what the program needs to know. HappyToHelp does not bring such a program.
+- **HappyToHelp does not.** It has no way to call your agent. Neither does a new key, a new message in your
+  desk or the [webhook](#how-soon-it-sees-a-new-message): that only makes HappyToHelp look sooner.
+
+**Who can read your customers' mail**
+
+- **Nothing that Run Edit Run signs opens your HappyToHelp.** Without a Business it knows no Business that
+  it would believe. The keys that open it are yours, and are made in it.
+- **You run software that we write.** You put it into your own Cloudflare account and take its updates
+  from us. You choose when to install one. The [source](https://github.com/just-every/run-happytohelp) is open to read.
+- **The key to your desk stands in HappyToHelp**, encrypted. With it, HappyToHelp can do what
+  [that person can do there](#what-connecting-takes-and-what-it-allows), so connect a person with only the
+  rights this needs.
+- **Whoever holds your Cloudflare account** can reach what HappyToHelp stores, and can set the first
+  password of an owner who has none.
+- **What your agent reads goes to whoever runs its model**, under your plan there.
+
+**To end it:** **Stop** beside the key ends it at once. **Pause agents** on `/agents` holds every agent.
+[Disconnect](#disconnect) deletes the key to your desk and what HappyToHelp kept of it.
+
+## With a Run Edit Run Business
+
+A Run Edit Run Business is by invitation for now. Your agent works for the Business, in the workspace that
+is linked to it. You set its rules there, and it asks the Business for each permission it needs.
+
+1. Connect your desk under **Settings → Your help desk**: [Zendesk](#connect-zendesk) or
+   [Freshdesk](#connect-freshdesk).
+2. Give your agent [its task](#what-your-agent-does), and decide whether it may ask to send answers or
+   leaves [only private notes](#only-private-notes).
+3. [Look what starts it](#how-soon-it-sees-a-new-message).
+
+A key that you make yourself works beside it, unless the page `/agents/keys` says that your Business signs what each
+agent may do.
 
 ## What connecting takes, and what it allows
 
@@ -45,10 +145,10 @@ without what it need not know, and send its answer yourself.
 your agent calls for it. In Freshdesk it also deletes its own older drafts. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
 assignee or setting, makes no ticket, and adds no webhook by itself.
 
-**Nothing reaches a customer without two things from you:** your agent has the permission
-`happytohelp.outside_desk.answer`, and you said yes. The first answer always waits for a yes, and
-[one about money](#say-yes-to-an-answer) waits each time. To have it read and leave private notes
-only, see [Only private notes](#only-private-notes).
+**Nothing reaches a customer from an agent with your own key.** With a Business, two things have to come from
+you first: your agent has the permission `happytohelp.outside_desk.answer`, and you said yes. The first
+answer always waits for a yes, and [one about money](#say-yes-to-an-answer) waits each time. To have it read
+and leave private notes only, see [Only private notes](#only-private-notes).
 
 ## Connect Zendesk
 
@@ -139,7 +239,7 @@ five minutes. When your desk asks it to wait, it waits as long as asked.
 
 **What starts your agent.** HappyToHelp only lists who wrote. A helper program that runs beside your
 agent has to read that list, `happytohelp.outside.list`, with the permission `events:read`, or the time
-`kept_waiting` in the waiting queue. A helper
+`kept_waiting` in the waiting queue. Both answer a key that you made, also one that can only look. A helper
 that does either every few minutes can start your agent once for each new message in your desk. Allow for
 both waits: HappyToHelp's own look, which is up to a minute, or about ten seconds with the webhook, and then
 the time until the helper asks again.
@@ -151,12 +251,11 @@ the time until the helper asks again.
 - **Its first look starts nobody.** A helper that is new to `kept_waiting` first notes where things stand. A
   message from before that look starts nothing, so ask your agent to look once.
 - **The permission alone proves nothing.** Your agent may hold `events:read` itself while the helper does
-  not read the list. Ask your manager what the helper reads.
+  not read the list. With a Business, ask your manager what the helper reads.
 - **Until you know, assume that nothing starts.** Keep watching your desk, ask your agent to look, or let
   it look on a timer.
 
 With a helper that hears your desk:
-
 
 - **Whoever already waited when you connected starts nobody**, so you are not met by a hundred drafts
   at once. The same holds for those who waited when you updated from a version before this. Your agent
@@ -169,7 +268,7 @@ With a helper that hears your desk:
   starts nobody.
 - Teammates who write to your desk, people you blocked and people you erased start nobody.
 
-HappyToHelp also tells your Business that somebody wrote, for its counts. It says neither who nor what.
+**With a Business,** HappyToHelp also tells it that somebody wrote, for its counts. It says neither who nor what.
 When you connect your desk, or connect it again, it tells your Business that too, so that your Business
 stops asking you to. It says only whether it is Zendesk or Freshdesk.
 
@@ -194,12 +293,17 @@ It has eight tools:
 | `happytohelp.outside_desk.learn` | Keeps one short rule from a note that a person changed |
 | `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
 
-Each tool has a permission of its own, except `withdraw`, which goes with `answer`. Without
-`happytohelp.people.read` your agent does not see customers' email addresses.
+Each tool has a permission of its own, except `withdraw`, which goes with `answer`. A key that you make
+opens neither of these two, and **Look only** opens `list`, `read`, `earlier` and `report`. Without
+`happytohelp.people.read` an agent of your Business does not see customers' email addresses. A key that you make
+holds it.
 
 ### Only private notes
 
-There is no box to tick for this. Your agent asks your Business for the permissions it needs, so tell it which:
+**With a key that you made,** this is all there is. No box needs a tick: the key leaves private notes and cannot
+answer a customer.
+
+**With a Business,** there is no box to tick for this either. Your agent asks your Business for the permissions it needs, so tell it which:
 
 > Ask only for `happytohelp.outside_desk.list`, `happytohelp.outside_desk.read`,
 > `happytohelp.outside_desk.earlier` and `happytohelp.outside_desk.draft`. Do not ask for
@@ -261,6 +365,8 @@ Your agent gets them with every list and with every ticket it reads. The rules i
 can remove any of them. There is room for 100.
 
 ## Say yes to an answer
+
+This is for an agent of your Run Edit Run Business. An agent with a key that you made cannot send an answer.
 
 The first answer that your agent wants to send waits for you. You see the customer, the ticket,
 the exact words, the name they go out in and what they rest on. The words go out only after your

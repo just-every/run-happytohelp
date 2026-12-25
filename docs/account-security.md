@@ -156,6 +156,8 @@ An installation deployed with outbound email off cannot email a sign-in link or 
 
 To open your inbox without any mail, whoever deployed it can issue a one-time link for an existing owner or admin with `node scripts/hosted-signin.mjs`, in the folder it was deployed from and using the Cloudflare credentials that deployed it. If somebody else installed it, ask that person for a link. The link works once, within 15 minutes, goes through the same sign-in page as an emailed link and appears in the member's security log the same way. A member with a second factor still proves it. The link shows that somebody holds the deployment, not that it is you: it does not answer your agent's requests, does not count as [confirming it is you](#confirming-it-is-you) and cannot set a password on an account that has none.
 
+**One exception lets an owner begin.** Where no email reaches the owner and no Run Edit Run Business deployed HappyToHelp, the link sets the owner's first password. It opens **Profile → Security**. Set the password within 15 minutes after you opened the link, and sign in with it: from then on the password shows that it is you. This works only while the owner has never had a password, an emailed sign-in link or a second factor here. A later link cannot set or change it. So whoever installs HappyToHelp for somebody else should let that person open the first link.
+
 ## Answering your agent’s requests
 
 Open the request’s address or `/agents`. If you are signed out, choose **Email me a

@@ -668,6 +668,13 @@ it above the exact words; the customer never sees it.
 This is also how you ask the owner: write the reply that would give it, set this, and he
 says yes or no. A private note does not ask him.
 
+**When his yes can come too late,** for example because the customer's term ends tonight, say until when with
+`runs_out_at` beside `ask_owner`: a date and a time with its UTC offset, such as
+`"runs_out_at":"2026-03-09T22:00:00+01:00"`. Without an offset it is refused by name. Leave it out when no
+hour makes the yes too late. HappyToHelp never fills it in from another date. The owner reads the time with
+your words, in the installation's time zone. Nobody is mailed about it by HappyToHelp.
+[After that hour](#after-the-hour-in-runs_out_at) nothing is refused or withdrawn by itself.
+
 - A marked reply always waits for the owner, also while a yes to replies is in force and
   under a policy that lets replies run, limits them or reviews them. If the policy asks
   somebody else, both must say yes. A policy that blocks replies still blocks it.
@@ -688,7 +695,7 @@ reason, the words, his `answer` and what to do `next`:
 
 | `answer` | What to do |
 | --- | --- |
-| `waiting` | Nothing. Do not ask again. You may tell the customer that you have asked. |
+| `waiting` | Nothing. Do not ask again. You may tell the customer that you have asked. Once the hour in `runs_out_at` has passed, `next` asks you to [write it again](#after-the-hour-in-runs_out_at). |
 | `yes_sent` | It was sent by itself. `next` says so when its mail still waits for the mail provider, or did not leave. If `next` says that the customer wrote in between, check that their message is answered too. |
 | `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
@@ -699,6 +706,22 @@ reason, the words, his `answer` and what to do `next`:
 
 If the customer is marked `do_not_write` and has written nothing on the ticket since they
 asked, `next` says so in place of all this: do not write to them, whatever he answered.
+
+#### After the hour in `runs_out_at`
+
+This holds for `happytohelp.conversations.reply` and `happytohelp.outside_desk.answer` alike.
+
+- **You** find the request still as `waiting`, with `runs_out_at`, and `next` says that the time has passed. Do not
+  leave old words there. Take the request back, read the ticket as it is now, and if an answer is still needed,
+  write it again as things stand now.
+- **The owner** reads on the approval page, above the words and again above Approve, that the time has passed and
+  that the words may be out of date. Over `/agents/api/approvals/{id}` that is `time_passed`, with `passed` and `note`.
+- **His yes after reading that** sends exactly the words shown, once. A yes from a page that he opened before the hour
+  is not used: the page comes back and says it. Over the API it is `approval_effect_changed`, and the yes
+  counts with `"passed"` set to the value of `time_passed.passed`.
+- **In a Business that shows him the words,** they begin with the same sentence from then on. The Business reads them
+  afresh while he looks. A yes that it carries here counts, also when it showed him the words shortly before the hour. The
+  words name the hour in every case.
 
 **Taking a question back.** When a waiting reply no longer fits, call
 `happytohelp.conversations.withdraw` with the ticket's `id`, the `approval_id` from
@@ -786,6 +809,9 @@ the company has promised is held only when you mark it, so if you are not sure, 
   installation's owner last opened its page here, in a sign-in that proves it was them. A teammate, another owner in Team, an agent and the
   list of requests do not count. It is left out when they never opened it, or not since HappyToHelp has a new owner. The same header on
   `GET /api/rer/asks` gives it for each request. Without the header neither answer changes.
+- With the header `Rer-Native-Approval-Runs-Out: v1` the answer repeats that header and has `runs_out_at` for a request whose agent
+  gave one: the instant after which the owner's yes comes too late for the customer, in UTC. It is left out for every other request. It is
+  not when the request ends: that is `act_by`. Without the header the answer does not change.
 - With the header `Rer-Business-Today: v1` the answer also has `classes`, and while
   the request waits `ask`: `title`, `subject`, `to`, `text` with the exact words, `lines`
   with the rest of the approval page, and `more` when something was cut.
@@ -1845,8 +1871,10 @@ rule for small sums lets such an answer go. `draft`, `learn` and
 
 **After his answer.** `owner_answers` says `yes_sent`, `yes_not_sent`,
 `yes_unknown`, `no`, `no_answer`, `withdrawn`, `overtaken` or `waiting`, each with `next`. `overtaken` means that his yes would send
-nothing, because the customer or a teammate wrote, or a rule changed: take the answer back with `happytohelp.outside_desk.withdraw` and its `approval_id`. That
-uses the grant for `answer`. Beside a `no`, `owner_note` holds his reason, when he gave one. The list holds your last 30 requests on
+nothing, because the customer wrote again, a teammate answered, left a private note or finished the ticket, the ticket can no longer be
+seen there, or a rule changed: take the answer back with `happytohelp.outside_desk.withdraw` and its `approval_id`. That
+uses the grant for `answer`. A short note of your own to the customer changes nothing: the answer goes on waiting and his yes sends it.
+[After the hour in `runs_out_at`](#after-the-hour-in-runs_out_at) `next` asks you to write it again. Beside a `no`, `owner_note` holds his reason, when he gave one. The list holds your last 30 requests on
 tickets that are still kept here, so look through these reasons before you write to anybody, and keep to one that plainly fits.
 They are for you: never quote or mention one to a customer. What should always count, ask him to write as a rule on **Your help desk**.
 
@@ -1855,8 +1883,8 @@ written, and once more after the owner's yes. If somebody left or changed a priv
 added or removed, you get `revision_conflict` and nothing is written. That includes a rule you keep with
 `learn`. Read the ticket again and decide afresh: a note such as “wait, I call them” can mean that you
 write nothing. `rests_on` stays what your words really use. HappyToHelp compares what was there to
-read. It does not check whether your words follow it. A private note on a ticket whose answer waits
-shows in the list only once the owner says yes, so read such a ticket again too.
+read. It does not check whether your words follow it. For the newest five answers that wait on a ticket that changed since,
+the list reads the ticket in the desk. If the desk does not answer, or there are more, a private note shows only once the owner says yes.
 
 Zendesk refuses a write when the ticket changed after that last reading, so a note that arrives in
 between stops it. Zendesk counts whole seconds: two changes in the same second can look like one.
@@ -2769,8 +2797,8 @@ customer, offers no help, mails nobody, reads no new ticket for triage and write
 draft. That includes a draft a teammate asks for: whoever presses Stop expects that
 nothing writes any more. An answer that is being written then is thrown away.
 
-The button **Pause agents** in your Business does not reach HappyToHelp yet. It will once your Business sends
-its pause to the tools, in one of its next versions. Until then use **Pause agents** here, or **Stop** in your Business.
+The button **Pause agents** in your Business reaches HappyToHelp too, since 25 December 2026. **Resume** there ends it, with the
+same access as before.
 
 - **Nothing a customer writes is lost.** Their message waits with your team, as with AI
   replies off.

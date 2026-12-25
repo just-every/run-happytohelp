@@ -476,6 +476,22 @@ about it, HappyToHelp asks your agent to look once more, and then its answer cou
 can hold every mention of money instead. A rule for small sums does not apply here. See
 [Money needs the owner's own yes](AGENT-DOOR.md#money-needs-the-owners-own-yes).
 
+## An answer that is due today
+
+Sometimes your yes helps the customer only until a certain hour, for example because their term ends tonight.
+Your agent can then say until when. You read that hour with the words, in your own time zone. HappyToHelp sends no
+email about it.
+
+Nothing is thrown away when the hour passes. But the words were written before it, so:
+
+- **The page tells you first.** It says above the words and above **Approve** that the time has passed and that the
+  words may be out of date. If you had the page open since before, your yes is not used until you have read that.
+- **Your yes still counts.** It sends exactly the words you see, once. **Decline** if they no longer fit.
+- **Your agent is asked to write it again** as things stand now, and to take the old answer back.
+
+Your agent may send the customer a short note meanwhile, for example that you are being asked. The answer
+goes on waiting, and your yes still sends it.
+
 ## When somebody writes in between
 
 HappyToHelp reads the ticket in your desk again before it writes, also after your yes.
@@ -489,7 +505,7 @@ HappyToHelp reads the ticket in your desk again before it writes, also after you
   with the new rules. The same goes for a rule it keeps from a correction.
 
 An answer that waits for you is then useless. Your agent sees that in its list and can take it
-back. It sees a new private note there only after your yes, or when it reads the ticket again.
+back.
 
 HappyToHelp compares what was there to read. It does not judge whether an answer follows your rules.
 In Freshdesk, something written in the very moment before an answer goes out can be missed. Zendesk

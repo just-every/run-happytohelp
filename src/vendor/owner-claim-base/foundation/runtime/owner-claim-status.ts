@@ -1,7 +1,9 @@
 import { deploymentHealth } from './deployment-health'
 
-/** The one path Run Edit Run's signed owner-claim-status grant is answered on. Seeds route it before any same-origin
- * or session guard: the grant is its authentication, and every other route keeps its guard. */
+/** The one path Run Edit Run's signed owner-claim-status grant is answered on. Base's door (modules/demo/owner-claim-status.mjs,
+ * mounted by withDemo) answers it on every seed. This handler is for a seed that carries its own door with its own owner
+ * or import-door rules: it routes the path before any same-origin or session guard (the grant is its authentication),
+ * and every answer is marked `rer-owner-claim-door: seed`, so Base's door leaves the path to it. */
 export const OWNER_CLAIM_STATUS_PATH = '/api/rer/owner-claim-status'
 
 /** The server-owned trust a paired deploy carries (RER_OWNER_CLAIM_* and OWNER_EMAIL), as import-kit reads it. */
@@ -23,10 +25,20 @@ export interface OwnerClaimStatusOptions {
   doorKey: string
   /** Whether the Business import door is open; defaults to the door's stored switch. */
   importDoor?: OwnerClaimStatusSql
+  /** What proves the answer, and says whether the owner can sign in. Without it neither is sent. */
+  proof?: {
+    /** `ownerAnswer`, from the seed's own copy of modules/owner-claim/owner-proof.mjs. */
+    answer: (request: Request, value: unknown, options: { headers: Record<string, string>, secret?: string, canSignIn?: boolean }) => Promise<Response>
+    /** RER_OWNER_PROOF_SECRET as deployed. A tool without it sends no proof. */
+    secret?: string
+    /** Whether this owner can get in from the tool's own sign-in page now, without an agent: a password or passkey is
+     * set, or the tool can mail a sign-in link. Leave it out, or answer undefined, when the tool cannot tell. */
+    canSignIn?: (ownerId: string) => boolean | undefined | Promise<boolean | undefined>
+  }
   deployment: Parameters<typeof deploymentHealth>[0]
 }
 
-const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'rer-owner-claim-door': 'seed' }
 const answer = (body: unknown, status: number, extra: Record<string, string> = {}) => Response.json(body, { status, headers: { ...headers, ...extra } })
 const doorError = (error: unknown): error is { code: string, status: number } => error instanceof Error && error.name === 'DoorError'
   && typeof (error as { code?: unknown }).code === 'string' && typeof (error as { status?: unknown }).status === 'number'
@@ -36,6 +48,7 @@ const doorError = (error: unknown): error is { code: string, status: number } =>
  * signed for this exact installation, owner and origin is answered with
  * `{v:1, installationId, appOrigin, email, challenge, owner:{id, role:'owner', status:'active'}, importDoor:{enabled}, deployment}`,
  * where `challenge` is the grant's `jti` and `owner.id` the active owner operator whose email is the configured owner.
+ * With `proof`, its headers say whether that owner can sign in and prove the answer (modules/owner-claim/owner-proof.mjs).
  * A repeatable read: nothing is written. Refusals carry no owner data: 405 not POST, 404 not paired, 401 unsigned,
  * 403 any other grant or a key the owner revoked, 400 a body other than `{}`, 409 no native owner yet.
  */
@@ -60,9 +73,11 @@ export async function ownerClaimStatusResponse(request: Request, options: OwnerC
       .first<{ revoked: number, owner_id: string | null, enabled: number }>()
     if (!state || state.revoked) return answer({ error: 'invalid_grant' }, 403)
     if (!state.owner_id) return answer({ error: 'native_owner_unavailable' }, 409)
-    return answer({ v: 1, installationId: trust.installationId, appOrigin: trust.appOrigin, email: trust.expectedEmail,
+    const value = { v: 1, installationId: trust.installationId, appOrigin: trust.appOrigin, email: trust.expectedEmail,
       challenge: grant.jti, owner: { id: state.owner_id, role: 'owner', status: 'active' },
-      importDoor: { enabled: state.enabled === 1 }, deployment: deploymentHealth(options.deployment).deployment }, 200)
+      importDoor: { enabled: state.enabled === 1 }, deployment: deploymentHealth(options.deployment).deployment }
+    const { proof } = options
+    return proof ? await proof.answer(request, value, { headers, secret: proof.secret, canSignIn: await proof.canSignIn?.(state.owner_id) }) : answer(value, 200)
   } catch (error) {
     if (doorError(error)) return answer({ error: error.code }, error.status)
     // A malformed trust or an unavailable store never exposes its inputs.

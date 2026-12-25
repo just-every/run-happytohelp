@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {randomUUID,webcrypto} from 'node:crypto'
+import {createHmac,randomBytes,randomUUID,webcrypto} from 'node:crypto'
 import {seconds,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {startApp} from '../../journeys/kit/app.mjs'
 
@@ -41,6 +41,36 @@ export async function ownerClaimStatusJourney(){
    owner:{id:owner.id,role:'owner',status:'active'},importDoor:{enabled:true},deployment:health.deployment,
   })
   assert.deepEqual((await read(grant)).data,admitted.data)
+  // The headers beside that body: whether the owner gets in without an agent, and the pairing's proof over exactly what was sent.
+  const signin='rer-owner-can-sign-in',proof='rer-owner-proof'
+  assert.equal(admitted.headers.get(signin),'false','no password and no mail that can carry a link')
+  assert.equal(admitted.headers.get(proof),null)
+  const secret=randomBytes(32).toString('base64url')
+  await app.configure({RER_OWNER_PROOF_SECRET:secret})
+  const raw=()=>app.request(path,{body:{},token:grant,headers:{'x-test-meter-d1':'1'}})
+  const proved=async canSignIn=>{
+   const answer=await raw(),body=await answer.text(),said=answer.headers.get(signin)
+   assert.equal(answer.status,200)
+   assert.equal(body,JSON.stringify(admitted.data))
+   assert.equal(said,canSignIn)
+   assert.equal(answer.headers.get('x-test-d1-writes'),'0')
+   assert.equal(answer.headers.get(proof),'v1='+createHmac('sha256',Buffer.from(secret,'base64url'))
+    .update(['rer-owner-proof-v1',origin,said??'',answer.headers.get('rer-import-switch')??'',body].join('\n')).digest('base64url'))
+  }
+  await proved('false')
+  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-mail-edge-key',EMAIL_FROM:'support@example.test'})
+  await proved('true')
+  // Mail that the provider refuses may or may not carry the link: nothing is said, until the owner has a password.
+  await app.db.prepare("INSERT INTO email_deliveries(id,project_id,recipient,subject,intent_hash,state,error,created_at,updated_at) VALUES('refused',?,'a@buyer.example.test','Hello','synthetic','failed','Provider HTTP 401',?,?)")
+   .bind(owner.projectId,Date.now(),Date.now()).run()
+  await proved(null)
+  await app.db.prepare("INSERT INTO credentials VALUES(?,'synthetic',?)").bind(owner.id,Date.now()).run()
+  await proved('true')
+  const unsigned=await read(await sign({email:'other@support.example.test'}))
+  assert.equal(unsigned.headers.get(proof),null)
+  await app.configure({RER_OWNER_PROOF_SECRET:secret.slice(1)})
+  refuse(503,'owner_verification_unavailable',await read(grant))
+  await app.configure({RER_OWNER_PROOF_SECRET:undefined})
   refuse(401,'grant_required',await read())
   for(const token of await Promise.all([
    sign({action:'cutover-status'}),sign({aud:'https://other.example.test'}),sign({email:'other@support.example.test'}),

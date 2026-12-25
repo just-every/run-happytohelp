@@ -29,7 +29,7 @@ Without a Business, nothing that Run Edit Run signs opens your HappyToHelp. You 
 
 **With a Run Edit Run Business**
 
-Nothing changes. Your agent gets in through your Business as before, and it can still send an answer after your yes. The warning of 0.4.128 still holds: if a request comes back to which you already said yes, do not use **Apply** on Today while it is there. [What to do when a request comes back](https://runeditrun.com/business/details#returned).
+Nothing changes. Your agent gets in through your Business as before, and it can still send an answer after your yes. You can use **Apply** on Today again: the Business has had its half of the repair since 25 December 2026, and it goes with HappyToHelp 0.4.128 or newer. One kind of request you still decide alone, under **Agents** in HappyToHelp: one to which you said yes on an older version, or just before an update, and nothing happened. Look first at what became of it. If you go back to a version older than 0.4.128, the old warning about **Apply** holds again.
 
 **Before you rely on it**
 

@@ -101,6 +101,8 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
   has what the program needs to know. HappyToHelp does not bring such a program.
 - **HappyToHelp does not.** It has no way to call your agent. Neither does a new key, a new message in your
   desk or the [webhook](#how-soon-it-sees-a-new-message): that only makes HappyToHelp look sooner.
+- **While the computer that runs your agent is off or asleep, no note is left.** HappyToHelp still looks at your
+  desk, and your agent's next look lists the tickets that still wait, the longest waiting first, up to 100.
 
 **Who can read your customers' mail**
 

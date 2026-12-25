@@ -76,13 +76,9 @@ await test('a firm without mail or a Business lets its own agent into the desk i
  await ownKeyKeptDeskJourney()
 })
 
-await test('pack complete Zendesk API pages in source thread order and refuse missing or repeated list pages',async()=>{
- const {paginatedZendeskFiles}=await import('../move-in/zendesk-packing.mjs')
+await test('Zendesk packing keeps source thread order, reconciles history, preserves complete threads and refuses missing or repeated list pages',async t=>{
+ const {paginatedZendeskFiles,incompleteZendeskPages}=await import('../move-in/zendesk-packing.mjs')
  await paginatedZendeskFiles()
-})
-
-await test('Zendesk packing reconciles history and preserves complete threads',async t=>{
- const {incompleteZendeskPages}=await import('../move-in/zendesk-packing.mjs')
  await incompleteZendeskPages(t)
 })
 

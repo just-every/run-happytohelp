@@ -2,6 +2,8 @@ import {approvePublication} from './publication-approval'
 import {publicationHistory,publicationReads} from './publication-standing'
 import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
+import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
+import {BUSINESS_OWNER_API,BUSINESS_OWNER_PAGE,businessOwnerDoor} from './business-owner'
 import {effectOwner} from './effect-owner'
 import {holdForOwner} from './ask-owner'
 import {fromBusiness,underAccess} from './business-access'
@@ -176,6 +178,11 @@ async function answered(request:Request,env:Env,path:string,origin:string):Promi
   return response
  }
  if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
+ if(path===BUSINESS_OWNER_API)return businessOwnerDoor.fetch(request,env)
+ if(path===BUSINESS_OWNER_PAGE&&request.method==='GET'){
+  const options=happyDoorOptions(env,origin) as Runtime['options']
+  return presentAgents(env)({options,tools:options.tools,now:Date.now},request,await options.people.session(request))
+ }
  if(path==='/agents'||path.startsWith('/agents/')){
   const managed=await handleHostedManagement(env,request,happyDoorOptions(env,origin))
   if(managed)return managed

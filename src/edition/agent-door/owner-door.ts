@@ -22,6 +22,8 @@ import {personProven} from '../../vendor/agent-base/modules/agent-door/person-pr
 import {OWN_KEYS_PAGE} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {ownKeysPage} from '../../vendor/agent-base/modules/agent-door/own-keys-page'
 import {confirmFirst} from './own-keys'
+import {BUSINESS_OWNER_PAGE} from './business-owner'
+import {businessOwnerPage} from './business-owner-page'
 import {assistantLine,linkScript,ownerAgentsPage,ownerElsewherePage,ownerRequestPage,signedOutPage,waits,wayIn,whyNot,type WayIn} from './hosted-management-page'
 import {hostedManagementSession,nativeSessionState,unprovenOwner} from './people'
 
@@ -66,6 +68,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  const path=new URL(request.url).pathname,shown=request.method==='GET'?requestPath.exec(path)?.[1]:undefined
  const keys=path===OWN_KEYS_PAGE,proven=!!person&&await personProven(rt,request)
  if(person&&keys&&person.role==='owner'&&proven)return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
+ if(person?.role==='owner'&&path===BUSINESS_OWNER_PAGE)return businessOwnerPage(env,rt,person)
  if(person){
   const page=await withMailView(env,shown,await withDraftSources(env,person,shown,await agentPage(rt,request,person)))
   const said=path==='/agents'?await withAssistantLine(page):page

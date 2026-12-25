@@ -96,5 +96,18 @@ export async function businessAsksJourney(){
   const mode=await builtIn();assert.notEqual(mode,'off');await stop(500);assert.equal(await builtIn(),'off')
   assert.equal((await person('/agents/api/pause',{paused:false})).status,200);assert.equal(await builtIn(),mode);await say('This goes after a new start.',conversationId);assert.equal(await mailed(),3)
   await stop(501)
+
+  // The Business goes to somebody else. Nothing it signs moves HappyToHelp along: its owner does, with the password.
+  const next={email:'robin@new-owner.example.test',sub:randomUUID(),password:randomUUID()},invited=await person(`/api/management/projects/${owner.projectId}/agents`,{email:next.email,role:'owner'})
+  await app.ok('/api/identity/accept-token',{body:{token:new URL(invited.data.invitationUrl??invited.data.data.invitationUrl).searchParams.get('token'),password:next.password,name:'Robin'}})
+  const trust=email=>app.configure({RER_BUSINESS_TRUST:JSON.stringify({...JSON.parse(link.RER_BUSINESS_TRUST),email})}),claims=async()=>app.call('/api/rer/owner-claim-status',{token:await signJws(signer.privateKey,signer.kid,'rer-import-grant+jwt',{v:1,iss:signer.issuer,aud:context.origin,installationId:signer.installationId,email:next.email,action:'owner-claim-status',jti:randomUUID(),iat:now(),exp:now()+120}),body:{}})
+  let rev=600;const signed=async who=>app.call('/api/rer/business-settings',{body:{settings:await sign('rer-business-settings+jwt',{email:who.email,owner_id:who.sub,jti:randomUUID(),exp:now()+100,rev:++rev,values:{},logo:null,team:null})}}),earlier={email:f.email,sub:context.person.sub}
+  assert.equal((await person('/agents/api/pause',{paused:false})).status,200);assert.equal((await claims()).data.error,'business_owner_changed');await trust(next.email);assert.notEqual((await signed(next)).status,200)
+  const robin=(await app.first('SELECT id FROM users WHERE email=?',next.email)).id,accept=(proof,as=cookie)=>app.call('/agents/api/business-owner',{body:{owner:robin,email:next.email,proof},headers:{Origin:app.origin,Cookie:as}})
+  const theirs='h2h_session='+(await app.ok('/api/identity/login',{body:{email:next.email,password:next.password}})).token
+  assert.deepEqual([(await accept('')).status,(await accept(randomUUID())).status,(await accept(next.password,theirs)).status].filter(status=>status<400),[])
+  assert.equal((await accept(f.password)).status,200);assert.equal(await read(own),undefined,'the earlier owner’s key has ended')
+  for(const address of [earlier.email,next.email]){await trust(address);assert.notEqual((await signed(earlier)).status,200)}
+  assert.equal((await claims()).status,200);assert.equal((await signed(next)).status,200);assert.notEqual((await signed({...next,sub:earlier.sub})).status,200)
  }finally{await app.close()}
 }

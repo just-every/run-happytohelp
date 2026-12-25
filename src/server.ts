@@ -8,6 +8,7 @@ import type {ConversationSocket as Socket} from './modules/conversations/socket'
 import {originalRequest,dispatchDoor} from './modules/conversations/dispatch-door'
 import {fetchEntry} from './modules/conversations/request-dispatch'
 import {startEnv,startFault} from './platform/start-env'
+import {withOwnerAddress} from './platform/owner-address'
 import {clearBusinessAccess,startBusinessAccess} from './edition/agent-door/business-access-start'
 
 // Export the existing class name without evaluating socket authorization, presence or Start in the HTTP Worker.
@@ -53,7 +54,7 @@ const handlers = withDemo({
  owner:async(...args:Parameters<typeof import('./demo').demoOwner>)=>(await import('./demo')).demoOwner(...args),
 })
 // The Worker applies its start settings once, for every handler (src/platform/start-env.ts).
-const started=async(env:Env)=>{const applied=startEnv(env);if(!applied)throw new Error(startFault);await startBusinessAccess(applied);return applied}
+const started=async(env:Env)=>{const applied=startEnv(env);if(!applied)throw new Error(startFault);await startBusinessAccess(applied);return withOwnerAddress(applied)}
 export default {
  async fetch(request:Request,env:Env,ctx:ExecutionContext){
   const applied=startEnv(env)

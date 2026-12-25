@@ -208,6 +208,9 @@ with no unambiguous first-owner anchor require the separately authorized owner
 binding procedure. Recovery does not pick an arbitrary admin or reopen setup.
 If both native and platform proof are lost, there is no automatic bypass.
 
+Has the Business behind HappyToHelp been handed to somebody else? The original owner accepts them:
+[When your Business has a new owner](AGENT-DOOR.md#when-your-business-has-a-new-owner).
+
 ## Shared-account recovery
 
 On `/owner-recovery`, choose **Recover a shared account**. Prove your own native

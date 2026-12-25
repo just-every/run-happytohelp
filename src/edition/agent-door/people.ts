@@ -9,6 +9,7 @@ import {sponsorNativeOwner} from './owner-claim-status'
 import {installerApprovalGrant} from './hosted-approvals'
 import {claimedInstallation} from './trust'
 import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
+import {isWaiting} from './business-owner'
 
 export interface LinkedProject {project_id:string;owner_user_id:string}
 export const linkedProject=(env:Env)=>env.DB.prepare('SELECT project_id,owner_user_id FROM h2h_business_project WHERE singleton=1').first<LinkedProject>()
@@ -155,7 +156,7 @@ export function happyPeople(env:Env):PeopleAdapter {
   async businessMember(person){
    const {link,owner:state}=await linkAndOwner(env,' AND stopped=0')
    if(!link||!state||!await read(person.id))return null
-   if(link.owner_user_id===person.id&&state.owner_id)return {id:state.owner_id,role:'owner'}
+   if(link.owner_user_id===person.id&&state.owner_id&&!isWaiting(state.owner_id))return {id:state.owner_id,role:'owner'}
    const rows=await env.DB.prepare("SELECT business_id,business_role FROM bs_team WHERE operator_id=? AND state IN ('active','invited') AND business_id IS NOT NULL").bind(person.id).all<{business_id:string;business_role:string}>()
    return rows.results.length===1?{id:rows.results[0].business_id,role:rows.results[0].business_role==='admin'?'editor':null}:null
   },

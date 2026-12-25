@@ -2,6 +2,7 @@ import {packageInRoutes} from './modules/legacy-import/package-in/routes'
 import {handleImportDoor} from './modules/move-in/door'
 import {businessProject} from './edition/agent-door/project.ts'
 import {ownerClaimStatus} from './edition/agent-door/owner-claim-status'
+import {asksOwnerAddress,withOwnerAddress} from './platform/owner-address'
 import {OWNER_CLAIM_STATUS_PATH} from './vendor/owner-claim-base/foundation/runtime/owner-claim-status'
 import {cutoverStatus} from './modules/cutover-status/routes'
 import {isAgentPath} from './edition/agent-door/path'
@@ -76,6 +77,7 @@ app.use('*',readEffects)
 // Then what the owner lets his Business do here, before any road into this app (edition/agent-door/business-access-start.ts).
 app.use('*',async(c,next)=>{
  await startBusinessAccess(c.env)
+ if(asksOwnerAddress(c.req.path))c.env=await withOwnerAddress(c.env)
  if(asksOnly(c.env)){const {handleBusinessRequest}=await import('./edition/agent-door/index.ts');const response=await handleBusinessRequest(c.req.raw,c.env);if(response)return response}
  await next()
 })

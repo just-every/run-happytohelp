@@ -232,6 +232,35 @@ you have both, the words go nowhere and you answer on `/agents`.
 - **Your computer**, with the keys on it.
 - **A HappyToHelp that Run Edit Run hosts** for you. The choice is not offered there.
 
+## When your Business has a new owner
+
+HappyToHelp takes your Business's word only for the owner it knows, and nothing the Business sends can change that. So the
+owner of HappyToHelp says it here, **before they leave**:
+
+1. **Invite the new owner** in **Team**, as an owner. They join with a sign-in of their own.
+2. **Accept them** at `/agents/business-owner`, linked from `/agents` as **The Business has a new owner**. Only the present owner
+   can, with their password, or a code from their authenticator app if they use one. Being signed in is not enough, because
+   the Business can sign them in. This is also the way when your Business [may only ask](#let-your-business-ask-and-not-enter).
+3. **The new owner's agent pairs HappyToHelp again** in the Business, in the new owner's address.
+4. **Take the earlier owner out of Team**, if they should no longer get in. Nothing does that by itself.
+
+**What ends at step 2:** every key and access of an agent, every lasting yes, every request that waits, and every other
+session of the earlier owner. Between steps 2 and 3 nobody comes in through the Business. After it, what the Business signs for the
+earlier owner is refused for good. Tickets, articles, settings and Team stay. Your rules at `/agents` stay too, so read them. The new
+owner makes their own keys.
+
+**Has the earlier owner no password?** The page asks them to set one first. **Can they no longer sign in?** They first
+[recover their account](account-security.md#owner-recovery). If they are gone and nothing of theirs is left, nobody else can do it here, neither the
+Business nor another owner in Team.
+
+**Wrong person?** As long as the new owner's Business has not been paired, they can hand it back on the same page, and it is linked as before.
+
+A Business that checks who the owner is before that gets 403 from `/api/rer/owner-claim-status` with
+`{"error":"business_owner_changed","url":"…/agents/business-owner","message":"…"}`. It means that everything about its
+claim is right but the owner. Any other refusal there is `invalid_grant`.
+
+It is one Business that changes hands. To link another Business, set HappyToHelp up anew.
+
 ## Send a reply or publish a draft
 
 What mails a customer who has an address: a receipt for the first message on a

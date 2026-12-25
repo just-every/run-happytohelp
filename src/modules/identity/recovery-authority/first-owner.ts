@@ -1,4 +1,5 @@
 import type {Env} from '../../../platform/env'
+import {withOwnerAddress} from '../../../platform/owner-address'
 import {refuse,type Predicate} from './common'
 // Native recovery and rer grants use the same live, unambiguous setup owner.
 const anchorSql='SELECT id AS user_id,project_id,email FROM h2h_first_owner'
@@ -12,7 +13,7 @@ export async function anchorState(env:Env):Promise<{anchor:'bound'|'sentinel'|'a
  if(singleton?.claim_id==='existing-installation')return {anchor:'sentinel'}
  const rows=(await env.DB.prepare(anchorSql).all<Anchor>()).results
  if(rows.length!==1)return {anchor:'ambiguous'}
- const predicate=firstOwnerPredicate(env,rows[0].user_id,rows[0].project_id)
+ const predicate=firstOwnerPredicate(await withOwnerAddress(env),rows[0].user_id,rows[0].project_id)
  if(!(await env.DB.prepare(`SELECT 1 WHERE ${predicate.sql}`).bind(...predicate.args).first()))return {anchor:'ambiguous'}
  return {anchor:'bound',owner:rows[0]}
 }

@@ -51,6 +51,9 @@ export interface Snapshot {
 export interface Options {
   db: Database; trust?: string | Trust | null; business: BusinessManifest;
   team?: TeamAdapter;
+  /** Whether `next` may take the place of `kept`, the Business owner this tool is bound to. True only while an act of the tool's own
+   * owner, in the tool, waits for a new one. Left out, the first owner stays. */
+  acceptsOwner?(kept: string, next: string): Promise<boolean>;
   /** Optional invitation sender, supplied to a custom adapter by its adopter. */
   mail?: unknown;
 }

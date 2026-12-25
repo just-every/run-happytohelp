@@ -1,10 +1,11 @@
 import {verifyRerGrant} from '../../modules/import-kit/src/door/grants'
 import type {Env} from '../../platform/env'
-import {ownerClaimStatusResponse} from '../../vendor/owner-claim-base/foundation/runtime/owner-claim-status'
+import {ownerClaimStatusResponse,type OwnerClaimStatusTrust} from '../../vendor/owner-claim-base/foundation/runtime/owner-claim-status'
 import {ownerAnswer} from '../../vendor/owner-claim-base/modules/owner-claim/owner-proof.mjs'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {mailNotLeaving} from './mail-arrival'
 import {installationTrust} from './trust'
+import {BUSINESS_OWNER_PAGE,businessOwner} from './business-owner'
 
 const ownerEmail=(env:Env)=>String(env.H2H_SETUP_OWNER_EMAIL||env.OWNER_EMAIL||'').trim().toLowerCase()
 
@@ -28,15 +29,27 @@ async function ownerCanSignIn(env:Env,ownerId:string):Promise<boolean|undefined>
  return (await mailNotLeaving(env,owner.project_id)).not_leaving?undefined:true
 }
 
-export function ownerClaimStatus(request:Request,env:Env){
+/** What the refusal of a grant means when only its owner is another than the one here: the Business has a new owner whom nobody accepted yet.
+ * Every other part of it is checked first, so it says so to the Business alone. */
+async function newOwner(request:Request,env:Env,trust:OwnerClaimStatusTrust){
+ let email:unknown
+ try{email=JSON.parse(atob((request.headers.get('authorization')??'').split('.')[1]!.replaceAll('-','+').replaceAll('_','/'))).email}catch{return null}
+ if(typeof email!=='string'||email===trust.expectedEmail||!await businessOwner(env))return null
+ try{await verifyRerGrant(request,{...trust,expectedEmail:email},'owner-claim-status')}catch{return null}
+ const url=trust.appOrigin+BUSINESS_OWNER_PAGE
+ return Response.json({error:'business_owner_changed',url,message:`HappyToHelp belongs to another owner than the one this Business names. If the Business has a new owner, HappyToHelp’s own owner first accepts them at ${url}. Nothing the Business sends can do it. Then pair HappyToHelp again.`},
+  {status:403,headers:{'cache-control':'no-store','x-content-type-options':'nosniff','rer-owner-claim-door':'seed'}})
+}
+
+export async function ownerClaimStatus(request:Request,env:Env){
  const installationId=String(env.RER_OWNER_CLAIM_INSTALLATION_ID??'')
- return ownerClaimStatusResponse(request,{
-  trust:()=>{
-   if(env.RER_DEMO==='1')return null
-   const origin=String(env.APP_ORIGIN??env.RER_OWNER_CLAIM_APP_ORIGIN??'')
-   const trust=installationTrust(env,origin)
-   return trust&&{...trust,expectedEmail:ownerEmail(env)}
-  },
+ const trusted=()=>{
+  if(env.RER_DEMO==='1')return null
+  const trust=installationTrust(env,String(env.APP_ORIGIN??env.RER_OWNER_CLAIM_APP_ORIGIN??''))
+  return trust&&{...trust,expectedEmail:ownerEmail(env)}
+ }
+ const answer=await ownerClaimStatusResponse(request,{
+  trust:trusted,
   verify:verifyRerGrant,
   proof:{answer:ownerAnswer,secret:env.RER_OWNER_PROOF_SECRET as string|undefined,
    // Without a configured address the sign-in page uses its own, so the answer does too.
@@ -51,4 +64,5 @@ export function ownerClaimStatus(request:Request,env:Env){
   importDoor:env.RER_IMPORT_DOOR==='on'?undefined:{sql:'0'},
   deployment:env,
  })
+ return answer.status===403&&await newOwner(request,env,trusted()!)||answer
 }

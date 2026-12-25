@@ -17,7 +17,8 @@ export async function apply(options: Options, signed: SettingsDocument, supplied
   if (before.stopped) throw new SettingsError('not_found', 404);
   if (document.rev <= before.rev) return Response.json(ack(await snapshot(db), business), { status: 409, headers: { 'cache-control': 'no-store' } });
   if (before.document && (JSON.parse(before.document) as SettingsDocument).business !== document.business) throw new SettingsError('business_binding_mismatch');
-  if (before.owner_id && document.owner_id && before.owner_id !== document.owner_id) throw new SettingsError('business_owner_binding_mismatch');
+  // Another owner is taken only where the tool's own owner accepted them, in the tool. Nothing the Business signs says so.
+  if (before.owner_id && document.owner_id && before.owner_id !== document.owner_id && !await options.acceptsOwner?.(before.owner_id, document.owner_id)) throw new SettingsError('business_owner_binding_mismatch');
   const ownerId = document.owner_id ?? before.owner_id;
   const storedTeam = await managed(db);
   if (ownerId && storedTeam.some(row => row.businessId === ownerId)) throw new SettingsError('business_owner_binding_mismatch');
@@ -40,8 +41,8 @@ export async function apply(options: Options, signed: SettingsDocument, supplied
   const goneListed = gone ? document.team!.filter(member => gone.emails.has(member.email) || !!member.id && gone.businessIds.has(member.id)) : [];
   const stored: SettingsDocument = gone ? { ...document, team: document.team!.filter(member => !goneListed.includes(member)) } : document;
   const statements = [db.prepare('INSERT INTO bs_settings(singleton) VALUES(1) ON CONFLICT(singleton) DO NOTHING'),
-    db.prepare(`UPDATE bs_settings SET rev=?,document=?,applied_at=?,stopped=?,token=?,owner_id=? WHERE singleton=1 AND stopped=0 AND rev=?`)
-    .bind(document.rev, document.detached ? before.document : JSON.stringify(stored), now, document.detached ? 1 : 0, token, document.detached ? before.owner_id : ownerId, before.rev)];
+    db.prepare(`UPDATE bs_settings SET rev=?,document=?,applied_at=?,stopped=?,token=?,owner_id=? WHERE singleton=1 AND stopped=0 AND rev=? AND owner_id IS ?`)
+    .bind(document.rev, document.detached ? before.document : JSON.stringify(stored), now, document.detached ? 1 : 0, token, document.detached ? before.owner_id : ownerId, before.rev, before.owner_id)];
   if (!document.detached && business.values.includes('logo')) {
     if (!document.logo) statements.push(db.prepare(`DELETE FROM bs_logo WHERE ${guard.sql}`).bind(...guard.args));
     else if (bytes) statements.push(db.prepare(`INSERT INTO bs_logo(singleton,sha256,type,bytes) SELECT 1,?,?,? WHERE ${guard.sql}

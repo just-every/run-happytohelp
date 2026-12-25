@@ -10,6 +10,7 @@ import {rerSelected} from '../../modules/integrations/rer-mail-contract'
 import {ownerSigninAddress} from '../../modules/identity/owner-signin-mail'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {ANSWER_TOOL} from './outside-desk-names'
+import {businessOwnerSection} from './business-owner-page'
 import {ownKeyScopes} from './own-keys'
 import {ownerClaimStatus} from './owner-claim-status'
 import {wordsOf} from './owner-today'
@@ -27,7 +28,7 @@ export async function underAccess(env:Env,options:AgentDoorOptions):Promise<Agen
  if(env.RER_DEMO==='1')return options
  const ask=asksOnly(env),limits=ask?await readLimits(env.DB):null
  const asking=limits?{...options,ownKeys:options.ownKeys&&askingKeys}:options
- return {...asking,...(limits?{companyPolicy:limitedPolicy(asking,limits)}:{}),businessAccess:ask?.mode??'enter',businessAccessEnds:alsoEnds,ownerSection:()=>section(env,options,ask)}
+ return {...asking,...(limits?{companyPolicy:limitedPolicy(asking,limits)}:{}),businessAccess:ask?.mode??'enter',businessAccessEnds:alsoEnds,ownerSection:async()=>await section(env,options,ask)+await businessOwnerSection(env)}
 }
 
 /** For the owner, on the Agents page and in what rer prints before it turns the choice on. */

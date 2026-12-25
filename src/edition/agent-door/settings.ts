@@ -2,6 +2,7 @@ import {createBusinessSettings,type TeamAdapter,type ManagedMember} from '../../
 import {SettingsError} from '../../vendor/agent-base/modules/business-settings/types.ts'
 import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
+import {acceptsOwner} from './business-owner'
 import {linkedProject} from './people.ts'
 
 /** The opaque placeholder an erasure by v0.4.19 or earlier renamed a roster address to. */
@@ -73,4 +74,4 @@ export function nativeTeam(env:Env):TeamAdapter {
   },
  }
 }
-export function happySettings(env:Env,team:TeamAdapter=nativeTeam(env)){return createBusinessSettings({db:env.DB,trust:typeof env.RER_BUSINESS_TRUST==='string'?env.RER_BUSINESS_TRUST:null,business:{settings:1,values:['display_name'],team:{roles:{admin:'admin',member:'operator'}}},team})}
+export function happySettings(env:Env,team:TeamAdapter=nativeTeam(env)){return createBusinessSettings({db:env.DB,trust:typeof env.RER_BUSINESS_TRUST==='string'?env.RER_BUSINESS_TRUST:null,business:{settings:1,values:['display_name'],team:{roles:{admin:'admin',member:'operator'}}},team,acceptsOwner:acceptsOwner(env)})}

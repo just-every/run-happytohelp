@@ -19,7 +19,7 @@ const ticketProjectionMigrations=[
   const sql=readFileSync(new URL('../../migrations/'+migration,import.meta.url),'utf8');
   const replacements=new Map();
   for(const [,name] of sql.matchAll(/^DROP (?:INDEX|TRIGGER|TABLE) (\w+);$/gm)) replacements.set(name,undefined);
-  for(const [definition,name] of sql.matchAll(/^CREATE TRIGGER (\w+)\b[\s\S]*?^END;/gm)){
+  for(const [definition,name] of sql.matchAll(/^CREATE TRIGGER (\w+)\b[\s\S]*?;\s*END;$/gm)){
     if(replacements.has(name)) replacements.set(name,{type:'trigger',sql:definition.slice(0,-1)});
   }
   for(const [definition,type,name] of sql.matchAll(/^CREATE (INDEX|VIEW) (\w+)\b[\s\S]*?;/gm)){

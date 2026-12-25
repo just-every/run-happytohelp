@@ -20573,7 +20573,7 @@
       "executable": false
     },
     "tests/helpers/upgrade-schema-expectations.mjs": {
-      "sha256": "f0070c4a3b9cb3d9434b54a384cb9a4b38d567c0ff650486ac332a282534d0a4",
+      "sha256": "8386ec97b457fe2af1b4f1e6271f3cc506719abb2550c304a2dfcdbce559e25d",
       "executable": false
     },
     "tests/helpers/upgrade-snapshot.mjs": {

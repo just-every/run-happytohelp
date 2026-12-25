@@ -7,8 +7,9 @@ import { businessRole } from './people.ts'
 import { unproven } from './person-proof.ts'
 import type { AgentDoorOptions, Person, Principal, Runtime } from './types.ts'
 
-/** The scopes an owner's own agent gets: `look` for "Look only", and `work` on top of it for "Look and work". */
-export interface OwnKeyOptions { look: string[]; work?: string[] }
+/** The scopes an owner's own agent gets: `look` for "Look only", and `work` on top of it for "Look and work". `ask`, on top of both, is
+ * what an agent may only ask for: each such call waits for the owner's own yes, whatever the policy says (modules/business-access). */
+export interface OwnKeyOptions { look: string[]; work?: string[]; ask?: string[] }
 
 // Keep these with the door. The CLI also consumes types.ts on its own.
 declare module './types.ts' {
@@ -32,7 +33,7 @@ const MAX_DAYS = 90, DAY = 86400000, TOKEN = /^rerk_[0-9a-f]{64}$/, MADE = 'agen
 // Own keys share agent_door_installer_grants. Each is an agent of its own, `own:<id>`, where an installer's is `installer:<id>`;
 // `job` holds the choice and `kid` the maker's access version. A door that predates own keys finds no such kid and admits none.
 const OWN = "g.agent GLOB 'own:*'"
-export type KeyAccess = 'look' | 'work'
+export type KeyAccess = 'look' | 'work' | 'ask'
 export type KeyState = 'active' | 'stopped' | 'expired' | 'access_ended' | 'not_offered'
 interface KeyRow { id: string; kid: string; agent: string; agent_name: string; job: KeyAccess; scopes: string; sponsor: string; issued_at: number; expires_at: number; revoked_at: number | null; agent_revoked: number }
 
@@ -41,19 +42,19 @@ const digest = async (token: string) => hex(await crypto.subtle.digest('SHA-256'
 export const isOwnKeyAgent = (agent: string) => agent.startsWith('own:')
 
 /** The scopes a choice opens now, or none when the seed no longer offers it. */
-export function offeredScopes({ look, work = [] }: OwnKeyOptions, access: KeyAccess): string[] {
-  return access === 'look' ? look : work.length ? [...look, ...work] : []
+export function offeredScopes({ look, work = [], ask = [] }: OwnKeyOptions, access: KeyAccess): string[] {
+  return access === 'look' ? look : access === 'work' ? work.length ? [...look, ...work] : [] : ask.length ? [...look, ...work, ...ask] : []
 }
 
 /** Construction-time checks: every scope opens something, and "Look only" opens nothing that writes. */
 export function validateOwnKeys({ options, tools }: Runtime) {
   if (options.ownKeys === undefined) return
-  const { look, work = [] } = options.ownKeys ?? {}
-  if (!Array.isArray(look) || !look.length || !Array.isArray(work) || new Set([...look, ...work]).size !== look.length + work.length) throw new TypeError('Invalid own key options')
+  const { look, work = [], ask = [] } = options.ownKeys ?? {}
+  if (!Array.isArray(look) || !look.length || !Array.isArray(work) || !Array.isArray(ask) || new Set([...look, ...work, ...ask]).size !== look.length + work.length + ask.length) throw new TypeError('Invalid own key options')
   if (typeof options.people.accessVersion !== 'function') throw new TypeError('Own keys need people.accessVersion')
   const open = tools.filter(tool => tool.exposure !== 'invoke')
   const served = new Set([...open.map(tool => tool.scope), ...options.resources?.map(resource => resource.scope) ?? []])
-  for (const scope of [...look, ...work]) if (typeof scope !== 'string' || !scope || !served.has(scope)) throw new TypeError(`Own key scope opens nothing: ${scope}`)
+  for (const scope of [...look, ...work, ...ask]) if (typeof scope !== 'string' || !scope || !served.has(scope)) throw new TypeError(`Own key scope opens nothing: ${scope}`)
   const writer = open.find(tool => !tool.readOnly && look.includes(tool.scope))
   if (writer) throw new TypeError(`Own key scope ${writer.scope} is not only for looking: ${writer.name}`)
 }
@@ -120,7 +121,7 @@ async function makeOwnKey(rt: Runtime, request: Request, maker: Person): Promise
   if (!body || typeof body !== 'object' || Object.keys(body).some(key => !['name', 'access', 'days'].includes(key))) return error('invalid_arguments')
   const name = typeof body.name === 'string' ? body.name.trim() : '', { access, days } = body
   if (!name || name.length > KEY_NAME_LENGTH || /\p{C}/u.test(name)) return error('invalid_arguments', 400, { field: 'name' })
-  if (access !== 'look' && access !== 'work' || !offeredScopes(rt.options.ownKeys!, access).length) return error('invalid_arguments', 400, { field: 'access' })
+  if (access !== 'look' && access !== 'work' && access !== 'ask' || !offeredScopes(rt.options.ownKeys!, access).length) return error('invalid_arguments', 400, { field: 'access' })
   if (typeof days !== 'number' || !Number.isInteger(days) || days < 1 || days > MAX_DAYS) return error('invalid_arguments', 400, { field: 'days' })
   const { person, version } = await ownerAccess(rt.options, maker.id)
   if (!person || version === null) return error('forbidden', 403)

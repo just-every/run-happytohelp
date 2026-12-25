@@ -1,5 +1,7 @@
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
+import {asksOnly} from '../../platform/business-ask'
+import {readLimits} from '../../vendor/agent-base/modules/business-access/limits'
 import {decide} from '../../vendor/agent-base/modules/agent-door/policy/decide'
 import {CATALOGUE_V2} from '../../vendor/agent-base/modules/agent-door/policy/catalogue'
 import type {PolicyDocument} from '../../vendor/agent-base/modules/agent-door/policy/document'
@@ -27,7 +29,9 @@ export async function companyRule(env:Env,projectId:string):Promise<BusinessRule
  const row=await env.DB.prepare(`SELECT s.local_document,json_extract(p.settings_json,'$.ai_reply_rule.rule') rule FROM h2h_business_project b
   LEFT JOIN agent_door_state s ON s.id=1 LEFT JOIN project_settings p ON p.project_id=b.project_id WHERE b.singleton=1 AND b.project_id=?`).bind(projectId).first<{local_document:string|null;rule:BusinessRule|null}>()
  if(!row)return null
- return env.RER_OWNER_CLAIM_ISSUER?row.rule:row.local_document?customerRule(JSON.parse(row.local_document)):null
+ if(env.RER_OWNER_CLAIM_ISSUER)return row.rule
+ const own=row.local_document?customerRule(JSON.parse(row.local_document)):null,limit=asksOnly(env)?customerRule((await readLimits(env.DB)).document):null
+ return own==='blocked'||limit==='blocked'?'blocked':own??limit
 }
 
 interface Standing{envelope:string;project_id:string;settings_json:string|null}

@@ -143,6 +143,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   if (recent) content += recent
   if (counts) content += countTable(counts.results, weekStart)
   if (role === 'owner' && rt.options.ownKeys) content += `<section aria-labelledby="own-agent-title"><h2 id="own-agent-title">Your own agent</h2><p>Let an agent you run, such as Claude Code or Codex, use this app. See what it did last and stop it.</p><a href="${OWN_KEYS_PAGE}" data-own-keys-link>Let your own agent in</a></section>`
+  if (role === 'owner' && rt.options.ownerSection) content += await rt.options.ownerSection()
   if (role === 'owner' && rt.options.installer) content += grantList((await installerGrants(rt)).filter(grant => !isOwnKeyAgent(grant.agent.id)))
   if (complete) content += policy
   return shell(rt, 'Agents', content + zone, 200, true)

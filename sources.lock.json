@@ -5701,7 +5701,7 @@
       "executable": false
     },
     "src/modules/access/route-permissions.ts": {
-      "sha256": "43d06ee8781e5164380f1572fa10790d7ad7d6b5612b269450e5d12d478a2774",
+      "sha256": "ebd1b1ed1d231c3486841d4956e25e035af711515cbe9b62e3895906f65fbf5a",
       "executable": false
     },
     "src/modules/access/routes.ts": {

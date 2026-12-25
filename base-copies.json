@@ -6828,7 +6828,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": {
-          "sha256": "da9fa4c76ff08279c82ee947922583c86b67bab38cbd91b79ffa68f84e230343",
+          "sha256": "294a115b8eaee98fdbadb7a92796f0002344649f29ab02509019be4872982be1",
           "mode": "100644"
         }
       }

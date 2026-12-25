@@ -2387,7 +2387,7 @@
           "kept_waiting": {
             "type": "integer",
             "minimum": 0,
-            "description": "With needs_reply alone for the linked Business owner, the latest time in milliseconds a still waiting message was heard in the kept desk, or zero. Zero or absence does not show that nobody waits there. Read the desk separately."
+            "description": "With needs_reply alone, for the owner who runs this installation, by a Run Edit Run Business or a key they made, the latest time in milliseconds a still waiting message was heard in the kept desk, or zero. Zero or absence does not show that nobody waits there. Read the desk separately."
           },
           "mail_arrival": {
             "type": "object",

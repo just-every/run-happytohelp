@@ -49,7 +49,8 @@ async function sizeAwarePlan(verificationPlan) {
    reason: 'Query or migration changes require successful size coverage',
    matrix: {include: verificationPlan.push.map(({name, browser}) => ({name, browser}))}};
  }
- return {...decision, size_check: selected && !['reuse', 'slow'].includes(decision.coverage)};
+ // A full run is complete with this check, so that main can reuse the proof of a commit that a branch already ran in full.
+ return {...decision, size_check: decision.coverage === 'full'};
 }
 
 const mode = process.argv[2];

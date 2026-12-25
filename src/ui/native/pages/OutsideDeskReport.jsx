@@ -24,6 +24,7 @@ export default function OutsideDeskReport({desk}){
    {typeof report.open_there==='number'&&<li>Open in {desk.desk} at the last look: {tickets(report.open_there)}</li>}
    <li>Answers sent by your agent: {report.answers_sent}</li>
    <li>Drafts written: {report.drafts.written}{report.drafts.written>0&&<ul>{drafts.map(([key,label])=><li key={key}>{report.drafts[key]} {label}</li>)}</ul>}</li>
+   {report.questions.asked>0&&<li>Questions to your team: {report.questions.asked}, {report.questions.stands===0?'none of them open':`${report.questions.stands} still open`}</li>}
   </ul>
   {desk.answers_of_kinds?.length>0&&<><h3>Last answers by kind</h3>
    <p className="settings-note">Your agent names the kinds and decides what belongs to each. A yes to one kind stands on the <a href="/agents">Agents</a> page, where you take it back.</p>

@@ -24,6 +24,8 @@ export interface DeskMessage {
  public:boolean
  text:string
  at:number
+ /** Somebody changed it after it was written. Absent where the desk does not say so or lets nobody do it. */
+ edited?:boolean
 }
 /** The newest messages, oldest first. `cut`: there are older ones. */
 export interface DeskThread {ticket:DeskTicket;customer:{name:string|null;email:string|null};messages:DeskMessage[];cut:boolean}
@@ -93,6 +95,8 @@ export interface OutsideDesk {
   * numbers of tickets that may not be opened. */
  earlier(words:readonly string[],current:string,never:readonly string[],limit:number):Promise<DeskFound>
  write(number:string,write:DeskWrite):Promise<DeskWritten>
+ /** Takes away a private note of the connected account, for good. Null where the desk has nothing of the kind. Asked again, it is `gone`. */
+ readonly remove:((id:string)=>Promise<'gone'|'refused'|'lost'>)|null
  /** Asks the desk whether a write whose answer was lost is there. `after`: the newest message before it. */
  find(number:string,write:Pick<DeskWrite,'text'|'public'|'marker'>,after:string):Promise<string|null>
  /** The people there in whose name an answer can go. The connected account comes first. */

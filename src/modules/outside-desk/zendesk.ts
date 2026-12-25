@@ -91,6 +91,8 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    const id=(data?.audit?.events??[]).find((event:any)=>event.type==='Comment')?.id
    return id?{state:'done',id:String(id)}:{state:'lost'}
   },
+  // Zendesk's API can black out words of a comment for good, and neither change nor delete one.
+  remove:null,
   async find(number,{marker}){
    let after:string|undefined
    for(let page=0;page<3;page++){

@@ -34,7 +34,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   const name=row.requester?.name??null
   return {cut:false,messages:[
    {id:'0',from:'customer' as const,author:name,author_id:row.requester_id?String(row.requester_id):null,public:true,text:String(row.description_text??''),at:time(row.created_at)},
-   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at)})),
+   ...all.map((item):DeskMessage=>({id:String(item.id),from:item.incoming?'customer':'company',author:item.incoming?name:null,author_id:item.user_id?String(item.user_id):null,public:!item.private,text:String(item.body_text??''),at:time(item.created_at),edited:Boolean(item.last_edited_at)})),
   ]}
  }
  const single=async(number:string)=>read(`tickets/${number}?include=requester`)
@@ -80,6 +80,15 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
     return status<300?{state:'done',id:String(data.id)}:{state:'refused',status}
    }catch(error){
     if(error instanceof DeskError&&error.code==='desk_unreachable')return {state:'lost'}
+    throw error
+   }
+  },
+  async remove(id){
+   try{
+    const {status}=await api.ask('/api/v2/conversations/'+encodeURIComponent(id),{method:'DELETE'})
+    return status<300||status===404?'gone':status>=500?'lost':'refused'
+   }catch(error){
+    if(error instanceof DeskError&&error.code==='desk_unreachable')return 'lost'
     throw error
    }
   },

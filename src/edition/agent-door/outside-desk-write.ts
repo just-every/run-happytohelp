@@ -41,11 +41,8 @@ export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAut
  }
  return perform(env,desk,row,now.thread,author,guard,async thread=>(await evidence(env,ticket,thread,!desk.conditional)).revision===now.revision)
 }
-/** The notes on this message that are there already, once nothing is without an answer any more. */
-export async function earlierNotes(env:Env,desk:OutsideDesk,ticket:TicketRow,base:string):Promise<WriteRow[]>{
- const [open,notes]=await env.DB.batch([env.DB.prepare(unsettledSql).bind(ticket.project_id,ticket.id),
-  env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND ticket_id=? AND kind='note' AND base_id=? AND state='done'`).bind(ticket.project_id,ticket.id,base)])
- if(!open!.results.length)return notes!.results as unknown as WriteRow[]
- await settleEarlier(env,desk,open!.results[0] as unknown as WriteRow)
- return earlierNotes(env,desk,ticket,base)
+/** Before the notes on a ticket are compared with a new one, nothing there may be without an answer any more. */
+export async function settleOpen(env:Env,desk:OutsideDesk,ticket:TicketRow){
+ const open=await env.DB.prepare(unsettledSql).bind(ticket.project_id,ticket.id).first<WriteRow>()
+ if(open)await settleEarlier(env,desk,open)
 }

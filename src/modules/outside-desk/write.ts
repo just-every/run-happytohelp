@@ -27,6 +27,8 @@ async function settle(env:Env,row:WriteRow,state:WriteState,remote:string|null=n
  await env.DB.batch([
   // Words that are there are there, whatever was believed of them before.
   env.DB.prepare(`UPDATE outside_writes SET state=?,remote_id=?,settled_at=? WHERE id=? AND state IN ('sending','unconfirmed'${state==='done'?",'failed'":''})`).bind(state,remote,at,row.id),
+  // A note there can make an older one past. The next look reads the ticket afresh and sees to what could not be done at once.
+  ...(state==='done'&&row.kind==='note'?[env.DB.prepare("UPDATE outside_tickets SET stamp='' WHERE id=? AND state<>'erased'").bind(row.ticket_id)]:[]),
   // The receipt of the call says what became of it, and never what was written.
   env.DB.prepare(`UPDATE h2h_agent_operations SET result_json=json_set(result_json,'$.state',?) WHERE id=? AND project_id=?`).bind(state,row.id,row.project_id),
   ...(state==='done'&&row.kind==='answer'?[env.DB.prepare("UPDATE outside_tickets SET state='answered',excerpt='',waiting_since=NULL,quiet_at=? WHERE id=? AND last_public_id=?").bind(now,row.ticket_id,row.base_id)]:[]),

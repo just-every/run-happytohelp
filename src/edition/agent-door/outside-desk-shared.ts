@@ -5,6 +5,8 @@ import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketR
 import {noteNamed} from '../../modules/outside-desk/look'
 import {evidence,sameRules,type Evidence} from '../../modules/outside-desk/revision'
 import {wasOpen} from '../../modules/outside-desk/shown'
+import {isQuestion} from '../../modules/outside-desk/own-notes'
+import {quoted} from '../../modules/outside-desk/words'
 import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {targetId} from './input'
@@ -19,9 +21,10 @@ export const outsideId={...targetId,description:`The ticket in the other desk, a
 export const baseInput={type:'string',minLength:1,maxLength:100,description:`last_message_id from ${READ}, read just before. If anybody wrote in public since, nothing is written.`}
 export const revisionInput={type:'string',minLength:1,maxLength:100,description:`revision from the same ${READ}. It also covers the private notes there and the owner’s rules. If one of them changed since, nothing is written, and you read the ticket again.`}
 export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLength:20000,description})
-export const restsOnInput={type:'object',description:'Only what you really used for these words: without it they would say something else. The owner sees it, the customer never does. Leave both lists empty when you used nothing: that is said too.',
+export const restsOnInput={type:'object',description:'Where these words come from. A teammate checks them by it before sending them, so one source that has nothing to do with them costs the trust in all. Name a source only when a sentence of content says what it says because of it. The customer never sees it. Leave both lists empty when there is none: that is said too.',
  properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket. Not one that you read and did not use.`},
-  rules:{type:'array',items:targetId,maxItems:5,uniqueItems:true,description:`Ids of rules from ${READ} that decide something in these words. Leave out a rule about another matter, although you follow it.`}},required:['answers','rules'],additionalProperties:false}
+  rules:{type:'array',maxItems:5,uniqueItems:true,description:`Rules from ${READ} that a sentence of content repeats or applies. Leave out one you only kept to, such as what never to promise, and one about another matter.`,
+   items:object({id:targetId,part:{type:'string',minLength:3,maxLength:300,description:'The words of that rule which the sentence uses, copied from it. The note shows these words and not the rest, since one rule can speak of several things.'}})}},required:['answers','rules'],additionalProperties:false}
 
 const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
  desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
@@ -108,31 +111,37 @@ export function requireRules(rules:readonly RuleRow[],revision:unknown){
 export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
-export function written(row:Pick<WriteRow,'id'|'state'|'kind'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
+export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
  const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
  if(row.state==='changed')throw moved('any')
  if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused})
  if(row.state==='failed')throw new ToolRefusal('desk_unreachable',undefined,{reason:`${desk} did not take it, and it is not on the ticket. Send it again with a new idempotency_key.`})
  const done=row.state==='done'
  return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',
-  next:done?row.kind==='note'?'It is on the ticket as a private note. A person sends it, changes it or throws it away there. HappyToHelp sees which.':`${desk} has it as the public answer.`
+  next:done?row.kind==='note'?isQuestion(row)?`Your question is on the ticket as a private note of its own. It stands until a teammate writes there or you take it back with takes_back. ${READ} shows what became of it. If the customer still waits and no draft of yours is there, now leave one reply that is true and useful if it is sent before anybody answers you.`
+   :'It is on the ticket as a private note. A person sends it, changes it or throws it away there. HappyToHelp sees which.':`${desk} has it as the public answer.`
    :`${noun} was sent to ${desk}, but its answer was lost. Do not send it again. HappyToHelp asks ${desk} within minutes whether it is there, and the next call for this ticket asks first.`}
 }
 export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})
 
-interface RestsOn {answers:string[];rules:string[]}
-export interface Named {answers:string[];rules:Pick<RuleRow,'id'|'content'>[]}
+/** An answer that waited for the owner before a rule was named by its words holds the ids alone, and he was shown the whole rule. */
+interface RestsOn {answers:string[];rules:(string|{id:string;part:string})[]}
+export interface Named {answers:string[];rules:{id:string;part:string}[]}
 /** Only what the agent was really shown for this ticket can be named. */
 export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  const {answers,rules}=given as RestsOn,shown=JSON.parse(ticket.earlier_json) as string[],named=answers.map(number=>number.replace(/^#/,''))
- if(named.some(number=>!shown.includes(number)))throw invalidArgument('rests_on.answers',`numbers of earlier answers that ${EARLIER} gave for this ticket. Ask it first, or leave the list empty`,[])
- const found=kept.filter(rule=>rules.includes(rule.id)).map(({id,content})=>({id,content}))
- if(found.length!==rules.length)throw invalidArgument('rests_on.rules',`ids of rules as ${READ} gives them now, or an empty list`,[])
- return {answers:named,rules:found}
+ if(named.some(number=>/\D/.test(number)||!shown.includes(number)))throw invalidArgument('rests_on.answers',`numbers of earlier answers that ${EARLIER} gave for this ticket. Ask it first, or leave the list empty`,[])
+ return {answers:named,rules:rules.map((given,index)=>{
+  const {id,part}=typeof given==='string'?{id:given,part:null}:given,rule=kept.find(rule=>rule.id===id)
+  if(!rule)throw invalidArgument(`rests_on.rules[${index}].id`,`id of a rule as ${READ} gives it now. Leave the rule out when there is none`)
+  const shown=part===null?rule.content:quoted(rule.content,part)
+  if(!shown)throw invalidArgument(`rests_on.rules[${index}].part`,`words that stand in this rule, copied from it. It says: “${rule.content}” If no sentence of yours comes from it, leave the rule out`)
+  return {id,part:shown}
+ })}
 }
-/** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and his rules: a
- * subject there is somebody else's text and could pass for a rule. `named`: how much of a rule stands there. Naming none is not the
+/** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and the words of his rules that
+ * were used: a subject there is somebody else's text and could pass for a rule. Naming none is not the
  * same as finding none: the words may still speak of one, so the line says which of the two it is. */
-export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>,named=(rule:string)=>rule)=>answers.length||rules.length
- ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>`your rule “${named(rule.content)}”`)].join(', and on ')+'.'
+export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>)=>answers.length||rules.length
+ ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>`your rule “${rule.part}”`)].join(', and on ')+'.'
  :`Your agent linked no earlier answer and no rule to this. ${earlier_json==='[]'?'HappyToHelp has shown it no earlier answer for this ticket.':'It was shown earlier answers for this ticket.'} Check it with care.`

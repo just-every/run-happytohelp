@@ -2727,6 +2727,9 @@ customer, offers no help, mails nobody, reads no new ticket for triage and write
 draft. That includes a draft a teammate asks for: whoever presses Stop expects that
 nothing writes any more. An answer that is being written then is thrown away.
 
+The button **Pause agents** in your Business does not reach HappyToHelp yet. It will once your Business sends
+its pause to the tools, in one of its next versions. Until then use **Pause agents** here, or **Stop** in your Business.
+
 - **Nothing a customer writes is lost.** Their message waits with your team, as with AI
   replies off.
 - **It says so.** The AI page and Setup say that AI is off for now, why, and what starts it

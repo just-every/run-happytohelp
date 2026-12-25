@@ -73,4 +73,4 @@ export function nativeTeam(env:Env):TeamAdapter {
   },
  }
 }
-export function happySettings(env:Env){return createBusinessSettings({db:env.DB,trust:typeof env.RER_BUSINESS_TRUST==='string'?env.RER_BUSINESS_TRUST:null,business:{settings:1,values:['display_name'],team:{roles:{admin:'admin',member:'operator'}}},team:nativeTeam(env)})}
+export function happySettings(env:Env,team:TeamAdapter=nativeTeam(env)){return createBusinessSettings({db:env.DB,trust:typeof env.RER_BUSINESS_TRUST==='string'?env.RER_BUSINESS_TRUST:null,business:{settings:1,values:['display_name'],team:{roles:{admin:'admin',member:'operator'}}},team})}

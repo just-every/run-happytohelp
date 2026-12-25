@@ -26,7 +26,7 @@ async function facts(db, key) {
       : has.has('agent_door_state') ? 'EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL)' : '0',
     ended: has.has('bs_settings') ? 'EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)' : '0',
     paused: has.has('agent_door_state') ? `EXISTS(SELECT 1 FROM agent_door_state WHERE id=1
-      AND (local_paused=1 OR COALESCE(json_extract(envelope,'$.paused'),0)=1))` : '0',
+      AND (local_paused<>0 OR COALESCE(json_extract(envelope,'$.paused'),0)=1))` : '0',
     own: active(OWN),
     // Without an import-kit key every saved door counts.
     off: { sql: `(${active(OFF)}${door ? ` OR EXISTS(SELECT 1 FROM ik_door_settings WHERE enabled=0${key === undefined ? '' : ' AND installation_id=?'})` : ''})`,

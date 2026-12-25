@@ -51,8 +51,9 @@ function project(record: FeedRow, now: number) {
     resources, resource_count: Math.max(resources.length, row.tool === 'resources/read' ? links.length : row.resource_count ?? links.length) }
 }
 
-/** A signed Business pull; no credential, person session or outbound request. */
-export async function relayDecisions(rt: Runtime, request: Request): Promise<Response> {
+/** A signed Business pull; no credential, person session or outbound request. `bound`: the Business of a tool that holds no policy of
+ * it, because it lets it ask and not enter (modules/business-access). */
+export async function relayDecisions(rt: Runtime, request: Request, bound: string | null = null): Promise<Response> {
   if (request.method !== 'POST') return error('method_not_allowed', 405)
   const pull = await pullBody(request)
   if (pull === null) return error('relay_invalid')
@@ -71,13 +72,13 @@ export async function relayDecisions(rt: Runtime, request: Request): Promise<Res
   // current pairing. Join only public state from approvals and reviews.
   const records = (await db.prepare(`SELECT context.business,head.head,feed.sequence,a.row,
       p.state AS approval_state,json_extract(p.saved,'$.expires_at') AS expires_at,v.state AS review_state
-    FROM (SELECT (SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1) AS business) context
-    CROSS JOIN (SELECT COALESCE(MAX(sequence),0) AS head FROM agent_door_relay WHERE business=?) head
-    LEFT JOIN (SELECT sequence,decision_id FROM agent_door_relay WHERE business=? AND sequence>? ORDER BY sequence LIMIT ?) feed ON 1=1
+    FROM (SELECT COALESCE(?1,(SELECT json_extract(envelope,'$.business') FROM agent_door_state WHERE id=1)) AS business) context
+    CROSS JOIN (SELECT COALESCE(MAX(sequence),0) AS head FROM agent_door_relay WHERE business=?2) head
+    LEFT JOIN (SELECT sequence,decision_id FROM agent_door_relay WHERE business=?2 AND sequence>?3 ORDER BY sequence LIMIT ?4) feed ON 1=1
     LEFT JOIN agent_door_audit a ON a.id=feed.decision_id
     LEFT JOIN agent_door_approvals p ON p.id=json_extract(a.row,'$.approval.id')
     LEFT JOIN agent_door_reviews v ON v.id=json_extract(a.row,'$.review.id')
-    ORDER BY feed.sequence`).bind(value.business, value.business, value.after, value.limit).all<FeedRow>()).results
+    ORDER BY feed.sequence`).bind(bound, value.business, value.after, value.limit).all<FeedRow>()).results
   if (records[0]?.business !== value.business) return new Response(null, { status: 404 })
   const head = records[0]!.head, decisions: ReturnType<typeof project>[] = []
   let cursor = Number(value.after), decisionBytes = 0

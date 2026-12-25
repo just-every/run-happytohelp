@@ -22,6 +22,8 @@ import type { AppEnv } from './platform/env'
 import { projectCors } from './platform/cors'
 import { overloadAnswer,overloadedRequest,overloadRetryAfter,retryOverloaded } from './platform/d1-overload'
 import { readEffects } from './platform/read-effects'
+import {asksOnly} from './platform/business-ask'
+import {startBusinessAccess} from './edition/agent-door/business-access'
 import {busyFormResponse} from './modules/public-site/busy-form'
 import { ownerClaim } from './modules/identity/owner-claim'
 import { handleOwnerSignin } from './modules/identity/owner-signin.mjs'
@@ -71,6 +73,12 @@ import {voiceRoutes} from './modules/voice/routes'
 export const app = new Hono<AppEnv>({router:new TrieRouter()})
 // Outermost: a read's held records are written after every other D1 statement of its dispatch (platform/read-effects.ts).
 app.use('*',readEffects)
+// Then what the owner lets his Business do here, before any road into this app (edition/agent-door/business-access.ts).
+app.use('*',async(c,next)=>{
+ await startBusinessAccess(c.env)
+ if(asksOnly(c.env)){const {handleBusinessRequest}=await import('./edition/agent-door/index.ts');const response=await handleBusinessRequest(c.req.raw,c.env);if(response)return response}
+ await next()
+})
 app.use('*',async(c,next)=>{if(isAgentPath(c.req.path)){const {handleAgentRequest}=await import('./edition/agent-door/index.ts');const response=await handleAgentRequest(c.req.raw,c.env);if(response)return response}await next()})
 app.use('/api/rer/import/*',async(c,next)=>{const response=await handleImportDoor(c.req.raw,c.env);if(response)return response;await next()})
 app.all('/api/rer/agent-import/uploads',async c=>{

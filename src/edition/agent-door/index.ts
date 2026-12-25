@@ -4,6 +4,8 @@ import {catchupScope} from '../../modules/move-in/door/catchup/order'
 import {receiverDeployment} from './receiver-deployment'
 import {effectOwner} from './effect-owner'
 import {holdForOwner} from './ask-owner'
+import {fromBusiness,underAccess} from './business-access'
+import {noteDecline} from './carried-no'
 import {readHeld,todayRead} from './marked-read'
 import {nativePress} from './native-press'
 import {PRESS_HEADER} from './native-press-wire'
@@ -24,7 +26,7 @@ import {happyInstaller} from './installer'
 import {INSTALLER_GRANT_PATH} from '../../vendor/agent-base/modules/agent-door/installer-grants'
 import {handleInstallerIssue} from './installer-issue'
 import {approvalPeople} from './installer-approval'
-import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
+import type {AgentDoorOptions,Person} from '../../vendor/agent-base/modules/agent-door/index'
 import type {ApprovalRecord} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {installationTrust} from './trust'
 import {followCompanyRule,startUnderCompanyRule} from './quiet-start'
@@ -74,8 +76,10 @@ export function happyDoorOptions(env:Env,origin:string,installerIdentity=false):
   prompts:[{name:'support-shift',title:'Support shift',description:'Read the selected ticket and current context, preserve private notes, prepare internal work and inspect native outcomes. Connector execution, sending and publication retain their native authority.',clauses:['CONVERSATION-001','CONTEXT-001','DELEGATION-001'],messages:()=>[{role:'user',content:{type:'text',text:'Read integrations first: mail_arrival says whether customer mail arrives and replies says what one approval covers. Find the customer ticket, read its transcript and context, then assign and add an internal note under current company policy. Read the ticket again to confirm the native effect. Never infer recovery or customer delivery from a connector claim.'}}]}],
  }
 }
-async function handleDoor(env:Env,origin:string,request:Request){
- const options=happyDoorOptions(env,origin,usesInstallerIdentity(request))
+/** `owner`: his answer came through his own computer (business-access). It counts as his press on the approval page. */
+async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
+ let options=happyDoorOptions(env,origin,usesInstallerIdentity(request))
+ if(owner)options.people={...options.people,session:async()=>owner,provesPerson:async()=>true}
  // The signed history contract first exists in catalogue 2. Preserve the
  // original discovery and OAuth scope lists until this installation adopts it.
  const path=new URL(request.url).pathname
@@ -85,6 +89,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
  const approvalId=request.method==='POST'?/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(path)?.[1]:undefined
  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
  options.companyPolicy=holdForOwner(options.people)
+ options=await underAccess(env,options)
  if(path===PRESS_PATH)return nativePress(env,options,request,'press')
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(PRESS_HEADER)==='v1')return nativePress(env,options,request,'read')
  const shownId=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
@@ -110,6 +115,7 @@ async function handleDoor(env:Env,origin:string,request:Request){
  const read=path===NATIVE_APPROVAL_READ_PATH?request.clone() as Request:null
  const asked=path==='/mcp'?request.clone() as Request:null,caller=asked?rememberCaller(options):undefined
  const repeat=asked?.clone() as Request|undefined
+ const noted=owner?request.clone() as Request:null
  let response=await createAgentDoor(options).handle(request)
  if(read&&response)return todayRead(env,options,read,response)
  if(path==='/api/rer/standing-approvals-read'&&response)return withoutKinds(response)
@@ -122,8 +128,15 @@ async function handleDoor(env:Env,origin:string,request:Request){
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)
+ if(declined&&owner)await noteDecline(env,declined,noted!)
  if(!response?.ok||!history&&!standing&&path!=='/agents')return response
  return withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,options)
+}
+const originOf=(request:Request,env:Env)=>typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
+/** While the Business may ask and not enter, all it sends ends here. Null: the setting is off, or the request is somebody else's. */
+export function handleBusinessRequest(request:Request,env:Env){
+ const origin=originOf(request,env)
+ return fromBusiness(env,origin,()=>happyDoorOptions(env,origin),(answer,owner)=>handleDoor(env,origin,answer,owner),request)
 }
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
@@ -135,7 +148,7 @@ export async function handleAgentRequest(request:Request,env:Env){
  return response
 }
 async function agentResponse(request:Request,env:Env,path:string){
- const origin=typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
+ const origin=originOf(request,env)
  try{if(path==='/api/rer/business-settings'){
   const response=await happySettings(env).handle(request)
   // A signed retry can acknowledge a revision whose settings committed before

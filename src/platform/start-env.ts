@@ -1,4 +1,6 @@
 import type {Env} from './env'
+import {asksOnly} from './business-ask'
+import {rerSelected} from '../modules/integrations/rer-mail-contract'
 
 /** Deploy settings the Worker applies at start, for every handler. rer deploys them as declared (deploy.json).
  * - H2H_PUBLIC_ORIGIN, the custom address that replaces the origin rer binds as APP_ORIGIN for every link this
@@ -8,6 +10,8 @@ import type {Env} from './env'
 export const startFault='H2H_PUBLIC_ORIGIN must be an exact HTTPS origin, without credentials, path, query or fragment. Fix it in the deploy settings and deploy again.'
 const started=new WeakMap<object,Env|null>()
 const set=(value:unknown):value is string=>typeof value==='string'&&value.trim()!==''
+/** A Business that may only ask relays no mail here: a sign-in link it carries could be opened on the way. */
+const relayOff={MAIL_MODE:'off',MAIL_PROVIDER:'none',MAIL_RELAY_URL:'',MAIL_API_KEY:''}
 const ownProviders=['resend','sendgrid','cloudflare']
 
 function exactOrigin(value:string){
@@ -31,7 +35,7 @@ function ownMail(env:Env){
 export function startEnv<E extends Env>(env:E):E|null{
  if(started.has(env))return started.get(env) as E|null
  const value=env.H2H_PUBLIC_ORIGIN,origin=set(value)?exactOrigin(value.trim()):undefined
- const mail=ownMail(env)
+ const mail=asksOnly(env)&&rerSelected(env)?relayOff:ownMail(env)
  const result=origin===null?null:origin||Object.keys(mail).length?{...env,...mail,...(origin?{APP_ORIGIN:origin}:{})}:env
  started.set(env,result)
  return result

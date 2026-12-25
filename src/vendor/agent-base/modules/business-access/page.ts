@@ -1,0 +1,28 @@
+import { escape } from '../agent-door/page-frame.ts'
+import type { AskMode } from './setting.mjs'
+
+/** What the page says under each setting. `signin`: how the owner gets in without the Business, or null when there is no way yet.
+ * `check`: links to what an owner checks here himself, because it was made before and still works. */
+export interface AccessFacts { app: string; mode: 'enter' | AskMode; signin: string | null; pausedByBusiness?: boolean; check: { href: string; label: string }[] }
+
+const list = (items: string[]) => `<ul class="items">${items.map(item => `<li>${item}</li>`).join('')}</ul>`
+const command = (value: string) => `<pre class="words">rer deploy --business ${value} --environment production</pre>`
+
+/** The section on Agents that tells an owner, in plain words, what their Business can do in this tool. */
+export function accessSection({ app: name, mode, signin, pausedByBusiness, check }: AccessFacts): string {
+  const app = escape(name), section = (body: string) => `<section aria-labelledby="business-access-title" data-business-access="${mode}"><h2 id="business-access-title">What your Business can do here</h2>${body}</section>`
+  if (mode === 'enter') return section(`<p>Your Business may enter. What it signs lets its agents read and work here, sets your agent policy and team, passes on your yes, and signs you in.</p>
+<details><summary>Let it ask, but not enter</summary><p>Then nothing your Business signs opens ${app}. You sign in to ${app} yourself, set the rules here, and make a key for your own agent. Your Business still gets the count of what waits, a list of what agents did, and Stop.</p>
+<p>Run this on your computer, with your own Cloudflare login:</p>${command('ask')}
+<p>${signin === null ? `<strong>First set a password in ${app}.</strong> Sign-in links come through your Business now, and they stop.` : `You can still get in: ${escape(signin)}.`} Everybody is signed out once, and every agent key, pass and lasting yes from before ends.</p></details>`)
+  const words = mode === 'ask-with-words'
+  return section(`<p><strong>Your Business may ask, not enter.</strong>${pausedByBusiness ? ' It has paused your agents. You can resume them above.' : ''}</p>
+<h3>It cannot</h3>${list([`let an agent, a person or itself in to ${app}`, 'read a conversation, or anything else kept here', 'allow more than your own rules allow, or resume what you paused', 'say yes in your name'
+    + (words ? ', except to one exact draft whose words your own computer sent it' : ''), 'add a person or give one more access', `send you a sign-in link for ${app}`])}
+<h3>It can</h3>${list(['see how many requests wait, and what your agents did: the action, when, the result and the ID of the record. No names and no text', 'pause all agents, and end that pause again, but never yours', 'refuse an action or make it wait for you, on top of your rules',
+    'remove a person or lower their access, and change your company name here', ...(words ? ['<strong>read the words of each request that waits, when your own computer carries them there. They can quote a customer</strong>'] : [])])}
+<h3>This setting does not cover</h3>${list([`the software: ${app} and its updates come from Run Edit Run. An update can change what is said here, so take one only when you want it`, 'what your own agent writes in its reports', 'whoever can sign in to your Cloudflare account, or use your computer',
+    ...(check.length ? [`what was made before and still works. Check it yourself: ${check.map(({ href, label }) => `<a href="${escape(href)}">${escape(label)}</a>`).join(', ')}`] : [])])}
+<details><summary>Change this</summary><p>${words ? 'To keep the words of requests here' : 'To read and answer requests in your Business, with their words'}:</p>${command(words ? 'ask' : 'ask-with-words')}<p>To let your Business enter again:</p>${command('enter')}
+<p>An older version of ${app} keeps your Business out too, but then the count and Stop wait until you update. Putting back a deployment from before you chose this brings the old access back.</p></details>`)
+}

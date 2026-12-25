@@ -15,6 +15,8 @@ import {withTicketSince,yesToShown} from './owner-answers'
 import {withLastingYes} from './lasting-yes'
 import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
+import {addressOfCall,addressOfRequest} from './address-door'
+import {withAddress,withStandingAddresses} from './address-pages'
 import {withKind,withStandingKinds} from './kind-pages'
 import {kindOfStanding} from './kind-policy'
 import {noteOpened,withOpened,withRunsOut} from './opened-requests'
@@ -104,6 +106,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  const shownId=approvalId??(request.method==='GET'?/^\/agents\/(?:api\/)?approvals\/([^/]+)$/.exec(path)?.[1]:undefined)
  const asking=shownId?await env.DB.prepare('SELECT * FROM agent_door_approvals WHERE id=?').bind(shownId).first<ApprovalRecord>():null
  const kind=await kindOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
+ const address=await addressOfRequest(options,asking,approvalId?request.clone() as Request:undefined)
  if(approvalId){
   const publication=await approvePublication(options,request,approvalId,asking)
   if(publication)return publication
@@ -117,7 +120,10 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  const history=path==='/agents/api/standing'||path.startsWith('/agents/api/standing/')
  const standing=/^\/agents\/(?:api\/)?standing\/([^/]+)/.exec(path)?.[1]
  if(standing)await kindOfStanding(env,options,standing)
- if(path==='/mcp')await kindOfCall(env,options,request.clone() as Request)
+ if(path==='/mcp'){
+  await kindOfCall(env,options,request.clone() as Request)
+  await addressOfCall(env,options,request.clone() as Request)
+ }
  if(path==='/mcp'||path==='/api/rer/standing-approvals-read'||path==='/agents'||path.startsWith('/agents/standing/')){
   options.db=publicationReads(options.db)
  }
@@ -134,13 +140,13 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(shownId&&response){
   if(request.method==='GET'&&response.ok&&!owner)await noteOpened(env,request,shownId)
   const shown=await withLastingYes(env,shownId,await withTimePassed(env,shownId,await withTicketSince(env,request,shownId,response)))
-  return withOwnLines(kind?await withKind(env,origin,kind,shown):shown)
+  return withOwnLines(kind?await withKind(env,origin,kind,shown):address?await withAddress(address,shown):shown)
  }
  const declined=request.method==='POST'&&response?.ok?/^\/agents\/api\/approvals\/([^/]+)\/reject$/.exec(path)?.[1]:undefined
  if(declined)await markDeclined(env,declined)
  if(declined&&owner)await noteDecline(env,declined,noted!)
  if(!response?.ok||!history&&!standing&&path!=='/agents')return response
- return withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,options)
+ return withStandingAddresses(env,request,await withStandingKinds(env,request,history?await publicationHistory(env.DB,response):response,options))
 }
 const originOf=(request:Request,env:Env)=>typeof env.APP_ORIGIN==='string'?new URL(env.APP_ORIGIN).origin:new URL(request.url).origin
 /** While the Business may ask and not enter, all it sends ends here. Null: the setting is off, or the request is somebody else's. */

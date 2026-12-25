@@ -276,7 +276,7 @@ separate act that can mail.
   `content`, `revision`, `last_message_id` and `idempotency_key`. Take the
   revision and last message ID from the current transcript. Optional
   `media_ids` refer to up to 20 unattached uploads owned by the sponsor in that
-  conversation. `money` says what the words do about money, `none` or `decides`; see
+  conversation, and `file_ids` to files you [handed over yourself](#send-a-file-with-a-mail). `money` says what the words do about money, `none` or `decides`; see
   [Money needs the owner's own yes](#money-needs-the-owners-own-yes). The agent door supports email and widget conversations, and
   requests another tool handed over through `POST /api/v1/conversations`. The
   reply uses the console’s thread, attachment checks and delivery path. Email
@@ -429,6 +429,48 @@ People who read in the chat or the customer portal see only your words, and the 
 desk the company keeps, such as Zendesk, adds its own frame to an answer: HappyToHelp cannot show
 that one.
 
+### Send a file with a mail
+
+A bill, a list or a photo goes with a reply or a first message, after the owner opened it and said yes.
+
+1. **Hand it over.** Call `happytohelp.files.add` with `filename`, `size` in bytes, `sha256` of the bytes in hex, `for`
+   and an `idempotency_key`. `for` is the id of the ticket you answer, or the contact id or email address of the person
+   you write to, also of one who is not here yet. The scope is the one for replies, `happytohelp.conversations.reply`.
+2. **Put the bytes there.** The answer has `file.upload`, one line for the computer that has the file:
+   `curl -sS -T PATH_OF_THE_FILE ADDRESS`. The address needs no key. It takes only bytes of the size and the SHA-256 that you
+   announced, and once.
+3. **Name it.** Put the id in `file_ids` of `happytohelp.conversations.reply` or `happytohelp.conversations.start`. A first
+   message with a file goes to one person: call once for each.
+
+The call always waits for the owner's own yes, whatever a policy or a lasting yes lets go, because HappyToHelp cannot
+read what is in a file. The page of the request has each file as a link, so the owner opens the very bytes that will leave, on a phone too.
+They answer it there: a Business shows that such a request waits, but takes no answer to it.
+
+A file never changes. Another version is another file, even under the same name, and asks for a yes of its own. It is for one person and
+goes in one mail.
+
+| Refusal | What it means |
+| --- | --- |
+| `file_type_refused` | Only PDF, PNG, JPEG, TXT and CSV. The ending of the name says which, and the bytes have to be that. |
+| `file_too_large` | One file takes up to 8 MB. The refusal names the size. |
+| `files_too_large` | All files of one mail together take up to 14 MB. |
+| `file_not_uploaded` | The bytes are not there yet. Run the line from step 2. |
+| `file_for_somebody_else` | The file was handed over for another person. |
+| `file_not_here` | It has gone with a mail, was deleted after a day, or never was here. Hand it over again. |
+
+A file that goes with no mail is deleted after a day, and one that a waiting request names stays as long as that request waits. Erasing a
+person deletes their files, sent or not. `file_ids` does not go with `send_at`, or with an answer in a desk the company keeps.
+
+### Answer several mails on one page
+
+When several mails wait, **Agents** has a link to `/agents/together`. The owner reads each one whole there, up to 40: who
+gets it, its subject, the words with each line that names a sum in bold, and its files. No mail is ticked beforehand. They tick those that may go
+and press once. Each ticked mail goes by its own request, as if they had said yes on its own page. A mail that
+changed meanwhile stays, and says so. A request whose yes would do more than send that one mail, or whose ticket has something
+new, is listed to open on its own page.
+
+For thirty bills, make thirty calls, each with its own file, and give the owner that one address.
+
 ### When a yes is interrupted
 
 HappyToHelp can be stopped between the owner's yes and what it does, for example by a network
@@ -491,6 +533,29 @@ yes to a kind among its standing approvals: the owner sees it and takes it back 
 
 The kind stands beside the reply on the ticket (`prepared_by.kind`), and in the page of the kept desk
 beside the answer, so the owner finds those answers afterwards.
+
+### A yes to one address
+
+An owner may want mails to a supplier to go by themselves and mails to customers not. That is a yes to one address.
+
+Set `ask_for_address: true` on a reply or a first message to that address, when the owner says that mails there may go
+without them. The owner's page names the address. They say yes to it until an end date, send only this one mail, or decline. Over
+`/agents/api/approvals/{id}/approve`, `yes` takes `standing` for the address and `once` for this mail only.
+After a no, do not offer it again unless the owner asks for it.
+
+From then on a reply or a first message that this address alone gets goes out without asking. Everything else still asks:
+
+- a mail that anybody else gets or reads, as a copy, as a second person or as somebody of the same company in the customer portal
+- a mail to any other address, also when the same customer is now written to elsewhere
+- a mail about money, one that names a sum the company has not published, one with a file, one marked `ask_owner`, and one to a new person
+
+HappyToHelp reads who gets a mail from the ticket and the customer, never from what you say. An address that somebody only typed
+into a chat or a form can have no such yes. `ask_for_address` on a mail with more than one reader is refused with `invalid_arguments`.
+
+`replies.addresses` in `happytohelp.integrations.read` lists each address with its last day. The owner sees them on
+`/agents` as **Mails to** the address, with how many went out, and takes each back there. A Business neither lists
+nor gives nor widens such a yes. It holds under the same policies as
+[a yes to one kind of answer](#a-yes-to-one-kind-of-answer), and Stop, Pause, a block and a limit go before it.
 
 ### Putting a held call on the owner's Today
 
@@ -1061,7 +1126,8 @@ a reply. An existing grant does not include it. Renew the grant to add it.
 The owner is asked for every call, also when policy lets the agent act alone. The
 owner sees the text, each person who gets it and each person left out with the
 reason. The yes covers exactly that, once. It is not a standing yes, and a standing
-yes for replies does not cover it.
+yes for replies does not cover it. Only [a yes to one address](#a-yes-to-one-address) does, for
+a message that this address alone gets.
 
 **One exception:** if the company's policy has a limit or a review of its own for
 `external` work, that rule decides instead. Under a limit, a call inside it sends

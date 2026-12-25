@@ -41,6 +41,7 @@ import {mailArrivalSchema} from './mail-arrival'
 import {mentionWords} from './money-rule'
 import {replyPermission,replyPermissionSchema} from './reply-permission'
 import {kindsHere} from './answer-kinds'
+import {addressesHere} from './address-yes'
 import {turnReporting} from '../../modules/integrations/turn-authority'
 import {teammates} from './teammates'
 import {blockRequester,spamStatus} from '../../modules/tickets/spam'
@@ -168,7 +169,7 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('teammates.list','List the teammates a ticket can be assigned to',['IDENTITY-001','ACCESS-001'],schema({id:{...string,description:'A ticket. Only teammates it can be assigned to now, given its group and their access.'},cursor:pageCursor},[]),(a,c)=>teammates(env,c,a),'Gives each id and name. Pass the id as user_id to happytohelp.conversations.assign. '),
   read('workflows.read','Read current routing rules',['AUTOMATION-001','AUTOMATION-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return redacted({workflows:(await env.DB.prepare('SELECT id,name,state,updated_at FROM workflow_rules WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results})}),
   read('ai.read','Read configured support assistants',['AI-001','AGENT-002'],schema(),async(_,ctx)=>{const actor=await projectRead(ctx);return {assistants:(await env.DB.prepare('SELECT id,name,model,is_enabled FROM ai_profiles WHERE project_id=? ORDER BY id').bind(actor.projectId).all()).results}}),
-  read('integrations.read','Read the address customers write to, mail readiness, public help links and whether ticket and reply counts reach the Business, without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>({...await customerChannels(env,ctx),replies:{...await replyPermission(env,ctx),mentions_of_money:await mentionWords(env,ctx),kinds:await kindsHere(env)},business_reporting:await turnReporting(env)}),'Read it first: mail_arrival says whether customer mail reaches HappyToHelp and the next step, and replies says whether a reply needs a yes and what one yes covers. '),
+  read('integrations.read','Read the address customers write to, mail readiness, public help links and whether ticket and reply counts reach the Business, without credentials',['CONNECTIONS-001','INTEGRATION-001'],schema(),async(_,ctx)=>({...await customerChannels(env,ctx),replies:{...await replyPermission(env,ctx),mentions_of_money:await mentionWords(env,ctx),kinds:await kindsHere(env),addresses:await addressesHere(env)},business_reporting:await turnReporting(env)}),'Read it first: mail_arrival says whether customer mail reaches HappyToHelp and the next step, and replies says whether a reply needs a yes and what one yes covers. '),
  ]
  /** The statuses a ticket can be given, by id. Their names are the workspace's own settings. */
  const unknownStatus=async(projectId:string)=>{

@@ -4,6 +4,7 @@ import {answered,type PolicyDocument,type Rule} from '../../vendor/agent-base/mo
 import {CATALOGUE,classIds} from '../../vendor/agent-base/modules/agent-door/policy/catalogue'
 import {STANDING_RULE} from '../../vendor/agent-base/modules/agent-door/standing'
 import {isKind} from './answer-kind-names'
+import {isAddress} from './address-yes'
 
 /** Under a policy that asks the owner each time the shared door lets no yes last. That policy is his, and so is a later yes to one kind
  * of answer: for such a call, and for nothing else, his yes stands in the place of the rule that asks him. */
@@ -54,5 +55,5 @@ export function policyForKind(options:AgentDoorOptions,found:{asksEach?:boolean}
 /** One standing approval on its own page. */
 export async function kindOfStanding(env:Env,options:AgentDoorOptions,id:string){
  const row=await env.DB.prepare('SELECT surface FROM agent_door_standing_approvals WHERE id=?').bind(id).first<{surface:string}>()
- if(isKind(row?.surface))policyForKind(options)
+ if(isKind(row?.surface)||isAddress(row?.surface))policyForKind(options)
 }

@@ -9,7 +9,7 @@ import {kindOfStanding} from './kind-policy'
 /** What the owner's pages say of a kind, beside what the shared pages say of any request and any standing approval. */
 const entities:Record<string,string>={'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}
 const escape=(value:string)=>value.replace(/[&<>"']/g,c=>entities[c]!)
-const isPage=(response:Response)=>!!response.headers.get('content-type')?.startsWith('text/html')
+export const isPage=(response:Response)=>!!response.headers.get('content-type')?.startsWith('text/html')
 const what:Record<KindItem['what'],string>={sent_as_written:'sent as written',changed:'changed before it was sent',thrown_away:'declined or not used',sent_without_asking:'went out without asking'}
 const listed=(items:KindItem[])=>items.length?`<ul class="items">${items.map(item=>`<li>${item.url?`<a href="${escape(item.url)}">${escape(item.ticket)}</a>`:escape(item.ticket)} · ${what[item.what]} · <time datetime="${item.at}">${item.at}</time></li>`).join('')}</ul>`:''
 export const judged='Your manager gave this kind its name and decides which answers belong to it. HappyToHelp does not check that.'
@@ -31,11 +31,14 @@ export async function withKind(env:Env,origin:string,kind:AskedKind,response:Res
  const lasting=page!.includes('name="yes" value="standing"')
  const section=`<div class="field" data-answer-kind="${escape(kind.surface)}"><h2>The kind “${escape(kind.name)}”</h2><p>${judged}</p>${lasting?`<p>${stillAsks}</p>`:''}<h2>What became of earlier ones</h2><p data-kind-record>${recordWords(record)}</p>${listed(items)}</div>`
  const shown=page!.replace(/<p data-approval-standing>[^<]*<\/p>/,words=>words+section)
- // The shared page has one yes. The second is the same form without the end date, and says that it covers these words alone.
- // Three long buttons read one under the other, the lasting one with its end date first.
+ return new Response(lasting?twoYeses(shown,'Yes, this kind from now on'):shown,response)
+}
+/** The shared page has one yes. The second is the same form without the end date, and says that it covers these words alone.
+ * Three long buttons read one under the other, the lasting one with its end date first. */
+export function twoYeses(shown:string,lasting:string){
  const button='data-approval-action="approve">Approve</button></form>',inOrder='.actions{flex-direction:column;align-items:stretch;max-width:26rem}.actions form{flex:none}.actions button{width:100%}.actions .field{margin:0 0 12px}'
- return new Response(!lasting||!shown.includes(button)?shown:shown.replace('</style>',inOrder+'</style>').replace(/<form action="[^"]*\/approve(?:\?[^"]*)?"[\s\S]*?<\/form>/,form=>form.replace('>Approve</button>','>Yes, this kind from now on</button>')
-  +form.replace(/<div class="field">[\s\S]*?<\/div>/,'').replace('name="yes" value="standing"','name="yes" value="once"').replace(button,'class="secondary" data-approval-action="approve-once">Send only this one</button></form>')),response)
+ return !shown.includes(button)?shown:shown.replace('</style>',inOrder+'</style>').replace(/<form action="[^"]*\/approve(?:\?[^"]*)?"[\s\S]*?<\/form>/,form=>form.replace('>Approve</button>',`>${lasting}</button>`)
+  +form.replace(/<div class="field">[\s\S]*?<\/div>/,'').replace('name="yes" value="standing"','name="yes" value="once"').replace(button,'class="secondary" data-approval-action="approve-once">Send only this one</button></form>'))
 }
 
 const nameOf=(row:{surface:string;name:string|null})=>`${isKind(row.surface,REPLY_TOOL)?'Replies here':'Answers in your other desk'}: “${row.name??'a kind whose name is no longer kept'}”`

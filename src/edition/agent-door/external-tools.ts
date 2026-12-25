@@ -18,6 +18,7 @@ import {answerKind,externalKind} from './customer-kinds'
 import {nameKind} from './answer-kind-names'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {decideMoney} from './money-hold'
+import {noteOnly} from './address-yes'
 import {toolWithTimes} from './times'
 export interface ExternalAction<State> {
  name:string
@@ -50,6 +51,8 @@ export interface ExternalAction<State> {
   summary:{target?:{id:string;name:string};items:string[];recipients?:string[]}
   content:readonly string[]
   hasAttachments?:boolean
+  /** The one address a mail goes to, or null when anybody else reads it too (address-yes.ts). */
+  only?:string|null
  }>
  /** The /2 plan evidence of who receives what, from the same prepared snapshot the owner reviews. */
  delivery(actor:Actor,state:State):CustomerDelivery
@@ -90,6 +93,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    if(completed){if(id!==null)await action.target(actor,id);return [...completed]}
    const snapshot=await action.prepare(actor,args,ctx)
    prepared.set(args,snapshot)
+   noteOnly(args,snapshot.only??null)
    const sensitive=snapshot.hasAttachments||snapshot.content.some(protectedText)
     ? [{class:'sensitive' as const,facts:{measure:1,kind:'protected-content'}}]
     : []

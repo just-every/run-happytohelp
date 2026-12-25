@@ -1,6 +1,7 @@
 import {askOwnerJourney,keptAnswerJourney,oneKindJourney} from '../helpers/agent-door/ask-owner.mjs'
 import {nativePressJourney} from '../helpers/agent-door/native-press.mjs'
 import {approvedMailJourney} from '../helpers/agent-door/approved-mail.mjs'
+import {filesAndAddressesJourney} from '../helpers/agent-door/files-and-addresses.mjs'
 import {scheduledReplyJourney} from '../helpers/agent-door/scheduled-reply.mjs'
 import {waitingQueueJourney} from '../helpers/agent-door/waiting-queue.mjs'
 import {stoppedMailJourney} from '../helpers/agent-door/stopped-mail.mjs'
@@ -173,6 +174,7 @@ test('signed Business effects on native workflow dispatch', effectWorkflowJourne
 test('the signed owner reviews the whole request on Today and answers it once, and the mail they approve is the mail that leaves', async t => {
   await nativePressJourney(t)
   await approvedMailJourney(t)
+  await filesAndAddressesJourney(t)
 })
 
 test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async t => {

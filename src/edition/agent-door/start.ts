@@ -26,6 +26,7 @@ import {startRecord} from './run-record'
 import {sendAgentFiles} from '../../modules/agent-files/store'
 import {fileIdsInput,fileIdsOf,fileItems,filesFor} from './files-with-mail'
 import {shownMail} from './mail-shown'
+import {addressItems,askForAddressInput,onlyAddress} from './address-yes'
 import {audienceOf,newPersonAdmission,skip,skippedSchema,type NewPerson,type Recipient,type Skipped} from './start-people'
 
 /** One approved call fits one Worker request, with room to spare (docs/AGENT-DOOR.md). */
@@ -55,14 +56,14 @@ export const startDraft=(actor:Pick<Actor,'id'|'projectId'>,args:Record<string,u
 export function startAction(env:Env):ExternalAction<Preparation>{
  return {
   name:'conversations.start',title:'Start a conversation with people the company already deals with',
-  description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. For somebody the company knows from elsewhere who is not here yet, give new_person instead of people: one person, whom the owner is always asked about. Never use it for a list of strangers. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown. The exception, never for new_person, is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. A message about money is held for the owner in any case. Repeating the call with the same idempotency key never sends twice.`,
+  description:`Write first, by email, to one person or to a named list of up to ${maxPeople}. Each person gets a conversation of their own, and nobody sees another person's address. This is service mail to people the company already deals with, about something that concerns them: a changed appointment, a class moved, an order. It is not a newsletter and never for promotion. To answer a ticket, open or closed, use happytohelp.conversations.reply instead. For somebody the company knows from elsewhere who is not here yet, give new_person instead of people: one person, whom the owner is always asked about. Never use it for a list of strangers. People who asked not to be written to, turned email off, or whose address bounced are left out, and the result says who and why. The owner is asked every time and the yes covers only the text and people shown, unless they have allowed mails to that one address (ask_for_address). Another exception, never for new_person, is a company policy with a limit or review of its own for outside messages: that rule decides instead, and under a limit a call can send without asking. A message about money is held for the owner in any case. Repeating the call with the same idempotency key never sends twice.`,
   kind:'conversation',permission:'conversations.reply',clauses:['CONVERSATION-001','MAIL-001','NOTIFY-001'],once:START_ONCE,
   input:{people:{type:'array',items:{type:'string',minLength:1,maxLength:320},minItems:1,maxItems:maxPeople,uniqueItems:true,description:'Contact ids from happytohelp.people.read, or the email addresses of people already here. Give either this or new_person.'},
    new_person:{type:'object',description:'One person the company knows who has never written here. The owner reads all three and decides. Only that yes adds the person and sends the message.',
     properties:{email:{type:'string',minLength:3,maxLength:320},name:{type:'string',minLength:1,maxLength:200},
      known_from:{type:'string',minLength:1,maxLength:300,description:'How the company knows this person, in one short sentence, such as: Booked the May course by phone on 3 April. Say only what you have read or were told.'}},
     required:['email','name','known_from'],additionalProperties:false},
-   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself.'},...fileIdsInput,...moneyInput,...tellsInput},
+   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself.'},...fileIdsInput,...moneyInput,...askForAddressInput,...tellsInput},
   required:['subject','content'],
   output:{started:{type:'array',items:{type:'object',properties:{person:{type:'string'},id:targetId,conversation_id:targetId,message_id:targetId},required:['person','id','conversation_id','message_id'],additionalProperties:false}},
    skipped:skippedSchema,delivery:{type:'string'}},
@@ -96,13 +97,15 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    }
    const [first]=recipients
    const {items:mail,digest:mailDigest}=await shownMail(env,startDraft(actor,args,mailbox,recipients),ctx.approvers,false)
+   const address=person||skipped.length?null:await onlyAddress(env,actor.projectId,recipients)
    return {
+    only:address,
     state:{recipients,skipped,subject,mailbox,told,mailDigest,digest:await hashToken(JSON.stringify([recipients.map(({id,email})=>[id,email]),skipped.map(({person,reason})=>[person,reason])]))},
     // New for the company's policy whether or not they turn out to be here, so the answer does not tell the agent which.
     counterparty:person?'new':'known',measure:recipients.length,hasAttachments:files.length>0,content:[subject,content,...(person?[person.name,person.known_from]:[])],
     summary:{...(recipients.length===1?{target:{id:first.id,name:first.name}}:{}),
      recipients:recipients.map(person=>person.email),
-     items:[...askOwnerItems(START_TOOL,args),...twiceItems(args),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
+     items:[...askOwnerItems(START_TOOL,args),...twiceItems(args),...addressItems(START_TOOL,args,address),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
       ...(person?[first.added?`${first.name} <${first.email}> has never written here. Your yes adds this person and sends this one message. It allows no other`
        :`Your manager asked for ${person.name.trim()} as a new person. Somebody with this address is already here, so nobody is added`,
        `How the company knows this person, in your manager’s words: ${person.known_from.trim()}`]:[]),

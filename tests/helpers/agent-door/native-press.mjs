@@ -63,6 +63,8 @@ export async function nativePressJourney(t){
  const [permission]=(await s.person('/agents/api/standing')).data.standing.filter(row=>!row.revoked_at)
  assert.equal(permission.kind,kind)
  assert.equal((await call(reply,await named('jen',kind))).receipt.standing_approval,permission.id)
+ const mill=await ask(reply,{...await args(await write('mill'),'We collect it on Friday.'),ask_for_address:true})
+ assert.ok(!(await today(mill,preview)).data.press,'a yes to one address is given on the page that names it')
  const other=await named('kai','Requesting a return',true),heldKind=await ask(reply,other)
  const declineKind=await sign(heldKind,(await today(heldKind,preview)).data,{answer:'no',note:'Check our return window.'})
  assert.equal((await press(declineKind)).data.status,'rejected')

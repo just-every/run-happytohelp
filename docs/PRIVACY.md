@@ -35,7 +35,8 @@ two places:
   accounts, workspaces, contacts, conversations, messages, customer context, and AI
   and email records.
 - **R2**, Cloudflare's file storage (the `FILES` binding): uploaded files, namely
-  conversation attachments, attachments on inbound email, screenshots from paired
+  conversation attachments, attachments on inbound email, files that an agent hands
+  over to send with a mail, screenshots from paired
   computers, brand images and files staged while importing knowledge.
 
 Your own accounts, and those of your teammates, are stored in the same database:
@@ -56,6 +57,7 @@ names are given so you can find the data yourself if you need to.
 | Widget sessions | `sessions` (a hash of the session token, with a 30-day expiry) | Each widget session. |
 | Messages | `messages` | Every message in a conversation, including replies from operators and the AI. |
 | Attachments | Rows in `media`, with the files in R2 | Uploads from the widget, the dashboard and inbound email. |
+| Files that wait to go with a mail | `agent_files`, with the bytes in R2 | An agent you let in hands one over. Once sent it is an attachment. |
 | Internal notes, conversation participants and read state | `conversation_notes`, `conversation_participants`, `conversation_reads`, `context_tracked_events` | Operator actions and widget read receipts. |
 
 Assignment changes retain the server-authored target and actor in
@@ -159,13 +161,15 @@ anything already sent by email.
 ## How long data is kept
 
 HappyToHelp does not delete customer data on a schedule. Records stay until an
-owner or admin erases them. There are three exceptions:
+owner or admin erases them. There are four exceptions:
 
 - Raw widget activity is replaced by summaries once a context model has analysed it.
 - Widget sessions stop working after 30 days. The session row stays until the
   contact is erased.
 - What is kept of a ticket in [a help desk you keep](keep-your-desk.md) is deleted 7 days
   after nobody waits for your answer there.
+- A file that an agent handed over is deleted after a day when it goes with no mail.
+  While a request that names it waits for your yes, it stays.
 
 Request counters are also short-lived; see the table above.
 
@@ -233,6 +237,7 @@ Erasure works only inside the contact's own workspace. It removes:
 - attachments in its conversations, on those messages or uploaded by the contact,
   including the files in R2, and screenshots from delegated work on those
   conversations
+- files that an agent handed over to send to it, also those that never left
 - page visits, widget activity, evidence, profiles, insights, summaries, context
   jobs and their provider logs
 - facts from other tools about it, also those still waiting under its address. A

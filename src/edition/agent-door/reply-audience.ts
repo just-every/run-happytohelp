@@ -1,4 +1,5 @@
 import {realContactSql} from '../../modules/customers/no-requester'
+import {mailboxOwnerSql} from '../../modules/integrations/inbound-authority'
 import {customerMailboxHistorySql} from '../../modules/move-in/mailbox-privacy'
 import {livePortalContact} from '../../modules/portal/identity'
 
@@ -15,6 +16,11 @@ const companyMembers=`SELECT member.contact_id FROM contact_companies requester
  JOIN contact_companies member ON member.company_id=account.id AND member.project_id=account.project_id
  WHERE requester.contact_id=c.contact_id AND requester.project_id=c.project_id
  AND account.portal_company_view=1 AND account.merged_into IS NULL`
+/** Whether a person reads their tickets at this one address alone. An address that a visitor only typed proves nothing about who reads
+ * the chat, a changed one is not where their portal opens, and people of the same company may read there too. */
+export const readsAloneSql=`SELECT 1 FROM (SELECT ct.id contact_id,ct.project_id FROM contacts ct WHERE ct.id=? AND ct.project_id=? AND lower(ct.email)=? AND ${mailboxOwnerSql('ct')}) c
+ WHERE NOT EXISTS(SELECT 1 FROM portal_identities identity WHERE identity.project_id=c.project_id
+  AND (identity.contact_id=c.contact_id AND lower(identity.email)<>? OR identity.contact_id<>c.contact_id AND identity.contact_id IN (${companyMembers})))`
 // A follow-up is a native ticket, so customers read it even when the closed ticket was a team-only mailbox import.
 export const replyReadersSql=(followUp=false)=>{
  const eligible=`c.id=? AND c.project_id=? AND ct.project_id=c.project_id

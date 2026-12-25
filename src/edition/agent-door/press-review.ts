@@ -10,6 +10,7 @@ import {policyRecord} from './marked-read'
 import {wordsOf} from './owner-today'
 import {askOf,soleOwner} from './today-request'
 import {countBefore,givenYes,stillGiven} from './given-yes'
+import {isAddress} from './address-yes'
 import {isKind} from './answer-kind-names'
 import {pressAuthority,combine} from './press-authority'
 import {pressContent} from './press-content'
@@ -62,7 +63,7 @@ export async function reviewPress(env:Env,rt:Runtime,c:PrivatePull|OwnerPress,de
  // The offer as it stood before that yes, made again from what holds now. Its version is the one he read only when nothing else moved.
  // One for a named kind shows a record that each answer to the kind adds to, so it is never the same again.
  let prior:PriorOffer|undefined
- const earlier=batch&&given&&!isKind(given.surface)?await pressContent(env,rt.options.origin,authority.project,saved,original,true,rt.now(),false,again):null
+ const earlier=batch&&given&&!isKind(given.surface)&&!isAddress(given.surface)?await pressContent(env,rt.options.origin,authority.project,saved,original,true,rt.now(),false,again):null
  if(given&&earlier?.content.allows){
   const scope=[...generation.params.slice(0,-1),await countBefore(env.DB,given,String(generation.params.at(-1)))]
   const {version,allows,notices}=await reviewedPress(earlier.content,{...binding,standing:true,scope})

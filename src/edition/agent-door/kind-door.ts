@@ -3,6 +3,7 @@ import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import type {AgentDoorOptions} from '../../vendor/agent-base/modules/agent-door/index'
 import type {ApprovalRecord,SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {hasEnded,untilColumn} from '../../vendor/agent-base/modules/agent-door/standing-end'
+import {isAddress} from './address-yes'
 import {isKind,nameKind} from './answer-kind-names'
 import {REPLY} from './customer-kinds'
 import {policyForKind} from './kind-policy'
@@ -49,9 +50,9 @@ export async function kindOfRequest(options:AgentDoorOptions,row:ApprovalRecord|
  under(options,()=>surface,once)
  return {id:row.id,surface,name:String(saved.args?.kind??'')}
 }
-/** A Business shows the owner the standing approvals it has words for. A yes to one kind has none there: it is seen and taken back here. */
+/** A Business shows the owner the standing approvals it has words for. A yes to one kind or one address has none there: it is seen and taken back here. */
 export async function withoutKinds(response:Response){
  if(!response.ok)return response
  const body=await response.json() as {standing:{surface:string}[]}
- return Response.json({...body,standing:body.standing.filter(row=>!isKind(row.surface))},response)
+ return Response.json({...body,standing:body.standing.filter(row=>!isKind(row.surface)&&!isAddress(row.surface))},response)
 }

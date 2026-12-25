@@ -9,6 +9,7 @@ import {digest} from '../../vendor/agent-base/modules/agent-door/execution'
 import {wordsOf} from './owner-today'
 import {reviewedTicket,type TicketState} from './owner-answers'
 import {ANSWER_TOOL} from './outside-desk-names'
+import {isAddress} from './address-yes'
 import {fileIdsOf} from './files-with-mail'
 import {kindId,isKind} from './answer-kind-names'
 import {kindRecord} from './answer-kinds'
@@ -38,6 +39,8 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  const back=again||!!saved.returned
  const returned=back?[`You already said yes to this, and nothing was done. ${saved.returned?saved.returned.message+' ':''}It waits for you again, with the same words.`]:[]
  const scope=until?[`This permission lasts through ${until} (UTC).`]:[]
+ // The native page names the address and offers to send just this one.
+ if(!given&&(isAddress(surface)||args.ask_for_address===true&&standing))return null
  // The native page also offers a different choice, to send just this one. Never infer a
  // broader permission from the words. A local policy exception stays on the native page.
  if(!given&&(isKind(surface)||standing&&args.ask_for_kind===true)){

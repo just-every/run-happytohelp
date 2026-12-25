@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "8857239e9b779cd2c9d44a7be2040218bfc58302d397dcdcbd0c938464694f4f",
+      "sha256": "be6d63f1a4aacaf800d6737e3071d47b941829972810d362c96234c9581fe1db",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "2eaa94c3d1279372385d9d75177fa55c20965007bfdb54d772394a56f8f1ea24",
+      "sha256": "0918c1cd9819a9d97c7e89f89f76ef0651e9842d2a03defdea0b4ddd8b132647",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -3217,11 +3217,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "2e093b650e520e53938797bcd4b01bfe052520dc52c6144633ebdd1fea72d507",
+      "sha256": "4414e10fa29fe3654525766d12ea880bae3e5144973aa2da5fddb280b2710e56",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "d1abc8ce21700a2ff2497d0695f49c33d8844c9e498ff60efe44539035b9ca4d",
+      "sha256": "224c1f55686b1c7608eb0587597b138da94e4842f622c66287ed7bd393060913",
       "executable": false
     },
     "rer-project.json": {
@@ -3257,7 +3257,7 @@
       "executable": false
     },
     "scripts/business-access.mjs": {
-      "sha256": "ae287afbaa5a1a96502f62fb49d5a744ee440f7019d921db5ae7e593fae95aa9",
+      "sha256": "9f64d5c88919d79e54f4bbc3b188e380749b437eaca6b79ce4978de6fdbff9c3",
       "executable": false
     },
     "scripts/business-access/checks.mjs": {
@@ -4821,11 +4821,11 @@
       "executable": false
     },
     "src/edition/agent-door/business-access-start.ts": {
-      "sha256": "811439c971f075bf7667e579b0127027526c2e0b91c46777e4809f25be4e3c80",
+      "sha256": "b0054fcdfdb64694c2e416822b767f16481155ba3d7fbab4133ae4f1fbd6ff57",
       "executable": false
     },
     "src/edition/agent-door/business-access.ts": {
-      "sha256": "0f8dc2ec755a31b6cfd11958090d376cc4ec1a318b49bc5eedbddb1630579040",
+      "sha256": "7b857650aa5dc8c3303607500fe72a341fd57a849a98f1379ab28741a6853e7e",
       "executable": false
     },
     "src/edition/agent-door/busy.ts": {

@@ -1,7 +1,8 @@
-import { decidePolicy, usage, usageToday } from '../agent-door/audit.ts'
+import { usage, usageToday } from '../agent-door/audit.ts'
 import { verifyJws } from '../agent-door/credentials.ts'
 import { error, json } from '../agent-door/errors.ts'
 import { CATALOGUE } from '../agent-door/policy/catalogue.ts'
+import { decide } from '../agent-door/policy/decide.ts'
 import { type PolicyDocument, validateDocument } from '../agent-door/policy/document.ts'
 import type { AgentDoorOptions, CompanyPolicyDecision, Principal, Runtime } from '../agent-door/types.ts'
 import { PAUSED_BY_BUSINESS } from './begin.ts'
@@ -63,8 +64,8 @@ export function limitedPolicy(options: AgentDoorOptions, limits: Limits): NonNul
       if (asks.has(input.tool)) said = stricter(said, holds('owner-answers', 'P30D'))
       if (!limits.document) return said
       const rt: Runtime = { options, tools: options.tools, now: options.now ?? Date.now }, principal = ctx as unknown as Principal
-      const decision = decidePolicy(rt, { document: limits.document, revision: limits.revision, usageToday: usageToday(await usage(rt, limits.document, principal)),
-        call: { specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: [...input.classes] } })
+      const decision = decide({ document: limits.document, revision: limits.revision, usageToday: usageToday(await usage(rt, limits.document, principal)),
+        call: { seed: options.seed, specialist: principal.agent.specialist ?? null, agent: principal.agent.id, classes: [...input.classes] } })
       const rule = `business:${decision.classes.find(item => item.do === decision.result)?.rule ?? 'policy'}`.slice(0, 200)
       return stricter(said, decision.result === 'blocked' ? { decision: 'deny', rule, revision: '1' } : decision.result === 'approval' ? holds(rule, decision.wait ?? 'P30D') : allows)
     } }

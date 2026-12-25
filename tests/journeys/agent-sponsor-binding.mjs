@@ -185,8 +185,9 @@ test('a signed Business reply or publication waits for the owner\'s first yes to
   await firstDaysJourney(t)
 })
 
-test('an owner lets his own agent in with a key, holds it to his policy and stops it', ownKeyJourney)
-
-test('an owner lets the Business ask and not enter: what it signs opens nothing, its count and Stop go on, and a carried yes is for one draft', businessAsksJourney)
+test('an owner lets their own agent in with a key, holds it to their policy and stops it, and lets the Business ask and not enter', async () => {
+  await ownKeyJourney()
+  await businessAsksJourney()
+})
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

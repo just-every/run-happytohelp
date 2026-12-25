@@ -4,6 +4,7 @@ import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-
 import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketRow,type WriteRow} from '../../modules/outside-desk/store'
 import {noteNamed} from '../../modules/outside-desk/look'
 import {evidence,sameRules,type Evidence} from '../../modules/outside-desk/revision'
+import {wasOpen} from '../../modules/outside-desk/shown'
 import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {targetId} from './input'
@@ -75,7 +76,7 @@ export async function openNumber(env:Env,ctx:ToolContext,number:string):Promise<
  if(known)return {row,ticket:known,now:await threadThere(env,desk,known)}
  const thread=await desk.read(number)
  if(!thread)throw absent(`The other desk has no ticket #${number} that the connected account can see. Ask whoever named it for the number again.`)
- if(thread.ticket.status==='finished')throw absent(`Ticket #${number} is finished in the other desk, so nobody waits there and it is not opened here. ${EARLIER} finds what the company answered on finished tickets.`)
+ if(thread.ticket.status==='finished')throw absent(`Ticket #${number} is finished in the other desk, so nobody waits there and it is not opened here. ${EARLIER} finds what the company answered there.`)
  const ticket=await noteNamed(env,row,thread)
  if(!ticket)throw absent(`Ticket #${number} can no longer be read here: the desk was disconnected or the person was erased in the meantime.`)
  return {row,ticket,now:await threadThere(env,desk,ticket,thread)}
@@ -133,5 +134,5 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  * subject there is somebody else's text and could pass for a rule. `named`: how much of a rule stands there. Naming none is not the
  * same as finding none: the words may still speak of one, so the line says which of the two it is. */
 export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>,named=(rule:string)=>rule)=>answers.length||rules.length
- ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}`),...rules.map(rule=>`your rule “${named(rule.content)}”`)].join(', and on ')+'.'
+ ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>`your rule “${named(rule.content)}”`)].join(', and on ')+'.'
  :`Your agent linked no earlier answer and no rule to this. ${earlier_json==='[]'?'HappyToHelp has shown it no earlier answer for this ticket.':'It was shown earlier answers for this ticket.'} Check it with care.`

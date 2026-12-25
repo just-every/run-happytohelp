@@ -1613,8 +1613,8 @@
       {
         "binding": "DB",
         "name": "386_business_asks.sql",
-        "sha256": "ac10668288174c96b0e2deb3947bcaad1c44f94f366703993593c633068ae9ee",
-        "sql": "-- The owner can let the Business ask and not enter (rer deploy --business). What it signed last then stands here, as a limit beside\n-- the owner's own rules, and never where it would let an agent in. Empty until the owner turns that on.\nCREATE TABLE IF NOT EXISTS agent_door_business_asks (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  since INTEGER NOT NULL, turn TEXT NOT NULL,\n  business TEXT, seq INTEGER NOT NULL DEFAULT -1, iat INTEGER NOT NULL DEFAULT 0, revision INTEGER, document TEXT,\n  relayed INTEGER NOT NULL DEFAULT 0, stopped INTEGER NOT NULL DEFAULT 0\n);\n-- rer deploy --business asks here whether the owner has a password: sign-in mail through Run Edit Run ends with that setting.\nCREATE VIEW rer_owner_passwords AS SELECT user_id AS operator_id FROM credentials;\n"
+        "sha256": "4db7168618da0bbc86e1e5b19cd9315e9647310e031007479f4545a8d3136fe0",
+        "sql": "-- The owner can let the Business ask and not enter (scripts/business-access.mjs). What it signed last then stands here, as a limit beside\n-- the owner's own rules, and never where it would let an agent in. Empty until the owner turns that on.\nCREATE TABLE IF NOT EXISTS agent_door_business_asks (\n  id INTEGER PRIMARY KEY CHECK(id=1),\n  since INTEGER NOT NULL, turn TEXT NOT NULL,\n  business TEXT, seq INTEGER NOT NULL DEFAULT -1, iat INTEGER NOT NULL DEFAULT 0, revision INTEGER, document TEXT,\n  relayed INTEGER NOT NULL DEFAULT 0, stopped INTEGER NOT NULL DEFAULT 0\n);\n-- A rer that knows `deploy --business` asks here whether the owner has a password: sign-in mail through Run Edit Run ends with that setting.\nCREATE VIEW rer_owner_passwords AS SELECT user_id AS operator_id FROM credentials;\n"
       }
     ],
     "compatibilityDate": "2026-09-08",

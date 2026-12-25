@@ -40,6 +40,7 @@ import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent
 import {isAgentPath,ownerSponsorPath,PRESS_PATH} from './path'
 import {answerDoorOverloads} from './busy'
 import type {Env} from '../../platform/env'
+import {withOwnerAddress} from '../../platform/owner-address'
 import {namesPersonBeingErased} from './named-people'
 import {happyPeople,nativePerson,provesPerson,showsNobody} from './people.ts'
 import {happySettings} from './settings.ts'
@@ -161,8 +162,7 @@ async function following(env:Env,request:Request,answer:(path:string)=>Promise<R
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
- let response=await answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
- if(path===NATIVE_APPROVAL_READ_PATH&&response)response=await withOpened(env,request,response)
+ const response=await answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
  // Every answer says it, a refusal or an overload too, so Business can tell this version from one that cannot.
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(POLICY_CHANGE_HEADER)==='v1')response?.headers.set(POLICY_CHANGE_HEADER,'v1')
  if(path===NATIVE_APPROVAL_READ_PATH)response?.headers.set(PRESS_HEADER,'v1')
@@ -170,7 +170,10 @@ export async function handleAgentRequest(request:Request,env:Env){
 }
 async function agentResponse(request:Request,env:Env,path:string){
  const origin=originOf(request,env)
- try{return await following(env,request,path=>answered(request,env,path,origin))}catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
+ try{
+  const own=await withOwnerAddress(env),response=await following(own,request,path=>answered(request,own,path,origin))
+  return path===NATIVE_APPROVAL_READ_PATH&&response?await withOpened(own,request,response):response
+ }catch{return Response.json({code:'agent_door_unavailable'},{status:503,headers:{'cache-control':'no-store'}})}
 }
 async function answered(request:Request,env:Env,path:string,origin:string):Promise<Response|null>{
  if(path==='/api/rer/business-settings'){

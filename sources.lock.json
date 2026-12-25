@@ -4625,7 +4625,7 @@
       "executable": false
     },
     "src/app.ts": {
-      "sha256": "599e1d7146ebed7e63caa60a888bb20c214052c65f90a796a2899e1d710d3ea1",
+      "sha256": "c5e72605e90dbcbc423fe57ff7c2996a1ce9332bcd1b1944a966737be85e3abd",
       "executable": false
     },
     "src/base/contract-anchor.mjs": {
@@ -4989,7 +4989,7 @@
       "executable": false
     },
     "src/edition/agent-door/index.ts": {
-      "sha256": "e0aab1de2156e36e6df952bd4a1dcbbb18f727493378c5b1b905e4b8859ee088",
+      "sha256": "112302c05e2e41770c5cba0fb8b5a609706ed3950e43ba370da42750ab3a12d9",
       "executable": false
     },
     "src/edition/agent-door/input.ts": {

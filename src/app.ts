@@ -77,7 +77,8 @@ app.use('*',readEffects)
 // Then what the owner lets his Business do here, before any road into this app (edition/agent-door/business-access-start.ts).
 app.use('*',async(c,next)=>{
  await startBusinessAccess(c.env)
- if(asksOwnerAddress(c.req.path))c.env=await withOwnerAddress(c.env)
+ // The agent door asks for it itself, where a call that the database refuses is tried again.
+ if(asksOwnerAddress(c.req.path)&&!isAgentPath(c.req.path))c.env=await withOwnerAddress(c.env)
  if(asksOnly(c.env)){const {handleBusinessRequest}=await import('./edition/agent-door/index.ts');const response=await handleBusinessRequest(c.req.raw,c.env);if(response)return response}
  await next()
 })

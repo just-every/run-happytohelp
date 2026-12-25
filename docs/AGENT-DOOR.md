@@ -2686,6 +2686,8 @@ rule ends, auto comes back and new messages are answered again. Older ones are n
   is refused with the reason. The owner needs a sign-in here with a password or passkey.
 - A draft or off that somebody chose here stays when the rule ends. So does the draft a
   new installation paired to a Business starts in.
+- Where your Business may [ask, and not enter](#let-your-business-ask-and-not-enter), its rule still turns auto into draft
+  within a minute. The end of its rule gives nothing back: choose **Send automatically** yourself.
 - Pause, Stop and detaching change nothing by themselves. Without a Business, or with a
   policy that lets customer messages go, everything stays as it was.
 

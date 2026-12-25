@@ -74,6 +74,20 @@ export async function followBusinessRule(env:Env,standing=false):Promise<void>{
  throw new Error('AI replies could not follow the Business policy')
 }
 
+/** While the Business may only ask, its last rule can hold the assistant back and never let it go: a rule that begins turns auto
+ * into draft, and the end of one leaves the draft, which the owner ends here. */
+export async function followLimits(env:Env):Promise<void>{
+ const link=await linkedProject(env)
+ if(!link)return
+ const {document}=await readLimits(env.DB),rule=document&&customerRule(document)
+ const known=await env.DB.prepare("SELECT json_extract(settings_json,'$.ai_reply_rule.rule') rule FROM project_settings WHERE project_id=?").bind(link.project_id).first<BusinessRule|null>('rule')
+ if((known??null)===rule)return
+ await saveSettings(env,link.project_id,old=>{
+  const auto=replyMode(old)==='auto',held=auto||old.ai_reply_rule?.held===true
+  return withReplyModeSince(old,rule?{ai_reply_rule:{rule,held},...(auto?{ai_reply_mode:'draft'}:{})}:{ai_reply_rule:undefined},workflowNow(env))
+ },(old,value,guard)=>replyModeChange(env.DB,{projectId:link.project_id,actorId:null,source:'rer'},replyMode(old),replyMode(value),guard))
+}
+
 async function ownerChose(env:Env,projectId:string){
  const last=await env.DB.prepare("SELECT actor_id FROM audit_events WHERE project_id=? AND action='ai.reply_mode_changed' ORDER BY at DESC,rowid DESC LIMIT 1").bind(projectId).first<{actor_id:string|null}>()
  return !!last?.actor_id&&last.actor_id===(await linkedProject(env))?.owner_user_id

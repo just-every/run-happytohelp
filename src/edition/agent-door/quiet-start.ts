@@ -1,7 +1,8 @@
 import {HTTPException} from 'hono/http-exception'
 import type {Env} from '../../platform/env'
 import type {PolicyDocument} from '../../vendor/agent-base/modules/agent-door/policy/document'
-import {customerRule,followBusinessRule} from './ai-rule'
+import {customerRule,followBusinessRule,followLimits} from './ai-rule'
+import {asksOnly} from '../../platform/business-ask'
 import {neverChosen,settled,settledNow} from './standing-rule'
 import {quietStart} from '../../modules/management/automatic-messages/start'
 import {turnedOff} from '../../modules/management/automatic-messages/state'
@@ -29,7 +30,11 @@ export async function startUnderCompanyRule(env:Env):Promise<void>{
 
 /** The company's rule as it reaches this workspace. `standing`: it may have been here before this version, so the
  * messages HappyToHelp sends by itself go off with it once. Whatever changes the rule settles the one that stood first. */
-export const followCompanyRule=(env:Env,standing=false)=>env.RER_OWNER_CLAIM_ISSUER?followBusinessRule(env,standing):followLocalRule(env,standing)
+export async function followCompanyRule(env:Env,standing=false):Promise<void>{
+ if(env.RER_OWNER_CLAIM_ISSUER)return followBusinessRule(env,standing)
+ if(asksOnly(env))await followLimits(env)
+ return followLocalRule(env,standing)
+}
 
 /** Without a Business there is only that to settle: the assistant's mode is the owner's own here. */
 async function followLocalRule(env:Env,standing:boolean):Promise<void>{

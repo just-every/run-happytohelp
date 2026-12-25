@@ -4,7 +4,7 @@ import {tellBusiness,tellConnected} from './business'
 import {DeskError,readable,type DeskThread,type DeskTicket,type OutsideDesk} from './contract'
 import {forgetQuiet} from './keep'
 import {draftOutcome,median} from './outcome'
-import {isQuestion,tidyNotes} from './own-notes'
+import {askedIn,askedState,isQuestion,settleQuestion,tidyNotes} from './own-notes'
 import {activeSql,openDesk,sameDesk,type DeskRow,type TicketRow,type WriteRow} from './store'
 import {lastPublic,threadState,waitingSince} from './thread'
 import {lineOf} from './words'
@@ -103,7 +103,7 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  const statements:D1PreparedStatement[]=[],same=sameDesk(row)
  if(read.length||left.length){
   const [{results:drafts},{results:sent}]=await env.DB.batch<any>([
-   env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND kind='note' AND state='done' AND outcome IS NULL AND coalesce(json_extract(rests_on,'$.question'),'stands')='stands'`).bind(row.project_id),
+   env.DB.prepare(`SELECT * FROM outside_writes WHERE project_id=? AND kind='note' AND state='done' AND (outcome IS NULL AND coalesce(json_extract(rests_on,'$.question'),'stands')='stands' OR ${askedState()}='stands')`).bind(row.project_id),
    env.DB.prepare(`SELECT remote_id FROM outside_writes WHERE project_id=? AND kind='answer' AND state='done' AND content IS NOT NULL`).bind(row.project_id),
   ]) as unknown as [{results:WriteRow[]},{results:Pick<WriteRow,'remote_id'>[]}],own=new Set(sent.map(answer=>answer.remote_id))
   const again=await tidyNotes(env,desk,row.project_id,read.flatMap(({ticket,thread})=>thread&&known.has(ticket.number)?[{id:known.get(ticket.number)!.id,thread}]:[]),()=>desk.spent()<readUntil&&desk.left()>=scarce)
@@ -131,11 +131,9 @@ export async function noteNamed(env:Env,desk:DeskRow,thread:DeskThread){
 async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thread:DeskThread|null,known:TicketRow|undefined,drafts:readonly WriteRow[],own:ReadonlySet<string|null>,now:number,again:ReadonlySet<string>=new Set()){
  const statements:D1PreparedStatement[]=[],id=known?.id??crypto.randomUUID(),same=sameDesk(desk)
  for(const draft of drafts)if(draft.ticket_id===known?.id){
-  if(isQuestion(draft)){
-   // What became of a question on a ticket that can be read is noted by `tidyNotes`. This one is gone.
-   if(!thread)statements.push(env.DB.prepare("UPDATE outside_writes SET rests_on=json_set(rests_on,'$.question','ended') WHERE id=? AND content IS NOT NULL").bind(draft.id))
-   continue
-  }
+  // What became of a question on a ticket that can be read is noted by `tidyNotes`. This one is gone.
+  if(!thread&&askedIn(draft))statements.push(settleQuestion(env,draft,'ended'))
+  if(isQuestion(draft)||draft.outcome)continue
   const found=draftOutcome(thread,draft,own)
   if(found)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,sent_text=?,outcome_at=? WHERE id=? AND outcome IS NULL AND content IS NOT NULL').bind(found.outcome,found.sent,now,draft.id))
  }

@@ -5,7 +5,7 @@ import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketR
 import {noteNamed} from '../../modules/outside-desk/look'
 import {evidence,sameRules,type Evidence} from '../../modules/outside-desk/revision'
 import {wasOpen} from '../../modules/outside-desk/shown'
-import {isQuestion} from '../../modules/outside-desk/own-notes'
+import {askedIn,isQuestion} from '../../modules/outside-desk/own-notes'
 import {quoted} from '../../modules/outside-desk/words'
 import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
@@ -24,7 +24,7 @@ export const wordsInput=(description:string)=>({type:'string',minLength:1,maxLen
 export const restsOnInput={type:'object',description:'Where these words come from. A teammate checks them by it before sending them, so one source that has nothing to do with them costs the trust in all. Name a source only when a sentence of content says what it says because of it. The customer never sees it. Leave both lists empty when there is none: that is said too.',
  properties:{answers:{type:'array',items:{type:'string',maxLength:20},maxItems:5,uniqueItems:true,description:`Ticket numbers from ${EARLIER}, asked for this ticket. Not one that you read and did not use.`},
   rules:{type:'array',maxItems:5,uniqueItems:true,description:`Rules from ${READ} that a sentence of content repeats or applies. Leave out one you only kept to, such as what never to promise, and one about another matter.`,
-   items:object({id:targetId,part:{type:'string',minLength:3,maxLength:300,description:'The words of that rule which the sentence uses, copied from it. The note shows these words and not the rest, since one rule can speak of several things.'}})}},required:['answers','rules'],additionalProperties:false}
+   items:object({id:targetId,part:{type:'string',minLength:3,maxLength:300,description:'The words of that rule which the sentence uses, copied from it, and as few of them as say it: the note shows them all. The rest is not shown, since one rule can speak of several things.'}})}},required:['answers','rules'],additionalProperties:false}
 
 const failures:Record<DeskError['code'],string>={desk_unreachable:'The other desk did not answer. Nothing was changed. Try again in a few minutes.',
  desk_reconnect:'The other desk no longer accepts the connection. Ask the owner to connect it again on the page Your help desk.',
@@ -113,7 +113,7 @@ export function requireRules(rules:readonly RuleRow[],revision:unknown){
 export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
-export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
+export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'content'|'created_at'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
  const desk=vendorName[vendor],noun=row.kind==='note'?'The private note':'The answer'
  if(row.state==='changed')throw moved('any')
  if(row.state==='refused')throw new ToolRefusal('desk_refused',undefined,{reason:failures.desk_refused})
@@ -121,7 +121,7 @@ export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'>,ticket
  const done=row.state==='done'
  return {id:ticket.id,number:ticket.number,url:ticket.url,state:done?'written':'unconfirmed',
   next:done?row.kind==='note'?isQuestion(row)?`Your question is on the ticket as a private note of its own. It stands until a teammate writes there or you take it back with takes_back. ${READ} shows what became of it. If the customer still waits and no draft of yours is there, now leave one reply that is true and useful if it is sent before anybody answers you.`
-   :'It is on the ticket as a private note. A person sends it, changes it or throws it away there. HappyToHelp sees which.':`${desk} has it as the public answer.`
+   :`It is on the ticket as a private note. A person sends it, changes it or throws it away there. HappyToHelp sees which.${askedIn(row)?` Its question stands until a teammate writes there or you take it back with takes_back. ${READ} shows what became of it.`:''}`:`${desk} has it as the public answer.`
    :`${noun} was sent to ${desk}, but its answer was lost. Do not send it again. HappyToHelp asks ${desk} within minutes whether it is there, and the next call for this ticket asks first.`}
 }
 export const writtenOutput=object({id:targetId,number:{type:'string'},url:{type:'string'},state:{enum:['written','unconfirmed']},next:{type:'string'}})
@@ -141,7 +141,8 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
   return {id,part:shown}
  })}
 }
-/** For the owner only: in the private note and on the page where he says yes. Only our own words, ticket numbers and the words of his rules that
+/** For the owner only: on the page where he says yes. It is part of what he says yes to, so other words here would end every yes that is still
+ * asked for. A private note says it shorter, in outside-desk-note.ts. Only our own words, ticket numbers and the words of his rules that
  * were used: a subject there is somebody else's text and could pass for a rule. Naming none is not the
  * same as finding none: the words may still speak of one, so the line says which of the two it is. */
 export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>)=>answers.length||rules.length

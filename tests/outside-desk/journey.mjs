@@ -4,7 +4,7 @@ import {connectZendesk,holding,keptDesk,stored} from './kept-desk.mjs'
 import {playedZendesk} from './played-zendesk.mjs'
 import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&row.text.startsWith('Draft answer from HappyToHelp')),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
+const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&/^(Open question: .*\n\n)?Draft from HappyToHelp/.test(row.text)),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
 
 /** The owner says yes to one kind of answer in the desk the company keeps: that kind goes out, everything else still asks. */
 export async function oneKindThereJourney(){
@@ -89,11 +89,10 @@ export async function keptDeskJourney(options={}){
   assert.equal((await tool('draft',{id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello',rests_on:{answers:['1'],rules:[]}})).refused.code,'invalid_arguments')
   const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[{id:rule.id,part:rule.rule},{id:outage.id,part:'We refund the whole month'}]}},left=await tool('draft',draft,key)
   assert.equal(left.draft?.state,'written',JSON.stringify(left));assert.deepEqual(await tool('draft',draft,key),left);assert.equal((await tool('draft',draft)).draft.state,'written')
-  assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`the answer on ticket #${answers[0].number}`)&&note.text.includes('your rule “Always offer to call back.”'),note.text)
   // The note shows the words of a rule that were used, not its beginning, and only words that stand there.
-  assert.ok(note.text.includes('your rule “…We refund the whole month…”.\n'),note.text)
+  assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`Rests on ticket #${answers[0].number} and the rules “Always offer to call back.” and “…We refund the whole month…”. The customer`),note.text)
   const made=await tool('draft',{...draft,content:'Another.',rests_on:{answers:[],rules:[{id:rule.id,part:'free of charge'}]}});assert.equal(made.refused.code,'invalid_arguments');assert.ok(made.refused.reason.includes('Always offer to call back.'))
-  await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/linked no earlier answer and no rule to this\. HappyToHelp has shown it no earlier answer/)
+  await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/No earlier answer behind this: check it\./)
 
   // The first answer waits for the owner, who sees what it rests on. His yes sends it once, in the name he chose, without that line.
   const [,colleague]=played.staff;await f.page('/name',{method:'PUT',body:{id:String(colleague.id)}})
@@ -156,19 +155,19 @@ export async function keptDeskJourney(options={}){
   // What a colleague told somebody else today counts while that ticket is still pending, and the note says that it was not finished.
   const batch=played.customerOpens('Quagga pads','They went off.');played.staffAnswers(batch,'A bad batch. New ones are on their way.');played.sets(batch,'pending');const alike=played.customerOpens('Quagga pads again','Mine too.');await f.look()
   const other=await reads(String(alike)),{answers:fromToday}=await tool('earlier',{id:other.id,words:['quagga']});assert.deepEqual([fromToday[0].number,fromToday[0].answer,fromToday[0].status],[String(batch),'A bad batch. New ones are on their way.','pending'])
-  assert.equal((await write('draft',String(alike),'It is a bad batch.',{rests_on:{answers:[String(batch)],rules:[]}})).draft.state,'written');assert.ok(notes(played,alike)[0].text.includes(`ticket #${batch}, which was still open or pending.`),notes(played,alike)[0].text)
-  // A teammate leaves the decision to the owner. The question goes first, in a form of its own, then one reply that is true if it is sent now.
+  assert.equal((await write('draft',String(alike),'It is a bad batch.',{rests_on:{answers:[String(batch)],rules:[]}})).draft.state,'written');assert.ok(notes(played,alike)[0].text.includes(`Rests on ticket #${batch} (not finished yet).`),notes(played,alike)[0].text)
+  // A teammate leaves the decision to the owner. One note holds the question in one line, a reply that is true if it is sent now, and one line about both.
   const asked40='May this customer still send the lamp back after 40 days?',counted=await tool('report'),decide=String(played.customerOpens('Back after 40 days','May I still send it back?'))
   played.staffAnswers(decide,'We say no after 30 days, but they are a good customer. Your call.',{public:false,author:colleague.id});await f.look()
   const seen=await reads(decide),where={id:seen.id,last_message_id:seen.last_message_id,revision:seen.revision}
-  assert.equal((await tool('draft',{...where,question:asked40,content:'Yes.',rests_on:nothing})).refused.code,'invalid_arguments')
-  assert.equal((await tool('draft',{...where,question:asked40})).draft.state,'written');assert.equal((await write('draft',decide,'I am asking a colleague and write to you today.')).draft.state,'written');assert.equal((await tool('draft',{...where,question:asked40})).draft.state,'written')
-  const {comments}=played.ticket(decide),[question]=comments.slice(-2);assert.equal(comments.length,4);assert.match(question.text,/^Question to your team from HappyToHelp\. This is not an answer/);assert.ok(question.text.includes(asked40)&&!question.text.includes('---'));assert.ok(comments.at(-1).text.split('---')[0].includes(`had not answered: “${asked40}”`))
+  assert.equal((await tool('draft',where)).refused.code,'invalid_arguments')
+  const single={...where,question:asked40+'\n',content:'I am asking a colleague and write to you today.',rests_on:nothing};for(const call of [single,single,{...where,question:asked40}])assert.equal((await tool('draft',call)).draft.state,'written')
+  const {comments}=played.ticket(decide);assert.equal(comments.length,3);assert.equal(comments.at(-1).text,`Open question: ${asked40}\n\nDraft from HappyToHelp:\nI am asking a colleague and write to you today.\n\n---\nNo earlier answer behind this: check it. The customer does not see this note.`)
   const stands=async()=>(await tool('read',{id:seen.id})).questions.map(row=>row.state),of=async()=>(await tool('report')).questions;assert.deepEqual([await stands(),(await f.waiting())[decide].question_stands],[['stands'],true])
-  // The reply that came after it did not end it. A colleague's word does.
+  // A look does not end it. A colleague's word does.
   await f.look();assert.equal((await of()).stands,counted.questions.stands+1);played.staffAnswers(decide,'Yes, take it back.',{public:false,author:colleague.id});assert.deepEqual(await stands(),['answered']);await f.look();assert.equal((await of()).answered,counted.questions.answered+1)
   // Zendesk cannot take a note away, so the next reply says that the last one no longer counts.
-  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/takes the place of every earlier draft/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
+  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/^Draft from HappyToHelp, in place of the earlier one:/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
   played.staffAnswers(decide,'Yes, please send the lamp back.');await f.look();const chosen=(await tool('report')).drafts;assert.deepEqual([chosen.sent_as_written-counted.drafts.sent_as_written,chosen.replaced-counted.drafts.replaced,chosen.written-counted.drafts.written],[1,1,2],JSON.stringify(chosen))
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.

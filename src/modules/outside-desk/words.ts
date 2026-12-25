@@ -16,7 +16,7 @@ const bare=(text:string)=>text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
 export function quoted(text:string,part:string){
  const whole=bare(text),words=bare(part),at=words?whole.indexOf(words):-1
  if(at<0)return null
- const line=lineOf(part,160).replace(/^(?:…|\.{3})\s*|\s*(?:…|\.{3})$/g,'')
+ const line=lineOf(part,part.length).replace(/^(?:…|\.{3})\s*|\s*(?:…|\.{3})$/g,'')
  return (at?'…':'')+line+(at+words.length<whole.length?'…':'')
 }
 /** A single line of at most 200 characters. */

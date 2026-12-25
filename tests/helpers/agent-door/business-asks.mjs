@@ -77,7 +77,7 @@ export async function businessAsksJourney(){
 
   // A rule the owner saves here for what leaves the company lets an answer go by itself. The Business can hold it back, not let one go.
   const sends=async rule=>assert.equal((await person('/agents/api/policy',{document:document([{id:'sends',class:'external',...rule},{id:'all',class:'*',do:'autonomous'}])},'PUT')).status,200)
-  const say=async(content,id=f.ticket.id)=>{const {ticket}=(await tool(own,'conversations.read',{id})).data.result.structuredContent;return (await tool(own,'conversations.reply',{id,content,last_message_id:ticket.last_message_id,revision:ticket.revision,money:'none',idempotency_key:randomUUID()})).data.result}
+  const say=async(content,id=f.ticket.id,more={})=>{const {ticket}=(await tool(own,'conversations.read',{id})).data.result.structuredContent;return (await tool(own,'conversations.reply',{id,content,last_message_id:ticket.last_message_id,revision:ticket.revision,money:'none',idempotency_key:randomUUID(),...more})).data.result}
   await sends({do:'autonomous'});await say('It left today.');assert.deepEqual((await sent()).slice(before2.length),['We are on it.','It left today.'])
   await policy(document([{id:'hold',class:'external',do:'approval',approver:['role:owner'],wait:'P1D'},{id:'all',class:'*',do:'autonomous'}]));assert.ok((await say('Held by the Business.'))._meta['com.runeditrun/approval'])
   await policy();await sends({do:'approval',approver:['role:owner'],wait:'P1D'});assert.ok((await say('Held by the owner.'))._meta['com.runeditrun/approval'])
@@ -88,9 +88,14 @@ export async function businessAsksJourney(){
   await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbox).run()
   const {conversationId}=await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{to:inbox,from:'beth@example.test',messageId:`<${randomUUID()}@example.test>`,subject:'My order',text:'Where is it?'}})
   const mailed=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}return app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body).text).filter(text=>/This goes/.test(text)).length}
-  const path='/agents/api/approvals/'+(await say('This goes after a yes.',conversationId))._meta['com.runeditrun/approval'].id,{revision:shown,summary_sha256,yes}=(await person(path)).data.approval
-  assert.equal(await mailed(),0);assert.equal((await person(path+'/approve',{revision:shown,summary_sha256,yes})).data.approval.state,'executed');assert.equal(await mailed(),1)
+  const yes=async held=>{const path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id,{revision,summary_sha256,yes}=(await person(path)).data.approval;return (await person(path+'/approve',{revision,summary_sha256,yes})).data.approval?.state}
+  const held=await say('This goes after a yes.',conversationId)
+  assert.equal(await mailed(),0);assert.equal(await yes(held),'executed');assert.equal(await mailed(),1)
   await sends({do:'autonomous'});await say('This goes by the rule.',conversationId);assert.equal(await mailed(),2)
+  // An answer that the agent marks for the owner, or that names an unpublished sum, waits under that rule too, for one yes of the owner here.
+  for(const [text,more] of [['We give you a free day.',{ask_owner:'It gives something.'}],['It is 34 pounds for two.',{}]]){
+   const before=await sent(),asked=await say(text,conversationId,more);assert.deepEqual(await sent(),before);assert.equal(await yes(asked),'executed',text);assert.equal((await sent()).filter(one=>one===text).length,1)
+  }
 
   // Its rules only tighten the owner's, and Stop stops the owner's own agent.
   await policy(document([{id:'none',class:'sensitive',do:'blocked'},{id:'all',class:'*',do:'autonomous'}]));assert.equal(await read(own),undefined)

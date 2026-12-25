@@ -94,7 +94,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  }
  const approvalId=request.method==='POST'?/^\/agents\/api\/approvals\/([^/]+)\/approve$/.exec(path)?.[1]:undefined
  if(approvalId)options.people=approvalPeople(env,options.people,request,approvalId)
- options.companyPolicy=holdForOwner(options.people)
+ options.companyPolicy=holdForOwner(options)
  options=await underAccess(env,options)
  if(path===PRESS_PATH)return nativePress(env,options,request,'press')
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(PRESS_HEADER)==='v1')return nativePress(env,options,request,'read')

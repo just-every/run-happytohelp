@@ -37,7 +37,7 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
 /** What the owner's yes meets now, and the request in words. For a reply that waits for its own yes that is the ticket as a fresh
  * approval page would show it. The hold that asks him, and his own rule for small sums, are judged for every request. */
 export async function heldNow(env:Env,rt:Runtime,saved:SavedApproval):Promise<HeldNow|null>{
- const companyPolicy=holdForOwner(rt.options.people),asks=asksOwner(saved.tool,saved.args)
+ const companyPolicy=holdForOwner(rt.options),asks=asksOwner(saved.tool,saved.args)
  if(!asks||saved.tool!==REPLY_TOOL){
   const tool=asks&&saved.tool!==ANSWER_TOOL?heldTool(env,saved.tool):savedTool(rt,saved.tool,saved.args,saved.principal)
   return tool?{tool,companyPolicy,words:wordsOf(saved)}:null

@@ -48,12 +48,13 @@ export function requireYesToPerson(args:Record<string,unknown>,ctx:Pick<ToolCont
 /** Holds such a call, or a first message to a new person, for the owner under any policy that would let it run, and beside a policy that asks somebody else.
  * The shared door records no standing approval for such a hold, and none answers it. Where the owner's own rule lets a small sum go,
  * the record names that rule. Every other call is decided as if this were not here. */
-export function holdForOwner(people:AgentDoorOptions['people']):NonNullable<AgentDoorOptions['companyPolicy']>{
+export function holdForOwner({people,trust}:Pick<AgentDoorOptions,'people'|'trust'>):NonNullable<AgentDoorOptions['companyPolicy']>{
  return {applies:(tool,args)=>asksOwner(tool,args)||addsPerson(tool,args)||Object.hasOwn(args,'money_rule'),
   async decide({tool,args},{person}){
    const asked=asksOwner(tool,args),added=addsPerson(tool,args)
    if(!asked&&!added){const {id,revision}=args.money_rule as MoneyRule;return {decision:'allow',rule:'money:'+id,revision:String(revision)}}
-   const member=await people.businessMember?.(person)
+   // The Business's name for the owner is known only while this tool answers to a Business. One that may only ask has none here.
+   const member=trust?await people.businessMember?.(person):null
    return {decision:'hold',rule:asked?toolHold(args)?'reply-names-money':'reply-asks-owner':'new-person-asks-owner',revision:'1',approvers:[member?.role==='owner'?`person:${member.id}`:'role:owner'],wait:'P30D'}
   }}
 }

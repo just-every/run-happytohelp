@@ -16,6 +16,7 @@ import {kindRecord} from './answer-kinds'
 import {judged,stillAsks,recordWords} from './kind-pages'
 import type {PressContent} from './native-press-wire'
 import {correctedNotices} from './corrections/request-page'
+import {sourceNotices} from './named-sources'
 
 interface Display {
  content:PressContent
@@ -38,7 +39,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  const until=standing?endChoices(tool,now)?.[0]:undefined
  // An earlier yes that did nothing: he reads why the same words wait for him again.
  const back=again||!!saved.returned
- const corrected=await correctedNotices(env,origin,saved)
+ const corrected=await correctedNotices(env,origin,saved),rests=await sourceNotices(env,origin,saved)
  const returned=back?[`You already said yes to this, and nothing was done. ${saved.returned?saved.returned.message+' ':''}It waits for you again, with the same words.`]:[]
  const scope=until?[`This permission lasts through ${until} (UTC).`]:[]
  // The native page names the address and offers to send just this one.
@@ -52,7 +53,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
   scope.push(judged,stillAsks,recordWords(await kindRecord(env,surface)))
  }
  const display=(action:string,preview:PressContent['preview'],notes:string[]):Display=>{
-  const notices=[...corrected,...returned,...notes,...scope].filter(item=>item.trim())
+  const notices=[...corrected,...returned,...notes,...rests,...scope].filter(item=>item.trim())
   return {content:{action,preview,...allows?{allows}:{},...notices.length?{notices}:{},...back?{returned:true as const}:{}},until}
  }
  if(saved.tool==='happytohelp.articles.publish'){

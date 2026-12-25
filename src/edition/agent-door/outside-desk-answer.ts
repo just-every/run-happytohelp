@@ -12,6 +12,7 @@ import {requireUncorrected} from './corrections/stop'
 import {answerKind} from './customer-kinds'
 import {customerEffects} from './external-effects'
 import {targetId} from './input'
+import {namedSourcesInput,requireNamedSources} from './named-sources'
 import {decideMoney,moneyInput,requireMoneySaid} from './money-hold'
 import {moneySaid,twiceItems} from './money-look'
 import {recovered} from './outside-desk-draft'
@@ -53,12 +54,14 @@ export function answerTool(env:Env):ToolDefinition{
  return {name:ANSWER_TOOL,scope:ANSWER_TOOL,title:'Answer a customer in the other desk',
   description:`Sends the public answer on the ticket in the company’s Zendesk or Freshdesk, in the name the owner chose. The first one waits for his yes, which can then stand for later answers there, or only for one kind of answer that you name with kind and ask_for_kind. ${markToAsk} Without a yes at hand, ${DRAFT} leaves the words as a private note instead. If the customer writes again, a teammate answers there first or leaves a private note, or the owner’s rules change, a waiting answer is not sent: ${LIST} says so under owner_answers, and ${WITHDRAW} takes it back. The status of the ticket stays as that desk sets it.`,
   readOnly:false,classes:['external','sensitive'],clauses,
-  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,revision:revisionInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,ask_owner:askOwnerInput.ask_owner,...runsOutInput,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','revision','content','rests_on'],additionalProperties:false},
+  inputSchema:{type:'object',properties:{id:outsideId,last_message_id:baseInput,revision:revisionInput,content:wordsInput('The words the customer receives.'),rests_on:restsOnInput,...namedSourcesInput,ask_owner:askOwnerInput.ask_owner,...runsOutInput,...moneyInput,...kindInput,...askForKindInput},required:['id','last_message_id','revision','content','rests_on'],additionalProperties:false},
   outputSchema:object({answer:writtenOutput,operation:targetId}) as any,
   async target(args,ctx){return {kind:'outside_ticket',id:(await openTicket(env,ctx,args.id)).ticket.id}},
   async amend(args,ctx){
    const {actor,ticket,thread,content}=await load(args,ctx)
-   await requireUncorrected(env,ctx,ANSWER_TOOL,args,actor.projectId,content,ticket.customer_hash?[ticket.customer_hash]:[])
+   const people=ticket.customer_hash?[ticket.customer_hash]:[]
+   await requireUncorrected(env,ctx,ANSWER_TOOL,args,actor.projectId,content,people)
+   await requireNamedSources(env,ctx,ANSWER_TOOL,args,actor,content,people)
    const said=thread.messages.filter(message=>message.public).reverse().map(({from,text})=>({customer:from==='customer',text}))
    return nameKind(ANSWER_TOOL,await decideMoney(env,ANSWER_TOOL,args,ctx,actor.projectId,content,{id:String(args.id),said:spokenOnTicket(said)}),actor.projectId)
   },

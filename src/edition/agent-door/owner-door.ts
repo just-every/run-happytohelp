@@ -76,7 +76,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  if(person&&path===TOGETHER_PAGE)return togetherPage(env,rt,request,person)
  if(person&&path===CORRECTIONS_PAGE)return correctionsPage(env,rt,request,person)
  if(person){
-  const page=await withMailView(env,shown,await withDraftSources(env,person,shown,await agentPage(rt,request,person)))
+  const page=await withMailView(env,shown,await withDraftSources(env,rt.options.origin,person,shown,await agentPage(rt,request,person)))
   const said=path==='/agents'?await withAssistantLine(page,await mailsWait(env),person.role==='owner'):page
   return proven||!await businessToOpenFrom(env,rt.options)?said:rememberOpenReturn(request,said)
  }
@@ -94,7 +94,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  if(path==='/agents')return back(ownerAgentsPage(rt,way,held,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
   (state=>state.paused||state.localPaused)(await policyState(rt))))
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
- return back(item?await withMailView(env,shown,await withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item))):ownerElsewherePage(way,held.length))
+ return back(item?await withMailView(env,shown,await withDraftSources(env,rt.options.origin,owner.person,shown,ownerRequestPage(rt,way,item))):ownerElsewherePage(way,held.length))
 }
 
 /** The JSON door's 401 for that owner names the sign-in that opens it, and a read shows what waits. Nobody else gets more. */

@@ -10,6 +10,7 @@ import {hasRunOut,passed} from './runs-out'
 import type {TicketState} from './owner-answers'
 import type {AskWords} from './today-request'
 import {correctedNotices} from './corrections/request-page'
+import {sourceNotices} from './named-sources'
 
 export interface HeldNow {tool:ToolDefinition;companyPolicy:NonNullable<AgentDoorOptions['companyPolicy']>;words:AskWords}
 
@@ -40,7 +41,7 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
  * approval page would show it. The hold that asks him, and his own rule for small sums, are judged for every request. */
 export async function heldNow(env:Env,rt:Runtime,saved:SavedApproval):Promise<HeldNow|null>{
  // What was corrected before stands first, so that no line about the request comes before it.
- const withCorrected=async(moved=false)=>{const words=wordsOf(saved,moved);return {...words,lines:[...await correctedNotices(env,rt.options.origin,saved),...words.lines??[]]}}
+ const withCorrected=async(moved=false)=>{const words=wordsOf(saved,moved);return {...words,lines:[...await correctedNotices(env,rt.options.origin,saved),...await sourceNotices(env,rt.options.origin,saved),...words.lines??[]]}}
  const companyPolicy=holdForOwner(rt.options),asks=asksOwner(saved.tool,saved.args)
  if(!asks||saved.tool!==REPLY_TOOL){
   const tool=asks&&saved.tool!==ANSWER_TOOL?heldTool(env,saved.tool):savedTool(rt,saved.tool,saved.args,saved.principal)

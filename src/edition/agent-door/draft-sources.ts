@@ -8,6 +8,8 @@ import {draftSources,type DraftSources,type Reader,type Target} from '../../modu
 import {doubts,explanation,heading,moreItems,nameOf,nothingToCheck,notLookedIn,otherHeading,statementOf} from '../../modules/draft-sources/words'
 import type {Written} from '../../modules/draft-sources/compare'
 import {readScope} from './facts-shape'
+import {namedBlock} from './named-sources-page'
+import {ANSWER_TOOL} from './outside-desk-names'
 import {currentGrant} from './local-credentials.ts'
 import {actorFor,protectedText,redacted,type Who} from './read'
 import {seesMessages,seesPeople} from './requester'
@@ -76,21 +78,21 @@ function block(sources:DraftSources){
 
 /** Beside the words on the page where a person answers. The request itself, and what a yes covers, stay as they are:
  * this is read when the page opens and is no part of what is approved. */
-export async function withDraftSources(env:Env,person:Who['person'],approvalId:string|undefined,page:Response):Promise<Response>{
+export async function withDraftSources(env:Env,origin:string,person:Who['person'],approvalId:string|undefined,page:Response):Promise<Response>{
  if(!approvalId||page.status!==200)return page
  const row=await env.DB.prepare("SELECT saved FROM agent_door_approvals WHERE id=? AND state='pending'").bind(approvalId).first<{saved:string}>()
  const saved=row&&JSON.parse(row.saved) as SavedApproval
- if(!saved||!tools.has(saved.tool))return page
+ if(!saved||!tools.has(saved.tool)&&saved.tool!==ANSWER_TOOL)return page
  const html=await page.text(),start=html.indexOf('<div data-approval-summary>'),end=start<0?-1:html.indexOf('</div>',start)
  const answer=(body:string)=>new Response(body,page)
  if(end<0||!html.includes('data-approval-state="pending"'))return answer(html)
  let added:string
  try{
-  const actor=await actorFor(env,{person,scopes:[]}),access=await memberAccess(env.DB,actor.projectId,actor.id),about=await subject(env,actor,saved.tool,saved.args)
-  if(!about)return answer(html)
+  const actor=await actorFor(env,{person,scopes:[]}),access=await memberAccess(env.DB,actor.projectId,actor.id),about=await subject(env,actor,saved.tool,saved.args),named=await namedBlock(env,origin,actor.projectId,actor.id,saved)
+  if(!about)return answer(html.slice(0,end+'</div>'.length)+named+html.slice(end+'</div>'.length))
   // A first message has no ticket yet, so its people are read as contacts are.
   const people='conversationId' in about.target||!!access?.permissions.has('contacts.manage')
-  added=block(await draftSources(env,{projectId:actor.projectId,userId:actor.id,role:actor.role,sees:{facts:people,messages:true,customer_details:people,articles:readsArticles(access)}},about.target,about.text))
+  added=named+block(await draftSources(env,{projectId:actor.projectId,userId:actor.id,role:actor.role,sees:{facts:people,messages:true,customer_details:people,articles:readsArticles(access)}},about.target,about.text))
  }catch(error){
   console.error('Draft sources unavailable',errorReason(error))
   added='<div data-draft-sources><h2>Where this is written down</h2><p class="meta">This could not be looked up now. Open the page again to try once more. You can still answer the request.</p></div>'

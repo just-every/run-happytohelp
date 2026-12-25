@@ -1059,6 +1059,23 @@ stays in `email_status.state`. A server accepting mail says nothing about
 whether a person read it. Check a bounce before sending another message. A [delivery report received by email](#mail-nobody-waits-on)
 gives the same `bounced` outcome with any mail provider.
 
+### Say what a price, date or promise rests on
+
+Beside `content`, `happytohelp.conversations.reply`, `happytohelp.conversations.start` and `happytohelp.outside_desk.answer` take
+`sources`: up to ten prices, dates and promises of your text, each with what it rests on.
+
+```json
+{"sources":[{"words":"on Friday","article":"…"},{"words":"Collection is free","letter":"…"},{"words":"We call you before"}]}
+```
+
+`words` is copied from your text. Give one of `article` (a published help article), `rule` (a rule of the kept desk or a kept correction),
+`letter` (the id of an earlier message of the company here, or in the kept desk a ticket number that `earlier` gave) or `page` (a web address that you
+read). Give none when nothing stands behind it. The owner reads that too, and it is better than a source that does not say it.
+
+HappyToHelp refuses a source that is not there, one that you may not read, and a letter that was [corrected](#when-somebody-corrects-your-words)
+since. It does not open web pages, and it does not judge whether your words follow from the source. The owner sees the list on the request's page
+and on his Today, the customer never. It is no part of what he approves. In the kept desk the page also names dates, sums and numbers for which you gave nothing.
+
 ### When somebody corrects your words
 
 An answer that was wrong once stays wrong for the next customer, also when an older letter still says it. A correction is

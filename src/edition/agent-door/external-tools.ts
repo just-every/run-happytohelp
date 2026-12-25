@@ -17,6 +17,7 @@ import {customerSurface} from './effect-authority'
 import {answerKind,externalKind} from './customer-kinds'
 import {nameKind} from './answer-kind-names'
 import {requireUncorrected} from './corrections/stop'
+import {requireNamedSources} from './named-sources'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {decideMoney} from './money-hold'
 import {noteOnly} from './address-yes'
@@ -90,7 +91,9 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
    const actor=await access(ctx)
    if(action.amend)return action.amend(actor,args,ctx)
    const words=await action.words?.(actor,args)??null
-   await requireUncorrected(env,ctx,name,args,actor.projectId,words,await action.people?.(actor,args)??[])
+   const people=await action.people?.(actor,args)??[]
+   await requireUncorrected(env,ctx,name,args,actor.projectId,words,people)
+   await requireNamedSources(env,ctx,name,args,actor,words,people)
    return nameKind(name,await decideMoney(env,name,args,ctx,actor.projectId,words),actor.projectId)
   },
   async classify(args,ctx,completed){

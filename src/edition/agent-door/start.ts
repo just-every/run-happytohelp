@@ -22,6 +22,7 @@ import {tellsInput} from './facts-shape'
 import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
+import {namedSourcesInput} from './named-sources'
 import {namedContacts} from './corrections/people'
 import {startRecord} from './run-record'
 import {sendAgentFiles} from '../../modules/agent-files/store'
@@ -64,7 +65,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
     properties:{email:{type:'string',minLength:3,maxLength:320},name:{type:'string',minLength:1,maxLength:200},
      known_from:{type:'string',minLength:1,maxLength:300,description:'How the company knows this person, in one short sentence, such as: Booked the May course by phone on 3 April. Say only what you have read or were told.'}},
     required:['email','name','known_from'],additionalProperties:false},
-   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself.'},...fileIdsInput,...moneyInput,...askForAddressInput,...tellsInput},
+   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself.'},...fileIdsInput,...namedSourcesInput,...moneyInput,...askForAddressInput,...tellsInput},
   required:['subject','content'],
   output:{started:{type:'array',items:{type:'object',properties:{person:{type:'string'},id:targetId,conversation_id:targetId,message_id:targetId},required:['person','id','conversation_id','message_id'],additionalProperties:false}},
    skipped:skippedSchema,delivery:{type:'string'}},

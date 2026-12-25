@@ -35,6 +35,10 @@ export async function correctedOnceJourney(t){
  const usual='We never deliver on a Sunday, I am sorry.',erik=await send('erik',usual,{ask_owner:'May we?'});await answer(erik.approval,{reason:'Bring it on Sunday, he is ill.',only_this_customer:true},'reject')
  assert.equal((await keep({correction:erik.approval,rule:'We deliver on Sundays.',instead_of:[usual],only_this_customer:false})).error.code,'invalid_arguments')
  await keep({correction:erik.approval,rule:'Bring it to him on Sunday.',instead_of:[usual]});assert.ok(!JSON.stringify(await corrected(mallory)).includes('Sunday'));assert.ok((await send('fay',usual)).content.message.id);assert.equal((await send('erik',usual)).error.code,'corrected_words')
+ // What a promise rests on: the owner sees each source that is there, and where the agent names none. A letter that was corrected is none.
+ const letter=(await call(read,{id:first})).content.messages.find(message=>message.content.includes(old)).id,promise='We collect it on Friday. We call you before.',ask={ask_owner:'A promise.'}
+ for(const source of [{letter},{letter:mallory},{article:'made-up'},{page:'https://owner@evil.example/'}])assert.equal((await send('gail',promise,{...ask,sources:[{words:'on Friday',...source}]})).error.code,'invalid_arguments')
+ const rests=await send('gail',promise,{...ask,sources:[{words:'on Friday',page:'https://carrier.example/friday'},{words:'We call you before'}]});assert.match(await page('approvals/'+rests.approval),/carrier\.example\/friday[^]*data-named-source="none"[^]*Nothing stands behind this/)
  // An erased person's own line goes with them, and the general one names nobody.
  const contact=await app.first("SELECT id FROM contacts WHERE email='erik@example.test'");await app.ok(`/api/management/projects/${owner.projectId}/contacts/${contact.id}/erase`,{token:owner.token,body:{}})
  assert.ok(!JSON.stringify((await app.db.prepare('SELECT * FROM owner_corrections').all()).results).includes('him on Sunday'))

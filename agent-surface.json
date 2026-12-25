@@ -3092,7 +3092,7 @@
           "content": {
             "type": "string",
             "maxLength": 100000,
-            "description": "The words the customer receives."
+            "description": "Your words alone. An email carries a name and a line about AI above them and the signature of the mailbox below them, so write neither yourself. The request a person approves shows the whole email."
           },
           "revision": {
             "type": "integer",
@@ -3527,7 +3527,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100000,
-            "description": "The same text for everyone. Do not name one recipient to another."
+            "description": "The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself."
           },
           "money": {
             "type": "string",
@@ -5574,7 +5574,7 @@
           },
           "email": {
             "type": "object",
-            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up. not_leaving appears while the newest mail was not confirmed by the provider."
+            "description": "inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up or email is off. sending_off_because appears when a provider is set up and MAIL_MODE=off alone keeps email off, with the command that turns it on; the owner decides whether to. not_leaving appears while the newest mail was not confirmed by the provider."
           },
           "links": {
             "type": "object",

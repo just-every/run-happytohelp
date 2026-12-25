@@ -10,7 +10,8 @@ const closed=['native-approval-read','native-approval-press','standing-approvals
 
 /** Whoever holds the Business's own signing key reads a conversation before the owner lets it ask only, and nothing after. */
 export async function businessAsksJourney(){
- const f=await sponsorBindingFixture(),{app,owner,context}=f,{signer}=context
+ const resend='https://api.resend.com/emails',inbox='support-inbound@example.test'
+ const f=await sponsorBindingFixture({outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})}),{app,owner,context}=f,{signer}=context
  const now=()=>Math.floor(Date.now()/1000),sign=(typ,claims)=>signJws(signer.privateKey,signer.kid,typ,{v:1,iss:signer.issuer,aud:context.origin,sub:signer.installationId,business:context.business,iat:now(),...claims})
  let seq=100,revision=50
  const policy=async(rules=open)=>{
@@ -63,11 +64,20 @@ export async function businessAsksJourney(){
 
   // A rule the owner saves here for what leaves the company lets an answer go by itself. The Business can hold it back, not let one go.
   const sends=async rule=>assert.equal((await person('/agents/api/policy',{document:document([{id:'sends',class:'external',...rule},{id:'all',class:'*',do:'autonomous'}])},'PUT')).status,200)
-  const say=async content=>{const {ticket}=(await tool(own,'conversations.read',{id:f.ticket.id})).data.result.structuredContent;return (await tool(own,'conversations.reply',{id:f.ticket.id,content,last_message_id:ticket.last_message_id,revision:ticket.revision,money:'none',idempotency_key:randomUUID()})).data.result}
+  const say=async(content,id=f.ticket.id)=>{const {ticket}=(await tool(own,'conversations.read',{id})).data.result.structuredContent;return (await tool(own,'conversations.reply',{id,content,last_message_id:ticket.last_message_id,revision:ticket.revision,money:'none',idempotency_key:randomUUID()})).data.result}
   await sends({do:'autonomous'});await say('It left today.');assert.deepEqual((await sent()).slice(before2.length),['We are on it.','It left today.'])
   await policy(document([{id:'hold',class:'external',do:'approval',approver:['role:owner'],wait:'P1D'},{id:'all',class:'*',do:'autonomous'}]));assert.ok((await say('Held by the Business.'))._meta['com.runeditrun/approval'])
   await policy();await sends({do:'approval',approver:['role:owner'],wait:'P1D'});assert.ok((await say('Held by the owner.'))._meta['com.runeditrun/approval'])
   assert.equal((await sent()).length,before2.length+2)
+
+  // Somebody who wrote by email gets the answer by email: after the owner's yes, and under the owner's own rule.
+  await app.configure({EMAIL_PROVIDER:'resend',EMAIL_API_KEY:'synthetic-resend',EMAIL_FROM:'support@example.test',INBOUND_EMAIL_TOKEN:'synthetic-inbound'})
+  await app.db.prepare("INSERT OR REPLACE INTO email_settings VALUES(?,'Support','support@example.test',?,1,1)").bind(owner.projectId,inbox).run()
+  const {conversationId}=await app.ok('/api/integrations/email/inbound',{headers:{Authorization:'Bearer synthetic-inbound'},body:{to:inbox,from:'beth@example.test',messageId:`<${randomUUID()}@example.test>`,subject:'My order',text:'Where is it?'}})
+  const mailed=async()=>{for(let i=0;i<2;i++){await app.drainJobs();await app.scheduled()}return app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body).text).filter(text=>/This goes/.test(text)).length}
+  const path='/agents/api/approvals/'+(await say('This goes after a yes.',conversationId))._meta['com.runeditrun/approval'].id,{revision:shown,summary_sha256,yes}=(await person(path)).data.approval
+  assert.equal(await mailed(),0);assert.equal((await person(path+'/approve',{revision:shown,summary_sha256,yes})).data.approval.state,'executed');assert.equal(await mailed(),1)
+  await sends({do:'autonomous'});await say('This goes by the rule.',conversationId);assert.equal(await mailed(),2)
 
   // Its rules only tighten the owner's, and Stop stops the owner's own agent.
   await policy(document([{id:'none',class:'sensitive',do:'blocked'},{id:'all',class:'*',do:'autonomous'}]));assert.equal(await read(own),undefined)

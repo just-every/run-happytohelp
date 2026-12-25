@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "a8ea04de691385099315f56d8ea2963765ee9840b5789254b374e85b8ca139aa",
+      "sha256": "a0b244c530956c1132c1937562eccff4ee03523fe0ecefa0e2ed7b89bd8813d0",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -8633,7 +8633,7 @@
       "executable": false
     },
     "src/modules/integrations/notification-publication.ts": {
-      "sha256": "7f2b6a5623190e2e6a277f2f9a4fb717017efdc5c215e31a115a368f684b16fa",
+      "sha256": "94416e85ab6010dde1900d7da3db77b359dcdb493dd4d4a4147c431f13c4ebd7",
       "executable": false
     },
     "src/modules/integrations/notification-recipients.ts": {
@@ -18905,7 +18905,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/business-asks.mjs": {
-      "sha256": "24526145f3796e04211aa2756798779b16003a2916d543293e6aeca39d05a4ea",
+      "sha256": "f653a6956135938583a43ee906f2a26518020df33a9d98aa29aee2e59c362697",
       "executable": false
     },
     "tests/helpers/agent-door/catchup-surface-journey.json": {

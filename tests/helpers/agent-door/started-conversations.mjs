@@ -203,6 +203,11 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  assert.deepEqual([found.started.map(person=>person.id),found.skipped],[lost.people,[]])
  await settle()
  assert.equal(carrying(lost.content).length,2)
+ // An agent that lost sight of that call tries with a new key. Nobody gets it twice, and it reads whose email nobody can vouch for.
+ await app.db.prepare("UPDATE email_deliveries SET state='uncertain' WHERE id=?").bind(`message:${found.started[1].message_id}:notification`).run()
+ assert.deepEqual((await leftOut({...lost,idempotency_key:randomUUID()})).sort(),['already_written','may_have_it'])
+ await settle()
+ assert.equal(carrying(lost.content).length,2)
 
  // Erasing one person clears them from the class receipt and leaves the others. A waiting ask that names them ends unsent,
  // and one prepared while the erasure starts is not saved.

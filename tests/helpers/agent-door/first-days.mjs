@@ -121,6 +121,10 @@ export async function firstDaysJourney(t){
  await app.db.prepare("UPDATE email_deliveries SET state='sending',error='The mail provider refused this email for now; it will be sent again automatically' WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
  const refused=(await answer(ann,words)).content.message
  assert.match(refused.already_sent,/still on its way/);assert.match(refused.email_status.detail,/refused this email for now/)
+ // When nobody knows whether the email arrived, the same words are refused and the agent is told to say so.
+ await app.db.prepare("UPDATE email_deliveries SET state='uncertain' WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
+ const unsure=(await answer(ann,words)).error
+ assert.deepEqual([unsure.code,unsure.uncertain,unsure.message.id],['reply_unconfirmed',true,again.content.message.id])
  await app.db.prepare("UPDATE email_deliveries SET state='failed',error=NULL WHERE id=?").bind(`message:${again.content.message.id}:notification`).run()
  assert.equal((await answer(ann,words)).content.message.already_sent,undefined,'a reply whose email failed can be sent again')
 

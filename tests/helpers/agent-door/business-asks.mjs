@@ -60,6 +60,10 @@ export async function businessAsksJourney(){
   }
   const asks=async()=>app.call('/api/rer/asks',{token:own}),before2=await sent(),waiting=await reply('We are on it.')
   assert.deepEqual([await sent(),(await activity()).filter(row=>row.approval?.state==='pending').map(row=>row.approval.id)],[before2,[waiting]],'an answer to a customer waits, and the Business counts it')
+  // When the owner last opened a request goes along for whoever asks for it. An agent that reads the request does not count.
+  const opened=async headers=>{const {data}=await app.call('/api/rer/asks',{token:own,headers});return data.asks.map(row=>row.opened_at)},asking={'Rer-Native-Approval-Opened':'v1'}
+  await app.call('/agents/api/approvals/'+waiting,{token:own});assert.deepEqual(await opened(asking),[undefined])
+  assert.equal((await person('/agents/api/approvals/'+waiting)).status,200);assert.ok(Math.abs(Date.parse((await opened(asking))[0])-Date.now())<60_000);assert.deepEqual(await opened(),[undefined])
   let [ask]=(await asks()).data.asks;assert.deepEqual([ask.approval,ask.words],[waiting,undefined],'no words leave')
   const answer=async(one,token=own)=>app.call('/api/rer/asks/answer',{token,body:{signed:await sign('rer-carried-answer+jwt',{owner:context.person.sub,approval:one.approval,decision:one.decision,version:one.version,answer:'yes',jti:randomUUID(),exp:now()+600})}})
   assert.equal((await answer(ask)).status,403)

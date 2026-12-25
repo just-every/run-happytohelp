@@ -782,6 +782,10 @@ the company has promised is held only when you mark it, so if you are not sure, 
 
   A read without the header closes sooner, when the agent’s grant or the current
   policy lease ends. The owner can still answer on `/agents`.
+- With the header `Rer-Native-Approval-Opened: v1` the answer repeats that header and has `opened_at` for a request that waits: when the
+  installation's owner last opened its page here, in a sign-in that proves it was them. A teammate, another owner in Team, an agent and the
+  list of requests do not count. It is left out when they never opened it, or not since HappyToHelp has a new owner. The same header on
+  `GET /api/rer/asks` gives it for each request. Without the header neither answer changes.
 - With the header `Rer-Business-Today: v1` the answer also has `classes`, and while
   the request waits `ask`: `title`, `subject`, `to`, `text` with the exact words, `lines`
   with the rest of the approval page, and `more` when something was cut.

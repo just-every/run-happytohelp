@@ -17,6 +17,7 @@ import {markDeclined} from './answer-kinds'
 import {kindOfCall,kindOfRequest,withoutKinds} from './kind-door'
 import {withKind,withStandingKinds} from './kind-pages'
 import {kindOfStanding} from './kind-policy'
+import {noteOpened,withOpened} from './opened-requests'
 import {withOwnLines} from './request-lines'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -34,6 +35,7 @@ import {installationTrust} from './trust'
 import {followCompanyRule,startUnderCompanyRule} from './quiet-start'
 import {followStop} from './ai-stop'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
+import {ASKS_PATH} from '../../vendor/agent-base/modules/business-access/asks'
 import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
 import {isAgentPath,ownerSponsorPath,PRESS_PATH} from './path'
 import {answerDoorOverloads} from './busy'
@@ -126,6 +128,7 @@ async function handleDoor(env:Env,origin:string,request:Request,owner?:Person){
  if(asked&&response)return plainAnswer(env,options,asked,response,caller)
  if(response?.status===401&&path.startsWith('/agents/api/'))return sayWhatWaits(env,options,request,response)
  if(shownId&&response){
+  if(request.method==='GET'&&response.ok&&!owner)await noteOpened(env,request,shownId)
   const shown=await withLastingYes(env,shownId,await withTicketSince(env,request,shownId,response))
   return withOwnLines(kind?await withKind(env,origin,kind,shown):shown)
  }
@@ -142,7 +145,7 @@ export function handleBusinessRequest(request:Request,env:Env){
  return following(env,request,async path=>{
   const response=await fromBusiness(env,origin,()=>happyDoorOptions(env,origin),(answer,owner)=>handleDoor(env,origin,answer,owner),request)
   if(path==='/api/rer/agent-policy'&&response?.ok)await followCompanyRule(env,true)
-  return response
+  return path===ASKS_PATH&&response?withOpened(env,request,response):response
  })
 }
 /** Every road by which a Stop, a Pause or their end arrives. The built-in assistant follows before the answer goes out. What stood
@@ -158,7 +161,8 @@ async function following(env:Env,request:Request,answer:(path:string)=>Promise<R
 export async function handleAgentRequest(request:Request,env:Env){
  const path=new URL(request.url).pathname
  if(!isAgentPath(path))return null
- const response=await answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
+ let response=await answerDoorOverloads(request,env,(request,env)=>agentResponse(request,env,path))
+ if(path===NATIVE_APPROVAL_READ_PATH&&response)response=await withOpened(env,request,response)
  // Every answer says it, a refusal or an overload too, so Business can tell this version from one that cannot.
  if(path===NATIVE_APPROVAL_READ_PATH&&request.headers.get(POLICY_CHANGE_HEADER)==='v1')response?.headers.set(POLICY_CHANGE_HEADER,'v1')
  if(path===NATIVE_APPROVAL_READ_PATH)response?.headers.set(PRESS_HEADER,'v1')

@@ -31,6 +31,9 @@
 
 # HappyToHelp
 
+Staying with Zendesk or Freshdesk? Start with [Keep your help desk](docs/keep-your-desk.md): your team
+goes on working there, and your agent leaves drafts as private notes.
+
 HappyToHelp is an open-source support workspace with a customer chat widget,
 shared inbox, AI-assisted replies, help centers, customer context and optional
 work delegated to your own Codex or Claude. It works with human replies without

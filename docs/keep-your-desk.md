@@ -211,14 +211,16 @@ cannot be renewed, the page asks you to connect again. Your rules and counts are
 You need a Freshdesk plan with API access.
 
 1. In Freshdesk, choose your picture at the top right, then **Profile settings**, then
-   **View API key**. Copy the key.
+   **View API key**. Copy the key. **Today this must be an administrator's key.** Connecting asks
+   Freshdesk for the list of your agents, and Freshdesk gives that only to an administrator, so any
+   other key is refused. From the next version, the key of a plain agent is meant to be enough.
 2. In HappyToHelp, open **Settings → Your help desk**, choose **Freshdesk**, enter your account
    name (`acme` for `acme.freshdesk.com`) and the key, and choose **Connect**.
 
 **The key can do everything that agent can do in Freshdesk.** Freshdesk has no narrower one.
-Take the key of a person who has only the rights this needs. HappyToHelp stores it encrypted,
-and uses it to read tickets, their messages and people, to write notes and answers, and to delete its own
-older drafts.
+Until the next version it has to be an administrator's, so it can do everything an administrator can.
+HappyToHelp stores it encrypted, and uses it to read tickets, their messages and people, to write notes and
+answers, and to delete its own older drafts.
 
 ## Whose name is on the answers
 

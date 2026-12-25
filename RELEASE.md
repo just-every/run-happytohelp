@@ -1,60 +1,58 @@
-# HappyToHelp 0.4.138
+# HappyToHelp 0.4.139
 
-HappyToHelp can now follow your Business to a new owner. And your agent can learn from the mail you have already answered, if you want that.
+A plain agent's API key now connects your Freshdesk. No administrator is needed. And if your Business may only ask, an answer that waits for your own yes now goes out when you say it.
 
 **What is new**
 
-- **Your Business has a new owner.** Until now HappyToHelp knew only the first owner of your Business. After a handover the new owner's Business could not link it. Now the present owner of HappyToHelp accepts the new one under **Agents → The Business has a new owner**, with a password or code. Nothing your Business signs can do that, also when it may only ask. Every key, access and lasting yes of the earlier owner ends with it, and the Business can no longer let them in.
-- **Answered mail as knowledge.** If you go on answering in Gmail, Microsoft 365 or another mailbox, HappyToHelp read only who still waits. So your agent did not know that you answered the same question last week. Under **Settings → Email** you can now choose **Bring in answered mail too** for each mailbox: that of the last 30 days, and every answer from then on. A waiting ticket then points your agent to up to three tickets where you answered something like it.
-- **A replaced draft looks replaced.** When your agent leaves drafts as private notes, it can now put a new one in the place of its old one. The old one is folded away as **Replaced by a newer note**.
-- **Who answered.** An answer your team wrote in its own mailbox now has the name from the mail, no longer **Unknown source author**. What came in before stays as it was.
-- **When you last opened a request.** Your Business can ask when you last opened a request that waits for your yes, and show it. Nobody else's look counts. Your Business needs an update for this too.
+- **Take the key of a plain agent.** Until now connecting asked Freshdesk for the list of your agents, and Freshdesk gives that only to an administrator. So every other key was refused. Now HappyToHelp asks only whose key it is. It then sees the tickets that this person sees, and no others.
+- **Answers go out in the name of whoever connected.** **Change the name** offers other people only with an administrator's key, and says why when it cannot.
+- **One ticket stops nothing.** If a ticket goes to a group that the connected person is not in, it leaves the list and all others are still looked at. Before, HappyToHelp stopped looking altogether.
+- **A refusal says what it means.** If the person's role may not reply in Freshdesk, nothing is sent, also after your yes, and your agent hears why.
+- **Your own yes counts when your Business may only ask.** With that choice on, an answer that waits for your own yes, because it gives something or names a sum that you have not published, could not go out: HappyToHelp went on waiting after your yes, or refused it. Now one yes sends it once. Without that choice nothing was wrong and nothing changes. An answer that an older version already holds this way still cannot go out: ask your agent to write it again in slightly different words, and say yes to that.
+- **Two smaller things.** The page now says whose name an answer has if one goes out, and that private notes come from whoever connected. The deploy steps say to give the Cloudflare token an end date and that you can delete it afterwards.
 
 **What stays**
 
-- **Answered mail stays out until you choose it,** also after this update. HappyToHelp then stores more of your customers' words, so it asks for your password or code.
-- Nothing is sent to a customer, and nothing changes in your mailbox.
-- The earlier owner stays an owner in **Team** until somebody takes them out there.
+- The key can do everything that person can do in Freshdesk, also write to a customer. HappyToHelp does that only after the yes that the guide describes.
+- An administrator's key does all it did. A desk that is connected stays connected, with the name you chose.
+- **Moving** out of Freshdesk with all its history still needs an administrator's key. The script on the Move in page now stops and says so. Before, it went on without your agents' names.
 
-[When your Business has a new owner](https://github.com/just-every/run-happytohelp/blob/v0.4.138/docs/AGENT-DOOR.md#when-your-business-has-a-new-owner) and [Bring in what you have answered too](https://github.com/just-every/run-happytohelp/blob/v0.4.138/docs/moving-in.md#bring-in-what-you-have-answered-too) have every step.
+[Which key to take in Freshdesk](https://github.com/just-every/run-happytohelp/blob/v0.4.139/docs/keep-your-desk.md#which-key-to-take-in-freshdesk) says what a plain agent's key can and cannot do.
 
 **Before you rely on it**
 
-- This was tried with an invented Business, invented owners and played mailboxes, never with a real handover or a real mailbox, and without a real agent reading the result.
-- **Hand HappyToHelp over before the earlier owner leaves.** If they are gone and cannot recover their account, nobody else can do it.
-- HappyToHelp compares words and not what they mean, so it can point your agent to the wrong earlier answer, or to none.
-- Nobody is told yet that a draft waits. You see it when you open the ticket.
+- This was tried with an invented Freshdesk that refuses what Freshdesk's own reference says it refuses, never with a real one.
+- The reference does not say which roles may delete a note. If yours may not, an older draft stays on the ticket, and the new one says that it takes its place.
 
 **Coming from an older version**
 
-You can go straight to 0.4.138. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.138/CHANGELOG.md).
+You can go straight to 0.4.139. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.139/CHANGELOG.md).
 
-**You can undo**, to 0.4.137 on the same stores. The update itself sends nothing to a customer and reads no more of your mail than before.
+### Upgrading from 0.4.138
 
-### Upgrading from 0.4.137
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Then start 0.4.139 on the same stores. **From 0.4.138 there is no migration.** There is no new setting on the Worker, and automatic messages stay as they are. Never let both versions serve at the same time.
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Then start 0.4.138 on the same stores. **From 0.4.137 there is no migration.** There is no new setting on the Worker, and automatic messages stay as they are. Never let both versions serve at the same time.
+**Straight from an older version:** the migrations of the versions between are needed, once and in their order. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.139/CHANGELOG.md) name them, and the other steps there hold too.
 
-**Straight from an older version:** the migrations of the versions between are needed, once and in their order. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.138/CHANGELOG.md) name them, and the other steps there hold too.
+Refresh tool discovery with `tools/list`. There is no new tool and no permission changed. `desk_refused` now says that the person who connected the desk may not see that ticket or may not do this. Do not try again: a person answers there, or the owner connects with another key.
 
-Refresh tool discovery with `tools/list`. There is no new tool and no permission changed. These hold more than before:
+**If you changed your own copy so that a plain agent's key connects,** for example `src/modules/outside-desk/freshdesk.ts`: keep a copy of your change, then take our files of 0.4.139 under `src/modules/outside-desk` as they are. They do the same, and more. Your connection stays, with its key, its name and the notes already left. Connect again only if the page asks for it.
 
-- **`happytohelp.conversations.list`:** each of `followed_mailboxes` has `answered_mail`. While it is false, mail that people there have answered is not here. Suggest to the owner to turn it on. Do not count on it.
-- **`happytohelp.conversations.read`:** `ticket.answered_before` names up to three tickets with an answer to something like it. Read them before you draft, and tell no customer about another.
-- **`happytohelp.conversations.note`** takes `replaces`, the id of an earlier note of yours on that ticket. `happytohelp.notes.read` marks the old one `replaced`.
+**If your Business may only ask:** a reply that 0.4.138 held for the owner's own yes stays held and cannot be sent. The same words are refused with `already_asked` while it waits. Tell the owner, then write the reply again in slightly different words and ask once more. The old request ends by itself on its last day.
 
-**The Business has a new owner?** The present owner of HappyToHelp accepts them first, at `/agents/business-owner`, and then the new owner's agent pairs HappyToHelp again: [When your Business has a new owner](https://github.com/just-every/run-happytohelp/blob/v0.4.138/docs/AGENT-DOOR.md#when-your-business-has-a-new-owner). The owner check answers 403 `business_owner_changed` until then.
+**To change from an administrator's key to a plain agent's:** choose **Disconnect** under **Settings → Your help desk**, then connect with the new key. Disconnecting deletes your rules, the counts and the drafts that HappyToHelp kept, so copy your rules first. In Freshdesk, reset the old key yourself.
 
-### Returning to 0.4.137
+### Returning to 0.4.138
 
+**You can undo**, to 0.4.138 on the same stores. The update itself sends nothing to a customer.
 First settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Never let both versions serve at the same time.
 
-Pause and drain again, and back up D1. Then restore the recorded 0.4.137 Worker and bindings over the same stores and refresh tool discovery. No statement is needed and no migration is undone.
+Pause and drain again, and back up D1. Then restore the recorded 0.4.138 Worker and bindings over the same stores and refresh tool discovery. No statement is needed and no migration is undone.
 
-- **A Business that changed hands here** stays with its new owner, and the earlier one still gets nothing. But the Business's owner check fails on 0.4.137 until you set `H2H_SETUP_OWNER_EMAIL` to the new owner's address. If you accepted a new owner and their agent has not paired HappyToHelp yet, 0.4.137 takes no settings from any Business. Pair it after you are back on 0.4.138.
-- **Answered mail that came in** stays, as solved tickets. 0.4.137 brings in no more of it. When you start 0.4.138 again, your choice for each mailbox still stands.
-- **A replaced note** stands beside the newer one again, without a mark. The mark is back with 0.4.138.
+- **A Freshdesk that you connected with a plain agent's key** stays connected, and 0.4.138 reads and writes there. **Change the name** and connecting again are refused there with such a key.
+- **If a ticket went to a group that person is not in,** 0.4.138 can stop looking at your desk and say that Freshdesk refused the last look. Go forward to 0.4.139 again, or connect 0.4.138 with an administrator's key.
+- **If your Business may only ask,** a yes to a reply that is held for the owner's own yes sends nothing on 0.4.138. Answer those before you go back.
 
-**Back to a version older than 0.4.137, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.138/CHANGELOG.md) too, with the Worker you recorded. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
+**Back to a version older than 0.4.138, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.139/CHANGELOG.md) too, with the Worker you recorded. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
 
 Never replay jobs, approvals or provider requests.

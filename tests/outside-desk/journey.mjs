@@ -59,6 +59,9 @@ export async function oneKindThereJourney(){
   const last=next(),stopped=await reads(last);await f.allow(asks,{paused:true});const call={id:stopped.id,last_message_id:stopped.last_message_id,revision:stopped.revision,content:'It is in the footer.',rests_on:nothing,money:'none',kind};assert.equal((await tool('answer',call)).refused.code,'agents_paused')
   await f.allow(each({do:'blocked'}));assert.equal((await tool('answer',call)).refused.code,'policy_blocked');assert.equal((await stands())[0].in_force,false)
   await f.allow(asks);assert.equal((await tool('answer',call)).answer?.state,'written');assert.equal((await stands())[0].sent,2)
+  // The Agents page shows what the agent did and counts its looks. Every call stands on a page of its own.
+  const titles=async path=>[...(await open(path)).matchAll(/<p class="row-title">(?:<a [^>]*>)?([^<]*)/g)].map(match=>match[1]),looks='List who waits in the company’s other desk',agents=await open('/agents'),acts=agents.slice(agents.indexOf('id="activity-title"'))
+  assert.ok(acts.includes('Answer a customer in the other desk')&&!acts.includes(looks)&&/data-agent-looks="\d{2,}"/.test(acts));assert.ok((await titles('/agents/activity')).includes(looks));assert.match(await open('/agents/activity'),/href="\/agents\/activity\?before=\d+"/)
   // That yes was for this desk too.
   await f.page('',{method:'DELETE'});assert.deepEqual(await stands(),[])
   assert.deepEqual(played.unexpected,[])
@@ -84,17 +87,18 @@ export async function keptDeskJourney(options={}){
   const {rules}=await tool('list'),[rule,outage]=['Always offer to call back.',long].map(words=>rules.find(row=>row.rule===words)),first=await reads(plain),word=played.ticket(plain).subject.split(' ').at(-1).replace(/\W/g,'')
   const {answers}=await tool('earlier',{id:first.id,words:[word]});assert.ok(answers.length>0&&answers.length<=3);assert.ok(answers.every(answer=>answer.answer))
   assert.equal((await tool('draft',{id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello',rests_on:{answers:['1'],rules:[]}})).refused.code,'invalid_arguments')
-  const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[rule.id,outage.id]}},left=await tool('draft',draft,key)
+  const key=randomUUID(),draft={id:first.id,last_message_id:first.last_message_id,revision:first.revision,content:'Hello, here is how it works.',rests_on:{answers:[answers[0].number],rules:[{id:rule.id,part:rule.rule},{id:outage.id,part:'We refund the whole month'}]}},left=await tool('draft',draft,key)
   assert.equal(left.draft?.state,'written',JSON.stringify(left));assert.deepEqual(await tool('draft',draft,key),left);assert.equal((await tool('draft',draft)).draft.state,'written')
   assert.equal(notes(played,plain).length,1);const [note]=notes(played,plain);assert.ok(note.text.includes(`the answer on ticket #${answers[0].number}`)&&note.text.includes('your rule “Always offer to call back.”'),note.text)
-  // The note names a long rule by its first words. The whole one stands in HappyToHelp, also where the owner says yes.
-  assert.ok(note.text.includes('your rule “Until Saturday’s outage is over, tell everybody who…”.\n'),note.text)
+  // The note shows the words of a rule that were used, not its beginning, and only words that stand there.
+  assert.ok(note.text.includes('your rule “…We refund the whole month…”.\n'),note.text)
+  const made=await tool('draft',{...draft,content:'Another.',rests_on:{answers:[],rules:[{id:rule.id,part:'free of charge'}]}});assert.equal(made.refused.code,'invalid_arguments');assert.ok(made.refused.reason.includes('Always offer to call back.'))
   await write('draft',changed,'Please send the lamp back and we refund you.');assert.match(notes(played,changed)[0].text,/linked no earlier answer and no rule to this\. HappyToHelp has shown it no earlier answer/)
 
   // The first answer waits for the owner, who sees what it rests on. His yes sends it once, in the name he chose, without that line.
   const [,colleague]=played.staff;await f.page('/name',{method:'PUT',body:{id:String(colleague.id)}})
   const asked=await write('answer',plain,'Hello, here is how it works.',{rests_on:draft.rests_on});assert.equal(asked.refused.code,'approval_required');assert.equal(said(played,plain).length,first.messages.filter(row=>row.public).length)
-  const {asked:page,state}=await f.yes(asked.refused.approval.id);assert.equal(state,'executed');assert.ok(page.summary.items.some(line=>line.includes(`#${answers[0].number}`)&&line.includes(long)),JSON.stringify(page.summary))
+  const {asked:page,state}=await f.yes(asked.refused.approval.id);assert.equal(state,'executed');assert.ok(page.summary.items.some(line=>line.includes(`#${answers[0].number}`)&&line.includes('We refund the whole month')),JSON.stringify(page.summary))
   const sent=said(played,plain).at(-1);assert.deepEqual([sent.author,sent.text],[colleague.name,'Hello, here is how it works.'])
   // From then on ordinary answers go out, and one about money still asks.
   assert.equal((await write('answer',lost,'We will look into it.')).answer.state,'written')
@@ -153,14 +157,19 @@ export async function keptDeskJourney(options={}){
   const batch=played.customerOpens('Quagga pads','They went off.');played.staffAnswers(batch,'A bad batch. New ones are on their way.');played.sets(batch,'pending');const alike=played.customerOpens('Quagga pads again','Mine too.');await f.look()
   const other=await reads(String(alike)),{answers:fromToday}=await tool('earlier',{id:other.id,words:['quagga']});assert.deepEqual(fromToday.map(row=>[row.number,row.answer,row.status]),[[String(batch),'A bad batch. New ones are on their way.','pending']])
   assert.equal((await write('draft',String(alike),'It is a bad batch.',{rests_on:{answers:[String(batch)],rules:[]}})).draft.state,'written');assert.ok(notes(played,alike)[0].text.includes(`ticket #${batch}, which was still open or pending.`),notes(played,alike)[0].text)
-  // A teammate leaves the decision to the owner. One note holds the question and both answers, and counts by the one that was sent.
-  const choice={question:'May this customer still send the lamp back after 40 days?',yes:'Hello, please send the lamp back. We refund you in full.',no:'Hello, we take lamps back within 30 days, so this one stays with you.'}
-  const both40=`${choice.question}\n\n--- If you say yes\n${choice.yes}\n\n--- If you say no\n${choice.no}`,counted=(await tool('report')).drafts,asks=['Back after 40 days','Back after six weeks'].map(subject=>played.customerOpens(subject,'May I still send it back?'))
-  for(const number of asks)played.staffAnswers(number,'We say no after 30 days, but they are a good customer. Your call.',{public:false,author:colleague.id})
-  await f.look()
-  for(const number of asks){const seen=await reads(String(number));assert.deepEqual([seen.messages.at(-1).public,seen.messages.at(-1).from],[false,'company']);assert.equal((await write('draft',String(number),both40)).draft.state,'written');assert.ok(notes(played,number)[0].text.endsWith(`\n---\n${both40}`),notes(played,number)[0].text)}
-  played.staffAnswers(asks[0],choice.yes);played.staffAnswers(asks[1],choice.no.replace('this one stays with you','we cannot take this one'));await f.look()
-  const {drafts:chosen}=await tool('report');assert.deepEqual([chosen.sent_as_written-counted.sent_as_written,chosen.sent_changed-counted.sent_changed,chosen.thrown_away-counted.thrown_away],[1,1,0],JSON.stringify(chosen))
+  // A teammate leaves the decision to the owner. The question goes first, in a form of its own, then one reply that is true if it is sent now.
+  const asked40='May this customer still send the lamp back after 40 days?',counted=await tool('report'),decide=String(played.customerOpens('Back after 40 days','May I still send it back?'))
+  played.staffAnswers(decide,'We say no after 30 days, but they are a good customer. Your call.',{public:false,author:colleague.id});await f.look()
+  const seen=await reads(decide),where={id:seen.id,last_message_id:seen.last_message_id,revision:seen.revision}
+  assert.equal((await tool('draft',{...where,question:asked40,content:'Yes.',rests_on:nothing})).refused.code,'invalid_arguments')
+  assert.equal((await tool('draft',{...where,question:asked40})).draft.state,'written');assert.equal((await write('draft',decide,'I am asking a colleague and write to you today.')).draft.state,'written');assert.equal((await tool('draft',{...where,question:asked40})).draft.state,'written')
+  const {comments}=played.ticket(decide),[question]=comments.slice(-2);assert.equal(comments.length,4);assert.match(question.text,/^Question to your team from HappyToHelp\. This is not an answer/);assert.ok(question.text.includes(asked40)&&!question.text.includes('---'));assert.ok(comments.at(-1).text.split('---')[0].includes(`had not answered: “${asked40}”`))
+  const stands=async()=>(await tool('read',{id:seen.id})).questions.map(row=>row.state),of=async()=>(await tool('report')).questions;assert.deepEqual([await stands(),(await f.waiting())[decide].question_stands],[['stands'],true])
+  // The reply that came after it did not end it. A colleague's word does.
+  await f.look();assert.equal((await of()).stands,counted.questions.stands+1);played.staffAnswers(decide,'Yes, take it back.',{public:false,author:colleague.id});assert.deepEqual(await stands(),['answered']);await f.look();assert.equal((await of()).answered,counted.questions.answered+1)
+  // Zendesk cannot take a note away, so the next reply says that the last one no longer counts.
+  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/takes the place of every earlier draft/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
+  played.staffAnswers(decide,'Yes, please send the lamp back.');await f.look();const chosen=(await tool('report')).drafts;assert.deepEqual([chosen.sent_as_written-counted.drafts.sent_as_written,chosen.replaced-counted.drafts.replaced,chosen.written-counted.drafts.written],[1,1,2],JSON.stringify(chosen))
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.
   assert.deepEqual(f.left().filter(({url})=>new URL(url).host!==new URL(played.origin).host),[]);assert.deepEqual(await f.app.first('SELECT (SELECT count(*) FROM conversations) tickets,(SELECT count(*) FROM contacts) contacts'),{tickets:0,contacts:0})

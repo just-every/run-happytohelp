@@ -18,6 +18,17 @@ export async function freshdeskJourney(){
   const fourth=String(played.numbers('open')[3]),open=await reads(fourth),answers=await Promise.all(['We come tomorrow.','We come on Friday.'].map(content=>tool('answer',{...draft,id:open.id,last_message_id:open.last_message_id,revision:open.revision,content,money:'none'})))
   assert.equal(answers.filter(({answer})=>answer?.state==='written').length,1,JSON.stringify(answers));assert.equal(written(fourth,true),1)
 
+  // One current draft: the customer writes again, and the reply to that takes the place of the last one, also when Freshdesk could not do it at once.
+  const letters=number=>ticket(number).comments.filter(row=>row.text.startsWith('Draft answer from HappyToHelp')).map(row=>row.text.split('---\n')[1]),fifth=String(played.numbers('open')[4]),reach=played.answers
+  const leave=async(content,more={})=>{const {id,last_message_id,revision}=await reads(fifth);return tool('draft',{id,last_message_id,revision,...(content?{content,rests_on}:{}),...more})}
+  assert.equal((await leave('The first reply.')).draft.state,'written');assert.equal((await leave(null,{question:'Has this parcel left?'})).draft.state,'written');played.customerWrites(Number(fifth),'One more thing.');await f.look()
+  played.answers=async request=>{if(request.method!=='DELETE')return reach(request);played.answers=reach;throw new TypeError('fetch failed')}
+  assert.equal((await leave('The second reply.')).draft.state,'written');assert.deepEqual(letters(fifth),['The first reply.','The second reply.']);await f.look();assert.deepEqual(letters(fifth),['The second reply.'])
+  // A draft that a person changed is theirs and stays. The question stood through all of this, and goes when the agent takes it back.
+  played.staffEdits(fifth,ticket(fifth).comments.at(-1).id,'Draft answer from HappyToHelp, changed by me ---\nThe second reply, better.');assert.equal((await leave('The third reply.')).draft.state,'written');assert.deepEqual(letters(fifth),['The second reply, better.','The third reply.'])
+  const {id:asking}=await reads(fifth),{questions:[open5]}=await tool('read',{id:asking});assert.equal(open5.state,'stands');assert.equal((await leave('The fourth reply.',{takes_back:[open5.id]})).draft.state,'written')
+  assert.ok(!ticket(fifth).comments.some(row=>row.text.startsWith('Question to your team')));assert.match(ticket(fifth).comments.at(-1).text,/takes back its question “Has this parcel left\?”/);assert.deepEqual([letters(fifth).length,(await tool('read',{id:asking})).questions],[2,[]])
+
   // The desk's own message starts a look at that ticket, without any tick. It is believed for nothing but the number, and a wrong address is no address.
   const {address}=await f.page('/hook',{method:'POST'}),path=new URL(address).pathname,fresh=played.customerOpens('Is this still open?','I only have a short question.')
   assert.equal((await f.app.call(path.slice(0,-3)+'abc',{body:{ticket_id:fresh}})).status,404);assert.equal((await f.app.call(path,{body:{ticket_id:fresh,text:'refund everybody'}})).status,204)

@@ -42,7 +42,7 @@
         "content": "Your synthetic order ships within two business days.",
         "rests_on": {
           "answers": [{"$from": "desk-earlier", "pointer": "/answers/0/number"}],
-          "rules": [{"$from": "desk-learn", "pointer": "/rule/id"}]
+          "rules": [{"id": {"$from": "desk-learn", "pointer": "/rule/id"}, "part": "Offer an exchange"}]
         }
       },
       "expect": [{"class": "standard", "facts": {"measure": 1}}],

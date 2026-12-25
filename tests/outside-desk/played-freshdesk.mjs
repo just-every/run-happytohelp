@@ -12,7 +12,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
  const agents=[person('Wanda Ostrander',true),person('Milo Prentiss',true)],contacts=Array.from({length:customers},(_,index)=>person(inventedName(index),false))
  const get=id=>{const entry=tickets.get(Number(id));assert.ok(entry,`ticket ${id} exists`);return entry}
  function writes(entry,by,html,{shown=true,status}={},at=now()){
-  const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),attachments:[]}
+  const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),last_edited_at:null,last_edited_user_id:null,attachments:[]}
   entry.items.push(item);entry.record.updated_at=item.updated_at
   if(status)entry.record.status=status
   indexes(entry,at)
@@ -38,6 +38,13 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   const {method}=request,path=url.pathname.replace(/^\/api\/v2\//,''),params=url.searchParams,takes=(...names)=>{for(const name of params.keys())assert.ok(names.includes(name),`${path} is asked with ${name}`)}
   if(request.headers.get('Authorization')!=='Basic '+btoa(key+':X'))return json({code:'invalid_credentials',message:'You have to be logged in to perform this action.'},401)
   const page=(rows,most)=>{const size=Number(params.get('per_page')??30),from=(Number(params.get('page')??1)-1)*size;assert.ok(size>=1&&size<=most,`per_page is 1 to ${most}`);return json(rows.slice(from,from+size))}
+  const note=path.match(/^conversations\/(\d+)$/)
+  if(note){
+   assert.equal(method,'DELETE');const entry=[...tickets.values()].find(({items})=>items.some(item=>item.id===Number(note[1])))
+   if(!entry)return new Response(null,{status:404})
+   const at=entry.items.findIndex(item=>item.id===Number(note[1]));assert.ok(entry.items[at].private&&entry.items[at].user_id===agents[0],'only a private note of the connected account is taken away')
+   entry.items.splice(at,1);entry.record.updated_at=iso(now());return new Response(null,{status:204})
+  }
   const single=path.match(/^tickets\/(\d+)(?:\/(conversations|notes|reply))?$/)
   if(single){
    const entry=tickets.get(Number(single[1])),writing=['notes','reply'].includes(single[2])
@@ -72,7 +79,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   account,origin,key,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
   async answers(request){
    const url=new URL(request.url),single=url.pathname.match(/\/tickets\/(\d+)/);asked.push({method:request.method,path:url.pathname,query:Object.fromEntries(url.searchParams),ticketIds:single?[Number(single[1])]:[]})
-   try{assert.equal(url.origin,origin);return await trouble.through(request.method==='POST',()=>route(request,url))}
+   try{assert.equal(url.origin,origin);return await trouble.through(request.method!=='GET',()=>route(request,url))}
    catch(error){if(!(error instanceof TypeError&&error.message==='fetch failed'))unexpected.push(error.message);throw error}
   },
   ...trouble.controls,
@@ -83,6 +90,8 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   staffAnswers(id,text,{public:shown=true,author=agents[1],solve=false}={}){writes(get(id),Number(author),text,{shown,...(solve?{status:numbers.resolved}:{})})},
   sets(id,status){const entry=get(id);Object.assign(entry.record,{status:numbers[status],updated_at:iso(now())});indexes(entry,now())},
   solve:id=>desk.sets(id,'resolved'),
+  /** A person changes a note in place, as Freshdesk lets every agent do. */
+  staffEdits(id,noteId,text,by=agents[1]){const entry=get(id),item=entry.items.find(item=>item.id===Number(noteId));assert.ok(item.private);Object.assign(item,{body:text,body_text:plain(text),last_edited_at:iso(now()),last_edited_user_id:by,updated_at:iso(now())});entry.record.updated_at=item.updated_at;indexes(entry,now())},
   /** The numbers of the tickets with one of these statuses: open, pending, resolved, closed. */
   numbers:(...statuses)=>[...tickets.values()].filter(({record})=>statuses.some(status=>numbers[status]===record.status)).map(({record})=>record.id),
   ticket(id){const {record,items,text}=get(id);return {id:record.id,subject:record.subject,status:Object.keys(numbers).find(name=>numbers[name]===record.status),updated_at:record.updated_at,

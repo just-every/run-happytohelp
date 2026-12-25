@@ -19,7 +19,7 @@ export async function changedSinceReadJourney(){
   const after=await see(noted);assert.equal(after.ticket.last_message_id,before.ticket.last_message_id);assert.ok(after.ticket.messages.some(row=>!row.public&&row.text.startsWith('Wait with')))
   // The agent's own note changes nothing for it: the same reading still serves for another draft and for an answer that rests on one rule.
   const key=randomUUID(),draft=words(after,'We call you today.'),written=await tool('draft',draft,key);assert.equal(written.draft?.state,'written',JSON.stringify(written));assert.equal((await tool('draft',words(after,'We call you this afternoon.'))).draft?.state,'written')
-  const asked=await tool('answer',{...words(after,'We call you this afternoon.',[after.rules[0].id]),money:'none'});assert.equal((await f.yes(asked.refused.approval.id)).state,'executed')
+  const asked=await tool('answer',{...words(after,'We call you this afternoon.',[{id:after.rules[0].id,part:'call back'}]),money:'none'});assert.equal((await f.yes(asked.refused.approval.id)).state,'executed')
   // The owner's yes from then on covers ordinary answers, but not one from before his new rule.
   const old=await see(ruled);await f.page('/rules',{body:{content:'Do not say a refund has started.'}})
   assert.deepEqual(await tool('draft',draft,key),written,'a call that is only repeated keeps its answer');const quiet=shown(ruled)

@@ -12,7 +12,7 @@ Your Run Edit Run Business may now ask in HappyToHelp, and not enter, if you cho
 - **Or your own rule lets answers go.** Choose **Allow** for **Sending outside the company**, and nobody reads an answer before the customer does. An answer that decides about money, or names a sum that is in no published help article, still waits. Only a rule that you save in HappyToHelp after you turned this on counts. Nothing your Business signs can let an answer go.
 - **The page Agents says it all** under **What your Business can do here**: what it cannot do, what it can, and what the choice does not cover.
 
-**When you turn it on**, everybody signs in once more, and every agent key, pass, connected app, paired computer, open request, lasting yes and saved rule from before ends. Your team, passwords, passkeys, API tokens, webhooks and connections stay: look through them yourself. Do it before you connect a mailbox or a help desk, if you can. The guide goes through it step by step: [Let your Business ask, and not enter](https://github.com/just-every/run-happytohelp/blob/v0.4.133/docs/AGENT-DOOR.md#let-your-business-ask-and-not-enter).
+**When you turn it on**, everybody signs in once more, and every agent key, pass, connected app, paired computer, open request, lasting yes and saved rule from before ends. Your team, passwords, passkeys, API tokens, webhooks and connections stay: look through them yourself. **The chat widget gets a new secret.** If your website signs your customers in to the chat, copy the new one from Settings, Chat widget, to your website: until then those customers cannot chat. Do it before you connect a mailbox or a help desk, if you can. The guide goes through it step by step: [Let your Business ask, and not enter](https://github.com/just-every/run-happytohelp/blob/v0.4.133/docs/AGENT-DOOR.md#let-your-business-ask-and-not-enter).
 
 **What does not work yet**
 
@@ -53,7 +53,7 @@ Pause and drain again, and back up D1. Then restore the recorded 0.4.132 Worker 
 
 - **A Look, work and ask key goes on in 0.4.132 until the next signed rules of your Business arrive.** It reads and works there, and answers no customer.
 - **Scheduled answers that the owner's own rule let go** may not be sent in 0.4.132. Look at each one that waits before you go back.
-- **When you start 0.4.133 again with the secret still there**, your Business may only ask again. If its signed rules arrived in between, everybody signs in once more, and every key, pass, paired computer and rule ends as on the first day. If you are not sure that they did, run `pnpm run business-access enter` and then `ask`.
+- **When you start 0.4.133 again with the secret still there**, your Business may only ask again. If its signed rules arrived in between, everybody signs in once more, and every key, pass, paired computer and rule ends as on the first day, and the chat widget gets a new secret again. If you are not sure that they did, run `pnpm run business-access enter` and then `ask`.
 
 **Back to 0.4.131 or older, if you came straight from there:** follow **Returning to 0.4.131** under 0.4.132 in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.133/CHANGELOG.md), with the Worker you recorded. Keep migrations 385 and 386 and their ledger entries.
 

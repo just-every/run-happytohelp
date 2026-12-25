@@ -8,7 +8,7 @@ import type {ConversationSocket as Socket} from './modules/conversations/socket'
 import {originalRequest,dispatchDoor} from './modules/conversations/dispatch-door'
 import {fetchEntry} from './modules/conversations/request-dispatch'
 import {startEnv,startFault} from './platform/start-env'
-import {startBusinessAccess} from './edition/agent-door/business-access'
+import {startBusinessAccess} from './edition/agent-door/business-access-start'
 
 // Export the existing class name without evaluating socket authorization, presence or Start in the HTTP Worker.
 export class ConversationSocket extends DurableObject<Env> {

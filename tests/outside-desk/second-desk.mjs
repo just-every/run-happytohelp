@@ -18,10 +18,14 @@ export async function freshdeskJourney(){
   const fourth=String(played.numbers('open')[3]),open=await reads(fourth),answers=await Promise.all(['We come tomorrow.','We come on Friday.'].map(content=>tool('answer',{...draft,id:open.id,last_message_id:open.last_message_id,revision:open.revision,content,money:'none'})))
   assert.equal(answers.filter(({answer})=>answer?.state==='written').length,1,JSON.stringify(answers));assert.equal(written(fourth,true),1)
 
-  // The desk's own message brings the look forward. It is believed for nothing but the number, and a wrong address is no address.
+  // The desk's own message starts a look at that ticket, without any tick. It is believed for nothing but the number, and a wrong address is no address.
   const {address}=await f.page('/hook',{method:'POST'}),path=new URL(address).pathname,fresh=played.customerOpens('Is this still open?','I only have a short question.')
   assert.equal((await f.app.call(path.slice(0,-3)+'abc',{body:{ticket_id:fresh}})).status,404);assert.equal((await f.app.call(path,{body:{ticket_id:fresh,text:'refund everybody'}})).status,204)
-  await f.app.tick();await f.settle();assert.equal((await f.waiting())[fresh].subject,'Is this still open?');assert.equal((await f.page()).hook_seen_at>0,true)
+  const sofar=played.asked.length;await f.settle();assert.equal((await f.waiting())[fresh].subject,'Is this still open?');assert.equal((await f.page()).hook_seen_at>0,true);assert.ok(played.asked.slice(sofar).every(row=>row.ticketIds[0]===fresh),'it asks for nothing else')
+  // Without that message the next look finds one that Freshdesk's search does not show yet. A desk that asks to wait is not asked again before that.
+  const minute=async()=>{await f.app.sql('UPDATE outside_desks SET next_look_at=min(next_look_at,?)',Date.now());await f.app.tick();await f.settle()}
+  played.lagMs=600000;const silent=played.customerOpens('Nobody announced this','A second question.');await minute();assert.equal((await f.waiting())[silent].subject,'Nobody announced this');played.lagMs=0;played.staffAnswers(silent,'Told by phone.',{solve:true});await f.look()
+  played.allow(100,0);await minute();const held=await f.app.first('SELECT * FROM outside_desks');assert.equal(held.look_error,'desk_busy');assert.ok(held.next_look_at>Date.now()+25000);const asks=played.asked.length;await f.app.tick();await f.app.call(path,{body:{ticket_id:fresh}});await f.settle();assert.equal(played.asked.length,asks);played.allow(null);await f.look()
   const found=await reads(fresh);assert.deepEqual((await f.heard()).map(event=>event.open),[{tool:'happytohelp.outside_desk.read',args:{id:found.id}}])
 
   // Who is erased here is forgotten in what was kept of the other desk, and nobody else is.
@@ -36,13 +40,17 @@ export async function freshdeskJourney(){
 
   assert.equal((await f.heard()).length,1,'the erased person starts no agent');assert.equal((await tool('answer',{...draft,id:found.id,last_message_id:found.last_message_id,revision:found.revision,money:'none'})).answer.state,'written');assert.deepEqual(await f.heard(),[])
   // Every answer on an earlier ticket. Freshdesk gives a number with each and no name, so only who connected is named.
+  // What a colleague told somebody else this morning counts while that ticket is still pending, found by the customer's first message. A ticket nobody answered does not, nor a private note.
+  const batch=played.customerOpens('Marks on my frame','The gribble pads went off.');played.staffAnswers(batch,'A bad gribble batch. New ones are on their way.');played.staffAnswers(batch,'Colleagues only: ours.',{public:false});played.sets(batch,'pending');const quiet=played.customerOpens('Gribble too','Any answer?')
+  const today=await tool('earlier',{id:one.id,words:['gribble']}),told2=today.answers.find(row=>row.number===String(batch));assert.deepEqual([told2.answer,told2.status,told2.customer_wrote_since],['A bad gribble batch. New ones are on their way.','pending',false]);assert.ok(!JSON.stringify(today).includes('Colleagues only'))
+  assert.ok(!today.answers.some(row=>[String(quiet),first].includes(row.number)));assert.ok(!(await tool('earlier',{id:one.id,words:['unheard']})).answers.some(row=>row.number===first));played.solve(batch);played.solve(quiet);await f.look()
   const past=played.customerOpens('Zephyrine lamp flickers','Why does it flicker?'),[self,colleague]=played.staff;played.staffAnswers(past,'Turn the dimmer up to full once.');played.staffAnswers(past,'A word among colleagues.',{public:false});played.customerWrites(past,'Thank you!');played.staffAnswers(past,'You are welcome.',{author:self.id,solve:true})
   const {answers:[whole]}=await tool('earlier',{id:one.id,words:['Zephyrine']});assert.equal(whole.answer,'You are welcome.')
   assert.deepEqual(whole.all_answers.map(({asked,answer,author,author_id})=>[asked,answer,author,author_id]),[['Why does it flicker?','Turn the dimmer up to full once.',null,String(colleague.id)],['Thank you!','You are welcome.',self.name,String(self.id)]])
   // The same customer's last tickets come whatever their subject. A ticket that names nobody has no customer in common with another.
   const told=played.customerOpens('Quillon','Who pays the postage?');played.staffAnswers(told,'You pay the postage.',{solve:true});const inside=played.customerOpens('Marrow','And this?');played.staffAnswers(inside,'Only colleagues read this.',{public:false,solve:true})
   const own=await tool('earlier',{id:one.id,words:['marrow']}),mine=own.answers.map(answer=>answer.number);assert.ok(mine.includes(String(told))&&mine.length<=4,JSON.stringify(mine));assert.ok(own.answers.every(answer=>answer.same_customer&&ticket(answer.number).customer.email===ticket(first).customer.email))
-  assert.ok(!JSON.stringify(own).includes('Only colleagues'));assert.equal(own.coverage.customer_not_shown.find(row=>row.number===String(inside)).why,'no_public_answer');assert.deepEqual([own.coverage.words_in,own.coverage.matched,own.coverage.customer],['subjects',1,'searched'])
+  assert.ok(!JSON.stringify(own).includes('Only colleagues'));assert.equal(own.coverage.customer_not_shown.find(row=>row.number===String(inside)).why,'no_public_answer');assert.deepEqual([own.coverage.words_in,own.coverage.matched,own.coverage.customer],['first_messages',1,'searched'])
   played.answers=async request=>{const answer=await through(request);return /\/tickets(\/\d+)?$/.test(new URL(request.url).pathname)?Response.json(JSON.parse(await answer.text(),(key,value)=>key==='requester_id'?null:value)):answer}
   const unnamed=await tool('earlier',{id:one.id,words:['unheard']});played.answers=through;assert.deepEqual([unnamed.answers,unnamed.coverage.customer],[[],'unknown'])
   // A ticket somebody names by its number is fetched at once, before any look, in one reading, and is worked on like any other. A finished one stays closed.

@@ -104,22 +104,43 @@ another person from your desk. Private notes always come from the account that c
 
 ## How soon it sees a new message
 
-HappyToHelp looks for open tickets every five minutes. **Look now** does it at once.
+HappyToHelp looks for new messages every minute. **Look now** does it at once.
+
+It asks your desk which tickets changed last, and not its search. Both desks say that their search
+learns of a change some minutes late. They say no such thing of this list, but we could not try it on a
+real desk. If the list is late too, HappyToHelp still finds the message: each look goes back ten minutes
+further than the one before. Four times an hour it also searches all open tickets.
 
 **Wake at once (optional).** Under this heading, choose **Make the address** and give the
-address to your desk as a webhook. The page shows the steps for your desk. HappyToHelp then
-looks within a minute or two of a new message. While the webhook is in use, the regular look
-runs once an hour. If the webhook falls silent for a day, the look every five minutes returns.
+address to your desk as a webhook. The page shows the steps for your desk. Your desk then tells
+HappyToHelp of a new message, and HappyToHelp reads that ticket about ten seconds later. The look every minute
+goes on beside it, so a webhook that falls silent costs a minute and no more.
 
 The address is a secret and is shown once. Making a new one ends the old one. HappyToHelp
 believes nothing in the message that arrives there: it only takes a ticket number from it and
-reads that ticket in your desk.
+reads that ticket in your desk. HappyToHelp does not make the webhook itself: in Zendesk it would need a
+wider permission than you gave it, and in Freshdesk it would change your rules.
+
+**How much of your desk's allowance it uses.** Each desk allows a number of requests a minute, for all
+your apps together. We read this on 25 December 2026:
+
+| Your plan | Allowed each minute | A quiet hour of HappyToHelp |
+| --- | --- | --- |
+| [Zendesk](https://developer.zendesk.com/api-reference/introduction/rate-limits/) Team | 200 | about 65 requests, or half of one percent |
+| Zendesk Professional, Enterprise | 400, 700 | less |
+| [Freshdesk](https://developers.freshdesk.com/api/#ratelimit) trial | 50 | about 65 requests, or two percent |
+| Freshdesk Growth | 100, of which 40 for lists of tickets | about one percent |
+| Freshdesk Pro, Enterprise | 400, 700 | less |
+
+A changed ticket takes two or three more. Your desk says with every answer how much is left. HappyToHelp stops
+reading several tickets at once when half is used, by whichever app. When less than a quarter is left, it waits
+five minutes. When your desk asks it to wait, it waits as long as asked.
 
 **What starts your agent.** HappyToHelp only lists who wrote. A helper program that runs beside your
 agent has to read that list, `happytohelp.outside.list`, with the permission `events:read`, or the time
 `kept_waiting` in the waiting queue. A helper
 that does either every few minutes can start your agent once for each new message in your desk. Allow for
-both waits: HappyToHelp's own look, which is five minutes or a minute or two with the webhook, and then
+both waits: HappyToHelp's own look, which is up to a minute, or about ten seconds with the webhook, and then
 the time until the helper asks again.
 
 - **An older helper does not hear your desk.** One that takes only the tickets and mail from
@@ -165,7 +186,7 @@ It has eight tools:
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
-| `happytohelp.outside_desk.earlier` | Finds up to three finished tickets by words, in Freshdesk also the last ones of the same customer, and every answer your team gave on each. It says how far it looked |
+| `happytohelp.outside_desk.earlier` | Finds up to three tickets by words on which your team answered, finished or not, in Freshdesk also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
@@ -199,7 +220,9 @@ For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-t
 The note begins with “Draft answer from HappyToHelp. The customer does not see this note.”
 The second line says what the answer rests on:
 
-- an earlier answer of yours, with its ticket number, or one of your rules, by its first words; or
+- an earlier answer of yours, with its ticket number, or one of your rules, by its first words. “Which was
+  still open or pending” says that the other ticket was not finished when your agent read it, so look
+  whether that answer still holds; or
 - “Your agent linked no earlier answer and no rule to this.” The next words say whether HappyToHelp had
   shown it earlier answers for this ticket. If it had and the text speaks of one, your agent used it
   without naming it. If it had not, none was found, or your agent did not look.
@@ -385,26 +408,30 @@ asks you to connect again because the key ended, do that without disconnecting: 
 - **A ticket you name is read at once.** Say “look at ticket 2199”, and your agent fetches it from your
   desk by that number, before HappyToHelp has seen it by itself. It has to be open or pending there. What
   HappyToHelp keeps of it is the same as for any open ticket, and goes after the same 7 days.
-- **For the others, it is not instant.** With the webhook, allow a minute or two. Without it, allow five minutes and
-  the time your desk's search needs: a new message can take some minutes to show in Zendesk's search.
+- **For the others, it is not instant.** With the webhook, allow about ten seconds. Without it, allow a minute.
+  When much is written at once, or your other apps use up your desk's allowance, it takes longer.
   With a helper that hears your desk, your agent [starts a few minutes after that](#how-soon-it-sees-a-new-message).
 - **How many tickets.** One look covers up to 100 open tickets, in Zendesk the ones that changed last.
   If more are open, a customer can wait on an older one without being counted, and the oldest time is
   only the oldest that HappyToHelp found. The page and your agent's `list` and `report` then say how
   many are left out. Check the oldest open tickets in your desk yourself. Once somebody writes on such
   a ticket, it is among those that changed last.
-  In Freshdesk only the status **Open** is searched, not a status you added. One look reads up to 19
-  changed tickets in Zendesk and 17 in Freshdesk, fewer when they are long, and the rest from a minute later.
+  In Freshdesk only the status **Open** is searched. A ticket with a status you added is found once something
+  changes on it. One look reads up to 19 changed tickets in Zendesk and 17 in Freshdesk, fewer when they are
+  long or your desk's allowance is half used, and the rest from a minute later.
 - **Long tickets.** Your agent sees the newest 50 messages of a ticket, and up to 10,000 characters of
   each. A Freshdesk ticket with 300 messages or more is left to people, because Freshdesk shows the
   oldest messages first.
 - **Teammates with limited access.** Somebody whose role in HappyToHelp shows only some tickets cannot
   use the other desk through an agent.
-- **Earlier answers.** In Zendesk, the search looks through the words of your earlier tickets. In
-  Freshdesk, it compares the subjects of the 100 tickets that changed last, at most 90 days back. An
-  answer under another subject is not found that way. So in Freshdesk your agent also gets the last
-  finished tickets of the same customer, whatever their subject, also at most 90 days back: four
-  tickets in all. Freshdesk's own number for the person decides who is the same customer, never a name
+- **Earlier answers.** What your team told another customer this morning counts, also when that ticket is still
+  open or pending. Only public answers of your team count, never a customer's words or a private note. In Zendesk, the
+  search looks through the words of your tickets, and learns of a new message some minutes late. So the 100 tickets
+  that changed last are compared by subject and first message too. In Freshdesk, those 100 are all that is compared,
+  at most 90 days back, without the words of later messages. Your agent also gets the last tickets of
+  the same customer there, whatever they are about, also at most 90 days back: four tickets in all.
+  HappyToHelp compares words and not what they mean, so “sticky” does not find “tacky”. For that, your agent gets
+  a list of up to twelve other tickets that were answered lately, and can open any of them. Freshdesk's own number for the person decides who is the same customer, never a name
   or an address. Several people who write from one address are one person there. In Zendesk only the
   words are searched. With each search your agent is told what was looked at and what was not.
   Your agent sees all public answers on such a ticket, in order, with who wrote each and when. Your
@@ -426,13 +453,14 @@ open tickets, on a local Worker with an invented Zendesk:
 
 | One run | Requests to the desk | Database calls |
 | --- | --- | --- |
-| A look when nothing changed | 1 | 6 |
+| A look when nothing changed, each minute | 1, and 2 to 5 four times an hour | 6 |
+| A look after your desk's own message | 3 | 7 |
 | The first look | 38 | 24 |
 | The fullest look, with two lost answers and a new key | 38 | 13 |
 | Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
 | `read` | 2, and in Freshdesk 2 to 11 | 25, and one more for a ticket named by number that no look has seen |
-| `earlier` | 4, and in Freshdesk 5 to 11, at most 47 with very long tickets | 26 |
+| `earlier` | 6 to 8, and in Freshdesk 4 to 7, at most 43 with very long tickets | 27 |
 | `draft` | 3 to 7 | 33 or 34 |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |
@@ -441,6 +469,11 @@ open tickets, on a local Worker with an invented Zendesk:
 | Reading the request on Today, in your Business | 2 | 28 |
 | Your yes there, which sends the answer | 5 | 68 |
 | Your no there | 2 | 40 |
+
+**What a quiet day costs.** 1,440 looks make about 1,560 requests to your desk, 10,000 calls to the database with
+3,000 rows written, and 4,300 operations of Cloudflare's queue. Workers Paid includes
+[a million queue operations](https://developers.cloudflare.com/queues/platform/pricing/) and 50 million written rows a month.
+The free plan allows 10,000 queue operations a day, for everything in your account.
 
 **Where the limit lies.**
 
@@ -463,9 +496,10 @@ each desk is one file that fulfils the contract in
 [`src/modules/outside-desk/contract.ts`](../src/modules/outside-desk/contract.ts). A desk has to:
 
 - list the open tickets and say how many there are;
+- list the tickets that changed since a given time, without the delay of its search;
 - say what became of given tickets;
 - read one ticket, with who wrote each message, by their role there, and whether it was public;
-- find earlier answers by words, and say what it looked at;
+- find earlier answers by words, on finished tickets and others, and say what it looked at;
 - write a private note and a public answer, in the name of a chosen person;
 - find a note or answer again whose reply was lost;
 - name the people who can answer;
@@ -477,7 +511,7 @@ refuses when the ticket changed since it was read, and a **mark** of our own on 
 | Desk | State | What is missing or different |
 | --- | --- | --- |
 | Zendesk | Built | Nothing. It has both. |
-| Freshdesk | Built | No conditional write: HappyToHelp reads the ticket just before it writes, and a message that arrives in that moment is not noticed. No mark: a lost answer is found again by its words and is not sent again. No search for words: earlier answers are found by subject, and by who asked. |
+| Freshdesk | Built | No conditional write: HappyToHelp reads the ticket just before it writes, and a message that arrives in that moment is not noticed. No mark: a lost answer is found again by its words and is not sent again. No search for words: earlier answers are found by subject and first message, and by who asked. |
 | Intercom | Not built | A private note and a public reply go to the same address and differ in one field, so one mistake there would reach the customer. Search covers only the first message of a conversation. There is no conditional write. |
 | Gmail | Not built | There are no private notes, so a Gmail draft would take their place. The permission to write drafts can also send, so “drafts only” would have to be kept by HappyToHelp's own code. Google calls these permissions restricted and asks for a security assessment every year. The notice of new mail has to be renewed every week. |
 

@@ -149,6 +149,10 @@ export async function keptDeskJourney(options={}){
   const {answers:[whole]}=await tool('earlier',{id:first.id,words:['Zephyrine']});assert.deepEqual([whole.number,whole.question,whole.answer,whole.older_answers],[String(past),'Why does it flicker?','You are welcome.',false])
   assert.deepEqual(whole.all_answers.map(({asked,answer,author,cut})=>[asked,answer,author,cut]),[['Why does it flicker?','Turn the dimmer up to full once.',colleague.name,false],['Thank you!','You are welcome.',played.staff[0].name,false]])
 
+  // What a colleague told somebody else today counts while that ticket is still pending, and the note says that it was not finished.
+  const batch=played.customerOpens('Quagga pads','They went off.');played.staffAnswers(batch,'A bad batch. New ones are on their way.');played.sets(batch,'pending');const alike=played.customerOpens('Quagga pads again','Mine too.');await f.look()
+  const other=await reads(String(alike)),{answers:fromToday}=await tool('earlier',{id:other.id,words:['quagga']});assert.deepEqual(fromToday.map(row=>[row.number,row.answer,row.status]),[[String(batch),'A bad batch. New ones are on their way.','pending']])
+  assert.equal((await write('draft',String(alike),'It is a bad batch.',{rests_on:{answers:[String(batch)],rules:[]}})).draft.state,'written');assert.ok(notes(played,alike)[0].text.includes(`ticket #${batch}, which was still open or pending.`),notes(played,alike)[0].text)
   // A teammate leaves the decision to the owner. One note holds the question and both answers, and counts by the one that was sent.
   const choice={question:'May this customer still send the lamp back after 40 days?',yes:'Hello, please send the lamp back. We refund you in full.',no:'Hello, we take lamps back within 30 days, so this one stays with you.'}
   const both40=`${choice.question}\n\n--- If you say yes\n${choice.yes}\n\n--- If you say no\n${choice.no}`,counted=(await tool('report')).drafts,asks=['Back after 40 days','Back after six weeks'].map(subject=>played.customerOpens(subject,'May I still send it back?'))

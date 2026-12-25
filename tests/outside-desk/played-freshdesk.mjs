@@ -5,7 +5,7 @@ import {inventedName,iso,json,TOPICS,troubles} from './played-zendesk.mjs'
 // A small invented Freshdesk account, answering at the network edge what API v2 documents for the calls HappyToHelp makes.
 const minute=60000,day=1440*minute,numbers={open:2,pending:3,resolved:4,closed:5}
 const plain=html=>html.replace(/<br\s*\/?>/g,'\n').replace(/<[^>]*>/g,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
-export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=60,open=6,now=()=>Date.now()}={}){
+export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=60,open=6,lagMs=0,now=()=>Date.now()}={}){
  const origin=`https://${account}.freshdesk.com`,key='played-key-'+randomBytes(12).toString('hex'),people=new Map(),tickets=new Map(),asked=[],unexpected=[],trouble=troubles()
  let personId=43000000100,itemId=43000900000
  const person=(name,agent)=>{const id=++personId;people.set(id,{id,name,email:`synthetic-${id}@example.test`,agent});return id}
@@ -15,13 +15,16 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),attachments:[]}
   entry.items.push(item);entry.record.updated_at=item.updated_at
   if(status)entry.record.status=status
+  indexes(entry,at)
   if(!incoming&&shown)entry.stats.first_responded_at??=item.created_at
   return item
  }
+ /** The search learns of a change `lagMs` later. The list of tickets does not wait for it. */
+ const indexes=(entry,at)=>entry.indexed.push({at,status:entry.record.status,updated_at:entry.record.updated_at})
  function opens(requester,subject,text,at=now()){
   const id=tickets.size+1
-  tickets.set(id,{items:[],stats:{first_responded_at:null},text,record:{id,subject,status:numbers.open,priority:1,source:1,requester_id:requester,responder_id:null,spam:false,created_at:iso(at),updated_at:iso(at),tags:[],custom_fields:{}}})
-  return tickets.get(id)
+  tickets.set(id,{indexed:[],items:[],stats:{first_responded_at:null},text,record:{id,subject,status:numbers.open,priority:1,source:1,requester_id:requester,responder_id:null,spam:false,created_at:iso(at),updated_at:iso(at),tags:[],custom_fields:{}}})
+  indexes(tickets.get(id),at);return tickets.get(id)
  }
  for(let index=0,start=now();index<closed+open;index++){
   const topic=TOPICS[index%TOPICS.length],waits=index>=closed,at=waits?start-(closed+open-index)*60*minute:start-80*day+Math.floor(index*75*day/closed)
@@ -54,12 +57,12 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   if(path==='search/tickets'){
    takes('query','page');const from=(Number(params.get('page')??1)-1)*30;assert.ok(from>=0&&from<300,'ten pages at most');const status=params.get('query').match(/^"status:(\d)"$/);assert.ok(status,'a search by status')
    // Thirty to a page, however many there are.
-   const rows=[...tickets.values()].filter(({record})=>record.status===Number(status[1])).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
+   const until=now()-lagMs,rows=[...tickets.values()].map(entry=>({...entry,seen:entry.indexed.findLast(({at})=>at<=until)})).filter(({seen})=>seen?.status===Number(status[1])).map(({record,text,seen})=>({text,record:{...record,status:seen.status,updated_at:seen.updated_at}})).reverse();return json({total:rows.length,results:rows.slice(from,from+30).map(whole)})
   }
   if(path==='tickets'){
    takes('updated_since','order_by','order_type','per_page','page','include','requester_id');const by=params.get('order_by')??'created_at',way=params.get('order_type')==='asc'?1:-1,since=Date.parse(params.get('updated_since'))
    assert.ok(['created_at','updated_at'].includes(by));assert.ok(Number.isFinite(since),'updated_since is a time')
-   return page([...tickets.values()].filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats})=>({...record,...(params.get('include')==='stats'?{stats}:{})})),100)
+   return page([...tickets.values()].filter(({record})=>Date.parse(record.updated_at)>=since&&(!params.has('requester_id')||String(record.requester_id)===params.get('requester_id'))).sort((a,b)=>way*(a.record[by].localeCompare(b.record[by])||a.record.id-b.record.id)).map(({record,stats,text})=>({...record,...((params.get('include')??'').includes('stats')?{stats}:{}),...((params.get('include')??'').includes('description')?{description:text,description_text:text}:{})})),100)
   }
   if(path==='agents/me'){takes();return json(agent(agents[0]))}
   if(path==='agents'){takes('per_page','page');return page(agents.map(agent),100)}
@@ -73,11 +76,13 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
    catch(error){if(!(error instanceof TypeError&&error.message==='fetch failed'))unexpected.push(error.message);throw error}
   },
   ...trouble.controls,
+  get lagMs(){return lagMs},set lagMs(value){lagMs=value},
   secrets:()=>[key,btoa(key+':X')],
   customerOpens:(subject,text)=>opens(contacts[0],subject,text).record.id,
   customerWrites(id,text){const entry=get(id);writes(entry,entry.record.requester_id,text,{status:numbers.open})},
   staffAnswers(id,text,{public:shown=true,author=agents[1],solve=false}={}){writes(get(id),Number(author),text,{shown,...(solve?{status:numbers.resolved}:{})})},
-  solve(id){const {record}=get(id);Object.assign(record,{status:numbers.resolved,updated_at:iso(now())})},
+  sets(id,status){const entry=get(id);Object.assign(entry.record,{status:numbers[status],updated_at:iso(now())});indexes(entry,now())},
+  solve:id=>desk.sets(id,'resolved'),
   /** The numbers of the tickets with one of these statuses: open, pending, resolved, closed. */
   numbers:(...statuses)=>[...tickets.values()].filter(({record})=>statuses.some(status=>numbers[status]===record.status)).map(({record})=>record.id),
   ticket(id){const {record,items,text}=get(id);return {id:record.id,subject:record.subject,status:Object.keys(numbers).find(name=>numbers[name]===record.status),updated_at:record.updated_at,

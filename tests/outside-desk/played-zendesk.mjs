@@ -37,7 +37,7 @@ export const iso=ms=>new Date(ms).toISOString().replace(/\.\d+Z$/,'Z')
 const wordsOf=text=>text.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]
 /** What can go wrong between HappyToHelp and a desk, for both played desks. */
 export function troubles(){
- let losing=null,failing={times:0},away=false
+ let losing=null,failing={times:0},away=false,allowance=null
  const cut=()=>{throw new TypeError('fetch failed')}
  return {
   controls:{
@@ -46,14 +46,19 @@ export function troubles(){
    /** The next requests of any kind get this status and do nothing. */
    fail(status,times=1,retryAfter){failing={status,times,retryAfter}},
    down(value=true){away=value},
+   /** From here on every answer says how much of `total` requests is left, and costs one. None left: 429. Null ends it. */
+   allow(total,left=total,names=['X-RateLimit-Total','X-RateLimit-Remaining']){allowance=total===null?null:{total,left,names}},
+   allowance:()=>allowance?.left,
   },
   async through(write,answer){
    if(away)cut()
    if(failing.times>0){failing.times--;return json({error:failing.status===429?'TooManyRequests':'InternalError'},failing.status,failing.retryAfter===undefined?{}:{'Retry-After':String(failing.retryAfter)})}
+   if(allowance&&allowance.left--<=0){allowance.left=0;return json({error:'TooManyRequests'},429,{'Retry-After':'34'})}
    const lost=write?losing:null
    if(lost)losing=null
    if(lost==='before')cut()
    const response=await answer()
+   if(allowance){response.headers.set(allowance.names[0],String(allowance.total));response.headers.set(allowance.names[1],String(allowance.left))}
    return lost?cut():response
   },
  }
@@ -193,6 +198,11 @@ export function playedZendesk({account='synthetic-kept-desk',clientId='synthetic
    return entry?page('comments',sorted(comments(entry)),shown=>params.get('include')==='users'?{users:beside(shown.map(row=>row.author_id))}:{}):missing()
   }
   if(path==='/api/v2/search.json'){takes('query','sort_by','sort_order','per_page','page');return search(params)}
+  if(path==='/api/v2/tickets.json'){
+   // The list of tickets, which is not the search and does not wait for its index. Closed ones leave it only when Zendesk archives them.
+   takes('sort','page[size]','page[after]','include');assert.equal(params.get('sort'),'-updated_at');const rows=[...tickets.values()].sort((a,b)=>b.record.updated_at.localeCompare(a.record.updated_at)||b.record.id-a.record.id)
+   return page('tickets',rows.map(({record})=>record),shown=>params.get('include')==='metric_sets'?{metric_sets:shown.map(({id})=>({id:id+700000,ticket_id:id,replies:comments(tickets.get(id)).filter(row=>row.public&&staff.includes(row.author_id)).length}))}:{})
+  }
   if(path==='/api/v2/tickets/show_many.json'){
    takes('ids');const ids=params.get('ids').split(',').map(Number);assert.ok(ids.length<=100&&ids.every(Number.isInteger),'at most 100 ids')
    const rows=ids.filter(id=>tickets.has(id)).map(id=>tickets.get(id).record);return json({tickets:rows,next_page:null,previous_page:null,count:rows.length})

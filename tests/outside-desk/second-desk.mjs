@@ -13,7 +13,7 @@ export async function freshdeskJourney(){
   const one=await reads(first),draft={id:one.id,last_message_id:one.last_message_id,revision:one.revision,content:'We look into it.',rests_on}
   played.loseNextWrite('after');assert.equal((await tool('draft',draft)).draft.state,'written');assert.equal(written(first,false),1)
   const two=await reads(second);played.loseNextWrite('before');assert.equal((await tool('draft',{...draft,id:two.id,last_message_id:two.last_message_id,revision:two.revision})).draft.state,'unconfirmed');assert.equal(written(second,false),0)
-  const asked=await tool('answer',{...draft,money:'none'});assert.equal((await f.yes(asked.refused.approval.id)).state,'executed');assert.equal(written(first,true),1)
+  const asked=await tool('answer',{...draft,money:'none'});assert.deepEqual(await f.pressed(asked.refused.approval.id),['executed','already_executed']);assert.equal(written(first,true),1)
   // Freshdesk takes whatever it is given, so of two answers to one message only one is ever sent there.
   const fourth=String(played.numbers('open')[3]),open=await reads(fourth),answers=await Promise.all(['We come tomorrow.','We come on Friday.'].map(content=>tool('answer',{...draft,id:open.id,last_message_id:open.last_message_id,revision:open.revision,content,money:'none'})))
   assert.equal(answers.filter(({answer})=>answer?.state==='written').length,1,JSON.stringify(answers));assert.equal(written(fourth,true),1)

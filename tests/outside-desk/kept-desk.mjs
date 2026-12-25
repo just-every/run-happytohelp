@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
 import {loginDestination} from '../../src/platform/dashboard-path.js'
+import {seconds,signJws} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {followInstallation} from '../move-in/follow-installation.mjs'
 import {playedZendesk} from './played-zendesk.mjs'
 
@@ -27,7 +29,15 @@ export async function keptDesk({played=playedZendesk(),outbound,...options}={}){
  /** The next minute, with everything it queued. */
  const look=async()=>{await page('/look',{method:'POST'});await f.settle()}
  const desk=(name,args,key)=>f.call('outside_desk.'+name,args,key),waiting=async()=>Object.fromEntries((await desk('list')).waiting.map(row=>[row.number,row]))
- return Object.assign(f,{played,page,look,tool:desk,waiting,reporting,refusals,connections,
+ /** The owner answers in his Business, on the words it reads here for him. He presses twice, and this is what each press came to. */
+ const pressed=async(id,answer='yes')=>{
+  const {signer,business:own,person}=f.context,row=await f.app.first('SELECT saved FROM agent_door_approvals WHERE id=?',id),{decision_id,principal}=JSON.parse(row.saved)
+  const sign=(name,claims)=>signJws(signer.privateKey,signer.kid,name+'+jwt',{v:1,iss:signer.issuer,aud:f.app.origin,sub:signer.installationId,business:own,manager:principal.agent.id,owner:person.sub,approval:id,decision:decision_id,jti:randomUUID(),iat:seconds(),exp:seconds()+60,...claims})
+  const offer=await f.app.ok('/api/rer/native-approval-read',{headers:{'Rer-Business-Today':'v1','Rer-Native-Approval-Press':'v1'},body:{pull:await sign('rer-native-approval-read',{press:true})}}),{native_owner,tool,rule,summary_sha256,effect,standing}=offer
+  const press=async()=>(await f.app.ok('/api/rer/native-approval-press',{body:{signed:await sign('rer-native-approval-press',{native_owner,tool,rule,summary_sha256,effect,standing,version:offer.press.version,answer})}})).status
+  return [await press(),await press()]
+ }
+ return Object.assign(f,{played,page,look,tool:desk,pressed,waiting,reporting,refusals,connections,
   /** What the company's program reads every few minutes to start its agent. */
   heard:async()=>(await f.call('outside.list',{since:new Date(Date.now()-86_400_000).toISOString()})).events,
   /** What the Business's own helper learns of the desk from the waiting queue: a time, or nothing where that read is not the exact one. */

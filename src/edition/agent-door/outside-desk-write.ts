@@ -20,7 +20,9 @@ async function settleEarlier(env:Env,desk:OutsideDesk,open:WriteRow){
  * kept of the call in that commit. */
 export async function writeOnce(env:Env,ctx:ToolContext,authority:NativeAgentAuthority,desk:OutsideDesk,now:Current,author:string|null,given:Omit<NewWrite,'id'>,record:readonly D1PreparedStatement[]=[]){
  const allowed=authority[nativeAgentAuthority],rules=rulesGuard(given.ticket.project_id,now.rules),write={...given,id:ctx.operationId},{ticket}=write
- const guard={sql:`SELECT 1 WHERE EXISTS(${allowed.sql}) AND ${rules.sql}`,params:[...allowed.params,...rules.params]}
+ // Counted, not asked with EXISTS: SQLite folds one EXISTS into the next, and with an answer the owner gives in his Business the whole
+ // condition became deeper than D1 allows for one statement.
+ const guard={sql:`(SELECT count(*) FROM (${allowed.sql}))>0 AND ${rules.sql}`,params:[...allowed.params,...rules.params]}
  const store=async()=>{
   try{
    return (await env.DB.batch([...authorityAssertions(env,authority),insertWrite(env.DB,write,guard),

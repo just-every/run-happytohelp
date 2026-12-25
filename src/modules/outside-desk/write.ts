@@ -9,6 +9,7 @@ import {sameWords} from './words'
 export interface NewWrite {id:string;ticket:TicketRow;kind:'note'|'answer';base:string;content:string;body:string;restsOn:string;
  /** Notes on the same message that the caller knows of. */
  known:readonly string[]}
+/** A condition, not a query: nesting it in another one would make the statement deeper. */
 interface Guard {sql:string;params:unknown[]}
 /** What landed on the same message meanwhile, by another call. Then these words are not stored, so never sent. */
 export const landedElsewhere=(write:NewWrite)=>({sql:`SELECT 1 FROM outside_writes WHERE project_id=? AND ticket_id=? AND base_id=? AND kind=? AND state='done' AND id NOT IN (SELECT value FROM json_each(?))`,
@@ -17,7 +18,7 @@ export const unsettledSql=`SELECT * FROM outside_writes WHERE project_id=? AND t
 export function insertWrite(db:D1Database,write:NewWrite,guard:Guard){
  const other=landedElsewhere(write)
  return db.prepare(`INSERT INTO outside_writes(id,project_id,ticket_id,number,kind,base_id,content,body,rests_on,state,created_at)
- SELECT ?,?,?,?,?,?,?,?,?,'sending',? WHERE EXISTS(${guard.sql}) AND NOT EXISTS(${other.sql}) AND NOT EXISTS(${unsettledSql})
+ SELECT ?,?,?,?,?,?,?,?,?,'sending',? WHERE ${guard.sql} AND NOT EXISTS(${other.sql}) AND NOT EXISTS(${unsettledSql})
   AND EXISTS(SELECT 1 FROM outside_tickets WHERE id=? AND state<>'erased')`)
   .bind(write.id,write.ticket.project_id,write.ticket.id,write.ticket.number,write.kind,write.base,write.content,write.body,write.restsOn,Date.now(),...guard.params,...other.params,write.ticket.project_id,write.ticket.id,write.ticket.id)
 }
@@ -45,7 +46,7 @@ export async function perform(env:Env,desk:OutsideDesk,row:WriteRow,thread:DeskT
  let {stamp}=thread.ticket
  const attempt=()=>desk.write(row.number,{...asked(row),author,stamp})
  // Before the desk is asked a second time: agents still run, the yes still stands, and no look has given these words up meanwhile.
- const mayRepeat=async()=>(await env.DB.prepare(`UPDATE outside_writes SET created_at=? WHERE id=? AND state='sending' AND EXISTS(${guard.sql})`).bind(Date.now(),row.id,...guard.params).run()).meta.changes>0
+ const mayRepeat=async()=>(await env.DB.prepare(`UPDATE outside_writes SET created_at=? WHERE id=? AND state='sending' AND ${guard.sql}`).bind(Date.now(),row.id,...guard.params).run()).meta.changes>0
  try{
   let written=await attempt()
   // Something else about the ticket changed, such as a tag. The words still fit when nobody wrote in between, not even a private note.

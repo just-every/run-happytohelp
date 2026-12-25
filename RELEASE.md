@@ -1,61 +1,60 @@
-# HappyToHelp 0.4.132
+# HappyToHelp 0.4.133
 
-You keep Zendesk or Freshdesk, and you have no Run Edit Run Business? Your own agent can now work there too, with a key that you make yourself. It lists who waits, reads a ticket, finds how you answered before and leaves a private note. A person in your team sends it.
+Your Run Edit Run Business may now ask in HappyToHelp, and not enter, if you choose so. Then nothing it signs can open HappyToHelp, or the Zendesk or Freshdesk you keep, or loosen your rules, whoever holds its signing key. As installed, nothing changes: your Business enters as before until you choose.
+
+**This is about what your Business signs.** While it can still use your Cloudflare account, Run Edit Run can read what HappyToHelp stores there, and undo this choice. To end that, take its permission back in Cloudflare. You also still run software that we write, and take its updates from us.
 
 **What is new**
 
-- **A key of your own opens the desk you keep.** Make it on the page `/agents/keys`. **Look only** lists who waits, reads tickets and finds earlier answers. **Look and work** also leaves private notes. No key answers a customer in this version, whatever your rules say.
-- **You can begin without any email.** If HappyToHelp sends no mail and no Business deployed it, the one-time link from `rer signin` now lets the owner set the first password. Until now such an owner could open the inbox and got no further: a password, rules for agents and a key each asked for an email that never came. With the password you sign in, set your rules and make the key.
-- **A new message can start your agent.** A program that you run asks HappyToHelp with the same key who waits, in your desk too. HappyToHelp starts nothing by itself and brings no such program. Without one, ask your agent to look, or let it look on a timer.
-- **The guide starts with this way.** [Keep your help desk](https://github.com/just-every/run-happytohelp/blob/v0.4.132/docs/keep-your-desk.md#with-your-own-key-without-a-business) goes through all of it, from installing to stopping, and says who can read your customers' mail.
+- **One command turns it on, and one turns it off.** `pnpm run business-access ask`, in the folder you deployed from, with the Cloudflare credentials that deployed it. It works with the rer that HappyToHelp brings. Before it changes anything it checks that you can still sign in without your Business. Later deploys keep it. `pnpm run business-access enter` ends it.
+- **What your Business still gets:** how many requests wait, a list of what agents did, without names or text, and Stop. Its rules can only make yours stricter.
+- **Your own agent can answer customers.** With the choice on, `/agents/keys` offers **Look, work and ask**. Such a key writes answers here and in the desk you keep. Each one waits for your yes under **Agents**.
+- **Or your own rule lets answers go.** Choose **Allow** for **Sending outside the company**, and nobody reads an answer before the customer does. An answer that decides about money, or names a sum that is in no published help article, still waits. Only a rule that you save in HappyToHelp after you turned this on counts. Nothing your Business signs can let an answer go.
+- **The page Agents says it all** under **What your Business can do here**: what it cannot do, what it can, and what the choice does not cover.
 
-**If you already made a key**
+**When you turn it on**, everybody signs in once more, and every agent key, pass, connected app, open request, lasting yes and saved rule from before ends. Your team, API tokens and webhooks stay: look through them yourself. Do it before you connect a mailbox or a help desk, if you can. The guide goes through it step by step: [Let your Business ask, and not enter](https://github.com/just-every/run-happytohelp/blob/v0.4.133/docs/AGENT-DOOR.md#let-your-business-ask-and-not-enter).
 
-It goes on as before and does not open the desk you keep. The page says so beside it. Make a new key, give it to your agent and stop the old one.
+**What does not work yet**
 
-**Who can read your customers' mail**
-
-Without a Business, nothing that Run Edit Run signs opens your HappyToHelp. You still run software that we write, in your own Cloudflare account, and you take its updates from us. HappyToHelp holds the key to your desk and can do there what the person who connected can do. What your agent reads goes to the provider of its model.
-
-**With a Run Edit Run Business**
-
-Nothing changes. Your agent gets in through your Business as before, and it can still send an answer after your yes. You can use **Apply** on Today again: the Business has had its half of the repair since 25 December 2026, and it goes with HappyToHelp 0.4.128 or newer. One kind of request you still decide alone, under **Agents** in HappyToHelp: one to which you said yes on an older version, or just before an update, and nothing happened. Look first at what became of it. If you go back to a version older than 0.4.128, the old warning about **Apply** holds again.
+- **Answering on Today, with the words of a request,** under this choice. That is `ask-with-words`, and it needs the helper of rer 0.2.284 and a Business that knows it. Until you have both, the words go nowhere and you answer in HappyToHelp, under **Agents**.
+- **Mail through Run Edit Run.** The command refuses while your customers' mail runs through it, because that would stop.
 
 **Before you rely on it**
 
-- HappyToHelp was tried with invented mail and played desks, never with a real Zendesk or Freshdesk account.
-- Whoever holds your Cloudflare account can set the first password of an owner who has none. If you install HappyToHelp for somebody else, let that person open the first link. Once there is a password, no such link changes it.
-- HappyToHelp is made for Cloudflare's **Workers Paid** plan and needs R2 for its files. It is untried on the free one.
+- **A version older than 0.4.133 does not know the choice and lets your Business in again**, with its next signed rules. The same holds for a rollback in Cloudflare to a deployment from before you chose it.
+- It was tried with invented data, a played Cloudflare account and a stand-in Business, never with a real company.
+- You can use **Apply** on Today with HappyToHelp 0.4.128 or newer. A request to which you said yes on an older version, or just before an update, and nothing happened, you decide alone, under **Agents** in HappyToHelp. If you go back to a version older than 0.4.128, the old warning about **Apply** holds again.
 
-**Coming from 0.4.130 or older**
+**Coming from 0.4.131 or older**
 
-You can go straight to 0.4.132. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.132/CHANGELOG.md).
+You can go straight to 0.4.133. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.133/CHANGELOG.md).
 
-**You can undo**, to 0.4.131 on the same stores. Nothing is sent to a customer by the update, and tickets, settings, lasting yeses and scheduled replies stay as they are.
+**You can undo**, to 0.4.132 on the same stores. If your Business may only ask, read first what that does to it: it can enter again.
 
-### Upgrading from 0.4.131
+### Upgrading from 0.4.132
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Then start 0.4.132 on the same stores. **From 0.4.131, 0.4.130 or 0.4.129 there is no migration.** There is no new setting to make, and automatic messages stay as they are. Never let both versions serve at the same time.
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Apply `386_business_asks.sql` once, after 385, then start 0.4.133 on the same stores. It makes one empty table and one view, changes no row and needs no backfill. Never let both versions serve at the same time.
 
-**Straight from 0.4.128, 0.4.127 or 0.4.126:** do the same, and apply `385_session_renewal.sql` once, after 384, before you start 0.4.132. It is the only migration from each of them. The steps under **Upgrading from 0.4.129** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.132/CHANGELOG.md) hold too.
+**From 0.4.132, 0.4.131, 0.4.130 or 0.4.129** that is the only migration. **Straight from 0.4.128, 0.4.127 or 0.4.126:** apply `385_session_renewal.sql` first, once, after 384. The steps under **Upgrading from 0.4.129** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.133/CHANGELOG.md) hold too.
 
-Refresh tool discovery with `tools/list`. There is no new tool. For an agent of a Business no permission changed.
+**There is one new secret, and it is optional:** `RER_BUSINESS_ACCESS`. Do not make it by hand. `pnpm run business-access ask` sets it after its checks, `enter` removes it, and later deploys keep it. While it is not there, a Business enters as before and nothing else changes.
 
-**For an agent with a key of the owner:** a key made from now on holds `happytohelp.outside_desk.list`, `.read`, `.earlier` and `.report`, and with **Look and work** also `.draft` and `.learn`. A key from before keeps what it had: those calls answer `403 insufficient_scope`, and `happytohelp.outside.list` names no ticket of the kept desk. Ask the owner for a new key at `/agents/keys`. No key holds `happytohelp.outside_desk.answer`.
+Refresh tool discovery with `tools/list`. There is no new tool, and an agent of a Business needs no new permission.
 
-**For the program that starts the agent:** with a new key, `happytohelp.outside.list` also names who waits in the kept desk, and `happytohelp.conversations.list` with `{"needs_reply":true}` and nothing else has `kept_waiting`.
+**Where the owner turns it on:** every pass and key from before answers `401`, or `403 business_may_only_ask` for a pass of the Business. Ask the owner for a new key at `/agents/keys`. **Look, work and ask** also holds `happytohelp.conversations.reply` and `happytohelp.outside_desk.answer`. A call that waits for the owner is repeated with the same idempotency key, as before. Do not ask your Business for a permission.
 
-**For an installation without mail and without a Business:** the one-time link of `rer signin` or `node scripts/hosted-signin.mjs` opens **Profile → Security** while the owner has never proven who they are. There it sets the first password within 15 minutes. Let the owner open that link.
+### Returning to 0.4.132
 
-### Returning to 0.4.131
+**First, where a Business may only ask:** 0.4.132 does not know that choice. Your Business can enter again there, with its next signed rules, also when `RER_BUSINESS_ACCESS` stays on the Worker. If that is not right for you, stay on 0.4.133.
 
-First settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Never let both versions serve at the same time.
+Settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Never let both versions serve at the same time.
 
-Pause and drain again, and back up D1. Then restore the recorded 0.4.131 Worker and bindings over the same stores and refresh tool discovery. No statement is needed and no migration is undone.
+Pause and drain again, and back up D1. Then restore the recorded 0.4.132 Worker and bindings over the same stores and refresh tool discovery. No statement is needed. Keep migration 386 and its ledger entry, and never apply it again: when you return to 0.4.133, only the Worker changes.
 
-- **An owner's own key no longer opens the kept desk.** Its other tools go on. The desk stays connected and is looked at as before, and notes that are there stay. When you start 0.4.132 again, a key made with it opens the desk again.
-- **A first password that was set stays** and works in 0.4.131. An owner without mail who has none yet cannot set one there.
+- **A Look, work and ask key goes on in 0.4.132 until the next signed rules of your Business arrive.** It reads and works there, and answers no customer.
+- **Scheduled answers that the owner's own rule let go** may not be sent in 0.4.132. Look at each one that waits before you go back.
+- **When you start 0.4.133 again with the secret still there**, your Business may only ask again. If its signed rules arrived in between, everybody signs in once more, and every key, pass and rule ends as on the first day. If you are not sure that they did, run `pnpm run business-access enter` and then `ask`.
 
-**Back to 0.4.130 or older, if you came straight from there:** follow **Returning to 0.4.130** under 0.4.131 in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.132/CHANGELOG.md), with the Worker you recorded. It says what each older version needs. To 0.4.128, 0.4.127 and 0.4.126 that is one statement that ends long sign-ins. Keep migration 385 and its ledger entry.
+**Back to 0.4.131 or older, if you came straight from there:** follow **Returning to 0.4.131** under 0.4.132 in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.133/CHANGELOG.md), with the Worker you recorded. Keep migrations 385 and 386 and their ledger entries.
 
 Never replay jobs, approvals or provider requests.

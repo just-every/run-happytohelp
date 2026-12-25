@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { app } from '../app';
 import type { Env } from './env';
+import { startedEnv } from './start-env';
 import {readWorkspace} from '../ui/native/dashboard-bootstrap-reads';
 import type { DashboardBootstrapInput, DashboardBootstrapResult, InitialReadOutcome } from '../ui/native/dashboard-bootstrap';
 
@@ -9,7 +10,7 @@ import type { DashboardBootstrapInput, DashboardBootstrapResult, InitialReadOutc
  * internal response cookie is forwarded, and no workspace switch runs here. */
 export async function dashboardBootstrap(input: DashboardBootstrapInput): Promise<DashboardBootstrapResult> {
     const request = getRequest();
-    let bindings = env as unknown as Env;
+    let bindings = startedEnv(env as unknown as Env);
     if (import.meta.env.DEV && import.meta.env.RER_LOCAL_ORIGIN && bindings.H2H_LOCAL === 'true' && !bindings.RER_INSTALLATION_ID) {
         bindings = { ...bindings, APP_ORIGIN: import.meta.env.RER_LOCAL_ORIGIN };
     }

@@ -15,6 +15,7 @@ import {ownKeyScopes} from './own-keys'
 import {ownerClaimStatus} from './owner-claim-status'
 import {wordsOf} from './owner-today'
 import {linkedProject} from './people'
+import {isManagedInstallation} from './trust'
 import {happySettings,nativeTeam} from './settings'
 import {askOf} from './today-request'
 
@@ -31,12 +32,13 @@ export async function underAccess(env:Env,options:AgentDoorOptions):Promise<Agen
 }
 
 async function section(env:Env,options:AgentDoorOptions,ask:Ask|null){
- if(!ask&&!options.trust)return ''
+ // Run Edit Run hosts a managed installation, so there an owner's setting would keep nobody out.
+ if(!ask&&(!options.trust||isManagedInstallation(env)))return ''
  const link=await linkedProject(env)
  const [password,paused]=await env.DB.batch<{found:number}>([env.DB.prepare('SELECT count(*) found FROM credentials WHERE user_id=?').bind(link?.owner_user_id??''),
   env.DB.prepare('SELECT count(*) found FROM agent_door_state WHERE local_paused=2')])
  const mail=!rerSelected(env)&&(emailMode(env)==='remote'||!!ownerSigninAddress(env))
- return accessSection({app:options.name,mode:ask?.mode??'enter',signin:password!.results[0]!.found?'with your password':mail?'with a link from your own mail provider':null,pausedByBusiness:!!paused!.results[0]!.found,
+ return accessSection({app:options.name,mode:ask?.mode??'enter',signin:password!.results[0]!.found?'with your password':mail?'with a link from your own mail provider':null,pausedByBusiness:!!paused!.results[0]!.found,command:access=>'pnpm run business-access '+access,olderEnters:true,
   check:link?[{href:`/projects/${link.project_id}/agents`,label:'the people in Team'},{href:`/projects/${link.project_id}/api-settings`,label:'API tokens'},{href:`/projects/${link.project_id}/webhook-settings`,label:'webhooks'}]:[]})
 }
 

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import type { Env } from './env';
+import { startedEnv } from './start-env';
 import { nativeLoaderResponse, nativeLoaderError } from './native-loader.server';
 import { installationContact } from '../modules/public-site/installation-contact';
 import { getKnowledgeExperience } from '../modules/knowledge/experience';
@@ -11,7 +12,7 @@ export async function installationRootDestination(): Promise<string | null> {
   const setup = await response.json() as { available: boolean; signedIn?: boolean };
   if (setup.available || setup.signedIn) return null;
 
-  const bindings = env as unknown as Env;
+  const bindings = startedEnv(env as unknown as Env);
   // Reuse the retained installation workspace, never an arbitrary tenant or a browser hint.
   const workspace = await installationContact(bindings);
   if (!workspace) return '/login';

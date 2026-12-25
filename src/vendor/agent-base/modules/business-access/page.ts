@@ -2,14 +2,16 @@ import { escape } from '../agent-door/page-frame.ts'
 import type { AskMode } from './setting.mjs'
 
 /** What the page says under each setting. `signin`: how the owner gets in without the Business, or null when there is no way yet.
- * `check`: links to what an owner checks here himself, because it was made before and still works. */
-export interface AccessFacts { app: string; mode: 'enter' | AskMode; signin: string | null; pausedByBusiness?: boolean; check: { href: string; label: string }[] }
+ * `command`: how the owner makes the choice, in an app that has a command of its own for it. `olderEnters`: made that way, a version
+ * from before the choice does not hold it. `check`: links to what an owner checks here, because it was made before and still works. */
+export interface AccessFacts { app: string; mode: 'enter' | AskMode; signin: string | null; pausedByBusiness?: boolean; command?(access: string): string; olderEnters?: boolean; check: { href: string; label: string }[] }
 
 const list = (items: string[]) => `<ul class="items">${items.map(item => `<li>${item}</li>`).join('')}</ul>`
-const command = (value: string) => `<pre class="words">rer deploy --business ${value} --environment production</pre>`
+const rerCommand = (access: string) => `rer deploy --business ${access} --environment production`
 
 /** The section on Agents that tells an owner, in plain words, what their Business can do in this tool. */
-export function accessSection({ app: name, mode, signin, pausedByBusiness, check }: AccessFacts): string {
+export function accessSection({ app: name, mode, signin, pausedByBusiness, command: line = rerCommand, olderEnters, check }: AccessFacts): string {
+  const command = (access: string) => `<pre class="words">${escape(line(access))}</pre>`
   const app = escape(name), section = (body: string) => `<section aria-labelledby="business-access-title" data-business-access="${mode}"><h2 id="business-access-title">What your Business can do here</h2>${body}</section>`
   if (mode === 'enter') return section(`<p>Your Business may enter. What it signs lets its agents read and work here, sets your agent policy and team, passes on your yes, and signs you in.</p>
 <details><summary>Let it ask, but not enter</summary><p>Then nothing your Business signs opens ${app}. You sign in to ${app} yourself, set the rules here, and make a key for your own agent. Your Business still gets the count of what waits, a list of what agents did, and Stop.</p>
@@ -24,5 +26,5 @@ export function accessSection({ app: name, mode, signin, pausedByBusiness, check
 <h3>This setting does not cover</h3>${list([`the software: ${app} and its updates come from Run Edit Run. An update can change what is said here, so take one only when you want it`, 'what your own agent writes in its reports', 'whoever can sign in to your Cloudflare account, or use your computer',
     ...(check.length ? [`what was made before and still works. Check it yourself: ${check.map(({ href, label }) => `<a href="${escape(href)}">${escape(label)}</a>`).join(', ')}`] : [])])}
 <details><summary>Change this</summary><p>${words ? 'To keep the words of requests here' : 'To read and answer requests in your Business, with their words'}:</p>${command(words ? 'ask' : 'ask-with-words')}<p>To let your Business enter again:</p>${command('enter')}
-<p>An older version of ${app} keeps your Business out too, but then the count and Stop wait until you update. Putting back a deployment from before you chose this brings the old access back.</p></details>`)
+<p>${olderEnters ? `Versions of ${app} from before this choice do not know it. If you go back to one, your Business can enter again.` : `An older version of ${app} keeps your Business out too, but then the count and Stop wait until you update. Putting back a deployment from before you chose this brings the old access back.`}</p></details>`)
 }

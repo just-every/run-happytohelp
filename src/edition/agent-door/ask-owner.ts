@@ -32,8 +32,8 @@ function futureArticles(ask:unknown){
 export function askOwnerItems(tool:string,args:Record<string,unknown>){
  if(!asksOwner(tool,args))return []
  const why=toolHold(args),[noun,verb]=nouns[tool]!,reason=why??String(args.ask_owner).trim()
- if(!reason)throw invalidArgument('ask_owner','why this reply needs the owner\'s own yes, in one short sentence. Leave it out for an ordinary reply')
- return [why?`HappyToHelp holds this ${noun} for your own yes, because ${why}.`:`Your manager asks for your own yes to this reply. Its reason: ${reason}`,`Your yes ${verb} this ${noun} only. It does not let your manager ${verb==='sends'?'send':'publish'} any other ${noun}.`,...futureArticles(args.ask_owner)]
+ if(!reason)throw invalidArgument('ask_owner',`why this ${noun} needs the owner’s own yes, in one short sentence. Leave it out for an ordinary ${noun}`)
+ return [why?`HappyToHelp holds this ${noun} for your own yes, because ${why}.`:`Your manager asks for your own yes to this ${noun}. Its reason: ${reason}`,`Your yes ${verb} this ${noun} only. It does not let your manager ${verb==='sends'?'send':'publish'} any other ${noun}.`,...futureArticles(args.ask_owner)]
 }
 /** Such a call is never carried out without a person's yes to it, whatever let it run. */
 export function requireOwnerYes(tool:string,args:Record<string,unknown>,ctx:Pick<ToolContext,'approvers'>){

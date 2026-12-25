@@ -47,6 +47,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
   if(!standing||!until||!isKind(surface,saved.tool)||args.ask_for_kind!==true||args.kind_id!==surface||
      typeof args.kind!=='string'||await kindId(saved.tool,project,args.kind)!==surface)return null
   allows=`Your yes sends this answer and lets your manager send later answers of the kind “${args.kind}” without asking. You can take this back under Agents in HappyToHelp.`
+  if(saved.tool===REPLY_TOOL)allows+=' Files follow your choice under Agent policy in HappyToHelp.'
   scope.push(judged,stillAsks,recordWords(await kindRecord(env,surface)))
  }
  const display=(action:string,preview:PressContent['preview'],notes:string[]):Display=>{

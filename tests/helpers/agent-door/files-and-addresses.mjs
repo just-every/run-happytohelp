@@ -14,12 +14,14 @@ export async function filesAndAddressesJourney(t){
  const attached=text=>app.requests.filter(request=>request.url===resend).map(request=>JSON.parse(request.body)).filter(mail=>mail.text.includes(text)).flatMap(mail=>mail.attachments??[]).map(file=>[file.filename,sha256(Buffer.from(file.content,'base64'))])
  const letter=(who,content,more={})=>({people:[who+'@example.test'],subject:'Your bill',content,money:'none',idempotency_key:randomUUID(),...more})
 
+ const files=async yes=>assert.equal((await person('/agents/api/mail-files',{yes})).status,200)
+ await files('ask')
  const ann=await write('ann'),bob=await write('bob'),bill=pdf('Ann, 72 euros'),swapped=pdf('Bob, 31 euros')
  for(const name of ['bill.pdf.exe','bill','bill.html'])assert.equal((await hand(bill,ann,name)).error.code,'file_type_refused')
  const {id}=(await hand(bill,ann)).content.file
  assert.equal(await put(id,swapped),422);assert.equal(await put(id,bill),200);assert.equal(await put(id,swapped),422)
  const words='Your bill is attached.',held=await call(reply,{...await args(ann,words),file_ids:[id]})
- assert.ok(held.approval,'a file always waits for his yes');assert.ok((await page('/agents/approvals/'+held.approval)).includes(`href="/agents/files/${id}"`))
+ assert.ok(held.approval,'the owner chose to review every file');assert.ok((await page('/agents/approvals/'+held.approval)).includes(`href="/agents/files/${id}"`))
  assert.equal(sha256(Buffer.from(await (await app.request('/agents/files/'+id,{headers:cookie})).arrayBuffer())),sha256(bill))
  assert.ok(!(await today(held.request.arguments,{press:true,headers:{'Rer-Business-Today':'v1','Rer-Native-Approval-Press':'v1'}})).data.press,'he answers it where he can open the file')
  assert.equal((await call(reply,{...await args(bob,words),file_ids:[id]})).error.code,'file_for_somebody_else')
@@ -31,11 +33,21 @@ export async function filesAndAddressesJourney(t){
  assert.equal(await decide(held.approval),'executed');assert.equal(await mailed(words),1);assert.equal(await mailed('Your other bill'),0,'a yes sends its own mail only')
  assert.deepEqual(attached(words),[['bill-2031.pdf',sha256(bill)]])
 
- // One address the owner names. Everybody else, every sum and every file still asks him.
+ // One address the owner names. Files follow his choice. Other addresses and sums still ask.
  const first=await call(reply,{...await args(ann,'We collect the beans on Friday.'),ask_for_address:true}),asked=await view(first.approval)
  assert.equal(asked.address.address,'ann@example.test');assert.equal(await decide(first.approval),'executed')
- const goes=await call(reply,await args(ann,'Friday at nine is fine.')),anew=await call(start,letter('ann','Two more sacks for January, please.'))
+ await files('policy')
+ const copy=(await hand(bill,ann)).content.file,beans=pdf('Ann, two sacks'),order=(await hand(beans,'ann@example.test','order.pdf')).content.file
+ assert.equal(await put(copy.id,bill),200);assert.equal(await put(order.id,beans),200)
+ const goes=await call(reply,{...await args(ann,'Friday at nine is fine.'),file_ids:[copy.id]}),anew=await call(start,letter('ann','Two more sacks for January, please.',{file_ids:[order.id]}))
  assert.ok(goes.content?.message&&anew.content?.started.length===1,JSON.stringify([goes,anew]))
+ await mailed('Friday at nine')
+ assert.deepEqual(attached('Friday at nine'),[['bill-2031.pdf',sha256(bill)]])
+ assert.deepEqual(attached('Two more sacks'),[['order.pdf',sha256(beans)]])
+ await files('ask')
+ const next=(await hand(bill,ann)).content.file
+ assert.equal(await put(next.id,bill),200)
+ assert.ok((await call(start,letter('ann','For next Friday.',{file_ids:[next.id]}))).approval)
  for(const more of [await call(reply,await args(bob,'Friday at nine is fine.')),await call(start,letter('bob','Two more sacks.')),await call(start,letter('ann','For both.',{people:['ann@example.test','bob@example.test']})),
   await call(reply,await args(ann,'That makes 412.70 euros.')),await call(reply,await args(ann,'You get a tenth back.',undefined,'decides'))])assert.ok(more.approval,JSON.stringify(more))
  await app.db.prepare('INSERT INTO conversation_participants(id,conversation_id,contact_id,created_at,joined_via) SELECT ?,?,contact_id,?,? FROM conversations WHERE id=?').bind(randomUUID(),ann,Date.now(),'operator',bob).run()

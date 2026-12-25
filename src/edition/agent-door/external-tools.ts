@@ -18,6 +18,8 @@ import {answerKind,externalKind} from './customer-kinds'
 import {nameKind} from './answer-kind-names'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {decideMoney} from './money-hold'
+import {fileRule} from './file-policy'
+import {fileIdsOf} from './files-with-mail'
 import {noteOnly} from './address-yes'
 import {toolWithTimes} from './times'
 export interface ExternalAction<State> {
@@ -128,6 +130,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   const actor=await access(ctx),snapshot=prepared.get(args)
   if(!snapshot)throw new ToolRefusal('native_evidence_changed')
   const authority=await sendAuthority(env,actor,ctx,name,action.permission)
+  // A take-back between classification and admission still counts. From here the native write pins the settings snapshot.
+  if(fileIdsOf(args).length){
+   const rule=await fileRule(env)
+   if(rule?.choice!=='policy'&&!ctx.approvers.some(person=>person.id===rule?.owner_user_id))throw new ToolRefusal('approval_required')
+  }
   bind?.(authority)
   let result:Record<string,unknown>
   try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){

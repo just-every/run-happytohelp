@@ -331,7 +331,7 @@ separate act that can mail.
 
 Business policy classifies replies as `external` to known recipients and
 publication as `external` to the public. Detected protected content in the reply,
-ticket subject or article also carries the `sensitive` class. Replies with
+ticket subject or article also carries the `sensitive` class. Replies and first emails with
 attachments always carry that class because attachment contents cannot be
 classified from the reply text. When policy requires approval, the tool returns
 a pending result with a link to the existing signed-in approval page. The page
@@ -431,7 +431,17 @@ that one.
 
 ### Send a file with a mail
 
-A bill, a list or a photo goes with a reply or a first message, after the owner opened it and said yes.
+A bill, list or photo can go with a reply or a first email. The same rules apply as for the mail itself. A file also
+counts as `sensitive`, because HappyToHelp cannot read its contents. A yes for one kind of reply or one address
+still covers only that kind or address. Set `ask_owner` to a short reason when this mail needs the owner's own yes.
+
+Under **Agents → Agent policy → Files in agent emails**, the owner can choose **Ask me about every file** in one
+press. This holds each mail with files for approval. A policy already in place on upgrade keeps asking, even after
+a renewal or an edit. Only **Include files in my mail rules** changes that. A first policy set up here after the
+upgrade includes files by default. Changing the choice never sends a waiting mail.
+
+Read `replies.files` in `happytohelp.integrations.read`. The value `ask_owner` means every mail with files waits.
+With `policy`, check the rules for this mail and for sensitive information. Either can still require approval or block it.
 
 1. **Hand it over.** Call `happytohelp.files.add` with `filename`, `size` in bytes, `sha256` of the bytes in hex, `for`
    and an `idempotency_key`. `for` is the id of the ticket you answer, or the contact id or email address of the person
@@ -442,12 +452,11 @@ A bill, a list or a photo goes with a reply or a first message, after the owner 
 3. **Name it.** Put the id in `file_ids` of `happytohelp.conversations.reply` or `happytohelp.conversations.start`. A first
    message with a file goes to one person: call once for each.
 
-The call always waits for the owner's own yes, whatever a policy or a lasting yes lets go, because HappyToHelp cannot
-read what is in a file. The page of the request has each file as a link, so the owner opens the very bytes that will leave, on a phone too.
-They answer it there: a Business shows that such a request waits, but takes no answer to it.
+When the mail waits, the request links to the exact bytes the owner can open and approve in HappyToHelp,
+including on a phone. The Business can show that a request waits, but the owner answers it in HappyToHelp.
 
-A file never changes. Another version is another file, even under the same name, and asks for a yes of its own. It is for one person and
-goes in one mail.
+A file is for one person and one mail. Another version needs a new handover, even under the same name.
+It cannot replace a file on a waiting request. The sent message keeps its files. The delivery record names the recipient and shows whether the provider confirmed the send.
 
 | Refusal | What it means |
 | --- | --- |
@@ -547,7 +556,9 @@ From then on a reply or a first message that this address alone gets goes out wi
 
 - a mail that anybody else gets or reads, as a copy, as a second person or as somebody of the same company in the customer portal
 - a mail to any other address, also when the same customer is now written to elsewhere
-- a mail about money, one that names a sum the company has not published, one with a file, one marked `ask_owner`, and one to a new person
+- a mail about money, one that names a sum the company has not published, one marked `ask_owner`, and one to a new person
+
+[Files follow the choice under Agent policy](#send-a-file-with-a-mail).
 
 HappyToHelp reads who gets a mail from the ticket and the customer, never from what you say. An address that somebody only typed
 into a chat or a form can have no such yes. `ask_for_address` on a mail with more than one reader is refused with `invalid_arguments`.
@@ -1123,16 +1134,14 @@ a time, never for a list of strangers.
 The scope is the exact tool name, and the sponsor needs the same permission as for
 a reply. An existing grant does not include it. Renew the grant to add it.
 
-The owner is asked for every call, also when policy lets the agent act alone. The
-owner sees the text, each person who gets it and each person left out with the
-reason. The yes covers exactly that, once. It is not a standing yes, and a standing
-yes for replies does not cover it. Only [a yes to one address](#a-yes-to-one-address) does, for
-a message that this address alone gets.
+A yes to replies alone never covers a first email. With a general rule for all kinds of work, the Business owner
+is asked each time. They see the text, each person who gets it and each person left out with the reason. Their yes
+covers exactly that, once. [A yes to one address](#a-yes-to-one-address) covers a message only that address gets.
 
-**One exception:** if the company's policy has a limit or a review of its own for
-`external` work, that rule decides instead. Under a limit, a call inside it sends
-to these people without asking anyone, unless it decides about money. A company that wants to see every first
-message sets a review for `external`, or does not give this grant.
+A specific rule for `external` work can let the message go without asking, require approval before sending,
+leave it for review after sending or block it. Its limits and any stricter rules still apply. A new person,
+a decision about money or an explicit `ask_owner` always needs the owner's yes. [Files follow the choice under
+Agent policy](#send-a-file-with-a-mail).
 
 A signed `/2` policy must list the surface
 `happytohelp.conversations.start.customer`. Without it, the call is refused.

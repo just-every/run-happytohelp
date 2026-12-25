@@ -68,7 +68,7 @@ export function filesTool(env:Env):ToolDefinition{
   return {result:answer(ctx,id)}
  }
  return {name:FILE_TOOL,scope:REPLY_TOOL,title:'Hand over a file that goes with a mail',
-  description:`Hand over a file from your computer, such as a bill as a PDF, to send with happytohelp.conversations.reply or happytohelp.conversations.start. First call this with its name, size and sha256. The answer has an address: put the bytes there with one command. Then name the id in file_ids. ${acceptedKinds}, up to ${sizeWords(maxFileBytes)} each. A file is for one person: for names their ticket, contact id or email address, and it cannot go to anybody else. A mail with a file always waits for the owner's yes, because HappyToHelp cannot read what is in it, and the owner opens that very file before answering. A file never changes: to send another version, hand it over as a new one and ask again. When several mails wait, one page shows them all with their files, and one press sends those the owner ticks: ${TOGETHER_PATH} at this address, so give the owner that one link. Uses the grant for happytohelp.conversations.reply.`,
+  description:`Hand over a file from your computer, such as a bill as a PDF, to send with happytohelp.conversations.reply or happytohelp.conversations.start. First call this with its name, size and sha256. The answer has an address: put the bytes there with one command. Then name the id in file_ids. ${acceptedKinds}, up to ${sizeWords(maxFileBytes)} each. A file is for one person: for names their ticket, contact id or email address, and it cannot go to anybody else. A reply or first email with a file follows the company’s mail and sensitive information rules. Check replies.files in happytohelp.integrations.read. The owner can choose to review every file. HappyToHelp cannot read its contents. Hand over each new version separately. When several mails wait, one page shows them all with their files, and one press sends those the owner ticks: ${TOGETHER_PATH} at this address, so give the owner that one link. Uses the grant for happytohelp.conversations.reply.`,
   readOnly:false,classes:['standard'],clauses:['CONVERSATION-001','MAIL-001'],
   inputSchema:{type:'object',properties:{filename:{type:'string',minLength:1,maxLength:120,description:'The name your customer sees, with its ending.',examples:['bill-2031.pdf']},
    size:{type:'integer',minimum:1,description:'Its size in bytes.'},sha256:{type:'string',pattern:'^[0-9a-fA-F]{64}$',description:'The SHA-256 of its bytes, in hex: shasum -a 256 FILE, or sha256sum FILE.'},
@@ -78,7 +78,7 @@ export function filesTool(env:Env):ToolDefinition{
   async target(args,ctx){return (await own(args,ctx)).person.target},
   async summary(args,ctx){
    const {file}=await own(args,ctx)
-   return {items:[`Keep the file ${file.filename} (${file.kind.name}, ${sizeWords(file.size)}) here for a mail. Nothing is sent, and you are asked again before it goes anywhere`,`For ${String(args.for).trim()}`]}
+   return {items:[`Keep the file ${file.filename} (${file.kind.name}, ${sizeWords(file.size)}) here for a mail. Nothing is sent now. Your rules decide whether you see the mail before it goes`,`For ${String(args.for).trim()}`]}
   },
   run:execute,
   async committedResult(args,ctx){

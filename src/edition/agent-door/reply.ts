@@ -5,7 +5,7 @@ import {messageAuthority,messageAuthorship,messageCommit} from '../../modules/co
 import {broadcastConversationMessage,sendConversationMessage} from '../../modules/conversations/send-message'
 import {contactAvailableSql} from '../../modules/conversations/contact-privacy'
 import {ticketScopeSql} from '../../modules/access/ticket-scope'
-import {apiRequestChannel,businessReplyChannel,messageNotificationRecipients,notificationAddress,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
+import {apiRequestChannel,businessReplyChannel,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from '../../modules/integrations/notification-recipients'
 import {followupContactsSql,notificationContactsSql} from '../../modules/integrations/notification-contacts'
 import {workflowNow} from '../../modules/workflows/clock'
 import {applyMessageEffects} from '../../message-effects'
@@ -128,8 +128,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
     if(!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
    }
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
-   const requester=contacts.results.find(contact=>contact.id===conversation.contact_id)
-   const files=await filesFor(env,actor,ctx.origin,args,{id:conversation.contact_id,emails:requester?[requester.email,notificationAddress(requester)]:[]},attachments.results.reduce((sum,file)=>sum+file.size,0))
+   const files=await filesFor(env,actor,ctx.origin,args,{id:conversation.contact_id,email:recipients[0]?.email},attachments.results.reduce((sum,file)=>sum+file.size,0))
    // After the repeat check: a reply already sent is answered as that, whatever happened to its facts since.
    const told=await factsToTell(env,actor.projectId,args.tells,[conversation.contact_id])
    const fromTool=apiRequestChannel(conversation.channel)
@@ -138,6 +137,7 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    const readers=readerRows.results
    // Match the positional mail delivery keys before adding other readers.
    const recipientIds=[...new Set([...recipients,...readers].map(recipient=>recipient.id))]
+   if(files.length&&recipientIds.some(id=>id!==conversation.contact_id))throw invalidArgument('file_ids','a file is for the requester alone. Somebody else also receives or reads this reply')
    if(!recipientIds.length)throw new ToolRefusal('recipient_unavailable')
    const readerIds=new Set(readers.map(reader=>reader.id))
    const names=new Map(contacts.results.map(contact=>[contact.id,contact.name?.trim()||'Customer']))

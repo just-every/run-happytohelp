@@ -9,7 +9,7 @@ export const REPLY='happytohelp.conversations.reply.customer'
 export const ARTICLE='happytohelp.articles.publish.public'
 export const WORKFLOW_NOTICE='happytohelp.workflows.notice.customer'
 export const CUSTOMER_KINDS:Readonly<Record<string,string>>={
- [REPLY]:'Your yes sends this reply and lets your manager send replies to customers without asking you, until the end date shown with it. You are still asked about each reply that your manager says gives, promises, refuses or changes money, and about each sum you have not published. Your manager is told to ask you about anything else you have not promised. You can take your yes back at any time.',
+ [REPLY]:'Your yes sends this reply and lets your manager reply to customers until the date shown. Files follow your choice under Agent policy. You are still asked about each reply that your manager says gives, promises, refuses or changes money, and about each sum you have not published. Your manager is told to ask about anything else you have not promised. You can take your yes back at any time.',
  [OUTSIDE_ANSWER]:'Your yes sends this answer in your other desk and lets your manager answer customers there without asking you, until the end date shown with it. You are still asked about each answer that your manager says is about giving or changing money, and about each sum you have not published. Nothing goes out if the customer wrote again or somebody else answered. You can take your yes back at any time.',
  [ARTICLE]:'If this exact draft publishes successfully, your yes lets your manager publish help articles from now on without asking you. You are still asked about each article that your manager says decides something about money, such as a price or a refund, and about each sum you have not published. Your policy still applies. You can take this permission back at any time.',
  [WORKFLOW_NOTICE]:'Your yes makes this change and lets the workflow mail the customer, and lets your manager’s changes trigger customer notices from now on without asking you. You can take it back at any time.',
@@ -32,7 +32,7 @@ const ONE_KIND='Your yes sends this answer and lets your manager send later ones
 /** Ordinary answers to customers: a yes to all of them, to one kind the agent names (answer-kind-names.ts), or to one address (address-yes.ts). Neither is known
  * beforehand, so `words` answers for each of this tool's when it is asked for one. */
 export function answerKind(tool:string,every:string){
- const all=externalKind(every),named=(surface:unknown)=>isKind(surface,tool)?ONE_KIND:tool===REPLY_TOOL&&isAddress(surface)?ADDRESS_YES:null
+ const all=externalKind(every),named=(surface:unknown)=>isKind(surface,tool)?ONE_KIND+(tool===REPLY_TOOL?' Files follow your choice under Agent policy.':''):tool===REPLY_TOOL&&isAddress(surface)?ADDRESS_YES:null
  return {...all,words:new Proxy(all.words,{get:(words,surface)=>named(surface)??Reflect.get(words,surface),
    getOwnPropertyDescriptor:(words,surface)=>named(surface)?{value:named(surface),enumerable:true,configurable:true}:Reflect.getOwnPropertyDescriptor(words,surface)}),
   kind:(args:Record<string,unknown>,ctx:unknown,classes:readonly ClassAndFacts[])=>{

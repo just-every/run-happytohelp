@@ -41,6 +41,7 @@ import {followStop} from './ai-stop'
 import {createAgentDoor} from '../../vendor/agent-base/modules/agent-door/index.ts'
 import {ASKS_PATH} from '../../vendor/agent-base/modules/business-access/asks'
 import {NATIVE_APPROVAL_READ_PATH,POLICY_CHANGE_HEADER} from '../../vendor/agent-base/modules/agent-door/native-approval-wire'
+import {chooseFiles,FILE_POLICY,fileRule,rememberFileRule} from './file-policy'
 import {fileDoor,isFilePath} from './files-door'
 import {isAgentPath,ownerSponsorPath,PRESS_PATH} from './path'
 import {answerDoorOverloads} from './busy'
@@ -194,6 +195,7 @@ async function answered(request:Request,env:Env,path:string,origin:string):Promi
   return response
  }
  if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
+ if(path===FILE_POLICY)return chooseFiles(env,happyDoorOptions(env,origin),request)
  if(path===BUSINESS_OWNER_API)return businessOwnerDoor.fetch(request,env)
  if((path===BUSINESS_OWNER_PAGE||path===TOGETHER_PAGE)&&request.method==='GET'){
   const options=happyDoorOptions(env,origin) as Runtime['options']
@@ -213,7 +215,9 @@ async function answered(request:Request,env:Env,path:string,origin:string):Promi
  if(setsRule&&path==='/agents/api/policy'&&await showsNobody(env,request))return Response.json({code:'person_proof_required'},{status:403,headers:{'cache-control':'no-store'}})
  // What an updated store found standing is settled before another rule takes its place.
  if(setsRule)await followCompanyRule(env,true)
+ const before=setsRule?await fileRule(env):null
  const response=await handleAgentMcpUpload(request,env)??await handleDoor(env,origin,request)
+ if(before&&response?.ok)await rememberFileRule(env,before)
  // The Business hears that its policy is in force once the assistant follows it too, and a new installation starts quiet
  // under a rule to ask first. A signed retry heals a delivery whose second commit was lost.
  if(setsRule&&(response?.ok||path==='/api/rer/agent-policy'&&response?.status===409)){await followCompanyRule(env);await startUnderCompanyRule(env)}

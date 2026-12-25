@@ -5,7 +5,7 @@ import type {AskedAddress} from './address-door'
 import {isPage,twoYeses} from './kind-pages'
 
 /** What the owner's pages say of a lasting yes to one address, beside what the shared pages say of any. */
-export const addressStillAsks='What still asks you: every mail to another address, each one that somebody else gets too, each one about giving or changing money, each sum you have not published, each file and each one your manager marks for you.'
+export const addressStillAsks='What still asks you: every mail to another address, each one that somebody else gets too, each one about giving or changing money, each sum you have not published and each one your manager marks for you. Files follow your choice under Agent policy.'
 const nameOf=(address:string|null)=>address?`Mails to ${address}`:'Mails to an address that was erased. Nothing goes out under this'
 
 export async function withAddress({surface,address}:AskedAddress,response:Response){

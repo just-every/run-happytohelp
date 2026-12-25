@@ -6,6 +6,7 @@ import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index
 import {addsPerson,asksOwner} from './ask-owner'
 import {firstAnswer,lookAgain,type Judged} from './money-look'
 import {invalidArgument} from './refusals'
+import {filesFollowMail} from './file-policy'
 import {fileHold,fileIdsOf} from './files-with-mail'
 import {mentionWhy,ruleForMentions,ruleForSmallSums} from './money-rule'
 
@@ -29,7 +30,7 @@ export async function decideMoney(env:Env,tool:string,args:Record<string,unknown
  if(rule)return {...args,money_rule:rule}
  if(args.money==='decides')return {...args,...await firstAnswer(env,ctx,judged),ask_owner:{why:sum??'your manager says that it gives, promises, refuses or changes money'}}
  if(sum)return {...args,ask_owner:{why:sum}}
- if(files)return {...args,...await firstAnswer(env,ctx,judged),ask_owner:{why:fileHold}}
+ if(files&&!await filesFollowMail(env))return {...args,...await firstAnswer(env,ctx,judged),ask_owner:{why:fileHold}}
  const every=mentions?await ruleForMentions(env,ctx,'known'):null
  if(every)return {...args,ask_owner:{why:mentionWhy(every)}}
  // The owner reads every first message to a new person before it goes.

@@ -91,8 +91,9 @@ export async function businessAsksJourney(){
   // Its rules only tighten the owner's, and Stop stops the owner's own agent.
   await policy(document([{id:'none',class:'sensitive',do:'blocked'},{id:'all',class:'*',do:'autonomous'}]));assert.equal(await read(own),undefined)
   await policy();assert.equal((await read(own))?.id,f.ticket.id)
-  await app.call('/api/rer/business-settings',{body:{settings:await sign('rer-business-settings+jwt',{email:f.email,owner_id:context.person.sub,jti:randomUUID(),exp:now()+100,rev:500,values:{},logo:null,team:null,detached:true})}})
-  assert.equal(await read(own),undefined)
+  const stop=async rev=>{await app.call('/api/rer/business-settings',{body:{settings:await sign('rer-business-settings+jwt',{email:f.email,owner_id:context.person.sub,jti:randomUUID(),exp:now()+100,rev,values:{},logo:null,team:null,detached:true})}});assert.equal(await read(own),undefined)}
+  await stop(500)
   assert.equal((await person('/agents/api/pause',{paused:false})).status,200);await say('This goes after a new start.',conversationId);assert.equal(await mailed(),3)
+  await stop(501)
  }finally{await app.close()}
 }

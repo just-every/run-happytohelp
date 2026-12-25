@@ -139,7 +139,7 @@ agent may do.
 
 ### Your Business may ask, and not enter
 
-From version 0.4.133 you can choose that nothing your Business signs opens HappyToHelp, or the desk you keep, or loosens your
+From version 0.4.134 you can choose that nothing your Business signs opens HappyToHelp, or the desk you keep, or loosens your
 rules. [Let your Business ask, and not enter](AGENT-DOOR.md#let-your-business-ask-and-not-enter) says how you turn it on and off,
 and what it does not cover. It is about what your Business signs: while it can still use your Cloudflare account, Run Edit Run can
 read what HappyToHelp stores there, and undo this choice. For your desk it means:

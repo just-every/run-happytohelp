@@ -2240,7 +2240,7 @@ addition to standard; saving an internal draft is a standard internal write.
 
 While a draft is saved, `happytohelp.conversations.read` has `ticket.draft_waiting` with
 the time it was saved. Read it with `happytohelp.drafts.read` before you write: a reply
-or a private note on that ticket deletes it.
+on that ticket deletes it. A private note leaves it.
 
 Text that quotes a published help article is stored as a reference to it. Agent
 reads and resources show the words, under the sponsoring person's own article

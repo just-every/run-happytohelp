@@ -108,6 +108,15 @@ export async function supportToolsJourney({app,native,call,rpc,adopt,context,own
  const macroDraft=(await native(C(macroCase.ticket.id)+'/macro-draft')).data
  assert.equal((await call(newNames[4],args(macroCase.ticket,'Must not overwrite a native macro draft'))).code,'revision_conflict')
  assert.equal((await call(newNames[4],args(macroCase.ticket,'Explicit reviewed replacement',macroDraft.usage_id))).outcome,'done')
+ // A private note leaves the saved reply where it is, from the agent and from the person; a note saved in the note box is used up by it.
+ const saved=async()=>(await native(C(macroCase.ticket.id)+'/macro-draft')).data?.content??null
+ const noted=await call('happytohelp.conversations.note',{id:macroCase.ticket.id,content:'The order shipped twice, ask the depot.',idempotency_key:randomUUID()})
+ assert.equal(noted.outcome,'done',JSON.stringify(noted));assert.equal(await saved(),'Explicit reviewed replacement')
+ await native(C(macroCase.ticket.id)+'/notes',{body:{content:'I called the depot.'}})
+ assert.equal(await saved(),'Explicit reviewed replacement')
+ await app.db.prepare("UPDATE macro_drafts SET reply_type='note' WHERE conversation_id=?").bind(macroCase.ticket.id).run()
+ await native(C(macroCase.ticket.id)+'/notes',{body:{content:'Explicit reviewed replacement'}})
+ assert.equal(await saved(),null)
  const firstArgs=args(erased.ticket,'Synthetic personal draft for erase-draft')
  await app.takeJobs();const networkAt=app.requests.length
  const messagesBefore=await app.sql('SELECT id,content,revision FROM messages ORDER BY id')

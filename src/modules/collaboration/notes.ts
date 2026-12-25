@@ -22,8 +22,10 @@ export async function createNote(env:Env,actor:Actor,conversationId:string,body:
   env.DB.prepare(`INSERT INTO conversation_notes(id,conversation_id,user_id,content,created_at) SELECT ?,?,?,?,? WHERE EXISTS(${guard.sql}) AND EXISTS(${media.guard.sql})`).bind(key,conversationId,actor.id,content,now,...guard.params,...media.guard.params),
   env.DB.prepare('INSERT INTO conversation_note_mentions(note_id,user_id,created_at) SELECT n.id,j.value,? FROM conversation_notes n JOIN json_each(?) j WHERE n.id=?').bind(now,JSON.stringify(mentions),key),
   env.DB.prepare('INSERT INTO conversation_note_media(note_id,media_id) SELECT n.id,j.value FROM conversation_notes n JOIN json_each(?) j WHERE n.id=?').bind(JSON.stringify(media.ids),key),
-  env.DB.prepare('DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)').bind(actor.projectId,conversationId,actor.id,key),
   env.DB.prepare("INSERT INTO audit_events(id,project_id,at,category,action,outcome,actor_type,actor_id,source,target_type,target_id,detail_json) SELECT ?,?,?,'data','conversation.note_created','succeeded','user',?,?,'note',?,? WHERE EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)").bind(crypto.randomUUID(),actor.projectId,now,actor.id,authority.source??'dashboard',key,JSON.stringify({conversationId,mentionIds:mentions,attachmentCount:media.ids.length}),key),
+  // A person who sends a note has used the saved reply that opened in the note box. A reply saved for the customer stays, and an
+  // agent's note uses up nothing.
+  ...(authority[nativeAgentAuthority]?[]:[env.DB.prepare("DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND reply_type='note' AND EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)").bind(actor.projectId,conversationId,actor.id,key)]),
   ...(authority[nativeAgentAuthority]?[agentOperation(env,authority as NativeAgentAuthority,'conversation',conversationId,{sql:'EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)',params:[key]},{note_id:key})]:[]),
  ])
  if(!result[0].meta.changes)throw new HTTPException(409,{message:'Conversation access changed. Reload and try again.'})

@@ -6791,7 +6791,7 @@
                       "type": "string",
                       "minLength": 3,
                       "maxLength": 300,
-                      "description": "The words of that rule which the sentence uses, copied from it. The note shows these words and not the rest, since one rule can speak of several things."
+                      "description": "The words of that rule which the sentence uses, copied from it, and as few of them as say it: the note shows them all. The rest is not shown, since one rule can speak of several things."
                     }
                   },
                   "required": [
@@ -6930,13 +6930,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 20000,
-            "description": "One whole reply to the customer, as a teammate can send it now without changing a word. What nobody has confirmed yet it does not claim. No question to the team, no second version and no remark about the draft."
+            "description": "One whole reply to the customer, as a teammate can send it now without changing a word, and no longer than their message needs: a question of one line gets one to three sentences. What nobody has confirmed yet it does not claim. No name under it, neither a person’s nor yours: whoever sends it signs it. No question to the team, no second version and no remark about the draft."
           },
           "question": {
             "type": "string",
             "minLength": 5,
-            "maxLength": 600,
-            "description": "Instead of content: one question to the team, in a line or two, with what the answer changes. It gets a note of its own that cannot be taken for a reply. Teammates value these, so ask whenever they know what you cannot. No greeting and no reply in it. Do not ask again what already stands under questions."
+            "maxLength": 200,
+            "description": "One question to the team, in one short line, only when the answer depends on it. It is read by whoever watches the desk, not by the one who knows, so begin with whom to ask, such as “Ask Grace: does order 8471 leave today?”: who a rule or a private note names for it, who answered or signed the earlier answer on it, or else the work it belongs to, such as “Ask whoever packs: …”. Never a name you did not read there. No greeting, no reasons and no reply in it. Do not ask again what already stands under questions."
           },
           "rests_on": {
             "type": "object",
@@ -6969,7 +6969,7 @@
                       "type": "string",
                       "minLength": 3,
                       "maxLength": 300,
-                      "description": "The words of that rule which the sentence uses, copied from it. The note shows these words and not the rest, since one rule can speak of several things."
+                      "description": "The words of that rule which the sentence uses, copied from it, and as few of them as say it: the note shows them all. The rest is not shown, since one rule can speak of several things."
                     }
                   },
                   "required": [
@@ -6995,7 +6995,7 @@
             },
             "maxItems": 5,
             "uniqueItems": true,
-            "description": "Ids of your own questions from happytohelp.outside_desk.read that no longer matter, such as when the customer has settled it. The new note says so."
+            "description": "Ids of your own questions from happytohelp.outside_desk.read that no longer matter, such as when the customer has settled it."
           },
           "kind": {
             "type": "string",

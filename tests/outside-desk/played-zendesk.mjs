@@ -141,17 +141,19 @@ export function playedZendesk({account='synthetic-kept-desk',clientId='synthetic
   return json(token(held.scope,body))
  }
  function search(params){
-  const words=[],limits=[],size=Number(params.get('per_page')??100),page=Number(params.get('page')??1),terms=params.get('query').trim().split(/\s+/)
+  const words=[],limits=[],owners=[],size=Number(params.get('per_page')??100),page=Number(params.get('page')??1),terms=params.get('query').trim().split(/\s+/)
   assert.ok(size>=1&&size<=100,'per_page is 1 to 100');assert.ok(terms.includes('type:ticket'),'the search asks for tickets')
   for(const term of terms){
    if(term==='type:ticket')continue
    const status=term.match(/^status([<>:])(\w+)$/)
    if(status){const at=order.indexOf(status[2]);assert.ok(at>=0,term);limits.push(row=>{const its=order.indexOf(row.status);return status[1]==='<'?its<at:status[1]==='>'?its>at:its===at});continue}
+   const requester=term.match(/^requester:(\d+)$/)
+   if(requester){owners.push(Number(requester[1]));continue}
    assert.ok(!/[:<>"*]|^-/.test(term),`${term} means something to Zendesk's search that is not played here`)
    words.push(...wordsOf(term))
   }
   if(size*page>1000)return json({error:'invalid',description:'Invalid search: Requested response size was greater than Search Response Limits'},422)
-  const until=now()-lagMs,found=[...tickets.values()].map(entry=>({entry,row:entry.indexed.findLast(version=>version.at<=until)})).filter(({row})=>row&&limits.every(fits=>fits(row))&&words.every(word=>row.words.has(word)))
+  const until=now()-lagMs,found=[...tickets.values()].map(entry=>({entry,row:entry.indexed.findLast(version=>version.at<=until)})).filter(({entry,row})=>row&&owners.every(id=>id===entry.record.requester_id)&&limits.every(fits=>fits(row))&&words.every(word=>row.words.has(word)))
   if(params.has('sort_by')){
    assert.ok(['updated_at','created_at'].includes(params.get('sort_by')));const way=params.get('sort_order')==='asc'?1:-1,at=({entry,row})=>params.get('sort_by')==='updated_at'?row.updated_at:entry.record.created_at
    found.sort((a,b)=>way*(at(a).localeCompare(at(b))||a.entry.record.id-b.entry.record.id))

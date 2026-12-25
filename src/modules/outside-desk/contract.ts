@@ -46,7 +46,7 @@ export interface DeskCoverage {
  /** Tickets with one of the words, or with all of them where the desk itself searches. */
  matched:number
  /** Whether the customer's own tickets were looked for: `unknown` when the desk names nobody by number on this ticket. */
- customer:'searched'|'unknown'|'refused'|'not_searched'
+ customer:'searched'|'unknown'|'refused'
  customer_since:number|null
  customer_tickets:number|null
  customer_not_shown:{number:string;subject:string;why:'not_opened'|'no_public_answer'|'not_readable'}[]

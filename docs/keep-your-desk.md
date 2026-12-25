@@ -187,7 +187,7 @@ It has eight tools:
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
-| `happytohelp.outside_desk.earlier` | Finds up to three tickets by words on which your team answered, finished or not, in Freshdesk also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
+| `happytohelp.outside_desk.earlier` | Finds up to three tickets by words on which your team answered, finished or not, also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves a reply, or a question to your team, on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
@@ -433,11 +433,11 @@ asks you to connect again because the key ended, do that without disconnecting: 
   search looks through the words of your tickets, and learns of a new message some minutes late. So the 100 tickets
   that changed last are compared by subject and first message too. In Freshdesk, those 100 are all that is compared,
   at most 90 days back, without the words of later messages. Your agent also gets the last tickets of
-  the same customer there, whatever they are about, also at most 90 days back: four tickets in all.
+  the same customer, whatever they are about, in Freshdesk also at most 90 days back: four tickets in all.
   HappyToHelp compares words and not what they mean, so “sticky” does not find “tacky”. For that, your agent gets
-  a list of up to twelve other tickets that were answered lately, and can open any of them. Freshdesk's own number for the person decides who is the same customer, never a name
-  or an address. Several people who write from one address are one person there. In Zendesk only the
-  words are searched. With each search your agent is told what was looked at and what was not.
+  a list of up to twelve other tickets that were answered lately, and can open any of them. Your desk's own number
+  for the person decides who is the same customer, never a name or an address. Several people who write from
+  one address are one person there. With each search your agent is told what was looked at and what was not.
   Your agent sees all public answers on such a ticket, in order, with who wrote each and when. Your
   private notes are not shown to it there. One ticket gives up to 12,000 characters of answers, at most
   4,000 of each, and up to 6,000 of what the customer wrote. What is shortened is marked. Of a Zendesk
@@ -464,7 +464,7 @@ open tickets, on a local Worker with an invented Zendesk:
 | Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
 | `read` | 2, and in Freshdesk 2 to 11 | 25, and one more for a ticket named by number that no look has seen |
-| `earlier` | 6 to 8, and in Freshdesk 4 to 7, at most 43 with very long tickets | 27 |
+| `earlier` | 8 to 10, and in Freshdesk 4 to 7, at most 43 with very long tickets | 27 |
 | `draft` | 3 to 7, and in Freshdesk 3 more when an older note is deleted | 33 to 35 |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |

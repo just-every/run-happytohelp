@@ -1,4 +1,4 @@
-import {DeskError,LISTED,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
+import {DeskError,LISTED,readable,type DeskMessage,type DeskTicket,type OutsideDesk} from './contract'
 import {deskApi,time} from './desk-fetch'
 import {earlierAnswers,type Other} from './earlier'
 
@@ -67,13 +67,14 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
     if(!page.results.length&&words.length>1){used=words.slice(0,2);page=await search(status+used.join(' '),2*limit,order)}
     return {used,rows:page.results as any[],count:Number(page.count)||0}
    }
-   const [done,live,latest]=await Promise.all([find('status>hold '),find('status<solved '),read('tickets.json',{sort:'-updated_at','page[size]':'100',include:'metric_sets'})])
-   const replies=new Map<string,number>((latest?.metric_sets??[]).map((row:any)=>[String(row.ticket_id),row.replies])),rows=new Map<string,any>([...done.rows,...live.rows,...latest?.tickets??[]].map(row=>[String(row.id),row]))
+   const [done,live,latest,asking]=await Promise.all([find('status>hold '),find('status<solved '),read('tickets.json',{sort:'-updated_at','page[size]':'100',include:'metric_sets'}),read(`tickets/${current}.json`)])
+   const customer=asking?.ticket.requester_id??null,theirs=customer===null?null:await readable(()=>search(`requester:${customer}`,100,order)),mine=(theirs?.results??[]) as any[]
+   const replies=new Map<string,number>((latest?.metric_sets??[]).map((row:any)=>[String(row.ticket_id),row.replies])),rows=new Map<string,any>([...mine,...done.rows,...live.rows,...latest?.tickets??[]].map(row=>[String(row.id),row]))
    const found=new Set([...done.rows,...live.rows].map(row=>String(row.id)))
-   const others=[...rows].map(([number,row]):Other=>({ticket:ticket(row),asked:String(row.description??''),changed:time(row.updated_at),own:false,answered:replies.has(number)?replies.get(number)!>0:null,found:found.has(number)}))
+   const others=[...rows].map(([number,row]):Other=>({ticket:ticket(row),asked:String(row.description??''),changed:time(row.updated_at),own:customer!==null&&row.requester_id===customer,answered:replies.has(number)?replies.get(number)!>0:null,found:found.has(number)}))
    const {answers,...looked}=await earlierAnswers(others,{words,not:[current,...never],limit},async number=>await comments(number,rows.get(number).requester_id))
-   return {answers:answers.map(({own:_,...answer})=>({...answer,same_customer:null})),coverage:{words_in:'whole_tickets',words:[...done.rows.length?done.used:live.used],since:null,customer:'not_searched',customer_since:null,
-    ...looked,compared:null,matched:Math.max(looked.matched,done.count+live.count),customer_tickets:null}}
+   return {answers:answers.map(({own,...answer})=>({...answer,same_customer:customer===null?null:own})),coverage:{words_in:'whole_tickets',words:[...done.rows.length?done.used:live.used],since:null,customer:customer===null?'unknown':theirs?'searched':'refused',
+    customer_since:theirs&&theirs.count>mine.length?time(mine.at(-1).updated_at):null,...looked,compared:null,matched:Math.max(looked.matched,done.count+live.count),...(theirs?{}:{customer_tickets:null})}}
   },
   async write(number,{text,public:open,author,stamp,marker}){
    let reply

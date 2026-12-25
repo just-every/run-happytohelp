@@ -1590,8 +1590,8 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    which the company answered. A ticket that is still open or pending counts too, so what a teammate told
    somebody else this morning is found. `status` says so, and `customer_wrote_since` that the customer
    wrote again after that answer: do not call such a matter settled. The ticket you are answering never
-   comes back. In Freshdesk the words are compared with the subject and the customer's first message, and
-   the last tickets of the same customer come too, whatever they are about, four in all. `same_customer` marks them: the
+   comes back. The last tickets of the same customer come too, whatever they are about, four in all. In Freshdesk
+   the words are compared with the subject and the customer's first message only. `same_customer` marks them: the
    company told this very person. `coverage` says what was looked at: `words_in`, `since` (nothing older
    was compared), `customer` (whether the customer's own tickets were looked for) and
    `customer_not_shown` (theirs without an answer here). `answered_lately` names up to twelve other tickets

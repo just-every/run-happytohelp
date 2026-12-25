@@ -1000,6 +1000,11 @@ does passing the message on to a colleague or a supplier. A customer who writes 
 the same ticket. The mailbox is read every five minutes, and **Read now** in
 **Settings → Email** reads it at once.
 
+**Before a draft is saved.** When the agent saves a draft or a private note on such a ticket, HappyToHelp looks at
+that conversation in the mailbox once more. Has somebody written or answered there since, or put the mail away, then
+nothing is saved: what is new comes in within about two minutes, and the agent reads the ticket again. If the mail
+server does not answer in that moment, the draft is saved, and the agent is told that nobody could check.
+
 **Somebody answers outside this mailbox?** An answer sent from another program or
 account that keeps no copy in this mailbox's sent mail cannot be seen here. Move such
 messages out of the Inbox once they are answered.

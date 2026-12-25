@@ -297,8 +297,11 @@ export async function mailboxFollowJourney(provider,{shared=false}={}){
   const sending=await call('conversations.reply',{id:tess.id,content:'Hello',revision:tess.revision,last_message_id:tess.last_message_id});assert.ok(sending.refused,JSON.stringify(sending))
   // A person answers there, and another conversation is put away without an answer.
   box.answers(again,'It is fixed.');box.archives(hugo);const zoe=box.arrives({from:'Zoe <zoe@else.example>',subject:'New here',text:'Do you have an API?',at:ago(60_000)})
-  await look();assert.deepEqual((await list()).names,['New here'])
-  box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'It stops again.',answers:again,...(provider==='microsoft'?{thread:'begun-elsewhere'}:{})});await look()
+  // Between two looks the exchange is read once more before anything is saved beside it.
+  for(const [name,input] of [['draft',{id:tess.id,content:'Please try Firefox 141.',draft_id:null,revision:tess.revision,last_message_id:tess.last_message_id}],['note',{id:invoice.id,content:'Resend it.'}]])assert.match(JSON.stringify((await call('conversations.'+name,input)).refused),/In the mailbox somebody/)
+  await app.scheduled();await f.settle();await app.scheduled();await f.settle();const {names,conversations:[api]}=await list();assert.deepEqual(names,['New here'])
+  box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'It stops again.',answers:again,...(provider==='microsoft'?{thread:'begun-elsewhere'}:{})})
+  assert.equal((await call('conversations.note',{id:api.id,content:'Yes, since May.'})).refused,undefined,'news of somebody else holds nothing up');await look()
   const back=await list();assert.deepEqual(back.names,['New here','Export stops']);assert.equal(back.conversations[1].id,tess.id,'the same person goes on in the same ticket')
   const runs=async()=>(await app.first("SELECT count(*) n FROM move_in_runs WHERE vendor='mailbox'")).n,before=await runs();await look();assert.equal(await runs(),before,'a look with nothing new leaves nothing behind')
   if(provider==='microsoft'){

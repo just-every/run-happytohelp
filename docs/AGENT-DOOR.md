@@ -1299,6 +1299,9 @@ minutes. The first page names each such mailbox in `followed_mailboxes`, with `s
 `last_read_at` and how much automatic mail was left out. Unless `state` is `up_to_date`,
 the list may miss a message or an answer given there. The owner connects it in
 **Settings → Email**.
+`happytohelp.conversations.draft` and `.note` look at that one exchange in the mailbox again before they save. If
+something changed there you get `revision_conflict` and nothing is saved: read the ticket again after about two minutes.
+A `mailbox_note` in the result says that the mailbox did not answer, so nobody could check.
 See [Work beside a mailbox that is still in use](moving-in.md#work-beside-a-mailbox-that-is-still-in-use).
 
 1. Keep each page's `conversations`. If `next_cursor` is null, the visible

@@ -81,7 +81,7 @@ export function otherDeskView(json:string|null|undefined,here:string){
  if(desk.source==='mailbox'){
   const {source_ticket_id:_,...mail}=desk
   return {...mail,...(there&&there!==here?{status_note:`In the mailbox it is ${desk.status==='open'?'waiting for an answer':'answered or out of the inbox'}. Here it is ${here}, because it was changed here.`}:{}),
-   note:'This customer wrote to a mailbox that people still answer from, and HappyToHelp only reads it. Save a draft, and let the person who answers send it from the mailbox. Once their answer is among its sent mail, this ticket stops waiting. An answer sent from HappyToHelp would come from another address and not show in the mailbox, so the customer could hear twice.'}
+   note:'This customer wrote to a mailbox that people still answer from, and HappyToHelp only reads it. Save a draft, and let the person who answers send it from the mailbox. Once their answer is among its sent mail, this ticket stops waiting. A draft or a private note is only saved when nothing changed in the mailbox since it was last read. An answer sent from HappyToHelp would come from another address and not show in the mailbox, so the customer could hear twice.'}
  }
  return {...desk,
   ...(desk.status==='unavailable'?{status_note:`The last import could not read this ticket in ${name}, so what was written there since is not here.`}

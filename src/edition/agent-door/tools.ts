@@ -49,7 +49,7 @@ import {doNotWriteTool,doNotWriteSchema} from './do-not-write'
 import {factTools} from './facts'
 import {toolWithTimes} from './times'
 import {outsideDeskTools} from './outside-desk'
-import {withOtherDesk} from './other-desk'
+import {besideMailbox,withOtherDesk} from './other-desk'
 import {withCustomerFacts} from './facts-told'
 import {askedOwnerSchema,withOwnerAnswers} from './owner-answers'
 import {ticketFactsSchema} from './facts-shape'
@@ -246,7 +246,7 @@ export function happyTools(env:Env):ToolDefinition[]{
  },run)
  }
  tools.push(
-  mutation('conversations.draft','Save an internal reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:conversationId,content:text,draft_id:{type:['string','null'],maxLength:200},revision:{type:'integer',minimum:0},last_message_id:{type:['string','null'],maxLength:200}}),'conversations.reply',async(a,ctx,actor,authority)=>{await staffProject(env,ctx);return {draft:await saveReplyDraft(env,actor,a.id,{content:a.content,draft_id:a.draft_id,revision:a.revision,last_message_id:a.last_message_id},authority)}}),
+  mutation('conversations.draft','Save an internal reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:conversationId,content:text,draft_id:{type:['string','null'],maxLength:200},revision:{type:'integer',minimum:0},last_message_id:{type:['string','null'],maxLength:200}}),'conversations.reply',async(a,ctx,actor,authority)=>{await staffProject(env,ctx);return {draft:await besideMailbox(env,actor.projectId,a.id,()=>saveReplyDraft(env,actor,a.id,{content:a.content,draft_id:a.draft_id,revision:a.revision,last_message_id:a.last_message_id},authority))}}),
   mutation('conversations.update','Update a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:conversationId,version:{type:'integer',minimum:0},subject:{type:'string',maxLength:500},priority:{enum:['low','normal','high','urgent']},
    add_tags:{...tagNames,description:'Tag names, such as the topic of the ticket. An existing name matches without regard to case; a new one is created. reports.read counts tickets by tag.'},remove_tags:{...tagNames,description:'Names of existing workspace tags.'}},['id','version']),'conversations.manage',async(a,_ctx,actor,authority)=>{
    const native={...authority,source:'api'},tags_add:string[]=[],tags_remove:string[]=[]
@@ -265,7 +265,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    return {ticket:{id:a.id,message_id:a.message_id,no_reply_needed:a.no_reply_needed}}
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.unschedule','Take back a reply you scheduled',['CONVERSATION-001'],schema({id:conversationId,scheduled_id:{...string,description:'id of your waiting reply, from ticket.scheduled_replies in happytohelp.conversations.read or from the scheduled result.'}}),'conversations.reply',(a,ctx,actor,authority)=>unschedule(env,ctx,actor,a,authority),' Only a reply you scheduled with send_at that still waits. Nothing is sent and the customer is not told.','happytohelp.conversations.reply'),
-  mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:conversationId,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'})})),
+  mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:conversationId,content:text,media_ids:{type:'array',items:string,maxItems:20}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await besideMailbox(env,actor.projectId,a.id,()=>createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids},{...authority,source:'api'}))})),
  )
  return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...awayMessageTools(env),automaticMessagesOff(env),...heldMailTools(env),...outsideTools(env),...takeOutTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env),...outsideDeskTools(env)].map(toolWithTimes).sort((a,b)=>a.name.localeCompare(b.name))
 }

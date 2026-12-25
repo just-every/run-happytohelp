@@ -10,7 +10,7 @@ import type {Body,MailboxReader} from './reader'
 
 const MESSAGES=80,BYTES=1024*1024
 /** The same keys as an import of this mailbox's history, so neither brings a message in twice. */
-const keys=(row:MailboxRow)=>{const account=sha256(canonicalJson([row.provider,row.address]));return (id:string)=>sha256(canonicalJson([account,id]))}
+export const keys=(row:MailboxRow)=>{const account=sha256(canonicalJson([row.provider,row.address]));return (id:string)=>sha256(canonicalJson([account,id]))}
 const sender=(email:string)=>sha256(canonicalJson(['mailbox-sender',email]))
 interface Held {conversation:string;source:string;open:boolean}
 
@@ -61,7 +61,7 @@ function content(body:Body|undefined){
 }
 
 /** Which of these messages and conversations an earlier read or import brought in. */
-async function heldHere(env:Env,project:string,threads:Thread[],key:(id:string)=>string){
+export async function heldHere(env:Env,project:string,threads:Thread[],key:(id:string)=>string){
  const ids=[...new Set(threads.flatMap(thread=>thread.mails.flatMap(mail=>[mail.id,...mail.related])))],byTarget=new Map(ids.flatMap(id=>(['message','conversation'] as const).map(kind=>[nativeId(project,'mailbox',kind,key(id)),{id,kind}] as const))),messages=new Set<string>(),conversations=new Map<string,Held>()
  for(let start=0,all=[...byTarget.keys()];start<all.length;start+=5000)for(const found of (await env.DB.prepare(`SELECT w.value target,desk.conversation_id conversation,desk.source_id source,desk.source_state state FROM json_each(?2) w
   LEFT JOIN messages m ON m.id=w.value AND m.project_id=?1 CROSS JOIN move_in_conversations desk ON desk.conversation_id=coalesce(m.conversation_id,w.value) AND desk.project_id=?1 AND desk.vendor='mailbox'`).bind(project,JSON.stringify(all.slice(start,start+5000))).all<{target:string;conversation:string;source:string;state:string}>()).results){
@@ -70,7 +70,7 @@ async function heldHere(env:Env,project:string,threads:Thread[],key:(id:string)=
  return {messages,of:(thread:Thread)=>{for(const mail of thread.mails)for(const id of [mail.id,...mail.related]){const found=conversations.get(id);if(found)return found}return undefined}}
 }
 /** The conversations of this mailbox that wait here and whose last message lies within the days looked at. */
-async function openHere(env:Env,row:MailboxRow,since:number){
+export async function openHere(env:Env,row:MailboxRow,since:number){
  return (await env.DB.prepare(`SELECT desk.conversation_id conversation,desk.source_id source FROM move_in_conversations desk INDEXED BY move_in_open_desk
   CROSS JOIN move_in_origins origin ON origin.project_id=desk.project_id AND origin.target_kind='conversation' AND origin.target_id=desk.conversation_id
   WHERE desk.project_id=? AND desk.source_state IN ('new','open','active') AND desk.vendor='mailbox' AND json_extract(origin.source_json,'$.mailbox')=?
@@ -82,7 +82,7 @@ export async function oldestOpen(env:Env,row:MailboxRow){
   WHERE desk.project_id=? AND desk.source_state IN ('new','open','active') AND desk.vendor='mailbox'`).bind(row.project_id).first<{at:number|null}>())?.at??null
 }
 /** People whose data was erased here do not come back. */
-async function erased(env:Env,project:string,mails:Mail[]){
+export async function erased(env:Env,project:string,mails:Mail[]){
  const digests=new Map(mails.filter(mail=>!mail.ours).flatMap(mail=>contactDigests(project,{email:mail.from!.email}).map(digest=>[digest,mail.from!.email] as const)))
  const rows=(await env.DB.prepare('SELECT e.digest FROM json_each(?2) w CROSS JOIN move_in_erased_identities e ON e.project_id=?1 AND e.digest=w.value').bind(project,JSON.stringify([...digests.keys()])).all<{digest:string}>()).results
  return new Set(rows.map(row=>digests.get(row.digest)!))

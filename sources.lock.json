@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "0f956dfeae271847d8b9d4dd0a77e746db4ec02a5cec1542f72b91c757cdae3d",
+      "sha256": "b73ec27866b58b05f636c0d23c37a1bd51cb4d6fb0f03fa1e5b2d43a4db8e1f7",
       "executable": false
     },
     "CLAUDE.md": {
@@ -1753,7 +1753,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "31eab24ab2293fa15a54792a8d6396cf0fac8227fe90e6f73a26de9402f9aba8",
+      "sha256": "cf6ac9f505c7683cbac1961f873eb57f4c0c5dab519413a6d8391331d59faea7",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -3213,11 +3213,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "d3866f05aac3ca1668fba966379788d12822fa69a46d75f015e9ed729d5fabd5",
+      "sha256": "0dcd4fdf3a046788b4edef5090b6ca63b62d46c5a48b8ddecc7534189011b7ef",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "0dc6b600f5679d2b2b13c281645a47f7a0f854fb79d01f5ca72df2b2b795ace2",
+      "sha256": "1f58d781953256dcac1d59a6ef6a5c8caab7cc702d0a72550b27f1d1ef8296ef",
       "executable": false
     },
     "rer-project.json": {
@@ -20857,7 +20857,7 @@
       "executable": false
     },
     "tests/journeys/move-in-admission.mjs": {
-      "sha256": "086a193311ee7a309300ec285ed26a18d079912f61ddc50aedc67d8b91a9cdc4",
+      "sha256": "5beb75751d73e16d89a6f7a2d8eb0ae50390ca5416ab831f834ce0ba5ee2eebc",
       "executable": false
     },
     "tests/journeys/move-in-browser.mjs": {

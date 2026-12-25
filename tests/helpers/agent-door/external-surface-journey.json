@@ -24,6 +24,27 @@
       ]
     },
     {
+      "id": "file-for-a-mail",
+      "tool": "happytohelp.files.add",
+      "args": {
+        "filename": "synthetic-bill.pdf",
+        "size": 27,
+        "sha256": "5a99d47edb553e6083164fcd40905c1713c0f993bc0079d916aca23f4640acac",
+        "for": {
+          "$fixture": "external",
+          "pointer": "/person_id"
+        }
+      },
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
       "id": "facts-record",
       "tool": "happytohelp.facts.record",
       "args": {

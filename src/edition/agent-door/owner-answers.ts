@@ -149,7 +149,7 @@ async function wroteBefore(env:Env,{saved,result}:Asked){
  * not depend on what the customer wrote since. True when this very call still waits for him. */
 export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader&Pick<ToolContext,'agent'|'idempotencyKey'|'now'|'consent'>){
  if(!asksOwner(REPLY_TOOL,args))return false
- const all=await markedReplies(env,ctx,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])
+ const all=await markedReplies(env,ctx,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])&&JSON.stringify(item.saved.args.file_ids??[])===JSON.stringify(args.file_ids??[])
  const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
  const answer=found&&await answerNow(env,ctx,found)
  if(!answer||answer==='yes_sent'||answer==='yes_scheduled'||['no_answer','withdrawn'].includes(answer)&&!own)return false

@@ -6,6 +6,7 @@ import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index
 import {addsPerson,asksOwner} from './ask-owner'
 import {firstAnswer,lookAgain,type Judged} from './money-look'
 import {invalidArgument} from './refusals'
+import {fileHold,fileIdsOf} from './files-with-mail'
 import {mentionWhy,ruleForMentions,ruleForSmallSums} from './money-rule'
 
 const says='decides: these words give, promise, refuse or change money, also when they only say "Yes, that is done" to somebody who asked for money. The owner is then asked. none: they do none of that, also when they explain where the refund button is, repeat a price from a published help article or say that a payment arrived'
@@ -22,11 +23,13 @@ export async function decideMoney(env:Env,tool:string,args:Record<string,unknown
  const judged:Judged={projectId,tool,target:ticket!==null?{type:'conversation',id:ticket}:outside?{type:'outside_ticket',id:outside.id}:null,words:ticket===null&&!outside?[words,args.people??null]:[words]}
  if(asksOwner(tool,args))return {...args,...await firstAnswer(env,ctx,judged)}
  const {reading,sum,mentions,doubt}=await shownMoney(env,projectId,ticket,words,outside?.said)
- // What waits for later is not counted yet, so his rule for small sums cannot weigh it.
- const rule=ticket!==null&&reading.gives&&reading.counted&&args.send_at===undefined?await ruleForSmallSums(env,ctx,projectId,ticket,reading.amounts):null
+ const files=fileIdsOf(args).length>0
+ // What waits for later is not counted yet, so his rule for small sums cannot weigh it. Nor can it weigh what stands in a file.
+ const rule=!files&&ticket!==null&&reading.gives&&reading.counted&&args.send_at===undefined?await ruleForSmallSums(env,ctx,projectId,ticket,reading.amounts):null
  if(rule)return {...args,money_rule:rule}
  if(args.money==='decides')return {...args,...await firstAnswer(env,ctx,judged),ask_owner:{why:sum??'your manager says that it gives, promises, refuses or changes money'}}
  if(sum)return {...args,ask_owner:{why:sum}}
+ if(files)return {...args,...await firstAnswer(env,ctx,judged),ask_owner:{why:fileHold}}
  const every=mentions?await ruleForMentions(env,ctx,'known'):null
  if(every)return {...args,ask_owner:{why:mentionWhy(every)}}
  // The owner reads every first message to a new person before it goes.

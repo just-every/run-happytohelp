@@ -15,7 +15,7 @@ export interface ScheduledAccess {origin:string;consent?:string;clientId?:string
  kind?:ScheduledPlan['kind']}
 
 export const sendAtInput={send_at:{type:'string' as const,maxLength:40,examples:['2026-03-09T09:00:00+01:00'],
- description:'Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule.'}}
+ description:'Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids, file_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule.'}}
 export const scheduledOutput={type:'object' as const,description:'Present instead of message when send_at was given and the reply now waits for its time.',properties:{
  id:{type:'string' as const},conversation_id:{type:'string' as const},send_at:{type:'string' as const},state:{type:'string' as const},note:{type:'string' as const},do_not_write:{type:'string' as const}},
  required:['id','conversation_id','send_at','state','note'],additionalProperties:false}
@@ -25,7 +25,7 @@ export async function sendTime(env:Env,args:Record<string,unknown>,ctx:ToolConte
  if(args.send_at===undefined)return null
  const text=String(args.send_at),at=instant.test(text)?Date.parse(text):NaN,now=workflowNow(env)
  if(!Number.isFinite(at)||at>now+longest)throw invalidArgument('send_at','a date and time with its UTC offset, at most 366 days ahead',sendAtInput.send_at.examples[0])
- if((args.media_ids as unknown[]|undefined)?.length)throw invalidArgument('send_at','only for a reply without media_ids. Send a reply with files now, or schedule the words alone')
+ if((args.media_ids as unknown[]|undefined)?.length||(args.file_ids as unknown[]|undefined)?.length)throw invalidArgument('send_at','only for a reply without media_ids and file_ids. Send a reply with files now, or schedule the words alone')
  if(args.follow_up)throw invalidArgument('send_at','only for a ticket that is not closed. Leave it out to open the follow-up ticket now')
  // A reviewed policy plans each send with its evidence as it is now. It has no plan for a later one.
  if(await env.DB.prepare('SELECT 1 FROM agent_door_effect_head WHERE id=1').first())throw new ToolRefusal('schedule_unavailable',undefined,{reason:'send_at: this company\'s reviewed policy decides each reply as it is sent, so none can be scheduled. Send the reply at its time instead'})

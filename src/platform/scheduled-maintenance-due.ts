@@ -14,6 +14,7 @@ export const maintenanceDueSql=(now:string)=>[
   WHEN EXISTS(SELECT 1 FROM voice_calls WHERE media_expires_at<=${now} AND (recording_cipher IS NOT NULL OR transcript IS NOT NULL OR summary LIKE 'Transcript highlights%')) THEN 1`,
  `WHEN EXISTS(SELECT 1 FROM api_uploads WHERE expires_at<=${now}) THEN 1
   WHEN EXISTS(SELECT 1 FROM api_upload_disposals) THEN 1
+  WHEN EXISTS(SELECT 1 FROM agent_files WHERE expires_at<=${now}) THEN 1
   WHEN EXISTS(SELECT 1 FROM mailgun_inbound_tokens WHERE received_at<${now}-${MAILGUN_CLAIM_RETENTION_MS}) THEN 1
   WHEN EXISTS(SELECT 1 FROM suspended_emails WHERE expires_at<=${now}) THEN 1
   WHEN (?9 AND EXISTS(SELECT 1 FROM rer_mail_raw_objects r JOIN rer_mail_ingress i ON i.delivery_id=r.delivery_id

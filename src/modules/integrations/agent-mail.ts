@@ -21,6 +21,8 @@ export interface AgentMailDraft {
  subject:string
  content:string
  mediaIds?:readonly string[]
+ /** What its agent handed over for it (modules/agent-files). */
+ fileIds?:readonly string[]
  recipients:readonly {email:string;typed?:boolean}[]
 }
 export interface AgentMail {mail:MailAsItLeaves;to:string[]}
@@ -33,7 +35,7 @@ export async function agentMails(env:Env,draft:AgentMailDraft,approvers:readonly
  const settings=await env.DB.prepare('SELECT inbound_address,is_enabled FROM email_settings WHERE project_id=?').bind(projectId).first<{inbound_address:string|null;is_enabled:number}>()
  if(!emailConfigured(env)||settings?.is_enabled===0)return {mails:[],off:'Outgoing email is off'}
  try{
-  const {attachments:_,omitted:__,...body}=await renderAgentDraft(env,{projectId,conversationId:conversationId??draft.filesOf??'',content:draft.content,mediaIds:draft.mediaIds??[]},approvers)
+  const {attachments:_,omitted:__,...body}=await renderAgentDraft(env,{projectId,conversationId:conversationId??draft.filesOf??'',content:draft.content,mediaIds:draft.mediaIds??[],fileIds:draft.fileIds??[]},approvers)
   const made=new Map<string,AgentMail>()
   for(const {email,typed} of draft.recipients){
    const answerable=!!settings&&!!await previewReplyAddress(env,settings.inbound_address,projectId,conversationId??'',email),key=`${answerable} ${!!typed}`,same=made.get(key)

@@ -1,0 +1,31 @@
+import type {Actor,Env} from '../../platform/env'
+import {kindOfName,maxMailBytes,sizeWords} from '../../modules/agent-files/kinds'
+import {agentFiles,type AgentFile} from '../../modules/agent-files/store'
+import {ToolRefusal,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
+import {filePath} from './files-add'
+import {targetId} from './input'
+
+export const fileIdsInput={file_ids:{type:'array',items:targetId,minItems:1,maxItems:10,uniqueItems:true,
+ description:'Files that go with this mail, each handed over before with happytohelp.files.add for this very person. The owner is always asked about a mail with a file, and opens the file before answering.'}} satisfies Record<string,JsonSchema>
+export const fileIdsOf=(args:Record<string,unknown>)=>(args.file_ids??[]) as string[]
+/** Why such a mail waits for the owner, whatever lets the others go. */
+export const fileHold='a file goes with it, and HappyToHelp cannot read what is in a file'
+
+/** The files a mail to this person names. Each was handed over by the same person's agent, for this person, and its bytes are here.
+ * `beside`: the bytes of what else the mail carries. */
+export async function filesFor(env:Env,actor:Pick<Actor,'id'|'projectId'>,origin:string,args:Record<string,unknown>,person:{id:string;emails:readonly (string|null|undefined)[]},beside=0):Promise<AgentFile[]>{
+ const ids=fileIdsOf(args)
+ if(!ids.length)return []
+ const files=(await agentFiles(env,actor.projectId,ids)).filter(file=>file.added_by===actor.id)
+ if(files.length!==ids.length)throw new ToolRefusal('file_not_here',undefined,{reason:'file_ids: a file you name is not here. It went with another mail, or waited longer than a day. Hand it over again with happytohelp.files.add and use its new id'})
+ const awaited=files.find(file=>file.uploaded_at===null)
+ if(awaited)throw new ToolRefusal('file_not_uploaded',undefined,{reason:`file_ids: the bytes of ${awaited.filename} have not arrived. Put them at ${origin+filePath(awaited.id)} first`})
+ const addresses=person.emails.flatMap(email=>email?[email.trim().toLowerCase()]:[])
+ const other=files.find(file=>file.contact_id!==person.id&&!(file.email&&addresses.includes(file.email)))
+ if(other)throw new ToolRefusal('file_for_somebody_else',undefined,{reason:`file_ids: ${other.filename} was handed over for another person than the one this mail goes to. Nothing was sent. Check whose file it is, and hand over the right one with happytohelp.files.add`})
+ const size=files.reduce((sum,file)=>sum+file.size,beside)
+ if(size>maxMailBytes)throw new ToolRefusal('files_too_large',undefined,{reason:`file_ids: together the files have ${sizeWords(size)}. One mail carries up to ${sizeWords(maxMailBytes)}. Send them in two mails, or save them smaller`})
+ return files
+}
+/** One line for each file, with the address of its own bytes. The request page makes a link of it (request-lines.ts). */
+export const fileItems=(origin:string,files:readonly AgentFile[])=>files.map(file=>`File that goes with it: ${file.filename} (${kindOfName(file.filename)?.name??file.content_type}, ${sizeWords(file.size)}). Open it: ${origin+filePath(file.id)}`)

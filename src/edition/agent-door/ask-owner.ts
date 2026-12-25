@@ -4,6 +4,7 @@ import {REPLY_TOOL,START_TOOL} from '../../platform/agent-message-tools'
 import {ANSWER_TOOL} from './outside-desk-names'
 import {invalidArgument} from './refusals'
 import type {MoneyRule} from './money-rule'
+import {fileHold} from './files-with-mail'
 
 /** The manager's own mark on a reply that needs the owner's own yes. Its value is the reason the owner reads. */
 export const askOwnerInput={ask_owner:{type:'string',minLength:1,maxLength:300,
@@ -51,10 +52,10 @@ export function requireYesToPerson(args:Record<string,unknown>,ctx:Pick<ToolCont
 export function holdForOwner({people,trust}:Pick<AgentDoorOptions,'people'|'trust'>):NonNullable<AgentDoorOptions['companyPolicy']>{
  return {applies:(tool,args)=>asksOwner(tool,args)||addsPerson(tool,args)||Object.hasOwn(args,'money_rule'),
   async decide({tool,args},{person}){
-   const asked=asksOwner(tool,args),added=addsPerson(tool,args)
+   const asked=asksOwner(tool,args),added=addsPerson(tool,args),why=asked&&toolHold(args)
    if(!asked&&!added){const {id,revision}=args.money_rule as MoneyRule;return {decision:'allow',rule:'money:'+id,revision:String(revision)}}
    // The Business's name for the owner is known only while this tool answers to a Business. One that may only ask has none here.
    const member=trust?await people.businessMember?.(person):null
-   return {decision:'hold',rule:asked?toolHold(args)?'reply-names-money':'reply-asks-owner':'new-person-asks-owner',revision:'1',approvers:[member?.role==='owner'?`person:${member.id}`:'role:owner'],wait:'P30D'}
+   return {decision:'hold',rule:asked?why===fileHold?'mail-carries-file':why?'reply-names-money':'reply-asks-owner':'new-person-asks-owner',revision:'1',approvers:[member?.role==='owner'?`person:${member.id}`:'role:owner'],wait:'P30D'}
   }}
 }

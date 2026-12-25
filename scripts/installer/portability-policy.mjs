@@ -109,6 +109,8 @@ export const archivePolicy={
   'github_connections','github_oauth_states','preview_grants','edition_codes','edition_consents',
   'mailbox_oauth_states',
   'local_pairings','local_authorizations','local_grants','local_devices','local_device_settings','local_jobs','local_events','local_attachments','local_receipts','local_attachment_grants','local_result_effects',
+  // A file an agent handed over waits for a mail of this installation. Once it left it is a file of its message.
+  'agent_files',
   'api_uploads','api_upload_disposals','integration_deliveries','integration_replays','native_integration_destinations','native_integration_intents','native_integration_dispatch_cursor',
  ],
  replaceableTables:['identity_recovery_authority','integration_authority_epoch','ai_defaults','workflow_event_sequence'],

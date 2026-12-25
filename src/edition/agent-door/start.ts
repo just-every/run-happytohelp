@@ -23,6 +23,8 @@ import {factsToTell,type ToldFact} from './facts-told'
 import {targetId} from './input'
 import {invalidArgument} from './refusals'
 import {startRecord} from './run-record'
+import {sendAgentFiles} from '../../modules/agent-files/store'
+import {fileIdsInput,fileIdsOf,fileItems,filesFor} from './files-with-mail'
 import {shownMail} from './mail-shown'
 import {audienceOf,newPersonAdmission,skip,skippedSchema,type NewPerson,type Recipient,type Skipped} from './start-people'
 
@@ -48,7 +50,7 @@ export const sendingMailbox=(env:Env,actor:Pick<Actor,'projectId'>)=>env.DB.prep
  .bind(actor.projectId).first<{id:string;address:string}>()
 /** Everyone gets the same mail, so the first person's stands for all. */
 export const startDraft=(actor:Pick<Actor,'id'|'projectId'>,args:Record<string,unknown>,mailbox:{id:string}|null,recipients:readonly {email:string}[])=>({projectId:actor.projectId,actorId:actor.id,conversationId:null,
- mailboxId:mailbox?.id??null,subject:String(args.subject).trim(),content:String(args.content),recipients:recipients.slice(0,1)})
+ mailboxId:mailbox?.id??null,subject:String(args.subject).trim(),content:String(args.content),fileIds:fileIdsOf(args),recipients:recipients.slice(0,1)})
 
 export function startAction(env:Env):ExternalAction<Preparation>{
  return {
@@ -60,7 +62,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
     properties:{email:{type:'string',minLength:3,maxLength:320},name:{type:'string',minLength:1,maxLength:200},
      known_from:{type:'string',minLength:1,maxLength:300,description:'How the company knows this person, in one short sentence, such as: Booked the May course by phone on 3 April. Say only what you have read or were told.'}},
     required:['email','name','known_from'],additionalProperties:false},
-   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself.'},...moneyInput,...tellsInput},
+   subject:{type:'string',minLength:1,maxLength:500},content:{type:'string',minLength:1,maxLength:100000,description:'The same text for everyone. Do not name one recipient to another. The email carries a name and a line about AI above your words and the signature of the mailbox below them, so write neither yourself.'},...fileIdsInput,...moneyInput,...tellsInput},
   required:['subject','content'],
   output:{started:{type:'array',items:{type:'object',properties:{person:{type:'string'},id:targetId,conversation_id:targetId,message_id:targetId},required:['person','id','conversation_id','message_id'],additionalProperties:false}},
    skipped:skippedSchema,delivery:{type:'string'}},
@@ -75,6 +77,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    if(!person===!args.people)throw invalidArgument('people','either people who are here already or one new_person, not both')
    // The owner decides on these words, so nothing in them may hide or turn round what is shown.
    for(const field of ['name','known_from'] as const)if(person&&(!/[\p{L}\p{N}]/u.test(person[field])||/[\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]/u.test(person[field])))throw invalidArgument('new_person.'+field,'one plain line of text, not blank, without characters that change the direction of writing')
+   if(fileIdsOf(args).length&&!person&&(args.people as string[]).length!==1)throw invalidArgument('people','one person in a call with file_ids, because a file goes to nobody but the person it is for. Call once for each person')
    if(!content.trim())throw invalidArgument('content','words for the people you write to, not blank')
    if(!subject||/[\r\n]/.test(subject))throw invalidArgument('subject','one line of text, not blank','Your order ships on Monday')
    try{assertPublicReplyPlaceholders(content)}catch{throw new ToolRefusal('invalid_arguments',undefined,{reason:'Resolve the placeholders in the text first'})}
@@ -83,6 +86,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    if(!emailConfigured(env)||settings?.is_enabled===0)throw new ToolRefusal('email_off',undefined,{reason:'Outgoing email is off for this workspace'})
    const {recipients,skipped}=await audienceOf(env,actor,args)
    if(!recipients.length)throw new ToolRefusal('recipient_unavailable',undefined,{skipped})
+   const [only]=recipients,files=await filesFor(env,actor,ctx.origin,args,{id:only!.id,emails:[only!.email]})
    const told=await factsToTell(env,actor.projectId,args.tells,[...recipients,...skipped].flatMap(person=>person.id??[]))
    const mailbox=await sendingMailbox(env,actor)
    const names=new Map<string,string>()
@@ -95,7 +99,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    return {
     state:{recipients,skipped,subject,mailbox,told,mailDigest,digest:await hashToken(JSON.stringify([recipients.map(({id,email})=>[id,email]),skipped.map(({person,reason})=>[person,reason])]))},
     // New for the company's policy whether or not they turn out to be here, so the answer does not tell the agent which.
-    counterparty:person?'new':'known',measure:recipients.length,content:[subject,content,...(person?[person.name,person.known_from]:[])],
+    counterparty:person?'new':'known',measure:recipients.length,hasAttachments:files.length>0,content:[subject,content,...(person?[person.name,person.known_from]:[])],
     summary:{...(recipients.length===1?{target:{id:first.id,name:first.name}}:{}),
      recipients:recipients.map(person=>person.email),
      items:[...askOwnerItems(START_TOOL,args),...twiceItems(args),recipients.length===1?'New conversation with one person':`The same message to ${recipients.length} people, one separate conversation each. Nobody sees another person’s address`,
@@ -104,7 +108,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
        `How the company knows this person, in your manager’s words: ${person.known_from.trim()}`]:[]),
       ...recipients.map(({id,name})=>`Email recipient: ${name} (${id})`),
       ...skipped.map(({person,id,detail})=>`Left out. ${detail} ${id?`${names.get(id)} (${id})`:person}`),
-      ...told.filter(fact=>recipients.some(({id})=>id===fact.customer)).map(fact=>fact.words),...mail]},
+      ...told.filter(fact=>recipients.some(({id})=>id===fact.customer)).map(fact=>fact.words),...fileItems(ctx.origin,files),...mail]},
    }
   },
   delivery(actor,{recipients,mailbox,digest}){
@@ -159,7 +163,7 @@ export function startAction(env:Env):ExternalAction<Preparation>{
    [preserveAssignment]:true,requireAvailableRequester:true,
    [messageAuthority]:{sql:`EXISTS(${capability.sql}) AND EXISTS(SELECT 1 FROM conversations WHERE id=? AND project_id=? AND contact_id=?)`,args:[...capability.params,conversationId,actor.projectId,person.id]},
    [messageAuthorship]:{kind:'ai',sourceKind:'business-agent',sourceId:operationId,sourcePart:null},
-   [messageCommit]:messageId=>[...authorityAssertions(env,authority),agentOperation(env,authority,'conversation',conversationId,
+   [messageCommit]:(messageId,ticketId,now)=>[...authorityAssertions(env,authority),...sendAgentFiles(env,actor.projectId,fileIdsOf(args),messageId,ticketId,now),agentOperation(env,authority,'conversation',conversationId,
     {sql:'EXISTS(SELECT 1 FROM messages WHERE id=?)',params:[messageId]},
     {message_id:messageId,notification_recipient_digest:digest,notification_recipient_ids:[person.id],notification_subject_digest:subjectDigest,...(mailDigest?{notification_mail_digest:mailDigest}:{})}),...tellStatements(env,actor.projectId,told.filter(fact=>fact.customer===person.id),messageId),
     // One call says it once, for everyone it writes to.

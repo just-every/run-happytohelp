@@ -102,7 +102,7 @@ def sanitize(sql):
             db.execute('UPDATE api_requests SET response_json=NULL,erased=1')
         if 'api_appends' in tables:
             db.execute('UPDATE api_appends SET response_json=NULL')
-        for table in ('integration_deliveries', 'native_integration_intents', 'native_integration_destinations', 'api_uploads', 'api_upload_disposals'):
+        for table in ('integration_deliveries', 'native_integration_intents', 'native_integration_destinations', 'api_uploads', 'api_upload_disposals', 'agent_files'):
             if table in tables:
                 db.execute(f'DELETE FROM "{table}"')
         searches = []

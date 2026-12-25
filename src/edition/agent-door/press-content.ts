@@ -9,6 +9,7 @@ import {digest} from '../../vendor/agent-base/modules/agent-door/execution'
 import {wordsOf} from './owner-today'
 import {reviewedTicket,type TicketState} from './owner-answers'
 import {ANSWER_TOOL} from './outside-desk-names'
+import {fileIdsOf} from './files-with-mail'
 import {kindId,isKind} from './answer-kind-names'
 import {kindRecord} from './answer-kinds'
 import {judged,stillAsks,recordWords} from './kind-pages'
@@ -67,6 +68,8 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  if([REPLY_TOOL,START_TOOL,ANSWER_TOOL].includes(saved.tool)){
   const {to,text}=words
   if(!to?.length||(!text?.trim()&&!(args.media_ids as string[]|undefined)?.length))return null
+  // He opens the very file before he says yes, and only the request's own page has it.
+  if(fileIdsOf(args).length)return null
   const subject=words.subject??(saved.tool===START_TOOL?String(args.subject).trim():'')
   const preview:PressContent['preview']=text?.trim()?{kind:'reply',to,subject,text}:
     {kind:'other',title:subject,lines:[...to.map(recipient=>'To '+recipient),'Attachments only']}

@@ -72,12 +72,14 @@ export async function renderConversationEmail(env:Env,input:RenderInput){
 }
 /** The words of a mail an agent asks to send, before any message exists: what renderConversationEmail makes of it once
  * `approvers` said yes. Files are looked at and not read. */
-export async function renderAgentDraft(env:Env,input:{projectId:string;conversationId:string;content:string;mediaIds:readonly string[]},approvers:readonly string[]){
- const [words,media]=await env.DB.batch<Media&{words:string}>([
+export async function renderAgentDraft(env:Env,input:{projectId:string;conversationId:string;content:string;mediaIds:readonly string[];fileIds:readonly string[]},approvers:readonly string[]){
+ const [words,media,files]=await env.DB.batch<Media&{words:string}>([
   env.DB.prepare(`SELECT ${agentMailSql('?')} words`).bind(input.projectId),
-  env.DB.prepare('SELECT id,object_key,filename,content_type,size FROM media WHERE id IN (SELECT value FROM json_each(?)) AND project_id=? AND conversation_id=? ORDER BY created_at,id').bind(JSON.stringify(input.mediaIds),input.projectId,input.conversationId)])
+  env.DB.prepare('SELECT id,object_key,filename,content_type,size FROM media WHERE id IN (SELECT value FROM json_each(?)) AND project_id=? AND conversation_id=? ORDER BY created_at,id').bind(JSON.stringify(input.mediaIds),input.projectId,input.conversationId),
+  // They become files of the message as it is stored, after every other one (agent-files/store.ts).
+  env.DB.prepare('SELECT id,object_key,filename,content_type,size FROM agent_files WHERE id IN (SELECT value FROM json_each(?)) AND project_id=? AND uploaded_at IS NOT NULL ORDER BY id').bind(JSON.stringify(input.fileIds),input.projectId)])
  return renderConversation(env,{projectId:input.projectId,conversationId:input.conversationId,messages:[{id:'',actor_role:'agent',content:input.content}]},
-  ()=>({...agentMailWords(words!.results[0]?.words,approvers),media:media!.results}),true)
+  ()=>({...agentMailWords(words!.results[0]?.words,approvers),media:[...media!.results,...files!.results]}),true)
 }
 export const renderConversationDigest=renderConversationEmail
 

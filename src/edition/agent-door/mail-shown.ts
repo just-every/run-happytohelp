@@ -46,7 +46,7 @@ export async function shownMail(env:Env,draft:AgentMailDraft,approvers:readonly 
 }
 
 /** The same mail for a reply that waits, from what is saved now. Null when its ticket is gone. */
-export async function replyDraft(env:Env,actor:Pick<Actor,'id'|'projectId'>,args:{id:string;content:string;media_ids?:readonly string[];follow_up?:boolean}):Promise<AgentMailDraft|null>{
+export async function replyDraft(env:Env,actor:Pick<Actor,'id'|'projectId'>,args:{id:string;content:string;media_ids?:readonly string[];file_ids?:readonly string[];follow_up?:boolean}):Promise<AgentMailDraft|null>{
  const [tickets,contacts,sender,typed]=await env.DB.batch<any>([
   env.DB.prepare('SELECT subject,mailbox_id FROM conversations WHERE id=? AND project_id=?').bind(args.id,actor.projectId),
   env.DB.prepare(`${args.follow_up?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(args.id,actor.projectId),
@@ -59,6 +59,6 @@ export async function replyDraft(env:Env,actor:Pick<Actor,'id'|'projectId'>,args
 /** The requester while their address was only typed into a form. That mail carries no words of the form. */
 export const typedAddressSql=(followUp:boolean)=>`SELECT ct.id,ct.email FROM conversations c JOIN contacts ct ON ct.id=c.contact_id AND ct.project_id=c.project_id
  WHERE c.id=? AND c.project_id=? AND ${typedRequesterSql('ct',followUp?"''":'c.id')}`
-export const draftOf=(actor:Pick<Actor,'id'|'projectId'>,ticket:{id:string;subject:string;mailbox_id:string|null},args:{content?:unknown;media_ids?:unknown},recipients:readonly {email:string}[],typed:readonly {email:string|null}[],followUp:boolean):AgentMailDraft=>({
- projectId:actor.projectId,actorId:actor.id,conversationId:followUp?null:ticket.id,filesOf:ticket.id,mailboxId:ticket.mailbox_id,subject:ticket.subject,content:String(args.content),mediaIds:(args.media_ids??[]) as string[],
+export const draftOf=(actor:Pick<Actor,'id'|'projectId'>,ticket:{id:string;subject:string;mailbox_id:string|null},args:{content?:unknown;media_ids?:unknown;file_ids?:unknown},recipients:readonly {email:string}[],typed:readonly {email:string|null}[],followUp:boolean):AgentMailDraft=>({
+ projectId:actor.projectId,actorId:actor.id,conversationId:followUp?null:ticket.id,filesOf:ticket.id,mailboxId:ticket.mailbox_id,subject:ticket.subject,content:String(args.content),mediaIds:(args.media_ids??[]) as string[],fileIds:(args.file_ids??[]) as string[],
  recipients:recipients.map(({email})=>({email,typed:typed.some(contact=>contact.email?.toLowerCase()===email.toLowerCase())}))})

@@ -8,7 +8,7 @@ import type {ConversationSocket as Socket} from './modules/conversations/socket'
 import {originalRequest,dispatchDoor} from './modules/conversations/dispatch-door'
 import {fetchEntry} from './modules/conversations/request-dispatch'
 import {startEnv,startFault} from './platform/start-env'
-import {startBusinessAccess} from './edition/agent-door/business-access-start'
+import {clearBusinessAccess,startBusinessAccess} from './edition/agent-door/business-access-start'
 
 // Export the existing class name without evaluating socket authorization, presence or Start in the HTTP Worker.
 export class ConversationSocket extends DurableObject<Env> {
@@ -60,6 +60,6 @@ export default {
   return applied?handlers.fetch(request,applied,ctx):new Response(startFault,{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})
  },
  async queue(batch:MessageBatch<Job>,env:Env){return handlers.queue(batch,await started(env))},
- async scheduled(event:ScheduledController,env:Env){return handlers.scheduled(event,await started(env))},
+ async scheduled(event:ScheduledController,env:Env){const applied=await started(env);await clearBusinessAccess(applied);return handlers.scheduled(event,applied)},
  async email(message:ForwardableEmailMessage,env:Env,ctx:ExecutionContext){return handlers.email(message,await started(env),ctx)},
 } satisfies ExportedHandler<Env,Job>

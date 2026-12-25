@@ -29,11 +29,14 @@ const ends=(env:Env):Ending=>only=>{
   end('UPDATE portal_links SET consumed_at=? WHERE consumed_at IS NULL'),
   env.DB.prepare(`DELETE FROM agent_door_effect_head WHERE ${only.sql}`).bind(...only.values)]
 }
-/** Before anything else a request, a queue or the clock does here. */
+/** Before anything else a request, a queue or the clock does here, while the Business may only ask. Without that choice it reads nothing. */
 export async function startBusinessAccess(env:Env):Promise<void>{
- if(env.RER_DEMO==='1')return
- const ask=asksOnly(env)
- if(ask)return beginAsking({db:env.DB,ask,now:Date.now,ends:ends(env)})
- // Clearing up after the setting holds nobody up: what it could not clear keeps the Business's pause on, and the next request tries again.
+ const ask=env.RER_DEMO==='1'?null:asksOnly(env)
+ if(ask)await beginAsking({db:env.DB,ask,now:Date.now,ends:ends(env)})
+}
+/** After the owner let the Business enter again. The clock does this, so that no request waits for it or fails with it: until then the pause
+ * of the Business stays on. What a busy database refused is done a minute later. */
+export async function clearBusinessAccess(env:Env):Promise<void>{
+ if(env.RER_DEMO==='1'||asksOnly(env))return
  await endAsking(env.DB).catch(error=>console.warn('After business access: not cleared yet',error instanceof Error?error.name:'error'))
 }

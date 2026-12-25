@@ -10,7 +10,9 @@ import {agentPage} from '../../vendor/agent-base/modules/agent-door/pages'
 import {openProof} from '../../modules/identity/business-open.mjs'
 import {rememberOpenReturn} from '../../modules/identity/open-return'
 import {emailMode} from '../../modules/integrations/email-provider'
+import {firstPassword} from '../../modules/identity/first-password'
 import {signinMailMode} from '../../modules/identity/magic-link'
+import {signedInAt} from '../../modules/identity/session'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {withDraftSources} from './draft-sources'
 import {hostedApprovals} from './hosted-approvals'
@@ -27,10 +29,12 @@ const requestPath=/^\/agents\/(?:api\/)?approvals\/([^/]+)$/
 /** Where a signed Open comes from, once this installation is linked to its running Business. */
 const businessToOpenFrom=async(env:Env,options:Runtime['options'])=>options.trust&&await openProof(env)?.available()?options.trust.issuer:null
 
-async function wayInFor(env:Env,options:Runtime['options'],person:Person):Promise<WayIn>{
+async function wayInFor(env:Env,options:Runtime['options'],person:Person,request:Request):Promise<WayIn>{
  const email=await signinMailReaches(env,person.email)?person.email:null,business=await businessToOpenFrom(env,options)
  if(business)return {kind:'business',url:business,email}
  if(email)return {kind:'mail',email}
+ const token=request.headers.get('cookie')?.match(/(?:^|;\s*)h2h_session=([^;]+)/)?.[1],state=await firstPassword(env,person,token?signedInAt(token):null)
+ if(state)return {kind:'password',state}
  return {kind:emailMode(env)==='local'?'local':'off'}
 }
 
@@ -66,7 +70,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
   const page=signedOutPage({kind:'signed-out',mail:await signinMailMode(env)==='remote',business},path)
   return business?rememberOpenReturn(request,page):page
  }
- const way=await wayInFor(env,rt.options,owner.person),back=(page:Response)=>way.kind==='business'?rememberOpenReturn(request,page):page
+ const way=await wayInFor(env,rt.options,owner.person,request),back=(page:Response)=>way.kind==='business'?rememberOpenReturn(request,page):page
  // He sees his keys and stops them. Letting an agent in is a decision, so the way in stands where the form would.
  if(keys)return ownKeysPage(rt,request,owner.person,{html:`<section aria-label="Sign in">${wayIn(way,'make a key')}</section>`,script:linkScript})
  const {hosted,held}=await waitingFor(env,rt,request,owner.person)
@@ -81,8 +85,8 @@ export async function sayWhatWaits(env:Env,options:AgentDoorOptions,request:Requ
  const owner=await unprovenOwner(env,request)
  if(!owner)return refused
  const rt:Runtime={options:options as Runtime['options'],tools:options.tools,now:options.now??Date.now}
- const way=await wayInFor(env,rt.options,owner.person),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
- const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='local'?'local_entry':'owner_email_off',
+ const way=await wayInFor(env,rt.options,owner.person,request),path=new URL(request.url).pathname,{held,installer}=await waitingFor(env,rt,request,owner.person)
+ const sign_in={code:'owner_sign_in_required',waiting:held.length,by:way.kind==='business'?'business_open':way.kind==='mail'?'email_link':way.kind==='password'?'first_password':way.kind==='local'?'local_entry':'owner_email_off',
   message:`${held.length?waits(held.length)+'. ':''}${whyNot(way,'answer')}`,url:options.origin+(requestPath.test(path)?path.replace('/api/','/'):'/agents')}
  if(request.method==='GET'){
   if(path==='/agents/api/approvals')return json({approvals:[...held,...installer.filter(item=>item.state!=='pending')],sign_in})

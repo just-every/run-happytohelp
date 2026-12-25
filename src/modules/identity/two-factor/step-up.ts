@@ -6,6 +6,7 @@ import {recentMailboxProof,recentStepUp} from './state'
 import {jsonResponse} from '../../../platform/json-response'
 import {linkOrigin} from '../magic-link'
 import {signinMailReaches} from './email-step-up'
+import {firstPassword,firstPasswordNeeded} from '../first-password'
 import {afterReads} from '../../../platform/read-effects'
 
 /**
@@ -14,7 +15,7 @@ import {afterReads} from '../../../platform/read-effects'
  * the password for an account without one. `factor` demands a second factor even
  * then (resetting a teammate's factor). The local rer dev entry is installation custody.
  */
-export async function requireStepUp(c:Context<AppEnv>,actor:{id:string;projectId:string;security?:ActorSecurity},purpose:string,{factor=false,mailbox=false}:{factor?:boolean;mailbox?:boolean}={}){
+export async function requireStepUp(c:Context<AppEnv>,actor:{id:string;projectId:string;role:string;security?:ActorSecurity},purpose:string,{factor=false,mailbox=false}:{factor?:boolean;mailbox?:boolean}={}){
  const security=actor.security
  if(!security)throw new HTTPException(403)
  if(factor&&!security.hasFactor&&!security.installation)
@@ -22,7 +23,9 @@ export async function requireStepUp(c:Context<AppEnv>,actor:{id:string;projectId
  if(mailbox?recentMailboxProof(security):recentStepUp(security))return
  // On a read (an export door, the mailbox callback) the refusal is recorded once, after the read's own D1 reads (platform/read-effects.ts).
  if(actor.projectId)await afterReads(c,auditStatement(c.env.DB,{projectId:actor.projectId,category:'auth',action:'step_up.required',outcome:'refused',actor:{type:'user',id:actor.id},source:requestSource(c),purpose}))
- const {hasPassword,byMail}=await waysToConfirm(c,actor.id)
+ const {hasPassword,byMail}=await waysToConfirm(c,actor.id),first=mailbox?null:await firstPassword(c.env,actor,c.get('signedInAt'))
+ // No dialog can help an owner without any way yet: the words say what he does first.
+ if(first)throw new HTTPException(403,{res:jsonResponse({accountId:actor.id,error:firstPasswordNeeded(first),code:'step_up_required',methods:[],purpose},403)})
  throw new HTTPException(403,{res:jsonResponse({accountId:actor.id,error:mailbox?'Confirm it is you with an email sign-in link, then try again.':security.hasFactor?'Confirm it is you with your authenticator code or passkey, then try again.':hasPassword?'Confirm your password, then try again.':'Confirm it is you with an email sign-in link, then try again.',code:'step_up_required',methods:mailbox?['email_link']:security.hasFactor?['totp','webauthn','recovery']:hasPassword?['password',...(byMail?['email_link']:[])]:['email_link'],purpose},403)})
 }
 

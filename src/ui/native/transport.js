@@ -73,7 +73,8 @@ export async function downloadFile(path) {
 }
 /** Asks the dashboard's step-up dialog to confirm it is the account holder; false when declined or unavailable. */
 export function confirmStepUp(details) {
-    if (typeof window === 'undefined' || !window.h2hStepUp) return Promise.resolve(false);
+    // With no way to confirm yet, the refusal itself says what to do first.
+    if (typeof window === 'undefined' || !window.h2hStepUp || details.methods?.length === 0) return Promise.resolve(false);
     return window.h2hStepUp(details);
 }
 function notifyExpiredSession(path, status, body) {

@@ -13,6 +13,7 @@ import { newSession, sessionCookie } from './session'
 import { ownerMailboxProofStatements, ownerSigninAddress, sendOwnerSignin } from './owner-signin-mail'
 import { installationName } from './installation-name'
 import { signInFactor } from './two-factor/sign-in'
+import { firstPassword, SECURITY_PAGE } from './first-password'
 import { sessionFactorStatement } from './two-factor/state'
 import { accountAudit, runAll } from './two-factor/factors'
 import { clientAddress } from '../../platform/rate-limits'
@@ -119,5 +120,6 @@ magicLink.post('/magic-link/consume', async c => {
   WHERE t.token_hash=?`).bind(hash).first()
  await runAll(c.env.DB,[...(twoFactor==='verify'||!mailed?[]:[sessionFactorStatement(c.env.DB,sessionHash,admitted!.actor_id,'email_link')]),...await accountAudit(c.env.DB,admitted!.actor_id,{category:'auth',action:twoFactor?'sign_in.email_link_accepted':'sign_in.succeeded',actor:{type:'user',id:admitted!.actor_id},source:'dashboard',detail:{method:'email_link'}})])
  await healImportDoor(c.env,admitted!.actor_id)
- return c.json({ signedIn: true, destination: loginDestination(body.returnTo,new URL(c.req.url).origin,!admitted?.project_id), ...(twoFactor?{twoFactor}:{}) })
+ const destination=loginDestination(body.returnTo,new URL(c.req.url).origin,!admitted?.project_id)
+ return c.json({ signedIn: true, destination: destination==='/conversations'&&!mailed&&await firstPassword(c.env,{id:admitted!.actor_id,role:admitted!.role},now)?SECURITY_PAGE:destination, ...(twoFactor?{twoFactor}:{}) })
 })

@@ -4,6 +4,7 @@ import {actionName} from '../../vendor/agent-base/modules/agent-door/page-words'
 import type {approvalView} from '../../vendor/agent-base/modules/agent-door/approvals'
 import type {Runtime} from '../../vendor/agent-base/modules/agent-door/types'
 import type {hostedGrantInventory} from './hosted-management-grants'
+import {SECURITY_PAGE,firstPasswordNeeded} from '../../modules/identity/first-password'
 
 type Grants=Awaited<ReturnType<typeof hostedGrantInventory>>['grants']
 type Approval=ReturnType<typeof approvalView>
@@ -11,6 +12,7 @@ type Approval=ReturnType<typeof approvalView>
 export type WayIn=
  |{kind:'business';url:string;email:string|null}
  |{kind:'mail';email:string}
+ |{kind:'password';state:'now'|'again'}
  |{kind:'off'|'local'}
 export type Visitor={kind:'signed-out';mail:boolean;business:string|null}|{kind:'owes'}
 
@@ -63,13 +65,14 @@ export function whyNot(way:WayIn,action:string){
  const why=`You cannot ${action} yet, because this sign-in does not prove that it is you.`
  if(way.kind==='business')return `${why} Open HappyToHelp from your Business: that shows it is you, and no email is needed.${way.email?` Or we email a sign-in link to ${way.email}.`:''} Then come back to this page.`
  if(way.kind==='mail')return `${why} We email a sign-in link to ${way.email}. It brings you back here.`
+ if(way.kind==='password')return `${why} ${firstPasswordNeeded(way.state)} Then sign in with it and come back to this page.`
  if(way.kind==='local')return `${why} This local copy sends no email. Open the address that rer dev printed: it signs you in as the owner. Then come back to this page.`
  return `${why} HappyToHelp cannot email you a sign-in link, because outbound email is off here. Whoever installed it can let it send that one message, to the owner alone: the email guide has the steps under “Send only the owner’s sign-in link”. If you have a password, sign out and sign in with it. A link from “node scripts/hosted-signin.mjs” does not prove that it is you.`
 }
 export const mailLink=(escapedEmail:string)=>`<button type="button" data-email-link="${escapedEmail}">Email me a sign-in link</button>`
 export function wayIn(way:WayIn,action:string){
  const press=way.kind==='business'?button(way.url,'Go to your Business')+(way.email?mailLink(escape(way.email)):''):way.kind==='mail'?mailLink(escape(way.email)):
-  way.kind==='local'?button('/login?returnTo=%2Fagents','Open sign-in'):button('/docs/email#send-only-the-owners-sign-in-link','How to get a sign-in link')
+  way.kind==='password'?button(SECURITY_PAGE,'Set a password'):way.kind==='local'?button('/login?returnTo=%2Fagents','Open sign-in'):button('/docs/email#send-only-the-owners-sign-in-link','How to get a sign-in link')
  return `<p data-way-in="${way.kind}">${escape(whyNot(way,action))}</p><div class="actions">${press}</div>`
 }
 

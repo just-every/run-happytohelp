@@ -10,6 +10,7 @@ import { auditStatement,requestSource } from '../audit/record'
 import { requireStepUp } from './two-factor/step-up'
 import { provePassword } from './two-factor/password-proof'
 import { newSession,sessionCookie } from './session'
+import { firstPassword } from './first-password'
 import { accountAudit,runAll } from './two-factor/factors'
 import { recentMailboxProof, sessionFactorStatement } from './two-factor/state'
 import { signInFactor } from './two-factor/sign-in'
@@ -55,7 +56,7 @@ accounts.post('/password',async c=>{
  }else if(credential&&!recentMailboxProof(actor.security!)){
   if(b.mailboxReset===true&&!actor.security?.hasFactor)await requireStepUp(c,actor,'account.password',{mailbox:true})
   else await provePassword(c,actor.id,b.currentPassword,credential.password_hash,{refusedAction:'password.change_refused',message:'Current password incorrect'})
- }else await requireStepUp(c,actor,'account.password')
+ }else if(await firstPassword(c.env,actor,c.get('signedInAt'))!=='now')await requireStepUp(c,actor,'account.password')
  await c.env.DB.batch([c.env.DB.prepare('INSERT INTO credentials VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET password_hash=excluded.password_hash,updated_at=excluded.updated_at').bind(actor.id,await passwordHash(b.password),Date.now()),c.env.DB.prepare('UPDATE sessions SET revoked_at=? WHERE actor_id=?').bind(Date.now(),actor.id),retireResets(c.env.DB,actor.id),...await accountAudit(c.env.DB,actor.id,{category:'auth',action:'password.changed',actor:{type:'user',id:actor.id},source:'dashboard'})])
  return c.json({changed:true,loginRequired:true})
 })

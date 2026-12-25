@@ -84,6 +84,7 @@ export const scheduleAudienceSql=`EXISTS(SELECT 1 FROM notification_publications
 export const publicationMail=Symbol('message publication')
 export type PublicationMail={messageId:string;conversationId:string}
 export type PublicationSlot=PublicationMail&{contactId:string;destination:string}
+// Where the Business may only ask, no signed policy stands here, and its pause is the local one.
 export function publicationSql(project:string,{messageId,conversationId}:PublicationMail){
  return `EXISTS(SELECT 1 FROM notification_publications work ${ticketJoin}
  JOIN messages m ON m.project_id=work.project_id AND m.conversation_id=t.id AND m.id=work.work_id
@@ -92,7 +93,7 @@ export function publicationSql(project:string,{messageId,conversationId}:Publica
  AND work.actor_id IS m.actor_id AND work.policy=${policy} AND ${matches}
  AND (work.policy<>'sponsored' OR (
   NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)
-  AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND json_extract(envelope,'$.paused')=0))))`
+  AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND coalesce(json_extract(envelope,'$.paused'),0)=0))))`
 }
 export const audienceUnknown='No reliable audience was recorded for this publication'
 export const audienceChanged='Email authorization changed or the audience could not be verified'

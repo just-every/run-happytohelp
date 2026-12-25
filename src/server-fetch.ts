@@ -15,6 +15,7 @@ import {withInstallationContact} from './modules/public-site/installation-contac
 import {inboxDocument,projectInboxPath} from './platform/inbox-document'
 import {forwardSocket} from './modules/conversations/socket-door'
 import {renderDocument} from './platform/render-document'
+import {startBusinessAccess} from './edition/agent-door/business-access'
 
 async function route(request:Request,env:Env,execution:ExecutionContext,path:string,publicSite:boolean):Promise<Response>{
  const socket=forwardSocket(request,env,path)
@@ -63,6 +64,8 @@ async function entry(request:Request,env:Env,execution:ExecutionContext):Promise
   const page=(await import('./modules/public-site/runtime-pages')).runtimeSitePage(request)
   if(page)return withDocumentHeaders(withSecurityHeaders(await withInstallationContact(request,page,env),'application',env))
  }
+ // A page rendered on the server reads its session outside src/app.ts, so what the owner ended is ended here too.
+ await startBusinessAccess(env)
  const publicSite=!path.startsWith('/preview/')&&await isPublicSitePath(path,env)
  const response=await route(request,env,execution,path,publicSite)
  return withDocumentHeaders(withSecurityHeaders(withDocumentRecovery(request,withWorkspaceModulePreloads(request,await withInstallationContact(request,response,env))),headerSurface(path,publicSite),env))

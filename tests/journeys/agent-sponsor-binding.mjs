@@ -15,6 +15,7 @@ import {effectWorkflowJourney} from '../helpers/agent-door/effect-workflow.mjs'
 import {customerSendJourney} from '../helpers/agent-door/customer-send-effects.mjs'
 import {firstDaysJourney} from '../helpers/agent-door/first-days.mjs'
 import {ownKeyJourney} from '../helpers/agent-door/owner-door.mjs'
+import {businessAsksJourney} from '../helpers/agent-door/business-asks.mjs'
 import {formReplyJourney} from '../helpers/agent-door/form-reply.mjs'
 import {sponsorBindingFixture} from '../helpers/agent-door/sponsor-binding-fixture.mjs'
 
@@ -181,5 +182,7 @@ test('a signed Business reply or publication waits for the owner\'s first yes to
 })
 
 test('an owner lets his own agent in with a key, holds it to his policy and stops it', ownKeyJourney)
+
+test('an owner lets the Business ask and not enter: what it signs opens nothing, its count and Stop go on, and a carried yes is for one draft', businessAsksJourney)
 
 test('an enrolled receiver runs internal work and holds customer delivery through withdrawal', enrollmentJourney)

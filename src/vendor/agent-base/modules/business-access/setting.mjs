@@ -2,6 +2,8 @@
 // five variables a linked tool trusts its Business by off the Worker and puts this one in their place, so the tool runs as one
 // without a Business, and also a version that never heard of the setting does. Only gate.ts reads what stands in here.
 export const BUSINESS_ASK = 'RER_BUSINESS_ASK';
+/** What `rer deploy --business` takes. */
+export const businessAccessValues = Object.freeze(['ask', 'ask-with-words', 'enter']);
 export const BUSINESS_ACCESS_HEADER = 'Rer-Business-Access';
 export const linkNames = Object.freeze(['RER_OWNER_CLAIM_ISSUER', 'RER_OWNER_CLAIM_INSTALLATION_ID', 'RER_OWNER_CLAIM_APP_ORIGIN', 'RER_OWNER_CLAIM_PUBLIC_KEYS', 'RER_BUSINESS_TRUST']);
 
@@ -27,4 +29,10 @@ export function readAsk(value) {
       trust: { issuer: link.RER_OWNER_CLAIM_ISSUER, installationId: link.RER_OWNER_CLAIM_INSTALLATION_ID, appOrigin: link.RER_OWNER_CLAIM_APP_ORIGIN,
         publicKeys: JSON.parse(link.RER_OWNER_CLAIM_PUBLIC_KEYS) } };
   } catch { return { mode: 'ask', carriesWords: false, since: 1, link: null, trust: null }; }
+}
+
+/** The value a change of the Worker's variables sets, or undefined for one that is not about this setting. */
+export function changedAccess(bindings, vars = {}) {
+  if (!bindings.includes(BUSINESS_ASK)) return undefined;
+  return vars[BUSINESS_ASK] ? readAsk(vars[BUSINESS_ASK]).mode : linkNames.every(name => vars[name]) ? 'enter' : undefined;
 }

@@ -55,6 +55,9 @@ pnpm exec rer deploy --dry-run
 These commands use Node **22.20.0** and pnpm **10.12.4**. If `origin` is your own
 fork, fetch the public repository through your upstream remote and merge that
 remote's main instead. Resolve conflicts while retaining your customizations.
+When the notes of a version say to take our files as they are in place of a change
+of yours, and you have other changes there, for example in
+`src/modules/outside-desk`, copy those first and put them back afterwards.
 The current package-mode instructions require current public source; the
 older `v0.4.1` tag does not contain this command-package conversion.
 

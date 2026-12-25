@@ -19,6 +19,7 @@ import {withKind,withStandingKinds} from './kind-pages'
 import {kindOfStanding} from './kind-policy'
 import {noteOpened,withOpened,withRunsOut} from './opened-requests'
 import {withTimePassed} from './runs-out-page'
+import {TOGETHER_PAGE} from './together'
 import {withOwnLines} from './request-lines'
 import {replyToShown} from './external-tools'
 import {draftExecutionReceipt}from './draft-execution-receipt'
@@ -188,7 +189,7 @@ async function answered(request:Request,env:Env,path:string,origin:string):Promi
  }
  if(path===INSTALLER_GRANT_PATH)return await handleInstallerIssue(env,happyDoorOptions(env,origin,true),request)
  if(path===BUSINESS_OWNER_API)return businessOwnerDoor.fetch(request,env)
- if(path===BUSINESS_OWNER_PAGE&&request.method==='GET'){
+ if((path===BUSINESS_OWNER_PAGE||path===TOGETHER_PAGE)&&request.method==='GET'){
   const options=happyDoorOptions(env,origin) as Runtime['options']
   return presentAgents(env)({options,tools:options.tools,now:Date.now},request,await options.people.session(request))
  }

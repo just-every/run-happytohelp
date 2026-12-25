@@ -59,7 +59,12 @@ export async function confirmNoDelivery(app, exercise) {
   const [before, transcript] = await Promise.all([counts(), app.sql('SELECT * FROM messages ORDER BY id')])
   await app.takeJobs() // The synthetic visitors' original messages enqueue their own chat recovery.
   await exercise()
-  assert.deepEqual(await app.takeJobs(), [], 'draft preparation enqueued no jobs')
+  // The only job a Pause and Resume on the way may leave: the assistant looks for customers who still wait. Nobody does,
+  // so running it writes, sends and asks nothing, as the checks below hold.
+  const project = await app.first('SELECT project_id FROM h2h_business_project'), queued = await app.takeJobs()
+  assert.deepEqual(queued.filter(job => job.type !== 'ai.takeup' || job.projectId !== project.project_id), [], 'draft preparation enqueued no jobs')
+  if (queued.length) assert.deepEqual((await app.runJobs(queued)).retried, [], 'and it ends')
+  assert.deepEqual(await app.takeJobs(), [], 'and taking up enqueued none')
   assert.deepEqual(await counts(), before, 'draft preparation changed no message, delivery, outbox or job counts')
   assert.deepEqual(await app.sql('SELECT * FROM messages ORDER BY id'), transcript, 'the visitor transcript remained intact')
   assert.equal(app.requests.length, 0, 'no outbound provider request was made')

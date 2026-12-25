@@ -3,6 +3,9 @@ import {randomUUID} from 'node:crypto'
 import {applyMigrations,sha} from '../../journeys/kit/app.mjs'
 import {read} from './turn-fixture.mjs'
 
+/** A store from before contacts had an origin. The table of 386 is there: every request that stops or resumes agents reads it. */
+export const beforeOrigins=name=>name<'373_ticket_contact_origins.sql'||name==='386_business_asks.sql'
+
 // Only the prior mailbox binding and pending one-use challenge are fixtures.
 // The portal consumes the challenge and performs its own reconciliation.
 async function verifyMailbox({app,native,manage,p},email){
@@ -26,7 +29,7 @@ export async function turnAuthors(f){
  const prior=await mail({from:'retained@example.test',text})
  const old={id:prior.conversationId},waiting={...old,needs_reply_message_id:prior.message.id}
  const stored=await app.first('SELECT * FROM messages WHERE id=?',prior.message.id)
- await applyMigrations(app.db,name=>name>='373_ticket_contact_origins.sql')
+ await applyMigrations(app.db,name=>!beforeOrigins(name))
  assert.deepEqual(await app.first('SELECT * FROM messages WHERE id=?',prior.message.id),stored)
  for(const args of [old,waiting]){
   const result=await rpc(read,args)

@@ -6564,7 +6564,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/index.ts": {
-          "sha256": "4871aa97115e7d9281cb793dceb0bcc2b4d77cf0b195851c79c5c9159d67bb88",
+          "sha256": "80ba365e020b25fe34bfce5d6770857d17aa45bf07754bc594464376d8583022",
           "mode": "100644"
         }
       }
@@ -6828,7 +6828,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/own-keys-page.ts": {
-          "sha256": "294a115b8eaee98fdbadb7a92796f0002344649f29ab02509019be4872982be1",
+          "sha256": "3d39b4eae9dfee2d213855fecb831c5baab5d08184e6774570ae145964887408",
           "mode": "100644"
         }
       }
@@ -6845,7 +6845,16 @@
       },
       "originFiles": [
         "modules/agent-door/own-keys.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/own-keys.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/own-keys.ts": {
+          "sha256": "316b861ad15dcccba98f7370d7ab60fb3b545ceae475e73dcdf34c630c1e8240",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/owner-response.ts",
@@ -6962,7 +6971,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/pages.ts": {
-          "sha256": "87e4f83cf3c99908bbccc35c666d3b80563cde948ec7f58791ae4121aabf7b33",
+          "sha256": "a94e27f7856e0ab5d575a65589239a168f51f294d60db9ccd7d312c1507522f3",
           "mode": "100644"
         }
       }
@@ -7178,7 +7187,16 @@
       },
       "originFiles": [
         "modules/agent-door/relay.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/relay.ts": "ed9a3aab262bb8b073e37b5402bf7708310c2251"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/relay.ts": {
+          "sha256": "48bea4e3f6b1dd4cb0561eb86b92a96dc1281d8a5616d1c7e72c978515ffc423",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/resource-tool.ts",
@@ -7435,7 +7453,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/types.ts": {
-          "sha256": "9f8953ff3ca63d8d4c9385d665610b63940ad9f1b7a53e45a822747771103d36",
+          "sha256": "a41b295951f0cc904ac3a4382a8791a691f65770fea31eb02919b039a2a3bea0",
           "mode": "100644"
         }
       }
@@ -8246,7 +8264,16 @@
         "modules/owner-claim/transaction.mjs",
         "modules/owner-claim/verify.d.mts",
         "modules/owner-claim/verify.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/owner-claim/import-switch.mjs": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/owner-claim/import-switch.mjs": {
+          "sha256": "29c28b24571b840a4cae8642e98a01fd78a182341023da367b40102d8e4f7960",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/base/hydration",

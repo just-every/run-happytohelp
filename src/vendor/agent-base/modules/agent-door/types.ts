@@ -187,6 +187,8 @@ export interface AgentDoorOptions {
   currentScopes?(principal: Principal): Promise<string[]>
   /** Whether the Business enters this tool or only asks (modules/business-access). Leave it out in an app without that gate. */
   businessAccess?: 'enter' | 'ask' | 'ask-with-words'
+  /** What else ends when the Business may only ask, in one or two sentences for its owner. rer prints it. */
+  businessAccessEnds?: string
   /** A section of the app's own on Agents, for its owner. */
   ownerSection?(): string | Promise<string>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }

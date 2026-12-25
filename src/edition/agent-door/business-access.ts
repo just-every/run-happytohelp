@@ -27,8 +27,11 @@ export async function underAccess(env:Env,options:AgentDoorOptions):Promise<Agen
  if(env.RER_DEMO==='1')return options
  const ask=asksOnly(env),limits=ask?await readLimits(env.DB):null
  const asking=limits?{...options,ownKeys:options.ownKeys&&askingKeys}:options
- return {...asking,...(limits?{companyPolicy:limitedPolicy(asking,limits)}:{}),businessAccess:ask?.mode??'enter',ownerSection:()=>section(env,options,ask)}
+ return {...asking,...(limits?{companyPolicy:limitedPolicy(asking,limits)}:{}),businessAccess:ask?.mode??'enter',businessAccessEnds:alsoEnds,ownerSection:()=>section(env,options,ask)}
 }
+
+/** For the owner, on the Agents page and in what rer prints before it turns the choice on. */
+const alsoEnds='Paired computers end too, and replies that were scheduled are taken back. Your chat widget gets a new secret: if your website signs your customers in to the chat, it needs the new one from Settings, Chat widget.'
 
 async function section(env:Env,options:AgentDoorOptions,ask:Ask|null){
  // Run Edit Run hosts a managed installation, so there an owner's setting would keep nobody out.
@@ -38,7 +41,7 @@ async function section(env:Env,options:AgentDoorOptions,ask:Ask|null){
   env.DB.prepare('SELECT count(*) found FROM agent_door_state WHERE local_paused=2')])
  const mail=!rerSelected(env)&&(emailMode(env)==='remote'||!!ownerSigninAddress(env))
  return accessSection({app:options.name,mode:ask?.mode??'enter',signin:password!.results[0]!.found?'with your password':mail?'with a link from your own mail provider':null,pausedByBusiness:!!paused!.results[0]!.found,command:access=>'pnpm run business-access '+access,olderEnters:true,
-  alsoEnds:'Paired computers end too, and replies that were scheduled are taken back. Your chat widget gets a new secret: if your website signs your customers in to the chat, it needs the new one from Settings, Chat widget.',
+  alsoEnds,
   check:link?[{href:`/projects/${link.project_id}/agents`,label:'the people in Team'},{href:`/projects/${link.project_id}/api-settings`,label:'API tokens'},{href:`/projects/${link.project_id}/webhook-settings`,label:'webhooks'},
    {href:`/projects/${link.project_id}/workflow-settings`,label:'workflows'},{href:`/projects/${link.project_id}/ais`,label:'what AI is told'},
    {href:`/projects/${link.project_id}/slack-settings`,label:'Slack'},{href:`/projects/${link.project_id}/support-channels`,label:'support channels'},{href:`/projects/${link.project_id}/plugins`,label:'plugins'},{href:'/users/profile',label:'your password and passkeys'}]:[]})

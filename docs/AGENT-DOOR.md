@@ -216,6 +216,8 @@ you have both, the words go nowhere and you answer on `/agents`.
   which is a secret of your Worker, `RER_BUSINESS_ACCESS`.
 - **A version older than 0.4.134 does not know the choice and lets your Business in again**, with its next signed rules. So does a
   rollback in Cloudflare to a deployment from before you chose it. `rer deploy --put-back` refuses to go there.
+  **Never go back further than 0.4.131 with the choice on.** On 0.4.130 or older your Business can read again, and it may not notice and go
+  on showing that it may only ask. Run `enter` first, or stop at 0.4.131.
   When you come back to 0.4.134 or newer after that, run `enter` and then `ask`, so that whatever it opened in between ends.
 - **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent, and a
   **Look, work and ask** key ends.

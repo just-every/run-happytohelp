@@ -2731,7 +2731,8 @@ nothing writes any more. An answer that is being written then is thrown away.
   are offers of help to visitors and customer profiles that were being written.
 - **A signed policy that has run out, or never came, is no Stop.** AI goes on as you set it.
 - **A Stop that detached this HappyToHelp for good** cannot be resumed. AI stays off
-  until somebody chooses a mode on the AI page.
+  until somebody chooses a mode on the AI page. A pause that your Business signs after
+  that turns it off again, until the Business ends it or somebody chooses once more.
 - An evaluation run finishes the case it is at, waits, and goes on after Resume. What has to work without writing goes on:
   the search index of your articles, and the key check in Setup when you press it.
 

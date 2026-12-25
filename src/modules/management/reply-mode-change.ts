@@ -19,8 +19,8 @@ export function withReplyModeSince(old:any,patch:Record<string,unknown>,now:numb
 }
 
 /** Nothing the Business or the Agents page does ends a Stop that detached this installation. A mode that somebody
- * chooses here afterwards does, off included. */
-const startsAgain=(old:any,patch:Record<string,unknown>)=>'ai_reply_mode' in patch&&stopped(old)?.by==='detached'?{...patch,ai_reply_stopped:{ended:true}}:patch
+ * chooses here afterwards does, off included. `past`: the last policy signed until then, since a later pause holds anew. */
+const startsAgain=(old:any,patch:Record<string,unknown>,past:number)=>'ai_reply_mode' in patch&&stopped(old)?.by==='detached'?{...patch,ai_reply_stopped:{ended:true,past}}:patch
 
 /** Whoever chooses another mode after Resume ends what is still being taken up: only turns written from then on count. */
 const endsTakeUp=(patch:Record<string,unknown>)=>'ai_reply_mode_since' in patch?{...patch,ai_reply_takeup:undefined}:patch
@@ -54,10 +54,10 @@ export const endRefusedWork=(db:D1Database,projectId:string,mode:'draft'|'off',w
  * authority it was admitted with, and leaves its native receipt in the same transaction. `speaksForBusiness`: this is
  * the Business owner's own word, or somebody he lets decide said yes to it. `turnOff`: automatic messages to customers
  * that whoever chooses the mode turns off in the same step. */
-export function saveAiSettings(env:Env,input:{projectId:string;actorId:string;source:AuditSource;speaksForBusiness:boolean;turnOff?:readonly AutomaticMessage[]},patch:Record<string,unknown>,
+export async function saveAiSettings(env:Env,input:{projectId:string;actorId:string;source:AuditSource;speaksForBusiness:boolean;turnOff?:readonly AutomaticMessage[]},patch:Record<string,unknown>,
  agent?:SettingsGuard&{receipt(value:any,guard:SettingsGuard):D1PreparedStatement}){
- const off=turnedOff(env,input,input.turnOff??[])
- return saveSettings(env,input.projectId,old=>({...startsAgain(old,endsTakeUp(withReplyModeSince(old,chosenHere(old,patch,input.speaksForBusiness),workflowNow(env)))),...off.patch}),(old,value,guard)=>[
+ const off=turnedOff(env,input,input.turnOff??[]),past=await env.DB.prepare("SELECT json_extract(envelope,'$.seq') seq FROM agent_door_state WHERE id=1").first<number>('seq')??-1
+ return saveSettings(env,input.projectId,old=>({...startsAgain(old,endsTakeUp(withReplyModeSince(old,chosenHere(old,patch,input.speaksForBusiness),workflowNow(env))),past),...off.patch}),(old,value,guard)=>[
   ...(agent?[agent.receipt(value,guard)]:[]),...replyModeChange(env.DB,input,chosenMode(old).mode,chosenMode(value).mode,guard),...off.statements(guard),
  ],agent)
 }

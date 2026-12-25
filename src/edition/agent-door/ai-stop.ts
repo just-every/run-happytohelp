@@ -9,19 +9,20 @@ import {workflowNow} from '../../modules/workflows/clock'
 import {followCompanyRule} from './quiet-start'
 import {sendTakeUp} from './ai-take-up'
 
-const mark="json_extract(s.settings_json,'$.ai_reply_stopped.by')",ended="json_extract(s.settings_json,'$.ai_reply_stopped.ended')"
+const mark="json_extract(s.settings_json,'$.ai_reply_stopped.by')",ended="json_extract(s.settings_json,'$.ai_reply_stopped.ended')",past="COALESCE(json_extract(s.settings_json,'$.ai_reply_stopped.past'),-1)"
 /** What holds the built-in assistant now, for the project the SQL expression names: null, or a `StoppedBy`. A policy that
  * expired or never came holds nothing, and neither does one of a Business this installation is not linked to.
- * After a Stop that detached this installation no Resume can come, so its last pause no longer counts, and a mode that
- * somebody chose since (`ended`) ends it. After the owner let the Business enter again, its pause lasts until its next policy. */
+ * After a Stop that detached this installation no Resume can come. A mode that somebody chose since (`ended`) ends it, with
+ * every pause signed up to then (`past`). One the Business signs later holds again.
+ * After the owner let the Business enter again, its pause lasts until its next policy. */
 const holdSql=(project:string)=>`(SELECT CASE
   WHEN door.here=2 THEN 'business-here'
-  WHEN door.here<>0 AND door.there AND NOT door.detached THEN 'both'
+  WHEN door.here<>0 AND door.there IS NOT NULL AND NOT door.detached THEN 'both'
   WHEN door.here<>0 THEN 'here'
-  WHEN door.detached THEN CASE WHEN ${ended} THEN NULL ELSE 'detached' END
-  WHEN door.there OR door.awaited AND ${mark} IN ('business-here','business') THEN 'business' END
+  WHEN door.detached THEN CASE WHEN ${ended} AND COALESCE(door.there,-1)<=${past} THEN NULL ELSE 'detached' END
+  WHEN door.there IS NOT NULL OR door.awaited AND ${mark} IN ('business-here','business') THEN 'business' END
  FROM (SELECT COALESCE((SELECT local_paused FROM agent_door_state WHERE id=1),0) here,
-   EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.paused') IS 1 AND json_extract(envelope,'$.iss') IS ? AND json_extract(envelope,'$.sub') IS ?) there,
+   (SELECT json_extract(envelope,'$.seq') FROM agent_door_state WHERE id=1 AND json_extract(envelope,'$.paused') IS 1 AND json_extract(envelope,'$.iss') IS ? AND json_extract(envelope,'$.sub') IS ?) there,
    EXISTS(SELECT 1 FROM agent_door_business_asks WHERE since=0) AND NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL) awaited,
    ${businessStoppedSql} detached) door LEFT JOIN project_settings s ON s.project_id=${project})`
 const holdParams=(env:Env)=>[env.RER_OWNER_CLAIM_ISSUER??'',env.RER_OWNER_CLAIM_INSTALLATION_ID??'']
@@ -46,7 +47,7 @@ function follow(env:Env,projectId:string,by:StoppedBy|null){
  const now=workflowNow(env)
  return saveSettings(env,projectId,old=>{
   // A detaching Stop that somebody ended stays ended after another pause (the next reading drops the mark once none stands).
-  const held=stopped(old),kept=old.ai_reply_stopped?.ended?{ended:true}:undefined
+  const held=stopped(old),kept=old.ai_reply_stopped?.ended?{ended:true,past:old.ai_reply_stopped.past}:undefined
   if(by&&held)return {ai_reply_stopped:{...held,by}}
   // A stop that comes before the last one is taken up goes on from where that one began.
   if(by)return {ai_reply_mode:'off',ai_reply_mode_since:now,ai_reply_stopped:{by,at:old.ai_reply_takeup?.at??now,mode:old.ai_reply_mode,since:old.ai_reply_mode_since,...kept},ai_reply_takeup:undefined}

@@ -5,7 +5,9 @@ export interface Ask {
   trust: { issuer: string; installationId: string; appOrigin: string; publicKeys: Record<string, JsonWebKey> } | null;
 }
 export const BUSINESS_ASK: 'RER_BUSINESS_ASK';
+export const businessAccessValues: readonly (AskMode | 'enter')[];
 export const BUSINESS_ACCESS_HEADER: 'Rer-Business-Access';
 export const linkNames: readonly string[];
 export function askSetting(link: Record<string, string | undefined>, setting: { carriesWords?: boolean; since: number }): string;
+export function changedAccess(bindings: string[], vars?: Record<string, string | undefined>): AskMode | 'enter' | undefined;
 export function readAsk(value: unknown): Ask | null;

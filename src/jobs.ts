@@ -53,7 +53,7 @@ export async function consumeJob(job:Job|LegacyCleanupJob,env:Env) {
  if(!('projectId' in job))return
  if(job.type==='knowledge.upgrade'){await canonicaliseExistingProject(env,job.projectId);await dispatchKnowledgeUpgrades(env);return}
  if(job.type==='rer.mailbox.status'){await refreshRerMailbox(env,job.projectId);return}
- if(job.type===DESK_JOB){await lookAtDesk(env,job.projectId);return}
+ if(job.type===DESK_JOB){await lookAtDesk(env,job.projectId,(job as {named?:boolean}).named===true);return}
  if(job.type===FORGET_JOB){await forgetDoorCopies(env,job.projectId,(job as {tickets?:string[]}).tickets??[]);return}
  if(job.type==='rer.mailbox'){await processRerMailbox(env,job.projectId);return}
  // Queued before any workspace is known: the receipt names the object, and the reader finds the workspace from its mailbox.

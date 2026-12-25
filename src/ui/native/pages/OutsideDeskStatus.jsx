@@ -41,7 +41,7 @@ function WakeAtOnce({desk,busy,act,onChanged}){
  const [address,setAddress]=useState('');
  const make=async()=>{const made=await act('/hook','POST');if(made){setAddress(made.address);await onChanged()}};
  return <Section title="Wake at once (optional)">
-  <p>HappyToHelp looks for open tickets every five minutes. With a webhook, {desk.desk} tells it when something happens. Then it looks within about a minute.</p>
+  <p>HappyToHelp looks for new messages every minute. With a webhook, {desk.desk} tells it when something happens. Then it looks within seconds.</p>
   {desk.hook_seen_at?<p role="status">The webhook works. {desk.desk} last used it on {when(desk.hook_seen_at)}.</p>:address&&<p role="status">{desk.desk} has not used this address yet.</p>}
   {address?<div className="sh-steps">
    <p><b>Copy this address now.</b> It is shown only once. Keep it private.</p>

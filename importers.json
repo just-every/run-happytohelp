@@ -8,8 +8,8 @@
       "status": "documented format",
       "evidence": {
         "link": "evidence:docs/moving-in.md",
-        "sha256": "a4de95a04fcf6f9474e279696441633db813f6fdffa315c36b6e74135d3b2c0b",
-        "size": 197560,
+        "sha256": "f53662e20549ae69edabf50da81c96ecd86e0b285cf796fad048ca17bc41a0b1",
+        "size": 197715,
         "sourceRepository": "just-every/run-happytohelp",
         "sourceRevision": "b8ad130172ba93661687df8843ab57862fa7bc45",
         "sourcePath": "src/modules/move-in/readers/zendesk-offline.ts",

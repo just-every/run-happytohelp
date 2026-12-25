@@ -1,6 +1,6 @@
 import { pendingRetirement } from './retired-refs.ts'
 import { retirementNotice } from './page-words.ts'
-import type { AuditRow } from './audit.ts'
+import { ACTIVITY_PAGE, activityPage, recentActivity } from './activity-page.ts'
 import { standingDoor } from './standing-wire.ts'
 import { approvalDoor, type approvalView } from './approvals.ts'
 import { businessRole, matchingRefs } from './people.ts'
@@ -16,7 +16,7 @@ import { isOwnKeyAgent, OWN_KEYS_PAGE } from './own-keys.ts'
 import { ownKeysPage } from './own-keys-page.ts'
 import { installerGrants } from './installer-grants.ts'
 import { personProven } from './person-proof.ts'
-import { actionName, activityOutcome, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
+import { actionName, answers, approvalStatus, approverNames, className, decisionName, factsSentence, isIdentifier, measureText, policyAnswer, words } from './page-words.ts'
 
 type Approval = ReturnType<typeof approvalView>
 type Review = ReturnType<typeof reviewView>
@@ -105,13 +105,6 @@ function approvalFeed(rt: Runtime, items: Approval[]): string {
   return `<section aria-labelledby="approvals-title"><h2 id="approvals-title">Waiting for approval</h2><ul class="stack">${pending.map(item => `<li><a class="row-title" href="/agents/approvals/${segment(item.id)}" data-approval-id="${escape(item.id)}">${escape(actionName(rt, item.tool, uriOf(item.summary)))}</a><p class="meta">${escape(attribution(item))} · expires ${time(item.expires_at)}</p>${actionSummary(item.summary)}</li>`).join('')}</ul></section>`
 }
 
-function activity(rt: Runtime, rows: AuditRow[]): string {
-  return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${rows.length ? `<ul class="stack">${rows.map(row => {
-    const name = escape(actionName(rt, row.tool, row.resource))
-    return `<li><p class="row-title">${row.approval ? `<a href="/agents/approvals/${segment(row.approval.id)}">${name}</a>` : name}</p><p class="meta">${escape(row.tombstone ? 'Erased record' : row.agent.name)}${row.tombstone ? '' : ' for ' + escape(row.sponsor.name)} · ${escape(activityOutcome(row.decision, row.outcome, row.code))} · ${time(row.at)}</p></li>`
-  }).join('')}</ul>` : empty('No agent activity yet.')}</section>`
-}
-
 function countTable(counts: Count[], since: number): string {
   const rows = counts.filter(row => row.count > 0)
   if (!rows.length) return ''
@@ -133,7 +126,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
     policyState(rt), approvalDoor(rt, request, person), reviewDoor(rt, request, person),
     canAudit ? rt.options.db.prepare("SELECT c.value AS class,json_extract(a.row,'$.decision') AS decision,count(*) AS count FROM agent_door_audit a,json_each(a.classes) c WHERE a.at>=? AND a.at<=? GROUP BY c.value,json_extract(a.row,'$.decision') ORDER BY c.value,decision")
       .bind(new Date(weekStart).toISOString(), new Date(rt.now()).toISOString()).all<Count>() : null,
-    canAudit ? rt.options.db.prepare('SELECT row FROM agent_door_audit ORDER BY sequence DESC LIMIT 20').all<{ row: string }>() : null,
+    canAudit ? recentActivity(rt) : null,
   ])
   if (!approvalResponse.ok || !reviewResponse.ok) return shell(rt, 'Agents', '<h1>Agents</h1><p>Agent work could not load. Reload to try again.</p>', 503, true)
   const approvals = await approvalResponse.json() as { approvals: Approval[] }
@@ -147,7 +140,7 @@ async function dashboard(rt: Runtime, request: Request, person: Person): Promise
   if (!proven) content += await askForProof(rt)
   content += approvalFeed(rt, approvals.approvals) + reviewFeed(rt, reviews.reviews, proven) || '<section aria-label="Waiting for you"><p>Nothing is waiting for you.</p></section>'
   content += await standingList(rt, request, person)
-  if (recent) content += activity(rt, recent.results.map(record => JSON.parse(record.row) as AuditRow))
+  if (recent) content += recent
   if (counts) content += countTable(counts.results, weekStart)
   if (role === 'owner' && rt.options.ownKeys) content += `<section aria-labelledby="own-agent-title"><h2 id="own-agent-title">Your own agent</h2><p>Let an agent you run, such as Claude Code or Codex, use this app. See what it did last and stop it.</p><a href="${OWN_KEYS_PAGE}" data-own-keys-link>Let your own agent in</a></section>`
   if (role === 'owner' && rt.options.installer) content += grantList((await installerGrants(rt)).filter(grant => !isOwnKeyAgent(grant.agent.id)))
@@ -198,6 +191,7 @@ export async function agentPage(rt: Runtime, request: Request, person: Person | 
   const read = request.method === 'HEAD' ? new Request(request.url, { method: 'GET', headers: request.headers }) : request
   let response: Response
   if (path === '/agents' || path === '/agents/') response = await dashboard(rt, read, person)
+  else if (path === ACTIVITY_PAGE) response = await activityPage(rt, read, person)
   else if (path === OWN_KEYS_PAGE && rt.options.ownKeys) response = await ownKeysPage(rt, read, person)
   else {
     const standing = /^\/agents\/standing\/([^/]+)\/?$/.exec(path)

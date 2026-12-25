@@ -8,7 +8,7 @@ const setupPath = /^\/setup\/?$/;
 const moveInPath = /^\/app\/move-in\/?$/;
 
 // An owner opens an agent's request from its own address, signs in and answers it there.
-const agentsPath = /^\/agents(?:\/(?:approvals|standing)\/[^/]+)?$/;
+const agentsPath = /^\/agents(?:\/activity|\/(?:approvals|standing)\/[^/]+)?$/;
 
 /** Login resumes only a dashboard URL, invitation, setup, Move in or Agents entry within this application. */
 export function loginDestination(returnTo, origin, accountOnly = false) {

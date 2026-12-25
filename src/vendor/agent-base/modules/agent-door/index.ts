@@ -17,6 +17,7 @@ import { STANDING_READ_PATH, relayStanding } from './standing-wire.ts'
 import { advertiseOwnerBinding, bindOwner, OWNER_SPONSOR_BINDING_PATH } from './bind-owner.ts'
 import { policyAdoptedData } from './policy-event.ts'
 import { INSTALLER_GRANT_PATH, issueInstallerGrant, validateInstaller } from './installer-grants.ts'
+import { ACTIVITY_PAGE } from './activity-page.ts'
 import { OWN_KEYS_PAGE, validateOwnKeys, withOwnKeys } from './own-keys.ts'
 
 export { REPLAY_WINDOW_MS, expireReplayCalls, agentErasureStatements, checkAgentArtifacts } from './erasure.ts'
@@ -71,7 +72,7 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       }
       if (path === '/mcp' || options.paths?.includes(path)) return mcp(rt, request)
       if (path.startsWith('/agents/api/')) return personDoor(rt, request)
-      if (path === '/agents' || path === OWN_KEYS_PAGE && options.ownKeys || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
+      if (path === '/agents' || path === ACTIVITY_PAGE || path === OWN_KEYS_PAGE && options.ownKeys || /^\/agents\/(?:approvals|standing)\/[^/]+$/.test(path)) {
         if (request.method !== 'GET') return new Response(null, { status: 405 })
         const person = request.headers.has('authorization') ? null : await options.people.session(request)
         return (options.presentPage ?? agentPage)(rt, request, person?.active ? person : null)

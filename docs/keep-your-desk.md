@@ -10,7 +10,7 @@ Your agent gets in by one of two ways:
 | --- | --- | --- |
 | Who can have it | Everybody, since version 0.4.132 | By invitation for now |
 | What your agent does | Reads the open tickets and leaves private notes. A person sends every answer | The same, and it can send an answer after your yes |
-| What starts it | You, a timer, or a program that you run | The helper of your Business, if it [hears your desk](#how-soon-it-sees-a-new-message) |
+| What starts it | You, a timer, or [a program that comes with HappyToHelp](#start-your-agent-only-when-a-customer-waits) | The helper of your Business, if it [hears your desk](#how-soon-it-sees-a-new-message) |
 | Who can let an agent in | You alone, here | You, in your Business |
 
 If you want to leave your old help desk instead, [move in](moving-in.md).
@@ -75,6 +75,8 @@ You do all of this yourself, and nobody has to invite you.
    Codex. **Look only** reads and leaves no note.
 6. **Ask your agent to look**, with the [words below](#what-your-agent-does). Then open a ticket in your
    desk and read the note it left.
+7. **Decide when it looks by itself.** With one round each morning, a question from six in the evening waits until the
+   next day. [One command](#start-your-agent-only-when-a-customer-waits) starts it when a customer writes, evenings and weekends too.
 
 **What the key opens in your desk**
 
@@ -93,16 +95,53 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
 **What starts your agent, and what does not**
 
 - **You do**, when you ask it to look.
-- **A timer does**, if your agent has one, for example every hour in office hours. It then calls
-  `happytohelp.outside_desk.list`.
-- **A program that you run can**, for each new message. It asks `happytohelp.outside.list` with the same key,
-  every 30 seconds if you like, and starts your agent when a customer is named. A look that finds nobody
-  writes nothing. [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes)
-  has what the program needs to know. HappyToHelp does not bring such a program.
+- **A timer does**, if your agent has one: every hour, evenings and weekends too, if you want answers then. With one
+  round each morning, a question that comes at six in the evening waits until the next day. Each timed look starts your
+  agent and uses some of its plan, also when nobody waits.
+- **A program does**, when a customer has written, and only then. [HappyToHelp brings one](#start-your-agent-only-when-a-customer-waits),
+  from version 0.4.141. If you write your own, [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes)
+  has what it needs to know.
 - **HappyToHelp does not.** It has no way to call your agent. Neither does a new key, a new message in your
   desk or the [webhook](#how-soon-it-sees-a-new-message): that only makes HappyToHelp look sooner.
 - **While the computer that runs your agent is off or asleep, no note is left.** HappyToHelp still looks at your
   desk, and your agent's next look lists the tickets that still wait, the longest waiting first, up to 100.
+
+### Start your agent only when a customer waits
+
+From version 0.4.141 HappyToHelp brings a small program for the computer on which your agent runs. That computer's own timer
+runs it every five minutes, day and night. It asks HappyToHelp whether a customer waits, and starts your agent only
+then. It works on a Mac and on Linux, with Claude Code or Codex, and needs Node 20 or newer.
+
+First [make the key](#with-your-own-key-without-a-business), give it to your agent and ask it to look once yourself. Then, in the
+folder you deployed HappyToHelp from:
+
+```sh
+node scripts/desk-watch/main.mjs on                  # or: on --agent codex
+node scripts/desk-watch/main.mjs status              # what it did last, and what is wrong
+node scripts/desk-watch/main.mjs off                 # takes the timer and everything it made away again
+```
+
+- **When it starts your agent.** Once for each message that waits in your desk and has no note yet. Who already waited when you
+  connected the desk starts nobody. Tickets that HappyToHelp keeps itself start nobody either.
+- **What it costs.** A look that finds nobody does not start your agent. It is one request to your own HappyToHelp, 288 a day at
+  every five minutes. Each start uses some of your Claude or Codex plan. `--every 30` looks every half hour, so that several
+  questions share one start.
+- **What your agent may do then.** What your key allows, and no more. Claude Code gets no tool that reads your files or runs commands.
+  Codex runs in its read-only mode: it changes no file, but it can read them. Other connections that you allowed your agent for
+  good stay open to it.
+- **What it is told.** To look at who waits, leave notes and follow your rules. `--words "…"` gives it your own words instead, and
+  `--folder` a folder with your own `CLAUDE.md` or `AGENTS.md`.
+- **Your key** stays where your agent keeps it. The program reads it there for each look and neither copies nor shows it. When you give
+  your agent a new key, it uses that one.
+- **When something is wrong,** for example your key has ended or HappyToHelp does not answer, `status` says so, and after half an hour the
+  computer shows it once. When a start fails, for example because your plan is used up, it tries again after 30 minutes, then after
+  one, two and four hours.
+- **What your agent said last** is in the file that `status` names. It can quote your customers, and only you can read it.
+- **While the computer is off or asleep, nothing looks.** On a Mac you also have to be signed in.
+- **After an update of HappyToHelp** run `on` again, so that the timer uses the new program.
+
+We tried it on a Mac with its own timer and with an invented Freshdesk, and the Linux part with a stand-in for its timer. Your own agent
+started this way we have not yet tried with a real plan, so read `status` after the first start.
 
 **Who can read your customers' mail**
 
@@ -222,7 +261,18 @@ answers, and to delete its own older drafts.
 
 ### Which key to take in Freshdesk
 
-**Take the key of a plain agent who sees the tickets your agent should answer.** From version 0.4.139 no
+**First choice: a service account, if your Freshdesk plan has them.** That is an agent in Freshdesk that is no person. Freshdesk
+added them in November 2026. Its [reference](https://developers.freshdesk.com/api/#service-accounts) says:
+
+- It has a key of its own, takes no paid seat, cannot sign in to Freshdesk and gets no tickets assigned.
+- An administrator makes it and gives it a role, all tickets or those of some groups, and an end date for the key if you want one.
+- When a colleague leaves, it stays. Notes and answers stand under its name and not a colleague's, so name it as your customers should read it.
+
+In HappyToHelp you connect with its key as with any other. Give it only a role that reads tickets and writes notes, and one that may reply only if
+your agent should also [send answers](#what-connecting-takes-and-what-it-allows). If your plan has none, Freshdesk answers
+`require_feature`.
+
+**Second choice: the key of a plain agent who sees the tickets your agent should answer.** From version 0.4.139 no
 administrator is needed. Up to 0.4.138 only an administrator's key connects. What a plain agent's key means:
 
 - **It sees the tickets that person sees,** and no others. If Freshdesk limits them to their groups or to
@@ -240,12 +290,14 @@ administrator is needed. Up to 0.4.138 only an administrator's key connects. Wha
   new one says that it takes its place.
 
 We read these rules in [Freshdesk's reference](https://developers.freshdesk.com/api/) on 25 December 2026 and tried
-them on an invented desk, not on a real one. The reference does not say which roles may delete a note.
+them on an invented desk. We tried neither a service account nor a plain agent's key on a real Freshdesk. The reference does not say which roles may
+delete a note, nor show what Freshdesk answers when a service account asks who it is, which is the first thing HappyToHelp does.
 
 ## Whose name is on the answers
 
 Answers go out in the name of the person who connected. Choose **Change the name** to take
-another person from your desk. Private notes always come from the account that connected.
+another person from your desk. Private notes always come from the account that connected, and their first line says that
+your agent wrote them.
 
 Freshdesk lists your team only for an administrator's key. With any other key, **Change the name** offers only
 the person who connected, and says why. If you chose another name with an administrator's key, and later connect again with a key that
@@ -375,6 +427,8 @@ For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-t
 A ticket gets one short note, made to be read in a glance at a busy counter:
 
 ```
+Written by the agent “Claude”, not by the person whose name is on this note.
+
 Open question: Ask Grace: does order 8471 go with today’s pickup?
 
 Draft from HappyToHelp:
@@ -384,6 +438,9 @@ From the day it leaves, Abu Dhabi takes one or two working days.
 ---
 Rests on ticket #2172. The customer does not see this note.
 ```
+
+**The first line** is there because your desk shows the note under the name of whoever connected. It names your agent as you named its key at
+`/agents/keys`, or as your Business calls it. Notes from before version 0.4.141 have no such line and stay as they are.
 
 **The open question** is there only when your agent needs something that only your team knows, such as whether
 a parcel has left, or when a teammate wrote “your call”. It is one line for whoever watches the desk, and your agent is
@@ -411,8 +468,8 @@ checks that the words stand in the rule. It cannot judge whether the reply follo
 rule stands in HappyToHelp, on the page **Your help desk** under **Rules for the answers**.
 
 **When your agent asks before it writes a reply,** for example because you told it to, the question is a note
-of its own that begins with “Question to the team from HappyToHelp”. The draft that follows does not repeat it. It
-begins with “The question in the other note is still open.”
+of its own, “Question to the team from HappyToHelp”. The draft that follows does not repeat it. It
+says “The question in the other note is still open.”
 
 **You find one current reply.** When your agent writes a new one, for example because the customer wrote
 again, the earlier ones that nobody used no longer count:

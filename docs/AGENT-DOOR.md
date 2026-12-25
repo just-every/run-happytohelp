@@ -1440,6 +1440,9 @@ same list holds the customers who wait there, in one order and under one limit. 
 While agents are paused, this read is refused with `agents_paused` like every other call. What waited
 before is still listed afterwards, and what was written meanwhile comes with the next look.
 
+**A program that does this** comes with HappyToHelp, for a desk the company keeps and an agent with a key of the owner's:
+[Start your agent only when a customer waits](keep-your-desk.md#start-your-agent-only-when-a-customer-waits).
+
 **How soon.** A message to a ticket kept here is listed at once. HappyToHelp looks at a kept desk
 every minute, or within seconds of a message when the desk's webhook is set up. The time between two
 reads of this list comes on top.

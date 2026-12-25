@@ -171,7 +171,7 @@ async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thre
 /** How long customers waited for the first answer, from the desk's own times: once for before, and once a day for since. */
 async function measured(env:Env,row:DeskRow,desk:OutsideDesk,now:number){
  if(row.before_json&&(row.measured_at??0)>now-day)return []
- const same=sameDesk(row),minutes=row.before_json?await desk.firstAnswers(row.connected_at,now):await desk.firstAnswers(0,row.connected_at)
+ const same=sameDesk(row),answers=row.before_json?await desk.firstAnswers(row.connected_at,now):await desk.firstAnswers(0,row.connected_at)
  return [env.DB.prepare(`UPDATE outside_desks SET ${row.before_json?'since_json':'before_json'}=?,measured_at=? WHERE ${same.sql}`)
-  .bind(JSON.stringify({tickets:minutes.length,median_minutes:median(minutes)}),row.before_json?now:now-day,...same.params)]
+  .bind(JSON.stringify({tickets:answers.length,median_minutes:median(answers.map(({minutes})=>minutes)),answers:answers.map(({opened,minutes})=>[opened,minutes])}),row.before_json?now:now-day,...same.params)]
 }

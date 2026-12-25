@@ -83,6 +83,7 @@ export interface DeskPerson {id:string;name:string}
 /** `hidden`: tickets that the desk refuses to this account, such as one that went to a group its person is not in. What becomes of them
  * nobody here can know. One that is gone is in neither. */
 export interface DeskNow {tickets:Map<string,DeskTicket>;hidden:Set<string>}
+export interface FirstAnswer {opened:number;minutes:number}
 export interface OutsideDesk {
  /** True when a write repeated with the same stamp cannot land twice. Only then is a lost one sent again. */
  readonly conditional:boolean
@@ -114,8 +115,9 @@ export interface OutsideDesk {
  /** The people there in whose name an answer can go, the connected account first. `alone`: the desk does not list the others for this
   * account. That is no failure: Freshdesk lists them only for an administrator. */
  people():Promise<{people:DeskPerson[];alone:boolean}>
- /** Minutes from opening to the first public answer, for up to 100 of the newest tickets opened from `from` up to `to`. */
- firstAnswers(from:number,to:number):Promise<number[]>
+ /** When it was opened, and the minutes from there to the first public answer, for up to 100 of the newest tickets opened from `from` up
+  * to `to`. */
+ firstAnswers(from:number,to:number):Promise<FirstAnswer[]>
 }
 /** `code` is for people and agents to act on; `retryAfter` in seconds when the desk asked for a pause. */
 export class DeskError extends Error {

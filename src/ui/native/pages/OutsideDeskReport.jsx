@@ -8,7 +8,7 @@ const drafts=[
  ['overtaken','overtaken, because the customer wrote again first'],['replaced','replaced by a newer draft'],['waiting','still waiting for somebody to act'],
 ];
 const span=minutes=>minutes<120?`${minutes} ${minutes===1?'minute':'minutes'}`:minutes<2880?`about ${Math.round(minutes/60)} hours`:`about ${Math.round(minutes/1440)} days`;
-const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measured.median_minutes)} (${tickets(measured.tickets)})`:`not enough yet${measured?` (${tickets(measured.tickets)})`:''}`;
+const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measured.median_minutes)} by the clock${typeof measured.open_minutes==='number'?`, ${span(measured.open_minutes)} of your opening hours`:''} (${tickets(measured.tickets)})`:`not enough yet${measured?` (${tickets(measured.tickets)})`:''}`;
 
 /** Who waits is what brings the owner here, so it stands first. Before the first look nothing is known. */
 export function WaitingNow({desk}){
@@ -35,7 +35,7 @@ export default function OutsideDeskReport({desk}){
    <li>Before you connected: {waited(first.before)}</li>
    <li>Since {when(report.connected_at)}: {waited(first.since)}</li>
   </ul>
-  <p className="settings-note">Half of these tickets got their first answer within this time. The times come from {desk.desk} and count nights and weekends. They do not say why a time changed.</p>
+  <p className="settings-note">Half of these tickets got their first answer within this time. The times come from {desk.desk}. By the clock counts nights and weekends. {first.opening_hours?<>Your opening hours are {first.opening_hours}. A time that was measured before version 0.4.143 is there by the clock only.</>:'HappyToHelp knows no opening hours of yours, so it cannot leave them out. Set them under Settings, Business hours.'} They do not say why a time changed.</p>
   <h3>How long text is kept</h3>
   <p>HappyToHelp deletes the text of a ticket, its drafts and its answers here {desk.keep_days} days after nobody waits for your answer there any more. In {desk.desk} everything stays. The counts and your rules stay here until you disconnect.</p>
  </Section>;

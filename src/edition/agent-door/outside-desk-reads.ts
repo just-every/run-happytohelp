@@ -140,9 +140,9 @@ const earlierTool=(env:Env)=>reads(env,EARLIER,'Find earlier answers in the othe
   const {list}=await correctionsFor(env,ctx,row.project_id,{people:null,desk:true})
   return {answers:shownFound(found,row,list),private_notes:{meaning:amongUs,notes:theirs.map(({status,...note})=>({...note,status:shownStatus(status)}))},coverage:{...coverage,answered_lately:coverage.answered_lately.map(item=>({...item,status:shownStatus(item.status)}))}}
  })
-const counts={type:'object',additionalProperties:{type:'integer'}},waited={type:['object','null'],properties:{tickets:{type:'integer'},median_minutes:{type:['integer','null']}}}
+const counts={type:'object',additionalProperties:{type:'integer'}},waited={type:['object','null'],properties:{tickets:{type:'integer'},median_minutes:{type:['integer','null'],description:'By the clock, nights and closed days included.'},open_minutes:{type:['integer','null'],description:'By opening_hours.'}}}
 const reportTool=(env:Env)=>reads(env,REPORT,'What was done in the other desk',`Counts since the desk was connected. ${reportWords.waiting} ${reportWords.drafts} ${reportWords.questions} ${reportWords.first_answer} ${reportWords.kept}`,{},
- {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when,looks_at:{type:'integer'},beyond:when}),open_there:when,drafts:counts,questions:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited})},
+ {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when,looks_at:{type:'integer'},beyond:when}),open_there:when,drafts:counts,questions:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited,opening_hours:{type:['string','null']}})},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
   if(!row)throw new ToolRefusal('no_desk_connected',undefined,{reason:'No other desk is connected.'})

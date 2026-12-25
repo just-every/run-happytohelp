@@ -549,6 +549,12 @@ about it, HappyToHelp asks your agent to look once more, and then its answer cou
 can hold every mention of money instead. A rule for small sums does not apply here. See
 [Money needs the owner's own yes](AGENT-DOOR.md#money-needs-the-owners-own-yes).
 
+### What a price, date or promise rests on
+
+The page of an answer that waits shows, beside each price, date or promise that your agent names, what it says it rests on: a help article, a rule, an
+earlier answer or a web page, or that nothing stands behind it. HappyToHelp checks that the source is there, and does not open web pages. It also lists
+dates, sums and numbers in the answer for which your agent named nothing. Whether the words follow from the source, you judge.
+
 ## An answer that is due today
 
 Sometimes your yes helps the customer only until a certain hour, for example because their term ends tonight.
@@ -647,9 +653,11 @@ its own record, and that is yours to erase there.
 A note counts as sent as written also when your agent sent the same words itself afterwards.
 
 **Time to the first answer** comes from your desk's own times. Half of the tickets got their first
-answer within it. It counts nights and weekends, and looks at up to 100 of the newest tickets: once
-for the time before you connected, and once a day for the time since. It does not say why a time
-changed.
+answer within it. It looks at up to 100 of the newest tickets: once for the time before you connected,
+and once a day for the time since. **By the clock** counts nights and weekends. When you have set your
+hours under **Settings → Business hours**, or a calendar for them, the page gives a second number, **of your opening hours**, which leaves out
+the time you are closed, and names the hours it used. A question that came in the night and was answered before
+you opened took 0 minutes of them. Compare only like with like. It does not say why a time changed.
 
 ## Disconnect
 

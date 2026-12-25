@@ -113,7 +113,7 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
   async firstAnswers(from,to){
    const page=await read('ticket_metrics.json',{'page[size]':'100'})
    return (page?.ticket_metrics??[]).filter((row:any)=>time(row.created_at)>=from&&time(row.created_at)<to)
-    .map((row:any)=>row.reply_time_in_minutes?.calendar).filter((minutes:unknown):minutes is number=>typeof minutes==='number')
+    .map((row:any)=>({opened:time(row.created_at),minutes:row.reply_time_in_minutes?.calendar})).filter(({minutes}:{minutes:unknown})=>typeof minutes==='number')
   },
  }
 }

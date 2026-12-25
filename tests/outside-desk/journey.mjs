@@ -147,6 +147,11 @@ export async function keptDeskJourney(options={}){
   await f.stop();played.reset();await f.look();assert.equal(played.asked.length,0);assert.equal((await tool('list')).refused.code,'agents_paused');await f.resume()
   await f.look();const report=await tool('report');assert.equal(report.drafts.sent_as_written,1);assert.equal(report.drafts.sent_changed,1);assert.equal(report.drafts.thrown_away,1);assert.ok(report.drafts.overtaken>=1);assert.equal(report.answers_sent,2)
   assert.ok(report.first_answer.before.tickets>0)
+  // Friday 16:30 to Monday 09:15 is 45 minutes of his opening hours, and by the clock it is still a weekend.
+  const opened=Date.parse('2026-12-11T16:30+01:00'),minutes=(Date.parse('2026-12-14T09:15+01:00')-opened)/60000
+  await f.app.db.batch([f.app.db.prepare('UPDATE outside_desks SET before_json=?').bind(JSON.stringify({tickets:1,median_minutes:minutes,answers:[[opened,minutes]]})),
+   f.app.db.prepare("UPDATE project_settings SET settings_json=json_set(settings_json,'$.is_availability_schedule_enabled',json('true'),'$.availability_schedule',json('{\"days\":[1,2,3,4,5],\"time_from\":\"09:00\",\"time_to\":\"17:00\"}'),'$.timezone','Europe/Berlin')")])
+  const {before:timed}=(await tool('report')).first_answer;assert.deepEqual([timed.median_minutes,timed.open_minutes],[minutes,45])
   // A note takes its message off that list, and so does a teammate's answer.
   const both=await f.heard();assert.deepEqual(both[0],woken[0]);assert.deepEqual(both.slice(1).map(event=>event.open.args.id),[order.id])
   assert.equal((await write('draft',hidden,'A person looks at this.')).draft.state,'written');assert.deepEqual(await f.heard(),woken);played.staffAnswers(again,'We are on it.');await f.look();assert.deepEqual(await f.heard(),[])

@@ -108,7 +108,7 @@ contact, and those waiting under its address, with
 
 | What | Stored in | When it is collected |
 | --- | --- | --- |
-| The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and the times to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
+| The connection | `outside_desks` (the account, the encrypted key, the name answers go out in and, for up to 200 tickets without their numbers, when each was opened and its time to the first answer), `outside_desk_authorizations` (a Zendesk sign-in that is under way) | When an owner or admin [connects Zendesk or Freshdesk](keep-your-desk.md). |
 | Open tickets there | `outside_tickets` (number, address, subject, the customer's name, a SHA-256 hash of the customer's email address, the last message's number there and when HappyToHelp learnt of it and, while they wait, one line of that message) | At each look. Never the conversation. |
 | Notes and answers | `outside_writes` (what your agent wrote there, and what a person sent instead) | When your agent writes in that desk. |
 | Rules for the answers | `outside_rules` | When you write one, or your agent keeps one from a correction. |

@@ -107,7 +107,7 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
   people:()=>peopleOf(self,async()=>((await read('agents?per_page=100')??[]) as any[]).map(person)),
   async firstAnswers(from,to){
    const rows=(await read(`tickets?updated_since=${new Date(from).toISOString()}&include=stats&order_by=created_at&order_type=desc&per_page=100`)??[]) as any[]
-   return rows.filter(row=>time(row.created_at)>=from&&time(row.created_at)<to&&row.stats?.first_responded_at).map(row=>Math.round((time(row.stats.first_responded_at)-time(row.created_at))/60000))
+   return rows.filter(row=>time(row.created_at)>=from&&time(row.created_at)<to&&row.stats?.first_responded_at).map(row=>({opened:time(row.created_at),minutes:Math.round((time(row.stats.first_responded_at)-time(row.created_at))/60000)}))
   },
  }
 }

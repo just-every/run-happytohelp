@@ -16,6 +16,11 @@ separate verification and spam checks. New workspaces receive a published native
 contact form; existing installations receive it once through the original owner’s
 authenticated Setup check. Existing form and widget choices are retained.
 
+**The product's own address.** `src/platform/product-site.ts` compares the hostname of the request with `deploy-site.json`. Only there
+do the homepage and the docs name their address as canonical and show the footer of the product site. An installation is at another
+hostname: it names no canonical address for these pages and has no `/sitemap.xml`. The list for search engines is a page of the separately
+built site (`src/site/sitemap.ts`), at the domain in that same file, and holds none of the help paths below.
+
 `runtime-pages.ts` serves `/run` and `/contract` in the app using the same
 renderers and contract source as the static site build.
 

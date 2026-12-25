@@ -9,7 +9,7 @@ export function SiteFooter({ home = '#top', productSite = false }: { home?: stri
     <BrandLockup home={home} />
     <nav aria-label="Footer navigation">
       <a href={docsUrl}>Docs</a><a href={sourceUrl}>GitHub</a>
-      {productSite ? <><a href={installerUrl}>Set up</a><a href="/login">Hosted account log in</a><a href="https://justevery.com/happytohelp/">Part of JustEvery</a></>
+      {productSite ? <><a href={installerUrl}>Set up</a><a href="/login">Hosted account log in</a><a href="https://runeditrun.com/projects/happytohelp">On Run Edit Run</a><a href="https://justevery.com/happytohelp/">Part of JustEvery</a></>
         : <><a href="/projects">Workspace</a><a href="/setup">Set up</a><a href="/login">Log in</a></>}
       <a className="pill pill--outline" href={licenseUrl}>MIT licence</a>
     </nav>

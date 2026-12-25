@@ -22,5 +22,6 @@ export type DocsPageData = {
   toc: DocsTocEntry[];
 };
 
-/** What a docs route loads: the page, the navigation and repository it is shown with, and the docs version it came from. */
-export type DocsView = { page: DocsPageData; sections: DocsSection[]; repository: DocsRepository; version: number };
+/** What a docs route loads: the page, the navigation and repository it is shown with, and the docs version it came from.
+ * `site`: the product site's address when it is served there. */
+export type DocsView = { page: DocsPageData; sections: DocsSection[]; repository: DocsRepository; version: number; site?: string | null };

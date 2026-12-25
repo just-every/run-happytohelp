@@ -51,9 +51,17 @@ export async function fromBusiness(env:Env,origin:string,door:()=>AgentDoorOptio
  const options=door()
  return businessGate({ask,door:{...options,ownKeys:options.ownKeys&&askingKeys},native:['/api/rer/business-project'],asOwner,
   words:saved=>askOf(actionName({options,tools:options.tools,now:Date.now} as Runtime,saved.tool,'uri' in saved.summary?saved.summary.uri:undefined),wordsOf(saved)),
-  settings:(link,request)=>happySettings({...env,...link},onlyLess(nativeTeam(env),async id=>roleOf(env,id))).handle(request),
+  settings:async(link,request)=>{await startedAgain(env.DB);return happySettings({...env,...link},onlyLess(nativeTeam(env),async id=>roleOf(env,id))).handle(request)},
   ownerClaimStatus:async(link,request)=>ownerClaimStatus(request,{...env,...link})},request)
 }
+
+/** A Stop detaches a tool for good, and the settings of a detached one take nothing more. Here Stop is a pause the owner can end: once
+ * they did, the Business is heard again, so that its next Stop stops. */
+const startedAgain=(db:D1Database)=>db.batch([
+ db.prepare(`UPDATE bs_settings SET stopped=0 WHERE singleton=1 AND stopped=1 AND EXISTS(SELECT 1 FROM agent_door_business_asks WHERE id=1 AND since>0 AND stopped=1)
+  AND NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused<>0)`),
+ db.prepare('UPDATE agent_door_business_asks SET stopped=0 WHERE id=1 AND stopped=1 AND EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=0)'),
+])
 
 async function roleOf(env:Env,id:string){
  const link=await linkedProject(env)

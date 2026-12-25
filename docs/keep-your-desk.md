@@ -308,13 +308,13 @@ It has eight tools:
 
 | Tool | What it does |
 | --- | --- |
-| `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
+| `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, what people sent instead of its notes, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
 | `happytohelp.outside_desk.earlier` | Finds up to three tickets by words on which your team answered, finished or not, also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
-| `happytohelp.outside_desk.learn` | Keeps one short rule from a note that a person changed |
+| `happytohelp.outside_desk.learn` | Keeps one short rule from what a person sent instead of its note |
 | `happytohelp.outside_desk.report` | Reads the counts that you see on the page |
 
 Each tool has a permission of its own, except `withdraw`, which goes with `answer`. A key that you make
@@ -490,7 +490,8 @@ Your tickets stay in your desk. For the open ones, HappyToHelp keeps what it nee
 - one line of the last message, at most 200 characters, while the customer waits;
 - the last message's number in your desk, and when HappyToHelp learnt of it;
 - the numbers of the earlier tickets it showed your agent;
-- the notes and answers your agent wrote, and what a person sent when they changed one.
+- the notes and answers your agent wrote, and what a person sent instead: your agent reads it as a correction, also when
+  they wrote an answer of their own.
 
 **All of this is deleted 7 days after nobody waits for your answer on that ticket any more.** The
 copies in the records of your agent's calls and approvals go with it. If the ticket is then still

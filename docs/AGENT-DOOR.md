@@ -1703,8 +1703,9 @@ button then opens that page, signed in as him. Leave it out where it is not list
 address. It connects nothing and allows nothing: he signs in at Zendesk himself.
 
 1. `happytohelp.outside_desk.list` gives who waits, `beyond` (how many more tickets are open there
-   than a look lists: ask somebody to check the oldest), the owner's `rules`, `corrections` (notes a
-   person changed before sending) and `owner_answers`. `connected` is false when there is no desk.
+   than a look lists: ask somebody to check the oldest), the owner's `rules`, `corrections` (what a
+   person sent instead of your draft, with `how`: `changed`, or `own_words` for an answer of their own, which may
+   correct you or only fit that customer) and `owner_answers`. `connected` is false when there is no desk.
 2. `happytohelp.outside_desk.read` reads one ticket from the desk now, private notes included, and
    gives the owner's `rules` as they are now. Keep `last_message_id` and `revision`. `revision` stands
    for everything in this reading that others wrote: messages, private notes and rules. Your own notes
@@ -1829,7 +1830,7 @@ there, at a later look or before the next write to that ticket.
 | `desk_too_long` | The ticket has more messages than can be read at once. A person answers it there. |
 | `no_desk_connected` | No desk is connected. `list` says `connected: false` instead. |
 | `not_found` | The ticket is gone there, or no longer kept here. Take the id from `list`, or `read` it by its `number`. With a number, `reason` says whether the desk has no such ticket, it is finished, or its customer was erased here. |
-| `no_correction_here` | Nobody changed a note of yours on this ticket, or a rule was kept from it already. |
+| `no_correction_here` | Nobody sent other words instead of a note of yours on this ticket, or a rule was kept from it already. |
 | `already_answered` | The answer you want to take back no longer waits. |
 
 **When to start.** `happytohelp.outside.list` names each customer who writes there, with the read that

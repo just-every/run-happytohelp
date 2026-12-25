@@ -3,6 +3,7 @@ import {deskReport,reach,reportWords} from '../../modules/outside-desk/report'
 import type {DeskAnswer,DeskStatus} from '../../modules/outside-desk/contract'
 import {deskRow,vendorName,type DeskRow,type RuleRow,type TicketRow} from '../../modules/outside-desk/store'
 import {withShown} from '../../modules/outside-desk/shown'
+import {corrected} from '../../modules/outside-desk/outcome'
 import {askedIn,askedState,notAQuestion,questionNow} from '../../modules/outside-desk/own-notes'
 import {lastPublic,threadState} from '../../modules/outside-desk/thread'
 import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '../../vendor/agent-base/modules/agent-door/index'
@@ -39,11 +40,11 @@ const states={connected:'HappyToHelp looks for new messages by itself.',reconnec
 const rulesSchema={type:'array',items:object({id:targetId,rule:text,from:{enum:['owner','correction']}}),description:'Follow these in every draft and answer. In rests_on name only those that a sentence of yours repeats or applies, with the words it uses. When a teammate’s note on the ticket leaves the decision to the owner, that goes before a general rule here.'}
 const shownRule=({id,content,source}:RuleRow)=>({id,rule:content,from:source})
 const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s other desk',
- `For a company that keeps its Zendesk or Freshdesk: the open tickets there on which a customer waits, longest first, with the owner’s rules and what he changed in your earlier drafts. These tickets are not in happytohelp.conversations.list. A ticket that a person names by its number need not stand here yet: ${READ} fetches it at once by that number, so do not wait for it to appear. Start here, read one with ${READ}, look for ${EARLIER}, then leave a private note with ${DRAFT} or answer with ${ANSWER_TOOL}. ${untrusted}`,{},
+ `For a company that keeps its Zendesk or Freshdesk: the open tickets there on which a customer waits, longest first, with the owner’s rules and what people sent instead of your earlier drafts. These tickets are not in happytohelp.conversations.list. A ticket that a person names by its number need not stand here yet: ${READ} fetches it at once by that number, so do not wait for it to appear. Start here, read one with ${READ}, look for ${EARLIER}, then leave a private note with ${DRAFT} or answer with ${ANSWER_TOOL}. ${untrusted}`,{},
  {connected:{type:'boolean'},desk:maybe,state:text,looked_at:when,look_error:maybe,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},answers_as:maybe,
   waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'A reply of yours to the last message is there already, as a private note.'},question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
-  corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text}),description:`Drafts a person changed before sending. If one teaches something general, keep it with ${LEARN}.`},
+  corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text,how:{enum:['changed','own_words']}}),description:`What a person sent instead of your draft, newest first. changed: your draft with other words in it. own_words: an answer of their own, which may correct you or only fit that customer. Look through these before you write to anybody. If one teaches something general, keep it with ${LEARN}.`},
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
@@ -53,12 +54,12 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
      EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.state='done' AND ${askedState('w.rests_on')}='stands') question_stands
     FROM outside_tickets t WHERE t.project_id=? AND t.state='waiting' ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),
    env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(actor.projectId),
-   env.DB.prepare(`SELECT ticket_id,number,content,sent_text FROM outside_writes WHERE project_id=? AND outcome='sent_changed' AND sent_text IS NOT NULL ORDER BY outcome_at DESC,id LIMIT 10`).bind(actor.projectId),
+   env.DB.prepare(`SELECT ticket_id,number,content,sent_text,outcome FROM (SELECT *,row_number() OVER (PARTITION BY outcome ORDER BY outcome_at DESC,id) place FROM outside_writes WHERE project_id=? AND ${corrected}) WHERE place<=10 ORDER BY outcome_at DESC,id`).bind(actor.projectId),
    kindsStatement(env,ANSWER_TOOL,actor.projectId),
   ])
   return {connected:true,desk:vendorName[row.vendor],state:states[row.state],looked_at:row.looked_at,look_error:row.look_error,open_there:row.open_total,...reach(row),answers_as:row.author_name,
    waiting:waiting.map((ticket:TicketRow&{has_draft:number;question_stands:number})=>({...listed(ticket),has_draft:Boolean(ticket.has_draft),question_stands:Boolean(ticket.question_stands)})),rules:rules.map(shownRule),
-   corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text})),owner_answers:await ownerAnswers(env,ctx,actor.projectId,rules),kinds:kindsShown(kinds)}
+   corrections:corrections.map((item:any)=>({id:item.ticket_id,number:item.number,you_wrote:item.content,person_sent:item.sent_text,how:item.outcome==='sent_changed'?'changed':'own_words'})),owner_answers:await ownerAnswers(env,ctx,actor.projectId,rules),kinds:kindsShown(kinds)}
  })
 
 const numberInput={type:'string',minLength:1,maxLength:21,pattern:'^#?0*[1-9][0-9]*$',description:'The number people see in the other desk, such as 2199. Instead of id, for a ticket that is open or pending there.'}

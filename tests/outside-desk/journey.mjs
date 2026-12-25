@@ -117,9 +117,9 @@ export async function keptDeskJourney(options={}){
   assert.deepEqual([await f.keptWaiting(),await f.keptWaiting({limit:5}),await f.keptWaiting({},'another-client')],[Date.parse(woken[0].at),undefined,undefined])
   assert.equal(now.owner_answers.find(row=>row.number===again).answer,'overtaken');assert.equal(now.owner_answers.find(row=>row.number===answered).answer,'yes_not_sent')
   assert.equal((await tool('withdraw',{id:old.id,approval_id:held.refused.approval.id})).refused,undefined);assert.equal((await tool('list')).owner_answers.find(row=>row.number===again).answer,'withdrawn')
-  assert.deepEqual(now.corrections.map(row=>row.person_sent),['Please send the lamp back and we exchange it for you.'])
+  assert.deepEqual(now.corrections.map(row=>[row.how,row.person_sent]).sort(),[['changed','Please send the lamp back and we exchange it for you.'],['own_words','I have called you.']],'what a person sent instead teaches, whatever words they used')
   assert.equal((await tool('learn',{id:old.id,rule:'Offer an exchange first.'})).refused.code,'no_correction_here')
-  const learnt=await tool('learn',{id:now.corrections[0].id,rule:'Offer an exchange first.'});assert.equal(learnt.rule?.rule,'Offer an exchange first.',JSON.stringify(learnt))
+  const learnt=await tool('learn',{id:now.corrections.find(row=>row.how==='changed').id,rule:'Offer an exchange first.'});assert.equal(learnt.rule?.rule,'Offer an exchange first.',JSON.stringify(learnt))
 
   // Zendesk's answer is lost after it wrote, and lost before: once each, and nothing twice.
   for(const [when,number] of [['after',hidden],['before',paused]]){played.loseNextWrite(when);assert.equal((await write('draft',number,`Lost ${when} the write.`)).draft.state,'written');assert.equal(notes(played,number).length,1)}

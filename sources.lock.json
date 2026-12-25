@@ -1613,7 +1613,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "7e277ba88f6a6015f01660495f5d15b8d7d5bb33b9b6f9fcba4348caae71edbc",
+      "sha256": "70cae911f013cc266f9c4d4e1845d712115168835f2a5cb31fea884cdbc4b775",
       "executable": false
     },
     "CLAUDE.md": {
@@ -3133,7 +3133,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "e55fc559a30703a053a7341da44d5758def9e49e1fce3d3f5c1cda92d05f4766",
+      "sha256": "34896f126584e966202ffd693311f9b35d9b8e355f4abfc694395b94ea63a9b5",
       "executable": false
     },
     "patches/miniflare@5.20260907.0-alpha.patch": {
@@ -3221,11 +3221,11 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "fabc314c15685c9b61e8427a5f8b7e66f79e5a504dfba713aa3c7a5bbf6d2530",
+      "sha256": "919e4053f21ce31fcc398297f76a66183f85f8133b705b2c17cefd851ff6494e",
       "executable": false
     },
     "RELEASE.md": {
-      "sha256": "ec524eebfcd76c2094aa8f2816cd52a654f1a2a69d787a52fb54bc7dbfbf47f8",
+      "sha256": "91a000ef1b965c20ee78ec10f4bd21e12c795d046c1d2aa3aa0fb27c82544b9c",
       "executable": false
     },
     "rer-project.json": {
@@ -4617,7 +4617,7 @@
       "executable": false
     },
     "seed.json": {
-      "sha256": "32632f929626774c9fccc94cd382864959af3a5b9b40a5c1c926b56db59ddff8",
+      "sha256": "7d519963f0c105cf044eca18624205d78d6e65dd2a0e3cac1f085ad028165fa4",
       "executable": false
     },
     "size-check.json": {
@@ -5161,7 +5161,7 @@
       "executable": false
     },
     "src/edition/agent-door/outside-desk-write.ts": {
-      "sha256": "7c29e93dbafe5e42b0a63ce55838e02d6f1f03f2d7de53674bc93639fead8692",
+      "sha256": "1314aa18e77b36cb692396c73951bb8d7560f4e75e2cfc499d25522e0fcdc2ed",
       "executable": false
     },
     "src/edition/agent-door/outside-desk.ts": {
@@ -11545,7 +11545,7 @@
       "executable": false
     },
     "src/modules/outside-desk/write.ts": {
-      "sha256": "aa38ee9068071584fe62f18a9f3302689f5618fd90b5c13c318d509d4c97af5b",
+      "sha256": "9ca11f7833e6ae9c4235b86c9ce03e415867b85ecfeb7b0704bc4a20b6bbbe3d",
       "executable": false
     },
     "src/modules/outside-desk/zendesk-oauth.ts": {
@@ -21597,7 +21597,7 @@
       "executable": false
     },
     "tests/outside-desk/kept-desk.mjs": {
-      "sha256": "337207d44985ac196d0c46c9be912bd6f2f5688155563721456c42f9e11e9f49",
+      "sha256": "be9003901241f6a7b778345cad538e163e957dd7697ab9f611f51a52347118ef",
       "executable": false
     },
     "tests/outside-desk/own-key.mjs": {
@@ -21617,7 +21617,7 @@
       "executable": false
     },
     "tests/outside-desk/second-desk.mjs": {
-      "sha256": "8212a5b392a5d225aab0d9d375f8df422a6a9218ea9f404aebb3db3c3a69705c",
+      "sha256": "7b7d3c47d1f22039f6c7fc2df241ee49e5b8ad3669689550bb1f27ba2124b3f0",
       "executable": false
     },
     "tests/provider-helpers/claude.mjs": {

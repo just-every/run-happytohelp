@@ -62,13 +62,16 @@ export async function approverNames(rt: Runtime, refs: readonly string[]): Promi
   return [...new Set(names)].join(', ')
 }
 
-/** One answer per declared class from the document's unscoped rule, as the quick form writes them. */
+/** One answer per declared class from the document's unscoped rule, as the quick form writes them. "With exceptions" only when another
+ * rule that can decide here gives something else: a rule for all classes never decides one that has an unscoped rule of its own. */
 export function policyAnswer(document: PolicyDocument, cls: ClassId): string {
-  const unscoped = (rule: PolicyDocument['rules'][number]) => scopeFields.every(field => rule[field] === undefined)
-  const rules = document.rules.filter(rule => rule.class === cls || rule.class === '*')
-  const plain = rules.find(rule => rule.class === cls && unscoped(rule)) ?? rules.find(rule => rule.class === '*' && unscoped(rule))
+  type Rule = PolicyDocument['rules'][number]
+  const unscoped = (rule: Rule) => scopeFields.every(field => rule[field] === undefined)
+  const own = document.rules.filter(rule => rule.class === cls), all = document.rules.filter(rule => rule.class === '*')
+  const rules = own.some(unscoped) ? own : [...own, ...all], plain = rules.find(unscoped)
   if (!plain) return rules.length ? 'Custom rules' : 'Not answered'
-  return rules.length > 1 ? `${answers[plain.do]}, with exceptions` : answers[plain.do]
+  const gives = (rule: Rule) => JSON.stringify(rule.do === 'approval' ? [rule.do, [...rule.approver ?? []].sort(), rule.wait] : [rule.do])
+  return rules.some(rule => gives(rule) !== gives(plain)) ? `${answers[plain.do]}, with exceptions` : answers[plain.do]
 }
 
 /** Owner status for an approval: what happened, in a few words. */

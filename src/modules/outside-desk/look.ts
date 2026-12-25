@@ -83,10 +83,11 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
  const all=whole?await desk.waiting():null,named=(JSON.parse(row.named_json) as string[]).slice(0,only?namedEach:desk.many)
  if(all)listed=all.tickets
  const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted
-  FROM outside_tickets t WHERE t.project_id=?${whole?'':' AND t.number IN (SELECT value FROM json_each(?))'}`).bind(row.project_id,...whole?[]:[JSON.stringify([...recent.map(({number})=>number),...named])]).all<Known>()
- const known=new Map(results.map(ticket=>[ticket.number,ticket])),followed=(ticket?:Known)=>ticket!==undefined&&(ticket.state==='waiting'||ticket.drafted>0)
+  FROM outside_tickets t WHERE t.project_id=?${whole?'':` AND (t.number IN (SELECT value FROM json_each(?))${only?'':" OR t.stamp='' AND t.state<>'erased'"})`}`).bind(row.project_id,...whole?[]:[JSON.stringify([...recent.map(({number})=>number),...named])]).all<Known>()
+ const known=new Map(results.map(ticket=>[ticket.number,ticket])),followed=(ticket?:Known)=>ticket!==undefined&&ticket.state!=='erased'&&(ticket.state==='waiting'||ticket.drafted>0||ticket.stamp==='')
  // Those somebody waited on here, or a draft waits on them, and no list shows them any more: those not asked for longest come first.
- const seen=new Set([...listed,...recent].map(({number})=>number)),gone=whole?results.filter(ticket=>followed(ticket)&&!seen.has(ticket.number)).sort((a,b)=>a.seen_at-b.seen_at):[]
+ // One without a stamp has to be read again, listed or not: a note of ours could not be taken away there yet.
+ const seen=new Set([...listed,...recent].map(({number})=>number)),gone=results.filter(ticket=>(whole?followed(ticket):!only&&ticket.stamp==='')&&!seen.has(ticket.number)).sort((a,b)=>a.seen_at-b.seen_at)
  const left=[...new Set([...named,...gone.map(ticket=>ticket.number)])].slice(0,desk.many),became=await desk.now(left)
  // The search can still show a ticket as it was before it was last read here.
  const fresh=new Map([...recent.map(ticket=>[ticket.number,ticket] as const),...became]),every=new Map([...listed.filter(({number,stamp})=>(known.get(number)?.stamp??'')<=stamp).map(ticket=>[ticket.number,ticket] as const),...fresh])
@@ -139,7 +140,7 @@ async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thre
   if(found)statements.push(env.DB.prepare('UPDATE outside_writes SET outcome=?,sent_text=?,outcome_at=? WHERE id=? AND outcome IS NULL AND content IS NOT NULL').bind(found.outcome,found.sent,now,draft.id))
  }
  if(!thread||!ticket){
-  if(known)statements.push(env.DB.prepare("UPDATE outside_tickets SET state='finished',excerpt='',waiting_since=NULL,quiet_at=coalesce(quiet_at,?),seen_at=? WHERE id=?").bind(now,now,known.id))
+  if(known)statements.push(env.DB.prepare("UPDATE outside_tickets SET state='finished',stamp='gone',excerpt='',waiting_since=NULL,quiet_at=coalesce(quiet_at,?),seen_at=? WHERE id=?").bind(now,now,known.id))
   return statements
  }
  const state=threadState(thread),last=lastPublic(thread),waits=state==='waiting'

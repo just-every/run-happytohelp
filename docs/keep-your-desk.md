@@ -99,7 +99,7 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
   round each morning, a question that comes at six in the evening waits until the next day. Each timed look starts your
   agent and uses some of its plan, also when nobody waits.
 - **A program does**, when a customer has written, and only then. [HappyToHelp brings one](#start-your-agent-only-when-a-customer-waits),
-  from version 0.4.141. If you write your own, [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes)
+  from version 0.4.142. If you write your own, [Hear when somebody outside writes](AGENT-DOOR.md#hear-when-somebody-outside-writes)
   has what it needs to know.
 - **HappyToHelp does not.** It has no way to call your agent. Neither does a new key, a new message in your
   desk or the [webhook](#how-soon-it-sees-a-new-message): that only makes HappyToHelp look sooner.
@@ -108,7 +108,7 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
 
 ### Start your agent only when a customer waits
 
-From version 0.4.141 HappyToHelp brings a small program for the computer on which your agent runs. That computer's own timer
+From version 0.4.142 HappyToHelp brings a small program for the computer on which your agent runs. That computer's own timer
 runs it every five minutes, day and night. It asks HappyToHelp whether a customer waits, and starts your agent only
 then. It works on a Mac and on Linux, with Claude Code or Codex, and needs Node 20 or newer.
 
@@ -299,6 +299,9 @@ Answers go out in the name of the person who connected. Choose **Change the name
 another person from your desk. Private notes always come from the account that connected, and their first line says that
 your agent wrote them.
 
+While no agent may answer a customer in your desk, the page says only whose name is on the private notes, and offers no other name. That is so when you have no Business connected
+and no key with **Look, work and ask**.
+
 Freshdesk lists your team only for an administrator's key. With any other key, **Change the name** offers only
 the person who connected, and says why. If you chose another name with an administrator's key, and later connect again with a key that
 may not use it, answers go out in the name of whoever connected.
@@ -440,7 +443,8 @@ Rests on ticket #2172. The customer does not see this note.
 ```
 
 **The first line** is there because your desk shows the note under the name of whoever connected. It names your agent as you named its key at
-`/agents/keys`, or as your Business calls it. Notes from before version 0.4.141 have no such line and stay as they are.
+`/agents/keys`, or as your Business calls it. Notes from before version 0.4.142 have no such line and stay as they are.
+Did you change our files yourself so that the note names your agent? Drop that change with 0.4.142, or the note says it twice.
 
 **The open question** is there only when your agent needs something that only your team knows, such as whether
 a parcel has left, or when a teammate wrote “your call”. It is one line for whoever watches the desk, and your agent is

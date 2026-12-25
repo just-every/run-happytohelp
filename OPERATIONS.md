@@ -231,8 +231,9 @@ real deployment.
    account you will deploy to, then **Manage Account → Account API Tokens →
    Create Token → Create Custom Token**.
 2. Add the four account permissions below, keep **Account Resources** on that
-   one account, and give the token an end date a few days away. Create the token and copy it.
-   HappyToHelp does not keep it: once the deploy is done you can delete it, and make a new one for the next deploy.
+   one account, and let the token end tomorrow: choose tomorrow's date as its end. A date counts from
+   00:00 UTC, so today's date would be over already. If your evening is close to that hour, take the day after.
+   Create the token and copy it. HappyToHelp does not keep it: delete it once the deploy is done, and make a new one for the next deploy.
 3. Copy the **Account ID** (see [Find your account ID](#find-your-account-id)).
 4. If you’re using an env file, put both values in a file only you can read. Clear any exported Cloudflare credentials before running the command:
 

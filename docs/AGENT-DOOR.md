@@ -144,7 +144,7 @@ the Business signs in can work. The page then says so and makes no key.
 
 ## Let your Business ask, and not enter
 
-A linked Business signs what lets agents, people and answers in here. From version 0.4.133 you can choose that your Business
+A linked Business signs what lets agents, people and answers in here. From version 0.4.134 you can choose that your Business
 may **ask, not enter**. Then nothing your Business signs can open HappyToHelp or loosen your rules, whoever holds its
 signing key. That is so for the tickets here and for the [Zendesk or Freshdesk you keep](keep-your-desk.md).
 
@@ -214,9 +214,9 @@ you have both, the words go nowhere and you answer on `/agents`.
 - **Later deploys keep it.** Deploy as before: a HappyToHelp that is linked to a Business needs the same `--env-file` with the lines
   that link it, and your Business approves the deploy. It can refuse the deploy. Neither the lines nor its answer change this choice,
   which is a secret of your Worker, `RER_BUSINESS_ACCESS`.
-- **A version older than 0.4.133 does not know the choice and lets your Business in again**, with its next signed rules. So does a
+- **A version older than 0.4.134 does not know the choice and lets your Business in again**, with its next signed rules. So does a
   rollback in Cloudflare to a deployment from before you chose it. `rer deploy --put-back` refuses to go there.
-  When you come back to 0.4.133 or newer after that, run `enter` and then `ask`, so that whatever it opened in between ends.
+  When you come back to 0.4.134 or newer after that, run `enter` and then `ask`, so that whatever it opened in between ends.
 - **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent, and a
   **Look, work and ask** key ends.
 

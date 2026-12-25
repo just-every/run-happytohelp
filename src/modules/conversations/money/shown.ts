@@ -2,14 +2,16 @@ import type {Env} from '../../../platform/env'
 import {customerFacts} from '../../customers/facts/read'
 import {amounts,said,same,type Amount} from './amounts'
 import {spelledSum} from './currency'
+import {explains} from './explains'
 import {mentionsMoney,readMoney,type MoneyReading,type TicketWords} from './judge'
 import {plain,sentences,withoutQuotes} from './text'
 import {publishedPrices,ticketWords} from './ticket'
 import {changesPrice,givesIn,languagesOf,tellsOfPayment} from './words'
 
 /** What the words of a manager show about money. The manager judges what they do; this only says where to look, and which sum is new.
- * `sum`: why a sum counts as new, or null. `mentions`: they speak of money in any way these lists know. */
-export interface ShownMoney {reading:MoneyReading;sum:string|null;mentions:boolean}
+ * `sum`: why a sum counts as new, or null. `mentions`: they speak of money in any way these lists know. `doubt`: the
+ * reading without the sentences that only explain how something works, which is what a manager is asked about again. */
+export interface ShownMoney {reading:MoneyReading;sum:string|null;mentions:boolean;doubt:MoneyReading}
 
 /** A sum the company has said nowhere yet. One that a payment shows, or that the customer wrote, is only repeated, unless its sentence
  * gives or changes something. */
@@ -40,5 +42,6 @@ export async function shownMoney(env:Env,projectId:string,conversationId:string|
  // repeated sum, because it can be given in words no list knows.
  const known=[...payments,...(ticket.asks?[]:ticket.customer.flatMap(wrote=>amounts(plain(wrote))))]
  const reading=readMoney(words,ticket,published)
- return {reading,sum:newSum(words,ticket.customer,published,known),mentions:reading.gives||mentionsMoney(words)}
+ return {reading,sum:newSum(words,ticket.customer,published,known),mentions:reading.gives||mentionsMoney(words),
+  doubt:reading.gives?readMoney(words,{...ticket,asks:ticket.asksUs??ticket.asks},published,explains):reading}
 }

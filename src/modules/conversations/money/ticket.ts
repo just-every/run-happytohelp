@@ -1,6 +1,7 @@
 import type {Env} from '../../../platform/env'
 import {anonymousReaders,visibleArticleSql} from '../../knowledge/door'
 import {amounts,type Amount} from './amounts'
+import {asksOfUs} from './explains'
 import {readMoney,speaksOfGiving,type MoneyReading,type TicketWords} from './judge'
 import {plain} from './text'
 
@@ -9,7 +10,7 @@ const recent=30
  * giving it: "let me check" settles nothing. */
 export function spokenOnTicket(said:readonly {customer:boolean;text:string}[]):TicketWords{
  const last=said.slice(0,recent),settled=last.findIndex(row=>!row.customer&&speaksOfGiving(row.text)),open=settled<0?last:last.slice(0,settled)
- return {customer:last.filter(row=>row.customer).map(row=>row.text),asks:open.some(row=>row.customer&&speaksOfGiving(row.text))}
+ return {customer:last.filter(row=>row.customer).map(row=>row.text),asks:open.some(row=>row.customer&&speaksOfGiving(row.text)),asksUs:open.some(row=>row.customer&&asksOfUs(row.text))}
 }
 export async function ticketWords(env:Env,projectId:string,conversationId:string):Promise<TicketWords>{
  const {results}=await env.DB.prepare(`SELECT content,actor_role FROM messages WHERE project_id=? AND conversation_id=? AND erased_at IS NULL AND content IS NOT NULL ORDER BY revision DESC LIMIT ${recent}`)

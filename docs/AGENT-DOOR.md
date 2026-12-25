@@ -424,8 +424,9 @@ payment of theirs shows, unless the customer waits for an answer about money or 
 **When HappyToHelp asks you once more.** It knows the plain words for money in English, German,
 French, Spanish, Italian, Dutch, Portuguese, Swedish, Danish, Norwegian, Polish and Finnish, and a
 few in other languages. They hold nothing by themselves. When one of them stands in a message you
-called `none`, or you say yes, no or "it is done" to a customer who asked for money, the call is
-refused with `money_look_again`. Nothing is sent, and the answer quotes the sentence. Read it
+called `none`, or you say yes, no or "it is done" to a customer who asked you for money, the call is
+refused with `money_look_again`. An English sentence that only tells how invoices work, such as "This
+changes that invoice only", is left out where HappyToHelp knows its form. Nothing is sent, and the answer quotes the sentence. Read it
 again and make the same call with the same words, a new `idempotency_key` and `none` or
 `decides` in `money`. That second answer decides. It counts for these exact words on this ticket,
 so you are asked about them once. Changed words can be asked about again. The same

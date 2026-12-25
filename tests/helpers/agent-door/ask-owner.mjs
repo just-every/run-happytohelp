@@ -177,6 +177,11 @@ export async function askOwnerJourney(t){
  const second=await call(reply,{...again,idempotency_key:randomUUID()})
  assert.equal(second.receipt?.standing_approval,grant.id,JSON.stringify(second))
  assert.equal(await mailed(button.content),1)
+ // A sentence that only tells how invoices work is no question. The same one beside something the company gives is.
+ const lou=await write('lou'),explained=await args(lou,'You can still bill just that client in pounds. This changes that invoice only, so your other invoices stay in Australian dollars.')
+ assert.equal((await call(reply,explained)).receipt?.standing_approval,grant.id)
+ const given=await call(reply,await args(lou,'This changes that invoice only, and the one from March is cancelled.'))
+ assert.deepEqual([given.error.code,given.error.sentence],['money_look_again','This changes that invoice only, and the one from March is cancelled.'])
  // Other words are another question. When the manager now says that they decide, the owner is asked and reads both answers.
  const promise=await args(ela,'We refund the whole month to your card.')
  assert.equal((await call(reply,promise)).error.code,'money_look_again')

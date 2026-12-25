@@ -1,10 +1,11 @@
 import {amounts,namesCurrency,said,same,withoutAmounts,type Amount} from './amounts'
 import {standsForMoney} from './currency'
 import {plain,sentences,withoutQuotes} from './text'
-import {answersNow,changesPrice,givesIn,givesOnlySums,languagesOf,tellsOfPayment} from './words'
+import {answersNow,changesPrice,givesIn,givesOnlySums,languagesOf,tellsOfPayment,type Reading} from './words'
 
-/** What was said on the ticket: everything the customer wrote, and what they still ask for in money. */
-export interface TicketWords {customer:readonly string[];asks:boolean}
+/** What was said on the ticket: everything the customer wrote, and whether they still speak of money. `asksUs`: and ask it of the company,
+ * not how they do something with their own clients. */
+export interface TicketWords {customer:readonly string[];asks:boolean;asksUs?:boolean}
 /** What a reply shows about money, read from its words, what the customer asked and the prices the company has published. `gives`: it
  * gives, promises, refuses or changes money, or names a price that is not published. Words that show nothing prove nothing: a promise can
  * be said in a way no list knows. `why` ends a sentence such as "It is held because", and `sentence` is the one it rests on, as written. */
@@ -14,11 +15,13 @@ export type MoneyReading={gives:false}|{gives:true;why:string;sentence:string;am
  counted:boolean}
 const quoted=(word:string)=>`“${word.replace(/\s+/g,' ').slice(0,60)}”`
 
-export function readMoney(reply:string,ticket:TicketWords={customer:[],asks:false},published:readonly Amount[]=[]):MoneyReading{
+/** `explains`: which sentences with a word for money are left out, because they only tell how something works (explains.ts). */
+export function readMoney(reply:string,ticket:TicketWords={customer:[],asks:false},published:readonly Amount[]=[],explains:(part:string,reading:Reading,text:string)=>boolean=()=>false):MoneyReading{
  const own=withoutQuotes(reply,ticket.customer),text=plain(own),reading=languagesOf(text),parts=sentences(text),named=amounts(text)
  const written=(part:string)=>sentences(own).find(one=>plain(one).trim()===part)??part
  for(const part of parts){
   const word=givesIn(part)??changesPrice(part,reading)
+  if(word&&explains(part,reading,text))continue
   if(word)return {gives:true,why:`it speaks of ${quoted(word)}`,sentence:written(part),amounts:named,
    counted:countable(part)&&parts.every(other=>other===part||!givesIn(other)&&!changesPrice(other,reading)&&!amounts(other).length)}
   const here=amounts(part),unknown=here.find(one=>!published.some(price=>same(price,one)))

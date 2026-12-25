@@ -7,9 +7,13 @@ ask|ask-with-words|enter`; no message can change it.
 rer moves the five settings a tool trusts its Business by into one variable, `RER_BUSINESS_ASK`. A tool that reads only the five
 runs as one without a Business, also a version that never heard of this. `gate.ts` alone reads what stands in the one.
 
+The choice also stands in the secret `RER_BUSINESS_ACCESS` (`ask@<time>`, `ask-with-words@<time>`). An older rer drops a variable it does
+not know and may put the five back, but it keeps every secret, and `underAccessSetting` takes the five away again while that one is there.
+`RER_OWNER_PROOF_SECRET` stays on the Worker under its own name: it opens nothing, and the tool goes on proving its owner answer with it.
+
 | Part | What it does |
 |---|---|
-| `setting.mjs` | The variable: what rer writes and the tool reads |
+| `setting.mjs` | The variable and the secret: what rer writes and the tool reads |
 | `begin.ts` | Ends once what was given out before: passes, keys, grants, lasting yeses, waiting requests, and the app's sign-ins |
 | `limits.ts` | The Business's signed rules as a limit beside the owner's. They can only make them stricter |
 | `gate.ts` | Every request of the Business: the few it still answers, `403 business_may_only_ask` for all others |
@@ -19,7 +23,8 @@ runs as one without a Business, also a version that never heard of this. `gate.t
 ## Taking it into a tool
 
 1. Apply `schema/business-access.sql` as a migration of the tool.
-2. At the start of every handler (fetch, queue, scheduled, email), call `beginAsking` where `readAsk(env.RER_BUSINESS_ASK)` says the
+2. At the start of every handler (fetch, queue, scheduled, email), before anything else reads the settings, take them from
+   `underAccessSetting(env)`. Declare `RER_BUSINESS_ACCESS` as an optional secret in `deploy.json`. Then call `beginAsking` where `readAsk(env.RER_BUSINESS_ASK)` says the
    setting is on, else `endAsking`. Its `ends` are the tool's own statements that end sessions, sign-in links, invitations and apps.
 3. Give each request to `businessGate` before any other route; null means that it is none of the Business's.
 4. Add `businessAccess`, `ownerSection` (`accessSection`) and `companyPolicy` (`limitedPolicy`) to the agent door's options.

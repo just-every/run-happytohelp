@@ -1,6 +1,7 @@
 import type {Env} from '../../platform/env'
 import {continuation,fingerprint,position,restart,type Frontier} from './queue-cursor'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {memberAccess} from '../../modules/access/gate'
 import {currentGrant} from './local-credentials'
 import {actorFor,redacted} from './read'
@@ -92,9 +93,9 @@ export async function conversationList(env:Env,ctx:ToolContext,args:ListArgs){
   ORDER BY ${oldest_first?'turn.created_at':'c.updated_at DESC'},c.id`).bind(...params,limit+1,offset,actor.projectId)
  const prefix=env.DB.prepare(`SELECT c.id,c.revision,c.ticket_version,${turnSql} needs_reply_message_id${moved}${mail_stopped?','+stopFrontierSql:''}
   ${source} LIMIT ?`).bind(...params,offset)
- // A queue summary, like older_waiting, for the linked Business owner alone and with the desk's own checks. Another owner of
+ // A queue summary, like older_waiting, for the linked owner alone, by a Business or an own key, and with the desk's own checks. Another owner of
  // this workspace is not enough. Never return a ticket, message or event id: opening the desk needs its own permission.
- const desk=ctx.grant && ctx.clientId==='rer-business' && access.key==='owner' && needs_reply && Object.keys(args).every(k=>k==='needs_reply')
+ const desk=(ctx.grant && ctx.clientId==='rer-business' || isOwnKeyAgent(ctx.agent.id)) && access.key==='owner' && needs_reply && Object.keys(args).every(k=>k==='needs_reply')
   ?leftOut(env,ctx,access,actor.projectId,0):null
  const linked=env.DB.prepare('SELECT 1 FROM h2h_business_project WHERE singleton=1 AND project_id=? AND owner_user_id=?').bind(actor.projectId,actor.id)
  const [prior,current,excluded,owns]=await env.DB.batch<Frontier & {project_id:string;evidence:string|null;stopped_json?:string;requester_json?:string|null;latest_json?:string|null;automatic_json?:string|null;moved_in_json?:string|null;other_desk_json?:string|null;scheduled_json?:string|null;status:string}>([prefix,page,...(desk?[desk,linked]:[])])

@@ -5,20 +5,21 @@ import {recentStepUp,STEP_UP_MS} from '../../modules/identity/two-factor/state'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {openedFromBusiness} from '../../modules/identity/business-open.mjs'
 import {escape,mailLink,linkScript} from './hosted-management-page'
+import {DRAFT,EARLIER,LEARN,LIST,READ,REPORT} from './outside-desk-names'
 import {nativeSession} from './people'
 
 const own=(...names:string[])=>names.map(name=>'happytohelp.'+name)
 
-/** What a key the owner makes opens. "Look only" opens nothing that writes: the door refuses to start otherwise.
- * "Look and work" adds internal work. A message to a customer, a published article, settings, imports and the
+/** What a key the owner makes opens, in the desk he keeps too. "Look only" opens nothing that writes: the door refuses to start
+ * otherwise. "Look and work" adds internal work. A message to a customer, here or there, a published article, settings, imports and the
  * switch to automatic replies need the signed access of a Business and stay out. */
 export const ownKeyScopes:OwnKeyOptions={
  look:[...own('conversations.list','conversations.read','context.read','notes.read','drafts.read','people.read','teammates.list',
   'articles.list','articles.read','saved_replies.list','saved_replies.read','facts.list','held_mail.list','held_mail.read',
-  'notices.read','settings.read','reports.read','workflows.read','ai.read','ai_replies.read','integrations.read','jobs.read','operations.read'),'events:read'],
- work:own('conversations.draft','conversations.note','conversations.assign','conversations.status','conversations.update','conversations.link',
+  'notices.read','settings.read','reports.read','workflows.read','ai.read','ai_replies.read','integrations.read','jobs.read','operations.read'),LIST,READ,EARLIER,REPORT,'events:read'],
+ work:[...own('conversations.draft','conversations.note','conversations.assign','conversations.status','conversations.update','conversations.link',
   'conversations.no_reply_needed','conversations.spam','articles.draft','articles.revise','facts.record','facts.update',
-  'saved_replies.create','saved_replies.update','held_mail.release','people.do_not_write','opt_outs.bring'),
+  'saved_replies.create','saved_replies.update','held_mail.release','people.do_not_write','opt_outs.bring'),DRAFT,LEARN],
 }
 
 /** A key outlives the session that makes it, so making one asks for the same recent step-up as an API token or an export.

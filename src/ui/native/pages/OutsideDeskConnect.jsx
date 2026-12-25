@@ -41,7 +41,8 @@ export default function OutsideDeskConnect({desk,busy,act,onConnected}){
 
 function Asked({name,zendesk}){
  return <>
-  <p>Your agent then answers the open tickets in {name}. Your team goes on working there as today.</p>
+  <p>Your agent then sees the open tickets in {name} and leaves its answers there as private notes. Your team goes on working there as today.</p>
+  <p>It gets in through your Run Edit Run Business, or without one with <a href="/agents/keys">a key that you make yourself</a>.</p>
   <ul>
    <li><b>Who does what.</b> {zendesk?'A Zendesk admin makes one entry in Zendesk (step 1). Then you sign in at Zendesk and allow the access (step 2). It takes a few minutes, and one person can do both.':'You copy your key in Freshdesk (step 1) and paste it here (step 2).'}</li>
    <li><b>What it costs.</b> HappyToHelp charges nothing{zendesk?', and the entry is part of your Zendesk plan, from Support Team or Suite Team up':'. Your Freshdesk plan must have API access'}. HappyToHelp itself should run on Cloudflare’s Workers Paid plan: from US$5 a month for your whole Cloudflare account (<a href={workersPrice} target="_blank" rel="noreferrer">Cloudflare’s prices</a>, read in December 2026). If you have that plan, this adds nothing.</li>

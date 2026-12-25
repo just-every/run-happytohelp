@@ -9,12 +9,12 @@ import {isQuestion} from '../../modules/outside-desk/own-notes'
 import {quoted} from '../../modules/outside-desk/words'
 import {stillFits} from '../../modules/outside-desk/write'
 import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
+import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {targetId} from './input'
+import {DRAFT,EARLIER,LIST,READ} from './outside-desk-names'
 import {accessFor} from './read'
 import {invalidArgument} from './refusals'
 
-export const deskTool=(verb:string)=>'happytohelp.outside_desk.'+verb
-export const LIST=deskTool('list'),READ=deskTool('read'),EARLIER=deskTool('earlier'),DRAFT=deskTool('draft')
 export const clauses=['CONVERSATION-001','ACCESS-001']
 export const object=(properties:Record<string,JsonSchema>)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false})
 export const outsideId={...targetId,description:`The ticket in the other desk, as id in a row of ${LIST}. Not the number people see there: ${READ} takes that and gives this id.`}
@@ -37,11 +37,13 @@ export async function asking<T>(ask:()=>Promise<T>){
   throw error
  }
 }
+/** The owner let this agent in: he consented for his Business, or gave it a key of his own that opens this desk. A key from before
+ * keys opened it holds no scope for it. An application connected by a workspace key has neither. */
+const letIn=(ctx:ToolContext)=>(Boolean(ctx.consent)||isOwnKeyAgent(ctx.agent.id)&&ctx.scopes.includes(READ))&&!ctx.clientId?.startsWith('edition:')
 /** What `deskActor` asks, for a read that leaves the other desk out instead of refusing. */
-export const maySeeDesk=(ctx:ToolContext,access:MemberAccess)=>Boolean(ctx.consent)&&!ctx.clientId?.startsWith('edition:')&&access.permissions.has('conversations.reply')&&!access.ticketScope
-/** An application connected by a workspace key has no owner's grant, so it never gets another desk's tickets. */
+export const maySeeDesk=(ctx:ToolContext,access:MemberAccess)=>letIn(ctx)&&access.permissions.has('conversations.reply')&&!access.ticketScope
 export async function deskActor(env:Env,ctx:ToolContext):Promise<Actor>{
- if(!ctx.consent||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
+ if(!letIn(ctx))throw new ToolRefusal('insufficient_scope')
  const {actor,access}=await accessFor(env,ctx,'conversations.reply')
  // The other desk has no groups that HappyToHelp knows, so a teammate limited to some tickets here gets none there.
  if(access.ticketScope)throw new ToolRefusal('not_found',undefined,{reason:'Whoever connected this agent may read only some tickets. The other desk is for people who may read all.'})

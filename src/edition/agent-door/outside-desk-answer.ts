@@ -15,8 +15,8 @@ import {decideMoney,moneyInput,requireMoneySaid} from './money-hold'
 import {moneySaid,twiceItems} from './money-look'
 import {recovered} from './outside-desk-draft'
 import {writeOnce} from './outside-desk-write'
-import {ANSWER_TOOL,OUTSIDE_ANSWER,WITHDRAW} from './outside-desk-names'
-import {asking,baseInput,clauses,connectedDesk,deskActor,DRAFT,groundsLine,LIST,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,threadNow,wordsInput,written,writtenOutput,type Current,type Named,type Opened} from './outside-desk-shared'
+import {ANSWER_TOOL,DRAFT,LIST,OUTSIDE_ANSWER,WITHDRAW} from './outside-desk-names'
+import {asking,baseInput,clauses,connectedDesk,deskActor,groundsLine,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,threadNow,wordsInput,written,writtenOutput,type Current,type Named,type Opened} from './outside-desk-shared'
 import {protectedText} from './read'
 
 interface Prepared extends Opened,Current {desk:OutsideDesk;grounds:Named;content:string}

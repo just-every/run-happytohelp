@@ -9,9 +9,9 @@ import {ToolRefusal,type JsonSchema,type ToolContext,type ToolDefinition} from '
 import {cannotWait,cannotWaitSchema} from './cannot-wait'
 import {kindsSchema,kindsShown,kindsStatement} from './answer-kinds'
 import {targetId} from './input'
-import {ANSWER_TOOL,WITHDRAW} from './outside-desk-names'
+import {ANSWER_TOOL,DRAFT,EARLIER,LEARN,LIST,READ,REPORT,WITHDRAW} from './outside-desk-names'
 import {ownerAnswers} from './outside-desk-answers'
-import {asking,clauses,connectedDesk,deskActor,deskTool,DRAFT,EARLIER,LIST,object,openNumber,openTicket,outsideId,READ,threadThere} from './outside-desk-shared'
+import {asking,clauses,connectedDesk,deskActor,object,openNumber,openTicket,outsideId,threadThere} from './outside-desk-shared'
 import {readClasses,redacted} from './read'
 import {withSupportReadEffects} from './read-effects'
 import {invalidArgument} from './refusals'
@@ -43,7 +43,7 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
  {connected:{type:'boolean'},desk:maybe,state:text,looked_at:when,look_error:maybe,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},answers_as:maybe,
   waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'A reply of yours to the last message is there already, as a private note.'},question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
-  corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text}),description:`Drafts a person changed before sending. If one teaches something general, keep it with ${deskTool('learn')}.`},
+  corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text}),description:`Drafts a person changed before sending. If one teaches something general, keep it with ${LEARN}.`},
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
@@ -121,7 +121,7 @@ const earlierTool=(env:Env)=>reads(env,EARLIER,'Find earlier answers in the othe
   return {answers:found.map(answer=>({...answer,status:shownStatus(answer.status),question:answer.question.slice(0,2000),answer:answer.answer.slice(0,4000),all_answers:shownAnswers(answer.all_answers,row)})),coverage:{...coverage,answered_lately:coverage.answered_lately.map(item=>({...item,status:shownStatus(item.status)}))}}
  })
 const counts={type:'object',additionalProperties:{type:'integer'}},waited={type:['object','null'],properties:{tickets:{type:'integer'},median_minutes:{type:['integer','null']}}}
-const reportTool=(env:Env)=>reads(env,deskTool('report'),'What was done in the other desk',`Counts since the desk was connected. ${reportWords.waiting} ${reportWords.drafts} ${reportWords.questions} ${reportWords.first_answer} ${reportWords.kept}`,{},
+const reportTool=(env:Env)=>reads(env,REPORT,'What was done in the other desk',`Counts since the desk was connected. ${reportWords.waiting} ${reportWords.drafts} ${reportWords.questions} ${reportWords.first_answer} ${reportWords.kept}`,{},
  {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when,looks_at:{type:'integer'},beyond:when}),open_there:when,drafts:counts,questions:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited})},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)

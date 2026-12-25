@@ -4,7 +4,8 @@ import type {MemberAccess} from '../../modules/access/gate'
 import {excludedWorkspaceSql} from '../../modules/integrations/turn-authority'
 import type {ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import type {OutsideEvent} from '../../vendor/agent-base/modules/agent-door/outside'
-import {maySeeDesk,READ} from './outside-desk-shared'
+import {READ} from './outside-desk-names'
+import {maySeeDesk} from './outside-desk-shared'
 
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex')
 /** Takes the project and a time. The store notes `heard_at` once for each message a customer waits with (migration 381). */

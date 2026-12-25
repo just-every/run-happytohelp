@@ -63,10 +63,11 @@ function OutsideDeskWorkspace({projectId}){
  if(!desk)return <div className="move-in-page">{news}{error?<button type="button" className="btn btn-white" onClick={open}>Try again</button>:<p role="status">Checking your help desk…</p>}</div>;
  const connect=<OutsideDeskConnect desk={desk} busy={busy} act={act} onConnected={open}/>;
  return <div className="move-in-page" data-outside-desk={desk.connected?desk.state:'none'}>
-  <p>Keep Zendesk or Freshdesk. Your agent answers the open tickets there through HappyToHelp.</p>
+  <p>Keep Zendesk or Freshdesk. Your agent works on the open tickets there through HappyToHelp.</p>
   {news}
   {!desk.connected?<>{connect}<p className="settings-note">Do you want to leave your old help desk? <Link to={`/projects/${encodeURIComponent(projectId)}/move-in`}>Move in</Link> brings your history here.</p></>:<>
    <WaitingNow desk={desk}/>
+   <p className="settings-note">Without a Run Edit Run Business, your agent gets in with <a href="/agents/keys">a key that you make yourself</a>. It reads these tickets and leaves private notes. It never writes to a customer.</p>
    {works?<OutsideDeskStatus desk={desk} busy={busy} looking={looking} act={act} onLook={look} onChanged={load}/>:connect}
    <OutsideDeskReport desk={desk}/>
    <OutsideDeskRules rules={desk.rules} busy={busy} act={act} ask={ask} base={base} onChanged={load}/>

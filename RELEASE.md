@@ -21,7 +21,7 @@ Your Run Edit Run Business may now ask in HappyToHelp, and not enter, if you cho
 
 **Before you rely on it**
 
-- **A version older than 0.4.134 does not know the choice and lets your Business in again**, with its next signed rules. The same holds for a rollback in Cloudflare to a deployment from before you chose it.
+- **A version older than 0.4.134 does not know the choice and lets your Business in again**, with its next signed rules. The same holds for a rollback in Cloudflare to a deployment from before you chose it. **Never go back further than 0.4.131 with the choice on:** on 0.4.130 or older your Business can read again and may go on showing that it may only ask. Run `pnpm run business-access enter` first, or stop at 0.4.131.
 - It was tried with invented data, a played Cloudflare account and a stand-in Business, never with a real company.
 - You can use **Apply** on Today with HappyToHelp 0.4.128 or newer. A request to which you said yes on an older version, or just before an update, and nothing happened, you decide alone, under **Agents** in HappyToHelp. If you go back to a version older than 0.4.128, the old warning about **Apply** holds again.
 
@@ -45,7 +45,9 @@ Refresh tool discovery with `tools/list`. There is no new tool, and an agent of 
 
 ### Returning to 0.4.133
 
-**First, where a Business may only ask:** 0.4.133 does not know that choice. Your Business can enter again there, with its next signed rules, also when `RER_BUSINESS_ACCESS` stays on the Worker. If that is not right for you, stay on 0.4.134.
+**First, where a Business may only ask:** 0.4.133 does not know that choice. Your Business can enter again there, with its next signed rules, also when `RER_BUSINESS_ACCESS` stays on the Worker. Tell the owner first: the choice is then off. If that is not right for them, stay on 0.4.134.
+
+**From there, never go back further than 0.4.131.** On 0.4.130 or older, what the Business signs opens your customers' words again, and the Business may not notice: it can go on showing that it may only ask. If you came from 0.4.130 or older, go back to 0.4.131 or newer, or run `pnpm run business-access enter` first.
 
 Settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Never let both versions serve at the same time.
 
@@ -55,6 +57,6 @@ Pause and drain again, and back up D1. Then restore the recorded 0.4.133 Worker 
 - **Scheduled answers that the owner's own rule let go** may not be sent in 0.4.133. Look at each one that waits before you go back.
 - **When you start 0.4.134 again with the secret still there**, your Business may only ask again. If its signed rules arrived in between, everybody signs in once more, and every key, pass, paired computer and rule ends as on the first day, and the chat widget gets a new secret again. If you are not sure that they did, run `pnpm run business-access enter` and then `ask`.
 
-**Back to 0.4.132 or older, if you came straight from there:** follow **Returning to 0.4.132** under 0.4.133, and what stands under each older version, in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.134/CHANGELOG.md), with the Worker you recorded. Keep migrations 385 and 386 and their ledger entries.
+**Back to 0.4.132 or older, if you came straight from there** (where a Business may only ask, no further than 0.4.131, see above): follow **Returning to 0.4.132** under 0.4.133, and what stands under each older version, in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.134/CHANGELOG.md), with the Worker you recorded. Keep migrations 385 and 386 and their ledger entries.
 
 Never replay jobs, approvals or provider requests.

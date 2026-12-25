@@ -6,6 +6,9 @@ export type Ending = (only: { sql: string; values: string[] }) => D1PreparedStat
 export interface BeginOptions { db: D1Database; ask: Ask; now(): number; ends?: Ending }
 
 const begun = new Set<string>()
+/** While a new version spreads, an old one can still let the Business in. rer then has this begin once more (deploy-kit
+ * business-access.mjs), so the record is read at every request until that time is over. */
+const SPREADS_FOR = 15 * 60_000
 export const PAUSED_BY_BUSINESS = 2
 
 /** The first request after the owner turned the setting on ends what let anybody in before it: the policy that admits passes, every
@@ -36,7 +39,7 @@ export async function beginAsking({ db, ask, now, ends }: BeginOptions): Promise
       ...ends?.(only) ?? [],
     ])
   }
-  begun.add(name)
+  if (now() - ask.since > SPREADS_FOR) begun.add(name)
 }
 
 const over = new WeakSet<D1Database>()

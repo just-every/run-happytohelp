@@ -141,6 +141,36 @@ activity on `/agents`.
 Where your Business sends a policy with catalogue `rer-agent-classes/2`, only agents that
 the Business signs in can work. The page then says so and makes no key.
 
+## Let your Business ask, and not enter
+
+A linked Business signs what lets agents, people and answers in here. If only you are to hold the key to your customers'
+mail, choose that your Business may **ask, not enter**. Run this on the computer that deploys HappyToHelp, with your own
+Cloudflare login:
+
+```sh
+pnpm exec rer deploy --business ask --environment production
+```
+
+Nothing your Business signs then opens HappyToHelp, whoever holds its signing key. It still gets the count of what waits,
+the list of what agents did (action, time, result and record ID, no names and no text), and Stop. Its rules can only make
+yours stricter. **What your Business can do here** on `/agents` says it in full, with what this does not cover: our software
+and its updates, what your own agent writes in reports, and whoever can use your Cloudflare login or your computer.
+
+- **Before.** Set a password under **Profile → Security**, or use your own mail provider: sign-in links sent through Run Edit
+  Run stop. Without either, the command changes nothing and says so. It also refuses while your customers' mail runs
+  through Run Edit Run.
+- **When it is on.** Everybody is signed out once. Every agent key, pass, connected app, open request and lasting yes from
+  before ends. API tokens and webhooks made in Settings go on, so look through them, and through your team.
+- **Your own agent.** Make its key at `/agents/keys`. There is a third choice now, **Look, work and ask**: it can also write
+  an answer to a customer, and each one waits for your yes, whatever the rules say.
+- **Answer in HappyToHelp, or on Today.** With `ask` no words leave, and you answer on `/agents`. With
+  `rer deploy --business ask-with-words` the helper on your computer carries the words of each waiting request to your
+  Business and your answer back. **Those words can quote a customer.** An answer counts only with your agent's key, and only for
+  the exact words that were shown.
+- **Off.** `rer deploy --business enter` lets the Business in again, as before.
+- **Older versions.** A version of HappyToHelp from before this setting keeps the Business out too. Its count, activity and
+  Stop then wait until you update. Only a rollback in Cloudflare to a deployment from before you chose this lets it in again.
+
 ## Send a reply or publish a draft
 
 What mails a customer who has an address: a receipt for the first message on a

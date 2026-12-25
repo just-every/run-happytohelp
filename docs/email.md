@@ -465,19 +465,19 @@ Repeat for both client inputs and, only if not already installed, `INTEGRATION_E
 
 ### Google Gmail setup
 
-Before you begin, make sure that you can confirm it is you in HappyToHelp: the last step asks for your password or an emailed sign-in link. Without a password, and with email off, first [set one with the one-time link](account-security.md#signing-in-when-the-installation-sends-no-email), or turn on [the owner's sign-in link](#send-only-the-owners-sign-in-link) and set a password under **Profile → Security**.
+Do you keep answering in Gmail, and should HappyToHelp only read? Follow
+[Read a Gmail mailbox, without sending](gmail-read-only.md) and nothing here.
 
-1. Sign in to the [Google Cloud console](https://console.cloud.google.com/) with the account that will own the OAuth app. Create or select a project, then enable the **Gmail API** under **APIs & Services → Library**.
-2. Open **Google Auth Platform** (the OAuth consent screen under **APIs & Services** in some consoles). Set the app name, support email and developer contact. Choose **Internal** only for mailboxes in your Google Workspace organization; otherwise choose **External**. For External testing, add the intended mailbox account under **Audience → Test users**.
-3. Under **Data Access**, add these scopes that HappyToHelp requests:
-   - `https://www.googleapis.com/auth/gmail.readonly` to read mail and attachments.
-   - `https://www.googleapis.com/auth/gmail.send` to send replies.
-   - `https://www.googleapis.com/auth/gmail.settings.basic` to discover accepted send-as aliases.
-4. Under **Clients**, create an OAuth client with application type **Web application**. Add the Gmail callback from the table as an **Authorized redirect URI**. This is a server callback, not the website widget origin.
-5. Save the client ID as `GOOGLE_MAIL_CLIENT_ID` and its client secret as `GOOGLE_MAIL_CLIENT_SECRET` in your private env file. Install those inputs using the command above. Keep the secret private.
-6. As a workspace owner or admin, open **Settings → Email → Add mailbox → Google Gmail**, choose **Live mail**, or **Read only** if you keep answering in that mailbox, enter the sender/brand name and select **Authorize mailbox**. Complete any HappyToHelp security verification, sign in as the intended mailbox and approve the requested access. HappyToHelp requests offline access so sync can continue after the browser closes.
+For **Live mail**, which also sends, take the same steps with these differences:
 
-Google Workspace administrators may need to trust the app before consent works. External apps using Gmail scopes can require Google verification before production use; testing grants can expire after seven days. Complete Google's applicable verification and publishing requirements before relying on unattended mail. A redirect mismatch means the registered URI must match this installation's actual callback exactly. If offline access was not granted or a grant expires, resolve it in Google and use **Reconnect** with the same mailbox account.
+- **Audience.** **Internal** covers mailboxes in your own Google Workspace organization only. For any other, choose **External** and add the mailbox under **Audience → Test users**. In testing, the access ends seven days after consent. Outside testing, Google can require its verification first. Complete it before you rely on unattended mail.
+- **Permissions.** For an external app, add under **Data Access** what HappyToHelp requests:
+  - `https://www.googleapis.com/auth/gmail.readonly` to read mail and attachments.
+  - `https://www.googleapis.com/auth/gmail.send` to send replies.
+  - `https://www.googleapis.com/auth/gmail.settings.basic` to discover accepted send-as aliases.
+- **Mode.** In **Add mailbox**, choose **Live mail: send and receive**, and enter the **Sender / brand name**. Approve all that Google asks for.
+
+HappyToHelp requests offline access, so sync goes on after the browser closes. If offline access was not granted or a grant expires, resolve it in Google and use **Reconnect** with the same mailbox account.
 
 ### Microsoft 365 setup
 

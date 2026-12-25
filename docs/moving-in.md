@@ -1014,13 +1014,10 @@ admin here. Another owner or admin opens the mailbox and chooses **Connect again
 mailbox, and could also send. HappyToHelp uses it for reading alone and knows no
 sending server.
 
-**Gmail with a permission that cannot send.** Google's own sign-in asks for
-`gmail.readonly` and nothing else. It needs a Google app of your own, set up as in
-[Google Gmail setup](email.md#google-gmail-setup) with only that one permission, and then
-**Add mailbox → Google Gmail → Mode → Read only: you keep answering there**. In Google
-Workspace, choose **Internal**, and no review by Google is needed. An app for other Google
-accounts has to pass Google's review, or its sign-in ends after seven days. That is no
-work for a first hour. Begin with the app password, and change later if you want to.
+**Gmail with a permission that cannot send.** In Google Workspace, HappyToHelp can read
+through a Google app of your own in place of an app password.
+[Read a Gmail mailbox, without sending](gmail-read-only.md) has every step. That is no work
+for a first hour: begin with the app password, and change later if you want to.
 
 **A Microsoft 365 mailbox** is read in the same way, but it takes no password and no app
 password. Your company registers an app at Microsoft first. See

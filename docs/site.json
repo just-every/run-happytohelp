@@ -160,6 +160,11 @@
           "label": "Support email"
         },
         {
+          "slug": "gmail-read-only",
+          "source": "docs/gmail-read-only.md",
+          "label": "Read a Gmail mailbox"
+        },
+        {
           "slug": "workflows",
           "source": "docs/workflows.md",
           "label": "Business hours and workflows"

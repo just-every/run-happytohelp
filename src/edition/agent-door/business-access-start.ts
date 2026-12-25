@@ -33,5 +33,7 @@ const ends=(env:Env):Ending=>only=>{
 export async function startBusinessAccess(env:Env):Promise<void>{
  if(env.RER_DEMO==='1')return
  const ask=asksOnly(env)
- await(ask?beginAsking({db:env.DB,ask,now:Date.now,ends:ends(env)}):endAsking(env.DB))
+ if(ask)return beginAsking({db:env.DB,ask,now:Date.now,ends:ends(env)})
+ // Clearing up after the setting holds nobody up: what it could not clear keeps the Business's pause on, and the next request tries again.
+ await endAsking(env.DB).catch(error=>console.warn('After business access: not cleared yet',error instanceof Error?error.name:'error'))
 }

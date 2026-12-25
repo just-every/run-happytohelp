@@ -59,6 +59,11 @@ function EventItem({ conversation, item, showActor = false, actorName = null, in
         </Tooltip>
     );
 
+    const note = eventType === 'INTERNAL_NOTE' && <>
+        <ReactMarkdown remarkPlugins={[gfm, externalLinks]} className="mb-1">{item.payload}</ReactMarkdown>
+        { item.media?.map(media => <Media key={ media.id } media={ media } />) }
+    </>;
+
     return (
         <div className={classes.join(' ')}>
             {eventType === 'INTERNAL_NOTE' ? (
@@ -68,7 +73,7 @@ function EventItem({ conversation, item, showActor = false, actorName = null, in
                             <div className="transcript-note-byline">
                                 { showActor && actorName && <span className="transcript-note-author">{ actorName }</span> }
                                 { showActor && <LocalAgentBadge agent={ item.local_agent } /> }
-                                <span className="transcript-note-label"><i className="fe fe-lock" aria-hidden="true" /> Internal note</span>
+                                <span className="transcript-note-label"><i className="fe fe-lock" aria-hidden="true" /> { item.replaced ? 'Replaced by a newer note' : 'Internal note' }</span>
                                 <OverlayTrigger
                                     placement="top"
                                     trigger={[ 'hover', 'focus' ]}
@@ -80,8 +85,7 @@ function EventItem({ conversation, item, showActor = false, actorName = null, in
                             </div>
                         </div>
                         <div className="message-content message-note transcript-note-content has-content">
-                            <ReactMarkdown remarkPlugins={[gfm, externalLinks]} className="mb-1">{item.payload}</ReactMarkdown>
-                            { item.media?.map(media => <Media key={ media.id } media={ media } />) }
+                            { item.replaced ? <details><summary>Show the earlier note</summary>{ note }</details> : note }
                         </div>
                     </div>
                 </div>

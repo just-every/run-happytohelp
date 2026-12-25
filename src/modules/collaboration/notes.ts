@@ -17,6 +17,7 @@ export async function createNote(env:Env,actor:Actor,conversationId:string,body:
  if(body.mention_ids!==undefined){const supplied=memberIds(body.mention_ids);if(supplied.length!==mentions.length||supplied.some(id=>!mentions.includes(id)))throw new HTTPException(400,{message:'Mention recipients must match the teammates selected in the note.'})}
  assertPublicReplyPlaceholders(content)
  const media=await prepareNoteMedia(env,actor,conversationId,body.media_ids)
+ const replaces=body.replaces===undefined?undefined:await ownEarlierNote(env,actor,conversationId,body.replaces,authority)
  const guard=await collaborationGuard(env,actor,conversationId,mentions,authority,'conversations.notes'),key=id(),now=Date.now()
  const result=await env.DB.batch([
   env.DB.prepare(`INSERT INTO conversation_notes(id,conversation_id,user_id,content,created_at) SELECT ?,?,?,?,? WHERE EXISTS(${guard.sql}) AND EXISTS(${media.guard.sql})`).bind(key,conversationId,actor.id,content,now,...guard.params,...media.guard.params),
@@ -26,10 +27,17 @@ export async function createNote(env:Env,actor:Actor,conversationId:string,body:
   // A person who sends a note has used the saved reply that opened in the note box. A reply saved for the customer stays, and an
   // agent's note uses up nothing.
   ...(authority[nativeAgentAuthority]?[]:[env.DB.prepare("DELETE FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND reply_type='note' AND EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)").bind(actor.projectId,conversationId,actor.id,key)]),
-  ...(authority[nativeAgentAuthority]?[agentOperation(env,authority as NativeAgentAuthority,'conversation',conversationId,{sql:'EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)',params:[key]},{note_id:key})]:[]),
+  ...(authority[nativeAgentAuthority]?[agentOperation(env,authority as NativeAgentAuthority,'conversation',conversationId,{sql:'EXISTS(SELECT 1 FROM conversation_notes WHERE id=?)',params:[key]},{note_id:key,...(replaces?{replaces}:{})})]:[]),
  ])
  if(!result[0].meta.changes)throw new HTTPException(409,{message:'Conversation access changed. Reload and try again.'})
  await publishActivity(env,actor.projectId,conversationId,'note')
  await notifyTicketEvent(env,{projectId:actor.projectId,conversationId,event:mentions.length?'mention':'ticket_updated',eventId:key,actorId:actor.id,recipientIds:mentions,source:'native'})
  return {id:key,type:'INTERNAL_NOTE',payload:content,content,agent_id:actor.id,conversation_id:conversationId,bucket_id:conversationId,created_at:new Date(now).toISOString(),mention_ids:mentions,media:media.media}
+}
+/** An agent may put a note in the place of one that an agent of the same person left on the same ticket, never of one a person wrote. */
+async function ownEarlierNote(env:Env,actor:Actor,conversationId:string,value:unknown,authority:CollaborationAuthority){
+ const note=requiredString(value,'replaces',200)
+ if(authority[nativeAgentAuthority]&&await env.DB.prepare(`SELECT 1 FROM h2h_agent_operations op JOIN conversation_notes n ON n.id=json_extract(op.result_json,'$.note_id')
+  WHERE op.project_id=? AND op.target_type='conversation' AND op.target_id=? AND op.sponsor_id=? AND n.id=? AND n.conversation_id=op.target_id`).bind(actor.projectId,conversationId,actor.id,note).first())return note
+ throw new HTTPException(400,{message:'replaces must be the id of a note you left on this ticket yourself, as happytohelp.notes.read gives it.'})
 }

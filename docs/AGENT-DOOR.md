@@ -1603,6 +1603,10 @@ which no existing grant includes: the owner decides whether an agent gets it. Th
 sponsor needs access to the ticket and to notes. The notes are for teammates. Never
 quote or paraphrase one to a customer.
 
+Does your new note take the place of one you left on the same ticket, such as a draft that is out of date? Then give the
+earlier one's id as `replaces` in `happytohelp.conversations.note`. The team sees the old one folded away under **Replaced by a
+newer note**, and `happytohelp.notes.read` marks it `replaced`. You cannot do this with a note that a person wrote.
+
 ## Read the exact inbound turn
 
 `waiting_since` is the creation time in Unix milliseconds of the latest

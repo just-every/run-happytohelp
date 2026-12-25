@@ -17,11 +17,15 @@ export const PAUSED_BY_BUSINESS = 2
 export async function beginAsking({ db, ask, now, ends }: BeginOptions): Promise<void> {
   const name = `${ask.link?.RER_OWNER_CLAIM_INSTALLATION_ID}:${ask.since}`
   if (begun.has(name)) return
-  const held = await db.prepare('SELECT since FROM agent_door_business_asks WHERE id=1').first<number>('since')
+  // No signed policy is kept while this stands. One that is there came in through a version that does not know the setting, so whatever
+  // the Business let in meanwhile ends too.
+  const entered = 'EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL)'
+  const held = await db.prepare(`SELECT since FROM agent_door_business_asks WHERE id=1 AND NOT ${entered}`).first<number>('since')
   if (held !== ask.since) {
     const turn = crypto.randomUUID(), at = Math.floor(now()), iso = new Date(at).toISOString()
     const only = { sql: 'EXISTS(SELECT 1 FROM agent_door_business_asks WHERE id=1 AND turn=?)', values: [turn] }
     await db.batch([
+      db.prepare(`UPDATE agent_door_business_asks SET since=0 WHERE id=1 AND ${entered}`),
       db.prepare(`INSERT INTO agent_door_business_asks(id,since,turn,business,seq,iat,revision,document,relayed,stopped)
         SELECT 1,?,?,COALESCE(json_extract(door.envelope,'$.business'),(SELECT json_extract(document,'$.business') FROM bs_settings WHERE singleton=1)),
           COALESCE(json_extract(door.envelope,'$.seq'),-1),COALESCE(json_extract(door.envelope,'$.iat'),0),json_extract(door.envelope,'$.revision'),

@@ -148,8 +148,8 @@ read what HappyToHelp stores there, and undo this choice. For your desk it means
   you make at `/agents/keys`.
 - **A third key, Look, work and ask, can also answer a customer.** Each answer waits on `/agents` until you say yes to exactly
   those words.
-- **Your own rule can let answers go without asking.** Choose **Allow** for **Sending outside the company** at `/agents`. Then
-  nobody reads an answer before the customer does. [One about money](#say-yes-to-an-answer) still waits. A rule from before you
+- **Your own rule can let answers go without asking.** Choose **Allow** for **Sending outside the company** at `/agents`
+  ([also later](AGENT-DOOR.md#who-lets-an-answer-go)). Then nobody reads an answer before the customer does. [One about money](#say-yes-to-an-answer) still waits. A rule from before you
   turned this on does not count, and nothing your Business signs can let an answer go.
 - **To leave private notes only**, make a **Look and work** key.
 

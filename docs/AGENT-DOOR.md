@@ -183,6 +183,14 @@ no text), and Stop. Its rules can only make yours stricter.
 - **You can let your agent answer by itself.** Choose **Allow** for **Sending outside the company** at `/agents`. Then nobody reads an
   answer before it goes to your customer. An answer that decides about money, or names a sum that is in no published help
   article, still waits for you.
+  The simple form is there until you saved your first rules. After that, open **Edit policy document**, replace the rule of the class
+  `external` with the one below, and choose **Save policy document**. To take it back, choose `"do": "approval"` again, with
+  `"approver": ["role:owner"], "wait": "P1D"`.
+
+  ```json
+  {"id": "external", "class": "external", "do": "autonomous"}
+  ```
+
 - **Only a rule that you save counts**, signed in to HappyToHelp yourself, after you turned this on. No rule, pass or yes that your
   Business signs lets an answer go. Its rules can still hold one back.
 
@@ -202,6 +210,7 @@ you have both, the words go nowhere and you answer on `/agents`.
   which is a secret of your Worker, `RER_BUSINESS_ACCESS`.
 - **A version older than 0.4.133 does not know the choice and lets your Business in again**, with its next signed rules. So does a
   rollback in Cloudflare to a deployment from before you chose it. `rer deploy --put-back` refuses to go there.
+  When you come back to 0.4.133 or newer after that, run `enter` and then `ask`, so that whatever it opened in between ends.
 - **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent, and a
   **Look, work and ask** key ends.
 

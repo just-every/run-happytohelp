@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {createHash,randomUUID} from 'node:crypto'
+import {createHash,createHmac,randomUUID} from 'node:crypto'
 import {CATALOGUE,canonical,signJws} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 import {accessSecret} from '../../../src/vendor/agent-base/modules/business-access/setting.mjs'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
@@ -33,6 +33,9 @@ export async function businessAsksJourney(){
   const pairing=(await person(`/api/projects/${owner.projectId}/local-agents/pairings`,{})).data.data,computer=(await app.ok('/api/local-agents/pair',{body:{code:pairing.code,provider:'codex',name:'Office computer'}})).data
   assert.ok((await person(`/api/projects/${owner.projectId}/conversations/${f.ticket.id}/delegations`,{request_id:randomUUID(),device_id:computer.device.id,mode:'resolve_reply',instructions:'Look at this ticket'})).status<300)
   const works=async()=>(await app.call('/api/local-agents/heartbeat',{token:computer.token,body:{}})).status;assert.equal(await works(),200)
+  // The secret on the widget's settings page signs in any customer.
+  const chat=(await app.sql('SELECT widget_key,verification_secret FROM projects'))[0],visit=()=>app.call('/api/identity/widget/session',{body:{widgetKey:chat.widget_key,identifier:'ana@example.test',email:'ana@example.test',contact_hash:createHmac('sha256',chat.verification_secret).update('ana@example.test').digest('hex')}})
+  const ana=await visit(),visits=async()=>(await app.call('/api/conversations',{token:ana.data.token})).status;assert.deepEqual([ana.status,await visits()],[201,200])
   const key=await crypto.subtle.exportKey('jwk',signer.privateKey),ring={[signer.kid]:{kty:key.kty,crv:key.crv,x:key.x,y:key.y}}
   const link={RER_OWNER_CLAIM_ISSUER:signer.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signer.installationId,RER_OWNER_CLAIM_APP_ORIGIN:context.origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(ring),
    RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer:signer.issuer,audience:context.origin,subject:signer.installationId,email:f.email,keys:ring})}
@@ -45,6 +48,7 @@ export async function businessAsksJourney(){
   for(const path of closed)assert.equal((await app.call(path,{body:{}})).data?.code,'business_may_only_ask',path)
   assert.equal((await person('/agents/api/state')).status,401,'a session from before has ended')
   assert.deepEqual([await works(),(await app.call('/api/local-agents/claim',{token:computer.token,body:{claim_id:randomUUID()}})).status,(await app.sql('SELECT status FROM local_jobs')).map(row=>row.status)],[401,401,['cancelled']],'a computer from before has ended, with its work')
+  assert.deepEqual([(await visit()).status,await visits()],[403,401],'nobody signs in as a customer with the secret from before')
 
   // The owner needs nobody: a password, rules, and a key for an agent of their own.
   const login=await app.ok('/api/identity/login',{body:{email:f.email,password:f.password}});cookie='h2h_session='+login.token

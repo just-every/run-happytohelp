@@ -73,8 +73,9 @@ export function zendeskDesk(account:string,token:string):OutsideDesk{
    const found=new Set([...done.rows,...live.rows].map(row=>String(row.id)))
    const others=[...rows].map(([number,row]):Other=>({ticket:ticket(row),asked:String(row.description??''),changed:time(row.updated_at),own:customer!==null&&row.requester_id===customer,answered:replies.has(number)?replies.get(number)!>0:null,found:found.has(number)}))
    // One request opens a ticket.
-   const {answers,...looked}=await earlierAnswers(others,{words,current:asking?`${asking.ticket.subject??''} ${asking.ticket.description??''}`:'',not:[current,...never],corrected,room:()=>api.left()>.5?searchUntil-api.spent():0},async number=>await comments(number,rows.get(number).requester_id))
-   return {answers:answers.map(({own,...answer})=>({...answer,same_customer:customer===null?null:own})),coverage:{words_in:'whole_tickets',words:[...done.rows.length?done.used:live.used],since:null,customer:customer===null?'unknown':theirs?'searched':'refused',
+   const {answers,notes,...looked}=await earlierAnswers(others,{words,current:asking?`${asking.ticket.subject??''} ${asking.ticket.description??''}`:'',not:[current,...never],corrected,room:()=>api.left()>.5?searchUntil-api.spent():0},async number=>await comments(number,rows.get(number).requester_id))
+   const same=<T extends {own:boolean}>({own,...row}:T)=>({...row,same_customer:customer===null?null:own})
+   return {answers:answers.map(same),notes:notes.map(same),coverage:{words_in:'whole_tickets',words:[...done.rows.length?done.used:live.used],since:null,customer:customer===null?'unknown':theirs?'searched':'refused',
     customer_since:theirs&&theirs.count>mine.length?time(mine.at(-1).updated_at):null,...looked,compared:null,matched:Math.max(looked.matched,done.count+live.count),...(theirs?{}:{customer_tickets:null})}}
   },
   async write(number,{text,public:open,author,stamp,marker}){

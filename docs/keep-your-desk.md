@@ -310,7 +310,7 @@ It has eight tools:
 | --- | --- |
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, what people sent instead of its notes, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
-| `happytohelp.outside_desk.earlier` | Finds up to eight tickets by words on which your team answered, finished or not, the best match first, also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
+| `happytohelp.outside_desk.earlier` | Finds up to eight tickets by words on which your team answered, finished or not, the best match first, also the last ones of the same customer, with every answer your team gave on each and, apart from them, your team's private notes there. It says how far it looked, and which other tickets were answered lately |
 | `happytohelp.outside_desk.draft` | Leaves one private note on the ticket: a reply that you can send, with a question to your team above it when something is missing |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
@@ -372,7 +372,8 @@ the question is open. No name stands under it: whoever sends it signs it. If you
 **The last line** says what the reply rests on:
 
 - **an earlier answer of yours,** by its ticket number. “(not finished yet)” says that the other ticket was still open
-  or pending when your agent read it, so look whether that answer still holds;
+  or pending when your agent read it, so look whether that answer still holds. “(private note)” says that nobody has answered a customer there, and that the reply
+  goes by what one of your team noted;
 - **one of your rules,** by the words of it that the reply uses, with dots where the rule goes on. One rule
   can speak of several things, so you see which part counted;
 - **“No earlier answer behind this: check it.”** None was found, or your agent did not look; or
@@ -579,8 +580,14 @@ asks you to connect again because the key ended, do that without disconnecting: 
   oldest messages first.
 - **Teammates with limited access.** Somebody whose role in HappyToHelp shows only some tickets cannot
   use the other desk through an agent.
+- **Your team's private notes.** A search for earlier answers also shows your agent what your team wrote to each
+  other on those tickets, and on up to three that nobody has answered yet: at most twelve notes, three of one ticket, up to 1,500
+  characters of each. So “never put raw meat in the freezer” counts for the next customer who asks. They come apart from the answers, and your agent is told to go
+  by them and never to quote or mention one to a customer. That is an instruction and not a lock: read its answers
+  while they wait for your yes. A note does not start your agent. Each start costs you money, and most notes are not meant for
+  it. In Freshdesk a note is found by the subject and first message of its ticket, not by its own words. What should always count belongs in [your own rules](#your-own-rules).
 - **Earlier answers.** What your team told another customer this morning counts, also when that ticket is still
-  open or pending. Only public answers of your team count, never a customer's words or a private note. In Zendesk, the
+  open or pending. Only public answers of your team count as answers, never a customer's words. In Zendesk, the
   search looks through the words of your tickets, and learns of a new message some minutes late. So the 100 tickets
   that changed last are compared by subject and first message too. In Freshdesk, those 100 are all that is compared,
   at most 90 days back, without the words of later messages. Your agent also gets the last tickets of
@@ -590,8 +597,7 @@ asks you to connect again because the key ended, do that without disconnecting: 
   a list of up to twelve other tickets that were answered lately, and can open any of them. Your desk's own number
   for the person decides who is the same customer, never a name or an address. Several people who write from
   one address are one person there. With each search your agent is told what was looked at and what was not.
-  Your agent sees all public answers on such a ticket, in order, with who wrote each and when. Your
-  private notes are not shown to it there. One ticket gives up to 12,000 characters of answers, at most
+  Your agent sees all public answers on such a ticket, in order, with who wrote each and when. One ticket gives up to 12,000 characters of answers, at most
   4,000 of each, and up to 6,000 of what the customer wrote, less when many long tickets come together. What is shortened is marked. Of a Zendesk
   ticket the newest 100 messages count. Freshdesk names nobody with a message, so your agent sees a
   number there instead, except for the person whose name is on your answers.
@@ -616,7 +622,7 @@ open tickets, on a local Worker with an invented Zendesk:
 | Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
 | `read` | 2, and in Freshdesk 2 to 11 | 25, and one more for a ticket named by number that no look has seen |
-| `earlier` | 8 to 19, and in Freshdesk 4 to 15, at most 45 with very long tickets | 27 |
+| `earlier` | 8 to 19, and in Freshdesk 4 to 15, at most 45 with very long tickets | 27, and one more when it finds private notes |
 | `draft` | 3 to 7, and in Freshdesk 3 more when an older note is deleted | 33 to 35 |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |

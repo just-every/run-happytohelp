@@ -1,4 +1,4 @@
-import type {DeskAnswer,DeskMessage,DeskThread,DeskTicket} from './contract'
+import type {DeskAnswer,DeskMessage,DeskNote,DeskThread,DeskTicket} from './contract'
 import type {TicketState} from './store'
 
 const spoken=(thread:Pick<DeskThread,'messages'>)=>thread.messages.filter(message=>message.public)
@@ -24,6 +24,9 @@ export function answersOn({number,url,subject,status}:DeskTicket,thread:Pick<Des
  const last=all.at(-1)
  return last?{number,url,subject,status,question:said.find(message=>message.from==='customer')?.text??'',answer:last.answer,answered_at:last.at,customer_wrote_since:asked.length>0,all_answers:all,older_answers:thread!.cut}:null
 }
+/** What the company wrote to itself on another ticket, the newest first. */
+export const notesOn=({number,url,subject,status}:DeskTicket,thread:Pick<DeskThread,'messages'>|null):DeskNote[]=>(thread?.messages??[]).filter(message=>!message.public&&message.from==='company'&&message.text.trim())
+ .map(({id,text,author,author_id,at,edited})=>({number,url,subject,status,id,note:text,author,author_id,at,edited:Boolean(edited)})).reverse()
 /** The newest message of any kind: what a write whose answer was lost must be newer than. */
 export const newest=(thread:DeskThread)=>thread.messages.at(-1)?.id??'0'
 /** What was said in public after the message an answer was written to, or null when that message is no longer in sight. */

@@ -1,6 +1,6 @@
-import type {DeskAnswer,DeskCoverage,DeskThread,DeskTicket} from './contract'
+import type {DeskAnswer,DeskCoverage,DeskNote,DeskThread,DeskTicket} from './contract'
 import {readable} from './contract'
-import {answersOn} from './thread'
+import {answersOn,notesOn} from './thread'
 import {lineOf} from './words'
 
 /** Another ticket of the desk, as one of its lists shows it. */
@@ -21,8 +21,8 @@ export interface Other {
 export interface Asked {words:readonly string[];current:string;not:readonly string[];corrected:readonly string[];room:()=>number}
 /** The newest tickets that the words find always come, as many as `newestMost`. Unfinished ones take at most `unfinishedMost` of these
  * places, so that settled answers are never crowded out. A busy subject has more than that, and the newest are not those that say the
- * most, so up to `bestMost` others come by how well they fit, two of them first where a person corrected the agent. */
-const newestMost=3,unfinishedMost=2,bestMost=5,latelyMost=12
+ * most, so up to `bestMost` others come by how well they fit, two of them first where a person corrected the agent. `silentMost`: tickets that nobody answered, for what colleagues noted there. */
+const newestMost=3,unfinishedMost=2,bestMost=5,silentMost=3,latelyMost=12
 const split=(text:string)=>text.toLowerCase().match(/[\p{L}\p{N}]+/gu)??[]
 /** The same word, also with another ending: pad and pads, stick and sticky. */
 function alike(a:string,b:string){
@@ -42,8 +42,8 @@ function closeness(texts:readonly ReadonlySet<string>[],current:string){
 }
 /** Chooses among these tickets by the words, then by the customer, and opens what it chose. An unfinished ticket counts like a finished
  * one when the company answered there: what the team told somebody this morning is mostly on a ticket that still waits. One that nobody
- * answered is never taken for an answer. */
-export async function earlierAnswers(all:readonly Other[],{words,current,not,corrected,room}:Asked,open:(number:string)=>Promise<Pick<DeskThread,'messages'|'cut'>|null>):Promise<{answers:(DeskAnswer&{own:boolean})[];}&Pick<DeskCoverage,'compared'|'matched'|'customer_tickets'|'customer_not_shown'|'answered_lately'|'left_out'>>{
+ * answered is never taken for an answer. What colleagues wrote to each other on the opened tickets comes apart from the answers. */
+export async function earlierAnswers(all:readonly Other[],{words,current,not,corrected,room}:Asked,open:(number:string)=>Promise<Pick<DeskThread,'messages'|'cut'>|null>):Promise<{answers:(DeskAnswer&{own:boolean})[];notes:(DeskNote&{own:boolean})[]}&Pick<DeskCoverage,'compared'|'matched'|'customer_tickets'|'customer_not_shown'|'answered_lately'|'left_out'>>{
  const allowed=all.filter(({ticket})=>!not.includes(ticket.number)),isSilent=({ticket,answered}:Other)=>ticket.status!=='finished'&&answered===false
  const others=allowed.filter(other=>!isSilent(other)),wanted=[...new Set(words.map(word=>word.toLowerCase()))]
  const texts=new Map(allowed.map(other=>[other,{subject:split(other.ticket.subject),asked:split(other.asked)}])),has=(text:string[],word:string)=>text.some(own=>alike(own,word))
@@ -63,13 +63,14 @@ export async function earlierAnswers(all:readonly Other[],{words,current,not,cor
  const first=[...newest,...mine.filter(other=>!newest.includes(other)).slice(0,newestMost+1-newest.length)]
  const taught=(other:Other)=>corrected.includes(other.ticket.number)
  const rest=near.filter(other=>!first.includes(other)).sort(best),lessons=rest.filter(taught).slice(0,2),more=[...lessons,...rest.filter(other=>!lessons.includes(other))].slice(0,bestMost)
+ const noted=allowed.filter(other=>isSilent(other)&&found(other)).sort((a,b)=>Number(b.changed>b.ticket.opened_at)-Number(a.changed>a.ticket.opened_at)||best(a,b)).slice(0,silentMost)
  const read=(chosen:readonly Other[])=>Promise.all(chosen.map(async other=>{const thread=await readable(()=>open(other.ticket.number));return {other,thread,answer:answersOn(other.ticket,thread??null)}}))
  // The first are opened whatever the desk has left. The others only while it has room for the longest ticket.
- const opened=await read(first),left=[...more]
+ const opened=await read(first),left=[...more.slice(0,2),...noted,...more.slice(2)]
  for(let many=room();left.length&&many>0;many=room())opened.push(...await read(left.splice(0,many)))
  opened.sort((a,b)=>best(a.other,b.other))
  const answers=opened.flatMap(({other,answer})=>answer?[{...answer,own:other.own}]:[]),shown=new Set(opened.filter(({answer})=>answer).map(({other})=>other)),chosen=opened.map(({other})=>other)
- return {answers,compared:others.length,matched:near.length,customer_tickets:mine.length,
+ return {answers,notes:opened.flatMap(({other,thread})=>notesOn(other.ticket,thread??null).map(note=>({...note,own:other.own}))),compared:others.length,matched:near.length,customer_tickets:mine.length,
   customer_not_shown:mine.filter(other=>!shown.has(other)).slice(0,10).map(other=>{const tried=opened.find(item=>item.other===other);return {number:other.ticket.number,subject:lineOf(other.ticket.subject),why:!tried?'not_opened':tried.thread===undefined?'not_readable':'no_public_answer'}}),
   answered_lately:others.filter(other=>other.answered&&!chosen.includes(other)).sort(newer).slice(0,latelyMost).map(({ticket,asked})=>({number:ticket.number,subject:lineOf(ticket.subject,100),asked:lineOf(asked,160),status:ticket.status})),
   left_out:chosen.length-answers.length}

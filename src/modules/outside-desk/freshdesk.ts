@@ -68,8 +68,9 @@ export function freshdeskDesk(account:string,key:string):OutsideDesk{
    const others=[...rows.values()].map((row):Other=>({ticket:ticket(row),asked:String(row.description_text??''),changed:time(row.updated_at),
     // The number on the row decides who it is, not that Freshdesk was asked for it. Nobody has answered where it names no first answer.
     own:customer!==null&&requester(row)===customer,answered:row.stats?row.stats.first_responded_at!=null:null,found:false}))
-   const {answers,...looked}=await earlierAnswers(others,{words,current:asking?`${asking.subject??''} ${asking.description_text??''}`:'',not:[current,...never],corrected,room:()=>api.left()>.5?Math.floor((searchUntil-api.spent())/10):0},number=>messages(number,rows.get(number)))
-   return {answers:answers.map(({own,...answer})=>({...answer,same_customer:customer===null?null:own})),coverage:{words_in:'first_messages',words:[...words],since:latest.since,
+   const {answers,notes,...looked}=await earlierAnswers(others,{words,current:asking?`${asking.subject??''} ${asking.description_text??''}`:'',not:[current,...never],corrected,room:()=>api.left()>.5?Math.floor((searchUntil-api.spent())/10):0},number=>messages(number,rows.get(number)))
+   const same=<T extends {own:boolean}>({own,...row}:T)=>({...row,same_customer:customer===null?null:own})
+   return {answers:answers.map(same),notes:notes.map(same),coverage:{words_in:'first_messages',words:[...words],since:latest.since,
     customer:customer===null?'unknown':asked?'searched':'refused',customer_since:asked?.since??null,...looked,...(asked?{}:{customer_tickets:null})}}
   },
   async write(number,{text,public:open,author}){

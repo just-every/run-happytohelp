@@ -4,7 +4,7 @@ import {DeskError,type DeskThread,type OutsideDesk} from '../../modules/outside-
 import {deskAndTicket,openDesk,vendorName,type DeskRow,type RuleRow,type TicketRow,type WriteRow} from '../../modules/outside-desk/store'
 import {noteNamed} from '../../modules/outside-desk/look'
 import {evidence,sameRules,type Evidence} from '../../modules/outside-desk/revision'
-import {wasOpen} from '../../modules/outside-desk/shown'
+import {anyAnswer,wasNote,wasOpen} from '../../modules/outside-desk/shown'
 import {askedIn,isQuestion} from '../../modules/outside-desk/own-notes'
 import {quoted} from '../../modules/outside-desk/words'
 import {stillFits} from '../../modules/outside-desk/write'
@@ -146,5 +146,5 @@ export function namedGrounds({ticket,rules:kept}:Opened,given:unknown):Named{
  * were used: a subject there is somebody else's text and could pass for a rule. Naming none is not the
  * same as finding none: the words may still speak of one, so the line says which of the two it is. */
 export const groundsLine=({answers,rules}:Named,{earlier_json}:Pick<TicketRow,'earlier_json'>)=>answers.length||rules.length
- ?'Rests on '+[...answers.map(answer=>`the answer on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>`your rule “${rule.part}”`)].join(', and on ')+'.'
- :`Your agent linked no earlier answer and no rule to this. ${earlier_json==='[]'?'HappyToHelp has shown it no earlier answer for this ticket.':'It was shown earlier answers for this ticket.'} Check it with care.`
+ ?'Rests on '+[...answers.map(answer=>`the ${wasNote(earlier_json,answer)?'private note':'answer'} on ticket #${answer}${wasOpen(earlier_json,answer)?', which was still open or pending':''}`),...rules.map(rule=>`your rule “${rule.part}”`)].join(', and on ')+'.'
+ :`Your agent linked no earlier answer and no rule to this. ${!anyAnswer(earlier_json)?'HappyToHelp has shown it no earlier answer for this ticket.':'It was shown earlier answers for this ticket.'} Check it with care.`

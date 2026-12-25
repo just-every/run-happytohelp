@@ -8,8 +8,9 @@ can also be [connected for that one job](connected-applications.md#let-your-own-
 
 HappyToHelp serves one shared MCP endpoint at `/mcp`. It supports protocol
 versions `2026-07-28` and `2025-11-25`. OAuth resource metadata is at
-`/.well-known/oauth-protected-resource/mcp`. `/agents` shows policy, retained
-agent activity, reviews and approval links. A person signs in through the normal
+`/.well-known/oauth-protected-resource/mcp`. `/agents` shows policy, what
+agents did, reviews and approval links. Calls that only read are counted there, and `/agents/activity` lists every
+retained call for an owner or editor. A person signs in through the normal
 HappyToHelp account and password lifecycle to use these pages.
 
 Business supplies signed settings and policy. Its owner and teammate IDs map to
@@ -1603,33 +1604,48 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    often a farewell. `cut` marks a text that was shortened, and `older_answers` a ticket with older
    messages that were not read. `author` is null where the desk gives no name; `author_id` still
    tells teammates apart. Private notes are not shown.
-4. `happytohelp.outside_desk.draft` or `.answer` takes `last_message_id`, `revision`, `content` and
-   `rests_on`. Read the ticket again just before, also when you held it back a while.
-   `rests_on` names ticket numbers that `earlier` gave for this ticket and ids of rules, and only the
-   ones these words really use. An answer about printing does not rest on a rule about Saturday's
-   outage, although you follow both. Leave both lists empty when you used nothing. The note shows a
-   rule by its first words. The owner reads the whole rule in HappyToHelp. With both lists empty, the note
-   says that you linked nothing, and whether `earlier` had shown you answers for this ticket. So if your
-   words speak of an earlier answer, name it here.
-   Both take `kind`, and `answer` also takes `ask_for_kind`. See
-   [A yes to one kind of answer](#a-yes-to-one-kind-of-answer). `list` gives the kinds under `kinds`.
+4. `happytohelp.outside_desk.draft` leaves one private note: `content`, a reply to the customer, or
+   `question`, something only the team knows. Never both, and never two replies to choose from.
+   `.answer` sends `content` to the customer. Both tools take `last_message_id` and `revision`, and with
+   `content` also `rests_on`. Read the ticket again just before, also when you held the words back a while.
 
-   **When a teammate asks the owner to decide.** A private note on the ticket can say “your call”
-   while a general rule says no. The note goes first: do not write the refusal alone, and do not send
-   anything with `answer` yet. Leave one `draft` with the question and both answers, each ready to
-   send, below a line that begins with three dashes and says when it fits:
+   **`rests_on`** says where the words come from. A teammate checks them by it, so one source that has
+   nothing to do with them costs his trust in all. `answers` holds ticket numbers that `earlier` gave for
+   this ticket. `rules` holds objects with the `id` of a rule and `part`, the words of that rule which a
+   sentence of yours repeats or applies, copied from it:
 
-   ```text
-   May this customer still send the lamp back after 40 days?
-
-   --- If you say yes
-   Hello Ada, please send it back. We refund you.
-
-   --- If you say no
-   Hello Ada, we take lamps back within 30 days, so we cannot refund this one.
+   ```json
+   {"answers":["2172"],"rules":[{"id":"…","part":"We are closed on 25 and 26 December"}]}
    ```
 
-   The owner sends one of them. If he sent it word for word, the draft counts as sent as written.
+   The note shows `part` and not the rest, because one rule can speak of screws and of closing days. A
+   `part` that does not stand in the rule is refused as `invalid_arguments`, with the rule's text. Leave out
+   a rule you only kept to, such as what never to promise, and one about another matter. Leave both lists
+   empty when no sentence comes from a source. The note then says that you linked nothing, and whether
+   `earlier` had shown you answers for this ticket. So if your words speak of an earlier answer, name it.
+   Both tools take `kind` with `content`, and `answer` also takes `ask_for_kind`. See
+   [A yes to one kind of answer](#a-yes-to-one-kind-of-answer). `list` gives the kinds under `kinds`.
+
+   **When something is missing.** A fact that only the team knows, or a private note that says “your
+   call” while a general rule says no: do not decide it yourself, and do not send anything with `answer`
+   yet. Make two calls of `draft`, the question first:
+
+   ```json
+   {"question":"May this customer still send the lamp back after 40 days? Your rule says 30."}
+   {"content":"Hello Ada, I am asking a colleague about this and write to you today.","rests_on":{"answers":[],"rules":[]}}
+   ```
+
+   The reply is one that is true and useful if a teammate sends it now, before anybody answered. The
+   question gets a heading of its own that cannot be taken for a reply. It stands until somebody of the team
+   writes on the ticket, in public or in a private note, or until you take it back with `takes_back`, a
+   list of ids that `draft` takes beside `content` or `question`. Until then a reply you leave repeats it
+   above its line of dashes, so that a teammate checks it before sending. `read` gives your questions there under
+   `questions`, with `state` `stands` or `answered`, and `list` marks the ticket with `question_stands`. A
+   private note that answers you starts nobody, so look at your questions when you work anyway.
+
+   **One current reply.** A new reply takes the place of your earlier ones that nobody used. In Freshdesk
+   they are deleted once the new one is there, also a question you take back. Zendesk's API can do neither,
+   so there the new note says it. A note that a person changed stays.
 5. `happytohelp.outside_desk.learn` keeps one general rule for a ticket under `corrections`.
    `happytohelp.outside_desk.report` gives the counts.
 

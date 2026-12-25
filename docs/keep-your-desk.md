@@ -42,7 +42,7 @@ without what it need not know, and send its answer yourself.
 | Reading alone | Not possible: the key can always write to tickets. You decide what your agent may do with it | The same |
 
 **What HappyToHelp writes there** is one thing: a private note or a public answer on a ticket, both only when
-your agent calls for it. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
+your agent calls for it. In Freshdesk it also deletes its own older drafts. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
 assignee or setting, makes no ticket, and adds no webhook by itself.
 
 **Nothing reaches a customer without two things from you:** your agent has the permission
@@ -95,7 +95,8 @@ You need a Freshdesk plan with API access.
 
 **The key can do everything that agent can do in Freshdesk.** Freshdesk has no narrower one.
 Take the key of a person who has only the rights this needs. HappyToHelp stores it encrypted,
-and uses it to read tickets, their messages and people, and to write notes and answers.
+and uses it to read tickets, their messages and people, to write notes and answers, and to delete its own
+older drafts.
 
 ## Whose name is on the answers
 
@@ -187,7 +188,7 @@ It has eight tools:
 | `happytohelp.outside_desk.list` | Lists who waits, longest first, with your rules, the notes people changed, what became of answers that waited for your yes, and the record of each kind of answer |
 | `happytohelp.outside_desk.read` | Reads one ticket from your desk at that moment, with its private notes and your rules, also one you name by its number |
 | `happytohelp.outside_desk.earlier` | Finds up to three tickets by words on which your team answered, finished or not, in Freshdesk also the last ones of the same customer, and every answer your team gave on each. It says how far it looked, and which other tickets were answered lately |
-| `happytohelp.outside_desk.draft` | Leaves the answer on the ticket as a private note |
+| `happytohelp.outside_desk.draft` | Leaves a reply, or a question to your team, on the ticket as a private note |
 | `happytohelp.outside_desk.answer` | Sends the answer to the customer, with your yes |
 | `happytohelp.outside_desk.withdraw` | Takes back its own answer while that still waits for your yes |
 | `happytohelp.outside_desk.learn` | Keeps one short rule from a note that a person changed |
@@ -217,40 +218,43 @@ For developers: [Answer in the desk the company keeps](AGENT-DOOR.md#answer-in-t
 
 ## The private note
 
-The note begins with “Draft answer from HappyToHelp. The customer does not see this note.”
-The second line says what the answer rests on:
+Your agent leaves two kinds of note, and each note is only one of them.
 
-- an earlier answer of yours, with its ticket number, or one of your rules, by its first words. “Which was
-  still open or pending” says that the other ticket was not finished when your agent read it, so look
-  whether that answer still holds; or
+**A reply** begins with “Draft answer from HappyToHelp. The customer does not see this note.” Below a line
+of dashes stands one reply, which your agent is told to write so that it is true if you send it now.
+The line above the dashes says what the reply rests on:
+
+- an earlier answer of yours, with its ticket number. “Which was still open or pending” says that the other
+  ticket was not finished when your agent read it, so look whether that answer still holds;
+- one of your rules, by the words of it that the reply uses, with dots where the rule goes on. One rule
+  can speak of several things, so you see which part counted; or
 - “Your agent linked no earlier answer and no rule to this.” The next words say whether HappyToHelp had
   shown it earlier answers for this ticket. If it had and the text speaks of one, your agent used it
   without naming it. If it had not, none was found, or your agent did not look.
 
-Only what your agent used for this answer belongs there. The whole rule stands in HappyToHelp, on the
-page **Your help desk** under **Rules for the answers**.
+Your agent names these sources, and only ones that HappyToHelp showed it for this ticket. HappyToHelp
+checks that the words stand in the rule. It cannot judge whether the reply follows from them. The whole
+rule stands in HappyToHelp, on the page **Your help desk** under **Rules for the answers**.
 
-The words for the customer stand below a line of dashes. Everything below it comes from your agent.
+**A question** begins with “Question to your team from HappyToHelp. This is not an answer: do not send it
+to the customer.” Your agent asks when it needs something that only you know, such as whether a parcel
+has left, or when a teammate wrote “your call”. It asks first, and then leaves one reply that fits also
+while nobody has answered. That reply starts with a line that repeats the open question, so that you check it
+before you send. Answer in a private note, or with your own reply to the customer. Your agent
+reads a private note when it next works on the ticket: the note alone does not start it. The question
+stands until somebody of your team writes on the ticket or your agent takes it back.
 
-**When a teammate leaves the decision to you.** If a private note on the ticket says something like
-“your call”, your agent is told not to decide by a general rule. Its note then holds the question and
-both answers, each ready to send:
+**You find one current reply.** When your agent writes a new one, for example because the customer wrote
+again, the earlier ones that nobody used no longer count:
 
-> May this customer still send the lamp back after 40 days?
->
-> --- If you say yes
->
-> Hello Ada, …
->
-> --- If you say no
->
-> Hello Ada, …
+- **In Freshdesk** HappyToHelp deletes them from the ticket, once the new one is there. If Freshdesk does
+  not answer in that moment, the next look does it. If the person who connected may not delete notes, they
+  stay, and the new note says that it takes their place.
+- **In Zendesk** a note cannot be deleted or changed by another program. The older ones stay above, and
+  the new note says that it takes the place of every earlier one.
 
-Copy the one you want, without its line of dashes.
-
-Your agent can name only what HappyToHelp really showed it for this ticket. The same note is
-never written twice. When your agent has something better, it adds a new note, and the older one
-stays on the ticket.
+HappyToHelp never touches a note that a person wrote or changed. A draft that stood there when somebody
+answered the customer stays too, as part of what happened. The same note is never written twice.
 
 Under **Rules for the answers** you write your own rules, such as “Never promise a refund date.”
 Your agent gets them with every list and with every ticket it reads. The rules it kept from corrections stand there too, and you
@@ -363,16 +367,16 @@ its own record, and that is yours to erase there.
 | Waiting for you now | Tickets on which the customer wrote last and nobody has answered, among those HappyToHelp looks at. With more than 100 open tickets, the page says beside it how many are left out |
 | Open in your desk | What your desk itself counted at the last look |
 | Answers sent by your agent | Public answers your agent sent itself |
-| Drafts written | Private notes your agent left |
+| Drafts written | Private notes with a reply that your agent left |
 | … sent as written | The next public answer had the same words |
 | … sent with changes | It had at least half of the words |
 | … not used | It was another answer, or the ticket was finished without one |
 | … overtaken | The customer wrote again before anybody answered |
 | … replaced | Your agent left a newer note, or sent an answer in other words |
 | … still waiting | Nobody has acted on it |
+| Questions to your team | Private notes with a question, and how many nobody has answered yet. Somebody of your team who writes on the ticket after it, in public or in a private note, has answered it |
 
-A note counts as sent as written also when your agent sent the same words itself afterwards. A note
-with two answers to choose from counts by the one that was sent.
+A note counts as sent as written also when your agent sent the same words itself afterwards.
 
 **Time to the first answer** comes from your desk's own times. Half of the tickets got their first
 answer within it. It counts nights and weekends, and looks at up to 100 of the newest tickets: once
@@ -454,14 +458,14 @@ open tickets, on a local Worker with an invented Zendesk:
 | One run | Requests to the desk | Database calls |
 | --- | --- | --- |
 | A look when nothing changed, each minute | 1, and 2 to 5 four times an hour | 6 |
-| A look after your desk's own message | 3 | 7 |
-| The first look | 38 | 24 |
-| The fullest look, with two lost answers and a new key | 38 | 13 |
+| A look after your desk's own message | 3 | 7 or 8 |
+| The first look | 38 | 25 |
+| The fullest look, with two lost answers and a new key | 38 | 14 |
 | Asking who wrote, every few minutes | 0 | 26, or 28 when somebody waits there |
 | `list` | 0 | 25 |
 | `read` | 2, and in Freshdesk 2 to 11 | 25, and one more for a ticket named by number that no look has seen |
 | `earlier` | 6 to 8, and in Freshdesk 4 to 7, at most 43 with very long tickets | 27 |
-| `draft` | 3 to 7 | 33 or 34 |
+| `draft` | 3 to 7, and in Freshdesk 3 more when an older note is deleted | 33 to 35 |
 | `answer` that waits for your yes | 2 | 39 |
 | `answer` that a lasting yes covers | 3 | 35 |
 | `answer` that names its kind | the same | one more when it goes out, two more when it waits |
@@ -502,6 +506,7 @@ each desk is one file that fulfils the contract in
 - find earlier answers by words, on finished tickets and others, and say what it looked at;
 - write a private note and a public answer, in the name of a chosen person;
 - find a note or answer again whose reply was lost;
+- delete a private note of its own, if the desk has that;
 - name the people who can answer;
 - give the times to the first answer.
 

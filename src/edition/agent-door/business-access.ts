@@ -38,8 +38,9 @@ async function section(env:Env,options:AgentDoorOptions,ask:Ask|null){
   env.DB.prepare('SELECT count(*) found FROM agent_door_state WHERE local_paused=2')])
  const mail=!rerSelected(env)&&(emailMode(env)==='remote'||!!ownerSigninAddress(env))
  return accessSection({app:options.name,mode:ask?.mode??'enter',signin:password!.results[0]!.found?'with your password':mail?'with a link from your own mail provider':null,pausedByBusiness:!!paused!.results[0]!.found,command:access=>'pnpm run business-access '+access,olderEnters:true,
-  alsoEnds:'Paired computers end too. Your chat widget gets a new secret: if your website signs your customers in to the chat, it needs the new one from Settings, Chat widget.',
+  alsoEnds:'Paired computers end too, and replies that were scheduled are taken back. Your chat widget gets a new secret: if your website signs your customers in to the chat, it needs the new one from Settings, Chat widget.',
   check:link?[{href:`/projects/${link.project_id}/agents`,label:'the people in Team'},{href:`/projects/${link.project_id}/api-settings`,label:'API tokens'},{href:`/projects/${link.project_id}/webhook-settings`,label:'webhooks'},
+   {href:`/projects/${link.project_id}/workflow-settings`,label:'workflows'},{href:`/projects/${link.project_id}/ais`,label:'what AI is told'},
    {href:`/projects/${link.project_id}/slack-settings`,label:'Slack'},{href:`/projects/${link.project_id}/support-channels`,label:'support channels'},{href:`/projects/${link.project_id}/plugins`,label:'plugins'},{href:'/users/profile',label:'your password and passkeys'}]:[]})
 }
 

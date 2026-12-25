@@ -50,8 +50,8 @@ try{
  else{
   if(!chosen){await endAgain(db,since);await answers(origin);}
   say(`Your Business may now ask in HappyToHelp, and not enter. ${access==='ask'?'No words of a request leave it.':'The words of a waiting request, which can quote a customer, go to your Business through your own computer.'}`);
-  if(!chosen)say(`Everybody was signed out, and every agent key, pass, connected app, paired computer, open request, lasting yes and rule from before has ended.
-Next: sign in at ${origin}/login${owner?` as ${owner}`:''}, set your rules and make your own agent's key at ${origin}/agents, and look through what stays as it was: your team, your password and passkeys, API tokens, webhooks and connections. The page Agents links to them.
+  if(!chosen)say(`Everybody was signed out, and every agent key, pass, connected app, paired computer, open request, lasting yes and rule from before has ended. Replies that were scheduled are taken back.
+Next: sign in at ${origin}/login${owner?` as ${owner}`:''}, set your rules and make your own agent's key at ${origin}/agents, and look through what stays as it was: your team, your password and passkeys, API tokens, webhooks, connections, workflows and AI instructions. The page Agents links to them.
 If your website signs your customers in to the chat, give it the new secret now, from ${origin} under Settings, Chat widget. The old one has stopped.`);
   say('This is about what your Business signs. While it can still use your Cloudflare account, Run Edit Run can read what HappyToHelp stores there, and undo this choice.');
   say('Later deploys of this version or a newer one keep this. A version older than 0.4.133 does not know it and lets your Business in again. To end it: pnpm run business-access enter');

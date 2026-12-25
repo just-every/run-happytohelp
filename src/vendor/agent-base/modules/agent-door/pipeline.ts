@@ -23,18 +23,20 @@ import { preparedBy } from './people.ts'
 import type { ToolDefinition } from './types.ts'
 import { nativeTarget } from './target.ts'
 import { nativeProof } from './native-proof.ts'
+import { emptyLook } from './empty-look.ts'
 import { narrowPrincipal } from './principal.ts'
 import { continuationItem, operationKey, resumeOperation, UnfinishedOperation } from './operation.ts'
 import { auditUnfinishedContinuation } from './continuation-audit.ts'
 
-export interface PipelineAnswer { result: CallResult; status?: number; scope?: string }
+/** `unrecorded`: an empty look, which left no row (`empty` in types.ts). */
+export interface PipelineAnswer { result: CallResult; status?: number; scope?: string; unrecorded?: boolean }
 export async function callTool(rt: Runtime, name: string, input: unknown, principal: Principal, door: ToolContext['door'], trace?: unknown, resourceTool?: ToolDefinition, requestState?: unknown, proofReference?: unknown, operationId?: string): Promise<PipelineAnswer> {
   await expireReplayCalls(rt)
   const row = newAudit(rt, principal, name, door, trace)
   if (operationId !== undefined) row.operation_id = operationId
   if (name === 'resources/read') row.resource = String((input as { uri: string }).uri)
   let claimKey: string | null = null, recoverable = false
-  let evidence: Evidence | undefined, owned = false, effected = false, locked = false, privateRefusal = false
+  let evidence: Evidence | undefined, owned = false, effected = false, locked = false, privateRefusal = false, unrecorded = false
   let result: CallResult = { outcome: 'refused', decision: null }, status: number | undefined, scope: string | undefined
   const refuse = (code: string, fields?: Record<string, unknown>) => { result = { ...result, outcome: 'refused', code, fields }; return { result, status, scope } }
   try {
@@ -181,6 +183,10 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     const currentClasses = await classify(tool, args, ctx, completed ? previousEvidence?.effect?.nativeClasses ?? original?.classes : undefined)
     let classes = original?.classes ?? currentClasses
+    if (tool.empty && !operation && !previous) {
+      const nothing = await emptyLook(rt, tool, args, principal, state, classes, row, door)
+      if (nothing) { result = nothing; unrecorded = true; return { result, unrecorded } }
+    }
     const admission = await acquireDecision(rt, row.id)
     locked = !!admission
     if (!locked) return refuse('decision_busy')
@@ -400,6 +406,6 @@ export async function callTool(rt: Runtime, name: string, input: unknown, princi
     }
     if (row.outcome === 'running') row.outcome = result.outcome
     outcomeRow(row, result)
-    if (!privateRefusal) await audit(rt, row, evidence, recoverable)
+    if (!privateRefusal && !unrecorded) await audit(rt, row, evidence, recoverable)
   }
 }

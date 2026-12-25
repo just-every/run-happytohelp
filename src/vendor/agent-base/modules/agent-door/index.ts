@@ -6,7 +6,7 @@ import { personDoor } from './person-doors.ts'
 import { agentPage } from './pages.ts'
 import { mcp } from './transport.ts'
 import { adoptPolicy, policyState } from './policy-store.ts'
-import { admit } from './admission.ts'
+import { admit, admitLook, countLook, isLook } from './admission.ts'
 import { callTool } from './pipeline.ts'
 import { revoked } from './execution.ts'
 import { json } from './errors.ts'
@@ -84,9 +84,11 @@ export function createAgentDoor(options: AgentDoorOptions): AgentDoor {
       if (!person?.active || person.id !== who.person.id) return { outcome: 'refused', code: 'unauthenticated', decision: null }
       const principal = { person, agent: who.agent, consent: who.consent, scopes: [...who.scopes], clientId: who.clientId }
       if (revoked(await policyState(rt), { agent: principal.agent })) return { outcome: 'refused', code: 'unauthenticated', decision: null }
-      const capacity = await admit(rt, principal)
+      const look = isLook(rt, name), capacity = await (look ? admitLook : admit)(rt, principal)
       if (capacity !== null) return { outcome: 'refused', code: capacity === 'revoked' ? 'unauthenticated' : 'rate_limited', decision: null }
-      return (await callTool(rt, name, args, principal, 'embedded', undefined, undefined, undefined, proofReference, who.operationId)).result
+      const answer = await callTool(rt, name, args, principal, 'embedded', undefined, undefined, undefined, proofReference, who.operationId)
+      if (look && !answer.unrecorded) await countLook(rt, principal)
+      return answer.result
     },
     async emit(event) {
       await appendEvents(rt, [{ type: event.type, uri: event.uri, actor: { kind: 'person', person: { id: event.person.id, name: event.person.name } }, data: event.data }])

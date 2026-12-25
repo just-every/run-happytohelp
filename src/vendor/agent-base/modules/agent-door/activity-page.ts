@@ -33,12 +33,12 @@ export async function recentActivity(rt: Runtime): Promise<string> {
   return `<section aria-labelledby="activity-title"><h2 id="activity-title">Recent activity</h2>${looked}${done.length ? calls(rt, done) : `<p class="muted">${total ? 'Agents have changed nothing yet.' : 'No agent activity yet.'}</p>`}${done.length || total ? `<p><a href="${ACTIVITY_PAGE}" data-all-activity>See every call</a></p>` : ''}</section>`
 }
 
-/** GET /agents/activity: every call, the newest first, looks included. */
+/** GET /agents/activity: every call, the newest first, looks included. A look for new work that found none left no row. */
 export async function activityPage(rt: Runtime, request: Request, person: Person): Promise<Response> {
   const role = businessRole(rt.options.people, person), title = 'Every call'
   if (role !== 'owner' && role !== 'editor') return shell(rt, title, `<h1>${title}</h1><p>Only an owner or editor can see this.</p><a href="/agents">Open Agents</a>`, 403)
   const asked = Number(new URL(request.url).searchParams.get('before')), before = Number.isSafeInteger(asked) && asked > 0 ? asked : Number.MAX_SAFE_INTEGER
   const { results } = await rt.options.db.prepare('SELECT sequence,row FROM agent_door_audit WHERE sequence<? ORDER BY sequence DESC LIMIT ?').bind(before, perPage + 1).all<Call>(), rows = results.slice(0, perPage)
   const older = results.length > perPage ? `<p><a href="${ACTIVITY_PAGE}?before=${rows.at(-1)!.sequence}" data-older-activity>Older calls</a></p>` : ''
-  return shell(rt, title, `<h1>${title}</h1><p class="lead">What agents asked of ${escape(rt.options.name)}, the newest first, with every look.</p><section aria-label="${title}">${rows.length ? calls(rt, rows) : '<p class="muted">No calls here.</p>'}${older}</section><p><a href="/agents">Open Agents</a></p>${zone}`)
+  return shell(rt, title, `<h1>${title}</h1><p class="lead">What agents asked of ${escape(rt.options.name)}, the newest first, with every look. An agent that asks for new work and finds none is not listed.</p><section aria-label="${title}">${rows.length ? calls(rt, rows) : '<p class="muted">No calls here.</p>'}${older}</section><p><a href="/agents">Open Agents</a></p>${zone}`)
 }

@@ -119,7 +119,7 @@ export async function ownKeyJourney(){
   const person=(path,body,method)=>app.call(path,{body,...(method?{method}:{}),headers:{Origin:origin,Cookie}})
   const policy=async standard=>assert.equal((await person('/agents/api/policy',{document:{schema:'rer-agent-policy/1',catalogue:'rer-agent-classes/1',spend:{none:true},
    rules:[{id:'work',class:'standard',...standard},{id:'read',class:'sensitive',do:'autonomous'},{id:'rest',class:'*',do:'blocked'}]}},'PUT')).status,200)
-  const rpc=(token,method,params)=>app.call('/mcp',{token,headers:{'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
+  const rpc=(token,method,params,extra={})=>app.call('/mcp',{token,headers:{...extra,'Mcp-Method':method,...(params.name?{'Mcp-Name':params.name}:{}),Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28','io.modelcontextprotocol/clientCapabilities':{elicitation:{url:{}}}}}}})
   const call=(token,name,args)=>rpc(token,'tools/call',{name:'happytohelp.'+name,arguments:args})
   const code=response=>response.data.result?._meta?.['com.runeditrun/error']?.code
@@ -162,7 +162,11 @@ export async function ownKeyJourney(){
   const queue=async()=>(await call(look.token,'conversations.list',{needs_reply:true})).data.result.structuredContent.conversations
   const seen=await outside(),row=(await queue()).find(({id})=>id===asked)
   assert.deepEqual(seen,{events:[{id:row.needs_reply_message_id,kind:'wrote',at:row.waiting_since_iso,waits:true,open:{tool:'happytohelp.conversations.read',args:{id:asked}}}],more:false})
-  assert.deepEqual((await outside(new Date(Date.now()+60000).toISOString())).events,[])
+  // A program looks every half minute, day and night: a look that finds nothing writes nothing, and one that finds somebody is on record.
+  const calls=async()=>(await app.first("SELECT count(*) n FROM agent_door_audit WHERE json_extract(row,'$.tool')='happytohelp.outside.list'")).n,recorded=await calls()
+  const nothing=await rpc(look.token,'tools/call',{name:'happytohelp.outside.list',arguments:{since:new Date(Date.now()+60000).toISOString()}},{'x-test-meter-d1':'1'})
+  assert.deepEqual([nothing.data.result.structuredContent,nothing.headers.get('x-test-d1-rows-written'),await calls()],[{events:[],more:false},'0',recorded])
+  await outside();assert.equal(await calls(),recorded+1)
   const [event]=seen.events,opened=await call(look.token,event.open.tool.slice('happytohelp.'.length),event.open.args)
   assert.match(JSON.stringify(opened.data.result.structuredContent.messages),/parcel 4711/)
   await native(`/api/conversations/${asked}/messages`,{body:{localId:randomUUID(),content:'It arrives today.',expectedRevision:row.revision,expectedLastMessageId:row.needs_reply_message_id}})

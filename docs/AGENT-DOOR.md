@@ -1257,6 +1257,10 @@ before is still listed afterwards, and what was written meanwhile comes with the
 every minute, or within seconds of a message when the desk's webhook is set up. The time between two
 reads of this list comes on top.
 
+**What a look costs.** You can look every 30 seconds. A look that finds nobody writes nothing: it is in
+no record and counts toward no daily limit in the policy. A look that names somebody, or that is refused,
+is recorded like every call. The limit of calls a minute holds for all of them.
+
 These stay out: automatic mail, blocked or erased people, anybody with the sign-in address
 of a member of the workspace, demo and training workspaces, history a move brought in, and
 tickets the sponsor cannot read. Mail that is

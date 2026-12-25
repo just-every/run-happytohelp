@@ -31,6 +31,7 @@ export function outsideTool(seed: string, clauses: string[], read: OutsideRead):
     outputSchema: object({ more: { type: 'boolean' }, events: { type: 'array', items: object({ id: { type: 'string' }, kind: { type: 'string' }, at: instant,
       waits: { type: 'boolean' }, open: object({ tool: { type: 'string' }, args: { type: 'object' } }) }) } }),
     classify: () => [{ class: 'standard', facts: { measure: 1 } }],
+    empty: result => !(result as { events: OutsideEvent[] }).events.length,
     async run(args, ctx) {
       const found = await read({ since: new Date(String(args.since)).toISOString(), limit: PAGE + 1 }, ctx)
       // A name or an address in an id would leave the tool with it, so nothing that is not a plain id gets out.

@@ -117,6 +117,9 @@ export interface ToolDefinition {
   proof?: 'native'; proofKind?: string
   widens?: false; narrowing?: { effect: 'revoke' | 'narrow'; target: string | string[] }
   untrusted?: boolean
+  /** For a read that a program repeats to learn whether there is work: true when this answer holds none. Such an answer, where the
+   * policy lets the read run by itself, writes nothing: no audit row, no usage. Any other answer is recorded like every call. */
+  empty?(result: unknown): boolean
 }
 export type ResourceContext = Principal & Pick<ToolContext, 'ownerSponsorGuard'> & { db: D1Database }
 export interface ResourceDefinition {

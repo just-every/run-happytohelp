@@ -21,12 +21,12 @@ const bindings=(env:Env):Env=>env.H2H_TEST_CAPTURE_QUEUE?{...env,JOBS:{send:asyn
 // Count all three cron branches against the same enforced platform limit.
 const writing=(sql:string)=>/^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)||/^\s*WITH\b[\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)
 function scheduledMeter(db:D1Database){
- const counts={statements:0,calls:0,refused:0,pruned:false,writes:0,rowsRead:0},consumers:Record<string,{statements:number;completed:boolean}>={}
+ const counts={statements:0,calls:0,refused:0,pruned:false,writes:0,rowsRead:0,rowsWritten:0},consumers:Record<string,{statements:number;completed:boolean}>={}
  const database=(name:string,input=db):D1Database=>{
   const rebase=(input as any)[Symbol.for('happytohelp.d1.layer')];if(rebase)return rebase((inner:D1Database)=>database(name,inner))
   const own=consumers[name]={statements:0,completed:false},raw=new WeakMap<object,D1PreparedStatement>(),sqls=new WeakMap<object,string>()
   const hit=(n:number,sql='')=>{if(name==='invocation'&&n===1&&writing(sql))counts.writes++;if(counts.statements+n>1000){counts.refused++;throw new Error('D1 invocation statement limit')}if(name==='invocation'){counts.statements+=n;counts.calls++};own.statements+=n;if(sql.includes('DELETE FROM abuse_counters'))counts.pruned=true}
-  const read=(result:any)=>{if(name==='invocation'){for(const item of Array.isArray(result)?result:[result])counts.rowsRead+=Number(item?.meta?.rows_read||0)};return result}
+  const read=(result:any)=>{if(name==='invocation')for(const item of Array.isArray(result)?result:[result]){counts.rowsRead+=Number(item?.meta?.rows_read||0);counts.rowsWritten+=Number(item?.meta?.rows_written||0)};return result}
   const wrap=(statement:D1PreparedStatement,sql:string):D1PreparedStatement=>{
    // first() reads through all() so the rows the statement read are counted.
    const first=async(column?:string)=>{hit(1,sql);const rows=read(await statement.all()).results;return column===undefined?rows[0]??null:rows[0]?.[column]??null}
@@ -149,6 +149,6 @@ async function metered(request:Request,env:Env,context:ExecutionContext){
  const response=await worker.fetch(request,{...env,DB:meter.database('invocation')},ctx)
  await Promise.all(pending)
  const result=new Response(response.body,response)
- result.headers.set('x-test-d1-statements',String(meter.counts.statements));result.headers.set('x-test-d1-calls',String(meter.counts.calls));result.headers.set('x-test-d1-refused',String(meter.counts.refused));result.headers.set('x-test-d1-writes',String(meter.counts.writes));result.headers.set('x-test-d1-rows-read',String(meter.counts.rowsRead))
+ result.headers.set('x-test-d1-statements',String(meter.counts.statements));result.headers.set('x-test-d1-calls',String(meter.counts.calls));result.headers.set('x-test-d1-refused',String(meter.counts.refused));result.headers.set('x-test-d1-writes',String(meter.counts.writes));result.headers.set('x-test-d1-rows-read',String(meter.counts.rowsRead));result.headers.set('x-test-d1-rows-written',String(meter.counts.rowsWritten))
  return result
 }

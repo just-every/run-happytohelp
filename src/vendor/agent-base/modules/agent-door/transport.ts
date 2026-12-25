@@ -6,7 +6,7 @@ import type { Principal, Runtime } from './types.ts'
 import { revoked } from './execution.ts'
 import { authenticate } from './credentials.ts'
 import { narrowPrincipal } from './principal.ts'
-import { admit } from './admission.ts'
+import { admit, admitLook, countLook, isLook } from './admission.ts'
 import { policyRefusal, policyState } from './policy-store.ts'
 import { answered } from './policy/document.ts'
 import { decidePolicy } from './audit.ts'
@@ -42,7 +42,8 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   if (rpc.method === 'server/discover') return rpcResult(rpc, discovery(rt))
   if (rpc.method === 'initialize') return rpcResult(rpc, { protocolVersion: protocolVersion(request, rpc), capabilities: doorCapabilities(rt), serverInfo: { name: rt.options.name, version: rt.options.version ?? '1' }, instructions: discovery(rt).instructions })
   const approvalRead = rpc.method === 'tools/call' && rpc.params?.name === NATIVE_APPROVAL_READ_TOOL
-  const capacity = revoked(state, principal) ? 'revoked' : await admit(rt, principal)
+  const look = rpc.method === 'tools/call' && isLook(rt, rpc.params?.name)
+  const capacity = revoked(state, principal) ? 'revoked' : await (look ? admitLook : admit)(rt, principal)
   if (capacity === 'revoked' && (rpc.method !== 'tools/call' || approvalRead)) return rpcError(rpc.id, -32001, 'Unauthorized', 401, undefined, challenge(rt))
   if (typeof capacity === 'number') return rpcError(rpc.id, -32000, 'Capacity exceeded', 429, { code: 'rate_limited' }, { 'retry-after': String(capacity) })
   if (rpc.id === undefined) return new Response(null, { status: 202 })
@@ -52,6 +53,7 @@ export async function mcp(rt: Runtime, request: Request): Promise<Response> {
   const params = rpc.params ?? {}, meta = metaOf(rpc)
   if (rpc.method === 'tools/call') {
     const answer = await callTool(rt, String(params.name ?? ''), params.arguments, principal, 'mcp', meta.traceparent, undefined, params.requestState, meta['com.runeditrun/native-proof'])
+    if (look && capacity === null && !answer.unrecorded) await countLook(rt, principal)
     if (answer.status === 401) return rpcError(rpc.id, -32001, 'Unauthorized', 401, { code: answer.result.code }, challenge(rt))
     if (answer.status === 409) return rpcError(rpc.id, -32000, 'Subject erasure in progress', 409, { code: answer.result.code })
     if (answer.status === 500) return rpcError(rpc.id, -32603, 'Tool execution failed', 500, { code: answer.result.code })

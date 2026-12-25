@@ -1,63 +1,60 @@
-# HappyToHelp 0.4.137
+# HappyToHelp 0.4.138
 
-If you keep Zendesk or Freshdesk, what somebody of your team said once now reaches the next customer who needs it, in whatever way they said it. Until now several kinds of correction never reached your agent.
+HappyToHelp can now follow your Business to a new owner. And your agent can learn from the mail you have already answered, if you want that.
 
 **What is new**
 
-- **Your reason for a no.** When you say no to an answer and write why, your agent finds the reason beside your no in its list, also when it works for another customer. Until now it read only that you said no.
-- **What your team notes among themselves.** A private note such as “Never put raw meat in the freezer” was seen by nobody but the readers of that ticket. When your agent searches earlier tickets, it now gets such notes too, also from tickets that nobody has answered yet. They come marked as private, and your agent is told never to quote or mention one to a customer.
-- **An answer somebody writes by hand.** When a teammate answers in words of their own instead of using the draft, your agent now sees both side by side and can keep a rule from it. Until now that worked only for a draft with small changes.
-- **The best match first.** A search shows up to eight tickets instead of three, so what you told one customer is found behind newer tickets on the same subject.
-- **Your reason in HappyToHelp's own inbox.** If you answer customers here, the reason also stands on the ticket and in the list of tickets you answered.
-- **A pause holds again.** If your Business stopped this HappyToHelp for good and you then started the built-in AI again by hand, a later pause from your Business did not stop it. Now it does.
-- **What else ends is said before you decide.** When you let your Business only ask and not enter, the next version of the `rer` command can print what else ends then, such as the secret of your chat widget. Until now that stood only on the page **Agents**.
+- **Your Business has a new owner.** Until now HappyToHelp knew only the first owner of your Business. After a handover the new owner's Business could not link it. Now the present owner of HappyToHelp accepts the new one under **Agents → The Business has a new owner**, with a password or code. Nothing your Business signs can do that, also when it may only ask. Every key, access and lasting yes of the earlier owner ends with it, and the Business can no longer let them in.
+- **Answered mail as knowledge.** If you go on answering in Gmail, Microsoft 365 or another mailbox, HappyToHelp read only who still waits. So your agent did not know that you answered the same question last week. Under **Settings → Email** you can now choose **Bring in answered mail too** for each mailbox: that of the last 30 days, and every answer from then on. A waiting ticket then points your agent to up to three tickets where you answered something like it.
+- **A replaced draft looks replaced.** When your agent leaves drafts as private notes, it can now put a new one in the place of its old one. The old one is folded away as **Replaced by a newer note**.
+- **Who answered.** An answer your team wrote in its own mailbox now has the name from the mail, no longer **Unknown source author**. What came in before stays as it was.
+- **When you last opened a request.** Your Business can ask when you last opened a request that waits for your yes, and show it. Nobody else's look counts. Your Business needs an update for this too.
 
 **What stays**
 
-- A private note starts no agent. Each start costs you money, and most notes are not meant for it.
-- What should always count belongs under **Rules for the answers** on the page **Your help desk**. Your agent gets those rules with every ticket.
+- **Answered mail stays out until you choose it,** also after this update. HappyToHelp then stores more of your customers' words, so it asks for your password or code.
+- Nothing is sent to a customer, and nothing changes in your mailbox.
+- The earlier owner stays an owner in **Team** until somebody takes them out there.
 
-[The guide](https://github.com/just-every/run-happytohelp/blob/v0.4.137/docs/keep-your-desk.md#limits) says what is searched and what is not.
+[When your Business has a new owner](https://github.com/just-every/run-happytohelp/blob/v0.4.138/docs/AGENT-DOOR.md#when-your-business-has-a-new-owner) and [Bring in what you have answered too](https://github.com/just-every/run-happytohelp/blob/v0.4.138/docs/moving-in.md#bring-in-what-you-have-answered-too) have every step.
 
 **Before you rely on it**
 
-- This was tried with invented tickets on stand-ins for Zendesk and Freshdesk, never with a real one, and without a real agent reading the result.
-- That a private note is not quoted is an instruction to your agent and not a lock. If your team writes things there that no customer may ever learn, read your agent's answers before they go out.
-- HappyToHelp compares words and not what they mean. In Freshdesk it finds a note by the subject and first message of its ticket, not by the note's own words.
-- Reasons and answers written by hand are kept as long as their ticket is: until 7 days after nobody waits there any more.
+- This was tried with an invented Business, invented owners and played mailboxes, never with a real handover or a real mailbox, and without a real agent reading the result.
+- **Hand HappyToHelp over before the earlier owner leaves.** If they are gone and cannot recover their account, nobody else can do it.
+- HappyToHelp compares words and not what they mean, so it can point your agent to the wrong earlier answer, or to none.
+- Nobody is told yet that a draft waits. You see it when you open the ticket.
 
 **Coming from an older version**
 
-You can go straight to 0.4.137. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.137/CHANGELOG.md).
+You can go straight to 0.4.138. What else you get, and what else to know, stands under each version in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.138/CHANGELOG.md).
 
-**You can undo**, to 0.4.136 on the same stores. The update itself sends nothing to a customer and writes nothing in your help desk.
+**You can undo**, to 0.4.137 on the same stores. The update itself sends nothing to a customer and reads no more of your mail than before.
 
-### Upgrading from 0.4.136
+### Upgrading from 0.4.137
 
-Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Then start 0.4.137 on the same stores. **From 0.4.136 there is no migration.** There is no new setting, and automatic messages stay as they are. Never let both versions serve at the same time.
+Pause and drain writers, agents, schedules, consumers and delivery, record the serving Worker and bindings, and back up D1, R2 and Durable Objects together. Before you change the version, settle interrupted requests without repeating them. Then start 0.4.138 on the same stores. **From 0.4.137 there is no migration.** There is no new setting on the Worker, and automatic messages stay as they are. Never let both versions serve at the same time.
 
-**Straight from an older version:** the migrations of the versions between are needed, once and in their order. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.137/CHANGELOG.md) name them, and the other steps there hold too.
+**Straight from an older version:** the migrations of the versions between are needed, once and in their order. The steps under **Upgrading from** in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.138/CHANGELOG.md) name them, and the other steps there hold too.
 
-Refresh tool discovery with `tools/list`. There is no new tool and no permission changed. These answers hold more than before:
+Refresh tool discovery with `tools/list`. There is no new tool and no permission changed. These hold more than before:
 
-- **`happytohelp.outside_desk.list`:** `owner_note` on a `no` under `owner_answers` is the owner's reason. `corrections` also holds answers that a person wrote in words of their own, and `how` says which kind each is: `changed` or `own_words`. `happytohelp.outside_desk.learn` takes both.
-- **`happytohelp.outside_desk.earlier`:** up to eight tickets by words, the best match first, and `private_notes` with what teammates wrote to each other there. Never quote or mention a note to a customer. Its ticket's number counts in `rests_on`.
-- **`happytohelp.conversations.read` and `happytohelp.conversations.list`:** `owner_note` under `ticket.asked_owner` and `owner_answers`.
+- **`happytohelp.conversations.list`:** each of `followed_mailboxes` has `answered_mail`. While it is false, mail that people there have answered is not here. Suggest to the owner to turn it on. Do not count on it.
+- **`happytohelp.conversations.read`:** `ticket.answered_before` names up to three tickets with an answer to something like it. Read them before you draft, and tell no customer about another.
+- **`happytohelp.conversations.note`** takes `replaces`, the id of an earlier note of yours on that ticket. `happytohelp.notes.read` marks the old one `replaced`.
 
-If your own instructions tell an agent to look at the first ticket only, or that private notes are never shown, change them. [Answer in the desk the company keeps](https://github.com/just-every/run-happytohelp/blob/v0.4.137/docs/AGENT-DOOR.md#answer-in-the-desk-the-company-keeps) has the rest.
+**The Business has a new owner?** The present owner of HappyToHelp accepts them first, at `/agents/business-owner`, and then the new owner's agent pairs HappyToHelp again: [When your Business has a new owner](https://github.com/just-every/run-happytohelp/blob/v0.4.138/docs/AGENT-DOOR.md#when-your-business-has-a-new-owner). The owner check answers 403 `business_owner_changed` until then.
 
-**The built-in AI.** Where a Stop detached this HappyToHelp for good and somebody chose a mode since, a pause that the Business signs after that choice now holds the AI. If somebody went on with AI after such a Stop on 0.4.135 or 0.4.136 while an older signed pause still stands, AI is off once after the update. The AI page says why, and choosing a mode starts it again.
-
-### Returning to 0.4.136
+### Returning to 0.4.137
 
 First settle what is open: open each interrupted request under **Agents** in HappyToHelp and note whether it was done or waits. Never let both versions serve at the same time.
 
-Pause and drain again, and back up D1. Then restore the recorded 0.4.136 Worker and bindings over the same stores and refresh tool discovery. No statement is needed and no migration is undone.
+Pause and drain again, and back up D1. Then restore the recorded 0.4.137 Worker and bindings over the same stores and refresh tool discovery. No statement is needed and no migration is undone.
 
-- **The reasons, the private notes and the answers written by hand** are no longer shown to your agent. Nothing of them is lost: when you start 0.4.137 again, they are there for as long as their tickets are kept.
-- **A draft that names a ticket for its private note** stays as it is. 0.4.136 takes the number for an earlier answer.
-- **The built-in AI goes on through a later pause** again, if somebody restarted it after a Stop for good. Set it to Off on the AI page when you want it off.
+- **A Business that changed hands here** stays with its new owner, and the earlier one still gets nothing. But the Business's owner check fails on 0.4.137 until you set `H2H_SETUP_OWNER_EMAIL` to the new owner's address. If you accepted a new owner and their agent has not paired HappyToHelp yet, 0.4.137 takes no settings from any Business. Pair it after you are back on 0.4.138.
+- **Answered mail that came in** stays, as solved tickets. 0.4.137 brings in no more of it. When you start 0.4.138 again, your choice for each mailbox still stands.
+- **A replaced note** stands beside the newer one again, without a mark. The mark is back with 0.4.138.
 
-**Back to a version older than 0.4.136, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.137/CHANGELOG.md) too, with the Worker you recorded. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
+**Back to a version older than 0.4.137, if you came straight from there:** follow **Returning to** under each version between in the [changelog](https://github.com/just-every/run-happytohelp/blob/v0.4.138/CHANGELOG.md) too, with the Worker you recorded. Where the Business may only ask, never go back past 0.4.131. Keep the migrations and their ledger entries.
 
 Never replay jobs, approvals or provider requests.

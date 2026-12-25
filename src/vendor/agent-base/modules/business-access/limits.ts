@@ -8,10 +8,13 @@ import type { AgentDoorOptions, CompanyPolicyDecision, Principal, Runtime } from
 import { PAUSED_BY_BUSINESS } from './begin.ts'
 import type { Ask } from './setting.mjs'
 
-export interface Limits { business: string | null; revision: number | null; document: PolicyDocument | null }
+/** `document`: what the Business signed last. `rules`: what the owner saved here since the setting began. */
+export interface Limits { business: string | null; revision: number | null; document: PolicyDocument | null; rules: PolicyDocument | null }
 export async function readLimits(db: D1Database): Promise<Limits> {
-  const row = await db.prepare('SELECT business,revision,document FROM agent_door_business_asks WHERE id=1').first<{ business: string | null; revision: number | null; document: string | null }>()
-  return { business: row?.business ?? null, revision: row?.revision ?? null, document: row?.document ? JSON.parse(row.document) : null }
+  const row = await db.prepare('SELECT asks.business,asks.revision,asks.document,door.local_document AS rules FROM agent_door_business_asks asks LEFT JOIN agent_door_state door ON door.id=1 WHERE asks.id=1')
+    .first<{ business: string | null; revision: number | null; document: string | null; rules: string | null }>()
+  const read = (text?: string | null) => text ? JSON.parse(text) as PolicyDocument : null
+  return { business: row?.business ?? null, revision: row?.revision ?? null, document: read(row?.document), rules: read(row?.rules) }
 }
 
 const claims = ['v', 'iss', 'aud', 'sub', 'business', 'seq', 'revision', 'paused', 'catalogue', 'document', 'iat', 'exp']
@@ -53,7 +56,15 @@ const holds = (rule: string, wait: string): CompanyPolicyDecision => ({ decision
 const strictness = { allow: 0, hold: 1, deny: 2 }
 const stricter = (a: CompanyPolicyDecision, b: CompanyPolicyDecision) => strictness[b.decision] > strictness[a.decision] ? b : a
 
-/** The app's own company rule, and beside it what the owner's own agents may only ask for and the last limits of the Business. */
+/** Whether the owner's own rules let this message go by itself: the rule that decides what leaves the company is one for that, and
+ * lets it go. A rule for everything does not say it. */
+const letsSend = (rules: PolicyDocument | null, classes: readonly { readonly class: string; readonly rule: string | null }[]) => {
+  const deciding = classes.find(item => item.class === 'external')?.rule, rule = deciding ? rules?.rules.find(rule => rule.id === deciding) : undefined
+  return rule?.class === 'external' && (rule.do === 'autonomous' || rule.do === 'review')
+}
+
+/** The app's own company rule, and beside it what waits for the owner, because no rule of theirs lets it go, and the last limits of
+ * the Business. */
 export function limitedPolicy(options: AgentDoorOptions, limits: Limits): NonNullable<AgentDoorOptions['companyPolicy']> {
   const own = options.companyPolicy as (NonNullable<AgentDoorOptions['companyPolicy']> & { applies?(tool: string, args: Record<string, unknown>): boolean }) | undefined
   const asks = new Set(options.tools.filter(tool => options.ownKeys?.ask?.includes(tool.scope) && tool.classes.some(cls => cls !== 'standard')).map(tool => tool.name))
@@ -61,7 +72,7 @@ export function limitedPolicy(options: AgentDoorOptions, limits: Limits): NonNul
   return { ...{ applies: (tool: string, args: Record<string, unknown>) => applies(tool, args) || asks.has(tool) || limits.document !== null },
     async decide(input, ctx) {
       let said = applies(input.tool, input.args as Record<string, unknown>) ? await own!.decide(input, ctx) : allows
-      if (asks.has(input.tool)) said = stricter(said, holds('owner-answers', 'P30D'))
+      if (asks.has(input.tool) && !letsSend(limits.rules, input.policy.classes)) said = stricter(said, holds('owner-answers', 'P30D'))
       if (!limits.document) return said
       const rt: Runtime = { options, tools: options.tools, now: options.now ?? Date.now }, principal = ctx as unknown as Principal
       const decision = decide({ document: limits.document, revision: limits.revision, usageToday: usageToday(await usage(rt, limits.document, principal)),

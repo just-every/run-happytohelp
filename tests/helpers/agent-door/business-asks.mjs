@@ -61,6 +61,14 @@ export async function businessAsksJourney(){
   assert.equal((await answer({...ask,version:'0'.repeat(64)})).data.status,'changed')
   assert.deepEqual([(await answer(ask)).data.status,await sent()],['executed',[...before2,'We are on it.']])
 
+  // A rule the owner saves here for what leaves the company lets an answer go by itself. The Business can hold it back, not let one go.
+  const sends=async rule=>assert.equal((await person('/agents/api/policy',{document:document([{id:'sends',class:'external',...rule},{id:'all',class:'*',do:'autonomous'}])},'PUT')).status,200)
+  const say=async content=>{const {ticket}=(await tool(own,'conversations.read',{id:f.ticket.id})).data.result.structuredContent;return (await tool(own,'conversations.reply',{id:f.ticket.id,content,last_message_id:ticket.last_message_id,revision:ticket.revision,money:'none',idempotency_key:randomUUID()})).data.result}
+  await sends({do:'autonomous'});await say('It left today.');assert.deepEqual((await sent()).slice(before2.length),['We are on it.','It left today.'])
+  await policy(document([{id:'hold',class:'external',do:'approval',approver:['role:owner'],wait:'P1D'},{id:'all',class:'*',do:'autonomous'}]));assert.ok((await say('Held by the Business.'))._meta['com.runeditrun/approval'])
+  await policy();await sends({do:'approval',approver:['role:owner'],wait:'P1D'});assert.ok((await say('Held by the owner.'))._meta['com.runeditrun/approval'])
+  assert.equal((await sent()).length,before2.length+2)
+
   // Its rules only tighten the owner's, and Stop stops the owner's own agent.
   await policy(document([{id:'none',class:'sensitive',do:'blocked'},{id:'all',class:'*',do:'autonomous'}]));assert.equal(await read(own),undefined)
   await policy();assert.equal((await read(own))?.id,f.ticket.id)

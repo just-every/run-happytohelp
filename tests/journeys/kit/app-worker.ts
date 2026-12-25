@@ -11,13 +11,15 @@ import {guardOverload} from '../../../src/platform/d1-overload'
 import {knowledgeStatements} from './knowledge-statements'
 import {laterRequest} from './moved-clock'
 import type {Env} from '../../../src/platform/env'
+import {startedEnv} from '../../../src/platform/start-env'
 export {ConversationSocket} from '../../../src/modules/conversations/socket'
 
 // The real application router over real D1/R2/Durable Objects. With
 // H2H_TEST_CAPTURE_QUEUE, queued jobs wait for the test to run them, so a test
 // controls when background work happens; otherwise the Miniflare queue runs them.
 const captured:unknown[]=[]
-const bindings=(env:Env):Env=>env.H2H_TEST_CAPTURE_QUEUE?{...env,JOBS:{send:async(job:unknown)=>{captured.push(job)},sendBatch:async(batch:{body:unknown}[])=>{captured.push(...batch.map(item=>item.body))}} as unknown as Env['JOBS']}:env
+// This entry stands below src/server.ts, so the owner's choice about the Business is applied here as it is there.
+const bindings=(bound:Env):Env=>{const env=bound.RER_BUSINESS_ACCESS?startedEnv(bound):bound;return env.H2H_TEST_CAPTURE_QUEUE?{...env,JOBS:{send:async(job:unknown)=>{captured.push(job)},sendBatch:async(batch:{body:unknown}[])=>{captured.push(...batch.map(item=>item.body))}} as unknown as Env['JOBS']}:env}
 // Count all three cron branches against the same enforced platform limit.
 const writing=(sql:string)=>/^\s*(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)||/^\s*WITH\b[\s\S]*\b(?:INSERT|UPDATE|DELETE|REPLACE)\b/i.test(sql)
 function scheduledMeter(db:D1Database){

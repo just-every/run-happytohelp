@@ -169,13 +169,14 @@ no text), and Stop. Its rules can only make yours stricter.
 
    It works with the rer that HappyToHelp brings. It is refused, and nothing changes, while your customers' mail runs through Run
    Edit Run. Give `--environment` if you deployed more than one.
-3. **Sign in again.** Everybody is signed out once. Every agent key, pass, connected app, open request and lasting yes from before
-   ends, and so do rules that were saved here before.
+3. **Sign in again.** Everybody is signed out once. Every agent key, pass, connected app, paired computer, open request and
+   lasting yes from before ends, and so do rules that were saved here before. Pair a computer again under **Settings → Local computers**.
 4. **Set your rules** at `/agents`. Until you do, no agent does anything here.
 5. **Make a key for your own agent** at `/agents/keys`. There is a third choice now: **Look, work and ask**. It can also write
    answers to customers, here and in the desk you keep.
-6. **Look through what goes on as before:** your team, and the API tokens and webhooks made in Settings. **What your Business can do
-   here** on `/agents` links to them.
+6. **Look through what goes on as before:** your team, your password and passkeys, and the API tokens, webhooks, connections and
+   chat widget's secret in Settings. **What your Business can do here** on `/agents` links to them. If somebody else ever signed in as
+   you, change the password, remove passkeys you do not know, and make new tokens.
 
 ### Who lets an answer go
 

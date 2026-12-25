@@ -3337,6 +3337,51 @@
             ],
             "description": "Leave it out to send now. With a date, a time and its UTC offset, at most 366 days ahead, the reply waits and goes out by itself at that time. It asks for a yes as it would now, and the yes covers these words at this time. If the yes comes after the time, the reply goes out at once. It is not sent if anybody writes on the ticket first, if the ticket is solved, closed or assigned to somebody else, or if you may no longer send it. One scheduled reply can wait on a ticket. It cannot carry media_ids, file_ids or follow_up. See what became of it under ticket.scheduled_replies in happytohelp.conversations.read, and take it back with happytohelp.conversations.unschedule."
           },
+          "sources": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "For each price, date and promise in your words, what it rests on. The owner reads it beside the words before he answers, and the customer never does. Give one of article, rule, letter or page. Give none of them when nothing stands behind the words: he reads that too, and it is better than a source that does not say it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "description": "The price, date or promise, copied from content."
+                },
+                "article": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "id of a published help article that says it."
+                },
+                "rule": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "id of a rule of the kept desk, or of a kept correction (how: learned)."
+                },
+                "letter": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "An earlier letter of the company that says it: the id of its message from a transcript here, or in the kept desk the number of a ticket that happytohelp.outside_desk.earlier gave for this ticket."
+                },
+                "page": {
+                  "type": "string",
+                  "minLength": 9,
+                  "maxLength": 500,
+                  "pattern": "^https://",
+                  "description": "Address of a web page that you read. HappyToHelp does not open it, and tells the owner so."
+                }
+              },
+              "required": [
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
           "ask_owner": {
             "type": "string",
             "minLength": 1,
@@ -3764,6 +3809,51 @@
             "maxItems": 10,
             "uniqueItems": true,
             "description": "Files that go with this mail, each handed over before with happytohelp.files.add for this very person. The owner is always asked about a mail with a file, and opens the file before answering."
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "For each price, date and promise in your words, what it rests on. The owner reads it beside the words before he answers, and the customer never does. Give one of article, rule, letter or page. Give none of them when nothing stands behind the words: he reads that too, and it is better than a source that does not say it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "description": "The price, date or promise, copied from content."
+                },
+                "article": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "id of a published help article that says it."
+                },
+                "rule": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "id of a rule of the kept desk, or of a kept correction (how: learned)."
+                },
+                "letter": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "An earlier letter of the company that says it: the id of its message from a transcript here, or in the kept desk the number of a ticket that happytohelp.outside_desk.earlier gave for this ticket."
+                },
+                "page": {
+                  "type": "string",
+                  "minLength": 9,
+                  "maxLength": 500,
+                  "pattern": "^https://",
+                  "description": "Address of a web page that you read. HappyToHelp does not open it, and tells the owner so."
+                }
+              },
+              "required": [
+                "words"
+              ],
+              "additionalProperties": false
+            }
           },
           "money": {
             "type": "string",
@@ -7156,6 +7246,51 @@
             ],
             "additionalProperties": false
           },
+          "sources": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "For each price, date and promise in your words, what it rests on. The owner reads it beside the words before he answers, and the customer never does. Give one of article, rule, letter or page. Give none of them when nothing stands behind the words: he reads that too, and it is better than a source that does not say it.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "description": "The price, date or promise, copied from content."
+                },
+                "article": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "id of a published help article that says it."
+                },
+                "rule": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "id of a rule of the kept desk, or of a kept correction (how: learned)."
+                },
+                "letter": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "An earlier letter of the company that says it: the id of its message from a transcript here, or in the kept desk the number of a ticket that happytohelp.outside_desk.earlier gave for this ticket."
+                },
+                "page": {
+                  "type": "string",
+                  "minLength": 9,
+                  "maxLength": 500,
+                  "pattern": "^https://",
+                  "description": "Address of a web page that you read. HappyToHelp does not open it, and tells the owner so."
+                }
+              },
+              "required": [
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
           "ask_owner": {
             "type": "string",
             "minLength": 1,
@@ -8672,7 +8807,15 @@
                     "type": [
                       "integer",
                       "null"
-                    ]
+                    ],
+                    "description": "By the clock, nights and closed days included."
+                  },
+                  "open_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "By opening_hours."
                   }
                 }
               },
@@ -8689,14 +8832,29 @@
                     "type": [
                       "integer",
                       "null"
-                    ]
+                    ],
+                    "description": "By the clock, nights and closed days included."
+                  },
+                  "open_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "description": "By opening_hours."
                   }
                 }
+              },
+              "opening_hours": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "before",
-              "since"
+              "since",
+              "opening_hours"
             ],
             "additionalProperties": false
           }

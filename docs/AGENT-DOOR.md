@@ -148,6 +148,11 @@ A linked Business signs what lets agents, people and answers in here. From versi
 may **ask, not enter**. Then nothing your Business signs can open HappyToHelp or loosen your rules, whoever holds its
 signing key. That is so for the tickets here and for the [Zendesk or Freshdesk you keep](keep-your-desk.md).
 
+**This is about what your Business signs.** While it can still use your Cloudflare account, Run Edit Run can read what
+HappyToHelp stores there, and undo this choice. To end that, take its permission back in Cloudflare.
+
+**Do it first,** before you connect your help desk or your mailbox. What customers write is then never open to what your Business signs.
+
 Your Business still gets the count of what waits, the list of what agents did (action, time, result and record ID, no names and
 no text), and Stop. Its rules can only make yours stricter.
 
@@ -192,9 +197,9 @@ you have both, the words go nowhere and you answer on `/agents`.
 
 ### Later deploys, older versions and the way back
 
-- **Later deploys keep it**, also if you give the lines that link your Business again. The choice is a secret of your Worker,
-  `RER_BUSINESS_ACCESS`. As before, a deploy of a linked HappyToHelp asks your Business to approve it. Your Business can refuse the
-  deploy. Its answer cannot change this choice.
+- **Later deploys keep it.** Deploy as before: a HappyToHelp that is linked to a Business needs the same `--env-file` with the lines
+  that link it, and your Business approves the deploy. It can refuse the deploy. Neither the lines nor its answer change this choice,
+  which is a secret of your Worker, `RER_BUSINESS_ACCESS`.
 - **A version older than 0.4.133 does not know the choice and lets your Business in again**, with its next signed rules. So does a
   rollback in Cloudflare to a deployment from before you chose it. `rer deploy --put-back` refuses to go there.
 - **Off:** `pnpm run business-access enter`. The next rules your Business signs apply as before, also to your own agent, and a
@@ -204,8 +209,8 @@ you have both, the words go nowhere and you answer on `/agents`.
 
 - **Our software.** HappyToHelp and its updates come from Run Edit Run. An update can change what is said here. Take one only when
   you want it.
-- **Your Cloudflare account.** Whoever can change your Worker can change this choice and read what is stored. That includes a
-  permission to deploy that you gave your Business. If you do not want that, take it back in Business.
+- **Your Cloudflare account.** Whoever can change your Worker can change this choice and read what is stored. That includes your
+  Business, for as long as it has a permission there.
 - **Your own agent's reports.** It is told to write no customer details in them. That is a rule, not a lock.
 - **Your computer**, with the keys on it.
 - **A HappyToHelp that Run Edit Run hosts** for you. The choice is not offered there.

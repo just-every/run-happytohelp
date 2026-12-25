@@ -2,6 +2,9 @@
 
 Use **Settings → Email** to configure sending, forwarding and connected mailboxes. Mailbox connections, sender addresses and signatures belong to the current workspace. Owners and admins manage connections; ordinary ticket permissions still apply when an operator sends a reply or creates a ticket.
 
+**If a Run Edit Run Business is linked to HappyToHelp,** decide first whether it may enter, before you connect a mailbox. As
+installed, what it signs lets agents read your tickets. See [Let your Business ask, and not enter](AGENT-DOOR.md#let-your-business-ask-and-not-enter).
+
 Forwarding uses the installation's email provider. Connected mailboxes receive and send through the account you authorize. Disconnecting stops intake and sending while keeping ticket history.
 
 While AI replies are automatic, an assistant that is put on an email ticket answers the

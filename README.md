@@ -289,6 +289,12 @@ for an email before sending a message. To turn this off, open **Settings → Cha
 saved choice is retained. When an address is collected, operator replies can then use it on a hosted
 installation with email sending configured.
 
+**If a Run Edit Run Business is linked,** decide whether it may enter before you connect a mailbox or a help desk. As
+installed, what it signs lets agents read your tickets. `pnpm run business-access ask` changes that: then nothing it signs
+opens HappyToHelp or loosens your rules. While it can still use your Cloudflare account, Run Edit Run can read what is
+stored there, and undo this choice. See
+[Let your Business ask, and not enter](docs/AGENT-DOOR.md#let-your-business-ask-and-not-enter).
+
 Away messages, received and solved emails and the rating request go to customers by
 themselves. In a new installation paired to a Business, or where your company asks before
 messages to customers, they start off until the owner turns them on. See and switch

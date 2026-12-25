@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "ba288642aaf597a258aa9439d0e8819723db7fd3890d1cd1b2e1fd7d28466594",
+      "sha256": "a8ea04de691385099315f56d8ea2963765ee9840b5789254b374e85b8ca139aa",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -1753,7 +1753,7 @@
       "executable": false
     },
     "docs/keep-your-desk.md": {
-      "sha256": "50ae8032866975cda808fc74a073266e69e5cd5e94c8e0b3c14712817f253d06",
+      "sha256": "b6b0437711cf1ddcb9086314c4c852e3cf7776d624a2a11375512f6a6be12f03",
       "executable": false
     },
     "docs/knowledge-upgrade-report.md": {
@@ -17117,7 +17117,7 @@
       "executable": false
     },
     "src/vendor/agent-base/modules/business-access/begin.ts": {
-      "sha256": "855fd8a26f210f6a0dbdeb89b750f2f07a5611878f3bf9cf6851013f71d079f9",
+      "sha256": "930402b22f74740be357950d9f2dfb4a2b55f5e92dbffb48dac415a376579b4a",
       "executable": false
     },
     "src/vendor/agent-base/modules/business-access/gate.ts": {

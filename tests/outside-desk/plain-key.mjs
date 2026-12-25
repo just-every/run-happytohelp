@@ -27,7 +27,7 @@ export async function plainKeyJourney(options={}){
 
   // Whoever may not delete notes still leaves a new one, which says that it takes the place of the old one.
   played.may.delete=false;assert.equal((await write('draft',noted,'The first reply.')).draft.state,'written');played.customerWrites(Number(noted),'One more thing.');await f.look()
-  assert.equal((await write('draft',noted,'The second reply.')).draft.state,'written');assert.equal(notes(noted).length,2);assert.match(notes(noted)[1].text,/^Draft from HappyToHelp, in place of the earlier one:/)
+  assert.equal((await write('draft',noted,'The second reply.')).draft.state,'written');assert.equal(notes(noted).length,2);assert.match(notes(noted)[1].text,/\n\nDraft from HappyToHelp, in place of the earlier one:/)
   // A role that may not reply: the owner's yes sends nothing, and the agent hears why.
   played.may.reply=false;const asked=await write('answer',answered,'We come tomorrow.');await f.yes(asked.refused.approval.id)
   const [{answer,next}]=(await tool('list')).owner_answers;assert.equal(answer,'yes_not_sent');assert.match(next,/refused it to the person who connected/);assert.ok(!played.ticket(answered).comments.some(row=>row.text==='We come tomorrow.'))

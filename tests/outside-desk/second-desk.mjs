@@ -5,7 +5,7 @@ import {playedFreshdesk} from './played-freshdesk.mjs'
 /** Freshdesk behind the same tools: found by its own message, drafted once, answered once, one person erased, and nothing kept. */
 export async function freshdeskJourney(){
  const played=playedFreshdesk({open:6}),f=await keptDesk({played}),{tool,reads}=f,{ticket}=played,rests_on={answers:[],rules:[]}
- const written=(number,shown)=>ticket(number).comments.filter(row=>row.public===shown&&/^(Draft from HappyToHelp|We )/.test(row.text)).length
+ const written=(number,shown)=>ticket(number).comments.filter(row=>row.public===shown&&/^(Written by the agent .*\n\nDraft from HappyToHelp|We )/.test(row.text)).length
  try{
   await f.app.ok(f.desks+'/freshdesk/connect',{token:f.owner.token,body:{account:played.account,key:played.key}});await f.settle()
   const [first,second,third]=played.numbers('open').map(String);assert.deepEqual(Object.keys(await f.waiting()).sort(),played.numbers('open').map(String).sort());assert.equal(played.readTickets().size,6)
@@ -23,13 +23,13 @@ export async function freshdeskJourney(){
   const leave=async(content,more={})=>{const {id,last_message_id,revision}=await reads(fifth);return tool('draft',{id,last_message_id,revision,...(content?{content,rests_on}:{}),...more})}
   assert.equal((await leave('The first reply.')).draft.state,'written');assert.equal((await leave(null,{question:'Has this parcel left?'})).draft.state,'written');played.customerWrites(Number(fifth),'One more thing.');await f.look()
   played.answers=async request=>{if(request.method!=='DELETE')return reach(request);played.answers=reach;throw new TypeError('fetch failed')}
-  assert.equal((await leave('The second reply.')).draft.state,'written');assert.deepEqual(letters(fifth),['The first reply.','The second reply.']);assert.match(ticket(fifth).comments.at(-1).text,/^The question in the other note is still open\.\n\nDraft/);await f.look();assert.deepEqual(letters(fifth),['The second reply.'])
+  assert.equal((await leave('The second reply.')).draft.state,'written');assert.deepEqual(letters(fifth),['The first reply.','The second reply.']);assert.match(ticket(fifth).comments.at(-1).text,/\n\nThe question in the other note is still open\.\n\nDraft/);await f.look();assert.deepEqual(letters(fifth),['The second reply.'])
   // A draft that a person changed is theirs and stays. The question stood through all of this, and goes when the agent takes it back.
   played.staffEdits(fifth,ticket(fifth).comments.at(-1).id,'Draft from HappyToHelp, changed by me:\nThe second reply, better.\n\n---');assert.equal((await leave('The third reply.')).draft.state,'written');assert.deepEqual(letters(fifth),['The second reply, better.','The third reply.'])
   const {id:asking}=await reads(fifth),{questions:[open5]}=await tool('read',{id:asking});assert.equal(open5.state,'stands');assert.equal((await leave('The fourth reply.',{takes_back:[open5.id]})).draft.state,'written')
-  assert.ok(!ticket(fifth).comments.some(row=>row.text.startsWith('Question to the team')));assert.match(ticket(fifth).comments.at(-1).text,/^The question in the other note needs no answer any more\./);assert.deepEqual([letters(fifth).length,(await tool('read',{id:asking})).questions],[2,[]])
+  assert.ok(!ticket(fifth).comments.some(row=>row.text.includes('Question to the team')));assert.match(ticket(fifth).comments.at(-1).text,/\n\nThe question in the other note needs no answer any more\./);assert.deepEqual([letters(fifth).length,(await tool('read',{id:asking})).questions],[2,[]])
   // A question above a draft goes on above the next one, gives way to another, and is one question all the while.
-  const above=async()=>[ticket(fifth).comments.at(-1).text.match(/^Open question: (.*)/)?.[1],(await tool('read',{id:asking})).questions.map(row=>row.question),(await tool('report')).questions.asked],count=(await tool('report')).questions.asked
+  const above=async()=>[ticket(fifth).comments.at(-1).text.match(/^Open question: (.*)/m)?.[1],(await tool('read',{id:asking})).questions.map(row=>row.question),(await tool('report')).questions.asked],count=(await tool('report')).questions.asked
   await leave('The fifth reply.',{question:'Ask Ben: is it packed?'});assert.deepEqual(await above(),['Ask Ben: is it packed?',['Ask Ben: is it packed?'],count+1]);await leave('The sixth reply.');assert.deepEqual(await above(),['Ask Ben: is it packed?',['Ask Ben: is it packed?'],count+1])
   await leave('The seventh reply.',{question:'Ask Ben: has it left?'});assert.deepEqual(await above(),['Ask Ben: has it left?',['Ask Ben: has it left?'],count+2]);await leave('The eighth reply.',{takes_back:[(await tool('read',{id:asking})).questions[0].id]});assert.deepEqual(await above(),[undefined,[],count+2]);assert.deepEqual(letters(fifth),['The second reply, better.','The eighth reply.'])
 

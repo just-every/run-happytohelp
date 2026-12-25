@@ -4,7 +4,7 @@ import {connectZendesk,holding,keptDesk,stored} from './kept-desk.mjs'
 import {playedZendesk} from './played-zendesk.mjs'
 import {autonomousPolicy} from '../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
-const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&/^(Open question: .*\n\n)?Draft from HappyToHelp/.test(row.text)),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
+const nothing={answers:[],rules:[]},notes=(played,number)=>played.ticket(number).comments.filter(row=>!row.public&&/^Written by the agent .*\n\n(Open question: .*\n\n)?Draft from HappyToHelp/.test(row.text)),said=(played,number)=>played.ticket(number).comments.filter(row=>row.public)
 
 /** The owner says yes to one kind of answer in the desk the company keeps: that kind goes out, everything else still asks. */
 export async function oneKindThereJourney(){
@@ -167,12 +167,12 @@ export async function keptDeskJourney(options={}){
   const seen=await reads(decide),where={id:seen.id,last_message_id:seen.last_message_id,revision:seen.revision}
   assert.equal((await tool('draft',where)).refused.code,'invalid_arguments')
   const single={...where,question:asked40+'\n',content:'I am asking a colleague and write to you today.',rests_on:nothing};for(const call of [single,single,{...where,question:asked40}])assert.equal((await tool('draft',call)).draft.state,'written')
-  const {comments}=played.ticket(decide);assert.equal(comments.length,3);assert.equal(comments.at(-1).text,`Open question: ${asked40}\n\nDraft from HappyToHelp:\nI am asking a colleague and write to you today.\n\n---\nNo earlier answer behind this: check it. The customer does not see this note.`)
+  const {comments}=played.ticket(decide);assert.equal(comments.length,3);assert.equal(comments.at(-1).text,`Written by the agent “Agent door conformance”, not by the person whose name is on this note.\n\nOpen question: ${asked40}\n\nDraft from HappyToHelp:\nI am asking a colleague and write to you today.\n\n---\nNo earlier answer behind this: check it. The customer does not see this note.`)
   const stands=async()=>(await tool('read',{id:seen.id})).questions.map(row=>row.state),of=async()=>(await tool('report')).questions;assert.deepEqual([await stands(),(await f.waiting())[decide].question_stands],[['stands'],true])
   // A look does not end it. A colleague's word does.
   await f.look();assert.equal((await of()).stands,counted.questions.stands+1);played.staffAnswers(decide,'Yes, take it back.',{public:false,author:colleague.id});assert.deepEqual(await stands(),['answered']);await f.look();assert.equal((await of()).answered,counted.questions.answered+1)
   // Zendesk cannot take a note away, so the next reply says that the last one no longer counts.
-  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/^Draft from HappyToHelp, in place of the earlier one:/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
+  assert.equal((await write('draft',decide,'Yes, please send the lamp back.')).draft.state,'written');assert.match(notes(played,decide).at(-1).text,/\n\nDraft from HappyToHelp, in place of the earlier one:/);assert.ok(!notes(played,decide).at(-1).text.includes(asked40))
   played.staffAnswers(decide,'Yes, please send the lamp back.');await f.look();const chosen=(await tool('report')).drafts;assert.deepEqual([chosen.sent_as_written-counted.drafts.sent_as_written,chosen.replaced-counted.drafts.replaced,chosen.written-counted.drafts.written],[1,1,2],JSON.stringify(chosen))
 
   // Nobody heard anything from HappyToHelp itself, and no ticket or contact was made here.

@@ -24,7 +24,8 @@ the access it already gave that agent.
 
 Conversations, customer details, supported attachments, help articles and saved
 replies can come across. Old staff names stay with their replies. If no author
-was recorded, the reply says **Unknown source author**. An old assignee can be
+was recorded, the reply says **Unknown source author**. An answer read from a
+[mailbox still in use](#work-beside-a-mailbox-that-is-still-in-use) has the name in its From line. An old assignee can be
 matched to a current teammate with the same email address. Check that the match
 is right, and invite any other people who need access.
 

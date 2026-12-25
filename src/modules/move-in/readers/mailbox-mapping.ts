@@ -11,12 +11,13 @@ import {statusTarget} from '../status-order'
  * native admissions: only the reviewed import journal writes these rows. */
 export async function prepareMailbox({projectId,source,tagIds}:MappingInput):Promise<PreparedMapping>{
  const result:PreparedMapping={known:new Set(),effects:new Map(),rejections:new Map(),omissions:new Map()},people=new Map(source.records.filter(r=>r.kind==='contact').map(r=>[r.sourceId,r.payload as any])),id=(kind:string,sid:string)=>nativeId(projectId,'mailbox',kind,sid)
- /** One message as the rows it owns. A message with no customer as its sender was written by the business. */
+ /** One message as the rows it owns. A message with no customer as its sender was written by the business:
+  * a mailbox that is followed names who, an earlier history file does not. */
  const message=(tables:Record<string,any[]>,m:any,mailbox:string,conversation:string,mid:string,more:Record<string,unknown>)=>{
   const teamReply=m.sender_id===null,person=people.get(m.sender_id)
   if(!teamReply&&!person)throw new Error('mailbox_history_sender_missing')
   const when=time(m.created_at,'iso'),actorId=teamReply?id('team',mailbox):id('contact',m.sender_id)
-  const author=teamReply?{id:actorId,name:'Unknown source author',role:'operator'}:{id:m.sender_id,name:person.name,email:person.email,role:'contact'}
+  const author=teamReply?{id:actorId,name:m.author_name??'Unknown source author',role:'operator'}:{id:m.sender_id,name:person.name,email:person.email,role:'contact'}
   ;(tables.messages??=[]).push({id:mid,project_id:projectId,conversation_id:conversation,local_id:`import:${m.id}`,actor_id:actorId,actor_role:author.role,content:m.content,...more,created_at:when,citations_json:'[]'})
   ;(tables.move_in_message_sources??=[]).push({message_id:mid,project_id:projectId,author_json:JSON.stringify(author),source_id:m.id,source_time:JSON.stringify(m.created_at),time_provenance:'source'})
   return when

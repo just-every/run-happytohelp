@@ -32,7 +32,7 @@ export async function newsOf(env:Env,row:MailboxRow,reader:MailboxReader,threads
   if(messages&&(messages+fresh.length>MESSAGES||size>BYTES)){more=true;continue}
   const bodies=await reader.bodies(fresh.map(mail=>mail.ref)),told=(mail:Mail)=>{
    if(!mail.ours)people.set(sender(mail.from!.email),people.get(sender(mail.from!.email))??mail.from!)
-   return {id:key(mail.id),sender_id:mail.ours?null:sender(mail.from!.email),content:content(bodies.get(mail.ref)),created_at:new Date(mail.at).toISOString()}
+   return {id:key(mail.id),sender_id:mail.ours?null:sender(mail.from!.email),...(mail.ours?{author_name:mail.from?.name??row.address}:{}),content:content(bodies.get(mail.ref)),created_at:new Date(mail.at).toISOString()}
   }
   messages+=fresh.length;brought.push(...fresh.map(mail=>key(mail.id)))
   if(!here){

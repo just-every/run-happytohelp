@@ -83,7 +83,7 @@ You do all of this yourself, and nobody has to invite you.
 | **Look only** | List who waits, read an open ticket, find earlier answers, read the counts | Write anything |
 | **Look and work** | The same, leave a private note and keep a rule from your corrections | Answer a customer, or change a status, tag or assignee |
 
-**No key answers a customer in this version**, whatever your rules say. A teammate sends the note, in your
+**Neither key answers a customer**, whatever your rules say. A teammate sends the note, in your
 own desk. The key also opens the tickets that HappyToHelp keeps itself: see
 [Let your own agent in with a key](AGENT-DOOR.md#let-your-own-agent-in-with-a-key).
 
@@ -134,6 +134,21 @@ is linked to it. You set its rules there, and it asks the Business for each perm
 A key that you make yourself works beside it, unless the page `/agents/keys` says that your Business signs what each
 agent may do.
 
+### Your Business may ask, and not enter
+
+From version 0.4.133 you can choose that nothing your Business signs opens HappyToHelp, or the desk you keep, or loosens your
+rules. [Let your Business ask, and not enter](AGENT-DOOR.md#let-your-business-ask-and-not-enter) says how you turn it on and off,
+and what it does not cover. For your desk it means:
+
+- **Your desk stays connected.** An agent that came in through your Business does not come in any more. Yours comes in with a key that
+  you make at `/agents/keys`.
+- **A third key, Look, work and ask, can also answer a customer.** Each answer waits on `/agents` until you say yes to exactly
+  those words.
+- **Your own rule can let answers go without asking.** Choose **Allow** for **Sending outside the company** at `/agents`. Then
+  nobody reads an answer before the customer does. [One about money](#say-yes-to-an-answer) still waits. A rule from before you
+  turned this on does not count, and nothing your Business signs can let an answer go.
+- **To leave private notes only**, make a **Look and work** key.
+
 ## What connecting takes, and what it allows
 
 | | Zendesk | Freshdesk |
@@ -147,7 +162,8 @@ agent may do.
 your agent calls for it. In Freshdesk it also deletes its own older drafts. In Zendesk each carries a mark that only HappyToHelp reads. It changes no status, tag,
 assignee or setting, makes no ticket, and adds no webhook by itself.
 
-**Nothing reaches a customer from an agent with your own key.** With a Business, two things have to come from
+**Nothing reaches a customer from an agent with your own key**, except with a key that
+[only exists where your Business may ask, and not enter](#your-business-may-ask-and-not-enter). With a Business, two things have to come from
 you first: your agent has the permission `happytohelp.outside_desk.answer`, and you said yes. The first
 answer always waits for a yes, and [one about money](#say-yes-to-an-answer) waits each time. To have it read
 and leave private notes only, see [Only private notes](#only-private-notes).
@@ -302,8 +318,8 @@ holds it.
 
 ### Only private notes
 
-**With a key that you made,** this is all there is. No box needs a tick: the key leaves private notes and cannot
-answer a customer.
+**With a key that you made,** this is all there is, unless you chose **Look, work and ask**. No box needs a tick: the
+key leaves private notes and cannot answer a customer.
 
 **With a Business,** there is no box to tick for this either. Your agent asks your Business for the permissions it needs, so tell it which:
 
@@ -368,7 +384,9 @@ can remove any of them. There is room for 100.
 
 ## Say yes to an answer
 
-This is for an agent of your Run Edit Run Business. An agent with a key that you made cannot send an answer.
+This is for an agent of your Run Edit Run Business. An agent with a key that you made cannot send an answer, except with
+**Look, work and ask**. There each answer waits, a lasting yes is not offered, and
+[your own rule](#your-business-may-ask-and-not-enter) is what lets answers go without asking.
 
 The first answer that your agent wants to send waits for you. You see the customer, the ticket,
 the exact words, the name they go out in and what they rest on. The words go out only after your

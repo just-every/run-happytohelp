@@ -90,7 +90,7 @@ export async function openDesk(env:Env,row:DeskRow):Promise<OutsideDesk>{
 }
 
 /** Paused agents and a stopped Business end every look and every write, here as everywhere else. */
-export const runningSql=`NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND (local_paused=1 OR json_extract(envelope,'$.paused') IS 1))
+export const runningSql=`NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND (local_paused<>0 OR json_extract(envelope,'$.paused') IS 1))
  AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)`
 /** A workspace that is deleted or suspended does nothing either. */
 export const activeSql=(project:string)=>`${runningSql} AND NOT EXISTS(SELECT 1 FROM project_settings ps WHERE ps.project_id=${project}

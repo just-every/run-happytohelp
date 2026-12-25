@@ -1,8 +1,10 @@
 import {HTTPException} from 'hono/http-exception'
 import type {Actor,Env} from '../../platform/env'
-import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
+import {nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {ToolRefusal,type ToolContext,type ToolDefinition,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
 import {actorFor,protectedText} from './read'
+import {sendAuthority} from './send-authority'
+import {isOwnKeyAgent} from '../../vendor/agent-base/modules/agent-door/own-keys'
 import {replyAction} from './reply'
 import type {TicketState} from './owner-answers'
 import {startAction} from './start'
@@ -62,7 +64,7 @@ const waiting=' A call that waits for the owner keeps waiting for its own answer
 function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  const name='happytohelp.'+action.name
  const access=(ctx:ToolContext)=>{
-  if(!ctx.consent||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
+  if(!ctx.consent&&!isOwnKeyAgent(ctx.agent.id)||ctx.clientId?.startsWith('edition:'))throw new ToolRefusal('insufficient_scope')
   return actorFor(env,ctx,action.permission)
  }
  const subject=action.subject??(args=>String(args.id))
@@ -121,7 +123,7 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
  async function run(args:Record<string,unknown>,ctx:ToolContext,bind?:(authority:NativeAgentAuthority)=>void){
   const actor=await access(ctx),snapshot=prepared.get(args)
   if(!snapshot)throw new ToolRefusal('native_evidence_changed')
-  const authority=await agentAuthority(env,actor,ctx,name,action.permission,'signed-business')
+  const authority=await sendAuthority(env,actor,ctx,name,action.permission)
   bind?.(authority)
   let result:Record<string,unknown>
   try{result=await action.execute(actor,args,authority,snapshot.state)}catch(error){

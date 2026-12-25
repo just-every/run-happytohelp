@@ -8,6 +8,7 @@ import type {ConversationSocket as Socket} from './modules/conversations/socket'
 import {originalRequest,dispatchDoor} from './modules/conversations/dispatch-door'
 import {fetchEntry} from './modules/conversations/request-dispatch'
 import {startEnv,startFault} from './platform/start-env'
+import {startBusinessAccess} from './edition/agent-door/business-access'
 
 // Export the existing class name without evaluating socket authorization, presence or Start in the HTTP Worker.
 export class ConversationSocket extends DurableObject<Env> {
@@ -52,13 +53,13 @@ const handlers = withDemo({
  owner:async(...args:Parameters<typeof import('./demo').demoOwner>)=>(await import('./demo')).demoOwner(...args),
 })
 // The Worker applies its start settings once, for every handler (src/platform/start-env.ts).
-const started=(env:Env)=>{const applied=startEnv(env);if(!applied)throw new Error(startFault);return applied}
+const started=async(env:Env)=>{const applied=startEnv(env);if(!applied)throw new Error(startFault);await startBusinessAccess(applied);return applied}
 export default {
  async fetch(request:Request,env:Env,ctx:ExecutionContext){
   const applied=startEnv(env)
   return applied?handlers.fetch(request,applied,ctx):new Response(startFault,{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})
  },
- async queue(batch:MessageBatch<Job>,env:Env){return handlers.queue(batch,started(env))},
- async scheduled(event:ScheduledController,env:Env){return handlers.scheduled(event,started(env))},
- async email(message:ForwardableEmailMessage,env:Env,ctx:ExecutionContext){return handlers.email(message,started(env),ctx)},
+ async queue(batch:MessageBatch<Job>,env:Env){return handlers.queue(batch,await started(env))},
+ async scheduled(event:ScheduledController,env:Env){return handlers.scheduled(event,await started(env))},
+ async email(message:ForwardableEmailMessage,env:Env,ctx:ExecutionContext){return handlers.email(message,await started(env),ctx)},
 } satisfies ExportedHandler<Env,Job>

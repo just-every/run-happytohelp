@@ -6,8 +6,9 @@ export const legacyTicketEventSql=`e.kind='changed' AND e.source='api' AND EXIST
  AND h.project_id=e.project_id AND h.conversation_id=e.conversation_id AND h.source='api' AND h.at=e.at)`
 export const legacyWorkflowAllowedSql='NOT EXISTS(SELECT 1 FROM agent_door_effect_head WHERE id=1)'
 // A manager-caused customer notice at a Business-paired installation goes only under the owner's standing approval of
-// workflow notices, while his Business runs and he is still the workspace owner. The ticket row is c.
-export const legacyCustomerNoticeSql=`(NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL)
+// workflow notices, while his Business runs and he is still the workspace owner. The ticket row is c. A Business that may
+// only ask leaves no policy here, so its record holds them back.
+export const legacyCustomerNoticeSql=`(NOT EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND envelope IS NOT NULL) AND NOT EXISTS(SELECT 1 FROM agent_door_business_asks)
  OR EXISTS(SELECT 1 FROM agent_door_standing_approvals s JOIN agent_door_state ds ON ds.id=1
   JOIN memberships m ON m.project_id=c.project_id AND m.user_id=s.native_owner AND m.role='owner'
   WHERE s.surface='happytohelp.workflows.notice.customer' AND s.revoked_at IS NULL

@@ -1,5 +1,5 @@
 import type {Env} from '../../platform/env'
-import {agentAuthority,nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
+import {nativeAgentAuthority,type NativeAgentAuthority} from '../../platform/agent-authority'
 import {spokenOnTicket} from '../../modules/conversations/money/ticket'
 import type {OutsideDesk} from '../../modules/outside-desk/contract'
 import {vendorName} from '../../modules/outside-desk/store'
@@ -18,6 +18,7 @@ import {writeOnce} from './outside-desk-write'
 import {ANSWER_TOOL,DRAFT,LIST,OUTSIDE_ANSWER,WITHDRAW} from './outside-desk-names'
 import {asking,baseInput,clauses,connectedDesk,deskActor,groundsLine,namedGrounds,object,openTicket,outsideId,requireRules,restsOnInput,revisionInput,threadNow,wordsInput,written,writtenOutput,type Current,type Named,type Opened} from './outside-desk-shared'
 import {protectedText} from './read'
+import {sendAuthority} from './send-authority'
 
 interface Prepared extends Opened,Current {desk:OutsideDesk;grounds:Named;content:string}
 /** The public answer in the other desk. The ticket is read there before the owner is asked and again after his yes, so words to
@@ -37,7 +38,7 @@ export function answerTool(env:Env):ToolDefinition{
   requireOwnerYes(ANSWER_TOOL,args,ctx)
   requireMoneySaid(args,ctx)
   // Who asked was looked up for the classes a moment ago. The commit itself asserts it once more.
-  const now=snapshot(args),{actor,row,ticket,desk,grounds,content}=now,authority=await agentAuthority(env,actor,ctx,ANSWER_TOOL,'conversations.reply','signed-business')
+  const now=snapshot(args),{actor,row,ticket,desk,grounds,content}=now,authority=await sendAuthority(env,actor,ctx,ANSWER_TOOL,'conversations.reply')
   // The admission's stable identity lets the door recover a lost response from the native receipt.
   authority[nativeAgentAuthority].operationId=ctx.operationId
   bind?.(authority)

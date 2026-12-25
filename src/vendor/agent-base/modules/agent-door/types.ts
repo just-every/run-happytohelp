@@ -185,6 +185,10 @@ export interface AgentDoorOptions {
   /** Read-only native rule evaluation; may only restrict the class policy. */
   companyPolicy?: { /** A call it says nothing about is decided and recorded as if there were none. */ applies?(tool: string, args: Readonly<Record<string, unknown>>): boolean; decide(input: CompanyPolicyInput, ctx: CompanyPolicyContext): CompanyPolicyDecision | Promise<CompanyPolicyDecision> }
   currentScopes?(principal: Principal): Promise<string[]>
+  /** Whether the Business enters this tool or only asks (modules/business-access). Leave it out in an app without that gate. */
+  businessAccess?: 'enter' | 'ask' | 'ask-with-words'
+  /** A section of the app's own on Agents, for its owner. */
+  ownerSection?(): string | Promise<string>
   paths?: string[]; limits?: { requestsPerMinute?: number; maxBodyBytes?: number }
   onEvent?(event: AgentEvent): void | Promise<void>; now?(): number
 }

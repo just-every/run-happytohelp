@@ -2,8 +2,8 @@ import type {Env} from '../../platform/env'
 import type {SavedApproval} from '../../vendor/agent-base/modules/agent-door/approvals'
 import {retire} from '../../vendor/agent-base/modules/agent-door/retired-refs'
 
-/** The owner's note beside a no that his own computer brought. The agent that asked reads it with its refused call, as it does
- * beside a no he gave on Today (owner-decision.ts). */
+/** The owner's note beside a no that his own computer brought. The agent reads it with its refused call and in the lists of what
+ * he answered, as it does beside a no he gave on Today (owner-decision.ts). */
 export async function noteDecline(env:Env,id:string,answer:Request){
  const {reason}=await answer.json() as {reason?:string}
  if(!reason)return

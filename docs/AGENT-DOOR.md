@@ -664,7 +664,7 @@ reason, the words, his `answer` and what to do `next`:
 | `yes_scheduled` | He said yes to a reply with `send_at`. Do not send it again. `ticket.scheduled_replies` says how it stands. |
 | `yes_not_sent` | He said yes, but the words could no longer be sent, for example because the ticket was closed or somebody else would now receive them. Do not ask him the same again. Write one fitting reply that gives no more than he agreed to, without `ask_owner`. |
 | `yes_unknown` | He said yes, and HappyToHelp was [interrupted](#when-a-yes-is-interrupted) and cannot tell whether the reply went out. Do not send it again. Read the ticket: if the reply is there, nothing more is needed. If not, ask him. |
-| `no` | Do not send it and do not ask the same again. Answer the customer without it. |
+| `no` | Do not send it and do not ask the same again. Answer the customer without it. `owner_note` holds his reason, when he gave one. Keep to it, also for other customers it plainly fits. It is for you: never quote or mention it to a customer. |
 | `no_answer` | He did not answer, and the request ran out or a yes can no longer send its words, for example because the ticket was closed or somebody else would now receive them. It has left his Today. Read the ticket and ask again with a reply that fits it, if it still matters. |
 | `withdrawn` | You took it back before he answered. Nothing was sent. You may ask again with a reply that fits the ticket. |
 
@@ -688,8 +688,8 @@ own sponsor and to whoever may answer the request, and to nobody else.
 **Without searching.** Once you have told the customer that you have asked, the ticket is
 answered and no longer waits in `needs_reply`. So the first page of
 `happytohelp.conversations.list` with `{"needs_reply":true}`, without another filter, names
-under `owner_answers` each ticket where he said no, or said yes and nothing was sent, and
-the customer has had no reply since. Read that ticket and answer the customer. The ticket
+under `owner_answers` each ticket where he said no, with his reason in `owner_note`, or said yes and nothing
+was sent, and the customer has had no reply since. Read that ticket and answer the customer. The ticket
 leaves the list when you reply, also as a follow-up of a closed ticket, or solve it, and at
 the latest 30 days after his answer. A ticket that was solved before he answered leaves it
 when you set it to solved again or add a private note. The ticket of a customer who is
@@ -1795,7 +1795,9 @@ rule for small sums lets such an answer go. `draft`, `learn` and
 **After his answer.** `owner_answers` says `yes_sent`, `yes_not_sent`,
 `yes_unknown`, `no`, `no_answer`, `withdrawn`, `overtaken` or `waiting`, each with `next`. `overtaken` means that his yes would send
 nothing, because the customer or a teammate wrote, or a rule changed: take the answer back with `happytohelp.outside_desk.withdraw` and its `approval_id`. That
-uses the grant for `answer`.
+uses the grant for `answer`. Beside a `no`, `owner_note` holds his reason, when he gave one. The list holds your last 30 requests on
+tickets that are still kept here, so look through these reasons before you write to anybody, and keep to one that plainly fits.
+They are for you: never quote or mention one to a customer. What should always count, ask him to write as a rule on **Your help desk**.
 
 **Nothing goes in on an old reading.** The ticket and the rules are read again before a note or answer is
 written, and once more after the owner's yes. If somebody left or changed a private note, or a rule was

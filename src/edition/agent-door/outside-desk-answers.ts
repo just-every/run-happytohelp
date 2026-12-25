@@ -7,7 +7,7 @@ import type {RuleRow} from '../../modules/outside-desk/store'
 import {ANSWER_TOOL,WITHDRAW} from './outside-desk-names'
 import {UNKNOWN} from '../../vendor/agent-base/modules/agent-door/interrupted'
 import {readSettled} from './interrupted-yes'
-import {mayRead} from './owner-answers'
+import {mayRead,notePrivate,ownerNote} from './owner-answers'
 import {WITHDRAWN} from './withdraw-reply'
 
 interface Asked extends ApprovalRecord {write_state:string|null;number:string;last_public_id:string|null;ticket_state:string;seen_at:number;asked_at:string|null}
@@ -28,7 +28,10 @@ function view(row:Asked,{args,expires_at,returned}:SavedApproval,now:number,rule
  if(row.state==='executed')return say('yes_sent','He said yes and the answer went out. Nothing more is needed.')
  if(result?.code===UNKNOWN)return say('yes_unknown',unsure)
  if(row.state==='refused')return say('yes_not_sent',`He said yes, but the answer was not sent: ${reasons[result?.code??'']??'it was stopped'}. ${again}`)
- if(row.state==='rejected')return say('no','He said no. Do not send these words. Leave a private note with what you suggest instead, or ask him.')
+ if(row.state==='rejected'){
+  const note=ownerNote(result),no=say('no','He said no. Do not send these words. Leave a private note with what you suggest instead, or ask him.'+(note?' '+notePrivate:''))
+  return note?{...no,owner_note:note}:no
+ }
  if(result?.code===WITHDRAWN)return say('withdrawn','You took it back. Nothing was sent.')
  if(row.state==='expired'||now>=Date.parse(expires_at))return say('no_answer',`${returned?'He said yes once, but nothing was sent, and he did not answer again in time.':'He did not answer in time.'} Nothing was sent. ${again}`)
  // A yes now would send nothing, so the owner is not kept busy with it. Only a look since then can know: the agent read the ticket itself.

@@ -68,6 +68,10 @@ export async function nativePressJourney(t){
  assert.equal((await press(declineKind)).data.status,'rejected')
  assert.equal(await mailed(other.content),0)
  assert.equal((await call(reply,other)).error.owner_note,'Check our return window.')
+ const doubt=await ask(reply,await args(await write('sam'),'You may return it.','It is late.')),why='Opened strings never come back.'
+ assert.equal((await press(await sign(doubt,(await today(doubt,preview)).data,{answer:'no',note:why}))).data.status,'rejected')
+ const {tickets}=(await call('happytohelp.conversations.list',{needs_reply:true})).content.owner_answers,told=tickets.find(row=>row.owner_note===why)
+ assert.equal((await call('happytohelp.conversations.read',{id:told.id})).content.ticket.asked_owner[0].owner_note,why,'the list and the ticket say why, for whichever session comes next')
  await s.person('/agents/api/standing/'+permission.id+'/take-back',{})
  const markdown='# Packing a parcel\n\n'+('Keep the label dry. '.repeat(1700))+'\n\nEnd of article.'
  const article=async slug=>{

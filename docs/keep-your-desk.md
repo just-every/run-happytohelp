@@ -284,7 +284,9 @@ With a helper that hears your desk:
   finds them in its list when you ask it to. If one of them writes again, it starts.
 - **Nobody is started twice for one message.** Once a teammate answered, or your agent left its note
   or its answer, also one that waits for your yes, that message is done. If you say no to an answer,
-  tell your agent what you want instead.
+  give the reason with it. Your agent finds it beside your no in its list, also when it works for the next customer, and
+  is told never to quote it. The list holds the last 30 answers that waited for you, for as long as
+  [their tickets are kept](#what-is-kept-and-how-long). What should always count belongs in [your own rules](#your-own-rules).
 - **After a pause** your agent hears what was written meanwhile. The same is true when you connect
   the same desk again because the key ended. After **Disconnect** you start anew: whoever then waits
   starts nobody.

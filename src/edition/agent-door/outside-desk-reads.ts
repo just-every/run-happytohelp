@@ -44,7 +44,7 @@ const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s othe
   waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'A reply of yours to the last message is there already, as a private note.'},question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
   corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text}),description:`Drafts a person changed before sending. If one teaches something general, keep it with ${LEARN}.`},
-  owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
+  owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
   if(!row)return {connected:false,desk:null,state:`No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk. ${opensThere}`,looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}

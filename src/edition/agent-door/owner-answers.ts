@@ -26,7 +26,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_scheduled'|'yes_sent'|'yes_not_sent'|'yes_unknown'|'no'|'no_answer'|'withdrawn'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp was interrupted and cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -50,6 +50,10 @@ async function whyStopped(env:Env,{row,saved,marks,result}:{row:Marked;saved:Sav
  return row.state==='refused'&&result?.code==='approval_evidence_changed'?await markedMeanwhile(env,saved,Date.parse(marks.at(-1)?.at??''))??((await mailNow(env,saved).catch(()=>null))?.changed?mailMoved:undefined):undefined
 }
 type Asked=Awaited<ReturnType<typeof markedReplies>>[number]
+/** Why the owner said no, in his own words, for whoever may read the request. Undefined when he gave no reason. */
+export const ownerNote=(result:CallResult|null|undefined)=>typeof result?.fields?.owner_note==='string'?result.fields.owner_note:undefined
+/** What an agent does with it. The reason often fits the next customer as well. */
+export const notePrivate='owner_note says why, for you alone: keep to it, also for other customers it plainly fits, and never quote or mention it to a customer.'
 
 function answerOf({row,saved,result}:Pick<Asked,'row'|'saved'|'result'>,now:number):Answer{
  if(row.state==='executed'){
@@ -120,9 +124,9 @@ export async function withOwnerAnswers<T extends {ticket:object}>(env:Env,ctx:To
  const asked=(await markedReplies(env,ctx,ticketId)).slice(0,latest)
  if(!asked.length)return read
  const entries=await Promise.all(asked.map(async item=>{
-  const answer=await answerNow(env,ctx,item),{args}=item.saved
-  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),
-   next:await nextFor(env,item,answer)+(answer==='yes_sent'&&!await leftAlone(env,ticketId)&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
+  const answer=await answerNow(env,ctx,item),{args}=item.saved,note=answer==='no'?ownerNote(item.result):undefined
+  return {approval_id:item.row.id,asked_at:item.row.asked_at,reason:askReason(args),words:args.content,answer,...(item.marks.length?{answered_at:item.marks.at(-1)!.at}:{}),...(note?{owner_note:note}:{}),
+   next:await nextFor(env,item,answer)+(note?' '+notePrivate:'')+(answer==='yes_sent'&&!await leftAlone(env,ticketId)&&await wroteBefore(env,item)?' The customer wrote after you asked and before it went out. Check that their message is answered too.':'')}
  }))
  return {...read,ticket:{...read.ticket,asked_owner:redacted(entries)}}
 }
@@ -148,14 +152,11 @@ export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader
  // HappyToHelp held the words, so there is no way to send them but a new yes.
  if(answer==='yes_not_sent'&&!own&&(toolHold(args)||anotherMail(found)))return false
  if(answer==='waiting'&&own)return true
- // Only the originating manager replaying this exact request gets the owner's private feedback.
- const by=own?.saved.principal
- const note=answer==='no'&&own&&same(own)&&by?.person.id===ctx.person.id&&by.consent===ctx.consent?own.result?.fields?.owner_note:undefined
- throw answered(answer,await nextFor(env,found,answer),note)
+ throw answered(answer,await nextFor(env,found,answer),answer==='no'?ownerNote(found.result):undefined)
 }
 const codes:Readonly<Record<Exclude<Answer,'yes_sent'|'yes_scheduled'>,string>>={waiting:'already_asked',no:'approval_rejected',yes_not_sent:'owner_said_yes',yes_unknown:'owner_said_yes',no_answer:'approval_expired',withdrawn:WITHDRAWN}
-function answered(answer:Exclude<Answer,'yes_sent'|'yes_scheduled'>,next:string,note?:unknown){
- return new ToolRefusal(codes[answer],undefined,{answer,reason:answer==='waiting'?'The owner was already asked about these words on this ticket.':'The owner was asked about this reply before.',next,...typeof note==='string'?{owner_note:note}:{}})
+function answered(answer:Exclude<Answer,'yes_sent'|'yes_scheduled'>,next:string,note?:string){
+ return new ToolRefusal(codes[answer],undefined,{answer,reason:answer==='waiting'?'The owner was already asked about these words on this ticket.':'The owner was asked about this reply before.',next,...(note?{owner_note:note}:{})})
 }
 /** The repeat of a call that still waits says so, whatever has happened to the ticket in the meantime. */
 export async function stillWaits<T>(plan:()=>Promise<T>){

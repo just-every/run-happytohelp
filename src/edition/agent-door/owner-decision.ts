@@ -31,7 +31,8 @@ async function claim(rt:Runtime,mark:D1PreparedStatement,approval:ApprovalRecord
 }
 
 /** The local and relayed owner share the same mark, execution, standing grant and decision event.
- * Feedback belongs to the original manager's refused call, never to an event or a customer message. */
+ * Feedback is for whoever may read the request: it stands with the refused call and in the lists of what he answered, and never in an
+ * event or a customer message. */
 export async function decideOwner(rt:Runtime,{row,saved,person,marks,yes,guard,note}:Answer){
  const {db}=rt.options,{id}=row,stored=await retire(db,marks)
  const rejected=note?await retire(db,{...saved.result,outcome:'refused',code:'approval_rejected',fields:{owner_note:note}}):null

@@ -77,6 +77,7 @@ api() { curl -gfsS --retry 5 --retry-delay 20 -u "$FD_KEY:X" "https://$FD.freshd
 all() { p=1; q='?per_page=100&page='; [[ $1 == *\\?* ]] && q='&per_page=100&page='
   while r=$(api "$1$q$p"); do jq -c '.[]' <<<"$r"; [ "$(jq length <<<"$r")" -lt 100 ] && return; p=$((p+1)); done; }
 api agents/me > /dev/null || { echo 'Freshdesk refused the request: check the address and API key.'; exit 1; }
+api 'agents?per_page=1' > /dev/null || { echo 'Freshdesk did not list your agents. It does so only for the API key of an administrator, and moving everything needs one.'; exit 1; }
 CLEAN='def clean: walk(if type == "object" then del(.attachment_url, .thumb_url, .avatar, .to_emails, .cc_emails, .bcc_emails, .fwd_emails, .reply_cc_emails, .ticket_cc_emails, .from_email, .support_email) | (if (.custom_fields | type) == "object" then .custom_fields |= with_entries(select(.value != null)) else . end) | (if .custom_fields == {} then del(.custom_fields) else . end) else . end);'
 all agents | jq -c "$CLEAN {agent: clean}" > agents.ndjson; jq -r .agent.id agents.ndjson | sort > agent-ids.txt
 all 'tickets?updated_since=2000-01-01T00:00:00Z&order_by=created_at&order_type=asc' | jq -r .id > ids.txt

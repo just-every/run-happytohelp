@@ -1297,7 +1297,7 @@ Conversation exports do not establish that contacts, macros or articles are incl
 
 ## Freshdesk
 
-Choose **Freshdesk** in Move in. The page gives a script that uses the [Freshdesk API v2](https://developers.freshdesk.com/api/) with your API key (your profile picture, **Profile settings**, **Your API Key**). It writes `freshdesk-move-in-1.ndjson`, `-2` and so on, 50 tickets each, plus `freshdesk-move-in-saved-replies.ndjson`. Upload them one at a time.
+Choose **Freshdesk** in Move in. The page gives a script that uses the [Freshdesk API v2](https://developers.freshdesk.com/api/) with your API key (your profile picture, **Profile settings**, **Your API Key**). Moving everything needs the key of an administrator: Freshdesk lists your agents and saved replies only for one, and the script stops where it is refused. It writes `freshdesk-move-in-1.ndjson`, `-2` and so on, 50 tickets each, plus `freshdesk-move-in-saved-replies.ndjson`. Upload them one at a time.
 
 Each line is one Freshdesk object in a singular wrapper: `{"ticket":{...}}`, `{"contact":{...}}`, `{"agent":{...}}` or `{"canned_response":{...}}`. A ticket is the [View a Ticket](https://developers.freshdesk.com/api/#view_a_ticket) response (the script adds `include=stats`) with a `conversations` array holding every page of [List All Conversations of a Ticket](https://developers.freshdesk.com/api/#list_all_ticket_notes). Include the contact for each requester and customer reply, and the agent for each agent reply or note; the script does both.
 

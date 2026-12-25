@@ -29,6 +29,10 @@ export async function businessAsksJourney(){
  try{
   await f.connect();assert.equal((await policy()).status,200)
   const before=await pass();assert.equal((await read(before))?.id,f.ticket.id,'a signed pass and a signed policy read, and nobody pressed anything')
+  // A computer that somebody paired while the Business could sign in, with a ticket queued for it.
+  const pairing=(await person(`/api/projects/${owner.projectId}/local-agents/pairings`,{})).data.data,computer=(await app.ok('/api/local-agents/pair',{body:{code:pairing.code,provider:'codex',name:'Office computer'}})).data
+  assert.ok((await person(`/api/projects/${owner.projectId}/conversations/${f.ticket.id}/delegations`,{request_id:randomUUID(),device_id:computer.device.id,mode:'resolve_reply',instructions:'Look at this ticket'})).status<300)
+  const works=async()=>(await app.call('/api/local-agents/heartbeat',{token:computer.token,body:{}})).status;assert.equal(await works(),200)
   const key=await crypto.subtle.exportKey('jwk',signer.privateKey),ring={[signer.kid]:{kty:key.kty,crv:key.crv,x:key.x,y:key.y}}
   const link={RER_OWNER_CLAIM_ISSUER:signer.issuer,RER_OWNER_CLAIM_INSTALLATION_ID:signer.installationId,RER_OWNER_CLAIM_APP_ORIGIN:context.origin,RER_OWNER_CLAIM_PUBLIC_KEYS:JSON.stringify(ring),
    RER_BUSINESS_TRUST:JSON.stringify({v:1,issuer:signer.issuer,audience:context.origin,subject:signer.installationId,email:f.email,keys:ring})}
@@ -40,6 +44,7 @@ export async function businessAsksJourney(){
   for(const token of [before,await pass()])assert.deepEqual([(await tool(token,'conversations.read',{id:f.ticket.id})).status,await read(token)],[403,undefined])
   for(const path of closed)assert.equal((await app.call(path,{body:{}})).data?.code,'business_may_only_ask',path)
   assert.equal((await person('/agents/api/state')).status,401,'a session from before has ended')
+  assert.deepEqual([await works(),(await app.call('/api/local-agents/claim',{token:computer.token,body:{claim_id:randomUUID()}})).status,(await app.sql('SELECT status FROM local_jobs')).map(row=>row.status)],[401,401,['cancelled']],'a computer from before has ended, with its work')
 
   // The owner needs nobody: a password, rules, and a key for an agent of their own.
   const login=await app.ok('/api/identity/login',{body:{email:f.email,password:f.password}});cookie='h2h_session='+login.token
@@ -84,5 +89,6 @@ export async function businessAsksJourney(){
   await policy();assert.equal((await read(own))?.id,f.ticket.id)
   await app.call('/api/rer/business-settings',{body:{settings:await sign('rer-business-settings+jwt',{email:f.email,owner_id:context.person.sub,jti:randomUUID(),exp:now()+100,rev:500,values:{},logo:null,team:null,detached:true})}})
   assert.equal(await read(own),undefined)
+  assert.equal((await person('/agents/api/pause',{paused:false})).status,200);await say('This goes after a new start.',conversationId);assert.equal(await mailed(),3)
  }finally{await app.close()}
 }

@@ -1,5 +1,5 @@
 import { type App,type Integration,hash,id,now,present,requireValue,secret,text } from './contracts';
-import { GRANT_SCOPE,revokedDeviceJobs } from './devices';
+import { GRANT_SCOPE,revokedDeviceJobs } from './revocation';
 import { clientAddress,enforceRateLimits,installationSubject } from '../../platform/rate-limits';
 /** What an unapproved device may declare: at most 32 short capability names. */
 function deviceCapabilities(value:unknown){const list=value===undefined||value===null?[]:value;requireValue(Array.isArray(list)&&list.length<=32&&list.every(item=>typeof item==='string'&&item.length>0&&item.length<=100),'Invalid capabilities');return list as string[];}

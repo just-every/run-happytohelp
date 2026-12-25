@@ -1,3 +1,4 @@
+import {businessStoppedSql} from '../../platform/business-ask'
 import {agentAnswerHours,agentLookHours} from './agent-answer-rule'
 import {mailNotSentSql} from './message-mail-status'
 
@@ -19,7 +20,7 @@ const ranHere=(row:string)=>`json_extract(${row},'$.outcome')='done' AND json_ex
 const answering=(id:string)=>`EXISTS(SELECT 1 FROM agent_door_agents g JOIN agent_door_state door ON door.id=1
  JOIN memberships sponsor ON sponsor.project_id=c.project_id AND sponsor.user_id=g.sponsor
  WHERE g.id=${id} AND g.revoked=0 AND door.local_paused=0 AND json_extract(door.envelope,'$.paused') IS NOT 1
- AND NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)
+ AND NOT ${businessStoppedSql}
  AND NOT EXISTS(SELECT 1 FROM json_each(door.envelope,'$.revoked.agents') WHERE value=g.id)
  AND NOT EXISTS(SELECT 1 FROM json_each(door.envelope,'$.revoked.consents') WHERE value=(
   SELECT json_extract(used.row,'$.consent') FROM agent_door_audit used WHERE used.agent=g.id ORDER BY used.sequence DESC LIMIT 1))

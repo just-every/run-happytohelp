@@ -1,18 +1,26 @@
 import type {Env} from '../../platform/env'
 import {asksOnly} from '../../platform/business-ask'
+import {revokedDeviceJobs} from '../../modules/local-computer/revocation'
 import {beginAsking,endAsking,type Ending} from '../../vendor/agent-base/modules/business-access/begin'
 
 // Every handler of the Worker starts here, so this takes nothing of the agent door along (business-access.ts does).
 
 /** Whatever opened this workspace before the owner turned the setting on: every sign-in of its people, every link and invitation that
- * would make one, and every connected app. Visitors keep theirs. */
+ * would make one, every connected app, and every paired computer with the work it holds. A phone ends with its sign-in (migration 385).
+ * Visitors keep theirs. */
 const ends=(env:Env):Ending=>only=>{
- const now=Date.now(),end=(sql:string)=>env.DB.prepare(`${sql} AND ${only.sql}`).bind(now,...only.values)
+ const now=Date.now(),stamp=new Date(now).toISOString(),end=(sql:string)=>env.DB.prepare(`${sql} AND ${only.sql}`).bind(now,...only.values)
+ const run=(sql:string,...values:string[])=>env.DB.prepare(`${sql} AND ${only.sql}`).bind(...values,...only.values)
  return [end("UPDATE sessions SET revoked_at=? WHERE revoked_at IS NULL AND role<>'contact'"),
   end('UPDATE magic_signins SET consumed_at=? WHERE consumed_at IS NULL'),end('UPDATE identity_tokens SET consumed_at=? WHERE consumed_at IS NULL'),
   end('UPDATE oa_tokens SET consumed_at=? WHERE consumed_at IS NULL'),end('UPDATE oa_owner_signins SET consumed_at=? WHERE consumed_at IS NULL'),
   end('UPDATE oa_business_opens SET consumed_at=? WHERE consumed_at IS NULL'),end('UPDATE edition_grants SET revoked_at=? WHERE revoked_at IS NULL'),
   end('UPDATE edition_codes SET consumed_at=? WHERE consumed_at IS NULL'),
+  ...revokedDeviceJobs(env.DB,`SELECT id FROM local_devices WHERE ${only.sql}`,only.values),
+  run('UPDATE local_devices SET revoked_at=?,worker_ready_at=NULL WHERE revoked_at IS NULL',stamp),run('UPDATE local_grants SET revoked_at=? WHERE revoked_at IS NULL',stamp),
+  run('UPDATE local_pairings SET redeemed_at=? WHERE redeemed_at IS NULL',stamp),run("UPDATE local_authorizations SET status='denied' WHERE status IN ('pending','approved')"),
+  run("UPDATE identity_recovery_requests SET state='cancelled',pending_secret=NULL,pending_passkey=NULL,passkey_challenge=NULL WHERE state IN ('pending','authorized')"),
+  run('DELETE FROM preview_grants WHERE public_demo=0'),
   env.DB.prepare(`DELETE FROM agent_door_effect_head WHERE ${only.sql}`).bind(...only.values)]
 }
 /** Before anything else a request, a queue or the clock does here. */

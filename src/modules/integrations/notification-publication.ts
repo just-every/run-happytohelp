@@ -1,3 +1,4 @@
+import {businessStoppedSql} from '../../platform/business-ask'
 import type {Env} from '../../platform/env'
 import {literal} from '../knowledge/door'
 import {agentScheduleSql} from '../workflows/schedule-agent'
@@ -92,7 +93,7 @@ export function publicationSql(project:string,{messageId,conversationId}:Publica
  AND t.id=${literal(conversationId)} AND m.erased_at IS NULL AND work.revision=m.revision
  AND work.actor_id IS m.actor_id AND work.policy=${policy} AND ${matches}
  AND (work.policy<>'sponsored' OR (
-  NOT EXISTS(SELECT 1 FROM bs_settings WHERE singleton=1 AND stopped=1)
+  NOT ${businessStoppedSql}
   AND EXISTS(SELECT 1 FROM agent_door_state WHERE id=1 AND local_paused=0 AND coalesce(json_extract(envelope,'$.paused'),0)=0))))`
 }
 export const audienceUnknown='No reliable audience was recorded for this publication'

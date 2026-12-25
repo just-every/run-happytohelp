@@ -19,7 +19,7 @@ export async function replyErasureContactRefs(db:Env['DB'],projectId:string,cont
 
 export function replyErasureStatements(db:Env['DB'],projectId:string,contactId:string){
  const ownTicket=`target_id IN (SELECT id FROM conversations WHERE project_id=?1 AND contact_id=?2)`
- const withoutFingerprints=`json_remove(result_json,'$.notification_recipient_digest','$.notification_subject_digest')`
+ const withoutFingerprints=`json_remove(result_json,'$.notification_recipient_digest','$.notification_subject_digest','$.notification_mail_digest')`
  const remaining=`SELECT CASE WHEN value IN (${erasedContacts}) THEN NULL ELSE value END AS id
   FROM ${receiptRecipients} ORDER BY key`
  return [

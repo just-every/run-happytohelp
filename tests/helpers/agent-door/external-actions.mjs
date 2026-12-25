@@ -63,7 +63,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  const ownerCookie='h2h_session='+owner.token,ownerPage=(path,body)=>person(path,body,ownerCookie)
  const settle=async()=>{await app.drainJobs();await app.scheduled()}
  const firstAsk=await ask(reply,args)
- assert.ok(firstAsk.view.summary.items.includes(args.content),'he sees the exact words')
+ assert.ok(firstAsk.view.summary.items.some(item=>item.includes(args.content)),'he sees the exact words')
  assert.deepEqual(firstAsk.view.summary.recipients,[first.from])
  assert.match(firstAsk.view.standing.words,/send replies to customers without asking you, until the end date/)
  assert.equal((await call(reply,args)).outcome,'pending','a replay before his yes asks nothing new')
@@ -225,7 +225,7 @@ export async function externalActionsJourney({app,native,call,rpc,adopt,context,
  const pendingArticle=await hold(publish,heldPublication,'public')
  const staleReply=await hold(reply,staleArgs,'known')
  assert.deepEqual(pendingReply.view.summary.recipients,[held.from])
- assert.ok(pendingReply.view.summary.items.includes(heldArgs.content))
+ assert.ok(pendingReply.view.summary.items.some(item=>item.includes(heldArgs.content)))
  assert.ok(pendingArticle.view.summary.items.includes(heldArticle.content))
  assert.equal((await call(reply,heldArgs)).outcome,'pending')
  assert.equal(mail().length,beforeApproval)

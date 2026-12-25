@@ -10,6 +10,7 @@ import {settleHeldSchedule,resendHeldSchedule} from '../workflows/schedule-mail'
 import {renderConversationEmail} from './email-content'
 import {recipientReplyAddress} from './email-reply-address'
 import {withChatReplyNotice} from './reply-notice'
+import {plainSubject} from './agent-mail'
 import {loopSuppressionHeaders} from './notification-delivery'
 import {queueOperatorActivity} from './operator-activity'
 import {agentRecipientsChanged,messageNotificationRecipients,notificationRecipientDigest,type NotificationContact} from './notification-recipients'
@@ -49,7 +50,7 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
  const data=await env.DB.batch<any>([
   env.DB.prepare(`SELECT d.state,d.provider_id,d.recipient,a.source_kind,p.work_id,
    EXISTS(SELECT 1 FROM email_deliveries WHERE id>=? AND id<?) sibling,${publicationSql(actor.projectId,publication)} authorized,
-   json_extract(op.result_json,'$.notification_recipient_digest') recipient_digest
+   json_extract(op.result_json,'$.notification_recipient_digest') recipient_digest,json_extract(op.result_json,'$.notification_mail_digest') mail_digest
    FROM (SELECT 1) base LEFT JOIN email_deliveries d ON d.id=?
    LEFT JOIN notification_publications p ON p.kind='message' AND p.work_id=? AND p.project_id=?
    LEFT JOIN message_authorship a ON a.message_id=? AND a.source_kind='business-agent'
@@ -122,8 +123,10 @@ export async function notifyMessage(env:Env,message:any,actor:Actor,defer?:Defer
   return operatorActivity||{state}
  }
  const {omitted,...content}=await renderConversationEmail(env,{projectId:actor.projectId,conversationId:conversation.id,messages:[message]})
- const authorization=observed.source_kind?{[businessReplyMail]:{messageId:String(message.id),recipientDigest:String(observed.recipient_digest)}}:{}
- const inputs:EmailInput[]=await Promise.all(recipients.map(async(recipient,index)=>{const replyTo=settings?await recipientReplyAddress(env,settings.inbound_address,actor.projectId,conversation.id,recipient.email):undefined;return {...(replyTo?content:await withChatReplyNotice(env,actor.projectId,content)),...authorization,[publicationMail]:{...publication,contactId:recipient.id,destination:recipient.destination},replyTo,projectId:actor.projectId,to:recipient.email,subject:'Reply to your support conversation',headers:loopSuppressionHeaders(message),idempotencyKey:index===0?deliveryId:`${deliveryId}:contact:${recipient.id}`}}))
+ const authorization=observed.source_kind?{[businessReplyMail]:{messageId:String(message.id),recipientDigest:String(observed.recipient_digest),...(observed.mail_digest?{mailDigest:String(observed.mail_digest)}:{})}}:{}
+ const inputs:EmailInput[]=await Promise.all(recipients.map(async(recipient,index)=>{const route=()=>recipientReplyAddress(env,settings.inbound_address,actor.projectId,conversation.id,recipient.email);
+  // An approved mail says whether it can be answered. A name server that did not reply is asked once more before that may change.
+  const replyTo=settings?await route()??(observed.mail_digest?await route():undefined):undefined;return {...(replyTo?content:await withChatReplyNotice(env,actor.projectId,content)),...authorization,[publicationMail]:{...publication,contactId:recipient.id,destination:recipient.destination},replyTo,projectId:actor.projectId,to:recipient.email,subject:plainSubject,headers:loopSuppressionHeaders(message),idempotencyKey:index===0?deliveryId:`${deliveryId}:contact:${recipient.id}`}}))
  if(prior){await resendHeldSchedule(env,message.id).run();await resendHeldEmails(env,inputs);await settleHeldSchedule(env,message.id).run();return recorded(env,deliveryId)}
  try{return outcome(await sendEmails(env,inputs,defer,true))}
  catch(error){const existing=await recorded(env,deliveryId);if(existing)return existing;throw error}

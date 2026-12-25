@@ -34,7 +34,9 @@ export async function nativePressJourney(t){
   assert.ok(!JSON.stringify(response.data).includes(text))
  }
  const {data:one}=await today(request,preview)
- assert.deepEqual(one.press.preview,{kind:'reply',to:['west@example.test','Widget chat: Customer'],subject:'Order of west',text})
+ const given=one.press.preview
+ assert.deepEqual([given.kind,given.to],['reply',['west@example.test','Widget chat: Customer']])
+ assert.ok(given.subject.startsWith('Order of west')&&given.text.includes(text),JSON.stringify(given))
  assert.equal(one.standing,false)
  const signed=await sign(request,one)
  for(const invalid of [signed.slice(0,-8),await sign(request,one,{note:'Not with yes'}),await sign(request,one,{exp:seconds()-1})]){

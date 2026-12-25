@@ -22,11 +22,13 @@ import {suspendedRoutes} from './suspended'
 import {createMailboxRoutes} from './mailboxes'
 import {receiveMailboxMessage} from './mailbox-ingress'
 import {emailFollowupRoutes} from './email-followup-routes'
+import {agentMailRoutes} from './agent-mail-routes'
 export const integrations=new Hono<AppEnv>()
 integrations.route('/',rerMailRoutes)
 integrations.route('/',rerMailboxRoutes)
 integrations.route('/',inboundRecoveryRoutes)
 integrations.route('/',senderDomainRoutes())
+integrations.route('/',agentMailRoutes)
 integrations.route('/',suspendedRoutes)
 integrations.route('/',createMailboxRoutes(receiveMailboxMessage))
 integrations.route('/',emailFollowupRoutes)

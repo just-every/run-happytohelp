@@ -3,6 +3,7 @@ import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authorit
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {messageAuthorship,messageCommit,type MessageInput} from '../../modules/conversations/admission'
 import {doNotWriteAtSql} from '../../modules/customers/do-not-write'
+import {mailChanged} from '../../modules/integrations/email-sender'
 import {tellStatements} from '../../modules/customers/facts/write'
 import {SCHEDULED_REPLY} from '../../modules/workflows/schedule-agent'
 import {ToolRefusal,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
@@ -15,6 +16,7 @@ import {markKind} from './answer-kinds'
 import {factsToTell} from './facts-told'
 import {replyReadersParams,replyReadersSql} from './reply-audience'
 import {runtime} from './reply-permission'
+import {replyDraft,shownMail} from './mail-shown'
 import type {ScheduledAccess} from './scheduled-reply'
 
 /** Why a scheduled reply of an agent was not sent, for the agent and the team. */
@@ -36,13 +38,17 @@ const changed='The agent’s access, the owner’s yes or who would receive the 
 
 /** What the send of an agent's scheduled reply must still find, asked now and again in the write that puts it on the ticket.
  * Null for a teammate's own schedule. */
-export async function agentSend(env:Env,row:{id:string;project_id:string;conversation_id:string},actor:Actor,now:number):Promise<null|{refused:string}|{cancel:D1PreparedStatement;admission:Partial<MessageInput>}>{
- const op=await env.DB.prepare('SELECT agent_id,agent_name,target_type,result_json,at FROM h2h_agent_operations WHERE id=? AND project_id=?').bind(row.id,row.project_id).first<{agent_id:string;agent_name:string;target_type:string;result_json:string;at:number}>()
+export async function agentSend(env:Env,row:{id:string;project_id:string;conversation_id:string;body:string},actor:Actor,now:number):Promise<null|{refused:string}|{cancel:D1PreparedStatement;admission:Partial<MessageInput>}>{
+ const op=await env.DB.prepare('SELECT agent_id,agent_name,target_type,result_json,approvers_json,at FROM h2h_agent_operations WHERE id=? AND project_id=?').bind(row.id,row.project_id).first<{agent_id:string;agent_name:string;target_type:string;result_json:string;approvers_json:string;at:number}>()
  if(!op)return null
- const receipt=JSON.parse(op.result_json) as {access?:string;readers:string;mailbox_id:string;tells:string[];notification_recipient_ids:string[]}
+ const receipt=JSON.parse(op.result_json) as {access?:string;readers:string;mailbox_id:string;tells:string[];notification_recipient_ids:string[];notification_mail_digest?:string}
  if(op.target_type!==SCHEDULED_REPLY||!receipt.access)return {refused:changed}
  const asked={sql:`SELECT 1 FROM contacts ct WHERE ct.project_id=? AND ct.id IN (SELECT value FROM json_each(?)) AND ${doNotWriteAtSql('ct')}>?`,params:[row.project_id,JSON.stringify(receipt.notification_recipient_ids),op.at]}
  if(await env.DB.prepare(asked.sql).bind(...asked.params).first())return {refused:'Somebody it goes to has asked for no more mail since'}
+ if(receipt.notification_mail_digest){
+  const draft=await replyDraft(env,{id:actor.id,projectId:row.project_id},{id:row.conversation_id,content:row.body})
+  if(!draft||(await shownMail(env,draft,JSON.parse(op.approvers_json),false)).digest!==receipt.notification_mail_digest)return {refused:mailChanged}
+ }
  try{
   const {standing,origin,kind,...access}=JSON.parse(receipt.access) as ScheduledAccess,{rt}=runtime(env,origin)
   const principal=await livePrincipal(rt,savedPrincipal({...access,scopes:[...access.scopes],person:{id:actor.id},agent:{id:op.agent_id,name:op.agent_name}} as Principal,'mcp'))

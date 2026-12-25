@@ -15,6 +15,7 @@ import {signinMailMode} from '../../modules/identity/magic-link'
 import {signedInAt} from '../../modules/identity/session'
 import {signinMailReaches} from '../../modules/identity/two-factor/email-step-up'
 import {withDraftSources} from './draft-sources'
+import {withMailView} from './mail-page'
 import {hostedApprovals} from './hosted-approvals'
 import {hostedGrantInventory} from './hosted-management-grants'
 import {personProven} from '../../vendor/agent-base/modules/agent-door/person-proof'
@@ -60,7 +61,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  const keys=path===OWN_KEYS_PAGE,proven=!!person&&await personProven(rt,request)
  if(person&&keys&&person.role==='owner'&&proven)return ownKeysPage(rt,request,person,await confirmFirst(env,request,person.email,await businessToOpenFrom(env,rt.options)))
  if(person){
-  const page=await withDraftSources(env,person,shown,await agentPage(rt,request,person))
+  const page=await withMailView(env,shown,await withDraftSources(env,person,shown,await agentPage(rt,request,person)))
   return proven||!await businessToOpenFrom(env,rt.options)?page:rememberOpenReturn(request,page)
  }
  const owner=await unprovenOwner(env,request)
@@ -77,7 +78,7 @@ export const presentAgents=(env:Env):NonNullable<AgentDoorOptions['presentPage']
  if(path==='/agents')return back(ownerAgentsPage(rt,way,held,hosted&&rt.options.installer?(await hostedGrantInventory(env,hosted.person,hosted.projectId,rt.options.installer)).grants:[],
   (state=>state.paused||state.localPaused)(await policyState(rt))))
  const item=held.find(item=>item.id===requestPath.exec(path)?.[1])
- return back(item?await withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item)):ownerElsewherePage(way,held.length))
+ return back(item?await withMailView(env,shown,await withDraftSources(env,owner.person,shown,ownerRequestPage(rt,way,item))):ownerElsewherePage(way,held.length))
 }
 
 /** The JSON door's 401 for that owner names the sign-in that opens it, and a read shows what waits. Nobody else gets more. */

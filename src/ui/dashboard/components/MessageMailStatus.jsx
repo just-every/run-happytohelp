@@ -7,6 +7,7 @@ const labels = {
  consent_refused: 'Email not sent · requester unavailable or email notices disabled; no automatic retry',
  recipient_unverified: 'Email stopped',
  recipient_changed: 'Email stopped',
+ mail_changed: 'Email stopped',
  failed: 'Email failed · check the delivery before following up',
  uncertain: 'Email outcome unknown · check your provider before resending',
  not_configured: 'Email not sent · configure an email provider',

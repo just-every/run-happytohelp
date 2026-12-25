@@ -67,7 +67,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
  if([REPLY_TOOL,START_TOOL,ANSWER_TOOL].includes(saved.tool)){
   const {to,text}=words
   if(!to?.length||(!text?.trim()&&!(args.media_ids as string[]|undefined)?.length))return null
-  const subject=saved.tool===START_TOOL?String(args.subject).trim():words.subject??''
+  const subject=words.subject??(saved.tool===START_TOOL?String(args.subject).trim():'')
   const preview:PressContent['preview']=text?.trim()?{kind:'reply',to,subject,text}:
     {kind:'other',title:subject,lines:[...to.map(recipient=>'To '+recipient),'Attachments only']}
   const send=!given&&isKind(surface)?'Send and approve this kind':'Send'
@@ -81,6 +81,7 @@ export async function pressContent(env:Env,origin:string,project:string,saved:Sa
    if(!target)return null
    return {...display(send,preview,lines),guard:{sql:'('+snapshot+')=?',values:[...params,target]}}
   }
+  if(to.some(recipient=>recipient.includes('@')&&!recipient.includes(': ')))lines.push('HappyToHelp also shows this email as your customer sees it.')
   if(saved.tool!==REPLY_TOOL)return display(send,preview,lines)
   const seen=await reviewedTicket(env,origin,saved)
   if(!seen||seen.ticket.project_id!==project)return null

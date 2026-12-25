@@ -122,6 +122,8 @@ export async function memberDoorErasure(env:Env,userId:string,now:number,erasure
  return [
   ...tombstones,
   db.prepare("UPDATE agent_door_owner_sponsors SET email='erased:'||native_owner_id,ended=coalesce(ended,'owner_erased'),ended_at=coalesce(ended_at,unixepoch()) WHERE native_owner_id=?").bind(userId),
+  // The line this person chose for the mail they approve can name them, and nobody can approve as them any more.
+  db.prepare("UPDATE project_settings SET settings_json=json_remove(settings_json,'$.agent_mail.line','$.agent_mail.by') WHERE json_extract(settings_json,'$.agent_mail.by')=?").bind(userId),
   ...known.flatMap(name=>[
    ...outputs(quoted(name),quoted(formerTeammate)),
    ...outputs(' for '+quoted(name).slice(1),' for '+quoted(formerTeammate).slice(1)),

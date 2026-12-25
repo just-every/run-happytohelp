@@ -16,6 +16,8 @@ import {runtime} from './reply-permission'
 import {leftAlone,markedMeanwhile,noMoreMail} from './no-more-mail'
 import {WITHDRAW_TOOL,WITHDRAWN,withdrawnNext} from './withdraw-reply'
 import {whyNotSent as whyNotScheduled} from './scheduled-read'
+import {mailChanged} from '../../modules/integrations/email-sender'
+import {mailNow} from './mail-now'
 
 /** Where a ticket stands: what a reply was written to, or what the owner was shown. */
 export interface TicketState {revision:number;last_message_id:string|null}
@@ -42,9 +44,10 @@ async function markedReplies(env:Env,ctx:Reader,ticketId:string){
  const readable=await Promise.all(rows.map(item=>mayRead(env,ctx,item.saved)))
  return Promise.all(rows.filter((_,index)=>readable[index]).map(async item=>({...item,why:await whyStopped(env,item)})))
 }
-/** A cause that the recorded result does not name: somebody it goes to was marked before he answered. */
+const mailMoved='the name, the line about AI, the signature or the sender of this email had changed'
+/** A cause that the recorded result does not name: somebody it goes to was marked before he answered, or the mail around the words changed. */
 async function whyStopped(env:Env,{row,saved,marks,result}:{row:Marked;saved:SavedApproval;marks:ApprovalMark[];result:CallResult|null}){
- return row.state==='refused'&&result?.code==='approval_evidence_changed'?markedMeanwhile(env,saved,Date.parse(marks.at(-1)?.at??'')):undefined
+ return row.state==='refused'&&result?.code==='approval_evidence_changed'?await markedMeanwhile(env,saved,Date.parse(marks.at(-1)?.at??''))??((await mailNow(env,saved).catch(()=>null))?.changed?mailMoved:undefined):undefined
 }
 type Asked=Awaited<ReturnType<typeof markedReplies>>[number]
 
@@ -70,7 +73,7 @@ const alone='His yes covers nothing else.'
 const stopped:Readonly<Record<string,string>>={
  ticket_closed_followup_required:'the ticket was closed in the meantime',
  revision_conflict:'something new had arrived on the ticket',
- approval_evidence_changed:'who receives the reply, or something else he was shown, had changed',
+ approval_evidence_changed:'who receives the reply, the email around the words, or something else he was shown, had changed',
  recipient_unavailable:'this customer cannot be written to now',
  reply_already_sent:'the customer already had these words',
  agents_paused:'agents were paused',
@@ -80,6 +83,8 @@ const stopped:Readonly<Record<string,string>>={
 }
 /** Why a reply he said yes to was not sent. */
 const whyNotSent=({row,result,why}:Pick<Asked,'row'|'result'|'why'>)=>row.scheduled?whyNotScheduled(JSON.parse(row.scheduled).reason):why??String(result?.fields?.detail??stopped[result?.code??'']??'the send was stopped').replace(/\.$/,'')
+/** He said yes to a mail that is another one by now. He is asked again, with the same words. */
+const anotherMail=({row,why}:Pick<Asked,'row'|'why'>)=>why===mailMoved||!!row.scheduled&&JSON.parse(row.scheduled).reason===mailChanged
 /** What became of the mail with an approved reply: a refused one waits to be sent again, or ends without leaving. */
 const leaves=({row:{mails}}:Pick<Asked,'row'>)=>mails?.includes('sending')?'waits':mails?.split(',').every(state=>state==='failed')?'never':'left'
 const becameOf=(asked:Asked)=>({left:'He said yes and the reply was sent.',waits:'He said yes and the reply is in the ticket. Its mail has not left yet: email_status of that message says how it stands.',never:'He said yes and the reply is in the ticket, but its mail did not leave: email_status of that message says why.'})[leaves(asked)]
@@ -91,6 +96,7 @@ const next:Readonly<Record<Exclude<Answer,'waiting'>,(asked:Asked)=>string>>&{wa
  yes_not_sent:asked=>{
   const {code,fields}=asked.result??{},said=`He said yes, but these words were not sent: ${whyNotSent(asked)}. `
   if(code==='reply_already_sent')return said+'Nothing more is needed.'
+  if(anotherMail(asked))return said+'If the reply still fits the ticket, ask him again with the same words and a new idempotency_key. He then sees the email as it is now.'
   // A refusal that names its own way on, such as a person who asked not to be written to.
   if(typeof fields?.next==='string')return `${said}${fields.next} Do not ask him the same again.`
   return `${said}Do not ask him the same again. Read the ticket as it is now. Unless that is already done, write one reply that fits it and gives no more than he agreed to, and leave ask_owner out. When its words decide about money, say so in money: he is asked about it again.${code==='ticket_closed_followup_required'?' Set follow_up, because the ticket is closed.':''} ${alone}`
@@ -140,7 +146,7 @@ export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader
  const answer=found&&await answerNow(env,ctx,found)
  if(!answer||answer==='yes_sent'||answer==='yes_scheduled'||['no_answer','withdrawn'].includes(answer)&&!own)return false
  // HappyToHelp held the words, so there is no way to send them but a new yes.
- if(answer==='yes_not_sent'&&!own&&toolHold(args))return false
+ if(answer==='yes_not_sent'&&!own&&(toolHold(args)||anotherMail(found)))return false
  if(answer==='waiting'&&own)return true
  // Only the originating manager replaying this exact request gets the owner's private feedback.
  const by=own?.saved.principal

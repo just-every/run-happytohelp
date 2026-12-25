@@ -1,3 +1,4 @@
+import {agentMailChoice} from '../../modules/integrations/agent-mail-words'
 import {HTTPException} from 'hono/http-exception'
 import {receivingState} from '../../modules/integrations/inbound-capability'
 import {emailMode} from '../../modules/integrations/email-provider'
@@ -56,11 +57,12 @@ export async function customerChannels(env:Env,ctx:ToolContext){
  const row=await env.DB.prepare('SELECT is_enabled,inbound_address,from_address,from_name FROM email_settings WHERE project_id=?').bind(actor.projectId)
   .first<{is_enabled:number;inbound_address:string|null;from_address:string|null;from_name:string|null}>()
  const state=await receivingState(env,row?.inbound_address),{address,...receiving}=state
- const why=heldOff(env)
+ const why=heldOff(env),{name,line,by,company,plain}=await agentMailChoice(env,actor.projectId)
  const origin=safePublicUrl(env.APP_ORIGIN),help=origin&&new URL('/help/'+encodeURIComponent(actor.projectId),origin).href
  return redacted({
   mail_arrival:await mailArrival(env,actor.projectId,state),
-  email:{is_enabled:row?.is_enabled??0,inbound_address:address,receiving,from_address:row?.from_address||null,from_name:row?.from_name||null,sending:emailMode(env),...(why?{sending_off_because:why}:{}),...await mailNotLeaving(env,actor.projectId)},
+  email:{is_enabled:row?.is_enabled??0,inbound_address:address,receiving,from_address:row?.from_address||null,from_name:row?.from_name||null,sending:emailMode(env),...(why?{sending_off_because:why}:{}),...await mailNotLeaving(env,actor.projectId),
+   above_your_words:{name:name===false?null:name??company,line:line===false?null:plain,...(line?{line_when_approved:line,approved_by:by?.name}:{})}},
   links:{help_center:help||null,contact_form:help?help+'/requests':null},
  })
 }

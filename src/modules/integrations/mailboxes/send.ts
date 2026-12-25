@@ -30,7 +30,7 @@ export async function mailboxSender(env:Env,input:MailboxSendInput){
  const signature=await env.DB.prepare(`SELECT text,html FROM mailbox_signatures WHERE mailbox_id=? AND agent_id IN (?,'default') ORDER BY CASE WHEN agent_id=? THEN 0 ELSE 1 END LIMIT 1`)
  .bind(row.id,input.agentId||'default',input.agentId||'default').first<{text:string;html:string|null}>()
  const escape=(v:string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>')
- return {row,fromAddress:from,displayName:row.display_name,text:input.text+(signature?.text?'\n\n'+signature.text:''),
+ return {row,fromAddress:from,displayName:row.display_name,signatureHtml:signature?.html??'',text:input.text+(signature?.text?'\n\n'+signature.text:''),
   html:input.html?input.html+(signature?.html?'<br><br>'+signature.html:signature?.text?'<br><br>'+escape(signature.text):''):undefined}
 }
 export async function sendViaMailbox(env:Env,input:MailboxSendInput,authorize?:()=>Promise<void>):Promise<{id:string|null;state:'sent'}>{

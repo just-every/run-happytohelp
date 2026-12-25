@@ -160,8 +160,8 @@ separate act that can mail.
   [Money needs the owner's own yes](#money-needs-the-owners-own-yes). The agent door supports email and widget conversations, and
   requests another tool handed over through `POST /api/v1/conversations`. The
   reply uses the console’s thread, attachment checks and delivery path. Email
-  identifies the agent and follows the workspace’s verified and operator-approved
-  address preferences. The tool returns the committed message ID, revision
+  follows the workspace’s verified and operator-approved address preferences and says
+  that an AI wrote it; see [The email the owner approves](#the-email-the-owner-approves). The tool returns the committed message ID, revision
   and the message’s current `email_status`.
 
   A handed-over request, such as a contact form, is answered by email to its
@@ -215,8 +215,8 @@ ticket subject or article also carries the `sensitive` class. Replies with
 attachments always carry that class because attachment contents cannot be
 classified from the reply text. When policy requires approval, the tool returns
 a pending result with a link to the existing signed-in approval page. The page
-shows the reply, its email, widget and customer portal audience and attachments,
-or the article to publish. Widget access follows the requester, including on
+shows the whole email as it will leave, its email, widget and customer portal audience
+and attachments, or the article to publish. Widget access follows the requester, including on
 email-origin tickets. A change to the reply frontier, its reviewed audience or
 the draft requires a fresh call and approval. On success, the native records attribute
 the work to the agent, its sponsor and any approvers. Retrying the same
@@ -282,6 +282,32 @@ before the answer changes the ticket, so the old words are refused: read it and
 reply afresh. The owner's page then shows what they wrote and says that Approve can no
 longer send the reply. A reply marked with `ask_owner` [keeps waiting
 instead](#replies-that-need-the-owners-own-yes).
+
+### The email the owner approves
+
+The request for `happytohelp.conversations.reply` and `happytohelp.conversations.start` shows
+the email as the customer gets it: sender, subject, the lines above your words, your words, the
+signature and every link. The page shows the formatted view too. HappyToHelp makes the request
+and the email with the same code. What a Business is given to show has the same text.
+
+- **It changes while the owner is asked.** If the sender, the name on top, the line about AI, the
+  signature or the subject is another one at the yes, nothing leaves and the call ends as
+  `approval_evidence_changed`. Ask again with the same words and a new `idempotency_key`: the
+  owner then sees the email as it is now. That holds also for a request from before HappyToHelp
+  0.4.133, which showed only your words.
+- **It changes after the yes, before the email leaves.** The email stops. `email_status` of the
+  message says `mail_changed`, and a scheduled reply is `cancelled` with that reason. Ask again in
+  the same way.
+- **Nobody was asked.** Under a lasting yes the email goes out as things stand when it leaves.
+
+`email.above_your_words` in `happytohelp.integrations.read` gives the lines that stand above your
+words, `null` for one that the owner left out. Do not write them yourself, and do not put back one
+that was left out. The owner chooses them under **Settings → Email**; see
+[The lines above an AI agent's email](email.md#the-lines-above-an-ai-agents-email).
+
+People who read in the chat or the customer portal see only your words, and the request says so. A
+desk the company keeps, such as Zendesk, adds its own frame to an answer: HappyToHelp cannot show
+that one.
 
 ### When a yes is interrupted
 

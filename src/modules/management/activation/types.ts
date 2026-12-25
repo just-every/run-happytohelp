@@ -59,6 +59,8 @@ export type ActivationFacts = {
  inboundAddress:string|null
  /** `gateway` says the installation holds INBOUND_EMAIL_TOKEN (presence only); workers.dev cannot receive mail. */
  inbound:{enabled:boolean; gateway:boolean; customDomainRequired:boolean; receiving:Receiving['reason']}
+ /** The two lines above email an AI agent writes: the chosen or the company's name, and what they say about AI. */
+ agentMail:{name:string|false|null;line:string|false|null;by:{id:string;name:string}|null;company:string;plain:string}
  /** Null when AI_DAILY_CEILINGS is invalid. */
  ceilings:{repliesPerProject:number; repliesPerInstallation:number; spendUsdPerProject:number; contextRunsPerProject:number; resetUtc:'00:00'; source:'defaults'|'installation'}|null
  /** From the last sender_dns observation still valid for the current configuration (Resend domain detail). */

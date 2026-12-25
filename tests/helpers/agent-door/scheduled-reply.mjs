@@ -22,7 +22,7 @@ export async function scheduledReplyJourney(t){
  const ann=await write('ann'),first=await later(ann,'Your part arrives today.'),held=await call(reply,first)
  assert.ok(held.approval,JSON.stringify(held))
  const {summary}=await view(held.approval)
- assert.ok(summary.items.includes(first.content)&&summary.items.some(item=>/^Goes out later: .+ \(UTC\)\. If you say yes after that time/.test(item)),JSON.stringify(summary))
+ assert.ok(summary.items.some(item=>item.includes(first.content))&&summary.items.some(item=>/^Goes out later: .+ \(UTC\)\. If you say yes after that time/.test(item)),JSON.stringify(summary))
  assert.deepEqual(await scheduled(ann),[])
  assert.equal(await decide(held.approval),'executed')
  const {scheduled:waits,operation}=(await call(reply,first)).content

@@ -77,10 +77,10 @@ export async function externalSafetyJourney({app,native,owner,context,rpc,call,a
   const sent=await call(reply,await argsFor(retained.id))
   assert.equal(sent.outcome,'done')
   const {message:{id:messageId},operation}=sent.result
-  await check('customer mail discloses the actual author',async()=>{
+  await check('customer mail says an AI wrote it, under the name of the company and not of the sign-in',async()=>{
    const delivery=mail().findLast(delivery=>delivery.to.includes(retained.from))
-   assert.match(delivery.text,/Agent door conformance/)
    assert.match(delivery.text,/AI assistant/i)
+   assert.doesNotMatch(delivery.text,/Agent door conformance/)
   })
   await check('erasing a removed recipient removes the reply fingerprints',async()=>{
    assert.ok(mail().some(delivery=>delivery.to.includes('safety-participant@example.test')),'fixture recipient received the original reply')

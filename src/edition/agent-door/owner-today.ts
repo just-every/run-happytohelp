@@ -15,6 +15,8 @@ const since='Something new is on the ticket since this was written. The approval
 /** Who reads the reply, as reply.ts lists them right after the channel. Mail recipients are named by address already. */
 const reader=/^(Email recipient|Widget chat|Customer portal): (.*) \([^()]*\)$/s
 
+const subjectLine=/^Subject: (.*)$/s
+
 /** The request as its approval page shows it, for the owner's Today. */
 export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
  // A held read has no words of its own: its page shows what it asks for.
@@ -22,10 +24,13 @@ export function wordsOf({tool,summary,args}:SavedApproval,moved=false):AskWords{
  if('arguments' in summary)return {lines:Object.entries(summary.arguments).map(([name,value])=>`${name}: ${typeof value==='string'?value:JSON.stringify(value)}`)}
  const {target,recipients=[],items=[]}=summary as {target?:{name?:string};recipients?:string[];items?:string[]}
  // publication.ts lists the article's own text last.
- const at=tool==='happytohelp.articles.publish'||tool===ANSWER_TOOL?items.length-1:items.lastIndexOf(String(args.content)),about=items.filter((_,index)=>index!==at)
+ // The mail with these words is the last line of reply.ts and start.ts, after its subject. Without a mail, and in a request
+ // of a version before 0.4.133, the words stand alone.
+ const mail=subjectLine.test(items.at(-2)??'')&&items.at(-1)!.includes('\n'+String(args.content))
+ const at=mail||tool==='happytohelp.articles.publish'||tool===ANSWER_TOOL?items.length-1:items.lastIndexOf(String(args.content)),about=items.filter((_,index)=>index!==at&&!(mail&&index===at-1))
  const first=about.findIndex(item=>reader.test(item)),rest=first<0?[]:about.slice(first)
  const past=rest.findIndex(item=>!reader.test(item)),readers=past<0?rest:rest.slice(0,past)
- return {subject:target?.name,to:[...recipients,...readers.map(item=>reader.exec(item)!).filter(([,how])=>how!=='Email recipient').map(([,how,name])=>`${how}: ${name}`)],
+ return {subject:mail?subjectLine.exec(items[at-1]!)![1]:target?.name,to:[...recipients,...readers.map(item=>reader.exec(item)!).filter(([,how])=>how!=='Email recipient').map(([,how,name])=>`${how}: ${name}`)],
   text:items[at],lines:[...about.slice(0,first<0?about.length:first),...rest.slice(readers.length),...(moved?[since]:[])]}
 }
 

@@ -138,10 +138,10 @@ export async function firstAskWaitJourney(t){
  assert.equal((await edited.answer()).code,'revision_conflict')
  for(const held of [edited,stopped,declined])assert.equal((await held.page()).status,404)
 
- assert.ok(shipping.summary.items.includes(shipping.body.content))
+ assert.ok(shipping.summary.items.some(item=>item.includes(shipping.body.content)))
  assert.equal((await shipping.answer()).state,'executed')
  assert.equal((await shipping.page()).data.content,shipping.body.content)
- assert.ok(refund.summary.items.includes(refund.args.content))
+ assert.ok(refund.summary.items.some(item=>item.includes(refund.args.content)))
  // Each yes sends its own words. One the agent has answered afresh meanwhile cannot send a second reply.
  for(const waiting of [refund,parcel])assert.equal((await waiting.answer()).state,'executed')
  const [grant]=(await person('/agents/api/standing')).data.standing.filter(row=>row.surface.startsWith(reply))

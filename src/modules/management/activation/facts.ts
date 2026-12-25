@@ -9,6 +9,7 @@ import {senderSwitch,senderDnsDomain} from './sender'
 import type {ActivationFacts,ColourSource,Receipt,SenderRecord} from './types'
 import {inboundNeedsCustomDomain} from './inbound-domain'
 import {receivingState} from '../../integrations/inbound-capability'
+import {agentMailChoice} from '../../integrations/agent-mail-words'
 import {ownerSigninAddress} from '../../identity/owner-signin-mail'
 import {replyMode,replyModeBecause} from '../../ai-support/reply-mode'
 
@@ -46,6 +47,7 @@ export async function activationFacts(env:Env,config:Configuration,receipts:Rece
   starterAssistant:starter&&marker?{id:starter.id,name:starter.name,model:starter.model,provider:modelProvider(starter.model),edited:!untouched(starter,marker.seed)}:null,
   inboundAddress:config.email?.inbound_address||null,
   inbound:{enabled:Boolean(config.email?.is_enabled),gateway:typeof env.INBOUND_EMAIL_TOKEN==='string'&&Boolean(env.INBOUND_EMAIL_TOKEN),customDomainRequired:inboundNeedsCustomDomain(config.email?.inbound_address),receiving:(await receivingState(env,config.email?.inbound_address)).reason},
+  agentMail:await agentMailChoice(env,config.projectId),
   ceilings:ceilings(env),
   senderRecords:senderRecords(config,receipts),
   widget:{hasAdditionalAddresses:Array.isArray(settings.widget_allowed_addresses)&&settings.widget_allowed_addresses.some((address:unknown)=>typeof address==='string'&&!address.includes('*')&&address!==config.project?.allowed_origin),requireEmail:config.settings.widget_settings?.settings?.collect?.require_email===true,key:String(config.project?.widget_key||''),scriptUrl:new URL('/widget.js',origin).href,apiOrigin:origin},

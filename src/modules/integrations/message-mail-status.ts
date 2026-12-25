@@ -1,6 +1,7 @@
 import {audienceChanged,audienceUnknown,reviewAudience} from './notification-publication'
 import {abandonedNotificationReason} from './email-send-window'
 import {agentRecipientsChanged} from './notification-recipients'
+import {mailChanged} from './email-sender'
 import {businessStoppedMail} from './rer-mail-hold'
 import {heldMailReasonsSql} from './provider-mail-hold'
 import {requesterCopyCte,requesterCopySql,requesterCopy,type RequesterEvidence} from './requester-copy'
@@ -17,6 +18,7 @@ function mailStatusSql(events:boolean){return `(WITH attempts AS (
    WHEN d.state='failed' AND d.error='Requester unavailable or email notices disabled' THEN 'consent_refused'
    WHEN d.state='failed' AND d.error IN ('${agentRecipientsChanged}','${audienceChanged}') THEN 'recipient_changed'
    WHEN d.state='failed' AND d.error='${audienceUnknown}' THEN 'recipient_unverified'
+   WHEN d.state='failed' AND d.error='${mailChanged}' THEN 'mail_changed'
    ELSE d.state END state,
   ${events?'event.state outcome,event.occurred_at,':''}
   CASE WHEN d.id='message:'||m.id||':notification' AND d.state='sent' AND d.recipient<>'' THEN
@@ -42,7 +44,7 @@ function mailStatusSql(events:boolean){return `(WITH attempts AS (
  ),${requesterCopyCte(events)}
  SELECT json_object('state',(SELECT state FROM attempts ORDER BY CASE state
   WHEN 'uncertain' THEN 1 WHEN 'sending' THEN 2 WHEN 'rate_limited' THEN 3
-  WHEN 'consent_refused' THEN 4 WHEN 'recipient_changed' THEN 5 WHEN 'recipient_unverified' THEN 5 WHEN 'failed' THEN 6 ELSE 7 END LIMIT 1),
+  WHEN 'consent_refused' THEN 4 WHEN 'recipient_changed' THEN 5 WHEN 'recipient_unverified' THEN 5 WHEN 'mail_changed' THEN 5 WHEN 'failed' THEN 6 ELSE 7 END LIMIT 1),
   ${events?`'delivery',CASE WHEN count(outcome)>0 THEN json_object(
    'state',CASE WHEN count(*) FILTER(WHERE outcome='bounced')>0 THEN 'bounced'
     WHEN count(outcome)=count(*) THEN 'delivered' ELSE 'partial' END,
@@ -91,6 +93,7 @@ export function recordedMessageMail(value:string|null){
   const rule=intent?'The requester rule selected '+routeName(intent)+'. ':''
   detail=prior+audienceChanged+'. '+rule+reviewAudience
  }
+ if(state==='mail_changed')detail=mailChanged+', so it was not sent. Send the same reply again: it is shown and asked anew.'
  if(state==='failed'&&stopped)detail=businessStoppedMail+'.'
  if((state==='sending'||state==='failed')&&again)detail=again+'.'
  if(state==='sent'&&primary)detail=destinationDetail(primary)

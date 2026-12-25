@@ -56,7 +56,7 @@ export async function startedConversationsJourney({app,native,call,rpc,context,o
  assert.equal(unscoped.data.error.data.code,'insufficient_scope','a grant to reply does not let an agent write first')
  const held=await ask(start,args)
  assert.deepEqual([...held.view.summary.recipients].sort(),pupils.map(pupil=>pupil.email).sort(),'the owner sees exactly who gets it')
- assert.ok(held.view.summary.items.includes(args.content))
+ assert.ok(held.view.summary.items.some(item=>item.includes(args.content)))
  for(const contact of [alone.contact,other.contact])assert.ok(held.view.summary.items.some(item=>item.startsWith('Left out.')&&item.endsWith(`(${contact})`)))
  assert.match(held.view.standing.words,/once/)
  await settle()

@@ -5,13 +5,14 @@ import gfm from 'h2h-widget-gfm'
 import type {Env} from '../../platform/env'
 import type {EmailAttachment} from './email'
 import {emailFileLink} from './email-file-links'
+import {agentMailSql,agentMailWords,plainLine} from './agent-mail-words'
 // @ts-ignore Shared durable-message citation validator has no TypeScript declaration.
 import {messageCitations} from '../conversations/citations.js'
 
 type MailMessage={id:string;actor_id?:string;actor_role:string;content:unknown;citations_json?:string|null;citations?:unknown[];created_at?:number;erased_at?:number|null;source_author?:{name?:string|null;role?:string}|null}
 type RenderInput={projectId:string;conversationId:string;messages:readonly MailMessage[]}
 type Media={id:string;object_key:string;filename:string;content_type:string;size:number}
-type Author={message_index:number;author_json:string|null;actor_found:string|null;name:string|null;email:string|null;metadata_json:string|null;business_agent_name:string|null}
+type Author={message_index:number;author_json:string|null;actor_found:string|null;name:string|null;email:string|null;metadata_json:string|null;business_approvers:string|null;agent_mail:string|null}
 /** A file the email names and links instead of carrying. */
 export type OmittedFile={filename:string;reason:'too_large'|'unavailable';url?:string}
 const inlineImages=new Set(['image/png','image/jpeg','image/gif','image/webp','image/avif','image/bmp'])
@@ -23,7 +24,6 @@ function base64(bytes:Uint8Array){let binary='';for(let offset=0;offset<bytes.le
 function markdown(content:string){return renderToStaticMarkup(createElement(Markdown,{remarkPlugins:[gfm],children:content,urlTransform:(uri,key)=>((key==='src'?/^https?:\/\//i:/^(?:https?:\/\/|mailto:)/i).test(uri)?uri:'')}))}
 function authorName(message:MailMessage,row?:Author){
  if(message.source_author)return message.source_author.name||(message.source_author.role==='contact'?'Customer':'Imported author')
- if(row?.business_agent_name!=null)return row.business_agent_name
  if(row?.author_json!=null)return JSON.parse(row.author_json).name||'Imported author'
  if(row?.actor_found!=null){const metadata=row.metadata_json?JSON.parse(row.metadata_json):{};return String(metadata.provided_name||row.name||row.email||(message.actor_role==='contact'?'Customer':'Support'))}
  return message.actor_role==='contact'?'Customer':'Support'
@@ -35,7 +35,8 @@ async function renderData(env:Env,input:{projectId:string;conversationId:string}
  if(!messages.length)return {authors,media}
  const selected=messages.map((message,index)=>({index,id:message.id,actor_id:message.actor_id,actor_role:message.actor_role})).filter(row=>!messages[row.index].source_author&&row.actor_id)
  const [authorRows,mediaRows]=await Promise.all([
-  selected.length?env.DB.prepare(`SELECT json_extract(selected.value,'$.index') message_index,imported.author_json,business.agent_name business_agent_name,
+  selected.length?env.DB.prepare(`SELECT json_extract(selected.value,'$.index') message_index,imported.author_json,business.approvers_json business_approvers,
+   CASE WHEN business.id IS NOT NULL THEN ${agentMailSql('business.project_id')} END agent_mail,
    coalesce(contact.id,ai.id,operator.id) actor_found,
    CASE json_extract(selected.value,'$.actor_role') WHEN 'contact' THEN contact.name WHEN 'ai' THEN ai.name ELSE operator.name END name,
    contact.email,contact.metadata_json FROM json_each(?) selected
@@ -65,27 +66,36 @@ export async function renderConversationEmail(env:Env,input:RenderInput){
  const messages=input.messages.filter(message=>!message.erased_at&&message.actor_role!=='system'),data=await renderData(env,input,messages)
  return renderConversation(env,{...input,messages},(message,index)=>{
   const author=data.authors.get(index)
-  return {name:authorName(message,author),automated:message.actor_role==='ai'||author?.business_agent_name!=null,media:data.media.get(message.id)||[]}
+  const agent=author?.agent_mail?agentMailWords(author.agent_mail,(JSON.parse(author.business_approvers??'[]') as {id:string}[]).map(person=>person.id)):null
+  return {name:authorName(message,author),line:message.actor_role==='ai'?plainLine:'',...agent,media:data.media.get(message.id)||[]}
  })
+}
+/** The words of a mail an agent asks to send, before any message exists: what renderConversationEmail makes of it once
+ * `approvers` said yes. Files are looked at and not read. */
+export async function renderAgentDraft(env:Env,input:{projectId:string;conversationId:string;content:string;mediaIds:readonly string[]},approvers:readonly string[]){
+ const [words,media]=await env.DB.batch<Media&{words:string}>([
+  env.DB.prepare(`SELECT ${agentMailSql('?')} words`).bind(input.projectId),
+  env.DB.prepare('SELECT id,object_key,filename,content_type,size FROM media WHERE id IN (SELECT value FROM json_each(?)) AND project_id=? AND conversation_id=? ORDER BY created_at,id').bind(JSON.stringify(input.mediaIds),input.projectId,input.conversationId)])
+ return renderConversation(env,{projectId:input.projectId,conversationId:input.conversationId,messages:[{id:'',actor_role:'agent',content:input.content}]},
+  ()=>({...agentMailWords(words!.results[0]?.words,approvers),media:media!.results}),true)
 }
 export const renderConversationDigest=renderConversationEmail
 
-async function renderConversation(env:Env,input:RenderInput,metadata:(message:MailMessage,index:number)=>{name:string;automated:boolean;media:readonly Media[]}){
+async function renderConversation(env:Env,input:RenderInput,metadata:(message:MailMessage,index:number)=>{name:string;line:string;media:readonly Media[]},draft=false){
  const attachments:EmailAttachment[]=[],omitted:OmittedFile[]=[],text:string[]=[],html:string[]=[]
  let encodedBytes=0
  for(const [index,message] of input.messages.entries()){
   if(message.erased_at||message.actor_role==='system')continue
-  const {name,automated,media}=metadata(message,index)
+  const {name,line:disclosure,media}=metadata(message,index)
   const content=String(message.content??''),body:string[]=[],files:string[]=[]
-  const disclosure=automated?'This reply was written by an AI assistant.':''
   const citations:{title:string;url:string}[]=message.actor_role==='ai'?messageCitations(message):[]
-  if(disclosure)body.push(`<p>${disclosure}</p>`)
+  if(disclosure)body.push(`<p>${escape(disclosure)}</p>`)
   body.push(markdown(content))
   if(citations.length)body.push(`<ul>${citations.map(citation=>`<li><a href="${escape(citation.url)}">${escape(citation.title)}</a></li>`).join('')}</ul>`)
   for(const file of media){
    const filename=file.filename.replace(/[\x00-\x1f\x7f]/g,'').slice(0,200)||'attachment',encoded=4*Math.ceil(file.size/3)
    const fits=file.size<=maxFileBytes&&encodedBytes+encoded<=maxEncodedBytes
-   const object=fits?await env.FILES.get(file.object_key):null
+   const object=fits?await (draft?env.FILES.head(file.object_key):env.FILES.get(file.object_key)):null
    if(!object||object.size!==file.size){
     const left:OmittedFile={filename,reason:fits?'unavailable':'too_large',url:await emailFileLink(env,input.projectId,input.conversationId,file.id)}
     const why=left.reason==='too_large'?`${megabytes(file.size)}, too large to attach`:'could not be attached'
@@ -95,7 +105,7 @@ async function renderConversation(env:Env,input:RenderInput,metadata:(message:Ma
     continue
    }
    encodedBytes+=encoded
-   const bytes=new Uint8Array(await object.arrayBuffer())
+   const bytes=new Uint8Array(draft?[]:await (object as R2ObjectBody).arrayBuffer())
    const contentType=file.content_type.split(';',1)[0].trim().toLowerCase()
    const type=/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(contentType)?contentType:'application/octet-stream'
    const contentId=inlineImages.has(type)?`media-${attachments.length}@happytohelp`:undefined
@@ -104,7 +114,7 @@ async function renderConversation(env:Env,input:RenderInput,metadata:(message:Ma
    body.push(contentId?`<p><img src="cid:${contentId}" alt="${escape(filename)}" style="max-width:100%;height:auto" /></p>`:`<p>Attachment: ${escape(filename)}</p>`)
   }
   text.push([name,disclosure,content,...citations.map(citation=>`${citation.title}: ${citation.url}`),...files].filter(Boolean).join('\n'))
-  html.push(`<section><p><strong>${escape(name)}</strong></p>${body.join('')}</section>`)
+  html.push(`<section>${name?`<p><strong>${escape(name)}</strong></p>`:''}${body.join('')}</section>`)
  }
  return {text:text.join('\n\n'),html:`<div>${html.join('<hr />')}</div>`,attachments,omitted}
 }

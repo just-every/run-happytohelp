@@ -516,6 +516,18 @@ Expand a mailbox to manage **Sender and aliases**. Add an alias to receive messa
 
 Under **Email signature**, save a mailbox default or an agent-specific signature. An agent signature takes precedence over that mailbox's default when that agent sends. Choose **Default sender address** and **Save sender identity** to set the mailbox's sender. Sender names, aliases and signatures remain scoped to the selected mailbox and workspace.
 
+## The lines above an AI agent's email
+
+Two lines stand above every email that your AI agent writes to a customer: a name, and `This reply was written by an AI assistant.` The request you approve shows both, with the signature and the whole email. Under **Settings → Email → Email your AI agent writes** you can change each of them or leave it out; **Setup** names them too. Until you choose, both stay.
+
+- **Name on top.** It is the name of your company, another name that you give, or none. It is never the name of the agent's sign-in or of the computer it runs on.
+- **Line about AI: other words on emails you approve yourself.** Say more here, for example `Written with an AI assistant, read and approved by Tamsin`. Write only what is true. The words stand on an email only when the person who saved them said yes to that very email. An email that goes out under a lasting yes, or that somebody else approved, keeps the plain line.
+- **No line about AI.** It is left out of every email your agent writes, also of those that go out under a lasting yes. Some countries require that customers are told about AI: check what holds for you. HappyToHelp's own assistant, which answers without your agent, goes on saying that it is AI.
+
+With both left out, the email begins with the agent's words.
+
+If you change a name, a line, a signature or a sender while a request waits, your yes to that request sends nothing and the agent asks you again with the new email. An email you approved that has not left yet stops in the same way; its message shows **Email stopped**.
+
 ## Sync, backfill and reconnect
 
 Expand a mailbox to see its connection status, saved cursor, last successful sync and error. **Sync now** fetches the next bounded batch. The first sync starts with existing Inbox mail, so review the mailbox contents before starting it. Mail found by the first sync or a backfill gets no automatic “Request received” message: its sender wrote before HappyToHelp was reading. Nor does a customer whom somebody has already answered in the mailbox itself. **Backfill history** resets the scan to the beginning of the Inbox; use subsequent **Sync now** requests to continue its saved cursor rather than repeatedly restarting backfill. The saved provider cursor records progress, and incoming messages retain stable identities to detect repeated delivery. Gmail stores history/page progress, Microsoft stores a delta link, and IMAP stores UID validity and the last scanned UID. Mail that a filter archived, or that lay in another folder, comes in once somebody puts it into the Inbox. If it was written before the mailbox was connected, it gets no “Request received” message either.

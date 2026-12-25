@@ -59,7 +59,7 @@ export async function formReplyJourney() {
     const page = '/agents/api/approvals/' + held._meta['com.runeditrun/approval'].id
     const {data:{approval:view}} = await nativePage(page)
     assert.deepEqual(view.summary.recipients, [from])
-    assert.ok(view.summary.items.includes(words))
+    assert.ok(view.summary.items.some(item => item.includes(words)))
     await settle()
     assert.equal(sent(words).length, 0, 'nothing is sent before the owner agrees')
     const yes = await nativePage(page + '/approve', {revision:view.revision, summary_sha256:view.summary_sha256, yes:view.yes})

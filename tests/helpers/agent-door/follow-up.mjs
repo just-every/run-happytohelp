@@ -49,7 +49,7 @@ export async function followUpChecks({app,native,owner,context,rpc,call,adopt,ch
   assert.deepEqual(await followups(id),[],'nothing opens before the yes')
   const headers={Origin:app.origin,Cookie:'h2h_session='+owner.token},path='/agents/api/approvals/'+held._meta['com.runeditrun/approval'].id
   const {approval}=await app.ok(path,{headers})
-  assert.ok(approval.summary.items.includes(content))
+  assert.ok(approval.summary.items.some(item => item.includes(content)))
   assert.ok(approval.summary.items.some(item=>/follow-up/i.test(item)))
   assert.deepEqual(approval.summary.recipients,[from])
   assert.equal((await app.ok(path+'/approve',{headers,body:{revision:approval.revision,summary_sha256:approval.summary_sha256,yes:approval.yes}})).approval.state,'executed')

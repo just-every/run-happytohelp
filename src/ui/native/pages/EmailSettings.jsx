@@ -4,6 +4,7 @@ import React from 'react';
 import OwnerTestMail from '../activation/OwnerTestMail';
 import { Section } from './forms';
 import Mailboxes from './email/Mailboxes';
+import AgentMail from './email/AgentMail';
 import EmailAiAnswersNote from './AiAnswersNote';
 import DeveloperHandoff from '../setup-help/DeveloperHandoff';
 import LocalMailBanner from '../setup-help/LocalMailBanner';
@@ -70,7 +71,7 @@ function RoutingSteps({receiving, installation, localTrial}) {
 /** Settings → Email: what sending and receiving can actually do on this installation, and the steps for each. */
 export default function EmailSettings({data, status, field, role, projectId,onRefresh}) {
  const publicAddress = status?.publicSupportEmail && <p>Public support email: <b>{status.publicSupportEmail}</b>. <Link to={`/projects/${projectId}/edit`}>Edit contact details</Link></p>;
- if(status?.managed)return <>{publicAddress}<ManagedEmail managed={status.managed} {...{field,role,projectId,onRefresh}}/></>;
+ if(status?.managed)return <>{publicAddress}<ManagedEmail managed={status.managed} {...{field,role,projectId,onRefresh}}/><AgentMail projectId={projectId}/></>;
  const receiving = status?.receiving || {reason: 'no_address', address: null}, domain = domainOf(receiving.address);
  const [chip, copy] = receivingCopy(receiving, domain), localTrial = status?.sending?.mode === 'local' || receiving.reason === 'local';
  const emailReady = status?.sending?.mode === 'remote' && receiving.ready;
@@ -104,5 +105,6 @@ export default function EmailSettings({data, status, field, role, projectId,onRe
    {localTrial && <RoutingSteps receiving={receiving} installation={status?.installation} localTrial/>}
   </Section>
   <Mailboxes projectId={projectId} role={role}/>
+  <AgentMail projectId={projectId}/>
  </>;
 }

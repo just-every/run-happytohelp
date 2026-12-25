@@ -7,6 +7,8 @@ export const businessReplyMail=Symbol('authorized Business reply mail')
 export interface BusinessReplyMail {
  messageId:string
  recipientDigest:string
+ /** The mail a person approved (email-sender.ts). It leaves only as that. */
+ mailDigest?:string
 }
 
 export function businessReplyMailSql(projectId:string,authorization:BusinessReplyMail){

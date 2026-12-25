@@ -3,7 +3,7 @@ import {claimEmailBatch,claimSubmission,PublicationStopped} from './notification
 import {canonicaliseMail,mailClaimSql,renderMail} from '../knowledge/mail-door'
 import {notificationFetch,notificationSendSignal,withNotificationSendWindow} from './email-send-window'
 import {enforceRateLimit,RateLimitExceeded} from '../../platform/rate-limits'
-import {rerMail,managedMailbox} from './rer-mail-contract'
+import {rerMail} from './rer-mail-contract'
 import {sendRerMail,RerMailFailure} from './rer-mail'
 import {holdRerMail,claimRerMailHold} from './rer-mail-hold'
 import {ProviderMailRefused,providerRefusedForNow,holdProviderMail,claimProviderHold,settleProviderTry} from './provider-mail-hold'
@@ -18,7 +18,9 @@ export {emailConfigured,emailOffMessage} from './email-provider'
 import {HTTPException} from 'hono/http-exception'
 import {demoEffect} from '../../vendor/base/modules/demo/index.mjs'
 import {prepareConversationEmail,operatorTicketMessage} from './email-preparation'
-import {sendViaMailbox,mailboxSender} from './mailboxes/send'
+import {sendViaMailbox} from './mailboxes/send'
+import {mailAsItLeaves,mailChanged,mailDigest,senderFor} from './email-sender'
+import {auditStatement} from '../audit/record'
 import {mailboxForDelivery} from './mailboxes/store'
 import {legacyWorkflowFetch,legacyWorkflowNotice} from './legacy-workflow-mail'
 import {claimDelegatedDelivery,delegatedNoticeMail,type DelegatedNoticeMail} from './delegated-notice-mail'
@@ -34,20 +36,6 @@ export type DeferEmailDelivery=(delivery:Promise<unknown>)=>void
 type DeliveryRow={state:string;provider_id:string|null;intent_hash:string}
 
 export type EmailOutcome={id:string|null;state:string;recipient?:string;mode?:'local'}
-async function senderFor(env:Env,input:EmailInput){
- if(input.mailboxId&&input.projectId){
-  const selected=await mailboxForDelivery(env,input.projectId,input.mailboxId)
-  if(!selected)throw new HTTPException(409,{message:'Mailbox is no longer connected'})
-  const address=input.fromAddress||selected.sender_address||selected.address,name=selected.display_name.replace(/[\r\n"<>]/g,'')
-  return name?`${name} <${address}>`:address
- }
- // A workspace sender is used only while its email is enabled. Account mail for a
- // workspace with email off (such as one moved in from legacy with its sender
- // unverified) comes from the installation's sender.
- const sender=input.projectId?await env.DB.prepare('SELECT from_name,from_address FROM email_settings WHERE project_id=? AND is_enabled=1').bind(input.projectId).first<{from_name:string;from_address:string}>():null
- const senderAddress=rerMail(env)?(await managedMailbox(env,input.projectId))?.address||String(env.MAIL_FROM||''):sender?.from_address||String(env.EMAIL_FROM||'')
- return sender?.from_name?`${sender.from_name.replace(/[\r\n"<>]/g,'')} <${String(senderAddress).match(/<([^>]+)>/)?.[1]||senderAddress}>`:senderAddress
-}
 async function updateDelivery(env:Env,id:string,state:'sent'|'failed'|'uncertain',error:string|null,providerId:string|null=null){
  await env.DB.prepare('UPDATE email_deliveries SET state=?,provider_id=coalesce(?,provider_id),error=?,updated_at=? WHERE id=?').bind(state,providerId,error,Date.now(),id).run()
 }
@@ -61,8 +49,8 @@ async function sendThroughSelectedProvider(env:Env,input:EmailInput,from:string,
   if(!selected)throw new HTTPException(409,{message:'Mailbox is no longer connected'})
   const mailboxInput={...input,projectId:input.projectId,mailboxId:input.mailboxId}
   if(selected.provider!=='forwarding')return (await sendViaMailbox(env,mailboxInput,()=>claimSubmission(env,input))).id
-  const sender=await mailboxSender(env,mailboxInput)
-  input={...input,text:sender.text,html:sender.html}
+  const {text,html}=await mailAsItLeaves(env,input)
+  input={...input,text,html:html||undefined}
  }
  const send=input[legacyWorkflowNotice]?legacyWorkflowFetch(env,input.idempotencyKey):notificationFetch
  if(rerMail(env))return sendRerMail(env,input,Boolean(hold),send)
@@ -108,6 +96,12 @@ async function submitClaimed(env:Env,input:EmailInput,from:string,hold?:{since?:
  try{
   const guard=await mailClaimSql(env,input),claimed=guard.prefix||guard.sql!=='1=1'?await env.DB.prepare(`${guard.prefix}UPDATE email_deliveries SET updated_at=? WHERE id=? AND state='sending' AND ${guard.sql} RETURNING id`).bind(...guard.params,Date.now(),input.idempotencyKey).all():undefined;if(claimed&&!claimed.results.length){await updateDelivery(env,input.idempotencyKey,'failed','Knowledge access changed; edit and resend for the current recipients');return {id:null,state:'failed'}}
   input=await renderMail(env,input)
+  const approved=input[businessReplyMail]?.mailDigest
+  if(approved&&!approved.split(' ').includes(await mailDigest(await mailAsItLeaves(env,input)))){
+   await updateDelivery(env,input.idempotencyKey,'failed',mailChanged)
+   await auditStatement(env.DB,{projectId:input.projectId!,category:'integration',action:'email.changed_after_approval',outcome:'refused',actor:{type:'system'},source:'system',target:{type:'email_delivery',id:input.idempotencyKey}}).run()
+   return {id:null,state:'failed'}
+  }
   // Only the durable delivery claimant takes rate capacity. Queue replay and
   // concurrent retries cannot charge or send the same first notice again.
   const first=/^message:([^:]+):notification$/.exec(input.idempotencyKey)

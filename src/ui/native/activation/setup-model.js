@@ -13,12 +13,17 @@ export const pages = {
  workspace: ['settings', 'Settings'], widget: ['widget-settings', 'Chat widget'], email: ['email-settings', 'Email settings'],
  ai: ['ais', 'AI settings'],
 };
-const rowPage = {visitor_email:'widget',workspace: 'workspace', widget_origin: 'widget', colour: 'widget', widget_seen: 'widget', owner_mail: 'email', inbound_address: 'email', sender_dns: 'email', spend_ceilings: 'ai', starter_assistant: 'ai', model_key: 'ai'};
-const rowOrder = ['workspace', 'widget_origin', 'visitor_email', 'colour', 'widget_seen', 'owner_mail', 'sender_dns', 'inbound_address', 'model_key', 'spend_ceilings', 'starter_assistant'];
+const rowPage = {visitor_email:'widget',workspace: 'workspace', widget_origin: 'widget', colour: 'widget', widget_seen: 'widget', owner_mail: 'email', inbound_address: 'email', agent_mail: 'email', sender_dns: 'email', spend_ceilings: 'ai', starter_assistant: 'ai', model_key: 'ai'};
+const rowOrder = ['workspace', 'widget_origin', 'visitor_email', 'colour', 'widget_seen', 'owner_mail', 'sender_dns', 'inbound_address', 'agent_mail', 'model_key', 'spend_ceilings', 'starter_assistant'];
 import {aiBilling, dailySafetyLimit} from '../setup-help/ai-billing';
 export const rowLabels = {
  visitor_email:'Visitor email', workspace: 'Workspace', widget_origin: 'Website', colour: 'Colour', widget_seen: 'Widget', owner_mail: 'Email to you', sender_dns: 'Sending address',
- inbound_address: 'Replies by email', model_key: 'AI service', spend_ceilings: 'Daily safety limit', starter_assistant: 'Starter assistant',
+ inbound_address: 'Replies by email', agent_mail: 'Email an AI agent writes', model_key: 'AI service', spend_ceilings: 'Daily safety limit', starter_assistant: 'Starter assistant',
+};
+/** What stands above a mail an AI agent writes, and what the owner can choose there. */
+const agentMailLines = ({name, line, by, company, plain}) => {
+ const above = [name === false ? '' : name || company, line === false ? '' : plain].filter(Boolean).map(words => `“${words}”`);
+ return `${above.length ? `Above each one: ${above.join(' and ')}` : 'Nothing stands above your agent’s words.'}${line ? ` On emails ${by.name} approves, the line is “${line}”` : ''}${name === null && line === null ? ' You can choose another name, other words for emails you approve yourself, or leave either out.' : ''}`;
 };
 const stateLabels = {confirmed: 'Confirmed', set: 'Set', waiting: 'Waiting', checking: 'Checking', unknown: 'Unknown', off: 'Off', unchecked: 'Not checked', problem: 'Problem', unavailable: 'Not available'};
 
@@ -112,6 +117,7 @@ function rowFor(data, id) {
  switch (id) {
   case 'visitor_email': return {...base,value:facts.widget?.requireEmail ? 'Your widget asks visitors for an email before chat. Turn off Require email in Settings → Chat widget → Settings → Required contact details to allow anonymous chat.' : 'Your widget allows chat without an email. Change Require email in Settings → Chat widget → Settings → Required contact details.',change:[...pages.widget,'settings']};
   case 'workspace': return facts.workspaceName ? {...base, value: facts.workspaceNamed === false ? `${facts.workspaceName}. We chose this name; change it to your business name, which your help centre and emails show.` : facts.workspaceName} : null;
+  case 'agent_mail': return facts.agentMail ? {...base, value: agentMailLines(facts.agentMail), change: [...pages.email, 'agent-mail']} : null;
   case 'colour': return facts.colour?.hex ? {...base, value: facts.colour.source === 'site' ? `Picked from ${hostOf(facts.website)}` : 'Your workspace colour', swatch: facts.colour.hex} : null;
   case 'starter_assistant': return facts.starterAssistant ? {...base, value: `${facts.starterAssistant.name}. ${facts.ai?.replies !== 'auto' ? '' : ['confirmed', 'unchecked', 'checking', 'unknown', 'blocked'].includes(modelKeyState(data)) ? 'Answers visitors by itself, within your daily limits. ' : 'Answers visitors by itself once AI is connected, within your daily limits. '}${facts.ai?.because ?? ''}`} : null;
   case 'widget_origin': {
@@ -162,5 +168,5 @@ function rowFor(data, id) {
 /** Rows under "What we've set", in reading order: the facts, then any need that has been resolved. */
 export function setRows(data) {
  const visible = new Set(data.steps.filter(item => item.placement === 'set' || (['needs_you', 'skipped'].includes(item.placement) && !ownerStep(data, item))).map(item => item.id));
- return rowOrder.filter(id => ['workspace', 'visitor_email', 'colour', 'starter_assistant'].includes(id) || visible.has(id)).map(id => rowFor(data, id)).filter(Boolean).map(row => ({...row, stateLabel: stateLabels[row.state]}));
+ return rowOrder.filter(id => ['workspace', 'visitor_email', 'colour', 'agent_mail', 'starter_assistant'].includes(id) || visible.has(id)).map(id => rowFor(data, id)).filter(Boolean).map(row => ({...row, stateLabel: stateLabels[row.state]}));
 }

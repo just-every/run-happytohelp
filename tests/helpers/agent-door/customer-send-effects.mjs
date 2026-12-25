@@ -47,7 +47,7 @@ export async function customerSendJourney() {
     const path = '/agents/api/approvals/' + id
     const {data:{approval:view}} = await nativePage(path)
     assert.deepEqual(view.approvers, [f.approver])
-    assert.ok(view.summary.items.includes(words), 'the owner sees the exact words')
+    assert.ok(view.summary.items.some(item => item.includes(words)), 'the owner sees the exact words')
     if (recipients) assert.deepEqual(view.summary.recipients, recipients)
     return {id, path, covers:held._meta['com.happytohelp/approval'].covers, measure:decision(held).classes.find(item => item.class === 'customer-send').facts.measure,
       body:{revision:view.revision, summary_sha256:view.summary_sha256, yes:view.yes}}

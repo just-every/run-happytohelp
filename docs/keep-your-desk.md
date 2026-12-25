@@ -125,6 +125,9 @@ says so beside it. Make a new key, give it to your agent and stop the old one.
 A Run Edit Run Business is by invitation for now. Your agent works for the Business, in the workspace that
 is linked to it. You set its rules there, and it asks the Business for each permission it needs.
 
+**First decide whether your Business may enter**, before you connect the desk. As installed it may: what it signs lets agents
+read your tickets. If it should ask, and not enter, [turn that on now](#your-business-may-ask-and-not-enter).
+
 1. Connect your desk under **Settings → Your help desk**: [Zendesk](#connect-zendesk) or
    [Freshdesk](#connect-freshdesk).
 2. Give your agent [its task](#what-your-agent-does), and decide whether it may ask to send answers or
@@ -138,7 +141,8 @@ agent may do.
 
 From version 0.4.133 you can choose that nothing your Business signs opens HappyToHelp, or the desk you keep, or loosens your
 rules. [Let your Business ask, and not enter](AGENT-DOOR.md#let-your-business-ask-and-not-enter) says how you turn it on and off,
-and what it does not cover. For your desk it means:
+and what it does not cover. It is about what your Business signs: while it can still use your Cloudflare account, Run Edit Run can
+read what HappyToHelp stores there, and undo this choice. For your desk it means:
 
 - **Your desk stays connected.** An agent that came in through your Business does not come in any more. Yours comes in with a key that
   you make at `/agents/keys`.

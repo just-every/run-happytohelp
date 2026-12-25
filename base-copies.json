@@ -5929,7 +5929,16 @@
       },
       "originFiles": [
         "modules/agent-door/admission.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/admission.ts": "ed9a3aab262bb8b073e37b5402bf7708310c2251"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/admission.ts": {
+          "sha256": "3c28764b97b727635b54a3e9f5975b0b1471dac0a99e10411808b363318f3664",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/ADOPTING.md",
@@ -6555,7 +6564,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/index.ts": {
-          "sha256": "87a725d837343570efe4b98ec014f10f4b3cc0a0add184a033ec366dfa4d5b84",
+          "sha256": "4871aa97115e7d9281cb793dceb0bcc2b4d77cf0b195851c79c5c9159d67bb88",
           "mode": "100644"
         }
       }
@@ -6762,7 +6771,16 @@
       },
       "originFiles": [
         "modules/agent-door/outside.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/agent-base/modules/agent-door/outside.ts": "a4492b07312521036c1ae6f57fa4bc959d7721fc"
+      },
+      "acknowledged": {
+        "src/vendor/agent-base/modules/agent-door/outside.ts": {
+          "sha256": "a31700d05e68974628381103b800ca9f82a2088b82322ff3553a156bb864d6d5",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/vendor/agent-base/modules/agent-door/own-key-connection.ts",
@@ -7018,7 +7036,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/pipeline.ts": {
-          "sha256": "aa656450b900108d11a23e77d69a9e54952bdb03ddee096849c7250e5b0d5a4e",
+          "sha256": "03cb4bf44a7a6233fea9f39305a936514e1fe7b9887991bb331661cce3367664",
           "mode": "100644"
         }
       }
@@ -7394,7 +7412,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/transport.ts": {
-          "sha256": "4d8ca9158946ab9b4515022a49e7f04f1eb1ef6d5455dda5add0b7600a476550",
+          "sha256": "157dbfb759d1476ee0b94311fec3f05435325917b3d0303706de7f00100c0ff4",
           "mode": "100644"
         }
       }
@@ -7417,7 +7435,7 @@
       },
       "acknowledged": {
         "src/vendor/agent-base/modules/agent-door/types.ts": {
-          "sha256": "613d87215182fca3bd512119e31cb7e9355390e780bd9637af397fe82ab36b1b",
+          "sha256": "9f8953ff3ca63d8d4c9385d665610b63940ad9f1b7a53e45a822747771103d36",
           "mode": "100644"
         }
       }
@@ -10232,7 +10250,16 @@
       },
       "originFiles": [
         "foundation/runtime/owner-claim-status.ts"
-      ]
+      ],
+      "adapted": {
+        "src/vendor/owner-claim-base/foundation/runtime/owner-claim-status.ts": "2b7e96eb292c8e73f3dc4d08a6fb2b62df7ad81a"
+      },
+      "acknowledged": {
+        "src/vendor/owner-claim-base/foundation/runtime/owner-claim-status.ts": {
+          "sha256": "5b9f187c6b781282a416615181d344677dd0c7edbc721cb423a1a6d25d2b80e8",
+          "mode": "100644"
+        }
+      }
     }
   ],
   "ignore": [

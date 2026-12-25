@@ -2985,7 +2985,7 @@
               },
               "draft_waiting": {
                 "type": "object",
-                "description": "Present when an unsent reply draft is saved on this ticket for the person you work for: when it was saved, and what to do. A reply or a private note from here deletes it.",
+                "description": "Present when an unsent reply draft is saved on this ticket for the person you work for: when it was saved, and what to do. A reply from here deletes it, and a private note leaves it.",
                 "properties": {
                   "saved_at": {
                     "type": "integer",

@@ -676,7 +676,9 @@ export async function keptAnswerJourney(t){
  await mail('sending','The mail provider refused this email for now; it will be sent again automatically')
  assert.match((await asked(ann.id))[0].next,/has not left yet.*Do not send it again/)
  await mail('failed','The mail provider refused this email for 23 hours; it is not sent again')
- assert.match((await asked(ann.id))[0].next,/did not leave/)
+ const [refused]=await asked(ann.id)
+ assert.equal(refused.answer,'yes_not_sent')
+ assert.match(refused.next,/its mail did not leave.*only if they still need it/)
  await mail('sent',null)
 
  // Words that show no money go out unread only when the manager has said that they do nothing about it.

@@ -28,7 +28,7 @@ interface Marked extends ApprovalRecord {asked_at:string|null;scheduled?:string|
 type Reader=Pick<ToolContext,'person'|'origin'>
 type Answer='waiting'|'yes_scheduled'|'yes_sent'|'yes_not_sent'|'yes_unknown'|'no'|'no_answer'|'withdrawn'
 
-export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent), yes_unknown (he said yes, and HappyToHelp cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
+export const askedOwnerSchema={type:'array',items:{type:'object'},description:'Present when a reply on this ticket was marked with ask_owner, or held because of money: what the owner was asked, newest first, and his answer. answer is waiting, yes_sent, yes_scheduled (he said yes to a reply with send_at, and ticket.scheduled_replies says how it stands), yes_not_sent (he said yes, but these words were not sent, or every mail with them was refused), yes_unknown (he said yes, and HappyToHelp cannot tell whether they were sent), no, no_answer, or withdrawn (you took it back). owner_note is his reason for a no, when he gave one: for you, never for a customer. next says what to do now. approval_id is what happytohelp.conversations.withdraw takes while it waits. This is the place to look for his answer.'}
 const latest=5
 
 /** May this caller read the request: the sponsor of the agent that asked, or somebody who decides it. */
@@ -60,6 +60,8 @@ export const notePrivate='owner_note says why, for you alone: keep to it, also f
 function answerOf({row,saved,result}:Pick<Asked,'row'|'saved'|'result'>,now:number):Answer{
  if(row.state==='executed'){
   const state=row.scheduled&&JSON.parse(row.scheduled).state
+  // The reply is in the ticket. When the provider refused every copy, its words reached nobody.
+  if(!state&&leaves({row})==='never')return 'yes_not_sent'
   return !state&&row.mails?.includes('uncertain')?'yes_unknown':!state||state==='sent'?'yes_sent':state==='cancelled'?'yes_not_sent':'yes_scheduled'
  }
  if(result?.code===WITHDRAWN)return 'withdrawn'
@@ -101,8 +103,9 @@ const becameOf=(asked:Asked)=>({left:'He said yes and the reply was sent.',waits
 const next:Readonly<Record<Exclude<Answer,'waiting'>,(asked:Asked)=>string>>&{waiting(asked:Asked|null):string}={
  waiting:asked=>asked&&hasRunOut(asked.saved.args,Date.now())?runOutNext(!!asked.saved.returned,WITHDRAW_TOOL):(asked?.saved.returned?'He said yes, but nothing was sent, so he is asked once more by itself.':'He has not answered yet.')+' Do not ask again. A new message from the customer does not cancel this, and neither does an ordinary reply that says you have asked. When he says yes, the reply is sent by itself. Look here again later. If it no longer fits, withdraw it with '+WITHDRAW_TOOL+' and its approval_id.',
  yes_scheduled:()=>'He said yes to this reply at its time. Do not send it again. ticket.scheduled_replies says how it stands. '+alone,
- yes_sent:asked=>becameOf(asked)+(leaves(asked)==='left'?' Nothing more is needed for it. ':leaves(asked)==='waits'?' Do not send it again. ':' Read the ticket as it is now, and write to the customer again only if they still need it. ')+alone,
+ yes_sent:asked=>becameOf(asked)+(leaves(asked)==='left'?' Nothing more is needed for it. ':' Do not send it again. ')+alone,
  yes_not_sent:asked=>{
+  if(asked.row.state==='executed')return `${becameOf(asked)} Read the ticket as it is now, and write to the customer again only if they still need it. ${alone}`
   const {code,fields}=asked.result??{},said=`He said yes, but these words were not sent: ${whyNotSent(asked)}. `
   if(code==='reply_already_sent')return said+'Nothing more is needed.'
   if(anotherMail(asked))return said+'If the reply still fits the ticket, ask him again with the same words and a new idempotency_key. He then sees the email as it is now.'
@@ -119,7 +122,7 @@ const leaveAlone='This customer asked not to be written to and has written nothi
 /** What to do now. A customer who wants no more mail is left alone, whatever he answered. */
 async function nextFor(env:Env,asked:Asked,answer:Answer){
  if(!await leftAlone(env,String(asked.saved.args.id)))return next[answer](asked)
- const before={waiting:'He has not answered yet.',yes_sent:becameOf(asked),yes_scheduled:'He said yes to this reply at its time.',yes_not_sent:`He said yes, but these words were not sent: ${whyNotSent(asked)}.`,yes_unknown:'He said yes, and HappyToHelp cannot tell whether this reply went out.',no:'He said no.',no_answer:'He did not answer, and these words can no longer be sent.',withdrawn:'You withdrew it before he answered.'}[answer]
+ const before={waiting:'He has not answered yet.',yes_sent:becameOf(asked),yes_scheduled:'He said yes to this reply at its time.',yes_not_sent:asked.row.state==='executed'?becameOf(asked):`He said yes, but these words were not sent: ${whyNotSent(asked)}.`,yes_unknown:'He said yes, and HappyToHelp cannot tell whether this reply went out.',no:'He said no.',no_answer:'He did not answer, and these words can no longer be sent.',withdrawn:'You withdrew it before he answered.'}[answer]
  return `${before} ${leaveAlone}${asked.row.state==='pending'?` Withdraw the question with ${WITHDRAW_TOOL} and its approval_id.`:''}`
 }
 
@@ -153,7 +156,8 @@ export async function askedBefore(env:Env,args:Record<string,unknown>,ctx:Reader
  const all=await markedReplies(env,ctx,String(args.id)),same=(item:Asked)=>item.saved.args.content===args.content&&JSON.stringify(item.saved.args.media_ids??[])===JSON.stringify(args.media_ids??[])&&JSON.stringify(item.saved.args.file_ids??[])===JSON.stringify(args.file_ids??[])
  const own=all.find(item=>item.saved.key===ctx.idempotencyKey&&item.saved.principal.agent.id===ctx.agent.id),found=own??all.find(same)
  const answer=found&&await answerNow(env,ctx,found)
- if(!answer||answer==='yes_sent'||answer==='yes_scheduled'||['no_answer','withdrawn'].includes(answer)&&!own)return false
+ // A reply that is in the ticket is judged by what became of its mail (repeated-reply.ts), not by his answer.
+ if(!answer||answer==='yes_sent'||answer==='yes_scheduled'||answer==='yes_not_sent'&&found.row.state==='executed'||['no_answer','withdrawn'].includes(answer)&&!own)return false
  // HappyToHelp held the words, so there is no way to send them but a new yes.
  if(answer==='yes_not_sent'&&!own&&(toolHold(args)||anotherMail(found)))return false
  if(answer==='waiting'&&own)return true

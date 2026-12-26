@@ -1628,11 +1628,29 @@ grant to include it.
 
 ## Read the team's private notes
 
-`note_count` says how many private notes a ticket has. `happytohelp.notes.read` with
-the ticket `id` returns the newest 100, with author and time. It has its own scope,
-which no existing grant includes: the owner decides whether an agent gets it. The
-sponsor needs access to the ticket and to notes. The notes are for teammates. Never
-quote or paraphrase one to a customer.
+The owner decides who gets the `happytohelp.notes.read` scope. The sponsor must be able to
+open the ticket and read private notes on every call. No export or people scope
+is needed. These notes are for teammates. Never quote or paraphrase one to a
+customer.
+
+1. Call with just the ticket `id`. Each page has at most 100 notes, newest
+   `created_at` first (Unix milliseconds), then `id` and `origin` in ascending
+   order for ties. Identify a note by its origin (`native`, `api` or `move_in`)
+   and id. `author` names the writer when known, including the agent and sponsor
+   for a sponsored note. Keep notes marked `replaced: true` as history. An absent
+   flag means no replacement was recorded when you read that page.
+2. While `more` is true, pass `next_cursor` unchanged as `cursor` with the same
+   ticket id, manager, sponsor, client and scopes. A fresh equivalent grant works
+   after restart. The last page has `more: false` and `next_cursor: null`. A
+   refusal never means you reached the end. On `queue_restart_required` or an
+   invalid cursor, discard the pages and start again with just the id.
+3. Pages show live records. A note added before your position in the order
+   appears on a fresh pass. An older import can appear on the next page. A new
+   note can replace one you already read. Before making a promise or payment,
+   read again from the start and compare ids, origins, text, authors and replacement
+   flags. If you have `happytohelp.conversations.list`, check the distinct
+   total against a fresh `note_count` too. If anything differs, reconcile the changes and repeat
+   until the passes agree. Ask a teammate if you cannot confirm the current holds.
 
 Does your new note take the place of one you left on the same ticket, such as a draft that is out of date? Then give the
 earlier one's id as `replaces` in `happytohelp.conversations.note`. The team sees the old one folded away under **Replaced by a

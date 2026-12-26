@@ -20997,7 +20997,7 @@
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {
-      "sha256": "417462ac27aa963c71bed3718d131163d82036096276b0c94ecfd0a679a00065",
+      "sha256": "8d99566a449f84a057ca7653ed98625bd4352107007fc00a9d75176e166cab1e",
       "executable": false
     },
     "tests/journeys/ai-live.mjs": {

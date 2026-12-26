@@ -170,14 +170,13 @@ test('an import-off installation binds its attested owner for signed support rea
   }
 })
 
-test('signed Business file approvals return their receipts and distinguish same-size corrections', fileReplayJourney)
-
 test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
 
 test('the signed owner reviews the whole request on Today and answers it once, and the mail they approve is the mail that leaves', async t => {
   await nativePressJourney(t)
   await approvedMailJourney(t)
   await filesAndAddressesJourney(t)
+  await fileReplayJourney(t)
 })
 
 test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async t => {

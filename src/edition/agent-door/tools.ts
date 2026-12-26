@@ -19,6 +19,7 @@ import {solving} from '../../modules/tickets/fields'
 import {unansweredItem,unansweredQuestions,UnansweredQuestionsError} from '../../modules/conversations/unanswered'
 import {findTag,ticketTag} from '../../modules/tickets/tags'
 import {setNoReplyNeeded} from '../../modules/conversations/no-reply-needed'
+import {noteGuard,readNotesRevision} from '../../modules/collaboration/note-revision'
 import {privateNotes} from '../../modules/collaboration/note-read'
 import {createNote} from '../../modules/collaboration/notes'
 import {agentAuthority,nativeAgentAuthority} from '../../platform/agent-authority'
@@ -73,13 +74,14 @@ import {doNotWriteMarkSql,doNotWriteView} from '../../modules/customers/do-not-w
 const text={type:'string',minLength:1,maxLength:50000}
 const schema=(properties:Record<string,unknown>={},required=Object.keys(properties)):JsonSchemaObject=>({type:'object',properties:properties as any,required,additionalProperties:false})
 const record={type:'object'},array={type:'array',items:record}
+const notesRevision={type:'string',minLength:64,maxLength:64,description:'Opaque revision of all private notes on this ticket for this sponsor. Pass the value you read with conversations.draft and when replacing a note. On conflict read again and reconcile before making a new call.'}
 const readOutputs:Record<string,Record<string,unknown>>={
  'notices.read':{notices:noticeReport},
  'conversations.list':listOutput,
- 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema,answered_before:answeredBeforeSchema,if_it_cannot_wait:cannotWaitSchema}},
+ 'conversations.read':{ticket:{...record,description:'Compare original_requester with message author by ticket-local contact ref. Unknown means there is no reliable original. requester_id describes current access. requester gives the current name and email, only with the happytohelp.people.read scope. requester_email, with the same scope, says whether the address is verified and by what; never look an unverified address up as this customer. history comes with include_history, otherwise history_count.',properties:{url:ticketUrlSchema,notes_revision:notesRevision,requester,do_not_write:doNotWriteSchema,facts:ticketFactsSchema,asked_owner:askedOwnerSchema,scheduled_replies:scheduledRepliesSchema,draft_waiting:waitingDraftSchema,answered_before:answeredBeforeSchema,if_it_cannot_wait:cannotWaitSchema}},
   messages:{...array,description:'Identify each turn by id and revision. Use author.kind and the ticket-local author.ref for contacts. actor_id can change on merge. For sponsored turns use prepared_by. Customer messages include customer_turn when visible. Check origin and action, received_at, released_at, committed_at and event_type, state and attempts. Unknown origin is not evidence of human intake. mail_subject is the subject of a new mail that joined this ticket under another subject: the customer may be asking about something else. email_status.requester_copy says whether the requester recorded at publication had their own copy and what happened to it.'},
   attachments:{...array,description:'Exact waiting reads return only filename, content_type and size for the selected public message.'},activity:array,jobs:array},
- 'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes:{...array,maxItems:100,description:'Newest first. replaced: true marks one that a newer note took the place of.'},more:{type:'boolean',description:'Older notes were left out.'}},
+ 'saved_replies.list':{data:array,sort:{type:'string'},direction:{type:'string'},pagination:record},'saved_replies.read':{reply:record},'settings.read':{settings:record},'drafts.read':{draft:{type:['object','null']}},'notes.read':{notes_revision:notesRevision,notes:{...array,maxItems:100,description:'Newest first. replaced: true marks one that a newer note took the place of.'},more:{type:'boolean',description:'Older notes were left out.'}},
  'context.read':{context:record},'articles.list':{articles:{...array,maxItems:pageSize},next_cursor:nextCursor},'articles.read':{article:{...record,description:'public_url is the link to give a customer; null while the article is a draft or limited to some readers.'}},'jobs.read':{job:record},'operations.read':{operation:record},'reports.read':{report:{...record,description:'Tickets started from start up to, not including, end, in the workspace time zone. Durations are milliseconds. people counts requesters. topics has one row per ticket tag, at most 100, most tickets first; a ticket counts under each of its tags and topic null holds untagged tickets. open lists the oldest 100 of these tickets not Solved or Closed; use an earlier start for older ones. aiResolution counts only tickets no person was assigned to, and an agent reply assigns its sponsor.'}},'people.read':{people:{...array,items:{type:'object',properties:{do_not_write:doNotWriteSchema}},maxItems:pageSize},next_cursor:nextCursor},'teammates.list':{teammates:{...array,maxItems:pageSize},next_cursor:nextCursor},'workflows.read':{workflows:array},'ai.read':{assistants:array},'integrations.read':{mail_arrival:mailArrivalSchema,replies:replyPermissionSchema,email:{...record,description:'inbound_address is where customers write. receiving.ready false means mail to it cannot arrive yet, and reason says why. sending is remote when mail leaves this installation, local for development, unavailable when none is set up or email is off. sending_off_because appears when a provider is set up and MAIL_MODE=off alone keeps email off, with the command that turns it on; the owner decides whether to. not_leaving appears while the newest mail was not confirmed by the provider.'},
   links:{...record,description:'Public help center and contact form. Null when the installation has no public address.'},
   business_reporting:{...record,description:'Whether new tickets and customer replies are counted in the Business: state on or off, reason and a plain explanation.'}},
@@ -122,9 +124,9 @@ export function happyTools(env:Env):ToolDefinition[]{
   read('conversations.read','Read a support transcript, the exact waiting turn or one stopped reply',['CONVERSATION-001','IDENTITY-001'],schema(readInput,['id']),async(a,c)=>{
    const seen=async<T extends {ticket:object}>(read:T)=>{
     const full=await withWaitingDraft(env,c,a.id,await withScheduledReplies(env,c,a.id,await withOwnerAnswers(env,c,a.id,await withCustomerFacts(env,c,a.id,await withOtherDesk(env,c,a.id,await withRequesterProof(env,c,a.id,read))))))
-    const url=ticketUrl(env,c.origin,(await actorFor(env,c)).projectId,a.id)
+    const actor=await actorFor(env,c),url=ticketUrl(env,c.origin,actor.projectId,a.id)
     // The Business is told by the company's own agent, not by a connected application.
-    return {...full,ticket:{...full.ticket,url,...(c.clientId?.startsWith('edition:')?{}:{if_it_cannot_wait:cannotWait('HappyToHelp',a.id,'the ticket with id '+a.id)})}}
+    return {...full,ticket:{...full.ticket,url,...(c.clientId?.startsWith('edition:')?{}:{notes_revision:await readNotesRevision(env,actor,a.id),if_it_cannot_wait:cannotWait('HappyToHelp',a.id,'the ticket with id '+a.id)})}}
    }
    if(a.stopped_message_id!==undefined){
     if(a.needs_reply_message_id!==undefined||a.q!==undefined)throw invalidArgument('stopped_message_id','give it with id alone, without needs_reply_message_id or q')
@@ -144,7 +146,7 @@ export function happyTools(env:Env):ToolDefinition[]{
    const actor=await actorFor(env,c,'conversations.notes')
    await projectRead(c)
    await conversationRead(env,c,a.id,{history:false})
-   return redacted(await privateNotes(env,actor.projectId,a.id,100))
+   return redacted(await privateNotes(env,actor,a.id,100))
   },'Newest first. Written for teammates only: never quote or paraphrase one to a customer. '),
   read('context.read','Read permitted customer context',['CONTEXT-001','IDENTITY-001'],schema({id:conversationId}),async(a,c)=>({context:await contextRead(env,c,a.id),...await requesterProof(env,c,a.id)})),
   read('articles.list','Find permitted knowledge articles by title',['KNOWLEDGE-001','ACCESS-001'],schema(articleListInput,[]),(a,ctx)=>articleList(env,ctx,a)),
@@ -185,8 +187,10 @@ export function happyTools(env:Env):ToolDefinition[]{
     if(error instanceof UnansweredQuestionsError)throw new ToolRefusal('invalid_arguments',undefined,{reason:`These customer messages may not have a reply of their own: ${error.questions.slice(0,10).map(question=>question.id??'one on a merged ticket you may not open').join(', ')}. Read them on the ticket and answer what still waits. When each is answered, or needs no answer, call again with leave_unanswered true.`})
     if(error instanceof HTTPException){
      const codes:Record<number,string>={400:'invalid_arguments',403:'permission_denied',404:'not_found',409:'revision_conflict'}
-     // The ticket's own revision can be right and the slot still taken: an earlier draft stays after a colleague sends it.
-     const reason=error.status===409&&name==='conversations.draft'?'The ticket changed, or a draft of yours is still there. Read happytohelp.drafts.read and pass its usage_id as draft_id.':error.status===400?error.message:''
+     const reconcile='Read happytohelp.conversations.read again. Check happytohelp.notes.read if permitted or ask a teammate. Reconcile the changes before using the new notes_revision and a new idempotency_key.'
+     let reason=error.status===400?error.message:''
+     if(error.status===409&&name==='conversations.draft')reason='Nothing saved. The private notes, ticket or your access changed, or a draft of yours is still there. Read happytohelp.drafts.read and pass its usage_id as draft_id. '+reconcile
+     if(error.status===409&&name==='conversations.note')reason='Nothing saved. The notes_revision is missing or stale, the note was already replaced, or your access changed. Only a current note of yours can be replaced. '+reconcile
      if(codes[error.status])throw new ToolRefusal(codes[error.status],undefined,reason?{reason}:undefined)
     }
     throw error
@@ -246,7 +250,12 @@ export function happyTools(env:Env):ToolDefinition[]{
  },run)
  }
  tools.push(
-  mutation('conversations.draft','Save an internal reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:conversationId,content:text,draft_id:{type:['string','null'],maxLength:200},revision:{type:'integer',minimum:0},last_message_id:{type:['string','null'],maxLength:200}}),'conversations.reply',async(a,ctx,actor,authority)=>{await staffProject(env,ctx);return {draft:await besideMailbox(env,actor.projectId,a.id,()=>saveReplyDraft(env,actor,a.id,{content:a.content,draft_id:a.draft_id,revision:a.revision,last_message_id:a.last_message_id},authority))}}),
+  mutation('conversations.draft','Save an internal reply draft',['CONVERSATION-001','IDENTITY-001'],schema({id:conversationId,content:text,draft_id:{type:['string','null'],maxLength:200},revision:{type:'integer',minimum:0},last_message_id:{type:['string','null'],maxLength:200},
+   notes_revision:{...notesRevision,description:'From ticket.notes_revision in happytohelp.conversations.read or happytohelp.notes.read. Omission asserts there are no notes.'}},['id','content','draft_id','revision','last_message_id']),'conversations.reply',async(a,ctx,actor,authority)=>{
+   await staffProject(env,ctx)
+   const notes=await noteGuard(env,actor,a.id,a.notes_revision)
+   return {draft:await besideMailbox(env,actor.projectId,a.id,()=>saveReplyDraft(env,actor,a.id,{content:a.content,draft_id:a.draft_id,revision:a.revision,last_message_id:a.last_message_id},authority,notes))}
+  }),
   mutation('conversations.update','Update a support ticket',['CONVERSATION-001','QUEUE-001'],schema({id:conversationId,version:{type:'integer',minimum:0},subject:{type:'string',maxLength:500},priority:{enum:['low','normal','high','urgent']},
    add_tags:{...tagNames,description:'Tag names, such as the topic of the ticket. An existing name matches without regard to case; a new one is created. reports.read counts tickets by tag.'},remove_tags:{...tagNames,description:'Names of existing workspace tags.'}},['id','version']),'conversations.manage',async(a,_ctx,actor,authority)=>{
    const native={...authority,source:'api'},tags_add:string[]=[],tags_remove:string[]=[]
@@ -265,7 +274,13 @@ export function happyTools(env:Env):ToolDefinition[]{
    return {ticket:{id:a.id,message_id:a.message_id,no_reply_needed:a.no_reply_needed}}
   },' The message stays on the ticket and the customer is not told. The status stays as it is: solve the ticket with happytohelp.conversations.status.'),
   mutation('conversations.unschedule','Take back a reply you scheduled',['CONVERSATION-001'],schema({id:conversationId,scheduled_id:{...string,description:'id of your waiting reply, from ticket.scheduled_replies in happytohelp.conversations.read or from the scheduled result.'}}),'conversations.reply',(a,ctx,actor,authority)=>unschedule(env,ctx,actor,a,authority),' Only a reply you scheduled with send_at that still waits. Nothing is sent and the customer is not told.','happytohelp.conversations.reply'),
-  mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:conversationId,content:text,media_ids:{type:'array',items:string,maxItems:20},replaces:{...string,description:'When this note takes the place of one you left on this ticket, such as a draft that is out of date: its id, from happytohelp.notes.read. The team then sees the old one folded away as replaced.'}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>({note:await besideMailbox(env,actor.projectId,a.id,()=>createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids,...(a.replaces===undefined?{}:{replaces:a.replaces})},{...authority,source:'api'}))})),
+  mutation('conversations.note','Add a private internal note',['CONVERSATION-001'],schema({id:conversationId,content:text,media_ids:{type:'array',items:string,maxItems:20},
+   notes_revision:{...notesRevision,description:'Required with replaces. From happytohelp.notes.read or ticket.notes_revision in happytohelp.conversations.read. Omit for an independent note.'},
+   replaces:{...string,description:'The id of a current note left by an agent for this sponsor on this ticket. The team sees the old note folded away as replaced.'}},['id','content']),'conversations.notes',async(a,_ctx,actor,authority)=>{
+   if(a.replaces!==undefined&&a.notes_revision===undefined)throw new HTTPException(409)
+   const notes=a.notes_revision===undefined?undefined:await noteGuard(env,actor,a.id,a.notes_revision)
+   return {note:await besideMailbox(env,actor.projectId,a.id,()=>createNote(env,actor,a.id,{content:a.content,media_ids:a.media_ids,replaces:a.replaces},{...authority,source:'api'},notes))}
+  }),
  )
  return [...tools,prepareDraftTool(env),...specialistTools(env),...externalTools(env),withdrawTool(env),doNotWriteTool(env),...optOutTools(env),...factTools(env),...starterHelpTools(env),...settingsUpdateTools(env),...switchOnTools(env),...aiReplyTools(env),...awayMessageTools(env),automaticMessagesOff(env),...heldMailTools(env),...outsideTools(env),...takeOutTools(env),...importTools(env),...legacyImportTools(env),...catchupTools(env),...outsideDeskTools(env)].map(toolWithTimes).sort((a,b)=>a.name.localeCompare(b.name))
 }

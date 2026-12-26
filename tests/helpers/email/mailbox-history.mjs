@@ -303,8 +303,8 @@ export async function mailboxFollowJourney(provider,{shared=false}={}){
   box.arrives({from:'Tess <tess@else.example>',subject:'Re: Export stops',text:'It stops again.',answers:again,...(provider==='microsoft'?{thread:'begun-elsewhere'}:{})})
   assert.equal((await call('conversations.note',{id:api.id,content:'Yes, since May.'})).refused,undefined,'news of somebody else holds nothing up')
   // A better note takes the place of the agent's own earlier one, and the team sees which one counts.
-  const notes=async()=>(await call('notes.read',{id:api.id})).notes,[since]=await notes();assert.equal((await call('conversations.note',{id:api.id,content:'Yes, since June.',replaces:since.id})).refused,undefined)
-  assert.deepEqual((await notes()).map(note=>[note.content,!!note.replaced]),[['Yes, since June.',false],['Yes, since May.',true]]);await look()
+  const notes=()=>call('notes.read',{id:api.id}),{notes:[since],notes_revision}=await notes();assert.equal((await call('conversations.note',{id:api.id,content:'Yes, since June.',replaces:since.id,notes_revision})).refused,undefined)
+  assert.deepEqual((await notes()).notes.map(note=>[note.content,!!note.replaced]),[['Yes, since June.',false],['Yes, since May.',true]]);await look()
   const back=await list();assert.deepEqual(back.names,['New here','Export stops']);assert.equal(back.conversations[1].id,tess.id,'the same person goes on in the same ticket')
   const runs=async()=>(await app.first("SELECT count(*) n FROM move_in_runs WHERE vendor='mailbox'")).n,before=await runs();await look();assert.equal(await runs(),before,'a look with nothing new leaves nothing behind')
   if(provider==='gmail'){

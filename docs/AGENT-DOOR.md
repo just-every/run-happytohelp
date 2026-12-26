@@ -1634,9 +1634,32 @@ which no existing grant includes: the owner decides whether an agent gets it. Th
 sponsor needs access to the ticket and to notes. The notes are for teammates. Never
 quote or paraphrase one to a customer.
 
-Does your new note take the place of one you left on the same ticket, such as a draft that is out of date? Then give the
-earlier one's id as `replaces` in `happytohelp.conversations.note`. The team sees the old one folded away under **Replaced by a
-newer note**, and `happytohelp.notes.read` marks it `replaced`. You cannot do this with a note that a person wrote.
+### Save a draft or replace a note after reading the ticket
+
+Keep `ticket.notes_revision` from `happytohelp.conversations.read` with the
+ticket you used. This opaque value covers all native, API and imported private
+notes and their replacement links for that ticket and sponsor. It grants no
+access to the text. With permission, `happytohelp.notes.read` returns the same
+`notes_revision` alongside the notes. If the values disagree, read again.
+When `more` is true, older notes are missing from the page. Ask a teammate to
+check any context you cannot see.
+
+Pass that value as `notes_revision` to `happytohelp.conversations.draft` and
+to `happytohelp.conversations.note` when you give `replaces`. Choose the id of a
+current agent note on this ticket for the same sponsor. A human note is never
+eligible. The team sees the earlier one folded away under **Replaced by a
+newer note** and `happytohelp.notes.read` marks it `replaced`. Only one
+successor can take its place. A separate note can still be added without
+either field. Supplying a revision also protects that addition.
+
+Older callers that omit the revision can save drafts only on tickets with
+no notes and cannot replace a note. A correction can leave both ticket version
+and conversation revision unchanged. On `revision_conflict`, nothing was saved.
+Reread the ticket and, for a draft, your composer slot. Review the changes
+with the team before deciding whether to write again with fresh values and a
+new `idempotency_key`. Never just substitute a newer revision. In particular,
+if you save a note first, reread before saving a draft. Repeating a successful
+call with its original key and arguments still returns its original receipt.
 
 ## Read the exact inbound turn
 
@@ -2451,7 +2474,7 @@ addition to standard; saving an internal draft is a standard internal write.
 | `happytohelp.saved_replies.read` | Read | standard, sensitive | Current native macro head and readable fields |
 | `happytohelp.settings.read` | Read | standard, sensitive | Current staff membership in the installation's linked project |
 | `happytohelp.drafts.read` | Read | standard, sensitive | Current reply permission, available conversation and sponsor's own composer slot |
-| `happytohelp.conversations.draft` | Internal write | standard | Current reply permission, native conversation revision and own draft version |
+| `happytohelp.conversations.draft` | Internal write | standard | Current reply permission, native conversation revision, private notes and own draft version |
 
 While a draft is saved, `happytohelp.conversations.read` has `ticket.draft_waiting` with
 the time it was saved. Read it with `happytohelp.drafts.read` before you write: a reply
@@ -2509,15 +2532,15 @@ provider configuration and all secret connection fields. Those Settings areas
 remain a gap in this tool, not a claim of complete Settings coverage.
 
 Saving requires `id`, `content`, `draft_id` (null only for an empty slot),
-`revision` and `last_message_id` from the current conversation, plus a unique
+`revision`, `last_message_id` and [`notes_revision`](#save-a-draft-or-replace-a-note-after-reading-the-ticket) from the current conversation, plus a unique
 `idempotency_key`. Read `happytohelp.drafts.read` first and use its `usage_id` as
 `draft_id` when replacing a draft. That opaque version also protects a draft
 created by a native macro. A stale edit refuses; different sponsors have separate
 slots. A successful write returns identifiers only. Read the content afresh with
 `happytohelp.drafts.read` or the existing native staff composer. Retrying a prior
 successful key returns its receipt without rolling back a newer edit. There are
-no attachments in this tool. Saving never creates a message, queues mail or calls
-a provider. Human Send remains an independent native action.
+no attachments in this tool. Saving never creates a message or queues mail. On a followed mailbox it
+checks the exchange again at the provider before saving. Human Send remains an independent native action.
 
 A null draft can also mean the saved reply or a field it used is now hidden.
 Neither a dashboard GET nor a signed read (including policy classification)

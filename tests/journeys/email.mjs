@@ -1,3 +1,4 @@
+import {privateHandoff} from '../helpers/email/private-handoff.mjs'
 import {ticketPreferenceHistory,requesterChange,scheduledAudience,fanOut,journalAudience} from '../helpers/email/notification-publications.mjs'
 import {sponsoredAudience} from '../helpers/email/publication-sponsor.mjs'
 import {publicationUpgrade} from '../helpers/email/publication-upgrade.mjs'
@@ -49,6 +50,7 @@ test('read-only mailbox history uses reviewed inert imports, deduplicates select
  await mailboxHistoryFilesJourney()
  await mailboxFollowJourney('imap')
  await mailboxFollowJourney('gmail')
+ await privateHandoff()
  await mailboxFollowJourney('microsoft')
  await mailboxFollowJourney('microsoft',{shared:true})
  await mailboxAnswersJourney()

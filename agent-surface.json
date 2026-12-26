@@ -1277,6 +1277,12 @@
               "null"
             ],
             "maxLength": 200
+          },
+          "notes_revision": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "From ticket.notes_revision in happytohelp.conversations.read or happytohelp.notes.read. Omission asserts there are no notes."
           }
         },
         "required": [
@@ -2709,11 +2715,17 @@
             },
             "maxItems": 20
           },
+          "notes_revision": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "Required with replaces. From happytohelp.notes.read or ticket.notes_revision in happytohelp.conversations.read. Omit for an independent note."
+          },
           "replaces": {
             "type": "string",
             "minLength": 1,
             "maxLength": 200,
-            "description": "When this note takes the place of one you left on this ticket, such as a draft that is out of date: its id, from happytohelp.notes.read. The team then sees the old one folded away as replaced."
+            "description": "The id of a current note left by an agent for this sponsor on this ticket. The team sees the old note folded away as replaced."
           }
         },
         "required": [
@@ -2799,6 +2811,12 @@
               "url": {
                 "type": "string",
                 "description": "Opens this ticket for a signed-in teammate, such as the owner. It grants nothing by itself. Not a link for customers."
+              },
+              "notes_revision": {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64,
+                "description": "Opaque revision of all private notes on this ticket for this sponsor. Pass the value you read with conversations.draft and when replacing a note. On conflict read again and reconcile before making a new call."
               },
               "requester": {
                 "type": [
@@ -5706,6 +5724,12 @@
       "outputSchema": {
         "type": "object",
         "properties": {
+          "notes_revision": {
+            "type": "string",
+            "minLength": 64,
+            "maxLength": 64,
+            "description": "Opaque revision of all private notes on this ticket for this sponsor. Pass the value you read with conversations.draft and when replacing a note. On conflict read again and reconcile before making a new call."
+          },
           "notes": {
             "type": "array",
             "items": {
@@ -5720,6 +5744,7 @@
           }
         },
         "required": [
+          "notes_revision",
           "notes",
           "more"
         ],

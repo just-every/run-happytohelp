@@ -11,7 +11,7 @@ export type DraftAuthority=TicketAuthority&{[reviewedDraftGuards]?:SqlGuard[]}
 
 /** The native composer owns one slot per person. Its opaque id is a compare-and-swap
  * version, including when the current draft came from a macro. No delivery work is admitted. */
-export async function saveReplyDraft(env:Env,actor:Actor,conversationId:string,input:{content:unknown;draft_id:string|null;revision:number;last_message_id:string|null},authority:DraftAuthority){
+export async function saveReplyDraft(env:Env,actor:Actor,conversationId:string,input:{content:unknown;draft_id:string|null;revision:number;last_message_id:string|null},authority:DraftAuthority,notes:SqlGuard){
  const content=requiredString(input.content,'content',50000)
  const guard=await ticketAuthority(env,actor,authority,'conversations.reply')
  const ticket=await getTicket(env,actor,conversationId)
@@ -26,9 +26,9 @@ export async function saveReplyDraft(env:Env,actor:Actor,conversationId:string,i
   env.DB.prepare(`INSERT INTO macro_drafts(project_id,conversation_id,actor_id,usage_id,draft_id,content,reply_type,unresolved_json,media_ids_json,updated_at)
    SELECT c.project_id,c.id,?,NULL,?,?,'public','[]','[]',? FROM conversations c
    WHERE c.id=? AND c.project_id=? AND c.revision=? AND c.last_message_id IS ? AND c.status_category<>'closed' AND ${availableTicketSql()}
-   AND EXISTS(${guard.sql}) AND (SELECT coalesce(draft_id,usage_id) FROM macro_drafts WHERE project_id=c.project_id AND conversation_id=c.id AND actor_id=?) IS ?
+   AND EXISTS(${guard.sql}) AND EXISTS(${notes.sql}) AND (SELECT coalesce(draft_id,usage_id) FROM macro_drafts WHERE project_id=c.project_id AND conversation_id=c.id AND actor_id=?) IS ?
    ON CONFLICT(project_id,conversation_id,actor_id) DO UPDATE SET usage_id=NULL,draft_id=excluded.draft_id,content=excluded.content,reply_type=excluded.reply_type,unresolved_json='[]',media_ids_json='[]',updated_at=excluded.updated_at`)
-   .bind(actor.id,version,content,now,conversationId,actor.projectId,input.revision,input.last_message_id,...guard.params,actor.id,input.draft_id),
+   .bind(actor.id,version,content,now,conversationId,actor.projectId,input.revision,input.last_message_id,...guard.params,...notes.params,actor.id,input.draft_id),
   ...(authority[nativeAgentAuthority]?[agentOperation(env,authority as NativeAgentAuthority,'conversation',conversationId,{sql:'EXISTS(SELECT 1 FROM macro_drafts WHERE project_id=? AND conversation_id=? AND actor_id=? AND draft_id=?)',params:[actor.projectId,conversationId,actor.id,version]},{draft_id:version})]:[]),
  ]).catch(error=>{
   if(assertions.length&&String(error).includes('IMPORT_ATOMIC_GUARD'))throw new HTTPException(409,{message:'The grant changed before the draft could be saved.'})

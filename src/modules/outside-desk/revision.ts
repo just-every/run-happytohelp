@@ -5,12 +5,11 @@ import {ownColumns,type OwnWrite} from './own-notes'
 import type {RuleRow,TicketRow} from './store'
 import {sameWords} from './words'
 
-/** What an agent was shown before it wrote, in one value: the ticket with its private notes, and the owner's rules. The last public
+/** What was fetched before the agent wrote, including private notes and the owner's rules. The last public
  * message alone does not say that a teammate left a note since, or that a rule is new or gone. */
 export interface Evidence {revision:string;rules:RuleRow[];
  /** Everything HappyToHelp wrote on this ticket, oldest first. */
  own:OwnWrite[]}
-const newestSeen=50
 const short=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0,24)
 const rulesPart=(rules:readonly RuleRow[])=>short(rules.map(({id,content})=>[id,content]))
 /** A note HappyToHelp wrote tells the agent nothing new. In a desk where a note can be edited, one that a person changed does. The
@@ -22,7 +21,8 @@ const isOwn=(message:DeskMessage,own:readonly OwnWrite[],editable:boolean)=>!mes
 export async function evidence(env:Env,ticket:TicketRow,thread:DeskThread,editable:boolean):Promise<Evidence>{
  const [rules,own]=await env.DB.batch([env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(ticket.project_id),
   env.DB.prepare(`SELECT ${ownColumns} FROM outside_writes WHERE project_id=? AND ticket_id=? ORDER BY created_at,id`).bind(ticket.project_id,ticket.id)]) as unknown as [{results:RuleRow[]},{results:OwnWrite[]}]
- const others=thread.messages.filter(message=>!isOwn(message,own.results,editable)).slice(-newestSeen)
+ // The desk read is already bounded. Compare full texts even where the agent sees only a prefix or no message at all.
+ const others=thread.messages.filter(message=>!isOwn(message,own.results,editable))
  return {revision:`${short(others.map(({id,public:shown,text})=>[id,shown,text]))}.${rulesPart(rules.results)}`,rules:rules.results,own:own.results}
 }
 /** Whether these are still the rules a revision was made with. */

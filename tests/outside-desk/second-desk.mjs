@@ -82,8 +82,32 @@ export async function freshdeskJourney(){
   await new Promise(done=>setTimeout(done,1000));await f.reporting();await connects();await connects();await f.page('',{method:'DELETE'});await f.settle();await connects()
   assert.deepEqual(f.connections().map(row=>[row.type,row.status]),Array(3).fill(['product.connected.freshdesk',201]));assert.equal(new Set(f.connections().map(row=>row.key)).size,3)
   played.customerOpens('The last thing','It can wait too.');await f.look();assert.equal((await f.heard()).length,1)
+  await longTicket(played,tool)
   assert.equal((await f.page('',{method:'DELETE'})).key,'by_hand');await f.settle();assert.deepEqual(await f.heard(),[])
   const store=await stored(f);for(const words of [...played.secrets(),'We look into it','short question',ticket(first).comments[0].text])assert.deepEqual(holding(store,words),[],words)
   assert.deepEqual(played.unexpected,[])
  }finally{await f.app.close()}
+}
+
+// A technician changes the 51st newest message in place. The same customer question and the same 50 messages are shown.
+async function longTicket(played,tool){
+ const number=String(played.customerOpens('Bike repair','Can I collect today?')),note=text=>played.staffAnswers(number,text,{public:false})
+ const notes=()=>played.ticket(number).comments.filter(row=>!row.public),limit='Brake inspection'.padEnd(10000,'.')
+ note('Cleared for pickup.')
+ const instruction=notes()[0].id
+ for(let i=0;i<47;i++)note('Workshop update '+i)
+ note(limit);note(limit+'!')
+ played.customerWrites(number,'Is five still good?')
+ const read=async()=>(await tool('read',{number})).ticket,before=await read()
+ assert.deepEqual([before.older_messages,before.omitted_messages,before.older_not_fetched,before.messages.length],[true,2,false,50])
+ assert.deepEqual(before.messages.slice(-3,-1).map(({text,cut})=>[text.length,cut]),[[10000,false],[10000,true]])
+ played.staffEdits(number,instruction,'Hold pickup until the brakes pass.')
+ const after=await read()
+ assert.equal(after.last_message_id,before.last_message_id);assert.deepEqual(after.messages,before.messages)
+ assert.notEqual(after.revision,before.revision)
+ const draft=({id,last_message_id,revision})=>tool('draft',{id,last_message_id,revision,content:'Please wait for confirmation before coming in.',rests_on:{answers:[],rules:[]}})
+ const count=notes().length
+ assert.equal((await draft(before)).refused.code,'revision_conflict');assert.equal(notes().length,count)
+ assert.equal((await draft(after)).draft.state,'written');assert.equal((await read()).revision,after.revision)
+ assert.equal((await draft(after)).draft.state,'written');assert.equal(notes().length,count+1)
 }

@@ -499,8 +499,9 @@ HappyToHelp reads the ticket in your desk again before it writes, also after you
 - **The customer wrote again:** nothing is written. Your agent reads what is new and starts over.
 - **A teammate answered first:** nothing is written, so the customer does not hear twice.
 - **The ticket was solved or closed:** nothing is written.
-- **A teammate left or changed a private note:** nothing is written. Your agent reads the note and
-  decides afresh. So you can stop an answer with a note such as “wait, I call them”.
+- **A private note changed or appeared in the messages HappyToHelp fetched.** The old answer stops
+  even if the note is too far back for your agent to see. If the decision matters, confirm it with
+  a new note on the ticket.
 - **You added or removed a rule:** nothing is written on any ticket until your agent has read it again
   with the new rules. The same goes for a rule it keeps from a correction.
 
@@ -617,9 +618,10 @@ asks you to connect again because the key ended, do that without disconnecting: 
   In Freshdesk only the status **Open** is searched. A ticket with a status you added is found once something
   changes on it. One look reads up to 19 changed tickets in Zendesk and 17 in Freshdesk, fewer when they are
   long or your desk's allowance is half used, and the rest from a minute later.
-- **Long tickets.** Your agent sees the newest 50 messages of a ticket, and up to 10,000 characters of
-  each. A Freshdesk ticket with 300 messages or more is left to people, because Freshdesk shows the
-  oldest messages first.
+- **Long tickets.** Your agent sees the newest 50 messages and up to 10,000 characters of each.
+  It can tell when older messages or the end of a message are missing. HappyToHelp checks the full
+  texts it fetched for changes. It fetches up to the newest 100 comments in Zendesk. In Freshdesk,
+  it leaves the ticket to people if it finds 300 conversations after the opening message.
 - **Teammates with limited access.** Somebody whose role in HappyToHelp shows only some tickets cannot
   use the other desk through an agent.
 - **Your team's private notes.** A search for earlier answers also shows your agent what your team wrote to each

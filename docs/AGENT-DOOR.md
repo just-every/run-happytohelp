@@ -1775,9 +1775,15 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    person sent instead of your draft, with `how`: `changed`, or `own_words` for an answer of their own, which may
    correct you or only fit that customer) and `owner_answers`. `connected` is false when there is no desk.
 2. `happytohelp.outside_desk.read` reads one ticket from the desk now, private notes included, and
-   gives the owner's `rules` as they are now. Keep `last_message_id` and `revision`. `revision` stands
-   for everything in this reading that others wrote: messages, private notes and rules. Your own notes
-   do not change it. Do not read anything out of it.
+   gives the owner's `rules` as they are now. Keep `last_message_id` and `revision`. The revision covers
+   the rules and the full texts of messages fetched, including private notes, except your own unchanged
+   notes. Pass it back as it is.
+   You see the newest 50 messages. When `older_messages` is true, `omitted_messages` counts earlier
+   messages fetched but left out here and `older_not_fetched` says the desk reported more beyond those.
+   A message with `cut` true continues past the text shown. Reading again can leave the same gaps.
+   If a promise depends on what is missing, ask a teammate to check the full ticket in the desk.
+   For example, ask the technician in a private draft whether pickup is still cleared. Leave a reply
+   asking the customer to wait for confirmation. Never mention a private note to the customer.
    When the owner or a teammate names a ticket by its number, call `read` with `{"number":"2199"}` instead
    of an `id`. It is fetched from Zendesk or Freshdesk at once, also when `list` does not show it yet, so
    do not wait for the next look. Take the `id` from the answer for every other tool. A finished ticket is
@@ -1879,8 +1885,8 @@ tickets that are still kept here, so look through these reasons before you write
 They are for you: never quote or mention one to a customer. What should always count, ask him to write as a rule on **Your help desk**.
 
 **Nothing goes in on an old reading.** The ticket and the rules are read again before a note or answer is
-written, and once more after the owner's yes. If somebody left or changed a private note, or a rule was
-added or removed, you get `revision_conflict` and nothing is written. That includes a rule you keep with
+written, and once more after the owner's yes. If the fetched messages or private notes of others differ,
+or a rule was added or removed, you get `revision_conflict` and nothing is written. That includes a rule you keep with
 `learn`. Read the ticket again and decide afresh: a note such as “wait, I call them” can mean that you
 write nothing. `rests_on` stays what your words really use. HappyToHelp compares what was there to
 read. It does not check whether your words follow it. For the newest five answers that wait on a ticket that changed since,
@@ -1889,7 +1895,10 @@ the list reads the ticket in the desk. If the desk does not answer, or there are
 Zendesk refuses a write when the ticket changed after that last reading, so a note that arrives in
 between stops it. Zendesk counts whole seconds: two changes in the same second can look like one.
 Freshdesk has no such check, so a note that arrives in the moment between reading and writing is missed.
-In both, a rule that changes after the desk was asked comes too late. The newest 50 messages of others count.
+In both, a rule that changes after the desk was asked comes too late. Changes outside the fetched
+history cannot be checked. HappyToHelp fetches up to the newest 100 Zendesk comments. Even your
+own note can push an older comment out of that window and change the revision. In Freshdesk the
+opening message comes separately. If ten pages of 30 conversations fill up, a person must take over.
 
 **Nothing goes out twice.** The ticket is read in the desk before a note or answer is written, and
 after the owner's yes. Each write is stored under its operation before the desk is asked, and a

@@ -7,8 +7,8 @@ const reply='happytohelp.conversations.reply',start='happytohelp.conversations.s
 const publish='happytohelp.articles.publish',update='happytohelp.conversations.update'
 const resend='https://api.resend.com/emails',inbound='support-inbound@example.test'
 
-export async function shop(t){
- const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,
+export async function shop(t,startApp){
+ const f=await sponsorBindingFixture({document:autonomousPolicy(),withTicket:false,start:startApp,
   outbound:request=>Response.json(request.url===resend?{id:'fixture-'+randomUUID()}:{Status:0,Answer:[{type:15,data:'10 mx.example.test.'}]})})
  const {app,owner,context}=f
  t.after(()=>app.close())

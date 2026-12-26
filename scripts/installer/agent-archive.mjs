@@ -1,3 +1,5 @@
+import {PortabilityError} from '@runeditrun/rer/modules/portability';
+import {mailFileInventory,validMailFiles} from './agent-file-archive.mjs';
 import {createHash} from 'node:crypto';
 
 // Old intake keys can only be recognized as stale on a restored installation.
@@ -12,7 +14,10 @@ export function agentArchiveRow(table,row){
  if(table==='procedure_releases')return {...row,state:'stopped',stopped_at:row.stopped_at??row.created_at};
  return row;
 }
-export async function agentArchiveSafety({db,tables}){
+export async function agentArchiveSafety({db,tables,manifest}){
+ const files=mailFileInventory();
+ for(const object of manifest.objects)if(object.bucket==='FILES')files.object(object);
+ if(!await validMailFiles(db,tables,files))throw new PortabilityError('unsettled_mail_files',409);
  const q=name=>'"'+tables[name].replaceAll('"','""')+'"',checks=[];
  if(tables.h2h_draft_work_wakes)checks.push(`SELECT 1 FROM ${q('h2h_draft_work_wakes')} WHERE current<>0 OR grant_id IS NOT NULL OR conversation_id IS NOT NULL OR length(wake_key)<>64 OR wake_key GLOB '*[^0-9a-f]*' LIMIT 1`);
  for(const name of ['agent_door_effect_head','agent_door_receiver_qualifications','agent_door_standing_approvals','agent_door_business_asks','h2h_import_order_plans','h2h_import_order_reviews','h2h_import_orders','h2h_delegated_notices','agent_door_relay','agent_door_replay_aliases','agent_door_owner_sponsors','agent_door_installer_grants'])if(tables[name]&&await db.prepare('SELECT 1 FROM '+q(name)+' LIMIT 1').first())throw Error('Installation-private agent custody cannot be imported');

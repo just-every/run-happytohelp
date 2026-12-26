@@ -1,3 +1,8 @@
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {parseJsonc} from '@runeditrun/rer/jsonc';
+import {mailFileAdvice,mailFileInventory,validMailFiles} from './agent-file-archive.mjs';
 import {reportProjectionRebuildSql} from './reports-rebuild.mjs';
 import {asyncWorkRestoreSql} from './async-work-archive.mjs';
 import {refuse} from '@runeditrun/rer/errors';
@@ -61,8 +66,51 @@ const transfer=localPortability({database:'DB',buckets:{FILES:'FILES'},policyMod
 // With MAIL_PROVIDER=none a hosted install sends nothing; its owner signs in with this command instead.
 const mailOffSignIn='node scripts/hosted-signin.mjs';
 const d1=(context,label,sql)=>context.store.run(label,'pnpm',['exec','wrangler','d1','execute','DB','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc','--command',sql],{cwd:context.root,signal:context.signal});
+async function checkSource({DB,FILES}){
+ const {results}=await DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('agent_files','agent_door_approvals','api_upload_disposals','media','messages')").all();
+ const tables=Object.fromEntries(results.map(({name})=>[name,name]));
+ const inventory=mailFileInventory();
+ let cursor;
+ do{
+  const page=await FILES.list({prefix:'agent-files/',cursor});
+  for(const object of page.objects)inventory.object(object);
+  cursor=page.truncated?page.cursor:undefined;
+ }while(cursor);
+ if(!await validMailFiles(DB,tables,inventory))throw refuse('Export refused: unresolved mail files or a waiting file approval. '+mailFileAdvice);
+}
+
+// Under rer's stopped-writer lock, open only the same local data bindings as
+// the transfer. No Worker, queue, local secrets or remote bindings are needed.
+async function checkLocalMailFiles(root){
+ const {getPlatformProxy}=await import('wrangler');
+ const {name,compatibility_date,compatibility_flags,d1_databases,r2_buckets}=parseJsonc(await readFile(join(root,'wrangler.jsonc'),'utf8'));
+ const scratch=await mkdtemp(join(tmpdir(),'h2h-mail-files-'));
+ const previous=process.env.CLOUDFLARE_CF_FETCH_ENABLED;
+ try{
+  process.env.CLOUDFLARE_CF_FETCH_ENABLED='false';
+  const configPath=join(scratch,'wrangler.json');
+  await writeFile(configPath,JSON.stringify({name,compatibility_date,compatibility_flags,d1_databases,r2_buckets}),{mode:0o600});
+  const proxy=await getPlatformProxy({configPath,envFiles:[],remoteBindings:false,persist:{path:join(root,'.wrangler/state/v3')}});
+  try{await checkSource(proxy.env);}finally{await proxy.dispose();}
+ }finally{
+  if(previous===undefined)delete process.env.CLOUDFLARE_CF_FETCH_ENABLED;else process.env.CLOUDFLARE_CF_FETCH_ENABLED=previous;
+  await rm(scratch,{recursive:true,force:true});
+ }
+}
+
 async function archiveInput(path){
- try{return await checkArchiveSnapshot(path)}catch(error){
+ const files=mailFileInventory();
+ try{
+  const snapshots=await checkArchiveSnapshot(path,record=>{
+   if(record.kind==='manifest')for(const object of record.objects)if(object.bucket==='FILES')files.object(object);
+   for(const item of record.items??[])if(item.kind==='row'){
+    if(item.table==='media')files.media(item.row);
+    if(item.table==='agent_door_approvals')files.approval(item.row);
+   }
+  });
+  if(!files.complete())throw refuse('Import refused: unresolved mail files or a waiting file approval. '+mailFileAdvice);
+  return snapshots;
+ }catch(error){
   // Only validator failures become public refusals. Never echo archive values,
   // filesystem errors or private captures in the command's safe diagnostic.
   const message=error instanceof Error?error.message:'';
@@ -82,6 +130,7 @@ const portability=Object.fromEntries(['export','import'].map(verb=>[verb,async c
  if(verb==='export'){
   // Durable Object storage enters the archive as a D1 table with its schema and digest.
   snapshots=await readDurableObjects(context.root);
+  await checkLocalMailFiles(context.root);
   if(await nativeMigrationDecision(context))await context.store.run('Applying local data migrations','pnpm',['exec','wrangler','d1','migrations','apply','DB','--local','--persist-to','.wrangler/state','--config','wrangler.jsonc'],{cwd:context.root,signal:context.signal});
   await d1(context,'Recording Durable Object storage',snapshotSql(snapshots));
  }else snapshots=await archiveInput(context.path);

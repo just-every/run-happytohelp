@@ -1,3 +1,4 @@
+import {fileTransferJourney} from '../helpers/agent-door/file-transfer.mjs'
 import {fileReplayJourney} from '../helpers/agent-door/file-replay.mjs'
 import {askOwnerJourney,keptAnswerJourney,oneKindJourney} from '../helpers/agent-door/ask-owner.mjs'
 import {nativePressJourney} from '../helpers/agent-door/native-press.mjs'
@@ -177,6 +178,7 @@ test('the signed owner reviews the whole request on Today and answers it once, a
   await approvedMailJourney(t)
   await filesAndAddressesJourney(t)
   await fileReplayJourney(t)
+  await fileTransferJourney(t)
 })
 
 test('a signed Business reply or publication waits for the owner\'s first yes to its kind, then sends until he takes it back', async t => {

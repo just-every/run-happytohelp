@@ -49,6 +49,23 @@ Secret directories are 0700. Never commit these, answers or private archives.
 Ambiguous prior state, symlinks and unsafe placement require explicit recovery;
 rer never silently moves or removes it.
 
+Before a local transfer, pause new agent uploads and settle [mail with
+files](docs/AGENT-DOOR.md#send-a-file-with-a-mail) on the original installation.
+Open each waiting request and its files. Reject unwanted requests or have the
+agent withdraw a waiting reply. Approve only mail you intend to send. Check the
+ticket and delivery record for an interrupted send and never repeat it to unblock
+a backup. Leave the original running for scheduled maintenance. Unused uploads
+normally expire after a day, waiting requests can keep them longer, and a later
+pass removes the bytes. Local export refuses while this work remains.
+
+Committed attachments travel with their messages. Temporary uploads and the
+ability to use them stay local. An older archive can have matching checksums
+and still contain unclaimed files or a waiting request without its upload.
+If import refuses it, keep it private and make a fresh export from the settled
+original. If the original is unavailable or the files still disagree, preserve
+the installation and backup for investigation. Never edit storage to bypass
+the check.
+
 Stop dev before export, import or reset:
 
 ```sh
@@ -57,6 +74,11 @@ rer reset --yes
 rer import --input exports/support.rer --yes
 rer setup --owner-email you@example.com --answers .seed/local-answers.json
 ```
+
+For a move, skip reset and import into an empty destination. Keep the original
+stopped and intact until you have checked the attachments, decisions and mail
+receipts on the destination. To reverse before cutover, stop the destination
+and resume the original. Keep only one writer active.
 
 Export creates a new owner-only archive with integrity and explicit exclusions.
 It includes supported domain rows, native identities/password hashes and FILES

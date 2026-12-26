@@ -64,9 +64,12 @@ export function snapshotSql(snapshots,now=Date.now()){
  * class in this release writes Durable Object storage, so any stored record is refused
  * rather than dropped. An archive made before snapshots existed carries none.
  */
-export async function checkArchiveSnapshot(path){
+export async function checkArchiveSnapshot(path,inspect){
  const found=[];
- for await(const record of fileRecords(path))for(const item of record.items??[])if(item.kind==='row'&&item.table==='durable_object_snapshots')found.push(item.row);
+ for await(const record of fileRecords(path)){
+  inspect?.(record);
+  for(const item of record.items??[])if(item.kind==='row'&&item.table==='durable_object_snapshots')found.push(item.row);
+ }
  for(const row of found){
   if(row.schema!==SNAPSHOT_SCHEMA)throw Error(`Restore refused: the archive's Durable Object snapshot uses schema ${row.schema}, which this release cannot read.`);
   let records;

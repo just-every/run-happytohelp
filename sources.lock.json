@@ -3133,7 +3133,7 @@
       "executable": false
     },
     "OPERATIONS.md": {
-      "sha256": "5a7e90ff67aa97c62bf6a38d4ddefd2917aa89e1d24aac083e4f10697f73db81",
+      "sha256": "2184a1ec1e16f57d1fe33a51805cffb3e0e48d83543e01af8acd5948aeeb980f",
       "executable": false
     },
     "package.json": {
@@ -4265,7 +4265,11 @@
       "executable": false
     },
     "scripts/installer/agent-archive.mjs": {
-      "sha256": "780bda40a71bc154bfcbb170e92634b64ca4a9d9c7736a81e8f23981b1f46f13",
+      "sha256": "6a62beadb06a494f54ecd2bd069eccda541798bdf47d2c1e6ce004a677225bad",
+      "executable": false
+    },
+    "scripts/installer/agent-file-archive.mjs": {
+      "sha256": "a4b4a1276367a997b8c1fc90953200a08515e09fa473623a2b3b6424b122472a",
       "executable": false
     },
     "scripts/installer/async-work-archive.mjs": {
@@ -4285,7 +4289,7 @@
       "executable": false
     },
     "scripts/installer/durable-objects.mjs": {
-      "sha256": "bf02ee53bb07f1ba7b87e9f6bdf49bc6445f27202d02174d467aa4b3f17b2e17",
+      "sha256": "667709ff28dfd385110dc9e5b6039f0c7e223a8549141ff39122b389ce242393",
       "executable": false
     },
     "scripts/installer/email-archive-policy.mjs": {
@@ -4329,7 +4333,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "ddff030ac49567536a3e4349d1e50da72ccbe28f096ba89229d766d93ac09f69",
+      "sha256": "88c7e3c6dd31337be55fa853a845faf06a9560cea76979133214c90227ed2b94",
       "executable": false
     },
     "scripts/installer/migration-ledger.mjs": {
@@ -19085,7 +19089,7 @@
       "executable": false
     },
     "tests/helpers/agent-door/ask-owner.mjs": {
-      "sha256": "78f0b341f20a932e435892d787194757c747a67a48456b0dc711e13bbf0dd923",
+      "sha256": "28fbeb9c4233b01dfb0334d6ff5280a8f7aa24f657922bd435beb3b051aa8409",
       "executable": false
     },
     "tests/helpers/agent-door/business-asks.mjs": {
@@ -19178,6 +19182,10 @@
     },
     "tests/helpers/agent-door/file-replay.mjs": {
       "sha256": "c8290f798d7b9b5307f82d6eab8ef0795cb5bb4771444cd99a03a47cd79e8dcc",
+      "executable": false
+    },
+    "tests/helpers/agent-door/file-transfer.mjs": {
+      "sha256": "ba67852c0a20b1a7e6599ca3e99d9a7629c728b4d0740d85ebcbb6647c829773",
       "executable": false
     },
     "tests/helpers/agent-door/files-and-addresses.mjs": {
@@ -20997,7 +21005,7 @@
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {
-      "sha256": "8d99566a449f84a057ca7653ed98625bd4352107007fc00a9d75176e166cab1e",
+      "sha256": "a318a6b6c83c384de9b2da76eabb4ca7dd5df215b3790d1a1ef7be85ff71eaec",
       "executable": false
     },
     "tests/journeys/ai-live.mjs": {
@@ -21089,7 +21097,7 @@
       "executable": false
     },
     "tests/journeys/kit/app.mjs": {
-      "sha256": "70dd362dbfa49255b937350fdc265362b83de95fe77c2be96a8cac4fbfb79db9",
+      "sha256": "7c75354abbd9a6621c4d8740ef80e2d88c686ae5b98dbba2b437bed1c414a345",
       "executable": false
     },
     "tests/journeys/kit/browser-request.mjs": {

@@ -36,7 +36,8 @@ import {followUpAdmission,followUpInput,opensFollowUp} from './follow-up'
 import {draftOf,shownMail,typedAddressSql} from './mail-shown'
 import {replyRecord} from './run-record'
 import {sendAgentFiles} from '../../modules/agent-files/store'
-import {fileIdsInput,fileIdsOf,fileItems,filesFor} from './files-with-mail'
+import {fileIdsInput,fileIdsOf,fileItems,filesFor,requireFiles} from './files-with-mail'
+import {repeatCheck} from './repeated-files'
 
 interface Conversation {
  id:string
@@ -105,30 +106,30 @@ export function replyAction(env:Env,shown?:TicketState):ExternalAction<ReplyPrep
    if(!businessReplyChannel(conversation.channel))throw channelRefusal(conversation.channel)
    if(!content.trim()&&!media.length)throw invalidArgument('content','words for the customer. Blank text is accepted only with media_ids, the attachments you uploaded to this ticket')
    if(!content.trim()&&fileIdsOf(args).length)throw invalidArgument('content','words that go with the file, such as what it is and what it asks for')
-   const sent=await repeatedReply(env,actor,conversation.id,content,[...media,...fileIdsOf(args)])
-   if(!sent&&!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
-   const sendAt=await sendTime(env,args,ctx,!!sent)
-   if(sendAt!==null&&!sent)await requireNoneWaiting(env,actor,conversation.id,content)
-   const followUp=await opensFollowUp(env,actor,conversation,args.follow_up)
-   const [contacts,sender,attachments,readerRows,typed,mailed]=await env.DB.batch<NotificationContact&ReplyReader&{filename:string;size:number;name:string|null;addresses:string}>([
-    env.DB.prepare(`${followUp?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
+   const requestedFollowUp=!!args.follow_up
+   const [contacts,sender,attachments,readerRows,typed,mailed]=await env.DB.batch<NotificationContact&ReplyReader&{object_key:string;filename:string;size:number;name:string|null;addresses:string}>([
+    env.DB.prepare(`${requestedFollowUp?followupContactsSql:notificationContactsSql} WHERE c.id=? AND c.project_id=? ORDER BY ct.id=c.contact_id DESC,ct.id`).bind(conversation.id,actor.projectId),
     env.DB.prepare('SELECT id,email FROM users WHERE id=?').bind(actor.id),
-    env.DB.prepare(`SELECT id,filename,size FROM media WHERE id IN (SELECT value FROM json_each(?))
+    env.DB.prepare(`SELECT id,filename,size,object_key FROM media WHERE id IN (SELECT value FROM json_each(?))
      AND conversation_id=? AND project_id=? AND uploaded_by=? AND message_id IS NULL
      AND NOT EXISTS(SELECT 1 FROM conversation_note_media WHERE media_id=media.id) ORDER BY id`).bind(JSON.stringify(media),conversation.id,actor.projectId,actor.id),
-    env.DB.prepare(replyReadersSql(followUp)).bind(...replyReadersParams(conversation.id,actor.projectId)),
-    env.DB.prepare(typedAddressSql(followUp)).bind(conversation.id,actor.projectId),
+    env.DB.prepare(replyReadersSql(requestedFollowUp)).bind(...replyReadersParams(conversation.id,actor.projectId)),
+    env.DB.prepare(typedAddressSql(requestedFollowUp)).bind(conversation.id,actor.projectId),
     env.DB.prepare(replyAddressesSql).bind(conversation.id,actor.projectId),
    ])
    const {recipients}=messageNotificationRecipients(contacts.results,sender.results[0],'business-agent')
    const recipientDigest=await notificationRecipientDigest(conversation.channel,recipients)
    // Only the same words to the same people are a repeat. A changed requester makes them a new reply.
-   if(sent){
-    if(sent.recipientDigest===recipientDigest)throw await replyAlreadySent(env,actor,sent,args.tells)
-    if(!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
-   }
+   const handed=await filesFor(env,actor,ctx.origin,args,{id:conversation.contact_id,email:recipients[0]?.email},attachments.results.reduce((sum,file)=>sum+file.size,0))
+   const check=await repeatCheck(env,actor,args,handed,attachments.results)
+   const sent=await repeatedReply(env,actor,conversation.id,content,check,recipientDigest)
+   if(!sent&&!waits&&moved(conversation,at))throw new ToolRefusal('revision_conflict')
+   const sendAt=await sendTime(env,args,ctx,!!sent)
+   const followUp=await opensFollowUp(env,actor,conversation,args.follow_up)
+   if(sent)throw await replyAlreadySent(env,actor,sent,args.tells)
+   if(sendAt!==null)await requireNoneWaiting(env,actor,conversation.id,content)
    if(attachments.results.length!==media.length)throw new ToolRefusal('not_found')
-   const files=await filesFor(env,actor,ctx.origin,args,{id:conversation.contact_id,email:recipients[0]?.email},attachments.results.reduce((sum,file)=>sum+file.size,0))
+   const files=requireFiles(handed)
    // After the repeat check: a reply already sent is answered as that, whatever happened to its facts since.
    const told=await factsToTell(env,actor.projectId,args.tells,[conversation.contact_id])
    const fromTool=apiRequestChannel(conversation.channel)

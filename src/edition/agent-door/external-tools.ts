@@ -19,7 +19,7 @@ import {nameKind} from './answer-kind-names'
 import {REPLY_TOOL} from '../../platform/agent-message-tools'
 import {decideMoney} from './money-hold'
 import {fileRule} from './file-policy'
-import {fileIdsOf} from './files-with-mail'
+import {fileIdsOf,restoreFileHold} from './files-with-mail'
 import {noteOnly} from './address-yes'
 import {toolWithTimes} from './times'
 export interface ExternalAction<State> {
@@ -92,7 +92,11 @@ function tool<State>(env:Env,action:ExternalAction<State>):ToolDefinition{
   },
   async classify(args,ctx,completed){
    const actor=await access(ctx),id=subject(args)
-   if(completed){if(id!==null)await action.target(actor,id);return [...completed]}
+   if(completed){
+    if(id!==null)await action.target(actor,id)
+    await restoreFileHold(env,name,args,ctx)
+    return [...completed]
+   }
    const snapshot=await action.prepare(actor,args,ctx)
    prepared.set(args,snapshot)
    noteOnly(args,snapshot.only??null)

@@ -1,3 +1,4 @@
+import {fileReplayJourney} from '../helpers/agent-door/file-replay.mjs'
 import {askOwnerJourney,keptAnswerJourney,oneKindJourney} from '../helpers/agent-door/ask-owner.mjs'
 import {nativePressJourney} from '../helpers/agent-door/native-press.mjs'
 import {approvedMailJourney} from '../helpers/agent-door/approved-mail.mjs'
@@ -168,6 +169,8 @@ test('an import-off installation binds its attested owner for signed support rea
     await app.close()
   }
 })
+
+test('signed Business file approvals return their receipts and distinguish same-size corrections', fileReplayJourney)
 
 test('signed Business effects on native workflow dispatch', effectWorkflowJourney)
 

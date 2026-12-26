@@ -455,14 +455,18 @@ With `policy`, check the rules for this mail and for sensitive information. Eith
 When the mail waits, the request links to the exact bytes the owner can open and approve in HappyToHelp,
 including on a phone. The Business can show that a request waits, but the owner answers it in HappyToHelp.
 
-A file is for one person and one mail. Another version needs a new handover, even under the same name.
-It cannot replace a file on a waiting request. The sent message keeps its files. The delivery record names the recipient and shows whether the provider confirmed the send.
+A file is for one person and one mail. To correct it, hand over the new version and use a new
+`idempotency_key`. Even if the name and length stayed the same, different bytes make a new mail
+and the usual approval rules apply again. A new upload cannot replace a file on a waiting
+request. Handing over identical bytes under the same name still counts as the same file.
+The sent message keeps its files. The delivery record names the recipient and shows whether the provider confirmed the send.
 
 | Refusal | What it means |
 | --- | --- |
 | `file_type_refused` | Only PDF, PNG, JPEG, TXT and CSV. The ending of the name says which, and the bytes have to be that. |
 | `file_too_large` | One file takes up to 8 MB. The refusal names the size. |
 | `files_too_large` | All files of one mail together take up to 14 MB. |
+| `file_identity_unavailable` | HappyToHelp could not verify the file bytes. Nothing was sent by this call. Check the earlier mail with the owner before writing again. |
 | `file_not_uploaded` | The bytes are not there yet. Run the line from step 2. |
 | `file_for_somebody_else` | The file was handed over for another person. |
 | `file_not_here` | It has gone with a mail, was deleted after a day, or never was here. Hand it over again. |
@@ -1155,10 +1159,10 @@ only. `not_sent` means nothing was sent to them. `unconfirmed` means it is not
 known: read the operation before writing again. Repeating a call with the same key
 returns the first result and sends nothing more.
 
-The same subject and text go to one person once in 20 hours, also under a new key,
+The same subject, text and files go to one person once in 20 hours, also under a new key,
 unless that person has written since or the mail failed or bounced. `already_written`
 says so. `may_have_it` says that nobody knows whether the first mail was sent: do not
-send it again, and tell the owner. `conversation_id` names the earlier conversation.
+send it again, and tell the owner. `conversation_id` names the earlier conversation when you can still read it.
 When nobody is left to write to, the call is refused, with `uncertain: true` if
 anybody was left out for `may_have_it`.
 
@@ -1604,7 +1608,7 @@ Call again with the same `idempotency_key` to see where one stands:
 | --- | --- |
 | Pending | Leave it for the owner. Do not send it under a new key. |
 | Pending, and the approval names a `standing_approval` | The owner now allows this kind. Leave the request for the owner. If the customer cannot wait, read the ticket again and send once with a new key. |
-| The reply, with a receipt | It was sent. Do nothing. |
+| A reply or first message with a receipt | The call ran. Do not send it again. Check the latest `email_status` in `happytohelp.conversations.read` or, for first messages, `happytohelp.operations.read`. |
 | `approval_rejected` | The owner said no to this. Do not send it. |
 | `revision_conflict` | The ticket has moved on, so these words can no longer be sent. Read it again. |
 | `policy_blocked`, `review_required`, `approver_changed` or `policy_limited` | The policy changed while this waited, and a yes would no longer send it. Do not send it. Call again with a new key only if the task still needs it: the policy in force decides what happens. |
@@ -1656,7 +1660,7 @@ returns that reply with `already_sent` and sends nothing. `email_status` in it s
 whether the mail has gone or still waits for the mail provider. A repeat marks
 no fact as told: if it names `tells` that are still untold, `already_sent` says so. A
 reply whose email failed or bounced is not a repeat and can be sent again. A reply with
-the same files, by name and size, is a repeat too.
+the same files, by name and content, is a repeat too.
 
 When the mail provider did not confirm the first email, nobody knows whether the
 customer has it. The same words are then refused with `reply_unconfirmed` and

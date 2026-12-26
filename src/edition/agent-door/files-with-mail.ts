@@ -1,7 +1,7 @@
 import type {Actor,Env} from '../../platform/env'
 import {kindOfName,maxMailBytes,sizeWords} from '../../modules/agent-files/kinds'
 import {agentFiles,type AgentFile} from '../../modules/agent-files/store'
-import {ToolRefusal,type JsonSchema} from '../../vendor/agent-base/modules/agent-door/index'
+import {ToolRefusal,type JsonSchema,type ToolContext} from '../../vendor/agent-base/modules/agent-door/index'
 import {filePath} from './files-add'
 import {targetId} from './input'
 
@@ -13,11 +13,11 @@ export const fileHold='a file goes with it, and HappyToHelp cannot read what is 
 
 /** The files a mail to this person names. Each was handed over by the same person's agent, for this person, and its bytes are here.
  * `beside`: the bytes of what else the mail carries. */
-export async function filesFor(env:Env,actor:Pick<Actor,'id'|'projectId'>,origin:string,args:Record<string,unknown>,person:{id:string;email?:string},beside=0):Promise<AgentFile[]>{
+export async function filesFor(env:Env,actor:Pick<Actor,'id'|'projectId'>,origin:string,args:Record<string,unknown>,person:{id:string;email?:string},beside=0):Promise<AgentFile[]|null>{
  const ids=fileIdsOf(args)
  if(!ids.length)return []
  const files=(await agentFiles(env,actor.projectId,ids)).filter(file=>file.added_by===actor.id)
- if(files.length!==ids.length)throw new ToolRefusal('file_not_here',undefined,{reason:'file_ids: a file you name is not here. It went with another mail, or waited longer than a day. Hand it over again with happytohelp.files.add and use its new id'})
+ if(files.length!==ids.length)return null // A fresh key can name the exact ids already on the earlier message.
  const awaited=files.find(file=>file.uploaded_at===null)
  if(awaited)throw new ToolRefusal('file_not_uploaded',undefined,{reason:`file_ids: the bytes of ${awaited.filename} have not arrived. Put them at ${origin+filePath(awaited.id)} first`})
  // An address can change or move to a different contact. Honour both when the handover named both.
@@ -28,11 +28,26 @@ export async function filesFor(env:Env,actor:Pick<Actor,'id'|'projectId'>,origin
  if(size>maxMailBytes)throw new ToolRefusal('files_too_large',undefined,{reason:`file_ids: together the files have ${sizeWords(size)}. One mail carries up to ${sizeWords(maxMailBytes)}. Send them in two mails, or save them smaller`})
  return files
 }
-/** Whether the message named by the SQL expression carried these files, by name and size: a file handed over again has a new id. */
-export const sameFilesSql=(message:string)=>{
- const names=(rows:string)=>`(SELECT json_group_array(filename||':'||size) FROM (${rows} ORDER BY 1,2))`
- return `${names(`SELECT filename,size FROM media WHERE message_id=${message}`)}=${names('SELECT filename,size FROM agent_files WHERE project_id=? AND id IN (SELECT value FROM json_each(?)) UNION ALL SELECT filename,size FROM media WHERE project_id=? AND id IN (SELECT value FROM json_each(?))')}`
+/** Only an exact repeat can use ids that have already been consumed. */
+export function requireFiles(files:AgentFile[]|null){
+ if(!files)throw new ToolRefusal('file_not_here',undefined,{reason:'file_ids: a file you name is not here. It went with another mail, or waited longer than a day. Hand it over again with happytohelp.files.add and use its new id'})
+ return files
 }
-export const sameFilesParams=(projectId:string,ids:readonly string[])=>[projectId,JSON.stringify(ids),projectId,JSON.stringify(ids)]
+
 /** One line for each file, with the address of its own bytes. The request page makes a link of it (request-lines.ts). */
 export const fileItems=(origin:string,files:readonly AgentFile[])=>files.map(file=>`File that goes with it: ${file.filename} (${kindOfName(file.filename)?.name??file.content_type}, ${sizeWords(file.size)}). Open it: ${origin+filePath(file.id)}`)
+
+/** A completed /2 call is classified with the original wire arguments, without running amend again. Restore just
+ * the native hold on this exact approved mail so the door can compare company policy and return its own receipt.
+ * The door checked the request digest before classification. A new call never takes this path. */
+export async function restoreFileHold(env:Env,tool:string,args:Record<string,unknown>,ctx:ToolContext){
+ if(ctx.grant?.catalogue!=='rer-agent-classes/2'||!fileIdsOf(args).length||args.ask_owner!==undefined)return
+ const held=await env.DB.prepare(`SELECT json_extract(a.saved,'$.args.ask_owner.why') why FROM agent_door_calls c
+  JOIN agent_door_approvals a ON a.id=json_extract(c.outcome,'$.receipt.approval_id')
+  WHERE c.agent=? AND c.key=? AND c.state='done' AND a.state='executed' AND json_extract(a.saved,'$.tombstone') IS NULL
+   AND c.decision_id=json_extract(a.saved,'$.decision_id') AND c.digest=json_extract(a.saved,'$.digest')
+   AND json_extract(a.saved,'$.principal.person.id')=? AND json_extract(a.saved,'$.tool')=?
+   AND json_extract(a.saved,'$.args.file_ids')=? AND json_type(a.saved,'$.args.ask_owner.why')='text'`)
+  .bind(ctx.agent.id,ctx.idempotencyKey,ctx.person.id,tool,JSON.stringify(fileIdsOf(args))).first<{why:string}>()
+ if(held)args.ask_owner={why:held.why}
+}

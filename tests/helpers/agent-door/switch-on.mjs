@@ -1,24 +1,45 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {sponsorBindingFixture} from './sponsor-binding-fixture.mjs'
+import {checkChronology} from './switch-on-chronology.mjs'
 import {message} from '../email/app.mjs'
 import {autonomousPolicy} from '../../../src/vendor/agent-base/modules/agent-door/conformance/crypto.mjs'
 
 const read='happytohelp.conversations.read',draft='happytohelp.conversations.draft'
 const page='happytohelp.switch_on.read',propose='happytohelp.switch_on.propose',outside='happytohelp.switch_on.outside',compare='happytohelp.switch_on.compare',dryRun='happytohelp.switch_on.dry_run'
 
-// An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
-export async function switchOnJourney(){
- const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native}=f
- const base=`/api/dashboard/projects/${owner.projectId}/switch-on`
+function tools(f){
+ const {app}=f
  const call=async(name,args,token)=>{
   const response=await app.call('/mcp',{token:token??await f.bearer([read,draft]),headers:{'Mcp-Method':'tools/call','Mcp-Name':name,Accept:'application/json, text/event-stream','MCP-Protocol-Version':'2026-07-28'},
    body:{jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args,_meta:{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}})
   const result=response.data?.result
-  if(result&&!result.isError&&name===page&&args.message_id)assert.deepEqual(JSON.parse(result.content[0].text),result.structuredContent)
+  if(result&&!result.isError&&name===page&&args.message_id){
+   assert.equal(result.content.length,1)
+   assert.deepEqual(JSON.parse(result.content[0].text),result.structuredContent)
+  }
   return result&&!result.isError?result.structuredContent:{refused:result?._meta?.['com.runeditrun/error']?.code??result?.structuredContent?.code??response.data?.error?.data?.code??response.status}
  }
  const record=(name,args,token)=>call(name,{...args,idempotency_key:randomUUID()},token)
+ return {call,record}
+}
+
+async function switchOnChronology(start){
+ for(const format of ['zendesk','intercom','fractional']){
+  const f=await sponsorBindingFixture({start,withTicket:false,document:autonomousPolicy()})
+  try{
+   await f.app.configure({RER_IMPORT_DOOR:'on'})
+   await f.connect();await f.adopt()
+   await checkChronology(format,f,tools(f))
+  }finally{await f.app.close()}
+ }
+}
+
+// An owner reads what the manager would have done beside what happened, and recording it reaches no customer, ticket or queue.
+export async function switchOnJourney(){
+ const f=await sponsorBindingFixture({withTicket:false}),{app,owner,native}=f
+ const base=`/api/dashboard/projects/${owner.projectId}/switch-on`
+ const {call,record}=tools(f)
  // Everything stored, except the door's own bookkeeping and the table under test.
  const stored=async()=>{
   const names=await app.sql("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'agent_door_%' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE '%_search%' AND name<>'switch_on_turns'"),rows={}
@@ -309,6 +330,19 @@ export async function switchOnJourney(){
   assert.deepEqual(missing.messages,initial.messages)
   assert.deepEqual(titles(missing),['Synthetic delivery'],'only the actual question can match')
   assert.deepEqual(missing.known.earlier_answers,initial.known.earlier_answers)
+  // A revision tied with this question cannot replace an earlier publication in the blind read.
+  const writeGuide=(id,title,status)=>native(`/api/knowledge/${owner.projectId}/articles`,{body:{id,title,content:title,status}})
+  const {id:guide}=await writeGuide(undefined,'Parcel collection','published')
+  await writeGuide(guide,'Parcel outcome','published')
+  await app.sql("UPDATE knowledge_article_history SET created_at=?-CASE json_extract(snapshot_json,'$.title') WHEN 'Parcel collection' THEN 2 ELSE 0 END WHERE article_id=?",missing.created_at,guide)
+  const historical=async()=>(await blind()).known.articles.filter(article=>article.id===guide)
+  assert.deepEqual(await historical(),[{id:guide,title:'Parcel collection',content:'Parcel collection'}])
+  await writeGuide(guide,'Parcel draft','draft')
+  assert.deepEqual(await historical(),[],'current withdrawal hides even an earlier publication')
+  await writeGuide(guide,'Parcel update','published')
+  await app.sql("UPDATE knowledge_article_history SET created_at=?-1 WHERE article_id=? AND json_extract(snapshot_json,'$.status')='draft'",missing.created_at,guide)
+  assert.deepEqual(await historical(),[],'the latest earlier snapshot was a draft')
+
   // Reading again leaves the saved judgment alone. Replacing the proposal calls for a fresh judgment.
   const saved=async()=>(await call(page,{})).turns.find(row=>row.message_id===message_id)
   assert.equal((await saved()).compared.better,'same')
@@ -316,4 +350,11 @@ export async function switchOnJourney(){
   const replacement=await saved()
   assert.deepEqual([replacement.manager.rewritten,replacement.compared],[true,null])
  }finally{await app.close()}
+ await switchOnChronology()
+}
+
+// Run this file directly after pnpm build to replay the same imports on the emitted Worker.
+if(import.meta.main){
+ const {startBuiltApp}=await import('../support-week/built-app.mjs')
+ await switchOnChronology(startBuiltApp)
 }

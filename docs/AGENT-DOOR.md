@@ -1950,13 +1950,25 @@ conversation read and draft scopes, and work with sending off.
    missing fields, even if the ticket appears unchanged.
 
    The last three customer messages in this window and any proven title rank
-   both `known.earlier_answers` (earlier replies on other tickets) and
-   `known.articles` (articles as published then). With no proven title, only
-   message text counts. Current permissions and article visibility still apply.
-   `articles_written_since` counts articles whose
-   text of that time is not held here, for example because they were imported in a
-   newer version. `attachments` counts the files held here: an imported message can
-   have had one that was not brought over. `articles` needs the scope `happytohelp.articles.read` in the same call.
+   both `known.earlier_answers` and `known.articles`. With no proven title,
+   only message text counts. On other tickets, both the question and the
+   team's reply must have stored times strictly before the selected message.
+   A question without such a reply cannot affect the ranking.
+
+   A Zendesk export in whole seconds, an Intercom Unix timestamp or a fraction
+   rounded down to milliseconds can give separate events the same stored time.
+   A tie cannot prove which came first. Tied replies and article revisions are
+   excluded even if they might have been available.
+
+   For each currently published article you may read, the latest snapshot
+   strictly before the message must itself be published. A tied or later edit
+   leaves that older version eligible. A draft at the earlier cutoff blocks
+   fallback to a still older version. Only the eligible title and text can
+   influence matches. `articles_written_since` counts articles checked without
+   an eligible snapshot, including ties. It does not establish when they were
+   first written. Without `happytohelp.articles.read` or the sponsor's knowledge
+   permission, `known.not_looked_in` names `articles` and no count is returned.
+   `attachments` counts files held here. Imported messages may have had others.
 3. `happytohelp.switch_on.propose` takes the message's `conversation_id` as `id` and its `message_id`, and records `would` as `reply`, `act`, `hold`,
    `none` or `left_out`, with the exact `reply`, the `action` or reason, and what it `needs`
    from the owner. Use the same words for the same need, because the page
@@ -1965,8 +1977,10 @@ conversation read and draft scopes, and work with sending off.
 
    Only the single-message read hides later edits. Live tickets and the
    comparison report can show the current title and later answers. Older
-   proposals may have used a later title or matches based on it. Existing
-   proposals and judgments stay on file. For a fresh assessment,
+   proposals may have used a later title, a tied reply or article revision,
+   or matches influenced by them. Their judgments still count. In particular,
+   `well` and `better_same` may overstate performance. Reading again neither
+   changes those records nor recalculates the scores. For a fresh assessment,
    have a reviewer who has not seen the outcome read the message alone, record
    a replacement proposal and then judge it again. The old judgment no longer
    applies to the replacement.

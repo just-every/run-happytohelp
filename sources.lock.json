@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "c5147662cf8dde90aa451cfeb2ba7588d549f40af8fd360b671fb7c291364104",
+      "sha256": "2d6af8a5c22a9c3b92250a8c7a6427f987aa63b09c2043fbf7ba8caa4622e4d3",
       "executable": false
     },
     "AGENTS.md": {
@@ -1649,7 +1649,7 @@
       "executable": false
     },
     "docs/AGENT-DOOR.md": {
-      "sha256": "27e0a02486c3ae4244a5e9ee3873d1585879241e6db34acfb02394ca2ac7fb26",
+      "sha256": "87c198d615fdff81d6e30fedddfbdac1004d7503b330168c2ec08fa4b5cbcf7e",
       "executable": false
     },
     "docs/AGENT-FIX.md": {
@@ -5092,6 +5092,10 @@
       "sha256": "ed6996cf03bc1049bf88b4bd6959f81dbd7bb68db3f59718e486eceb81d29fc2",
       "executable": false
     },
+    "src/edition/agent-door/note-page.ts": {
+      "sha256": "b32c0c80b36e08a17aefe3e79717796f55af3ccdbef84bce6577237bc3480bb7",
+      "executable": false
+    },
     "src/edition/agent-door/notice-reservation.ts": {
       "sha256": "3f78367c35c11554df9ae4667ba6b0629979238bc35eead4814c4157eb483ad5",
       "executable": false
@@ -5433,7 +5437,7 @@
       "executable": false
     },
     "src/edition/agent-door/tools.ts": {
-      "sha256": "e980dbf629b69636c94d06a8db9bd6bd8a0cbda4ca5edb861ff00741fb02ecaf",
+      "sha256": "ffec15e6df297e695e9b42169f0dd04c90ecc543db53c97f97e5b48eb7cd61a3",
       "executable": false
     },
     "src/edition/agent-door/trust.ts": {
@@ -6429,11 +6433,11 @@
       "executable": false
     },
     "src/modules/collaboration/note-read.ts": {
-      "sha256": "a6484bc09f913b8b619a0d94ab2761e5dac1587c073f56d59f068e7e47b1cbd0",
+      "sha256": "487d89a1301a508f51342a706637dcc374ccabd6f370c9a0fac08af5d499c591",
       "executable": false
     },
     "src/modules/collaboration/note-revision.ts": {
-      "sha256": "43814a695f023accd94c5649b3624792eb805676945006ddbd22747da0acfcd7",
+      "sha256": "4c518d48118f15ea06c59c25f59f5a62568ddc0b86302b8e207b7f9d9e312ac3",
       "executable": false
     },
     "src/modules/collaboration/notes.ts": {
@@ -19200,6 +19204,10 @@
       "sha256": "1b6393d57cc8a9e1ce901a428919457cf22fa912b2c16d9911a86cc09027a98f",
       "executable": false
     },
+    "tests/helpers/agent-door/note-pages.mjs": {
+      "sha256": "5bd3fc75723f84138da21901e14d09b7829f4fc1f952c9e18b4d27dbf4e8d253",
+      "executable": false
+    },
     "tests/helpers/agent-door/opt-outs.mjs": {
       "sha256": "deb03cd4e8e732f022753981fed0ace99db752b4633667a26cf7a2c2ce305594",
       "executable": false
@@ -19745,7 +19753,7 @@
       "executable": false
     },
     "tests/helpers/email/private-handoff.mjs": {
-      "sha256": "ee492fd9e3c602e558b70905475c92e03ba6885cd41c6964e08565611acdb0ef",
+      "sha256": "6e11490795c43a0d224572668348be7a7f80b937570b159f42ae3d29f9e1b781",
       "executable": false
     },
     "tests/helpers/email/provider-refusal.mjs": {
@@ -20913,7 +20921,7 @@
       "executable": false
     },
     "tests/journeys/agent-sponsor-binding.mjs": {
-      "sha256": "8287cdd28e02cba91e0ec87c61f7129ed19d533e1fd44a2d4d04625274419e99",
+      "sha256": "554ed663f0d2faa76c2f28b8d5418e0bb3858170278015a92a9a8ac9bba11f83",
       "executable": false
     },
     "tests/journeys/ai-live.mjs": {

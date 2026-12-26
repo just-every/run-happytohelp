@@ -4,6 +4,7 @@ import {approvedMailJourney} from '../helpers/agent-door/approved-mail.mjs'
 import {scheduledReplyJourney} from '../helpers/agent-door/scheduled-reply.mjs'
 import {waitingQueueJourney} from '../helpers/agent-door/waiting-queue.mjs'
 import {stoppedMailJourney} from '../helpers/agent-door/stopped-mail.mjs'
+import {notePagesJourney} from '../helpers/agent-door/note-pages.mjs'
 import {stoppedPagesJourney} from '../helpers/agent-door/stopped-pages.mjs'
 import {switchOnJourney} from '../helpers/agent-door/switch-on.mjs'
 import assert from 'node:assert/strict'
@@ -59,6 +60,7 @@ test('an import-off installation binds its attested owner for signed support rea
   await waitingQueueJourney()
   await stoppedMailJourney()
   await stoppedPagesJourney()
+  await notePagesJourney()
   await switchOnJourney()
   const fixture = await sponsorBindingFixture()
   const {app, owner, native, email, password, ticket, question, context, revision} = fixture

@@ -78,7 +78,7 @@ export async function privateHandoff(){
  const {app,id,path,owner,member,call,pause,box}=await mailbox()
  try{
   const read=async as=>(await call('conversations.read',{id},undefined,as)).ticket
-  const notes=()=>call('notes.read',{id})
+  const notes=cursor=>call('notes.read',{id,cursor})
   const slot=async as=>(await call('drafts.read',{id},undefined,as)).draft
   const human=async content=>(await app.ok(path+'/notes',{token:member.token,body:{content}})).data
   const note=(content,replaces,notes_revision)=>({id,content,replaces,notes_revision})
@@ -189,7 +189,7 @@ export async function privateHandoff(){
   assert.equal(counts.successes,receipts.length)
   assert.equal(counts.changes,receipts.length)
   assert.deepEqual(receipts.map(row=>row.id),[first.operation,initial.operation,reconciled.operation,separate.operation,...winners,independent.operation].sort())
-  await olderNotes({app,owner,id,head,version,read,notes,note,draft,write,pause})
+  await olderNotes({app,owner,id,head,version,read,notes,note,draft,write,pause,human,slot})
   const final=await effects(app)
   for(const table of ['messages','email_deliveries','workflow_events','conversation_outbox','local_jobs','conversation_note_mentions','conversation_note_media'])assert.equal(final.counts[table],original.counts[table],table)
   assert.ok(box.asked.slice(network).every(request=>request.startsWith('GET ')))
@@ -198,18 +198,25 @@ export async function privateHandoff(){
 }
 
 // Seed old rows through D1 only to vary hidden history, keeping count, timestamp and newest page identical.
-async function olderNotes({app,owner,id,head,version,read,notes,note,draft,write,pause}){
+async function olderNotes({app,owner,id,head,version,read,notes,note,draft,write,pause,human,slot}){
  await app.db.batch([
-  app.db.prepare("INSERT INTO api_notes SELECT 'old-'||key,?,'api','API',value,1 FROM json_each(?)").bind(id,JSON.stringify(Array(101).fill('Archive '.repeat(260)))),
+  app.db.prepare("INSERT INTO api_notes SELECT 'old-'||key,?,'api','API',value,1 FROM json_each(?)").bind(id,JSON.stringify(Array(201).fill('Archive '.repeat(260)))),
   app.db.prepare("INSERT INTO move_in_notes(id,project_id,conversation_id,author_json,content,created_at,source_time) VALUES('legacy',?,?,'{}','Before',0,'old')").bind(owner.projectId,id)
  ])
- for(const [table,key] of [['move_in_notes','legacy'],['api_notes','old-99']]){
+ const restart=async cursor=>{
+  const result=await notes(cursor)
+  assert.equal(result.refused?.code,'queue_restart_required')
+  assert.equal(result.notes_revision,undefined)
+  assert.equal(result.notes,undefined)
+ }
+ for(const [table,key,content] of [['move_in_notes','legacy','Check ID before collection'],['api_notes','old-99','Use the side entrance']]){
   const before=await notes(),ticket=await read()
   assert.equal(before.more,true)
   assert.equal(before.notes.length,100)
   const d=await pause(()=>write(draft(ticket,'Hidden change',version)))
   const n=await pause(()=>write(note('Hidden change',head,before.notes_revision)))
-  await app.db.prepare('UPDATE '+table+' SET content=? WHERE id=?').bind('After',key).run()
+  await app.db.prepare('UPDATE '+table+' SET content=? WHERE id=?').bind(content,key).run()
+  await restart(before.next_cursor)
   const after=await notes()
   assert.deepEqual(after.notes,before.notes)
   assert.notEqual(after.notes_revision,before.notes_revision)
@@ -218,5 +225,59 @@ async function olderNotes({app,owner,id,head,version,read,notes,note,draft,write
   conflict(await d())
   assert.deepEqual(await effects(app),saved)
  }
- assert.ok((await write(draft(await read(),'Checked with teammate',version))).operation)
+ // Three signed pages including a Worker restart. A caller must reach the
+ // imported instruction at the very end under the ticket's original revision.
+ const pass=async(reboot=false)=>{
+  const ticket=await read(),first=await notes()
+  if(reboot)await app.configure({})
+  const middle=await notes(first.next_cursor),last=await notes(middle.next_cursor)
+  for(const page of [first,middle,last])assert.equal(page.notes_revision,ticket.notes_revision)
+  assert.deepEqual([first.more,middle.more,last.more,last.next_cursor],[true,true,false,null])
+  const rows=[...first.notes,...middle.notes,...last.notes]
+  assert.equal(new Set(rows.map(n=>n.origin+'/'+n.id)).size,rows.length)
+  assert.equal(rows.filter(n=>n.origin==='api').length,201)
+  assert.equal(rows.find(n=>n.id==='old-99').content,'Use the side entrance')
+  assert.deepEqual(rows.at(-1),{id:'legacy',origin:'move_in',content:'Check ID before collection',created_at:0,author:null})
+  return {ticket,first}
+ }
+ // Only the name on a sponsored note changes during the provider check.
+ // The draft and the replacement must compare attribution inside their INSERTs.
+ const prior=await read(),seen=await notes()
+ const edit=await pause(()=>write(draft(prior,'Before attribution change',version)))
+ const replace=await pause(()=>write(note('Before attribution change',head,seen.notes_revision)))
+ await app.sql("UPDATE h2h_agent_operations SET agent_name='Revised attribution' WHERE json_extract(result_json,'$.note_id')=?",head)
+ const unchanged=await effects(app)
+ conflict(await edit())
+ conflict(await replace())
+ await restart(seen.next_cursor)
+ assert.deepEqual(await effects(app),unchanged)
+
+ const {ticket,first}=await pass(true)
+ assert.match(first.notes.find(n=>n.id===head).author,/^Revised attribution for /)
+ const partial=await notes()
+ assert.deepEqual(partial,first)
+ const staleDraft=draft(ticket,'Earlier advice',version),staleNote=note('Earlier advice',head,ticket.notes_revision)
+ const d=await pause(()=>write(staleDraft)),n=await pause(()=>write(staleNote))
+ const correction=await human('Collection postponed to Friday')
+ const saved=await effects(app)
+ conflict(await d())
+ conflict(await n())
+ await restart(partial.next_cursor)
+ conflict(await write(staleDraft))
+ conflict(await write(staleNote))
+ assert.deepEqual(await effects(app),saved)
+ const fresh=await pass()
+ assert.equal(fresh.first.notes[0].id,correction.id)
+ assert.equal(fresh.first.notes[0].content,'Collection postponed to Friday')
+ assert.notEqual(fresh.ticket.notes_revision,ticket.notes_revision)
+ assert.equal(fresh.ticket.revision,ticket.revision)
+ const args=draft(fresh.ticket,'Collect Friday at the side entrance. Please bring ID.',version),key=randomUUID()
+ const result=await write(args,undefined,key)
+ assert.ok(result.operation)
+ assert.equal((await slot()).usage_id,result.draft.id)
+ assert.equal((await write(args,undefined,key)).operation,result.operation)
+ const final=await effects(app)
+ for(const field of ['h2h_agent_operations','successes','changes'])assert.equal(final.counts[field],saved.counts[field]+1)
+ assert.equal(final.counts.conversation_notes,saved.counts.conversation_notes)
+ console.log('Three signed note pages across restart, correction above cursor, stale writes refused and one reconciled draft receipt')
 }

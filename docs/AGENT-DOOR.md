@@ -1628,35 +1628,57 @@ grant to include it.
 
 ## Read the team's private notes
 
-`note_count` says how many private notes a ticket has. `happytohelp.notes.read` with
-the ticket `id` returns the newest 100, with author and time. It has its own scope,
-which no existing grant includes: the owner decides whether an agent gets it. The
-sponsor needs access to the ticket and to notes. The notes are for teammates. Never
+The owner chooses who gets the `happytohelp.notes.read` scope. The sponsor
+must be able to open the ticket and read private notes on every call. You
+need neither people nor export access. These notes are for teammates. Never
 quote or paraphrase one to a customer.
+
+1. Call with just the ticket `id`. Each page returns up to 100 notes, newest
+   `created_at` first (Unix milliseconds), then `id` and `origin` ascending
+   for ties. Identify a note by **both** its origin (`native`, `api` or
+   `move_in`) and id. `author` names the writer when known, including the
+   agent and sponsor for a sponsored note. Keep `replaced: true` notes as
+   history. An absent flag means no replacement was recorded at this revision.
+2. Keep the first page’s `notes_revision`. While `more` is true, pass
+   `next_cursor` unchanged as `cursor` with the same ticket, manager, sponsor,
+   client and scopes. A fresh equivalent grant works after a Worker restart.
+   Finish only at `more: false` and `next_cursor: null` with the same revision
+   on every page. Older callers still get the newest 100 with just the id.
+   Clients that validate responses strictly should refresh the tool schema
+   for `origin` and `next_cursor`. If you cannot follow a cursor, ask a
+   teammate to check the missing notes.
+3. A newer correction, a late import behind the cursor, a change of author
+   or a replacement can invalidate the whole pass, even when `note_count`
+   stays the same. A stale cursor returns `queue_restart_required` without
+   notes or a fresh revision. On that refusal, an invalid cursor or a revision
+   mismatch, discard the pages and start with just the id. A refusal never
+   means the end of the notes. If access is lost or the history keeps changing,
+   stop and check with a teammate before making a promise or payment.
 
 ### Save a draft or replace a note after reading the ticket
 
 Keep `ticket.notes_revision` from `happytohelp.conversations.read` with the
 ticket you used. This opaque value covers all native, API and imported private
-notes and their replacement links for that ticket and sponsor. It grants no
-access to the text. With permission, `happytohelp.notes.read` returns the same
-`notes_revision` alongside the notes. If the values disagree, read again.
-When `more` is true, older notes are missing from the page. Ask a teammate to
-check any context you cannot see.
+notes, their attribution and replacement links for that ticket and sponsor.
+It grants no access to the text. Compare it with the complete notes pass.
+If the two disagree, reread both from the start. If you cannot read private
+notes, have a teammate confirm the current instructions. A revision checks
+for changes. It cannot show that anyone reviewed all the pages.
 
 Pass that value as `notes_revision` to `happytohelp.conversations.draft` and
 to `happytohelp.conversations.note` when you give `replaces`. Choose the id of a
-current agent note on this ticket for the same sponsor. A human note is never
-eligible. The team sees the earlier one folded away under **Replaced by a
+current `native` agent note on this ticket for the same sponsor. A human note
+is never eligible. The team sees the earlier one folded away under **Replaced by a
 newer note** and `happytohelp.notes.read` marks it `replaced`. Only one
 successor can take its place. A separate note can still be added without
 either field. Supplying a revision also protects that addition.
 
+Discard cursors and cached revisions from before this change and read again.
 Older callers that omit the revision can save drafts only on tickets with
 no notes and cannot replace a note. A correction can leave both ticket version
 and conversation revision unchanged. On `revision_conflict`, nothing was saved.
-Reread the ticket and, for a draft, your composer slot. Review the changes
-with the team before deciding whether to write again with fresh values and a
+Reread the ticket, all note pages and, for a draft, your composer slot. Review
+the changes with the team before deciding whether to write again with fresh values and a
 new `idempotency_key`. Never just substitute a newer revision. In particular,
 if you save a note first, reread before saving a draft. Repeating a successful
 call with its original key and arguments still returns its original receipt.

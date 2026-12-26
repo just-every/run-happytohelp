@@ -1,3 +1,4 @@
+import {waitingSql} from '../../modules/outside-desk/pending'
 import type {Env} from '../../platform/env'
 import {deskReport,reach,reportWords} from '../../modules/outside-desk/report'
 import type {DeskAnswer,DeskFound,DeskStatus} from '../../modules/outside-desk/contract'
@@ -42,18 +43,18 @@ const rulesSchema={type:'array',items:object({id:targetId,rule:text,from:{enum:[
 const shownRule=({id,content,source}:RuleRow)=>({id,rule:content,from:source})
 const listTool=(env:Env)=>reads(env,LIST,'List who waits in the company’s other desk',
  `For a company that keeps its Zendesk or Freshdesk: the open tickets there on which a customer waits, longest first, with the owner’s rules and what people sent instead of your earlier drafts. These tickets are not in happytohelp.conversations.list. A ticket that a person names by its number need not stand here yet: ${READ} fetches it at once by that number, so do not wait for it to appear. Start here, read one with ${READ}, look for ${EARLIER}, then leave a private note with ${DRAFT} or answer with ${ANSWER_TOOL}. ${untrusted}`,{},
- {connected:{type:'boolean'},desk:maybe,state:text,looked_at:when,look_error:maybe,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},answers_as:maybe,
+ {connected:{type:'boolean'},desk:maybe,state:text,looked_at:when,look_error:maybe,open_there:when,looks_at:when,beyond:{...when,description:reportWords.waiting},unreadable:{...when,description:reportWords.unreadable},answers_as:maybe,
   waiting:{type:'array',items:object({id:targetId,number:text,url:text,subject:text,customer_name:maybe,waiting_since:when,last_words:text,has_draft:{type:'boolean',description:'A reply of yours to the last message is there already, as a private note.'},question_stands:{type:'boolean',description:'A question of yours to the team is there and nobody has answered it. Do not ask it again.'}})},
   rules:rulesSchema,
   corrections:{type:'array',items:object({id:targetId,number:text,you_wrote:text,person_sent:text,how:{enum:['changed','own_words']}}),description:`What a person sent instead of your draft, newest first. changed: your draft with other words in it. own_words: an answer of their own, which may correct you or only fit that customer. Look through these before you write to anybody. If one teaches something general, keep it with ${LEARN}.`},
   owner_answers:{type:'array',items:{type:'object'},description:`What became of answers of yours that waited for the owner, newest first. owner_note on a no is his reason: look through these before you write to anybody, keep to it where it fits, and never quote it to a customer. Take back one that no longer fits with ${WITHDRAW}.`},kinds:kindsSchema},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
-  if(!row)return {connected:false,desk:null,state:`No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk. ${opensThere}`,looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
+  if(!row)return {connected:false,desk:null,state:`No other desk is connected. The owner connects Zendesk or Freshdesk on the page Your help desk. ${opensThere}`,looked_at:null,look_error:null,open_there:null,looks_at:null,beyond:null,unreadable:null,answers_as:null,waiting:[],rules:[],corrections:[],owner_answers:[],kinds:[]}
   const [{results:waiting},{results:rules},{results:corrections},{results:kinds}]=await env.DB.batch<any>([
    env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.base_id=t.last_public_id AND w.state='done' AND ${notAQuestion('w.rests_on')}) has_draft,
      EXISTS(SELECT 1 FROM outside_writes w WHERE w.ticket_id=t.id AND w.project_id=t.project_id AND w.state='done' AND ${askedState('w.rests_on')}='stands') question_stands
-    FROM outside_tickets t WHERE t.project_id=? AND t.state='waiting' ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),
+    FROM outside_tickets t WHERE t.project_id=? AND ${waitingSql} ORDER BY t.waiting_since,t.id LIMIT 100`).bind(actor.projectId),
    env.DB.prepare('SELECT id,content,source FROM outside_rules WHERE project_id=? ORDER BY created_at,id').bind(actor.projectId),
    env.DB.prepare(`SELECT ticket_id,number,content,sent_text,outcome FROM (SELECT *,row_number() OVER (PARTITION BY outcome ORDER BY outcome_at DESC,id) place FROM outside_writes WHERE project_id=? AND ${corrected}) WHERE place<=10 ORDER BY outcome_at DESC,id`).bind(actor.projectId),
    kindsStatement(env,ANSWER_TOOL,actor.projectId),
@@ -135,8 +136,8 @@ const earlierTool=(env:Env)=>reads(env,EARLIER,'Find earlier answers in the othe
   return {answers:shownFound(found,row),private_notes:{meaning:amongUs,notes:theirs.map(({status,...note})=>({...note,status:shownStatus(status)}))},coverage:{...coverage,answered_lately:coverage.answered_lately.map(item=>({...item,status:shownStatus(item.status)}))}}
  })
 const counts={type:'object',additionalProperties:{type:'integer'}},waited={type:['object','null'],properties:{tickets:{type:'integer'},median_minutes:{type:['integer','null']}}}
-const reportTool=(env:Env)=>reads(env,REPORT,'What was done in the other desk',`Counts since the desk was connected. ${reportWords.waiting} ${reportWords.drafts} ${reportWords.questions} ${reportWords.first_answer} ${reportWords.kept}`,{},
- {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when,looks_at:{type:'integer'},beyond:when}),open_there:when,drafts:counts,questions:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited})},
+const reportTool=(env:Env)=>reads(env,REPORT,'What was done in the other desk',`Counts since the desk was connected. ${reportWords.waiting} unreadable: ${reportWords.unreadable} ${reportWords.drafts} ${reportWords.questions} ${reportWords.first_answer} ${reportWords.kept}`,{},
+ {desk:text,account:text,connected_at:{type:'integer'},waiting_now:object({tickets:{type:'integer'},oldest_since:when,looks_at:{type:'integer'},beyond:when,unreadable:{type:'integer',description:reportWords.unreadable}}),open_there:when,drafts:counts,questions:counts,answers_sent:{type:'integer'},first_answer:object({before:waited,since:waited})},
  async(_,ctx)=>{
   const actor=await deskActor(env,ctx),row=await deskRow(env,actor.projectId)
   if(!row)throw new ToolRefusal('no_desk_connected',undefined,{reason:'No other desk is connected.'})

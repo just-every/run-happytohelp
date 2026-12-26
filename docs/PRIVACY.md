@@ -165,7 +165,9 @@ owner or admin erases them. There are three exceptions:
 - Widget sessions stop working after 30 days. The session row stays until the
   contact is erased.
 - What is kept of a ticket in [a help desk you keep](keep-your-desk.md) is deleted 7 days
-  after nobody waits for your answer there.
+  after nobody waits for your answer there. If the ticket becomes unreadable, the preview
+  is removed immediately and cached details expire after 7 days. The connection keeps the
+  number for another look until the ticket can be checked or the desk is disconnected.
 
 Request counters are also short-lived; see the table above.
 

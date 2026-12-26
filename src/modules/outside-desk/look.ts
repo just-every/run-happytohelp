@@ -6,6 +6,7 @@ import {DeskError,readable,type DeskThread,type DeskTicket,type OutsideDesk} fro
 import {forgetQuiet} from './keep'
 import {draftOutcome,median} from './outcome'
 import {askedIn,askedState,isQuestion,settleQuestion,tidyNotes} from './own-notes'
+import {announced,recordReads,unreadable} from './pending'
 import {activeSql,openDesk,sameDesk,type DeskRow,type TicketRow,type WriteRow} from './store'
 import {lastPublic,threadState,waitingSince} from './thread'
 import {lineOf} from './words'
@@ -46,7 +47,7 @@ export async function wakeDesks(env:Env,now:number){
  * became of one somebody waited on here. `named`: only the tickets that the desk's own messages name. */
 export async function lookAtDesk(env:Env,projectId:string,named=false){
  const now=Date.now(),row=await env.DB.prepare(`SELECT d.*,(${activeSql('d.project_id')}) active FROM outside_desks d WHERE d.project_id=?`).bind(projectId).first<DeskRow&{active:number}>()
- if(!row||named&&(row.look_error||row.named_json==='[]'))return
+ if(!row||named&&(row.look_error||!announced(row.named_json).length))return
  const same=sameDesk(row),after=(at:number)=>env.DB.prepare(`UPDATE outside_desks SET next_look_at=? WHERE ${same.sql}`).bind(at,...same.params).run()
  // Forgetting costs as many database calls as a look, so a run does one of the two.
  if(!named&&await forgetQuiet(env,row,now)){await after(now);return}
@@ -68,7 +69,7 @@ export async function lookAtDesk(env:Env,projectId:string,named=false){
   named_json=CASE WHEN hook_seen_at IS ?1 THEN (SELECT json_group_array(value) FROM json_each(named_json) WHERE value NOT IN (SELECT value FROM json_each(?4))) ELSE named_json END,
   looked_at=CASE WHEN ?5 IS NULL AND ?6=0 THEN ?3 ELSE looked_at END,look_error=?5 WHERE ${same.sql} RETURNING named_json`)
   .bind(row.hook_seen_at,now+next,looked,JSON.stringify(done),error,Number(named),Number(slow||error!==null),...same.params).first<Pick<DeskRow,'named_json'>>()
- if(room&&left&&left.named_json!=='[]')await lookAtNamed(env,projectId)
+ if(room&&left&&announced(left.named_json).length)await lookAtNamed(env,projectId)
 }
 
 /** `held`: an answer to it waits for the owner. A short note can have answered the customer already, and what becomes of the ticket still counts. */
@@ -82,21 +83,28 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
   const last=row.looked_at??now,changes=await desk.changed(last-overlap)
   recent=changes.tickets;whole=row.looked_at===null||quarter(now)!==quarter(last)||changes.since>last
  }
- const all=whole?await desk.waiting():null,named=(JSON.parse(row.named_json) as string[]).slice(0,only?namedEach:desk.many)
+ const all=whole?await desk.waiting():null,named=announced(row.named_json).slice(0,only?namedEach:desk.many)
+ const retry=new Map(unreadable(row.named_json).map((number,index)=>[number,index+1]))
  if(all)listed=all.tickets
+ // Retry one omitted number outside the lists, after the usual discovery work. Never spin a webhook job for it.
+ const seen=new Set([...listed,...recent].map(({number})=>number))
+ const revisit=only?[]:[...retry.keys()].filter(number=>!seen.has(number)).slice(0,1)
  const {results}=await env.DB.prepare(`SELECT t.*,EXISTS(SELECT 1 FROM outside_writes w WHERE w.project_id=t.project_id AND w.ticket_id=t.id AND w.kind='note' AND w.state='done' AND w.outcome IS NULL AND w.content IS NOT NULL AND coalesce(json_extract(w.rests_on,'$.question'),'stands')='stands') drafted,
    t.id IN (SELECT json_extract(saved,'$.args.id') FROM agent_door_approvals WHERE state='pending' AND json_extract(saved,'$.tool')='${ANSWER_TOOL}') held
-  FROM outside_tickets t WHERE t.project_id=?${whole?'':` AND (t.number IN (SELECT value FROM json_each(?))${only?'':" OR t.stamp='' AND t.state<>'erased'"})`}`).bind(row.project_id,...whole?[]:[JSON.stringify([...recent.map(({number})=>number),...named])]).all<Known>()
+  FROM outside_tickets t WHERE t.project_id=?${whole?'':` AND (t.number IN (SELECT value FROM json_each(?))${only?'':" OR t.stamp='' AND t.state<>'erased'"})`}`).bind(row.project_id,...whole?[]:[JSON.stringify([...recent.map(({number})=>number),...named,...revisit])]).all<Known>()
  const known=new Map(results.map(ticket=>[ticket.number,ticket])),followed=(ticket?:Known)=>ticket!==undefined&&ticket.state!=='erased'&&(ticket.state==='waiting'||ticket.drafted>0||ticket.held>0||ticket.stamp==='')
  // Those somebody waited on here, or a draft or an answer waits on them, and no list shows them any more: those not asked for longest come first.
  // One without a stamp has to be read again, listed or not: a note of ours could not be taken away there yet.
- const seen=new Set([...listed,...recent].map(({number})=>number)),gone=results.filter(ticket=>(whole?followed(ticket):!only&&ticket.stamp==='')&&!seen.has(ticket.number)).sort((a,b)=>a.seen_at-b.seen_at)
- const left=[...new Set([...named,...gone.map(ticket=>ticket.number)])].slice(0,desk.many),{tickets:became,hidden}=await desk.now(left)
+ const gone=results.filter(ticket=>!retry.has(ticket.number)&&(whole?followed(ticket):!only&&ticket.stamp==='')&&!seen.has(ticket.number)).sort((a,b)=>a.seen_at-b.seen_at)
+ const left=[...new Set([...named,...gone.map(ticket=>ticket.number),...revisit])].filter(number=>known.get(number)?.state!=='erased').slice(0,desk.many)
+ const {tickets:became,hidden}=await desk.now(left),absent=new Set(left.filter(number=>!became.has(number)))
  // The search can still show a ticket as it was before it was last read here.
- const fresh=new Map([...recent.map(ticket=>[ticket.number,ticket] as const),...became]),every=new Map([...listed.filter(({number,stamp})=>(known.get(number)?.stamp??'')<=stamp).map(ticket=>[ticket.number,ticket] as const),...fresh])
- // What just changed goes before what has waited since the desk was connected.
- const changed=[...every.values()].filter(({number,stamp,status})=>{const before=known.get(number);return before?.stamp!==stamp&&before?.state!=='erased'&&(status==='open'||followed(before))})
-  .sort((a,b)=>Number(fresh.has(b.number))-Number(fresh.has(a.number))||a.opened_at-b.opened_at)
+ const fresh=new Map([...recent.map(ticket=>[ticket.number,ticket] as const),...became]),every=new Map([...listed.filter(({number,stamp})=>retry.has(number)||(known.get(number)?.stamp??'')<=stamp).map(ticket=>[ticket.number,ticket] as const),...fresh])
+ // Give new work the usual priority. Retry in turn, even without a change of stamp: access can return by itself.
+ const changed=[...every.values()].filter(({number,stamp,status})=>{
+  const before=known.get(number)
+  return before?.state!=='erased'&&!absent.has(number)&&(retry.has(number)||before?.stamp!==stamp&&(status==='open'||followed(before)))
+ }).sort((a,b)=>(retry.get(a.number)??0)-(retry.get(b.number)??0)||Number(fresh.has(b.number))-Number(fresh.has(a.number))||a.opened_at-b.opened_at)
  const read:{ticket:DeskTicket;thread:DeskThread|null|undefined}[]=[]
  while(read.length<Math.min(changed.length,readEach)){
   const most=desk.left()>half?readEach-read.length:desk.left()>=scarce&&!read.length?1:0,room=Math.min(most,Math.floor((readUntil-desk.spent())/desk.dear))
@@ -111,15 +119,27 @@ async function look(env:Env,row:DeskRow,desk:OutsideDesk,now:number,tell:number,
   ]) as unknown as [{results:WriteRow[]},{results:Pick<WriteRow,'remote_id'>[]}],own=new Set(sent.map(answer=>answer.remote_id))
   const again=await tidyNotes(env,desk,row.project_id,read.flatMap(({ticket,thread})=>thread&&known.has(ticket.number)?[{id:known.get(ticket.number)!.id,thread}]:[]),()=>desk.spent()<readUntil&&desk.left()>=scarce)
   for(const {ticket,thread} of read)if(thread!==undefined)statements.push(...await ticketStatements(env,row,ticket,thread,known.get(ticket.number),drafts,own,now,again))
-  for(const number of left)if(known.has(number)&&!became.has(number))statements.push(...hidden.has(number)?[outOfSight(env,known.get(number)!,now)]:await ticketStatements(env,row,null,null,known.get(number),drafts,own,now))
+  for(const number of absent)if(known.has(number)&&!hidden.has(number))statements.push(...await ticketStatements(env,row,null,null,known.get(number),drafts,own,now))
  }
- if(left.length)statements.push(env.DB.prepare(`UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`).bind(now,row.project_id,JSON.stringify(left),...same.params))
+ // A refusal is neither a missing ticket nor an answer. A webhook alone is no evidence that a ticket exists.
+ const checked=new Set(absent),denied=new Set([...hidden].filter(number=>known.has(number)||seen.has(number)||retry.has(number)))
+ for(const {ticket,thread} of read){
+  checked.add(ticket.number)
+  if(thread===undefined)denied.add(ticket.number)
+ }
+ for(const ticket of results)if(ticket.state==='erased'&&retry.has(ticket.number))checked.add(ticket.number)
+ if(denied.size||[...checked].some(number=>retry.has(number)))statements.push(recordReads(env,row,checked,denied))
+ // Drop the stale excerpt and keep the usual retention clock for a ticket we can no longer see.
+ if(denied.size)statements.push(env.DB.prepare(`UPDATE outside_tickets SET excerpt='',quiet_at=coalesce(quiet_at,?)
+  WHERE project_id=? AND state<>'erased' AND number IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`)
+  .bind(now,row.project_id,JSON.stringify([...denied]),...same.params))
+ if(left.length)statements.push(env.DB.prepare(`UPDATE outside_tickets SET seen_at=? WHERE project_id=? AND number IN (SELECT value FROM json_each(?)) AND EXISTS(SELECT 1 FROM outside_desks WHERE ${same.sql})`).bind(now,row.project_id,JSON.stringify(left.filter(number=>!denied.has(number))),...same.params))
  if(all)statements.push(env.DB.prepare(`UPDATE outside_desks SET open_total=? WHERE ${same.sql}`).bind(all.total,...same.params))
  if(!only)statements.push(...await measured(env,row,desk,now))
  if(statements.length)await env.DB.batch(statements)
  await tellBusiness(env,row,tell)
  const waits=new Set(changed.slice(read.length).map(ticket=>ticket.number))
- return {done:left.filter(number=>!waits.has(number)),more:waits.size>0}
+ return {done:named.filter(number=>!waits.has(number)),more:[...waits].some(number=>!retry.has(number))}
 }
 
 /** A ticket that somebody named by its number, before a look has listed it: noted from this reading as a look would note it, so that
@@ -131,8 +151,7 @@ export async function noteNamed(env:Env,desk:DeskRow,thread:DeskThread){
  return done.at(-1)!.results[0]??null
 }
 
-/** Nobody waits here for a ticket that this account does not see. Where the desk only hides it, that is all that is known: what became of a
- * draft or a question there stays open. If the ticket comes back, its own stamp has it read again. */
+/** Only for a missing ticket. A refusal says nothing about what became of it. */
 const outOfSight=(env:Env,known:TicketRow,now:number)=>env.DB.prepare("UPDATE outside_tickets SET state='finished',stamp='gone',excerpt='',waiting_since=NULL,quiet_at=coalesce(quiet_at,?),seen_at=? WHERE id=? AND state<>'erased'").bind(now,now,known.id)
 
 async function ticketStatements(env:Env,desk:DeskRow,ticket:DeskTicket|null,thread:DeskThread|null,known:TicketRow|undefined,drafts:readonly WriteRow[],own:ReadonlySet<string|null>,now:number,again:ReadonlySet<string>=new Set()){

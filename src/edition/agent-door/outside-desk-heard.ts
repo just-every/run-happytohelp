@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto'
+import {waitingSql} from '../../modules/outside-desk/pending'
 import type {Env} from '../../platform/env'
 import type {MemberAccess} from '../../modules/access/gate'
 import {excludedWorkspaceSql} from '../../modules/integrations/turn-authority'
@@ -9,7 +10,7 @@ import {maySeeDesk} from './outside-desk-shared'
 
 const sha=(value:string)=>createHash('sha256').update(value).digest('hex')
 /** Takes the project and a time. The store notes `heard_at` once for each message a customer waits with (migration 381). */
-const heardSql=`t.project_id=? AND t.state='waiting' AND t.heard_at>=?
+const heardSql=`t.project_id=? AND ${waitingSql} AND t.heard_at>=?
  AND NOT EXISTS(SELECT 1 FROM projects here LEFT JOIN project_settings ps ON ps.project_id=here.id WHERE here.id=t.project_id AND (${excludedWorkspaceSql('ps','here.id')}))`
 
 /** Whose ticket in the kept desk wakes nobody, as with a ticket kept here: teammates and blocked people. They are read only when

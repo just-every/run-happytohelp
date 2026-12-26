@@ -15,6 +15,8 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
  const owners=new Map([[key,agents[0]],[adminKey,agents[1]]]),may={reply:true,delete:true},denied=()=>json({code:'access_denied',message:'You are not authorized to perform this action.'},403)
  /** Tickets of a group that the plain agent is not in. */
  const elsewhere=new Set()
+ // Search still lists the ticket, but the account cannot open it or read its conversations.
+ const refused=new Map()
  const get=id=>{const entry=tickets.get(Number(id));assert.ok(entry,`ticket ${id} exists`);return entry}
  function writes(entry,by,html,{shown=true,status}={},at=now()){
   const incoming=!people.get(by).agent,item={id:++itemId,ticket_id:entry.record.id,user_id:by,body:html,body_text:plain(html),incoming,private:!shown,source:shown?0:2,created_at:iso(at),updated_at:iso(at),last_edited_at:null,last_edited_user_id:null,attachments:[]}
@@ -65,6 +67,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
     if(!admin&&(user_id!==me||single[2]==='reply'&&!may.reply))return denied()
     return json(writes(entry,user_id,body,{shown:!hidden}),201)
    }
+   if(refused.get(entry.record.id)===(single[2]??'detail'))return denied()
    if(single[2]){takes('page','per_page');return page(entry.items,100)}
    takes('include');const {id,name,email}=people.get(entry.record.requester_id)
    return json({...whole(entry),...(params.get('include')==='requester'?{requester:{id,name,email,mobile:null,phone:null}}:{})})
@@ -85,7 +88,7 @@ export function playedFreshdesk({account='synthetic-fresh',customers=20,closed=6
   assert.fail(`${path} is played`)
  }
  const desk={
-  account,origin,key,adminKey,may,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
+  account,origin,key,adminKey,may,refused,asked,unexpected,staff:agents.map(id=>({id,name:people.get(id).name})),
   async answers(request){
    const url=new URL(request.url),single=url.pathname.match(/\/tickets\/(\d+)/);asked.push({method:request.method,path:url.pathname,query:Object.fromEntries(url.searchParams),ticketIds:single?[Number(single[1])]:[]})
    try{assert.equal(url.origin,origin);return await trouble.through(request.method!=='GET',()=>route(request,url))}

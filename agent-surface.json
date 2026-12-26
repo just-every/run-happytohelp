@@ -7672,6 +7672,13 @@
             ],
             "description": "A look lists the open tickets that changed last, at most looks_at of them. beyond is how many more are open there: on those a customer can wait, also longer than oldest_since, without being counted here. When it is above 0, say so with the number and ask that somebody checks the oldest open tickets in that desk."
           },
+          "unreadable": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Tickets the desk listed or HappyToHelp knew about but could not read. When above zero, the waiting list and oldest time are incomplete, even if the list is empty. Say so and ask someone who already has access to check in the desk."
+          },
           "answers_as": {
             "type": [
               "string",
@@ -7871,6 +7878,7 @@
           "open_there",
           "looks_at",
           "beyond",
+          "unreadable",
           "answers_as",
           "waiting",
           "rules",
@@ -8193,13 +8201,18 @@
                   "integer",
                   "null"
                 ]
+              },
+              "unreadable": {
+                "type": "integer",
+                "description": "Tickets the desk listed or HappyToHelp knew about but could not read. When above zero, the waiting list and oldest time are incomplete, even if the list is empty. Say so and ask someone who already has access to check in the desk."
               }
             },
             "required": [
               "tickets",
               "oldest_since",
               "looks_at",
-              "beyond"
+              "beyond",
+              "unreadable"
             ],
             "additionalProperties": false
           },

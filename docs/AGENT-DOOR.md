@@ -1774,6 +1774,11 @@ address. It connects nothing and allows nothing: he signs in at Zendesk himself.
    than a look lists: ask somebody to check the oldest), the owner's `rules`, `corrections` (what a
    person sent instead of your draft, with `how`: `changed`, or `own_words` for an answer of their own, which may
    correct you or only fit that customer) and `owner_answers`. `connected` is false when there is no desk.
+   Check `unreadable` here and in `outside_desk.report` under `waiting_now`. It counts tickets the desk
+   listed or HappyToHelp knew about but could not read. If positive, report the count and say that the
+   waiting list and oldest wait are incomplete, even when the list is empty. Ask someone who already
+   has access to check in the desk. Keep working on readable tickets. A refusal leaves the outcome
+   unknown until a later look can verify it. Do not add `unreadable` to `beyond` or to the waiting count.
 2. `happytohelp.outside_desk.read` reads one ticket from the desk now, private notes included, and
    gives the owner's `rules` as they are now. Keep `last_message_id` and `revision`. `revision` stands
    for everything in this reading that others wrote: messages, private notes and rules. Your own notes

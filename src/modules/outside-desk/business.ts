@@ -2,6 +2,7 @@ import type {Env} from '../../platform/env'
 import {hashToken} from '../../platform/auth'
 import {turnAuthority,turnReporting} from '../integrations/turn-authority'
 import {deliverTurn} from '../integrations/turn-relay'
+import {waitingSql} from './pending'
 import type {DeskRow} from './store'
 
 /** The Business refuses a key with 13 digits in a row, and a hash can hold such a run. That one goes in letters only. The rest
@@ -12,7 +13,7 @@ const letters=(key:string)=>key.replace(/\d/g,digit=>'ghijklmnop'[Number(digit)]
 /** Tells the Business that a customer wrote, the same way as for a ticket kept here: the kind and a meaningless key, nothing else.
  * That is what can start the agent without its asking on a timer. An answer that was lost is asked again under the same key. */
 export async function tellBusiness(env:Env,desk:DeskRow,most:number){
- const {results}=await env.DB.prepare(`SELECT id,told_id,last_public_id,opened_at FROM outside_tickets WHERE project_id=? AND state='waiting' AND told_id IS NOT last_public_id ORDER BY waiting_since LIMIT ?`)
+ const {results}=await env.DB.prepare(`SELECT id,told_id,last_public_id,opened_at FROM outside_tickets t WHERE project_id=? AND ${waitingSql} AND told_id IS NOT last_public_id ORDER BY waiting_since LIMIT ?`)
   .bind(desk.project_id,most).all<{id:string;told_id:string|null;last_public_id:string;opened_at:number}>()
  if(!results.length)return
  const {url}=turnAuthority(env),on=url!==null&&(await turnReporting(env)).state==='on'

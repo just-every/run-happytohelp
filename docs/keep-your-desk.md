@@ -255,6 +255,16 @@ may not use it, answers go out in the name of whoever connected.
 
 HappyToHelp looks for new messages every minute. **Look now** does it at once.
 
+**If the waiting list is incomplete,** the page says how many tickets HappyToHelp could not read.
+Your desk can list a ticket but refuse its details or messages, or hide one that was waiting before.
+Even with zero waiting on the page, someone may still need an answer. Ask a teammate who already
+has access to check in your desk. You can keep working on the readable tickets.
+
+HappyToHelp leaves the unreadable tickets off the list without marking them finished or deciding
+what happened to a draft. It checks again during regular looks, giving new work priority. Once it can
+read a ticket again, the next check counts it according to what it finds. A ticket your desk never
+shows HappyToHelp cannot be counted.
+
 It asks your desk which tickets changed last, and not its search. Both desks say that their search
 learns of a change some minutes late. They say no such thing of this list, but we could not try it on a
 real desk. If the list is late too, HappyToHelp still finds the message: each look goes back ten minutes
@@ -541,6 +551,10 @@ copies in the records of your agent's calls and approvals go with it. If the tic
 open in your desk, the next look notes its number, address, subject, the customer's name and the
 fingerprint again, without any words of the conversation.
 
+When a ticket becomes unreadable, HappyToHelp drops its message preview and applies the same
+7-day limit to the cached details. It keeps the number for another look until it can check the
+ticket or you disconnect. A ticket that could never be read contributes only its number.
+
 If HappyToHelp cannot look at your desk for 7 days, for example while agents are paused, it deletes
 what it kept of every ticket. Your rules and the counts stay until you disconnect.
 
@@ -558,7 +572,7 @@ its own record, and that is yours to erase there.
 
 | On the page | What is counted |
 | --- | --- |
-| Waiting for you now | Tickets on which the customer wrote last and nobody has answered, among those HappyToHelp looks at. With more than 100 open tickets, the page says beside it how many are left out |
+| Waiting for you now | Readable tickets on which the customer wrote last and nobody has answered. The page reports unreadable tickets separately from open tickets beyond the 100 it looks at |
 | Open in your desk | What your desk itself counted at the last look |
 | Answers sent by your agent | Public answers your agent sent itself |
 | Drafts written | Private notes with a reply that your agent left |

@@ -13,7 +13,11 @@ const waited=measured=>typeof measured?.median_minutes==='number'?`${span(measur
 /** Who waits is what brings the owner here, so it stands first. Before the first look nothing is known. */
 export function WaitingNow({desk}){
  const {waiting_now:now}=desk.report;
- return desk.looked_at?<><p>Waiting for you now: <b>{tickets(now.tickets)}</b>{now.oldest_since?`, the oldest ${now.beyond>0?'of these ':''}since ${when(now.oldest_since)}`:''}</p>{now.beyond>0&&<p className="settings-note">HappyToHelp looks at {now.looks_at} open tickets{desk.vendor==='zendesk'?', the ones that changed last':''}. {now.beyond} more {now.beyond===1?'is':'are'} open in {desk.desk}. Somebody can wait there longer without being counted here, so check the oldest open tickets in {desk.desk}.</p>}</>:null;
+ return <>
+  {now.unreadable>0&&<p role="alert">The waiting list is incomplete. HappyToHelp could not read {tickets(now.unreadable)}. Someone who can see those tickets should check them in {desk.desk}.</p>}
+  {desk.looked_at?<p>{now.unreadable>0?'Waiting among readable tickets':'Waiting for you now'}: <b>{tickets(now.tickets)}</b>{now.oldest_since?`, the oldest ${now.beyond>0||now.unreadable>0?'of these ':''}since ${when(now.oldest_since)}`:''}</p>:null}
+  {now.beyond>0&&<p className="settings-note">HappyToHelp looks at {now.looks_at} open tickets{desk.vendor==='zendesk'?', the ones that changed last':''}. {now.beyond} more {now.beyond===1?'is':'are'} open in {desk.desk}. Somebody can wait there longer without being counted here, so check the oldest open tickets in {desk.desk}.</p>}
+ </>;
 }
 
 /** Only what the server counted. */

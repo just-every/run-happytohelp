@@ -112,12 +112,13 @@ export function requireRules(rules:readonly RuleRow[],revision:unknown){
 }
 export const connectedDesk=(env:Env,row:DeskRow)=>asking(()=>openDesk(env,row))
 
-/** Learn records the ticket and uses the operation id for the rule. When that rule is gone,
- * set aside the corrections known at the time of learning. A later correction on the same ticket still counts. */
+/** A look stamps outcomes with its start time, even if it finishes after learn. Only older learn
+ * operations lack the local write ids and have to use that time. The operation id is the rule id. */
 export const ruleRemoved=`EXISTS(SELECT 1 FROM h2h_agent_operations op
  WHERE op.project_id=outside_writes.project_id AND op.target_type='outside_ticket' AND op.target_id=outside_writes.ticket_id
- AND op.tool='${LEARN}' AND op.at>=outside_writes.outcome_at
- AND NOT EXISTS(SELECT 1 FROM outside_rules r WHERE r.project_id=op.project_id AND r.id=op.id))`
+ AND op.tool='${LEARN}' AND NOT EXISTS(SELECT 1 FROM outside_rules r WHERE r.project_id=op.project_id AND r.id=op.id)
+ AND CASE WHEN json_type(op.result_json,'$.corrections') IS NULL THEN op.at>=outside_writes.outcome_at
+  ELSE EXISTS(SELECT 1 FROM json_each(op.result_json,'$.corrections') WHERE value=outside_writes.id) END)`
 
 /** What a finished or unfinished write means for the agent. A write the desk did not take is a refusal. */
 export function written(row:Pick<WriteRow,'id'|'state'|'kind'|'rests_on'|'content'|'created_at'>,ticket:Pick<TicketRow,'id'|'number'|'url'>,vendor:DeskRow['vendor']){
